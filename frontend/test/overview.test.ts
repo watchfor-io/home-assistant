@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { strings } from "../src/i18n";
-import { baseFor, computeKpis, kpiMatch, visibleFor } from "../src/overview";
+import { baseFor, computeKpis, homeHealth, kpiMatch, visibleFor } from "../src/overview";
 import type { StatusPayload } from "../src/types";
 
 const t = strings("en");
@@ -38,7 +38,8 @@ describe("overview model", () => {
   it("KPIs", () => {
     const k = computeKpis(b);
     expect(k.ha.state).toBe("ok");
-    expect(k.health).toMatchObject({ ok: 1, failing: 1, total: 2 });
+    expect(k.health).toMatchObject({ ok: 2, failing: 1, total: 3 });
+    expect(k.health.worst?.name).toBe("Device health");
     expect(k.monitors).toMatchObject({ up: 0, down: 1, warn: 1, paused: 1, total: 3 });
     expect(k.hosts).toMatchObject({ online: 1, offline: 1, total: 2 });
     expect(k.incidents).toEqual({ open: 1, acked: 1 });
@@ -58,6 +59,20 @@ describe("overview model", () => {
     expect(names("water", "health")).toEqual(["Water leak"]);
     expect(names("zzz", null)).toEqual([]);
     expect(visibleFor(b, "", "hosts")).toBe(visibleFor(b, "", "hosts"));
+  });
+  it("Home health: the KPI tile and the panel count the same watches", () => {
+    // The panel shows every watch (Home Assistant online too) and the KPI filter selects every watch.
+    const shown = b.items.filter((i) => kpiMatch(i, "health", new Set()));
+    const h = homeHealth(b.items);
+    expect(h).toEqual(computeKpis(b).health);
+    expect(h.total).toBe(shown.length);
+    expect(t.kpiHealthOk(h.ok, h.total)).toBe("2 of 3 OK");
+    // The worst watch is a real problem, not "Home Assistant online".
+    const alive = b.items.find((i) => i.name === "Home Assistant online")!;
+    const failingAlive = { ...alive, watchState: "failing" } as typeof alive;
+    expect(homeHealth([failingAlive, ...b.items.filter((i) => i !== alive)]).worst?.name).toBe("Device health");
+    expect(homeHealth([failingAlive]).worst?.name).toBe("Home Assistant online");
+    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, total: 0, worst: null });
   });
   it("watch details are precomputed", () => {
     const dh = b.items.find((i) => i.name === "Device health")!;

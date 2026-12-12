@@ -13,7 +13,7 @@ import { detailSummary, expiryTone, GROUP_ORDER, monitorGroup, sinceLabel, watch
 import { ensureHaForm, fire, hassSignature, languageOf, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { GROUP_ICONS, icon, ICONS, logomark, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
-import { baseFor, computeKpis, EXPIRING_DAYS, visibleFor, type Base, type Kpis, type Visible } from "./overview";
+import { baseFor, computeKpis, EXPIRING_DAYS, homeHealth, visibleFor, type Base, type Kpis, type Visible } from "./overview";
 import { hasResponseTime, itemIncident, needsAttention, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, type Item, type MonitorItem } from "./model";
 import { panelStyles } from "./panel-styles";
 import { highlightRanges, search, type Query, type SearchResult } from "./search";
@@ -669,11 +669,10 @@ export class WatchforPanelCard extends LitElement {
         const r = (i: Extract<Item, { kind: "watches" }>) => (i.watchState === "failing" ? 0 : watchIconKey(i.w) === "ha" ? 1 : i.watchState === "unknown" ? 3 : 2);
         return r(a) - r(c) || a.name.localeCompare(c.name);
       });
-    const all = b.items.filter((i) => i.kind === "watches");
-    const ok = all.filter((i) => i.kind === "watches" && i.watchState === "ok").length;
-    if (!all.length) return html``;
+    const health = homeHealth(b.items);
+    if (!health.total) return html``;
     return html`<section class="panel">
-      ${this._head(ICONS.home, t.homeHealth, html`<span class="ph-meta">${t.kpiHealthOk(ok, all.length)}</span>`)}
+      ${this._head(ICONS.home, t.homeHealth, html`<span class="ph-meta">${t.kpiHealthOk(health.ok, health.total)}</span>`)}
       ${watches.length
         ? html`<ul class="wgrid">${watches.map((i) => {
             const tone = i.watchState === "failing" ? "error" : itemIncident(i) ? "warning" : i.watchState === "ok" ? "success" : "neutral";
