@@ -66,6 +66,7 @@ from .const import (
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
+    CONF_SEND_ENTITY_IDS,
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
@@ -367,6 +368,15 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         lines: list[str] = []
         for name, facts in self._sensor_groups():
             head = f"**[{markdown_text(name)}]({facts['url']})**"
+            if facts["state"] == "not_eligible":
+                shown = [markdown_text(e) for e in facts["blockers"][:5]]
+                entities = ", ".join(shown)
+                more = len(facts["blockers"]) + facts["blockers_more"] - len(shown)
+                if more > 0:
+                    entities += f" {describe.text(lang, 'and_more', count=more)}"
+                text = describe.text(lang, "sg_not_eligible", entities=entities)
+                lines.append(f"{head} · {text}")
+                continue
             if facts["state"] != "active":
                 lines.append(f"{head} · {describe.text(lang, f'sg_{facts["state"]}')}")
                 continue
@@ -1091,6 +1101,9 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                 ): TextSelector(TextSelectorConfig(multiple=True)),
                 probatio.Required(
                     CONF_REPORT_OK_ITEMS, default=o(CONF_REPORT_OK_ITEMS, True)
+                ): BooleanSelector(),
+                probatio.Required(
+                    CONF_SEND_ENTITY_IDS, default=o(CONF_SEND_ENTITY_IDS, True)
                 ): BooleanSelector(),
                 probatio.Required(
                     CONF_VOICE_ACKNOWLEDGE, default=o(CONF_VOICE_ACKNOWLEDGE, False)

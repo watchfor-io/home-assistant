@@ -211,6 +211,7 @@ export interface Strings {
   sgSensors(n: number): string;
   sgOnlineOnly: string;
   sgRules: string;
+  sgNotEligible(entities: string): string;
   notSetUpTitle: string;
   notSetUpBody: string;
   addIntegration: string;
@@ -707,6 +708,7 @@ const en: Strings = {
   sgSensors: (n) => `${n} ${plural("en", n, { one: "sensor", other: "sensors" })} sent`,
   sgOnlineOnly: "online/offline only",
   sgRules: "Rules in WatchFor",
+  sgNotEligible: (entities) => `Not eligible for WatchFor sensor groups: contains ${entities}, which can't be sent. Home Assistant keeps judging this watch.`,
   notSetUpTitle: "WatchFor isn't connected yet",
   notSetUpBody:
     "Add the WatchFor integration to see your monitors here: Settings › Devices & services › Add integration › WatchFor.",
@@ -1285,6 +1287,7 @@ const lt: Strings = {
   sgSensors: (n) => `Siunčiama jutiklių: ${n}`,
   sgOnlineOnly: "tik ar prisijungęs",
   sgRules: "Taisyklės WatchFor",
+  sgNotEligible: (entities) => `Netinka WatchFor jutiklių grupėms: joje yra ${entities}, kurių negalima siųsti. Šią patikrą toliau vertina Home Assistant.`,
   notSetUpTitle: "WatchFor dar neprijungtas",
   notSetUpBody:
     "Pridėkite WatchFor integraciją ir čia matysite savo monitorius: Nustatymai › Įrenginiai ir paslaugos › Pridėti integraciją › WatchFor.",

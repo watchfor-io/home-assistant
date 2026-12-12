@@ -94,6 +94,8 @@ CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
 CONF_VOICE_ACKNOWLEDGE: Final = "voice_acknowledge"
 # Structured reports also list the sensors that are fine (within 10 KB).
 CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
+# Sensor groups: send entity ids with the values (off: only opaque keys).
+CONF_SEND_ENTITY_IDS: Final = "send_entity_ids"
 # Device health scope: integrations left out (new integrations are watched)
 # and whether devices of disabled/not-loaded/removed integrations count.
 CONF_DEVICE_INTEGRATIONS_EXCLUDED: Final = "device_integrations_excluded"
@@ -187,9 +189,11 @@ VALUES_INTERVAL_SECONDS: Final = 300
 # (leak, smoke, gas and CO within 2 s; doors, windows and devices going
 # offline or back within 30 s; numbers wait for the next snapshot).
 VALUES_CHUNK_GAP_SECONDS: Final = 1.0
-# WatchFor judges 30 reports a minute per monitor: a snapshot of more than 24
-# chunks (about 900+ sensors) is paced to 24 a minute, so 6 deltas still fit.
-VALUES_CHUNKS_PER_MINUTE: Final = 24
+# WatchFor judges 30 reports a minute per monitor. Chunks and deltas share one
+# window: at most 28 in any 60 s (2 to spare), of which the last 3 only for
+# leak, smoke, gas and CO changes, so those always get through.
+VALUES_REPORTS_PER_MINUTE: Final = 28
+VALUES_SAFETY_RESERVE: Final = 3
 VALUES_URGENT_DELAY_SECONDS: Final = 2.0
 VALUES_NORMAL_DELAY_SECONDS: Final = 30.0
 # Deltas: a token bucket of 6 a minute with a burst of 3.

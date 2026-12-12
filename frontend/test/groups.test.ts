@@ -187,6 +187,8 @@ describe("sensor groups (integration 0.4.0)", () => {
         { entityId: "binary_sensor.hall_motion", name: "Hall motion", onlineOnly: true },
       ],
       more: 1,
+      blockers: [],
+      blockersMore: 0,
       url: "https://watchfor.io/dashboard/organization/monitors/m1?tab=alerting",
     });
     expect(en.sgActive(view!.count, view!.minutes)).toBe(
@@ -207,8 +209,32 @@ describe("sensor groups (integration 0.4.0)", () => {
         sensors: [null as never, { name: "" }, { entity_id: "nonsense", name: "Plug" }],
       },
     });
-    expect(view).toEqual({ state: "waiting", count: 1, minutes: 5, sensors: [{ entityId: null, name: "Plug", onlineOnly: false }], more: 0, url: null });
+    expect(view).toEqual({
+      state: "waiting",
+      count: 1,
+      minutes: 5,
+      sensors: [{ entityId: null, name: "Plug", onlineOnly: false }],
+      more: 0,
+      blockers: [],
+      blockersMore: 0,
+      url: null,
+    });
     expect(sensorGroupsView({ ...base, sensor_groups: { state: "refused", count: Number.NaN } })?.count).toBe(0);
+  });
+
+  it("not eligible: names what can't be sent (a lock, a switch); without names it just waits", () => {
+    const view = sensorGroupsView({
+      ...base,
+      sensor_groups: { state: "not_eligible", count: 2, blockers: ["lock.front_door", 3 as never, "switch.heater"], blockers_more: 4 },
+    });
+    expect(view?.state).toBe("not_eligible");
+    expect(view?.blockers).toEqual(["lock.front_door", "switch.heater"]);
+    expect(view?.blockersMore).toBe(4);
+    expect(en.sgNotEligible("lock.front_door")).toBe(
+      "Not eligible for WatchFor sensor groups: contains lock.front_door, which can't be sent. Home Assistant keeps judging this watch.",
+    );
+    expect(sensorGroupsView({ ...base, sensor_groups: { state: "not_eligible", blockers: [] } })?.state).toBe("waiting");
+    expect(sensorGroupsView({ ...base, sensor_groups: { state: "not_eligible", blockers: ["lock.x"], blockers_more: -2 } })?.blockersMore).toBe(0);
   });
 
   it("every idle state has a sentence in every language", () => {

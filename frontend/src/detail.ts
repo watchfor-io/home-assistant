@@ -838,7 +838,14 @@ export class WatchforDetail extends LitElement {
     const url = safeUrl(sg.url);
     return html`<div class="sg">
       <h3>${t.sgTitle}</h3>
-      <div class="note">${sg.state === "active" ? t.sgActive(sg.count, sg.minutes) : t.sgIdle[sg.state]}</div>
+      <div class="note">${sg.state === "active"
+        ? t.sgActive(sg.count, sg.minutes)
+        : sg.state === "not_eligible"
+          ? t.sgNotEligible(
+              sg.blockers.slice(0, 5).join(", ") +
+                (sg.blockers.length + sg.blockersMore > 5 ? ` ${t.andMore(sg.blockers.length + sg.blockersMore - Math.min(sg.blockers.length, 5))}` : ""),
+            )
+          : t.sgIdle[sg.state]}</div>
       ${sg.sensors.length
         ? html`<details class="sg-list">
             <summary>${t.sgSensors(sg.count)}${icon(ICONS.chevronDown, "icon chev")}</summary>

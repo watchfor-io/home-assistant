@@ -792,6 +792,15 @@ await p2.close();
   await row.locator("button.wtile", { hasText: "Smoke" }).first().click();
   await pg.waitForTimeout(500);
   check("sensor groups: refused → Home Assistant judges, said plainly", /WatchFor refused the values for now/.test((await det.locator(".sg .note").textContent()) ?? "") && ((await det.locator("header .sub").textContent()) ?? "").trim() === "Your watch");
+  await det.getByRole("button", { name: "Close" }).first().click();
+  await pg.waitForTimeout(300);
+  await row.locator("button.wtile", { hasText: "Door or window" }).first().click();
+  await pg.waitForTimeout(500);
+  check(
+    "sensor groups: a watch with a lock is not eligible, and says what keeps it out",
+    /^Not eligible for WatchFor sensor groups: contains cover\.garage_door, lock\.front_door, which can't be sent\./.test(((await det.locator(".sg .note").textContent()) ?? "").trim()),
+    ((await det.locator(".sg .note").textContent()) ?? "").trim(),
+  );
   await pg.close();
 }
 

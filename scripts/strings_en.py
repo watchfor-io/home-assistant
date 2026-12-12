@@ -265,7 +265,7 @@ S = {
             },
             "sensor_groups": {
                 "title": "Sensor groups: judged by WatchFor",
-                "description": "WatchFor judges these watches with the sensor groups set up in WatchFor (water leak, smoke, batteries, offline devices …). Home Assistant sends the values of the sensors listed — every few minutes, and leak, smoke, gas and CO changes right away — and no longer judges these watches itself. Each name opens that watch's rules in WatchFor.\n\n{watches}\n\nSent for each sensor: name, area, type, value or state, unit and when it changed. Motion, occupancy, presence and other sensors without a value worth sending: only whether they are online. Never sent: attributes, people, phones, places. [What leaves your home]({privacy_url})",
+                "description": "WatchFor judges these watches with the sensor groups set up in WatchFor (water leak, smoke, batteries, offline devices …). Home Assistant sends the values of the sensors listed — every few minutes, and leak, smoke, gas and CO changes right away — and no longer judges these watches itself. Each name opens that watch's rules in WatchFor.\n\n{watches}\n\nSent for each sensor: name, entity ID (unless turned off in Advanced settings), area, type, value or state, unit and when it changed. Motion, occupancy, presence and other sensors without a value worth sending: only whether they are online. Never sent: attributes, people, phones, places. [What leaves your home]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Edit or remove a watch",
@@ -359,6 +359,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Voice may acknowledge incidents",
                     "report_ok_items": "Include healthy sensors in reports",
+                    "send_entity_ids": "Send entity IDs with sensor values",
                     "poll_interval": "Check WatchFor every",
                     "silence_minutes": "Alert when Home Assistant is silent for",
                     "restart_grace_minutes": "A planned restart may take up to",
@@ -375,6 +376,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Voice assistants don't know who is speaking, so by default they can only read WatchFor. Turn this on to let them acknowledge incidents too — nothing else.",
                     "report_ok_items": "Each report to WatchFor lists the watched sensors with a problem; with this on it also lists the ones that are fine (name, area, state), up to 10 KB. Off: problems and counts only.",
+                    "send_entity_ids": "Only for watches WatchFor judges (sensor groups): their reports include each sensor's entity ID (e.g. binary_sensor.kitchen_leak), which helps support. Off: only a key that can't be traced back (names are still sent).",
                     "poll_interval": "How often Home Assistant asks WatchFor for news (every 60 s ≈ 1–2 requests a minute).",
                     "silence_minutes": "The “Home Assistant online” watch alerts when WatchFor hears nothing for this long.",
                     "restart_grace_minutes": "A planned restart opens a maintenance window this long, so it doesn't alert.",

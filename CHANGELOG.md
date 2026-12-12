@@ -18,12 +18,24 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   - a full snapshot when it starts and every 5 minutes (or your plan's
     minimum), cut into reports of at most 9,800 bytes that WatchFor puts back
     together (`batch` with `part`, `parts` and `offset`), leak and smoke
-    sensors first; a large home's snapshot is paced to 24 reports a minute;
-  - changes in between: leak, smoke, gas and CO within 2 seconds; doors,
-    windows and devices going offline or coming back within 30 seconds;
-    numbers wait for the next snapshot. At most 6 a minute.
-- **What leaves your home, per sensor:** name, area, type, value or state,
-  unit and when it changed — only for the watch's sensors and binary sensors.
+    sensors first;
+  - changes in between: leak, smoke, gas and CO within 2 seconds, whatever
+    went before; doors, windows and devices going offline or coming back
+    within 30 seconds (at most 6 a minute); numbers wait for the next
+    snapshot;
+  - never more than 28 reports in any minute (WatchFor judges 30), the last 3
+    kept for leak, smoke, gas and CO; a very large home's snapshot waits
+    for room.
+- **Only whole watches.** A watch qualifies only when everything it watches
+  is a sensor or binary sensor. One that also covers a lock, a switch, a
+  climate, a person or a place stays judged in Home Assistant (otherwise that
+  part would be judged by nobody) and says so: "Not eligible for WatchFor
+  sensor groups: contains lock.front_door".
+- **What leaves your home, per sensor:** name, entity ID, area, type, value or
+  state, unit and when it changed — only for the watch's sensors and binary
+  sensors. *Configure › Advanced settings › Send entity IDs with sensor
+  values* (on by default) can keep the entity IDs at home; then only the
+  opaque key goes.
   Motion, occupancy, presence and every kind without a value worth sending
   (energy, sound, …) only say whether they are online. People, phones, zones
   and location sensors are never sent, not even when picked one by one.
@@ -62,6 +74,13 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Devices coming back during the restart grace ride on the next snapshot.
 - Diagnostics show counts per watch (sensors, snapshots, chunks, bytes) and
   never the salt, names, ids or keys.
+
+### Known limitations
+
+- When Home Assistant can't reach the WatchFor API for 30 minutes while its
+  pings still arrive, it stops sending values and judges the watch itself
+  again. If WatchFor already has a group incident open for those sensors, a
+  "Run Failed" incident for the same problem can open next to it.
 
 ## 0.3.3 — 2026-12-13
 

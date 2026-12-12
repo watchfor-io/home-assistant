@@ -434,6 +434,20 @@ export function ownerEntries(variant = "") {
     }
     const smoke = watchList.find((w) => w.id === "smoke");
     if (smoke) smoke.sensor_groups = { state: "refused", count: 3, sensors: [], url: "https://watchfor.io/dashboard/organization/monitors/hb-smoke?tab=alerting" };
+    // A watch that also covers a lock and a cover: not eligible, Home Assistant keeps judging it.
+    const door = watchList.find((w) => w.id === "door");
+    if (door)
+      door.sensor_groups = {
+        state: "not_eligible",
+        count: 2,
+        sensors: [
+          { entity_id: "binary_sensor.front_door", name: "Front door", online_only: false },
+          { entity_id: "binary_sensor.patio_door", name: "Patio door", online_only: false },
+        ],
+        blockers: ["cover.garage_door", "lock.front_door"],
+        blockers_more: 0,
+        url: "https://watchfor.io/dashboard/organization/monitors/hb-door?tab=alerting",
+      };
   }
   if (variant === "nohosts") hostList = [];
   if (variant === "nomonitors") {

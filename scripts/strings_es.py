@@ -308,7 +308,7 @@ S = {
             },
             "sensor_groups": {
                 "title": "Grupos de sensores: los evalúa WatchFor",
-                "description": "WatchFor evalúa estas vigilancias con los grupos de sensores configurados en WatchFor (fuga de agua, humo, baterías, dispositivos sin conexión…). Home Assistant envía los valores de los sensores indicados —cada pocos minutos, y los cambios de fugas, humo, gas y CO al momento— y ya no evalúa estas vigilancias por sí mismo. Cada nombre abre las reglas de esa vigilancia en WatchFor.\n\n{watches}\n\nSe envía de cada sensor: nombre, área, tipo, valor o estado, unidad y cuándo cambió. Sensores de movimiento, ocupación, presencia y otros sin un valor que merezca enviarse: solo si están en línea. Nunca se envía: atributos, personas, teléfonos, lugares. [Qué sale de tu casa]({privacy_url})",
+                "description": "WatchFor evalúa estas vigilancias con los grupos de sensores configurados en WatchFor (fuga de agua, humo, baterías, dispositivos sin conexión…). Home Assistant envía los valores de los sensores indicados —cada pocos minutos, y los cambios de fugas, humo, gas y CO al momento— y ya no evalúa estas vigilancias por sí mismo. Cada nombre abre las reglas de esa vigilancia en WatchFor.\n\n{watches}\n\nSe envía de cada sensor: nombre, ID de entidad (salvo que lo desactives en la configuración avanzada), área, tipo, valor o estado, unidad y cuándo cambió. Sensores de movimiento, ocupación, presencia y otros sin un valor que merezca enviarse: solo si están en línea. Nunca se envía: atributos, personas, teléfonos, lugares. [Qué sale de tu casa]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Editar o quitar una vigilancia",
@@ -382,6 +382,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Permitir reconocer incidentes por voz",
                     "report_ok_items": "Incluir en los informes los sensores sin problemas",
+                    "send_entity_ids": "Enviar los ID de entidad con los valores de los sensores",
                     "poll_interval": "Consultar WatchFor cada",
                     "silence_minutes": "Avisar cuando Home Assistant lleve en silencio",
                     "restart_grace_minutes": "Un reinicio planificado puede durar hasta",
@@ -398,6 +399,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Los asistentes de voz no saben quién habla, así que por defecto solo pueden leer WatchFor. Actívalo para que también puedan reconocer incidentes, y nada más.",
                     "report_ok_items": "Cada informe a WatchFor enumera los sensores vigilados que tienen un problema; si lo activas, también enumera los que están bien (nombre, área, estado), hasta 10 KB. Desactivado: solo problemas y recuentos.",
+                    "send_entity_ids": "Solo para las vigilancias que evalúa WatchFor (grupos de sensores): los informes incluyen el ID de entidad de cada sensor (p. ej. binary_sensor.kitchen_leak), útil para el soporte. Desactivado: solo una clave que no se puede rastrear (los nombres se siguen enviando).",
                     "poll_interval": "Cada cuánto pregunta Home Assistant a WatchFor si hay novedades (cada 60 s ≈ 1–2 peticiones por minuto).",
                     "silence_minutes": "La vigilancia «Home Assistant en línea» avisa cuando WatchFor no recibe nada durante este tiempo.",
                     "restart_grace_minutes": "Un reinicio planificado abre una ventana de mantenimiento de esta duración, para que no genere avisos.",

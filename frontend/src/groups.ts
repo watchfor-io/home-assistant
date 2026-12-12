@@ -385,8 +385,8 @@ export function expiryTone(days: number): ExpiryTone {
   return "success";
 }
 
-export type SensorGroupsState = "active" | "no_sensors" | "refused" | "waiting";
-const SENSOR_GROUP_STATES: readonly SensorGroupsState[] = ["active", "no_sensors", "refused", "waiting"];
+export type SensorGroupsState = "active" | "not_eligible" | "no_sensors" | "refused" | "waiting";
+const SENSOR_GROUP_STATES: readonly SensorGroupsState[] = ["active", "not_eligible", "no_sensors", "refused", "waiting"];
 
 export interface SensorGroupsView {
   state: SensorGroupsState;
@@ -397,6 +397,9 @@ export interface SensorGroupsView {
   sensors: { entityId: string | null; name: string; onlineOnly: boolean }[];
   /** Sensors beyond the listed ones. */
   more: number;
+  /** Not eligible: what the watch also covers that can't be sent, and how many more. */
+  blockers: string[];
+  blockersMore: number;
   url: string | null;
 }
 
@@ -404,7 +407,11 @@ export interface SensorGroupsView {
 export function sensorGroupsView(w: WfWatch): SensorGroupsView | null {
   const sg = w.sensor_groups;
   if (!sg || typeof sg !== "object") return null;
-  const state = SENSOR_GROUP_STATES.find((s) => s === sg.state) ?? "waiting";
+  const blockers = (Array.isArray(sg.blockers) ? sg.blockers : []).filter((b): b is string => typeof b === "string" && b !== "");
+  const blockersMore = typeof sg.blockers_more === "number" && sg.blockers_more > 0 ? Math.floor(sg.blockers_more) : 0;
+  const known = SENSOR_GROUP_STATES.find((s) => s === sg.state) ?? "waiting";
+  // "Not eligible" needs something to name; without it the watch just waits.
+  const state = known === "not_eligible" && !blockers.length ? "waiting" : known;
   const sensors = (Array.isArray(sg.sensors) ? sg.sensors : [])
     .filter((s) => !!s && typeof s.name === "string" && s.name.trim() !== "")
     .map((s) => ({
@@ -420,6 +427,8 @@ export function sensorGroupsView(w: WfWatch): SensorGroupsView | null {
     minutes: Math.max(1, Math.round(interval / 60)),
     sensors,
     more: count - sensors.length,
+    blockers,
+    blockersMore,
     url: typeof sg.url === "string" && sg.url ? sg.url : null,
   };
 }

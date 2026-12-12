@@ -309,7 +309,7 @@ S = {
             },
             "sensor_groups": {
                 "title": "Groupes de capteurs : jugés par WatchFor",
-                "description": "WatchFor juge ces surveillances avec les groupes de capteurs configurés dans WatchFor (fuite d’eau, fumée, batteries, appareils hors ligne…). Home Assistant envoie les valeurs des capteurs listés — toutes les quelques minutes, et immédiatement pour les changements de fuite, de fumée, de gaz et de CO — et ne juge plus ces surveillances lui-même. Chaque nom ouvre les règles de cette surveillance dans WatchFor.\n\n{watches}\n\nEnvoyé pour chaque capteur : nom, pièce, type, valeur ou état, unité et date du dernier changement. Capteurs de mouvement, d’occupation, de présence et autres capteurs sans valeur utile : seulement s’ils sont en ligne. Jamais envoyé : attributs, personnes, téléphones, lieux. [Ce qui quitte votre maison]({privacy_url})",
+                "description": "WatchFor juge ces surveillances avec les groupes de capteurs configurés dans WatchFor (fuite d’eau, fumée, batteries, appareils hors ligne…). Home Assistant envoie les valeurs des capteurs listés — toutes les quelques minutes, et immédiatement pour les changements de fuite, de fumée, de gaz et de CO — et ne juge plus ces surveillances lui-même. Chaque nom ouvre les règles de cette surveillance dans WatchFor.\n\n{watches}\n\nEnvoyé pour chaque capteur : nom, ID d’entité (sauf si désactivé dans les paramètres avancés), pièce, type, valeur ou état, unité et date du dernier changement. Capteurs de mouvement, d’occupation, de présence et autres capteurs sans valeur utile : seulement s’ils sont en ligne. Jamais envoyé : attributs, personnes, téléphones, lieux. [Ce qui quitte votre maison]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Modifier ou supprimer une surveillance",
@@ -383,6 +383,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Autoriser l'acquittement vocal des incidents",
                     "report_ok_items": "Inclure aussi les capteurs sans problème dans les rapports",
+                    "send_entity_ids": "Envoyer les ID d’entité avec les valeurs des capteurs",
                     "poll_interval": "Interroger WatchFor toutes les",
                     "silence_minutes": "Alerter quand Home Assistant reste silencieux pendant",
                     "restart_grace_minutes": "Un redémarrage planifié peut durer jusqu'à",
@@ -399,6 +400,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Les assistants vocaux ne savent pas qui parle : par défaut, ils peuvent seulement lire WatchFor. Activez cette option pour leur permettre aussi d'acquitter des incidents — rien d'autre.",
                     "report_ok_items": "Chaque rapport envoyé à WatchFor liste les capteurs surveillés qui ont un problème ; avec cette option, il liste aussi ceux qui vont bien (nom, pièce, état), jusqu'à 10 Ko. Désactivé : uniquement les problèmes et les totaux.",
+                    "send_entity_ids": "Uniquement pour les surveillances que WatchFor juge (groupes de capteurs) : les rapports contiennent l’ID d’entité de chaque capteur (p. ex. binary_sensor.kitchen_leak), utile pour l’assistance. Désactivé : seulement une clé impossible à relier (les noms sont toujours envoyés).",
                     "poll_interval": "Fréquence à laquelle Home Assistant demande les nouveautés à WatchFor (toutes les 60 s ≈ 1 à 2 requêtes par minute).",
                     "silence_minutes": "La surveillance « Home Assistant en ligne » alerte quand WatchFor ne reçoit rien pendant ce temps.",
                     "restart_grace_minutes": "Un redémarrage planifié ouvre une fenêtre de maintenance de cette durée, pour qu'il ne déclenche pas d'alerte.",

@@ -20,6 +20,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
 
+from custom_components.watchfor.const import (
+    VALUES_REPORTS_PER_MINUTE,
+    VALUES_SAFETY_RESERVE,
+)
 from custom_components.watchfor.values import (
     MAX_CHUNK_BYTES,
     Envelope,
@@ -67,6 +71,14 @@ def make_home(hass: HomeAssistant, count: int) -> list[str]:
     return ids
 
 
+def batch_seconds(chunks: int) -> int:
+    """1 s apart, at most 25 chunks in any 60 s (28 minus the safety reserve)."""
+    room = VALUES_REPORTS_PER_MINUTE - VALUES_SAFETY_RESERVE
+    if chunks <= room:
+        return chunks - 1
+    return 60 * ((chunks - 1) // room) + (chunks - 1) % room
+
+
 @pytest.mark.parametrize("count", [100, 500, 1000])
 async def test_snapshot_cost(hass: HomeAssistant, count: int) -> None:
     hass.config.location_name = "Holiday home"
@@ -109,6 +121,6 @@ async def test_snapshot_cost(hass: HomeAssistant, count: int) -> None:
         f"{size / count:.0f} B/item, dropped {dropped}; "
         f"snapshot median {statistics.median(runs):.1f} ms (max {max(runs):.1f}), "
         f"peak {peak / 1024:.0f} KiB; delta of {len(sent)} items {len(body.encode())} B "
-        f"in {delta_ms:.2f} ms; at 1 s per chunk the batch takes {chunks - 1} s"
+        f"in {delta_ms:.2f} ms; the batch takes {batch_seconds(chunks)} s"
     )
     assert statistics.median(runs) < 50

@@ -310,7 +310,7 @@ S = {
             },
             "sensor_groups": {
                 "title": "Sensorgruppen: WatchFor bewertet",
-                "description": "WatchFor bewertet diese Wächter mit den in WatchFor eingerichteten Sensorgruppen (Wasserleck, Rauch, Batterien, Geräte offline …). Home Assistant sendet die Werte der aufgeführten Sensoren – alle paar Minuten, Änderungen bei Wasser, Rauch, Gas und CO sofort – und bewertet diese Wächter nicht mehr selbst. Jeder Name öffnet die Regeln dieses Wächters in WatchFor.\n\n{watches}\n\nPro Sensor gesendet: Name, Bereich, Typ, Wert oder Zustand, Einheit und wann er sich geändert hat. Bewegungs-, Belegungs- und Anwesenheitssensoren und andere Sensoren ohne sendenswerten Wert: nur, ob sie online sind. Nie gesendet: Attribute, Personen, Telefone, Orte. [Was dein Zuhause verlässt]({privacy_url})",
+                "description": "WatchFor bewertet diese Wächter mit den in WatchFor eingerichteten Sensorgruppen (Wasserleck, Rauch, Batterien, Geräte offline …). Home Assistant sendet die Werte der aufgeführten Sensoren – alle paar Minuten, Änderungen bei Wasser, Rauch, Gas und CO sofort – und bewertet diese Wächter nicht mehr selbst. Jeder Name öffnet die Regeln dieses Wächters in WatchFor.\n\n{watches}\n\nPro Sensor gesendet: Name, Entitäts-ID (außer in den erweiterten Einstellungen ausgeschaltet), Bereich, Typ, Wert oder Zustand, Einheit und wann er sich geändert hat. Bewegungs-, Belegungs- und Anwesenheitssensoren und andere Sensoren ohne sendenswerten Wert: nur, ob sie online sind. Nie gesendet: Attribute, Personen, Telefone, Orte. [Was dein Zuhause verlässt]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Wächter bearbeiten oder entfernen",
@@ -384,6 +384,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Sprachassistenten dürfen Vorfälle quittieren",
                     "report_ok_items": "Fehlerfreie Sensoren in Berichte aufnehmen",
+                    "send_entity_ids": "Entitäts-IDs mit den Sensorwerten senden",
                     "poll_interval": "WatchFor abfragen alle",
                     "silence_minutes": "Alarmieren, wenn Home Assistant länger still ist als",
                     "restart_grace_minutes": "Ein geplanter Neustart darf höchstens dauern",
@@ -400,6 +401,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Sprachassistenten wissen nicht, wer spricht, daher können sie WatchFor standardmäßig nur lesen. Schalte das ein, damit sie auch Vorfälle quittieren können – sonst nichts.",
                     "report_ok_items": "Jeder Bericht an WatchFor listet die überwachten Sensoren mit Problem auf; ist das an, auch die fehlerfreien (Name, Bereich, Zustand), bis 10 KB. Aus: nur Probleme und Anzahlen.",
+                    "send_entity_ids": "Nur für Wächter, die WatchFor bewertet (Sensorgruppen): Die Berichte enthalten die Entitäts-ID jedes Sensors (z. B. binary_sensor.kitchen_leak), das hilft dem Support. Aus: nur ein nicht rückverfolgbarer Schlüssel (Namen werden weiter gesendet).",
                     "poll_interval": "Wie oft Home Assistant WatchFor nach Neuigkeiten fragt (alle 60 s ≈ 1–2 Anfragen pro Minute).",
                     "silence_minutes": "Der Wächter „Home Assistant online“ alarmiert, wenn WatchFor so lange nichts hört.",
                     "restart_grace_minutes": "Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst.",

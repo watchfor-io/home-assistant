@@ -132,14 +132,17 @@ export interface WfWatch {
 
 /**
  * Sensor groups of a watch (integration 0.4.0+). "active": Home Assistant sends the sensors' values and WatchFor
- * judges them; the other states mean Home Assistant still judges the watch (no sensor it can send, WatchFor
- * refused the values for a while, or WatchFor's answer is waiting to be confirmed).
+ * judges them; the other states mean Home Assistant still judges the watch (it also covers entities that can't be
+ * sent, it has no sensor at all, WatchFor refused the values for a while, or its answer awaits confirmation).
  */
 export interface WfSensorGroups {
-  state?: "active" | "no_sensors" | "refused" | "waiting" | string | null;
+  state?: "active" | "not_eligible" | "no_sensors" | "refused" | "waiting" | string | null;
   count?: number | null;
   sensors?: { entity_id?: string | null; name?: string | null; online_only?: boolean | null }[] | null;
   more?: number | null;
+  /** "not_eligible": entities the watch also covers that can't be sent (a lock, a switch …). */
+  blockers?: string[] | null;
+  blockers_more?: number | null;
   dropped?: number | null;
   interval_s?: number | null;
   last_values_at?: string | null;

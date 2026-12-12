@@ -279,7 +279,7 @@ S = {
             },
             "sensor_groups": {
                 "title": "Jutiklių grupės: vertina WatchFor",
-                "description": "Šias patikras WatchFor vertina pagal WatchFor nustatytas jutiklių grupes (vandens nuotėkis, dūmai, baterijos, neprisijungę prietaisai …). Home Assistant siunčia išvardytų jutiklių reikšmes – kas kelias minutes, o nuotėkio, dūmų, dujų ir CO pokyčius iškart – ir pats šių patikrų nebevertina. Kiekvienas pavadinimas atveria tos patikros taisykles WatchFor.\n\n{watches}\n\nKiekvienam jutikliui siunčiama: pavadinimas, sritis, tipas, reikšmė ar būsena, matavimo vienetas ir kada ji pasikeitė. Judesio, buvimo ir kitiems jutikliams, kurių reikšmės siųsti neverta: tik ar jie prisijungę. Niekada nesiunčiama: atributai, asmenys, telefonai, vietos. [Kas išeina iš namų]({privacy_url})",
+                "description": "Šias patikras WatchFor vertina pagal WatchFor nustatytas jutiklių grupes (vandens nuotėkis, dūmai, baterijos, neprisijungę prietaisai …). Home Assistant siunčia išvardytų jutiklių reikšmes – kas kelias minutes, o nuotėkio, dūmų, dujų ir CO pokyčius iškart – ir pats šių patikrų nebevertina. Kiekvienas pavadinimas atveria tos patikros taisykles WatchFor.\n\n{watches}\n\nKiekvienam jutikliui siunčiama: pavadinimas, subjekto ID (jei neišjungta išplėstiniuose nustatymuose), sritis, tipas, reikšmė ar būsena, matavimo vienetas ir kada ji pasikeitė. Judesio, buvimo ir kitiems jutikliams, kurių reikšmės siųsti neverta: tik ar jie prisijungę. Niekada nesiunčiama: atributai, asmenys, telefonai, vietos. [Kas išeina iš namų]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Keisti ar šalinti patikrą",
@@ -373,6 +373,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Balsu galima perimti incidentus",
                     "report_ok_items": "Ataskaitose rodyti ir tvarkingus jutiklius",
+                    "send_entity_ids": "Siųsti subjektų ID kartu su jutiklių reikšmėmis",
                     "poll_interval": "Tikrinti WatchFor kas",
                     "silence_minutes": "Įspėti, kai Home Assistant tyli",
                     "restart_grace_minutes": "Planinis paleidimas iš naujo gali trukti iki",
@@ -389,6 +390,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Balso asistentai nežino, kas kalba, todėl numatytai gali tik skaityti WatchFor. Įjunkite, kad jie galėtų ir perimti incidentus – nieko daugiau.",
                     "report_ok_items": "Kiekviena ataskaita WatchFor išvardija stebimus jutiklius su problema; įjungus – ir tvarkingus (pavadinimas, sritis, būsena), iki 10 KB. Išjungus – tik problemos ir skaičiai.",
+                    "send_entity_ids": "Tik patikroms, kurias vertina WatchFor (jutiklių grupės): ataskaitose yra kiekvieno jutiklio subjekto ID (pvz., binary_sensor.kitchen_leak) – tai padeda pagalbai. Išjungus – tik neatsekamas raktas (pavadinimai vis tiek siunčiami).",
                     "poll_interval": "Kaip dažnai Home Assistant klausia WatchFor naujienų (kas 60 s – apie 1–2 užklausos per minutę).",
                     "silence_minutes": "Patikra „Home Assistant veikia“ įspėja, kai WatchFor tiek laiko nieko negirdi.",
                     "restart_grace_minutes": "Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra.",

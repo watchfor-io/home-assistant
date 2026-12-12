@@ -360,6 +360,7 @@ export const nl: Strings = {
   sgSensors: (n) => `${n} ${plural("nl", n, { one: "sensor", other: "sensoren" })} verstuurd`,
   sgOnlineOnly: "alleen online/offline",
   sgRules: "Regels in WatchFor",
+  sgNotEligible: (entities) => `Niet geschikt voor WatchFor-sensorgroepen: bevat ${entities} (kan niet worden verstuurd). Home Assistant blijft deze bewaking zelf beoordelen.`,
   notSetUpTitle: "WatchFor is nog niet verbonden",
   notSetUpBody:
     "Voeg de WatchFor-integratie toe om je monitors hier te zien: Instellingen › Apparaten en diensten › Integratie toevoegen › WatchFor.",

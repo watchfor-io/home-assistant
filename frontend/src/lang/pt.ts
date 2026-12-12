@@ -346,6 +346,7 @@ export const pt: Strings = {
   sgSensors: (n) => `${n} ${plural("pt", n, { one: "sensor enviado", other: "sensores enviados" })}`,
   sgOnlineOnly: "apenas online/offline",
   sgRules: "Regras no WatchFor",
+  sgNotEligible: (entities) => `Não elegível para os grupos de sensores do WatchFor: contém ${entities} (não pode ser enviado). O Home Assistant continua a avaliar esta monitorização.`,
   notSetUpTitle: "O WatchFor ainda não está ligado",
   notSetUpBody:
     "Adicione a integração WatchFor para ver aqui os seus monitores: Configuração › Dispositivos & serviços › Adicionar integração › WatchFor.",

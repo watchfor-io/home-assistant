@@ -309,7 +309,7 @@ S = {
             },
             "sensor_groups": {
                 "title": "Sensorgroepen: WatchFor beoordeelt",
-                "description": "WatchFor beoordeelt deze bewakingen met de sensorgroepen die in WatchFor zijn ingesteld (waterlek, rook, batterijen, offline apparaten …). Home Assistant verstuurt de waarden van de genoemde sensoren — om de paar minuten, en wijzigingen bij lekkage, rook, gas en CO meteen — en beoordeelt deze bewakingen niet meer zelf. Elke naam opent de regels van die bewaking in WatchFor.\n\n{watches}\n\nPer sensor verstuurd: naam, ruimte, type, waarde of status, eenheid en wanneer die veranderde. Bewegings-, bezettings- en aanwezigheidssensoren en andere sensoren zonder zinvolle waarde: alleen of ze online zijn. Nooit verstuurd: attributen, personen, telefoons, plaatsen. [Wat je huis verlaat]({privacy_url})",
+                "description": "WatchFor beoordeelt deze bewakingen met de sensorgroepen die in WatchFor zijn ingesteld (waterlek, rook, batterijen, offline apparaten …). Home Assistant verstuurt de waarden van de genoemde sensoren — om de paar minuten, en wijzigingen bij lekkage, rook, gas en CO meteen — en beoordeelt deze bewakingen niet meer zelf. Elke naam opent de regels van die bewaking in WatchFor.\n\n{watches}\n\nPer sensor verstuurd: naam, entiteit-ID (tenzij uitgezet bij Geavanceerde instellingen), ruimte, type, waarde of status, eenheid en wanneer die veranderde. Bewegings-, bezettings- en aanwezigheidssensoren en andere sensoren zonder zinvolle waarde: alleen of ze online zijn. Nooit verstuurd: attributen, personen, telefoons, plaatsen. [Wat je huis verlaat]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Bewaking wijzigen of verwijderen",
@@ -383,6 +383,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Spraak mag incidenten bevestigen",
                     "report_ok_items": "Gezonde sensoren opnemen in rapporten",
+                    "send_entity_ids": "Entiteit-ID's meesturen met de sensorwaarden",
                     "poll_interval": "WatchFor controleren elke",
                     "silence_minutes": "Waarschuwen als Home Assistant stil is gedurende",
                     "restart_grace_minutes": "Een geplande herstart mag duren tot",
@@ -399,6 +400,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Spraakassistenten weten niet wie er praat, dus standaard kunnen ze WatchFor alleen lezen. Zet dit aan om ze ook incidenten te laten bevestigen — verder niets.",
                     "report_ok_items": "Elk rapport aan WatchFor noemt de bewaakte sensoren met een probleem; staat dit aan, dan ook de sensoren die in orde zijn (naam, ruimte, status), tot 10 KB. Uit: alleen problemen en aantallen.",
+                    "send_entity_ids": "Alleen voor bewakingen die WatchFor beoordeelt (sensorgroepen): de rapporten bevatten de entiteit-ID van elke sensor (bijv. binary_sensor.kitchen_leak), handig voor support. Uit: alleen een sleutel die niet te herleiden is (namen worden nog steeds verstuurd).",
                     "poll_interval": "Hoe vaak Home Assistant WatchFor om nieuws vraagt (elke 60 s ≈ 1–2 verzoeken per minuut).",
                     "silence_minutes": "De bewaking ‘Home Assistant online’ waarschuwt als WatchFor zo lang niets hoort.",
                     "restart_grace_minutes": "Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt.",

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
-import itertools
 import json
 import logging
 from typing import Any
@@ -44,6 +43,7 @@ from custom_components.watchfor.sensor_groups import (
     timestamp,
 )
 from custom_components.watchfor.values import MAX_CHUNK_BYTES
+from custom_components.watchfor.watches import CustomEvaluator
 
 from .conftest import (
     NOW,
@@ -72,7 +72,7 @@ SENSORS = [LEAK, BATTERY, MOTION, FREEZER, DOOR]
 HOME_WATCH = {
     "id": "home1",
     "name": "Home sensors",
-    "target": {"entity_id": [*SENSORS, "person.anna", "light.hall"]},
+    "target": {"entity_id": SENSORS},
     "condition": "unavailable",
     "severity": "warning",
 }
@@ -204,6 +204,7 @@ async def start(
     data: dict[str, Any] | None = None,
     watches: list[dict[str, Any]] | None = None,
     heartbeats: dict[str, Any] | None = None,
+    options: dict[str, Any] | None = None,
 ) -> MockConfigEntry:
     freezer.move_to(NOW)
     hass.config.location_name = "Home"
@@ -212,7 +213,9 @@ async def start(
         hass,
         make_config_entry(
             data=entry_data(heartbeats=heartbeats or {KEY: dict(REF)}, **(data or {})),
-            options=entry_options(presets=NO_PRESETS, watches=watches or [HOME_WATCH]),
+            options=entry_options(
+                presets=NO_PRESETS, watches=watches or [HOME_WATCH], **(options or {})
+            ),
         ),
     )
     # One turn of the clock: a snapshot due "now" goes out.
@@ -261,14 +264,13 @@ async def test_not_offered_keeps_v1_and_says_values_capable(
     # A watch with nothing it could send says so.
     [(_, light)] = v1(mock_send_ping, LIGHT_REF["ping_url"])
     assert light["source"]["values_capable"] is False
-    # Asked once (only the capable watch), then one probe every 15 minutes.
-    assert server.mock.await_count == 1
-    server.mock.assert_awaited_with(MONITOR)
+    # Both custom watches asked once, then one probe every 15 minutes.
+    assert server.mock.await_count == 2
     for _ in range(14):
         await advance(hass, freezer, 60)
-    assert server.mock.await_count == 1
-    await advance(hass, freezer, 60)
     assert server.mock.await_count == 2
+    await advance(hass, freezer, 60)
+    assert server.mock.await_count == 3
     # The salt was made once and kept.
     salt = entry.data[CONF_SENSOR_KEY_SALT]
     assert len(salt) == 32
@@ -295,7 +297,7 @@ async def test_switch_to_values_and_back(
     assert snap["batch"]["parts"] == 1
     assert snap["interval"] == 300
     items = {i["id"]: i for i in snap["items"]}
-    assert set(items) == set(SENSORS)  # never the person or the light
+    assert set(items) == set(SENSORS)
     # Safety first, then batteries, then the rest (by entity id).
     assert [i["id"] for i in snap["items"]] == [LEAK, BATTERY, DOOR, MOTION, FREEZER]
     assert items[MOTION] == {
@@ -497,36 +499,49 @@ async def test_deltas(
     assert sender(entry).diagnostics()["pending_changes"] == 0
 
 
-async def test_delta_bucket_and_gap(
+async def test_safety_deltas_skip_the_bucket(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
     server: Server,
     mock_send_ping: AsyncMock,
 ) -> None:
-    """Six deltas a minute, a burst of three; the snapshot respects the v1 gap."""
+    """Doors wait for the bucket and the window; leak, smoke, gas and CO don't."""
     server.answers[MONITOR] = groups()
     entry = await start(hass, freezer)
     await advance(hass, freezer, 15)
+    values_sender = sender(entry)
+    now = timestamp()
+    # After a burst of door changes the bucket is empty: the next door waits.
+    values_sender._tokens = 0.0
+    values_sender._tokens_at = now
+    values_sender._pending = {DOOR: 1}
+    values_sender._delta_due = now
+    assert values_sender._delta_ready_at(now) == pytest.approx(now + 10)
+    # A full window (25 of 28 in the last minute) holds doors and chunks.
+    values_sender._tokens = 3.0
+    values_sender._sent_times.extend([now - 30] * 25)
+    assert values_sender._delta_ready_at(now) == pytest.approx(now + 30)
+    assert values_sender._chunk_ready_at(now) == pytest.approx(now + 30)
+    # … but not a leak, which may use the reserve (up to 28).
+    values_sender._pending = {DOOR: 1, LEAK: 2}
+    assert values_sender._delta_ready_at(now) == now
+    values_sender._sent_times.extend([now - 20] * 3)
+    assert values_sender._delta_ready_at(now) == pytest.approx(now + 30)
+    values_sender._sent_times.clear()
+    values_sender._pending = {}
+    values_sender._delta_due = None
+    # Through the real flow: bucket empty, door changed, then a leak → 2 s.
+    values_sender._tokens = 0.0
+    values_sender._tokens_at = timestamp()
     mock_send_ping.reset_mock()
-    times = []
-    state = "off"
-    for _ in range(5):
-        state = "on" if state == "off" else "off"
-        hass.states.async_set(LEAK, state, {"device_class": "moisture"})
-        for _ in range(4):
-            await advance(hass, freezer, 1)
-            if len(values(mock_send_ping)) > len(times):
-                times.append(timestamp())
-    for _ in range(30):
-        await advance(hass, freezer, 1)
-        if len(values(mock_send_ping)) > len(times):
-            times.append(timestamp())
-    gaps = [b - a for a, b in itertools.pairwise(times)]
-    assert len(times) >= 4
-    # The fourth waited for a token (10 s after the burst of three).
-    assert max(gaps) >= 5
-    assert sender(entry).deltas_sent == len(times)
-    assert sender(entry).diagnostics()["deltas_sent"] == len(times)
+    hass.states.async_set(DOOR, "on", {"device_class": "door"})
+    await advance(hass, freezer, 1)
+    hass.states.async_set(LEAK, "on", {"device_class": "moisture"})
+    await advance(hass, freezer, 2.5)
+    [delta] = values(mock_send_ping)
+    assert {i["id"] for i in delta["items"]} == {LEAK, DOOR}
+    # The leak didn't use a token.
+    assert values_sender._tokens == 0.0
 
 
 async def test_restart_grace_and_hold(
@@ -642,6 +657,15 @@ async def test_refused_values_back_off_to_v1(
     assert caplog.text.count("refused the sensor values") == 1
     payload = manager(entry).watches_payload()[0]["sensor_groups"]
     assert payload["state"] == "refused"
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "sensor_groups"}
+    )
+    assert result["description_placeholders"]["watches"].endswith(
+        "WatchFor refused the values for now; Home Assistant judges this watch "
+        "until it tries again"
+    )
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["watches"][0]["sensor_groups"]["refused_for_s"] == 900
     # 15 minutes later values again; refused again → 30 minutes, no new log.
@@ -755,13 +779,13 @@ async def test_large_home_chunks(
     assert sender(entry).largest_chunk <= MAX_CHUNK_BYTES
 
 
-async def test_no_sensors_to_send(
+async def test_nothing_to_send_is_not_eligible(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
     server: Server,
     mock_send_ping: AsyncMock,
 ) -> None:
-    """On in WatchFor, but nothing to send: Home Assistant keeps judging."""
+    """On in WatchFor, but the watch covers a light: Home Assistant keeps judging."""
     server.answers["hb_light"] = groups()
     entry = await start(
         hass,
@@ -773,16 +797,18 @@ async def test_no_sensors_to_send(
     heartbeats = manager(entry)
     light = heartbeats.runners["watch_light1"]
     assert light.values is None
-    # Not asked (nothing it could send), so WatchFor's answer is unknown.
-    assert heartbeats.sensor_groups_facts(light) is None
-    heartbeats.capabilities._answers["hb_light"] = type(
-        heartbeats.capabilities._answers.get("hb_light")
-        or next(iter(Capabilities({MONITOR: groups().as_dict()}, 0)._answers.values()))
-    )(groups(), timestamp(), timestamp())
+    facts = heartbeats.sensor_groups_facts(light)
+    assert facts is not None
+    assert facts["state"] == "not_eligible"
+    assert facts["blockers"] == ["light.hall"]
+    assert facts["count"] == 0
+    # A watch that covers nothing at all (yet).
+    assert isinstance(light.evaluator, CustomEvaluator)
+    light.evaluator.entity_ids = set()
     facts = heartbeats.sensor_groups_facts(light)
     assert facts is not None
     assert facts["state"] == "no_sensors"
-    assert facts["count"] == 0
+    assert not heartbeats.values_capable(light)
 
 
 async def test_diagnostics_redact_the_salt(
@@ -915,6 +941,7 @@ async def test_sender_odds_and_ends(
         key="backups", name="Backups", kind="preset", monitor_id="m", ping_url="u"
     )
     assert heartbeats.values_entities(preset) == []
+    assert heartbeats.values_blockers(preset) == []
     heartbeats._stopping = True
     heartbeats._sync_values(runner(entry), timestamp())
     heartbeats._stopping = False
@@ -955,11 +982,6 @@ async def test_options_flow_shows_sensor_groups(
         watches=[watch, LIGHT_WATCH],
         heartbeats={KEY: dict(REF), "watch_light1": dict(LIGHT_REF)},
     )
-    heartbeats = manager(entry)
-    # The light watch: WatchFor has it on, nothing to send.
-    await heartbeats.capabilities.async_refresh(
-        entry.runtime_data.client, ["hb_light"], timestamp()
-    )
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert "sensor_groups" in result["menu_options"]
     result = await hass.config_entries.options.async_configure(
@@ -976,7 +998,10 @@ async def test_options_flow_shows_sensor_groups(
     assert "Hall motion (online/offline only)" in home
     assert home.endswith(" and 16 more")
     assert light.startswith("**[Hall light](")
-    assert light.endswith("so Home Assistant keeps judging this watch")
+    assert light.endswith(
+        " · not eligible for WatchFor sensor groups: contains light.hall, which "
+        "can't be sent. Home Assistant keeps judging this watch"
+    )
     assert result["description_placeholders"]["privacy_url"].startswith("https://")
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] == "menu"
@@ -1008,8 +1033,8 @@ async def test_very_large_home_is_paced(
     server: Server,
     mock_send_ping: AsyncMock,
 ) -> None:
-    """1,000 sensors (>24 chunks): at most 24 chunks a minute, deltas still fit."""
-    ids = [f"sensor.living_room_multisensor_{n:04d}_temperature" for n in range(1000)]
+    """1,000 sensors: ≤ 28 pings in any minute, a leak still goes within ~2 s."""
+    ids = [f"sensor.living_room_multisensor_{n:04d}_temperature" for n in range(999)]
     for entity_id in ids:
         hass.states.async_set(
             entity_id,
@@ -1020,22 +1045,33 @@ async def test_very_large_home_is_paced(
                 "friendly_name": f"Living room multisensor {entity_id[-16:-12]}",
             },
         )
+    sent_at: list[float] = []
+    mock_send_ping.side_effect = lambda *a, **k: sent_at.append(timestamp())
     server.answers[MONITOR] = groups()
     entry = await start(
-        hass, freezer, watches=[{**HOME_WATCH, "target": {"entity_id": ids}}]
+        hass, freezer, watches=[{**HOME_WATCH, "target": {"entity_id": [LEAK, *ids]}}]
     )
     parts = values(mock_send_ping)[0]["batch"]["parts"]
-    assert 24 < parts <= 32
-    await advance(hass, freezer, 1)
-    assert len(values(mock_send_ping)) == 1
-    await advance(hass, freezer, 1.5)
-    assert len(values(mock_send_ping)) == 2
-    for _ in range(parts):
-        await advance(hass, freezer, 2.5)
-    chunks = values(mock_send_ping)
+    assert 25 < parts <= 32
+    started = sent_at[0]
+    for _ in range(10):
+        await advance(hass, freezer, 1)
+    # A leak in the middle of the snapshot goes at once, between the chunks.
+    hass.states.async_set(LEAK, "on", {"device_class": "moisture"})
+    for _ in range(3):
+        await advance(hass, freezer, 1)
+    assert [v["mode"] for v in values(mock_send_ping)].count("delta") == 1
+    for _ in range(80):
+        await advance(hass, freezer, 1)
+    chunks = [v for v in values(mock_send_ping) if v["mode"] == "values"]
     assert len(chunks) == parts
     assert sum(len(c["items"]) for c in chunks) + chunks[0]["dropped"] == 1000
     assert sender(entry).largest_chunk <= MAX_CHUNK_BYTES
+    # Never more than 28 values pings in any 60 s; the rest waited a minute.
+    assert all(
+        sum(1 for t in sent_at if start <= t < start + 60) <= 28 for start in sent_at
+    )
+    assert sent_at[-1] - started >= 60
 
 
 async def test_slow_answer_never_holds_reports(
@@ -1069,3 +1105,132 @@ async def test_slow_answer_never_holds_reports(
     await heartbeats._refresh_sensor_groups()
     assert server.mock.await_count == count
     heartbeats._reading_groups = False
+
+
+# ------------------------------------------------------- eligibility (M1)
+
+
+async def test_mixed_watch_stays_judged_in_home_assistant(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    server: Server,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """A sensor plus a lock: not eligible, so nothing goes unjudged."""
+    hass.states.async_set("lock.front_door", "locked")
+    switches = [f"switch.plug_{n}" for n in range(6)]
+    for entity_id in switches:
+        hass.states.async_set(entity_id, "on")
+    watch = {
+        **HOME_WATCH,
+        "target": {"entity_id": [LEAK, "lock.front_door", *switches]},
+    }
+    server.answers[MONITOR] = groups()
+    entry = await start(hass, freezer, watches=[watch])
+    heartbeats = manager(entry)
+    assert not heartbeats.values_capable(runner(entry))
+    assert runner(entry).values is None
+    assert values(mock_send_ping) == []
+    # Still the v1 report, saying it can't send values.
+    [(_, body)] = v1(mock_send_ping)
+    assert body["source"]["values_capable"] is False
+    facts = heartbeats.sensor_groups_facts(runner(entry))
+    assert facts is not None
+    assert facts["state"] == "not_eligible"
+    assert facts["blockers"] == ["lock.front_door", *switches]
+    assert facts["blockers_more"] == 0
+    assert [s["entity_id"] for s in facts["sensors"]] == [LEAK]
+    # The lock part keeps being judged here: a lock change still reports v1.
+    mock_send_ping.reset_mock()
+    hass.states.async_set("lock.front_door", "unavailable")
+    await advance(hass, freezer, 15)
+    assert [signal for signal, _ in v1(mock_send_ping)] == ["fail"]
+    # Configure › Sensor groups names what keeps it out.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "sensor_groups"}
+    )
+    line = result["description_placeholders"]["watches"]
+    assert line.endswith(
+        " · not eligible for WatchFor sensor groups: contains lock.front\\_door, "
+        "switch.plug\\_0, switch.plug\\_1, switch.plug\\_2, switch.plug\\_3 and 2 "
+        "more, which can't be sent. Home Assistant keeps judging this watch"
+    )
+    # When the lock leaves the watch, WatchFor may judge it (next read).
+    entities = runner(entry).evaluator.entity_ids  # type: ignore[union-attr]
+    entities.clear()
+    entities.add(LEAK)
+    assert heartbeats.values_capable(runner(entry))
+    for _ in range(5):
+        await advance(hass, freezer, 60)
+    assert runner(entry).values is not None
+
+
+async def test_a_person_makes_a_watch_not_eligible(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    server: Server,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """People, phones and places are never sent: such a watch stays v1."""
+    server.answers[MONITOR] = groups()
+    watch = {**HOME_WATCH, "target": {"entity_id": [*SENSORS, "person.anna"]}}
+    entry = await start(hass, freezer, watches=[watch])
+    assert runner(entry).values is None
+    assert values(mock_send_ping) == []
+    facts = manager(entry).sensor_groups_facts(runner(entry))
+    assert facts is not None
+    assert facts["blockers"] == ["person.anna"]
+
+
+async def test_many_blockers_are_counted(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    server: Server,
+    mock_send_ping: AsyncMock,
+) -> None:
+    switches = [f"switch.s{n:02d}" for n in range(14)]
+    for entity_id in switches:
+        hass.states.async_set(entity_id, "on")
+    server.answers[MONITOR] = groups()
+    watch = {**HOME_WATCH, "target": {"entity_id": [LEAK, *switches]}}
+    entry = await start(hass, freezer, watches=[watch])
+    facts = manager(entry).sensor_groups_facts(runner(entry))
+    assert facts is not None
+    assert len(facts["blockers"]) == 10
+    assert facts["blockers_more"] == 4
+
+
+# ---------------------------------------------------------- send entity ids
+
+
+async def test_entity_ids_can_stay_home(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    server: Server,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """Send entity IDs off: no ``id``, not even as a fallback name."""
+    server.answers[MONITOR] = groups()
+    entry = await start(hass, freezer, options={"send_entity_ids": False})
+    assert manager(entry).send_entity_ids is False
+    raw = next(c.args[3] for c in mock_send_ping.await_args_list if c.args[3])
+    for entity_id in SENSORS:
+        assert entity_id not in raw
+    [snap] = values(mock_send_ping)
+    assert all("id" not in i for i in snap["items"])
+    names = {i["key"]: i["name"] for i in snap["items"]}
+    # The freezer has no name of its own: its type stands in for it.
+    assert "temperature" in names.values()
+    assert "Kitchen leak" in names.values()
+    # Deltas too.
+    mock_send_ping.reset_mock()
+    hass.states.async_set(LEAK, "on", {"device_class": "moisture"})
+    await advance(hass, freezer, 3)
+    [delta] = values(mock_send_ping)
+    assert "id" not in delta["items"][0]
+    assert delta["items"][0]["name"] == "moisture"
+    # The card still lists them by entity id (that stays in Home Assistant).
+    facts = manager(entry).sensor_groups_facts(runner(entry))
+    assert facts is not None
+    assert {s["entity_id"] for s in facts["sensors"]} == set(SENSORS)

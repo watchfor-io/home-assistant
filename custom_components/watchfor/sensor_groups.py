@@ -46,13 +46,14 @@ from .const import (
     SENSOR_GROUPS_REFRESH,
     USER_AGENT,
     VALUES_CHUNK_GAP_SECONDS,
-    VALUES_CHUNKS_PER_MINUTE,
     VALUES_DELTA_BURST,
     VALUES_DELTA_REFILL_SECONDS,
     VALUES_INTERVAL_SECONDS,
     VALUES_NORMAL_DELAY_SECONDS,
     VALUES_RATE_LIMIT_SECONDS,
+    VALUES_REPORTS_PER_MINUTE,
     VALUES_RETRY_SECONDS,
+    VALUES_SAFETY_RESERVE,
     VALUES_URGENT_DELAY_SECONDS,
 )
 from .values import (
@@ -227,7 +228,8 @@ class ValuesSender:
         self._tokens = float(VALUES_DELTA_BURST)
         self._tokens_at = 0.0
         self._last_send = 0.0
-        self._chunk_gap = VALUES_CHUNK_GAP_SECONDS
+        # When the last values pings went (any kind): one 60 s window.
+        self._sent_times: deque[float] = deque()
         self._next_snapshot = 0.0
         self._wait_until = 0.0
         self._timer: CALLBACK_TYPE | None = None
@@ -339,17 +341,47 @@ class ValuesSender:
         )
         self._tokens_at = now
 
+    def _room_at(self, now: float, limit: int) -> float:
+        """When fewer than ``limit`` pings are left in the last 60 s."""
+        window = self._sent_times
+        while window and window[0] <= now - 60:
+            window.popleft()
+        if len(window) < limit:
+            return now
+        return window[-limit] + 60
+
+    def _chunk_ready_at(self, now: float) -> float:
+        """When the next snapshot chunk may go (gap, shared window)."""
+        return max(
+            self._last_send + VALUES_CHUNK_GAP_SECONDS,
+            self._room_at(now, VALUES_REPORTS_PER_MINUTE - VALUES_SAFETY_RESERVE),
+        )
+
     def _delta_ready_at(self, now: float) -> float:
-        """When the waiting changes may go (bucket, gap, coalescing)."""
+        """When the waiting changes may go (coalescing, gap, bucket, window).
+
+        Leak, smoke, gas and CO skip the token bucket and may use the
+        window's reserve: they go within about 2 s whatever went before.
+        """
+        due = self._delta_due or now
+        if URGENCY_URGENT in self._pending.values():
+            return max(
+                due,
+                self._last_send + VALUES_CHUNK_GAP_SECONDS,
+                self._room_at(now, VALUES_REPORTS_PER_MINUTE),
+            )
         self._refill(now)
         token_at = (
             now
             if self._tokens >= 1
             else now + (1 - self._tokens) * VALUES_DELTA_REFILL_SECONDS
         )
-        urgent = URGENCY_URGENT in self._pending.values()
-        gap = VALUES_CHUNK_GAP_SECONDS if urgent else MIN_PING_GAP_SECONDS
-        return max(self._delta_due or now, token_at, self._last_send + gap)
+        return max(
+            due,
+            token_at,
+            self._last_send + MIN_PING_GAP_SECONDS,
+            self._room_at(now, VALUES_REPORTS_PER_MINUTE - VALUES_SAFETY_RESERVE),
+        )
 
     @callback
     def _plan(self) -> None:
@@ -357,7 +389,7 @@ class ValuesSender:
         if self._stopped:
             return
         now = timestamp()
-        at = self._last_send + self._chunk_gap if self._queue else self._next_snapshot
+        at = self._chunk_ready_at(now) if self._queue else self._next_snapshot
         if self._pending:
             at = min(at, self._delta_ready_at(now))
         self._wake(max(at, self._wait_until))
@@ -411,7 +443,7 @@ class ValuesSender:
             return
         if not self._queue and now >= self._next_snapshot:
             self._capture(now)
-        if self._queue and now >= self._last_send + self._chunk_gap:
+        if self._queue and now >= self._chunk_ready_at(now):
             await self._send_chunk(now)
             return
         if self._pending and now >= self._delta_ready_at(now):
@@ -424,7 +456,11 @@ class ValuesSender:
 
     def _item(self, entity_id: str) -> ValueItem | None:
         return build_item(
-            self.hass, entity_id, self._manager.sensor_salt, back_at=self._back_at
+            self.hass,
+            entity_id,
+            self._manager.sensor_salt,
+            back_at=self._back_at,
+            send_ids=self._manager.send_entity_ids,
         )
 
     def _capture(self, now: float) -> None:
@@ -440,11 +476,6 @@ class ValuesSender:
             dropped=dropped,
         )
         self._queue.extend(snapshot.chunks)
-        self._chunk_gap = (
-            VALUES_CHUNK_GAP_SECONDS
-            if len(snapshot.chunks) <= VALUES_CHUNKS_PER_MINUTE
-            else 60 / VALUES_CHUNKS_PER_MINUTE
-        )
         # The snapshot carries every change so far.
         self._pending.clear()
         self._delta_due = None
@@ -478,6 +509,7 @@ class ValuesSender:
                 del self._pending[entity_id]
                 continue
             changed.append(item)
+        urgent = URGENCY_URGENT in self._pending.values()
         body, sent, too_big = build_delta(
             self._envelope(), order_items(changed), sent_at=int(now * 1000)
         )
@@ -488,8 +520,9 @@ class ValuesSender:
             return
         if not await self._send(body, now):
             return
-        self._refill(now)
-        self._tokens = max(self._tokens - 1, 0.0)
+        if not urgent:
+            self._refill(now)
+            self._tokens = max(self._tokens - 1, 0.0)
         self.deltas_sent += 1
         for item in sent:
             self._last_sent[item.entity_id] = item.fingerprint
@@ -499,6 +532,8 @@ class ValuesSender:
     async def _send(self, body: str, now: float) -> bool:
         """One values ping; False when it was not delivered."""
         runner = self._runner
+        # Counted when tried: WatchFor may have got it even if we didn't hear.
+        self._sent_times.append(now)
         try:
             await send_ping(
                 self._manager.session,

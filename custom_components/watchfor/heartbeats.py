@@ -84,6 +84,7 @@ from .const import (
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
+    CONF_SEND_ENTITY_IDS,
     CONF_SENSOR_GROUPS,
     CONF_SENSOR_KEY_SALT,
     CONF_SIDEBAR_DASHBOARD,
@@ -166,6 +167,8 @@ OCCURRENCE_MIN_GAP: Final = 60.0
 SENSOR_GROUPS_FIRST_READ_SECONDS: Final = 15.0
 # The card lists at most this many of the sensors a watch sends.
 MAX_LISTED_SENSORS: Final = 100
+# … and at most this many entities that keep a watch from sensor groups.
+MAX_LISTED_BLOCKERS: Final = 10
 
 
 async def async_instance_tag(hass: HomeAssistant) -> str:
@@ -994,24 +997,50 @@ class HeartbeatManager:
             )
         )
 
+    @staticmethod
+    def _custom_watch(runner: Runner) -> CustomEvaluator | None:
+        """A custom watch over entities (not "must happen by", not built in)."""
+        evaluator = runner.evaluator
+        if isinstance(evaluator, CustomEvaluator) and not evaluator.spec.is_schedule:
+            return evaluator
+        return None
+
+    @property
+    def send_entity_ids(self) -> bool:
+        """Send entity ids with sensor values (on unless switched off)."""
+        return bool(self.entry.options.get(CONF_SEND_ENTITY_IDS, True))
+
     def values_entities(self, runner: Runner) -> list[str]:
         """The sensors a watch would send for sensor groups (sorted ids).
 
-        Custom watches over entities only (not "must happen by", not the
-        built-in watches); sensors and binary sensors that are not a person,
-        a phone or a place.
+        Sensors and binary sensors that are not a person, a phone or a place.
         """
-        evaluator = runner.evaluator
-        if not isinstance(evaluator, CustomEvaluator) or evaluator.spec.is_schedule:
+        evaluator = self._custom_watch(runner)
+        if evaluator is None:
             return []
         return sorted(e for e in evaluator.entity_ids if sendable(self.hass, e))
 
+    def values_blockers(self, runner: Runner) -> list[str]:
+        """Entities that keep a custom watch from sensor groups (sorted ids).
+
+        What it watches that can't be sent: a lock, a switch, a person …
+        """
+        evaluator = self._custom_watch(runner)
+        if evaluator is None:
+            return []
+        return sorted(e for e in evaluator.entity_ids if not sendable(self.hass, e))
+
     def values_capable(self, runner: Runner) -> bool:
-        """Could this watch send values (told to WatchFor in v1 reports)?"""
-        evaluator = runner.evaluator
-        if not isinstance(evaluator, CustomEvaluator) or evaluator.spec.is_schedule:
+        """Could WatchFor judge this whole watch from values (told in v1)?
+
+        Only when every entity it watches can be sent: a watch that also
+        covers a lock or a switch stays judged in Home Assistant, or that
+        part would be judged by nobody.
+        """
+        evaluator = self._custom_watch(runner)
+        if evaluator is None or not evaluator.entity_ids:
             return False
-        return any(sendable(self.hass, e) for e in evaluator.entity_ids)
+        return all(sendable(self.hass, e) for e in evaluator.entity_ids)
 
     def values_envelope(self, interval: int) -> Envelope:
         """Who sends: this home, this version, this instance."""
@@ -1050,7 +1079,8 @@ class HeartbeatManager:
             capable = [
                 r.monitor_id
                 for r in self.runners.values()
-                if r.monitor_id and not r.missing and self.values_capable(r)
+                # Every custom watch: one that isn't eligible is shown so.
+                if r.monitor_id and not r.missing and self._custom_watch(r) is not None
             ]
             due = self.capabilities.due(capable, now)
             if due and (remaining is None or remaining >= 10):
@@ -1150,10 +1180,13 @@ class HeartbeatManager:
             return None
         sender = runner.values
         now = timestamp()
+        blockers = self.values_blockers(runner)
         if sender is not None:
             state = "active"
         elif now < runner.values_blocked_until:
             state = "refused"
+        elif blockers:
+            state = "not_eligible"
         elif not self.values_capable(runner):
             state = "no_sensors"
         else:
@@ -1177,6 +1210,9 @@ class HeartbeatManager:
                 for entity_id, name, scope in sensors[:MAX_LISTED_SENSORS]
             ],
             "more": max(len(sensors) - MAX_LISTED_SENSORS, 0),
+            # Entities that keep the watch from sensor groups (not eligible).
+            "blockers": blockers[:MAX_LISTED_BLOCKERS],
+            "blockers_more": max(len(blockers) - MAX_LISTED_BLOCKERS, 0),
             "dropped": sender.dropped if sender else 0,
             "interval_s": sender.interval if sender else None,
             "last_values_at": sender.last_values_at.isoformat()

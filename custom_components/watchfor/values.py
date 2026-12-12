@@ -220,6 +220,8 @@ class ValueItem:
     changed: int | None = None
     reported: int | None = None
     avail_changed: int | None = None
+    # "Send entity IDs" (on by default): off leaves ``id`` out.
+    send_id: bool = True
 
     @property
     def priority(self) -> int:
@@ -244,7 +246,7 @@ class ValueItem:
         data: dict[str, Any] = {"key": self.key}
         if self.key_from_entity_id:
             data["key_src"] = "entity_id"
-        if self.entity_id:
+        if self.entity_id and self.send_id:
             data["id"] = self.entity_id
         data["name"] = self.name
         if self.area:
@@ -297,12 +299,14 @@ def build_item(
     salt: str,
     *,
     back_at: Mapping[str, int] | None = None,
+    send_ids: bool = True,
 ) -> ValueItem | None:
     """The report item of one entity now (None: not sent at all).
 
     ``back_at``: when an entity came back online, as this integration saw
     it (``avail_changed`` of an online sensor; Home Assistant itself keeps
     no such time, and ``last_changed`` would reveal motion).
+    ``send_ids`` off: no entity id at all (not as the name either).
     """
     if not sendable(hass, entity_id):
         return None
@@ -329,13 +333,16 @@ def build_item(
                 fields["unit"] = clean_text(unit, UNIT_MAX)
         if fields.get("value") is None:
             fields["state"] = clean_text(state.state.lower(), STATE_MAX)
+    name = clean_text(describe.entity_name(hass, entity_id))
+    if not send_ids and name == entity_id:
+        name = None
+    fallback = entity_id if send_ids else (device_class or domain).replace("_", " ")
     return ValueItem(
         key=opaque_key(salt, entry.id if entry else entity_id),
         key_from_entity_id=entry is None,
         entity_id=clean_text(entity_id) or "",
-        name=clean_text(describe.entity_name(hass, entity_id))
-        or clean_text(entity_id)
-        or "?",
+        send_id=send_ids,
+        name=name or clean_text(fallback) or "?",
         area=clean_text(area_name(hass, entity_id)),
         domain=domain,
         device_class=device_class,

@@ -296,7 +296,7 @@ S = {
             },
             "sensor_groups": {
                 "title": "Grupy czujników: ocenia WatchFor",
-                "description": "WatchFor ocenia te obserwacje według grup czujników ustawionych w WatchFor (zalanie, dym, baterie, urządzenia offline…). Home Assistant wysyła wartości wymienionych czujników — co kilka minut, a zmiany zalania, dymu, gazu i czadu od razu — i sam już tych obserwacji nie ocenia. Każda nazwa otwiera reguły tej obserwacji w WatchFor.\n\n{watches}\n\nDla każdego czujnika wysyłane są: nazwa, obszar, typ, wartość lub stan, jednostka i czas ostatniej zmiany. Czujniki ruchu, zajętości, obecności i inne bez wartości wartej wysłania: tylko to, czy są online. Nigdy nie są wysyłane: atrybuty, osoby, telefony, miejsca. [Co opuszcza twój dom]({privacy_url})",
+                "description": "WatchFor ocenia te obserwacje według grup czujników ustawionych w WatchFor (zalanie, dym, baterie, urządzenia offline…). Home Assistant wysyła wartości wymienionych czujników — co kilka minut, a zmiany zalania, dymu, gazu i czadu od razu — i sam już tych obserwacji nie ocenia. Każda nazwa otwiera reguły tej obserwacji w WatchFor.\n\n{watches}\n\nDla każdego czujnika wysyłane są: nazwa, identyfikator encji (chyba że wyłączono go w ustawieniach zaawansowanych), obszar, typ, wartość lub stan, jednostka i czas ostatniej zmiany. Czujniki ruchu, zajętości, obecności i inne bez wartości wartej wysłania: tylko to, czy są online. Nigdy nie są wysyłane: atrybuty, osoby, telefony, miejsca. [Co opuszcza twój dom]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Edytuj lub usuń obserwację",
@@ -390,6 +390,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Asystenci głosowi mogą potwierdzać incydenty",
                     "report_ok_items": "Uwzględniaj w raportach sprawne czujniki",
+                    "send_entity_ids": "Wysyłaj identyfikatory encji z wartościami czujników",
                     "poll_interval": "Sprawdzaj WatchFor co",
                     "silence_minutes": "Alert, gdy Home Assistant milczy przez",
                     "restart_grace_minutes": "Zaplanowane ponowne uruchomienie może trwać do",
@@ -406,6 +407,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Asystenci głosowi nie wiedzą, kto mówi, więc domyślnie mogą tylko odczytywać dane z WatchFor. Włącz to, aby mogli też potwierdzać incydenty – nic więcej.",
                     "report_ok_items": "Każdy raport do WatchFor wymienia obserwowane czujniki z problemem; po włączeniu także te sprawne (nazwa, obszar, stan), do 10 KB. Wyłączone: tylko problemy i liczby.",
+                    "send_entity_ids": "Tylko dla obserwacji ocenianych przez WatchFor (grupy czujników): raporty zawierają identyfikator encji każdego czujnika (np. binary_sensor.kitchen_leak), co pomaga wsparciu. Wyłączone: tylko klucz, którego nie da się odtworzyć (nazwy są nadal wysyłane).",
                     "poll_interval": "Jak często Home Assistant pyta WatchFor o nowości (co 60 s ≈ 1–2 zapytania na minutę).",
                     "silence_minutes": "Obserwacja „Home Assistant online” wysyła alert, gdy WatchFor nie dostaje żadnego sygnału przez tyle czasu.",
                     "restart_grace_minutes": "Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu.",

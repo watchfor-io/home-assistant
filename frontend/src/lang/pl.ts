@@ -362,6 +362,7 @@ export const pl: Strings = {
   sgSensors: (n) => `Wysyłane czujniki: ${n}`,
   sgOnlineOnly: "tylko online/offline",
   sgRules: "Reguły w WatchFor",
+  sgNotEligible: (entities) => `Nie kwalifikuje się do grup czujników WatchFor: zawiera ${entities} (nie można wysłać). Tę obserwację nadal ocenia Home Assistant.`,
   notSetUpTitle: "WatchFor nie jest jeszcze połączony",
   notSetUpBody:
     "Dodaj integrację WatchFor, aby zobaczyć tu swoje monitory: Ustawienia › Urządzenia oraz usługi › Dodaj integrację › WatchFor.",
