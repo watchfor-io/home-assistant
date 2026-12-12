@@ -384,3 +384,42 @@ export function expiryTone(days: number): ExpiryTone {
   if (days <= 30) return "warning";
   return "success";
 }
+
+export type SensorGroupsState = "active" | "no_sensors" | "refused" | "waiting";
+const SENSOR_GROUP_STATES: readonly SensorGroupsState[] = ["active", "no_sensors", "refused", "waiting"];
+
+export interface SensorGroupsView {
+  state: SensorGroupsState;
+  /** Sensors Home Assistant sends (or would send). */
+  count: number;
+  /** Minutes between full snapshots. */
+  minutes: number;
+  sensors: { entityId: string | null; name: string; onlineOnly: boolean }[];
+  /** Sensors beyond the listed ones. */
+  more: number;
+  url: string | null;
+}
+
+/** A watch's sensor groups (integration 0.4.0+), checked field by field; null when WatchFor has them off. */
+export function sensorGroupsView(w: WfWatch): SensorGroupsView | null {
+  const sg = w.sensor_groups;
+  if (!sg || typeof sg !== "object") return null;
+  const state = SENSOR_GROUP_STATES.find((s) => s === sg.state) ?? "waiting";
+  const sensors = (Array.isArray(sg.sensors) ? sg.sensors : [])
+    .filter((s) => !!s && typeof s.name === "string" && s.name.trim() !== "")
+    .map((s) => ({
+      entityId: typeof s.entity_id === "string" && s.entity_id.includes(".") ? s.entity_id : null,
+      name: String(s.name),
+      onlineOnly: s.online_only === true,
+    }));
+  const count = typeof sg.count === "number" && Number.isFinite(sg.count) && sg.count >= sensors.length ? Math.floor(sg.count) : sensors.length;
+  const interval = typeof sg.interval_s === "number" && Number.isFinite(sg.interval_s) && sg.interval_s > 0 ? sg.interval_s : 300;
+  return {
+    state,
+    count,
+    minutes: Math.max(1, Math.round(interval / 60)),
+    sensors,
+    more: count - sensors.length,
+    url: typeof sg.url === "string" && sg.url ? sg.url : null,
+  };
+}

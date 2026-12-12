@@ -307,8 +307,16 @@ def build_report(
     items: Iterable[ReportItem],
     include_ok: bool = True,
     limit: int = MAX_REPORT_BYTES,
+    instance: str | None = None,
+    values_capable: bool | None = None,
 ) -> str:
-    """The JSON body of a ping, problems first and within the size budget."""
+    """The JSON body of a ping, problems first and within the size budget.
+
+    ``instance`` (8 hex, the same hash as the ``ha-<hash>`` tag) and
+    ``values_capable`` (0.4.0+: this watch could send sensor values for
+    WatchFor's sensor groups) are told to WatchFor in ``source``; older
+    readers ignore them.
+    """
     # Members of a group travel as their one summary row (the 10 KB budget).
     # Not counted (quiet) rows are the card's; WatchFor gets what counts.
     rows: Sequence[ReportItem] = [
@@ -325,6 +333,8 @@ def build_report(
             "kind": "home-assistant",
             "name": source_name[:MAX_FIELD],
             "version": version,
+            **({"instance": instance} if instance else {}),
+            **({} if values_capable is None else {"values_capable": values_capable}),
         },
         "counts": {"problem": len(problems), "ok": len(fine)},
         "items": [],

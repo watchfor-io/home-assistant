@@ -126,6 +126,25 @@ export interface WfWatch {
   device_id?: string | null;
   /** The device triggers Home Assistant offers for it (0.3.0+): Automate… shows only these. */
   triggers?: string[] | null;
+  /** 0.4.0+: WatchFor has sensor groups on for this watch's monitor (absent/null otherwise). */
+  sensor_groups?: WfSensorGroups | null;
+}
+
+/**
+ * Sensor groups of a watch (integration 0.4.0+). "active": Home Assistant sends the sensors' values and WatchFor
+ * judges them; the other states mean Home Assistant still judges the watch (no sensor it can send, WatchFor
+ * refused the values for a while, or WatchFor's answer is waiting to be confirmed).
+ */
+export interface WfSensorGroups {
+  state?: "active" | "no_sensors" | "refused" | "waiting" | string | null;
+  count?: number | null;
+  sensors?: { entity_id?: string | null; name?: string | null; online_only?: boolean | null }[] | null;
+  more?: number | null;
+  dropped?: number | null;
+  interval_s?: number | null;
+  last_values_at?: string | null;
+  rule_set?: string | null;
+  url?: string | null;
 }
 
 /** Requested pass-through of the API summary's `expiring.soonest` (certificate + domain expiries). */

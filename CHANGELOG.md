@@ -4,6 +4,65 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.4.0 — unreleased
+
+### New
+
+- **Sensor groups: WatchFor judges your sensors.** When sensor groups are
+  switched on in WatchFor for a watch's monitor, that watch stops judging in
+  Home Assistant and sends its sensors' values instead (`watchfor.report/v2`);
+  WatchFor judges them with its groups (water leak, smoke, gas and CO,
+  batteries, offline devices, temperature …). Nothing changes until WatchFor
+  offers it for your organization and someone switches it on for a monitor;
+  every other watch keeps its reports exactly as before. Sent:
+  - a full snapshot when it starts and every 5 minutes (or your plan's
+    minimum), cut into reports of at most 9,800 bytes that WatchFor puts back
+    together (`batch` with `part`, `parts` and `offset`), leak and smoke
+    sensors first; a large home's snapshot is paced to 24 reports a minute;
+  - changes in between: leak, smoke, gas and CO within 2 seconds; doors,
+    windows and devices going offline or coming back within 30 seconds;
+    numbers wait for the next snapshot. At most 6 a minute.
+- **What leaves your home, per sensor:** name, area, type, value or state,
+  unit and when it changed — only for the watch's sensors and binary sensors.
+  Motion, occupancy, presence and every kind without a value worth sending
+  (energy, sound, …) only say whether they are online. People, phones, zones
+  and location sensors are never sent, not even when picked one by one.
+  Attributes are never sent. Sensor keys are opaque (a hash with a random
+  value that stays in Home Assistant), so WatchFor's per-sensor rules survive
+  renames and keys from two homes can't be matched.
+- **Configure › Sensor groups: judged by WatchFor** (shown once WatchFor has
+  them on for a watch) lists those watches, the sensors each one sends and a
+  link to its rules in WatchFor; *Edit or remove watches* says "Sensor groups:
+  judged by WatchFor" for them. The watch's details in the dashboard say the
+  same, with the list of sensors (each opens in Home Assistant) and *Rules in
+  WatchFor*.
+
+### Changed
+
+- Watch reports (`watchfor.report/v1`) tell WatchFor whether the watch could
+  send values (`source.values_capable`) and which Home Assistant they come
+  from (`source.instance`, the same short hash as the `ha-…` tag). Older
+  WatchFor servers ignore both.
+- Home Assistant reads each watch monitor's page every 5 minutes while
+  WatchFor offers sensor groups, and one monitor every 15 minutes while it
+  doesn't — at most 3 extra requests a minute, none while the API's rate
+  limit runs low.
+
+### Safe by default
+
+- Values go out only while WatchFor's answer is at most 30 minutes old. When
+  it switches sensor groups off, stops offering them or can't be asked for
+  30 minutes, the watch judges in Home Assistant again within one read (≤ 5
+  minutes) and sends its report at once.
+- If WatchFor refuses the values (an HTTP 4xx), the watch judges in Home
+  Assistant for 15 minutes (doubling up to 2 hours) and the log says so once.
+  A deleted monitor raises the usual repair.
+- After a restart the last answer stands, so a watch WatchFor judges never
+  starts with an old-style report (that could open a needless "Run failed").
+  Devices coming back during the restart grace ride on the next snapshot.
+- Diagnostics show counts per watch (sensors, snapshots, chunks, bytes) and
+  never the salt, names, ids or keys.
+
 ## 0.3.3 — 2026-12-13
 
 ### Changed

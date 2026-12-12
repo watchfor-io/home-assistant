@@ -1,0 +1,1 @@
+{"summary":"Test Home · 60 sensors · values (1/2)","schema":"watchfor.report/v2","mode":"values","batch":{"id":"c9","part":0,"parts":2,"total":118},"items":60,"dropped":0,"source":{"kind":"home-assistant","name":"Test Home","version":"0.3.0","instance":"1a2b3c4d"}}

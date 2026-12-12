@@ -1,0 +1,305 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://watchfor.io/schemas/watchfor.report.v2.sender.json",
+ "title": "watchfor.report/v2, sender contract",
+ "description": "What a conforming sender (the WatchFor integration for Home Assistant 0.3+) must produce. Receivers are more lenient (contract README §2): anything this schema accepts normalises with zero dropped items (expected.schema.json pins which fixtures pass). One chunk is at most 9,800 bytes of UTF-8; that limit is checked by the sender's tests, not by this schema.",
+ "type": "object",
+ "required": [
+  "summary",
+  "schema",
+  "mode",
+  "source",
+  "sent_at",
+  "interval",
+  "items"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "summary": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 200
+  },
+  "schema": {
+   "const": "watchfor.report/v2"
+  },
+  "mode": {
+   "enum": [
+    "values",
+    "delta"
+   ]
+  },
+  "source": {
+   "type": "object",
+   "required": [
+    "kind",
+    "name",
+    "version",
+    "instance"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9_-]*$",
+     "maxLength": 40
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "version": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 40
+    },
+    "instance": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}$"
+    }
+   }
+  },
+  "sent_at": {
+   "type": "integer",
+   "minimum": 0,
+   "description": "unix milliseconds"
+  },
+  "interval": {
+   "type": "integer",
+   "minimum": 30,
+   "maximum": 86400
+  },
+  "batch": {
+   "type": "object",
+   "required": [
+    "id",
+    "part",
+    "parts",
+    "total",
+    "offset"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,16}$"
+    },
+    "part": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 31
+    },
+    "parts": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 32
+    },
+    "total": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "position of this chunk's first item in the snapshot (item counts of the earlier parts)"
+    }
+   }
+  },
+  "dropped": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "units_system": {
+   "enum": [
+    "metric",
+    "us_customary"
+   ]
+  },
+  "items": {
+   "type": "array",
+   "maxItems": 500,
+   "items": {
+    "$ref": "#/$defs/item"
+   }
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "mode": {
+      "const": "values"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "batch"
+    ]
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "mode": {
+      "const": "delta"
+     }
+    }
+   },
+   "then": {
+    "not": {
+     "required": [
+      "batch"
+     ]
+    }
+   }
+  }
+ ],
+ "$defs": {
+  "item": {
+   "type": "object",
+   "required": [
+    "key",
+    "name",
+    "domain"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16}$",
+     "description": "sha256(install salt + registry id)[:16], stable and opaque"
+    },
+    "key_src": {
+     "const": "entity_id",
+     "description": "only when the entity has no registry entry"
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "area": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "domain": {
+     "enum": [
+      "sensor",
+      "binary_sensor"
+     ]
+    },
+    "class": {
+     "type": "string",
+     "pattern": "^[a-z0-9_]{1,40}$"
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16}$"
+    },
+    "value": {
+     "type": "number"
+    },
+    "state": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 40
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 20
+    },
+    "available": {
+     "type": "boolean"
+    },
+    "changed": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "reported": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "avail_changed": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "scope": {
+     "enum": [
+      "full",
+      "availability"
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "required": [
+       "scope"
+      ],
+      "properties": {
+       "scope": {
+        "const": "availability"
+       }
+      }
+     },
+     "then": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "value"
+         ]
+        },
+        {
+         "required": [
+          "state"
+         ]
+        },
+        {
+         "required": [
+          "unit"
+         ]
+        },
+        {
+         "required": [
+          "changed"
+         ]
+        },
+        {
+         "required": [
+          "reported"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "domain": {
+        "const": "binary_sensor"
+       }
+      }
+     },
+     "then": {
+      "not": {
+       "required": [
+        "value"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+}

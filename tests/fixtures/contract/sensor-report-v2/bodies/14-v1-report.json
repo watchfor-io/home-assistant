@@ -1,0 +1,1 @@
+{"summary":"2 problems · 3 OK","schema":"watchfor.report/v1","status":"problem","source":{"kind":"home-assistant","name":"Test Home"},"items":[{"name":"Kitchen leak","ok":false,"state":"wet"},{"name":"Door lock battery","ok":false,"value":8,"unit":"%"},{"name":"Hall","ok":true}]}

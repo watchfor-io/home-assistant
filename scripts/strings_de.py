@@ -215,6 +215,7 @@ S = {
                 "menu_options": {
                     "add_watch": "Wächter hinzufügen",
                     "manage_watches": "Wächter bearbeiten oder entfernen",
+                    "sensor_groups": "Sensorgruppen: WatchFor bewertet",
                     "presets": "Eingebaute Wächter (online, Backups, Geräte, System, Zigbee)",
                     "devices": "Gerätezustand und Zigbee",
                     "monitors": "In Home Assistant angezeigte Monitore",
@@ -224,6 +225,7 @@ S = {
                 "menu_option_descriptions": {
                     "add_watch": "Alarm von außen, wenn zu Hause etwas nicht stimmt – ein Wasserleck, eine offen gelassene Tür, ein zu warmer Gefrierschrank.",
                     "manage_watches": "Die Regel eines Wächters ändern oder ihn entfernen.",
+                    "sensor_groups": "Wächter, die WatchFor anhand der Sensorwerte bewertet, und welche Sensoren Home Assistant sendet.",
                     "presets": "Die fertigen Wächter ein- oder ausschalten.",
                     "devices": "Welche Integrationen der Gerätezustand überwacht, welche Überbleibsel ignoriert werden, Zigbee-Koordinatoren.",
                     "monitors": "Welche WatchFor-Monitore hier zu Geräten werden, und das Dashboard in der Seitenleiste.",
@@ -305,6 +307,10 @@ S = {
             "watch_confirm_private": {
                 "title": "Passt das so?",
                 "description": "**{preview}**\n\nDieser Wächter umfasst derzeit {count}. Beim Speichern wird ein WatchFor-Monitor angelegt.\n\n🔒 Dieser Wächter umfasst eine Person, ein Smartphone oder einen Standortsensor. WatchFor erfährt nur, dass die Regel zutrifft – niemals, wo sich jemand aufhält.",
+            },
+            "sensor_groups": {
+                "title": "Sensorgruppen: WatchFor bewertet",
+                "description": "WatchFor bewertet diese Wächter mit den in WatchFor eingerichteten Sensorgruppen (Wasserleck, Rauch, Batterien, Geräte offline …). Home Assistant sendet die Werte der aufgeführten Sensoren – alle paar Minuten, Änderungen bei Wasser, Rauch, Gas und CO sofort – und bewertet diese Wächter nicht mehr selbst. Jeder Name öffnet die Regeln dieses Wächters in WatchFor.\n\n{watches}\n\nPro Sensor gesendet: Name, Bereich, Typ, Wert oder Zustand, Einheit und wann er sich geändert hat. Bewegungs-, Belegungs- und Anwesenheitssensoren und andere Sensoren ohne sendenswerten Wert: nur, ob sie online sind. Nie gesendet: Attribute, Personen, Telefone, Orte. [Was dein Zuhause verlässt]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Wächter bearbeiten oder entfernen",

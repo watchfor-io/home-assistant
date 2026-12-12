@@ -170,6 +170,7 @@ S = {
                 "menu_options": {
                     "add_watch": "Add a watch",
                     "manage_watches": "Edit or remove watches",
+                    "sensor_groups": "Sensor groups: judged by WatchFor",
                     "presets": "Built-in watches (online, backups, devices, system, Zigbee)",
                     "devices": "Device health and Zigbee",
                     "monitors": "Monitors shown in Home Assistant",
@@ -179,6 +180,7 @@ S = {
                 "menu_option_descriptions": {
                     "add_watch": "Alert from outside when something in your home is wrong — a leak, a door left open, a freezer too warm.",
                     "manage_watches": "Change a watch's rule or remove it.",
+                    "sensor_groups": "Watches WatchFor judges from your sensors' values, and the sensors Home Assistant sends.",
                     "presets": "Turn the ready-made watches on or off.",
                     "devices": "Which integrations device health watches, leftovers to ignore, Zigbee coordinators.",
                     "monitors": "Which WatchFor monitors become devices here, and the sidebar dashboard.",
@@ -260,6 +262,10 @@ S = {
             "watch_confirm_private": {
                 "title": "Looks right?",
                 "description": "**{preview}**\n\nThis watch covers {count} right now. Saving creates one WatchFor monitor.\n\n🔒 This watch includes a person, a phone or a location sensor. WatchFor only learns that the rule matched — never where anyone is.",
+            },
+            "sensor_groups": {
+                "title": "Sensor groups: judged by WatchFor",
+                "description": "WatchFor judges these watches with the sensor groups set up in WatchFor (water leak, smoke, batteries, offline devices …). Home Assistant sends the values of the sensors listed — every few minutes, and leak, smoke, gas and CO changes right away — and no longer judges these watches itself. Each name opens that watch's rules in WatchFor.\n\n{watches}\n\nSent for each sensor: name, area, type, value or state, unit and when it changed. Motion, occupancy, presence and other sensors without a value worth sending: only whether they are online. Never sent: attributes, people, phones, places. [What leaves your home]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Edit or remove a watch",

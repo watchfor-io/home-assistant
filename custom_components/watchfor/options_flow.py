@@ -87,6 +87,7 @@ from .const import (
     DOMAIN,
     MIN_POLL_INTERVAL,
     PRESET_ZIGBEE,
+    PRIVACY_URL,
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
@@ -121,6 +122,16 @@ from .watches import (
 from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 
 CONF_REMOVE_MODE = "remove_mode"
+# The sensor groups step names at most this many sensors per watch.
+SENSOR_GROUPS_LISTED = 30
+_MARKDOWN_SPECIAL = str.maketrans({c: f"\\{c}" for c in "\\`*_[]()<>#|~"})
+
+
+def markdown_text(value: str) -> str:
+    """A name shown inside a Markdown description, as plain text."""
+    return value.translate(_MARKDOWN_SPECIAL)
+
+
 # Per-condition field names, so the label says "Below" / "Above" / "State"
 # instead of a generic "Value"; stored as "value" either way.
 _VALUE_FIELDS = {
@@ -329,8 +340,59 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         menu = ["add_watch"]
         if self.config_entry.options.get(CONF_WATCHES):
             menu.append("manage_watches")
+        if self._sensor_groups():
+            menu.append("sensor_groups")
         menu += ["presets", "devices", "monitors", "ai", "advanced"]
         return self.async_show_menu(step_id="init", menu_options=menu)
+
+    # -------------------------------------------------------- sensor groups
+
+    def _sensor_groups(self) -> list[tuple[str, dict[str, Any]]]:
+        """(watch name, facts) of every watch WatchFor has sensor groups on for."""
+        heartbeats = self.config_entry.runtime_data.heartbeats
+        found: list[tuple[str, dict[str, Any]]] = []
+        for runner in heartbeats.runners.values():
+            facts = heartbeats.sensor_groups_facts(runner)
+            if facts is not None:
+                found.append((runner.name, facts))
+        return found
+
+    async def async_step_sensor_groups(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Which watches WatchFor judges, and which sensors they send."""
+        if user_input is not None:
+            return await self.async_step_init()
+        lang = describe.language(self.hass)
+        lines: list[str] = []
+        for name, facts in self._sensor_groups():
+            head = f"**[{markdown_text(name)}]({facts['url']})**"
+            if facts["state"] != "active":
+                lines.append(f"{head} · {describe.text(lang, f'sg_{facts["state"]}')}")
+                continue
+            names = [
+                markdown_text(sensor["name"])
+                + (
+                    f" ({describe.text(lang, 'online_only')})"
+                    if sensor["online_only"]
+                    else ""
+                )
+                for sensor in facts["sensors"][:SENSOR_GROUPS_LISTED]
+            ]
+            listed = ", ".join(names)
+            if (more := facts["count"] - len(names)) > 0:
+                listed += f" {describe.text(lang, 'and_more', count=more)}"
+            count = describe.plural(lang, "entity", facts["count"])
+            lines.append(f"{head} · {count}: {listed}")
+        return self.async_show_form(
+            step_id="sensor_groups",
+            data_schema=probatio.Schema({}),
+            description_placeholders={
+                "watches": "\n\n".join(lines),
+                "privacy_url": PRIVACY_URL,
+            },
+            last_step=False,
+        )
 
     # ---------------------------------------------------------- add a watch
 
@@ -694,7 +756,7 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                             options=[
                                 SelectOptionDict(
                                     value=w["id"],
-                                    label=f"{w.get('name')} — {describe_rule(self.hass, WatchSpec.from_dict(w))}",
+                                    label=f"{w.get('name')} — {self._watch_label(w)}",
                                 )
                                 for w in watches
                             ],
@@ -716,6 +778,15 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                 }
             ),
         )
+
+    def _watch_label(self, watch: Mapping[str, Any]) -> str:
+        """The rule of a watch, or that WatchFor judges it (sensor groups)."""
+        spec = WatchSpec.from_dict(watch)
+        heartbeats = self.config_entry.runtime_data.heartbeats
+        runner = heartbeats.runners.get(spec.key)
+        if runner is not None and runner.values is not None:
+            return describe.text(describe.language(self.hass), "judged_by_watchfor")
+        return describe_rule(self.hass, spec)
 
     # ------------------------------------------------------------- presets
 

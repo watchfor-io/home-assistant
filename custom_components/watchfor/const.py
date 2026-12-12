@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.3.3"
+VERSION: Final = "0.4.0"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -47,6 +47,12 @@ CONF_HEARTBEATS: Final = "heartbeats"
 CONF_OUTSIDE_MONITORS: Final = "outside_monitors"
 # The sidebar dashboard this entry created (never one the user made).
 CONF_DASHBOARD_ID: Final = "dashboard_id"
+# Sensor groups (0.4.0): a random salt for the opaque sensor keys (never
+# leaves Home Assistant; stable, so WatchFor's per-sensor rules survive
+# renames) and the last ``sensor_groups`` WatchFor advertised per monitor
+# (so a restart starts in the same mode instead of flipping v1 → v2).
+CONF_SENSOR_KEY_SALT: Final = "sensor_key_salt"
+CONF_SENSOR_GROUPS: Final = "sensor_groups"
 
 # ------------------------------------------------------------------- options
 CONF_PRESETS: Final = "presets"
@@ -165,6 +171,38 @@ EVALUATION_DEBOUNCE_SECONDS: Final = 3.0
 # after the last change, and at most one such extra report in this window.
 REPORT_SOON_SECONDS: Final = 45.0
 REPORT_SOON_MIN_GAP_SECONDS: Final = 180.0
+
+# Sensor groups (Home Assistant sends values, WatchFor judges). A watch's
+# monitor is re-read every 5 minutes while WatchFor offers sensor groups,
+# every 15 minutes while it doesn't (one monitor stands in for all), at most
+# 3 reads a minute. Values go out only while that answer is at most 30
+# minutes old; otherwise Home Assistant judges again (v1).
+SENSOR_GROUPS_REFRESH: Final = timedelta(minutes=5)
+SENSOR_GROUPS_PROBE: Final = timedelta(minutes=15)
+SENSOR_GROUPS_MAX_AGE: Final = timedelta(minutes=30)
+SENSOR_GROUPS_FETCHES_PER_TICK: Final = 3
+# A full snapshot this often (or the plan's minimum, if longer).
+VALUES_INTERVAL_SECONDS: Final = 300
+# Chunks of one snapshot go this far apart; deltas follow the change soon
+# (leak, smoke, gas and CO within 2 s; doors, windows and devices going
+# offline or back within 30 s; numbers wait for the next snapshot).
+VALUES_CHUNK_GAP_SECONDS: Final = 1.0
+# WatchFor judges 30 reports a minute per monitor: a snapshot of more than 24
+# chunks (about 900+ sensors) is paced to 24 a minute, so 6 deltas still fit.
+VALUES_CHUNKS_PER_MINUTE: Final = 24
+VALUES_URGENT_DELAY_SECONDS: Final = 2.0
+VALUES_NORMAL_DELAY_SECONDS: Final = 30.0
+# Deltas: a token bucket of 6 a minute with a burst of 3.
+VALUES_DELTA_BURST: Final = 3
+VALUES_DELTA_REFILL_SECONDS: Final = 10.0
+# Not delivered (network, 5xx): try again this much later.
+VALUES_RETRY_SECONDS: Final = 30.0
+# 429: wait this long before the next values ping.
+VALUES_RATE_LIMIT_SECONDS: Final = 60.0
+# Refused (any other 4xx): judge in Home Assistant again for 15 minutes,
+# doubling up to 2 hours, then try values again.
+VALUES_REFUSED_BACKOFF: Final = timedelta(minutes=15)
+VALUES_REFUSED_BACKOFF_MAX: Final = timedelta(hours=2)
 
 EVENT_INCIDENT: Final = "watchfor_incident"
 EVENT_TYPE_OPENED: Final = "incident_opened"

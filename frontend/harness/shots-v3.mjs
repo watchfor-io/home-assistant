@@ -38,6 +38,9 @@ const CASES = {
   recovering: ["view=v2&scenario=recovering", null],
   "resolved-still": ["view=v2&scenario=resolvedstill", null, null, { watchfor_resolved: { "entry_demo:w:device_health": "@now" } }],
   "resolved-still-lt": ["view=v2&scenario=resolvedstill&lang=lt", null, null, { watchfor_resolved: { "entry_demo:w:device_health": "@now" } }],
+  // 0.4.0: sensor groups (the water leak watch's detail dialog)
+  "sensor-groups": ["view=v2&scenario=owner&variant=sensorgroups", null, "@open:Water leak"],
+  "sensor-groups-lt": ["view=v2&scenario=owner&variant=sensorgroups&lang=lt", null, "@open:Water leak"],
 };
 
 const server = await serve(0);
@@ -64,7 +67,13 @@ for (const [name, [query, tile, typed, storage]] of Object.entries(CASES)) {
         if (await btn.count()) await btn.first().click();
         await page.waitForTimeout(250);
       }
-      if (typed === "@resolve") {
+      if (typed && typed.startsWith("@open:")) {
+        // Open a watch's detail dialog (Home Assistant panel row).
+        await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: typed.slice(6) }).first().click();
+        await page.waitForTimeout(500);
+        await page.locator("watchfor-panel-card").nth(2).locator("watchfor-detail details.sg-list summary").click();
+        await page.waitForTimeout(250);
+      } else if (typed === "@resolve") {
         await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: Shop API: Status code/ }).click();
         await page.waitForTimeout(400);
       } else if (typed) {

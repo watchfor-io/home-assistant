@@ -182,6 +182,7 @@ S = {
                 "menu_options": {
                     "add_watch": "Pridėti patikrą",
                     "manage_watches": "Keisti ar šalinti patikras",
+                    "sensor_groups": "Jutiklių grupės: vertina WatchFor",
                     "presets": "Pagrindinės patikros (veikimas, kopijos, prietaisai, sistema, Zigbee)",
                     "devices": "Prietaisų būklė ir Zigbee",
                     "monitors": "Home Assistant rodomi monitoriai",
@@ -191,6 +192,7 @@ S = {
                 "menu_option_descriptions": {
                     "add_watch": "Įspėjimas iš išorės, kai namuose kas nors negerai – nuotėkis, paliktos atviros durys, per šiltas šaldiklis.",
                     "manage_watches": "Pakeisti patikros taisyklę arba ją pašalinti.",
+                    "sensor_groups": "Patikros, kurias WatchFor vertina pagal jutiklių reikšmes, ir kokius jutiklius siunčia Home Assistant.",
                     "presets": "Įjungti ar išjungti paruoštas patikras.",
                     "devices": "Kurių integracijų prietaisus stebėti, kokių likučių nepaisyti, Zigbee koordinatoriai.",
                     "monitors": "Kurie WatchFor monitoriai čia tampa prietaisais, ir skydelis šoninėje juostoje.",
@@ -274,6 +276,10 @@ S = {
             "watch_confirm_private": {
                 "title": "Ar viskas teisingai?",
                 "description": "**{preview}**\n\nŠiuo metu tikrinama: {count}. Išsaugojus bus sukurtas vienas WatchFor monitorius.\n\n🔒 Ši patikra apima asmenį, telefoną ar vietos jutiklį. WatchFor sužino tik tai, kad taisyklė suveikė, – niekada, kur kas nors yra.",
+            },
+            "sensor_groups": {
+                "title": "Jutiklių grupės: vertina WatchFor",
+                "description": "Šias patikras WatchFor vertina pagal WatchFor nustatytas jutiklių grupes (vandens nuotėkis, dūmai, baterijos, neprisijungę prietaisai …). Home Assistant siunčia išvardytų jutiklių reikšmes – kas kelias minutes, o nuotėkio, dūmų, dujų ir CO pokyčius iškart – ir pats šių patikrų nebevertina. Kiekvienas pavadinimas atveria tos patikros taisykles WatchFor.\n\n{watches}\n\nKiekvienam jutikliui siunčiama: pavadinimas, sritis, tipas, reikšmė ar būsena, matavimo vienetas ir kada ji pasikeitė. Judesio, buvimo ir kitiems jutikliams, kurių reikšmės siųsti neverta: tik ar jie prisijungę. Niekada nesiunčiama: atributai, asmenys, telefonai, vietos. [Kas išeina iš namų]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Keisti ar šalinti patikrą",

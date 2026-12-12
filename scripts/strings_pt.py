@@ -215,6 +215,7 @@ S = {
                 "menu_options": {
                     "add_watch": "Adicionar uma monitorização",
                     "manage_watches": "Editar ou remover monitorizações",
+                    "sensor_groups": "Grupos de sensores: avaliados pelo WatchFor",
                     "presets": "Monitorizações predefinidas (online, cópias de segurança, dispositivos, sistema, Zigbee)",
                     "devices": "Saúde dos dispositivos e Zigbee",
                     "monitors": "Monitores mostrados no Home Assistant",
@@ -224,6 +225,7 @@ S = {
                 "menu_option_descriptions": {
                     "add_watch": "Alertas a partir do exterior quando algo em casa está mal — uma fuga de água, uma porta esquecida aberta, um congelador demasiado quente.",
                     "manage_watches": "Alterar a regra de uma monitorização ou removê-la.",
+                    "sensor_groups": "As monitorizações que o WatchFor avalia pelos valores dos seus sensores e os sensores que o Home Assistant envia.",
                     "presets": "Ativar ou desativar as monitorizações prontas a usar.",
                     "devices": "Que integrações a Saúde dos dispositivos monitoriza, restos a ignorar, coordenadores Zigbee.",
                     "monitors": "Que monitores do WatchFor passam a ser dispositivos aqui, e o painel da barra lateral.",
@@ -307,6 +309,10 @@ S = {
             "watch_confirm_private": {
                 "title": "Está correto?",
                 "description": "**{preview}**\n\nNeste momento, esta monitorização abrange {count}. Ao guardar, é criado um monitor no WatchFor.\n\n🔒 Esta monitorização inclui uma pessoa, um telemóvel ou um sensor de localização. O WatchFor só fica a saber que a regra se verificou — nunca onde alguém está.",
+            },
+            "sensor_groups": {
+                "title": "Grupos de sensores: avaliados pelo WatchFor",
+                "description": "O WatchFor avalia estas monitorizações com os grupos de sensores configurados no WatchFor (fuga de água, fumo, baterias, dispositivos offline…). O Home Assistant envia os valores dos sensores indicados — de poucos em poucos minutos, e as alterações de fuga, fumo, gás e CO de imediato — e deixa de avaliar estas monitorizações por si. Cada nome abre as regras dessa monitorização no WatchFor.\n\n{watches}\n\nEnviado por sensor: nome, área, tipo, valor ou estado, unidade e quando mudou. Sensores de movimento, ocupação, presença e outros sem um valor que valha a pena enviar: apenas se estão online. Nunca enviado: atributos, pessoas, telemóveis, locais. [O que sai da sua casa]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Editar ou remover uma monitorização",

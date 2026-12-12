@@ -261,6 +261,7 @@ async def test_status_payload(
         "entity_id": "binary_sensor.watchfor_acme_home_backups",
         "device_id": loaded.runtime_data.org_device_id,
         "triggers": ["watch_problem", "watch_ok"],
+        "sensor_groups": None,
         "problems": 1,
         "items": [
             {

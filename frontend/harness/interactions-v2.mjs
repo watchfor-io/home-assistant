@@ -755,6 +755,46 @@ await p2.close();
   await viewer.close();
 }
 
+// 0.4.0 sensor groups: the watch WatchFor judges says so, lists what is sent and links to its rules.
+{
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  pg.on("pageerror", (e) => check("sensor groups: no page errors", false, e.message));
+  await pg.goto(`${base}?view=v2&scenario=owner&variant=sensorgroups&push=0`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(600);
+  const row = pg.locator("watchfor-panel-card").nth(2);
+  await row.locator("button.wtile", { hasText: "Water leak" }).first().click();
+  await pg.waitForTimeout(500);
+  const det = row.locator("watchfor-detail");
+  check("sensor groups: subtitle says WatchFor judges it", ((await det.locator("header .sub").textContent()) ?? "").trim() === "Judged by WatchFor");
+  check("sensor groups: section title", ((await det.locator(".sg h3").textContent()) ?? "").trim() === "Sensor groups: judged by WatchFor");
+  check(
+    "sensor groups: what is sent, how often",
+    /Home Assistant sends the values of 6 sensors every 5 min/.test((await det.locator(".sg .note").first().textContent()) ?? ""),
+  );
+  await det.locator("details.sg-list summary").click();
+  await pg.waitForTimeout(200);
+  check("sensor groups: the list names every sensor sent", (await det.locator("details.sg-list li").count()) === 6);
+  check("sensor groups: motion only online/offline", /online\/offline only/.test((await det.locator("details.sg-list li", { hasText: "Hall motion" }).textContent()) ?? ""));
+  await pg.evaluate(() => {
+    window.__events = [];
+    document.addEventListener("hass-more-info", (e) => window.__events.push(e.detail));
+  });
+  await det.locator("details.sg-list li button.n", { hasText: "Kitchen leak" }).first().click();
+  await pg.waitForTimeout(200);
+  check("sensor groups: a sensor opens in Home Assistant", JSON.stringify(await pg.evaluate(() => window.__events)) === JSON.stringify([{ entityId: "binary_sensor.kitchen_leak" }]), JSON.stringify(await pg.evaluate(() => window.__events)));
+  await row.locator("button.wtile", { hasText: "Water leak" }).first().click();
+  await pg.waitForTimeout(500);
+  const rules = det.locator("a.sg-rules");
+  check("sensor groups: Rules in WatchFor → the monitor's Alerting tab", (await rules.getAttribute("href")) === "https://watchfor.io/dashboard/organization/monitors/hb-water?tab=alerting" && (await rules.getAttribute("target")) === "_blank");
+  await det.getByRole("button", { name: "Close" }).first().click();
+  await pg.waitForTimeout(300);
+  await row.locator("button.wtile", { hasText: "Smoke" }).first().click();
+  await pg.waitForTimeout(500);
+  check("sensor groups: refused → Home Assistant judges, said plainly", /WatchFor refused the values for now/.test((await det.locator(".sg .note").textContent()) ?? "") && ((await det.locator("header .sub").textContent()) ?? "").trim() === "Your watch");
+  await pg.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} check(s) failed` : "all checks passed");

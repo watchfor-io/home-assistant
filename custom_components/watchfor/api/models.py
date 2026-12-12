@@ -515,6 +515,52 @@ class AlertRule:
 
 
 @dataclass(frozen=True, slots=True)
+class SensorGroups:
+    """``sensor_groups`` of ``GET /monitors/{id}``: may this monitor get values?
+
+    Only servers with sensor groups send it, and only for organizations that
+    have them. Absent means "not offered": Home Assistant keeps judging the
+    watch and sends ``watchfor.report/v1`` as before.
+    """
+
+    enabled: bool
+    report_schema: str = ""
+    min_interval_seconds: int | None = None
+    # None: no cap (the server says -1 for unlimited).
+    max_sensors: int | None = None
+    rule_set_id: str | None = None
+    rule_set_name: str | None = None
+
+    @classmethod
+    def from_api(cls, raw: object) -> SensorGroups | None:
+        """Read it from a monitor's page; None when the server doesn't offer it."""
+        groups = _dict(raw).get("sensor_groups")
+        if not isinstance(groups, Mapping):
+            return None
+        rule_set = _dict(groups.get("rule_set"))
+        interval = _int(groups.get("min_interval_seconds"))
+        cap = _int(groups.get("max_sensors"), -1)
+        return cls(
+            enabled=groups.get("enabled") is True,
+            report_schema=_str(groups.get("report_schema")),
+            min_interval_seconds=interval if interval > 0 else None,
+            max_sensors=cap if cap >= 0 else None,
+            rule_set_id=_opt_str(rule_set.get("id")),
+            rule_set_name=_opt_str(rule_set.get("name")),
+        )
+
+    def as_dict(self) -> dict[str, Any]:
+        """The same shape as the API (kept in the config entry across restarts)."""
+        return {
+            "enabled": self.enabled,
+            "report_schema": self.report_schema,
+            "min_interval_seconds": self.min_interval_seconds,
+            "max_sensors": -1 if self.max_sensors is None else self.max_sensors,
+            "rule_set": {"id": self.rule_set_id, "name": self.rule_set_name},
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class MonitorMetrics:
     """Per-monitor numbers from the Prometheus export (Pro plan and above)."""
 

@@ -350,6 +350,18 @@ export const pl: Strings = {
   openNamedInWatchfor: (name) => `Otwórz w WatchFor: ${name}`,
   watchPreset: "Obserwacja Home Assistant",
   watchCustom: "Twoja obserwacja",
+  sgTitle: "Grupy czujników: ocenia WatchFor",
+  sgJudged: "Ocenia WatchFor",
+  sgActive: (n, minutes) =>
+    `Home Assistant co ${minutes} min wysyła wartości ${n} ${plural("pl", n, { one: "czujnika", few: "czujników", many: "czujników", other: "czujników" })}; kiedy powiadomić, decydują grupy czujników w WatchFor.`,
+  sgIdle: {
+    no_sensors: "WatchFor włączył grupy czujników dla tej obserwacji, ale nie ma w niej czujników, które Home Assistant może wysłać. Nadal ocenia ją Home Assistant.",
+    refused: "WatchFor na razie odrzucił wartości. Do kolejnej próby tę obserwację ocenia Home Assistant.",
+    waiting: "Czeka na potwierdzenie grup czujników przez WatchFor. Do tego czasu tę obserwację ocenia Home Assistant.",
+  },
+  sgSensors: (n) => `Wysyłane czujniki: ${n}`,
+  sgOnlineOnly: "tylko online/offline",
+  sgRules: "Reguły w WatchFor",
   notSetUpTitle: "WatchFor nie jest jeszcze połączony",
   notSetUpBody:
     "Dodaj integrację WatchFor, aby zobaczyć tu swoje monitory: Ustawienia › Urządzenia oraz usługi › Dodaj integrację › WatchFor.",

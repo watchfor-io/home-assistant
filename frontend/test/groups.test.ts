@@ -7,6 +7,7 @@ import {
   monitorGroup,
   parseLocalTime,
   parseReason,
+  sensorGroupsView,
   sinceLabel,
   watchDetails,
   watchIconKey,
@@ -152,5 +153,68 @@ describe("grouped devices (an integration that went offline together)", () => {
     expect(d.items[1]!.members!.map((x) => x.name)).toEqual(["ZHA 1", "ZHA 2", "ZHA 3"]);
     expect(d.counts.offline).toBe(4);
     expect(d.partial).toBe(false);
+  });
+});
+
+describe("sensor groups (integration 0.4.0)", () => {
+  const base = { id: "watch_x", name: "Leaks" };
+
+  it("is null while WatchFor has them off (or an older integration sends nothing)", () => {
+    expect(sensorGroupsView(base)).toBeNull();
+    expect(sensorGroupsView({ ...base, sensor_groups: null })).toBeNull();
+  });
+
+  it("reads an active watch: count, cadence, sensors, online-only, the rules link", () => {
+    const view = sensorGroupsView({
+      ...base,
+      sensor_groups: {
+        state: "active",
+        count: 3,
+        interval_s: 600,
+        url: "https://watchfor.io/dashboard/organization/monitors/m1?tab=alerting",
+        sensors: [
+          { entity_id: "binary_sensor.kitchen_leak", name: "Kitchen leak", online_only: false },
+          { entity_id: "binary_sensor.hall_motion", name: "Hall motion", online_only: true },
+        ],
+      },
+    });
+    expect(view).toEqual({
+      state: "active",
+      count: 3,
+      minutes: 10,
+      sensors: [
+        { entityId: "binary_sensor.kitchen_leak", name: "Kitchen leak", onlineOnly: false },
+        { entityId: "binary_sensor.hall_motion", name: "Hall motion", onlineOnly: true },
+      ],
+      more: 1,
+      url: "https://watchfor.io/dashboard/organization/monitors/m1?tab=alerting",
+    });
+    expect(en.sgActive(view!.count, view!.minutes)).toBe(
+      "Home Assistant sends the values of 3 sensors every 10 min; WatchFor's sensor groups decide when to alert.",
+    );
+    expect(lt.sgActive(21, 5)).toBe("Home Assistant kas 5 min. siunčia 21 jutiklio reikšmes; kada įspėti, sprendžia WatchFor jutiklių grupės.");
+    expect(en.sgSensors(1)).toBe("1 sensor sent");
+  });
+
+  it("tolerates junk: unknown state → waiting, bad rows dropped, default 5 minutes, count never below the list", () => {
+    const view = sensorGroupsView({
+      ...base,
+      sensor_groups: {
+        state: "maybe",
+        count: 0,
+        interval_s: -1,
+        url: "",
+        sensors: [null as never, { name: "" }, { entity_id: "nonsense", name: "Plug" }],
+      },
+    });
+    expect(view).toEqual({ state: "waiting", count: 1, minutes: 5, sensors: [{ entityId: null, name: "Plug", onlineOnly: false }], more: 0, url: null });
+    expect(sensorGroupsView({ ...base, sensor_groups: { state: "refused", count: Number.NaN } })?.count).toBe(0);
+  });
+
+  it("every idle state has a sentence in every language", () => {
+    for (const state of ["no_sensors", "refused", "waiting"] as const) {
+      expect(en.sgIdle[state]).toMatch(/Home Assistant/);
+      expect(lt.sgIdle[state]).toMatch(/Home Assistant/);
+    }
   });
 });

@@ -212,6 +212,7 @@ S = {
                 "menu_options": {
                     "add_watch": "Ajouter une surveillance",
                     "manage_watches": "Modifier ou supprimer des surveillances",
+                    "sensor_groups": "Groupes de capteurs : jugés par WatchFor",
                     "presets": "Surveillances intégrées (en ligne, sauvegardes, appareils, système, Zigbee)",
                     "devices": "Santé des appareils et Zigbee",
                     "monitors": "Moniteurs affichés dans Home Assistant",
@@ -221,6 +222,7 @@ S = {
                 "menu_option_descriptions": {
                     "add_watch": "Une alerte depuis l'extérieur quand quelque chose ne va pas chez vous — une fuite, une porte restée ouverte, un congélateur trop chaud.",
                     "manage_watches": "Modifier la règle d'une surveillance ou la supprimer.",
+                    "sensor_groups": "Les surveillances que WatchFor juge d’après les valeurs de vos capteurs, et les capteurs envoyés par Home Assistant.",
                     "presets": "Activer ou désactiver les surveillances prêtes à l'emploi.",
                     "devices": "Les intégrations que surveille la santé des appareils, les appareils orphelins à ignorer, les coordinateurs Zigbee.",
                     "monitors": "Les moniteurs WatchFor qui deviennent des appareils ici, et le tableau de bord de la barre latérale.",
@@ -304,6 +306,10 @@ S = {
             "watch_confirm_private": {
                 "title": "Tout est correct ?",
                 "description": "**{preview}**\n\nCette surveillance couvre actuellement {count}. L'enregistrement crée un moniteur WatchFor.\n\n🔒 Cette surveillance inclut une personne, un téléphone ou un capteur de localisation. WatchFor apprend seulement que la condition est remplie — jamais où se trouve quelqu'un.",
+            },
+            "sensor_groups": {
+                "title": "Groupes de capteurs : jugés par WatchFor",
+                "description": "WatchFor juge ces surveillances avec les groupes de capteurs configurés dans WatchFor (fuite d’eau, fumée, batteries, appareils hors ligne…). Home Assistant envoie les valeurs des capteurs listés — toutes les quelques minutes, et immédiatement pour les changements de fuite, de fumée, de gaz et de CO — et ne juge plus ces surveillances lui-même. Chaque nom ouvre les règles de cette surveillance dans WatchFor.\n\n{watches}\n\nEnvoyé pour chaque capteur : nom, pièce, type, valeur ou état, unité et date du dernier changement. Capteurs de mouvement, d’occupation, de présence et autres capteurs sans valeur utile : seulement s’ils sont en ligne. Jamais envoyé : attributs, personnes, téléphones, lieux. [Ce qui quitte votre maison]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Modifier ou supprimer une surveillance",

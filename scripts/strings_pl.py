@@ -199,6 +199,7 @@ S = {
                 "menu_options": {
                     "add_watch": "Dodaj obserwację",
                     "manage_watches": "Edytuj lub usuń obserwacje",
+                    "sensor_groups": "Grupy czujników: ocenia WatchFor",
                     "presets": "Wbudowane obserwacje (online, kopie zapasowe, urządzenia, system, Zigbee)",
                     "devices": "Kondycja urządzeń i Zigbee",
                     "monitors": "Monitory widoczne w Home Assistant",
@@ -208,6 +209,7 @@ S = {
                 "menu_option_descriptions": {
                     "add_watch": "Alert z zewnątrz, gdy coś w domu jest nie tak – wyciek, niezamknięte drzwi, za ciepła zamrażarka.",
                     "manage_watches": "Zmień regułę obserwacji albo ją usuń.",
+                    "sensor_groups": "Obserwacje, które WatchFor ocenia na podstawie wartości czujników, i czujniki wysyłane przez Home Assistant.",
                     "presets": "Włącz lub wyłącz gotowe obserwacje.",
                     "devices": "Które integracje obserwuje kondycja urządzeń, jakie pozostałości ignorować, koordynatory Zigbee.",
                     "monitors": "Które monitory WatchFor stają się tu urządzeniami oraz panel na pasku bocznym.",
@@ -291,6 +293,10 @@ S = {
             "watch_confirm_private": {
                 "title": "Wszystko się zgadza?",
                 "description": "**{preview}**\n\nTa obserwacja obejmuje teraz {count}. Zapisanie utworzy jeden monitor WatchFor.\n\n🔒 Ta obserwacja uwzględnia osobę, telefon lub czujnik lokalizacji. WatchFor dowie się tylko, że reguła została spełniona – nigdy, gdzie ktoś jest.",
+            },
+            "sensor_groups": {
+                "title": "Grupy czujników: ocenia WatchFor",
+                "description": "WatchFor ocenia te obserwacje według grup czujników ustawionych w WatchFor (zalanie, dym, baterie, urządzenia offline…). Home Assistant wysyła wartości wymienionych czujników — co kilka minut, a zmiany zalania, dymu, gazu i czadu od razu — i sam już tych obserwacji nie ocenia. Każda nazwa otwiera reguły tej obserwacji w WatchFor.\n\n{watches}\n\nDla każdego czujnika wysyłane są: nazwa, obszar, typ, wartość lub stan, jednostka i czas ostatniej zmiany. Czujniki ruchu, zajętości, obecności i inne bez wartości wartej wysłania: tylko to, czy są online. Nigdy nie są wysyłane: atrybuty, osoby, telefony, miejsca. [Co opuszcza twój dom]({privacy_url})",
             },
             "manage_watches": {
                 "title": "Edytuj lub usuń obserwację",

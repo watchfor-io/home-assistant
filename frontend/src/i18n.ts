@@ -203,6 +203,14 @@ export interface Strings {
   openNamedInWatchfor(name: string): string;
   watchPreset: string;
   watchCustom: string;
+  /** Sensor groups (0.4.0): WatchFor judges the values Home Assistant sends for this watch. */
+  sgTitle: string;
+  sgJudged: string;
+  sgActive(n: number, minutes: number): string;
+  sgIdle: Record<"no_sensors" | "refused" | "waiting", string>;
+  sgSensors(n: number): string;
+  sgOnlineOnly: string;
+  sgRules: string;
   notSetUpTitle: string;
   notSetUpBody: string;
   addIntegration: string;
@@ -687,6 +695,18 @@ const en: Strings = {
   openNamedInWatchfor: (name) => `Open ${name} in WatchFor`,
   watchPreset: "Home Assistant watch",
   watchCustom: "Your watch",
+  sgTitle: "Sensor groups: judged by WatchFor",
+  sgJudged: "Judged by WatchFor",
+  sgActive: (n, minutes) =>
+    `Home Assistant sends the values of ${n} ${plural("en", n, { one: "sensor", other: "sensors" })} every ${minutes} min; WatchFor's sensor groups decide when to alert.`,
+  sgIdle: {
+    no_sensors: "WatchFor has sensor groups on for this watch, but it has no sensor Home Assistant can send. Home Assistant keeps judging it.",
+    refused: "WatchFor refused the values for now. Home Assistant judges this watch until it tries again.",
+    waiting: "Waiting for WatchFor to confirm sensor groups. Home Assistant judges this watch until then.",
+  },
+  sgSensors: (n) => `${n} ${plural("en", n, { one: "sensor", other: "sensors" })} sent`,
+  sgOnlineOnly: "online/offline only",
+  sgRules: "Rules in WatchFor",
   notSetUpTitle: "WatchFor isn't connected yet",
   notSetUpBody:
     "Add the WatchFor integration to see your monitors here: Settings › Devices & services › Add integration › WatchFor.",
@@ -1253,6 +1273,18 @@ const lt: Strings = {
   openNamedInWatchfor: (name) => `Atidaryti WatchFor: ${name}`,
   watchPreset: "Home Assistant patikra",
   watchCustom: "Jūsų patikra",
+  sgTitle: "Jutiklių grupės: vertina WatchFor",
+  sgJudged: "Vertina WatchFor",
+  sgActive: (n, minutes) =>
+    `Home Assistant kas ${minutes} min. siunčia ${n} ${plural("lt", n, { one: "jutiklio", few: "jutiklių", other: "jutiklių" })} reikšmes; kada įspėti, sprendžia WatchFor jutiklių grupės.`,
+  sgIdle: {
+    no_sensors: "WatchFor šiai patikrai įjungė jutiklių grupes, bet joje nėra jutiklių, kuriuos Home Assistant galėtų siųsti. Ją toliau vertina Home Assistant.",
+    refused: "WatchFor kol kas atmetė reikšmes. Kol bus bandoma iš naujo, šią patikrą vertina Home Assistant.",
+    waiting: "Laukiama, kol WatchFor patvirtins jutiklių grupes. Iki tol šią patikrą vertina Home Assistant.",
+  },
+  sgSensors: (n) => `Siunčiama jutiklių: ${n}`,
+  sgOnlineOnly: "tik ar prisijungęs",
+  sgRules: "Taisyklės WatchFor",
   notSetUpTitle: "WatchFor dar neprijungtas",
   notSetUpBody:
     "Pridėkite WatchFor integraciją ir čia matysite savo monitorius: Nustatymai › Įrenginiai ir paslaugos › Pridėti integraciją › WatchFor.",

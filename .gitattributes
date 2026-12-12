@@ -2,3 +2,5 @@
 custom_components/watchfor/frontend/watchfor-card.js linguist-generated=true -diff
 frontend/package-lock.json linguist-generated=true
 custom_components/watchfor/frontend/watchfor-card.js.gz binary linguist-generated=true
+# The sensor groups contract fixtures are pinned byte for byte (MANIFEST.sha256).
+tests/fixtures/contract/** -text -diff

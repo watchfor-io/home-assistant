@@ -438,6 +438,8 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "update_alert_rule": AsyncMock(),
         "get_monitor_uptime": AsyncMock(return_value={}),
         "get_monitor_detail": AsyncMock(return_value={}),
+        # Sensor groups not offered (an organization without them).
+        "get_sensor_groups": AsyncMock(return_value=None),
         "get_monitor_checks": AsyncMock(return_value={}),
         "get_latest_browser_run": AsyncMock(return_value=None),
         "download": AsyncMock(return_value=(b"", "image/png")),
@@ -489,10 +491,15 @@ async def flush_restart_cleanup(hass: HomeAssistant) -> None:
 async def mock_send_ping(
     hass: HomeAssistant, mock_client: MockClient
 ) -> AsyncGenerator[AsyncMock]:
-    """Patch heartbeat pings (and flush the cleanup timer at teardown)."""
-    with patch(
-        "custom_components.watchfor.heartbeats.send_ping", new=AsyncMock()
-    ) as ping:
+    """Patch heartbeat pings (and flush the cleanup timer at teardown).
+
+    One mock for the v1 reports and the sensor values (0.4.0), in send order.
+    """
+    ping = AsyncMock()
+    with (
+        patch("custom_components.watchfor.heartbeats.send_ping", new=ping),
+        patch("custom_components.watchfor.sensor_groups.send_ping", new=ping),
+    ):
         yield ping
         await flush_restart_cleanup(hass)
 

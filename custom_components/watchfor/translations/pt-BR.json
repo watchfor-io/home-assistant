@@ -150,6 +150,7 @@
         "menu_options": {
           "add_watch": "Adicionar uma verificação",
           "manage_watches": "Editar ou remover verificações",
+          "sensor_groups": "Grupos de sensores: avaliados pelo WatchFor",
           "presets": "Verificações integradas (online, backups, dispositivos, sistema, Zigbee)",
           "devices": "Saúde dos dispositivos e Zigbee",
           "monitors": "Monitores exibidos no Home Assistant",
@@ -159,6 +160,7 @@
         "menu_option_descriptions": {
           "add_watch": "Alerta de fora quando algo na sua casa dá errado — um vazamento, uma porta que ficou aberta, um freezer quente demais.",
           "manage_watches": "Alterar a regra de uma verificação ou removê-la.",
+          "sensor_groups": "As verificações que o WatchFor avalia pelos valores dos seus sensores e quais sensores o Home Assistant envia.",
           "presets": "Ativar ou desativar as verificações prontas.",
           "devices": "Quais integrações a Saúde dos dispositivos monitora, restos a ignorar, coordenadores Zigbee.",
           "monitors": "Quais monitores do WatchFor viram dispositivos aqui, e o dashboard da barra lateral.",
@@ -246,6 +248,10 @@
       "watch_confirm_private": {
         "title": "Está tudo certo?",
         "description": "**{preview}**\n\nEntidades abrangidas agora: {count}. Ao salvar, um monitor é criado no WatchFor.\n\n🔒 Esta verificação inclui uma pessoa, um celular ou um sensor de localização. O WatchFor só fica sabendo que a regra foi atendida — nunca onde alguém está."
+      },
+      "sensor_groups": {
+        "title": "Grupos de sensores: avaliados pelo WatchFor",
+        "description": "O WatchFor avalia estas verificações com os grupos de sensores configurados no WatchFor (vazamento de água, fumaça, baterias, dispositivos offline…). O Home Assistant envia os valores dos sensores listados — a cada poucos minutos, e as mudanças de vazamento, fumaça, gás e CO na hora — e não avalia mais essas verificações por conta própria. Cada nome abre as regras dessa verificação no WatchFor.\n\n{watches}\n\nEnviado de cada sensor: nome, área, tipo, valor ou estado, unidade e quando mudou. Sensores de movimento, ocupação, presença e outros sem um valor que valha enviar: só se estão online. Nunca enviado: atributos, pessoas, celulares, lugares. [O que sai da sua casa]({privacy_url})"
       },
       "manage_watches": {
         "title": "Editar ou remover uma verificação",
