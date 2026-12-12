@@ -36,9 +36,11 @@ export function buildDashboard(config: StrategyConfig | undefined, payload: Stat
   const hasWatches = entries.some((e) => (e.watches?.length ?? 0) > 0);
   const hasHosts = entries.some((e) => (e.hosts?.length ?? 0) > 0);
   const expiries = collectExpiries(payload, { entryId: c.entryId, tags: c.tags });
+  const tagSet = c.tags.map((x) => x.toLowerCase());
+  const inScope = (tags: string[] | null | undefined) => !tagSet.length || (tags ?? []).some((x) => tagSet.includes(String(x).toLowerCase()));
   const hasCerts =
     expiries.length > 0 ||
-    entries.some((e) => (e.monitors ?? []).some((m) => ["ssl", "rdap"].includes(String(m?.type ?? "").toLowerCase())));
+    entries.some((e) => (e.monitors ?? []).some((m) => ["ssl", "rdap"].includes(String(m?.type ?? "").toLowerCase()) && inScope(m?.tags)));
 
   const sections: SectionConfig[] = [];
   if (!entries.length) {
@@ -58,13 +60,12 @@ export function buildDashboard(config: StrategyConfig | undefined, payload: Stat
   }
 
   const views: Record<string, unknown>[] = [
-    { title: "WatchFor", path: "watchfor", icon: "mdi:pulse", type: "sections", max_columns: 4, sections },
+    { title: "WatchFor", path: "watchfor", type: "sections", max_columns: 4, sections },
   ];
   if (entries.length && hasCerts && on("certificates")) {
     views.push({
       title: t.certsTitle,
       path: "certificates",
-      icon: "mdi:certificate",
       type: "sections",
       max_columns: 4,
       sections: [section(4, panel("certificates"))],

@@ -813,7 +813,7 @@ export const panelStyles = css`
     }
     .since,
     .c-date,
-    .ti {
+    .mt-side .ti {
       display: none;
     }
     .att-main {
