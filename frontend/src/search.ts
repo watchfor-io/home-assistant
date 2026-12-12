@@ -422,6 +422,11 @@ export const CMP_FIELDS_BY_LANG: Record<string, Record<string, CmpField>> = {
 };
 export const CMP_FIELDS: Record<string, CmpField> = Object.assign({}, ...Object.values(CMP_FIELDS_BY_LANG));
 
+/** Own entries only: a typed "constructor" or "tostring" is a plain word, not Object.prototype's. */
+function lookup<T>(table: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+
 export interface Comparison {
   field: CmpField;
   op: "<" | ">" | "<=" | ">=" | "=";
@@ -449,8 +454,9 @@ export function parseQuery(input: string): Query {
   }
   for (const tok of norm.split(/\s+/).filter(Boolean)) {
     const c = /^(\p{L}+)(<=|>=|<|>|=)(\d+(?:[.,]\d+)?)$/u.exec(tok);
-    if (c && CMP_FIELDS[c[1]!]) {
-      q.cmp.push({ field: CMP_FIELDS[c[1]!]!, op: c[2] as Comparison["op"], value: Number(c[3]!.replace(",", ".")) });
+    const field = c ? lookup(CMP_FIELDS, c[1]!) : undefined;
+    if (c && field) {
+      q.cmp.push({ field, op: c[2] as Comparison["op"], value: Number(c[3]!.replace(",", ".")) });
       continue;
     }
     if (tok.startsWith("tag:") && tok.length > 4) {
@@ -462,7 +468,7 @@ export function parseQuery(input: string): Query {
       continue;
     }
     const word = tok.startsWith("is:") ? tok.slice(3) : tok;
-    const st = STATUS_WORDS[word];
+    const st = lookup(STATUS_WORDS, word);
     if (st) {
       q.status.push(st);
       continue;

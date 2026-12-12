@@ -76,6 +76,11 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "who_any_kind": "any {kind}{where}",
         "who_nothing": "any of the selected entities (none match yet)",
         "event_name": "“{event}”",
+        "preview_none_by": "Alert me if {who} has {happened} by {time} every day",
+        "who_none": "none of the {count} entities{where}",
+        "happened_none_state": "changed",
+        "happened_none_state_to": "become “{value}”",
+        "happened_none_automation": "run",
         "cond_below": "drops below {value}{unit}",
         "cond_above": "goes above {value}{unit}",
         "cond_state_is": "is {value}",
@@ -104,7 +109,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "backup_never": "No successful automatic backup yet",
         "backup_not_setup": "Automatic backups are not set up in Home Assistant",
         "backup_ok": "Last successful backup {time}",
-        "updates_pending": "Updates waiting for more than {days} days: {items}",
+        "updates_pending": "Updates waiting for more than {days}: {items}",
         "update_item": "{name} {version}",
         "repairs_open": "Open repairs ({count}): {items}",
         "integrations_failing": "Integrations not loading: {items}",
@@ -161,6 +166,11 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "who_any_kind": "{kind}{where}",
         "who_nothing": "pasirinkti subjektai (kol kas nė vieno)",
         "event_name": "„{event}“",
+        "preview_none_by": "Įspėti, jei kasdien iki {time} {who} {happened}",
+        "who_none": "nė vienas iš {count} subjektų{where}",
+        "happened_none_state": "nepasikeis",
+        "happened_none_state_to": "netaps „{value}“",
+        "happened_none_automation": "nebus paleistas",
         "cond_below": "nukris žemiau {value}{unit}",
         "cond_above": "pakils virš {value}{unit}",
         "cond_state_is": "bus būsenos „{value}“",
@@ -189,7 +199,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "backup_never": "Dar nėra nė vienos sėkmingos automatinės kopijos",
         "backup_not_setup": "Home Assistant automatinės atsarginės kopijos neįjungtos",
         "backup_ok": "Paskutinė sėkminga kopija {time}",
-        "updates_pending": "Atnaujinimai laukia ilgiau nei {days} d.: {items}",
+        "updates_pending": "Atnaujinimai laukia ilgiau nei {days}: {items}",
         "update_item": "{name} {version}",
         "repairs_open": "Atviri remontai ({count}): {items}",
         "integrations_failing": "Neįsikrauna integracijos: {items}",
@@ -1003,6 +1013,7 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} battery-powered device",
             "other": "{n} battery-powered devices",
         },
+        "day": {"one": "{n} day", "other": "{n} days"},
     },
     "lt": {
         "entity": {
@@ -1020,6 +1031,7 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "few": "{n} prietaisai su baterijomis",
             "other": "{n} prietaisų su baterijomis",
         },
+        "day": {"one": "{n} dieną", "few": "{n} dienas", "other": "{n} dienų"},
     },
     "de": {
         "entity": {"one": "{n} Entität", "other": "{n} Entitäten"},
@@ -1176,16 +1188,43 @@ def describe_target(
     ids = sorted(entity_ids)
     if len(ids) == 1:
         return text(lang, "who_single", name=entity_name(hass, ids[0]))
-    places = _place_names(hass, target)
-    if integration:
-        places.append(integration)
-    where = text(lang, "who_any_where", places=", ".join(places)) if places else ""
+    where = _where(hass, lang, target, integration)
     if not ids:
         return text(lang, "who_nothing")
     classes = {_device_class(hass, entity_id) for entity_id in ids}
     if len(classes) == 1 and (kind := kind_name(lang, classes.pop())):
         return text(lang, "who_any_kind", kind=kind, where=where)
     return text(lang, "who_any", count=len(ids), where=where)
+
+
+def describe_none_of(
+    hass: HomeAssistant,
+    lang: str,
+    target: Mapping[str, Any],
+    count: int,
+    *,
+    integration: str | None = None,
+) -> str:
+    """'none of the 3 entities in Garage': the subject of a daily deadline.
+
+    Any one of them changing (or running) by the deadline is enough, so the
+    alert means none of them did.
+    """
+    return text(
+        lang, "who_none", count=count, where=_where(hass, lang, target, integration)
+    )
+
+
+def _where(
+    hass: HomeAssistant,
+    lang: str,
+    target: Mapping[str, Any],
+    integration: str | None,
+) -> str:
+    places = _place_names(hass, target)
+    if integration:
+        places.append(integration)
+    return text(lang, "who_any_where", places=", ".join(places)) if places else ""
 
 
 def _place_names(hass: HomeAssistant, target: Mapping[str, Any]) -> list[str]:

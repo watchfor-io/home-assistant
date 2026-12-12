@@ -157,7 +157,7 @@ export class WatchforSettings extends LitElement {
     </fieldset>`;
     return html`<p class="lead">${t.settingsHealthLead}</p>
       <div class="quick" role="group" aria-label=${t.settingsQuick}>
-        <span>${t.settingsQuick}:</span>
+        <span>${t.settingsQuick}${t.colon.trimEnd()}</span>
         <button class="btn outline sm" @click=${() => this._quick("mqtt")}>${t.quickMqtt}</button>
         <button class="btn outline sm" @click=${() => this._quick("none")}>${t.quickNone}</button>
         <button class="btn outline sm" @click=${() => this._quick("all")}>${t.quickAll}</button>

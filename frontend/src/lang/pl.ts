@@ -58,6 +58,8 @@ export const pl: Strings = {
   watchesN: (n) => num(n, WATCH),
   allMonitorsUp: (n) => (n === 1 ? "Twój monitor działa" : n === 2 ? "Oba monitory działają" : `Wszystkie monitory działają (${n})`),
   allGood: "Wszystko OK",
+  durUnits: { m: "min", h: "godz.", d: "d." },
+  colon: ": ",
   monitorsUp: (n) => `${n} ${pl3(n, { one: "monitor działa", few: "monitory działają", other: "monitorów działa" })}`,
   hostsOnline: (n) => `${num(n, SERVER)} online`,
   watchesOk: (n) => `${num(n, WATCH)} OK`,

@@ -126,6 +126,14 @@ describe("search words in every language", () => {
     expect(parseQuery("fora do ar").status).toEqual(["problem"]);
     expect(parseQuery("piano ar").status).toEqual([]);
   });
+  it("words that are names on every JavaScript object stay plain words", () => {
+    for (const word of ["constructor", "tostring", "valueof", "__proto__", "hasownproperty"]) {
+      const q = parseQuery(word);
+      expect(q.status, word).toEqual([]);
+      expect(q.words, word).toEqual([word]);
+      expect(parseQuery(`${word}<5`).cmp, word).toEqual([]);
+    }
+  });
   it("field words in other alphabets compare too", () => {
     expect(parseQuery("sertifikatas<14").cmp).toEqual([{ field: "ssl", op: "<", value: 14 }]);
   });

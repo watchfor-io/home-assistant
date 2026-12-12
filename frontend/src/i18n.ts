@@ -24,6 +24,10 @@ export interface Strings {
   watchesN(n: number): string;
   allMonitorsUp(n: number): string;
   allGood: string;
+  /** Unit abbreviations for compact durations ("3 h 5 min", "2 d"). */
+  durUnits: { m: string; h: string; d: string };
+  /** ": " between a label and its value (French puts a no-break space before the colon). */
+  colon: string;
   monitorsUp(n: number): string;
   hostsOnline(n: number): string;
   watchesOk(n: number): string;
@@ -357,6 +361,8 @@ const en: Strings = {
   watchesN: (n) => `${n} ${plural("en", n, { one: "watch", other: "watches" })}`,
   allMonitorsUp: (n) => (n === 1 ? "Your monitor is up" : n === 2 ? "Both monitors up" : `All ${n} monitors up`),
   allGood: "All good",
+  durUnits: { m: "min", h: "h", d: "d" },
+  colon: ": ",
   monitorsUp: (n) => `${n} ${plural("en", n, { one: "monitor", other: "monitors" })} up`,
   hostsOnline: (n) => `${n} ${plural("en", n, { one: "host", other: "hosts" })} online`,
   watchesOk: (n) => `${n} ${plural("en", n, { one: "watch", other: "watches" })} OK`,
@@ -426,8 +432,9 @@ const en: Strings = {
   back: "Back",
   settingsOpen: "WatchFor settings",
   watchingN: (w, n) => `Watching ${w} of ${n} ${plural("en", n, { one: "integration", other: "integrations" })}`,
-  groupOffline: (n) => `${n} devices offline`,
-  abandonedTitle: (name, count, since) => `If you no longer use ${name}: its ${count} devices have been offline${since ? ` ${since}` : ""}.`,
+  groupOffline: (n) => `${n} ${plural("en", n, { one: "device", other: "devices" })} offline`,
+  abandonedTitle: (name, count, since) =>
+    `If you no longer use ${name}: its ${count} ${plural("en", count, { one: "device has", other: "devices have" })} been offline${since ? ` ${since}` : ""}.`,
   abandonedHelp: "Removing or disabling it in Home Assistant clears this too. WatchFor never removes or disables another integration.",
   stopWatching: (name) => `Stop watching ${name}`,
   openIntegration: (name) => `Open ${name}`,
@@ -885,6 +892,8 @@ const lt: Strings = {
       ? "Monitorius veikia"
       : `Visi ${n} ${plural("lt", n, { one: "monitorius", few: "monitoriai", other: "monitorių" })} veikia`,
   allGood: "Viskas gerai",
+  durUnits: { m: "min.", h: "val.", d: "d." },
+  colon: ": ",
   monitorsUp: (n) => `${n} ${plural("lt", n, { one: "monitorius", few: "monitoriai", other: "monitorių" })} veikia`,
   hostsOnline: (n) =>
     `${n} ${plural("lt", n, { one: "serveris prisijungęs", few: "serveriai prisijungę", other: "serverių prisijungę" })}`,

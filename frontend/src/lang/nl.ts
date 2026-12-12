@@ -49,6 +49,8 @@ export const nl: Strings = {
   watchesN: (n) => `${n} ${watches(n)}`,
   allMonitorsUp: (n) => (n === 1 ? "Je monitor is online" : n === 2 ? "Beide monitors online" : `Alle ${n} monitors online`),
   allGood: "Alles in orde",
+  durUnits: { m: "min", h: "u", d: "d" },
+  colon: ": ",
   monitorsUp: (n) => `${n} ${monitors(n)} online`,
   hostsOnline: (n) => `${n} ${plural("nl", n, { one: "host", other: "hosts" })} online`,
   watchesOk: (n) => `${n} ${watches(n)} OK`,

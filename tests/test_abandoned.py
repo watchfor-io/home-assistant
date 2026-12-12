@@ -188,6 +188,7 @@ async def test_suggestion_issue_and_card(
     assert issue.translation_key == "abandoned_integration"
     assert issue.translation_placeholders is not None
     assert issue.translation_placeholders["count"] == "8"
+    assert issue.translation_placeholders["since"].startswith(" (since ")
     watches = home.runtime_data.heartbeats.watches_payload()
     health = next(w for w in watches if w["id"] == "device_health")
     assert [a["domain"] for a in health["abandoned"]] == ["zha"]
@@ -198,6 +199,12 @@ async def test_suggestion_issue_and_card(
     assert suggestions({"abandoned_dismissed": ["zha"]}, {"zha": info}, later) == []
     assert suggestions({}, {"zha": info}, NOW + timedelta(hours=5)) == []
     # Gone (the devices came back): the issue goes too.
+    # Without a known time the "(since …)" clause is left out.
+    async_sync_issues(hass, home.entry_id, home.options, {"zha": info}, {}, now=later)
+    unknown = issue_registry.async_get_issue(DOMAIN, issue_id(home.entry_id, "zha"))
+    assert unknown is not None
+    assert unknown.translation_placeholders is not None
+    assert unknown.translation_placeholders["since"] == ""
     async_sync_issues(hass, home.entry_id, home.options, {}, {}, now=later)
     assert (
         issue_registry.async_get_issue(DOMAIN, issue_id(home.entry_id, "zha")) is None

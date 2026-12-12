@@ -46,19 +46,23 @@ export function relativeTime(
   return diff >= 0 ? t.ago(n, unit) : t.inFuture(n, unit);
 }
 
-/** Duration since a timestamp in compact form: "12 min", "3 h", "2 d". */
-export function compactDuration(value: string | number | null | undefined, now: number): string | null {
+/** Unit abbreviations for compact durations, from the card's language (Strings.durUnits). */
+export type DurationUnits = { m: string; h: string; d: string };
+const EN_UNITS: DurationUnits = { m: "min", h: "h", d: "d" };
+
+/** Duration since a timestamp in compact form: "12 min", "3 h", "2 d" (units in the card's language). */
+export function compactDuration(value: string | number | null | undefined, now: number, u: DurationUnits = EN_UNITS): string | null {
   const ms = toMillis(value);
   if (ms === null) return null;
   const diff = Math.max(0, now - ms);
-  if (diff < 60_000) return "<1 min";
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} min`;
+  if (diff < 60_000) return `<1 ${u.m}`;
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} ${u.m}`;
   if (diff < 86_400_000) {
     const h = Math.floor(diff / 3_600_000);
     const m = Math.floor((diff % 3_600_000) / 60_000);
-    return m && h < 10 ? `${h} h ${m} min` : `${h} h`;
+    return m && h < 10 ? `${h} ${u.h} ${m} ${u.m}` : `${h} ${u.h}`;
   }
-  return `${Math.floor(diff / 86_400_000)} d`;
+  return `${Math.floor(diff / 86_400_000)} ${u.d}`;
 }
 
 /** Map HA's number_format setting to a BCP 47 locale for Intl. */

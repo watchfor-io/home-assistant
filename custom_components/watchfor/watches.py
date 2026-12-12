@@ -971,7 +971,7 @@ class SystemHealthEvaluator(Evaluator):
                 describe.text(
                     self.lang,
                     "updates_pending",
-                    days=describe.format_number(self.update_age.days),
+                    days=describe.plural(self.lang, "day", self.update_age.days),
                     items=describe.join_items(self.lang, sorted(updates)),
                 )
             )
@@ -1756,21 +1756,36 @@ def describe_rule(
         hass, lang, spec.target, ids, integration=spec.integration or None
     )
     if spec.is_schedule:
+        # Several targets: one of them is enough, so the alert means none did.
+        many = spec.trigger != TRIGGER_EVENT and len(ids) > 1
+        prefix = "happened_none_" if many else "happened_"
         if spec.trigger == TRIGGER_EVENT:
             who = describe.text(lang, "event_name", event=spec.event_type)
             happened = describe.text(lang, "happened_event")
         elif spec.trigger == TRIGGER_AUTOMATION:
-            happened = describe.text(lang, "happened_automation")
+            happened = describe.text(lang, f"{prefix}automation")
         elif spec.value:
             happened = describe.text(
                 lang,
-                "happened_state_to",
+                f"{prefix}state_to",
                 value=describe.value_label(hass, ids, spec.value),
             )
         else:
-            happened = describe.text(lang, "happened_state")
+            happened = describe.text(lang, f"{prefix}state")
+        if many:
+            who = describe.describe_none_of(
+                hass,
+                lang,
+                spec.target,
+                len(ids),
+                integration=spec.integration or None,
+            )
         return describe.text(
-            lang, "preview_happens_by", who=who, happened=happened, time=spec.deadline
+            lang,
+            "preview_none_by" if many else "preview_happens_by",
+            who=who,
+            happened=happened,
+            time=spec.deadline,
         )
     unit = ""
     if ids and spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):

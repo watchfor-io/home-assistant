@@ -47,6 +47,8 @@ export const de: Strings = {
   watchesN: (n) => `${n} Wächter`,
   allMonitorsUp: (n) => (n === 1 ? "Dein Monitor ist online" : n === 2 ? "Beide Monitore online" : `Alle ${n} Monitore online`),
   allGood: "Alles in Ordnung",
+  durUnits: { m: "Min.", h: "Std.", d: "Tg." },
+  colon: ": ",
   monitorsUp: (n) => `${monitors(n)} online`,
   hostsOnline: (n) => `${n} Server online`,
   watchesOk: (n) => `${n} Wächter OK`,

@@ -41,6 +41,8 @@ export const pt: Strings = {
   watchesN: (n) => n1(n, "vigilância", "vigilâncias"),
   allMonitorsUp: (n) => (n === 1 ? "O monitor está operacional" : n === 2 ? "Ambos os monitores operacionais" : `Todos os ${n} monitores operacionais`),
   allGood: "Tudo bem",
+  durUnits: { m: "min", h: "h", d: "d" },
+  colon: ": ",
   monitorsUp: (n) => n1(n, "monitor operacional", "monitores operacionais"),
   hostsOnline: (n) => `${n1(n, "servidor", "servidores")} online`,
   watchesOk: (n) => `${n1(n, "vigilância", "vigilâncias")} OK`,

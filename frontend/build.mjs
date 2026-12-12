@@ -1,7 +1,7 @@
 // Builds src/index.ts into the single ES module HA loads (no runtime CDN, Lit bundled):
 // ../custom_components/watchfor/frontend/watchfor-card.js, the only frontend file the integration ships.
 import { build, context } from "esbuild";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +60,9 @@ if (process.argv.includes("--watch")) {
 } else {
   await build(options);
   const raw = readFileSync(outfile);
-  const gz = gzipSync(raw, { level: 9 }).length;
-  console.log(`watchfor-card.js ${version}: ${(statSync(outfile).size / 1024).toFixed(1)} KB, ${(gz / 1024).toFixed(1)} KB gzipped`);
+  // Pre-compressed sibling: Home Assistant's file responses (aiohttp) send it to browsers that accept gzip.
+  // zlib writes no timestamp or name, so the same bundle always gives the same bytes.
+  const gz = gzipSync(raw, { level: 9 });
+  if (!process.argv.includes("--dev")) writeFileSync(`${outfile}.gz`, gz);
+  console.log(`watchfor-card.js ${version}: ${(statSync(outfile).size / 1024).toFixed(1)} KB, ${(gz.length / 1024).toFixed(1)} KB gzipped`);
 }

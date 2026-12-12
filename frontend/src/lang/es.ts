@@ -49,6 +49,8 @@ export const es: Strings = {
   watchesN: (c) => n(c, "vigilancia", "vigilancias"),
   allMonitorsUp: (c) => (c === 1 ? "Tu monitor está operativo" : c === 2 ? "Los dos monitores están operativos" : `Los ${c} monitores están operativos`),
   allGood: "Todo bien",
+  durUnits: { m: "min", h: "h", d: "d" },
+  colon: ": ",
   monitorsUp: (c) => n(c, "monitor operativo", "monitores operativos"),
   hostsOnline: (c) => `${n(c, "servidor", "servidores")} en línea`,
   watchesOk: (c) => `${n(c, "vigilancia", "vigilancias")} OK`,

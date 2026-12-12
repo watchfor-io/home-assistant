@@ -696,7 +696,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "If you no longer use {name}…",
-                        "description": "{count} devices of {name} have been offline {since}, for more than 6 hours. If you no longer use {name} — for example after moving from ZHA to Zigbee2MQTT — WatchFor can stop watching it. If this is an outage, keep watching.\n\nRemoving or disabling {name} in Home Assistant ([open it](/config/integrations/integration/{domain})) clears this as well. WatchFor never removes or disables another integration.",
+                        "description": "{count} devices of {name} have been offline for more than 6 hours{since}. If you no longer use {name} — for example after moving from ZHA to Zigbee2MQTT — WatchFor can stop watching it. If this is an outage, keep watching.\n\nRemoving or disabling {name} in Home Assistant ([open it](/config/integrations/integration/{domain})) clears this as well. WatchFor never removes or disables another integration.",
                         "menu_options": {
                             "stop_watching": "Stop watching {name} (devices and batteries)",
                             "keep_watching": "Keep watching {name} (don't ask again)",

@@ -117,7 +117,8 @@ def async_sync_issues(
             translation_placeholders={
                 "name": info.name,
                 "count": str(info.count),
-                "since": lang_since.get(domain, ""),
+                # A trailing " (since 14:02)", or nothing when the time is unknown.
+                "since": f" ({lang_since[domain]})" if lang_since.get(domain) else "",
                 "domain": domain,
             },
             data={"entry_id": entry_id, "domain": domain, "name": info.name},

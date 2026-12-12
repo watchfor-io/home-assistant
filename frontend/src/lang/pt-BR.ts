@@ -52,6 +52,8 @@ export const ptBR: Strings = {
   watchesN: (n) => `${n} ${pl(n, "verificação", "verificações")}`,
   allMonitorsUp: (n) => (n === 1 ? "Seu monitor está no ar" : n === 2 ? "Os dois monitores no ar" : `Todos os ${n} monitores no ar`),
   allGood: "Tudo certo",
+  durUnits: { m: "min", h: "h", d: "d" },
+  colon: ": ",
   monitorsUp: (n) => `${n} ${pl(n, "monitor", "monitores")} no ar`,
   hostsOnline: (n) => `${n} ${pl(n, "servidor", "servidores")} online`,
   watchesOk: (n) => `${n} ${pl(n, "verificação", "verificações")} OK`,

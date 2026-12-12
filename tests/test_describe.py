@@ -351,6 +351,10 @@ async def test_discover_garage_value(
         ("lt", "device", 0, "0 prietaisų"),
         ("lt", "battery_device", 2, "2 prietaisai su baterijomis"),
         ("xx", "entity", 2, "2 entities"),
+        ("en", "day", 1, "1 day"),
+        ("en", "day", 7, "7 days"),
+        ("lt", "day", 1, "1 dieną"),
+        ("lt", "day", 12, "12 dienų"),
     ],
 )
 def test_plural(lang: str, key: str, n: int, text: str) -> None:

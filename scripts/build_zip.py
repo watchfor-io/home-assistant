@@ -3,7 +3,8 @@
 Unzip it into Home Assistant's configuration folder (``/config``). It holds
 
 - ``custom_components/watchfor/``: the integration, exactly the files the
-  Marketplace installs (the card ships as the built bundle only), and
+  Marketplace installs (the card ships as the built bundle only, plus its
+  gzip copy), and
 - ``blueprints/automation/watchfor/``: the blueprints.
 
 The archive is reproducible: files are taken from git (tracked files only),
@@ -28,6 +29,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 INCLUDE = ("custom_components/watchfor/", "blueprints/automation/watchfor/")
 BUNDLE = "custom_components/watchfor/frontend/watchfor-card.js"
+# The same bundle pre-compressed: Home Assistant sends it to browsers that accept gzip.
+BUNDLE_GZ = f"{BUNDLE}.gz"
 
 
 def tracked_files() -> list[str]:
@@ -43,7 +46,7 @@ def tracked_files() -> list[str]:
     frontend = [
         f for f in files if f.startswith("custom_components/watchfor/frontend/")
     ]
-    if frontend != [BUNDLE]:
+    if frontend != [BUNDLE, BUNDLE_GZ]:
         raise SystemExit(f"unexpected files in the card folder: {frontend}")
     return files
 

@@ -683,7 +683,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "Jei nebenaudojate {name}…",
-                        "description": "{count} {name} prietaisai atsijungę {since}, jau daugiau nei 6 valandas. Jei {name} nebenaudojate – pvz., perėjus nuo ZHA prie Zigbee2MQTT – WatchFor gali nebestebėti jos. Jei tai gedimas ar dingęs ryšys, stebėkite toliau.\n\nPašalinus ar išjungus {name} Home Assistant ([atidaryti](/config/integrations/integration/{domain})), tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
+                        "description": "{name} atsijungusių prietaisų: {count}, jau daugiau nei 6 valandas{since}. Jei {name} nebenaudojate – pvz., perėjus nuo ZHA prie Zigbee2MQTT – WatchFor gali nebestebėti jos. Jei tai gedimas ar dingęs ryšys, stebėkite toliau.\n\nPašalinus ar išjungus {name} Home Assistant ([atidaryti](/config/integrations/integration/{domain})), tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
                         "menu_options": {
                             "stop_watching": "Nebestebėti {name} (prietaisų ir baterijų)",
                             "keep_watching": "Toliau stebėti {name} (daugiau neklausti)",
