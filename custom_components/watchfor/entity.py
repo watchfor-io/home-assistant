@@ -12,24 +12,123 @@ from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from . import describe
 from .api import Host, Monitor
 from .const import DOMAIN, VERSION
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
 
 MANUFACTURER = "WatchFor"
 
-MONITOR_TYPE_NAMES: dict[str, str] = {
-    "http": "Website (HTTP)",
-    "ssl": "SSL certificate",
-    "dns": "DNS",
-    "tcp": "TCP port",
-    "icmp": "Ping",
-    "heartbeat": "Heartbeat",
-    "browser": "Page speed",
-    "playwright": "Browser check",
-    "api": "API",
-    "rdap": "Domain expiry",
+# Device "model" per monitor type, in the system language (Home Assistant
+# has no translation key for a device model).
+MONITOR_TYPE_NAMES: dict[str, dict[str, str]] = {
+    "en": {
+        "api": "API",
+        "breach": "Data breach",
+        "brotli": "Compression",
+        "browser": "Page speed",
+        "cdn": "CDN",
+        "cms": "CMS version",
+        "dns": "DNS",
+        "email_policy": "Email policy (SPF, DMARC)",
+        "email_roundtrip": "Email round trip",
+        "favicon": "Favicon",
+        "ftp": "FTP",
+        "game": "Game server",
+        "grpc": "gRPC",
+        "heartbeat": "Heartbeat",
+        "http": "Website (HTTP)",
+        "icmp": "Ping",
+        "imap": "Mail (IMAP)",
+        "integrity": "Page integrity",
+        "mcp": "MCP server",
+        "mtr": "Network path",
+        "ntp": "Time server (NTP)",
+        "playwright": "Browser check",
+        "pop3": "Mail (POP3)",
+        "ports": "Open ports",
+        "blacklist": "Blocklists",
+        "rdap": "Domain expiry",
+        "safe_browsing": "Safe Browsing",
+        "seo": "SEO",
+        "sftp": "SFTP",
+        "sitemap": "Sitemap",
+        "smtp": "Mail server (SMTP)",
+        "ssl": "SSL certificate",
+        "tcp": "TCP port",
+        "udp": "UDP port",
+        "websocket": "WebSocket",
+    },
+    "lt": {
+        "api": "API",
+        "breach": "Duomenų nutekėjimai",
+        "brotli": "Glaudinimas",
+        "browser": "Puslapio greitis",
+        "cdn": "CDN",
+        "cms": "TVS versija",
+        "dns": "DNS",
+        "email_policy": "El. pašto politika (SPF, DMARC)",
+        "email_roundtrip": "El. laiško kelionė",
+        "favicon": "Svetainės piktograma",
+        "ftp": "FTP",
+        "game": "Žaidimų serveris",
+        "grpc": "gRPC",
+        "heartbeat": "Gyvybės signalas",
+        "http": "Svetainė (HTTP)",
+        "icmp": "Ping",
+        "imap": "Paštas (IMAP)",
+        "integrity": "Puslapio vientisumas",
+        "mcp": "MCP serveris",
+        "mtr": "Tinklo kelias",
+        "ntp": "Laiko serveris (NTP)",
+        "playwright": "Naršyklės patikra",
+        "pop3": "Paštas (POP3)",
+        "ports": "Atviri prievadai",
+        "blacklist": "Juodieji sąrašai",
+        "rdap": "Domeno galiojimas",
+        "safe_browsing": "Safe Browsing",
+        "seo": "SEO",
+        "sftp": "SFTP",
+        "sitemap": "Svetainės žemėlapis",
+        "smtp": "Pašto serveris (SMTP)",
+        "ssl": "SSL sertifikatas",
+        "tcp": "TCP prievadas",
+        "udp": "UDP prievadas",
+        "websocket": "WebSocket",
+    },
 }
+_DEVICE_MODELS: dict[str, dict[str, str]] = {
+    "en": {
+        "organization": "Organization",
+        "host": "Server (WatchFor agent)",
+        "monitor": "Monitor",
+    },
+    "lt": {
+        "organization": "Organizacija",
+        "host": "Serveris (WatchFor agentas)",
+        "monitor": "Monitorius",
+    },
+}
+
+
+def device_model(lang: str, kind: str) -> str:
+    """Model shown on the organization and host devices."""
+    return _DEVICE_MODELS.get(lang, _DEVICE_MODELS["en"])[kind]
+
+
+def monitor_model(lang: str, monitor_type: str) -> str:
+    """Friendly, translated name of a monitor type ("Website (HTTP)")."""
+    names = MONITOR_TYPE_NAMES.get(lang, MONITOR_TYPE_NAMES["en"])
+    return (
+        names.get(monitor_type)
+        or MONITOR_TYPE_NAMES["en"].get(monitor_type)
+        or device_model(lang, "monitor")
+    )
+
+
+def org_device_name(organization: str) -> str:
+    """Name of the organization device ("WatchFor · Acme", or "WatchFor")."""
+    return describe.with_brand(organization)
 
 
 def org_device_info(coordinator: WatchForCoordinator) -> DeviceInfo:
@@ -37,9 +136,9 @@ def org_device_info(coordinator: WatchForCoordinator) -> DeviceInfo:
     runtime = coordinator.config_entry.runtime_data
     return DeviceInfo(
         identifiers={(DOMAIN, f"org_{runtime.organization_id}")},
-        name=f"WatchFor {runtime.organization_name}",
+        name=org_device_name(runtime.organization_name),
         manufacturer=MANUFACTURER,
-        model="Organization",
+        model=device_model(describe.language(coordinator.hass), "organization"),
         entry_type=DeviceEntryType.SERVICE,
         sw_version=VERSION,
         configuration_url=coordinator.client.dashboard_url(),
@@ -89,9 +188,7 @@ class MonitorEntity(WatchForEntity):
             identifiers={(DOMAIN, f"monitor_{monitor.id}")},
             name=monitor.name,
             manufacturer=MANUFACTURER,
-            model=MONITOR_TYPE_NAMES.get(
-                monitor.type, monitor.type.upper() or "Monitor"
-            ),
+            model=monitor_model(describe.language(coordinator.hass), monitor.type),
             entry_type=DeviceEntryType.SERVICE,
             configuration_url=coordinator.client.dashboard_url(
                 f"/monitors/{monitor.id}"
@@ -129,7 +226,7 @@ class HostEntity(WatchForEntity):
             identifiers={(DOMAIN, f"host_{host.id}")},
             name=host.name,
             manufacturer=MANUFACTURER,
-            model="Server (WatchFor agent)",
+            model=device_model(describe.language(coordinator.hass), "host"),
             sw_version=host.agent_version,
             entry_type=DeviceEntryType.SERVICE,
             configuration_url=coordinator.client.dashboard_url(f"/hosts/{host.id}"),

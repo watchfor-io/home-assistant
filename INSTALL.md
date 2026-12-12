@@ -120,8 +120,9 @@ Home Assistant* → **Restart**.
      This is not a bug. Untick that watch in the same form, or later go to
      *Configure › Advanced settings* and add devices you don't care about to
      **Ignore these devices**.
-4. Optional: *Settings › Dashboards › Add dashboard › WatchFor* (under
-   *Community dashboards*) → **Create** for a ready-made dashboard.
+4. **WatchFor** now appears in the sidebar: a dashboard that builds itself.
+   (Off under *Configure › Monitors shown in Home Assistant*. If you already
+   made a WatchFor dashboard yourself, no second one is added.)
 5. Optional: *Settings › Automations & scenes › Blueprints*. Pick a WatchFor
    blueprint, for example **WatchFor incidents on my phone (with
    Acknowledge)**, choose your phone and save.
@@ -166,9 +167,10 @@ Your settings stay either way.
 integration created in WatchFor are deleted too (you can change this under
 *Configure › Advanced settings*). If you installed from the Marketplace, Home
 Assistant offers to uninstall it there as well; if you installed the zip,
-delete `custom_components/watchfor` and restart. If you added the **WatchFor
-dashboard**, delete it as well (*Settings › Dashboards*). Otherwise Home
-Assistant shows "Timeout waiting for strategy element" on it.
+delete `custom_components/watchfor` and restart. The sidebar dashboard the
+integration added goes with it. If you made a **WatchFor dashboard** yourself,
+delete it as well (*Settings › Dashboards*); otherwise Home Assistant shows
+"Timeout waiting for strategy element" on it.
 
 ## Troubleshooting
 

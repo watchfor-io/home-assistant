@@ -89,7 +89,7 @@ async def test_setup_and_unload(
     )
     assert org is not None
     assert org.id == runtime.org_device_id
-    assert org.name == f"WatchFor {ORG_NAME}"
+    assert org.name == f"WatchFor · {ORG_NAME}"
     assert org.configuration_url == f"{SERVER}/dashboard/organization"
     web = device_registry.async_get_device_by_identifier(
         (DOMAIN, "monitor_mon_web"), entry.entry_id

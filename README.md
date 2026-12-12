@@ -15,8 +15,8 @@ Assistant as devices, events and actions.
   <img alt="The WatchFor dashboard in Home Assistant: problems now, open incidents with an Acknowledge button, and websites with response time and 30-day uptime" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
 </picture>
 
-> **Beta.** 0.1.0 is the first public release. It needs Home Assistant
-> 2026.12 or newer. Expect rough edges, and please report them in
+> **Beta.** It needs Home Assistant 2026.12 or newer (see the
+> [changelog](CHANGELOG.md)). Expect rough edges, and please report them in
 > [Issues](https://github.com/watchfor-io/home-assistant/issues).
 
 - **Watched from outside:** a heartbeat every minute; no heartbeat for 5
@@ -138,15 +138,19 @@ what happens on removal).
 |---|---|---|
 | **This Home Assistant is online** | Home Assistant, its power or its internet stops for 5 min | a heartbeat every minute, sent from the stored ping URL from the first second of setup. It keeps going even when the WatchFor API is unreachable or the key/sign-in needs renewing (that shows up as a repair, never as a false "offline"). **Planned restarts never alert**: a 15-min maintenance window opens on shutdown and closes when it is back; if it doesn't come back, the alert still goes out |
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
-| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute |
+| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch (with a device count each); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
+| **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
 | **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
 Each watch is one WatchFor heartbeat monitor named `<your home> · <watch>`.
-When a watch breaks, WatchFor gets a short plain-language reason
-(`Offline devices (1): Front door unavailable (since 22:01)`) and alerts you
-through your WatchFor notification channels.
+Every ping carries a small structured report (`watchfor.report/v1`, JSON,
+≤ 10 KB): a plain-language summary first
+(`Offline devices (1): Front door unavailable (since 22:01)`), counts, and one
+row per watched sensor or device — problems first, then (optional) the ones
+that are fine — so WatchFor can show a table of what is wrong. When a watch
+breaks, WatchFor alerts you through your WatchFor notification channels.
 
 ### WatchFor → Home Assistant
 
@@ -163,7 +167,25 @@ through your WatchFor notification channels.
 - **Browser checks** get an optional *Last screenshot* image (disabled by
   default, fetched from WatchFor only when you look at it).
 - **Activity**: incidents appear in the logbook in plain words.
-- A **dashboard card** and a one-click **WatchFor dashboard** (below).
+- A **WatchFor dashboard in the sidebar** (on by default), a **dashboard
+  card** and a **monitor tile** (below).
+
+#### Entities per monitor
+
+| Monitor type | Enabled by default | Created disabled |
+|---|---|---|
+| every monitor | *Status* (problem), *WatchFor status* (up / degraded / down / paused / unknown), *Incident* event, *Monitoring* switch, *Check now* button | *Response time*, *Last check* |
+| every monitor, Pro plan and above | *Uptime (30 days)*, updated at most once an hour | — |
+| website / API (`https://…`) | *Certificate expires in* (days, from the certificate the latest check saw) | — |
+| SSL certificate | *Certificate expires in* (days) and *Certificate expiry* (date) | — |
+| domain (RDAP) | *Domain expires in* (days) and *Domain expiry* (date) | — |
+| browser check | — | *Last screenshot* (image, fetched on demand) |
+| server (WatchFor agent) | *Online* | *CPU*, *Memory*, *Disk*, *Last seen* |
+
+Certificate and domain dates come from the Pro plan's per-monitor numbers
+when available, otherwise from each monitor's page in WatchFor (read a few
+monitors per minute, each one every 6 hours) — so they work on every plan.
+On the Free plan *Uptime (30 days)* is created disabled.
 
 ## Who can do what
 
@@ -238,13 +260,32 @@ actions:
       config_entry_id: "{{ trigger.event.data.config_entry_id }}"
 ```
 
-## WatchFor dashboard (one click)
+## WatchFor dashboard (in the sidebar)
 
-*Settings › Dashboards › Add dashboard › **WatchFor*** (under "Community
-dashboards") › Create. It builds sections for Problems now, Open incidents,
-Websites & APIs, Other monitors, Servers and Home health, and keeps itself up
-to date. Pencil › edit to choose sections or limit it to monitors with certain
-tags. YAML equivalent:
+After setup **WatchFor** appears in the sidebar: a dashboard that builds
+itself and keeps itself up to date — a status headline with KPI tiles (Home
+Assistant online, home health, monitors, servers, open incidents, expiring
+soon) that filter everything below, *Needs attention* (each problem once,
+with every offline device and "since …"), *Home health*, all monitors grouped
+by type, servers, and *Certificates & domains*. Click anything for a detail
+dialog (response time, 30-day uptime, certificate/domain days, recent
+incidents, Check now / Pause for admins); press `/` for smart search
+(`down`, `ssl<14`, `tag:prod`, Lithuanian words too). Pencil › edit to limit
+it to monitors with certain tags; it is an ordinary dashboard under
+*Settings › Dashboards*. The panels are also available as
+`custom:watchfor-panel-card` (`part: hero | attention | watches | monitors |
+hosts | certificates`) for your own dashboards.
+
+- Turn it off under *Configure › Monitors shown in Home Assistant › Show
+  WatchFor in the sidebar* (or at setup). Off removes only the dashboard the
+  integration added.
+- Already made a WatchFor dashboard yourself? Then none is added, and yours
+  is never changed or deleted. If you delete the added one by hand, it is not
+  brought back.
+- Removing the integration removes the dashboard it added (never yours).
+
+More WatchFor dashboards: *Settings › Dashboards › Add dashboard ›
+**WatchFor*** (under "Community dashboards"). YAML equivalent:
 
 ```yaml
 strategy:
@@ -253,8 +294,9 @@ strategy:
   tags: [home-assistant]                                     # optional
 ```
 
-> Removing the integration? Delete the WatchFor dashboard too, otherwise
-> Home Assistant shows "Timeout waiting for strategy element" on it.
+> Removing the integration? Delete WatchFor dashboards you made yourself too,
+> otherwise Home Assistant shows "Timeout waiting for strategy element" on
+> them.
 
 ### WatchFor status card
 
@@ -310,16 +352,18 @@ disk or memory; the metrics already live in WatchFor.
 
 - **Network**: one cheap `GET /summary` per minute; monitor/host/incident lists
   only when the summary changed or every 5 minutes; per-monitor numbers (Pro
-  plans) every 5 minutes; maintenance windows every 15 minutes. Steady state
-  **≈ 2 API requests a minute** (the WatchFor limit is 60 per key). Backs off
-  exponentially on errors and 429s.
+  plans) every 5 minutes; maintenance windows every 15 minutes; certificate
+  and domain expiry from monitor pages at most 3 a minute, each monitor every
+  6 hours. Steady state **≈ 2 API requests a minute** (the WatchFor limit is
+  60 per key). Backs off exponentially on errors and 429s.
 - **Heartbeats**: 1 ping a minute (online) + one per watch every 10 minutes and
   on changes (debounced, at most one per 10 s per watch).
-- **Entities**: per monitor only the *Status* problem sensor, the *Incident*
-  event, the *Monitoring* switch and *Check now* are enabled; response time,
-  uptime, last check, certificate days, host CPU/RAM/disk are created
-  **disabled** (enable per device if you want them in Home Assistant). No
-  long-term statistics for the enabled sensors; the watch reason is not
+- **Entities**: per monitor only slow-changing entities are enabled — status,
+  incident event, monitoring switch, check now, certificate/domain expiry and
+  (Pro) 30-day uptime at most once an hour; response time, last check and
+  host CPU/RAM/disk are created **disabled** (enable per device if you want
+  them in Home Assistant). See [Entities per monitor](#entities-per-monitor).
+  No long-term statistics for the enabled sensors; the watch reason is not
   recorded.
 - **Scale**: organizations with more than 25 monitors + servers default to
   showing only monitors tagged `home-assistant` (problems of all monitors still
@@ -350,9 +394,12 @@ recorder:
 Only what you pick leaves your home, and only as a short reason when something
 is wrong:
 
-- a heartbeat every minute (an empty request to your private ping URL), "OK"
-  per watch every 10 minutes with counts only, and a short reason when a watch
-  fails (`Offline devices (1): Front door unavailable (since 22:01)`);
+- a heartbeat every minute (an empty request to your private ping URL), and a
+  short report per watch every 10 minutes and on changes: a summary line
+  (`Offline devices (1): Front door unavailable (since 22:01)`), counts and a
+  row per watched sensor/device (name, area, state or value, since, icon,
+  integration). Healthy rows are optional (*Configure › Advanced settings ›
+  Include healthy sensors in reports*); attributes are never sent;
 - the names of the watches and monitors it creates;
 - your home's public address, **only if you tick** the reachability check.
 
@@ -367,7 +414,9 @@ is stored where: [PRIVACY.md](PRIVACY.md).
 monitors the integration created in WatchFor are deleted (choose *pause* or
 *keep* under *Configure › Advanced settings*). Home Assistant then offers to
 uninstall it from the Marketplace too (if you installed by hand, delete
-`custom_components/watchfor/` and restart). Delete the WatchFor dashboard too.
+`custom_components/watchfor/` and restart). The sidebar dashboard the
+integration added is removed with it; delete WatchFor dashboards you made
+yourself by hand.
 
 ## Troubleshooting
 
@@ -403,6 +452,15 @@ uninstall it from the Marketplace too (if you installed by hand, delete
   the latest ping.
 - Device health needs your Zigbee/Z-Wave integration to mark devices
   `unavailable`; in Zigbee2MQTT turn on *Settings › Availability*.
+- The Zigbee coordinator watch counts a ZHA entry only after it ran once
+  since Home Assistant started (an entry that never loads is usually a
+  leftover after moving the radio to Zigbee2MQTT); System health still
+  reports it.
+- Added from a link (not yet in the Marketplace catalog), the repository page
+  shows a placeholder icon until it is installed: before installing, Home
+  Assistant only knows icons of catalog integrations. Once installed the icon
+  comes from the integration itself (`brand/`), in the Marketplace and under
+  *Settings › Devices & services*.
 - On Home Assistant Container there are no Supervisor update entities, so
   System health sees only integration updates.
 - "Must happen by 07:00" means at least once in the 24 hours before 07:00.

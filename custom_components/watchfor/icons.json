@@ -15,6 +15,9 @@
         "state": {
           "on": "mdi:home-alert"
         }
+      },
+      "watch_zigbee": {
+        "default": "mdi:zigbee"
       }
     },
     "sensor": {
@@ -47,6 +50,15 @@
       },
       "ssl_days_left": {
         "default": "mdi:certificate-outline"
+      },
+      "ssl_expires": {
+        "default": "mdi:certificate"
+      },
+      "domain_days_left": {
+        "default": "mdi:web-clock"
+      },
+      "domain_expires": {
+        "default": "mdi:web-clock"
       },
       "cpu": {
         "default": "mdi:cpu-64-bit"

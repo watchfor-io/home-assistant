@@ -23,7 +23,7 @@ import probatio
 from . import describe
 from .api import Monitor
 from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
-from .coordinator import WatchForConfigEntry
+from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .history import async_get_history
 
 STATUS_ORDER: Final = {
@@ -34,6 +34,44 @@ STATUS_ORDER: Final = {
     "paused": 4,
     "up": 5,
 }
+
+
+# What a monitor checks, for grouping and icons in the card.
+TYPE_CATEGORIES: Final = {
+    **dict.fromkeys(
+        (
+            "http",
+            "browser",
+            "playwright",
+            "sitemap",
+            "favicon",
+            "cdn",
+            "brotli",
+            "cms",
+            "seo",
+            "integrity",
+            "safe_browsing",
+        ),
+        "website",
+    ),
+    **dict.fromkeys(("api", "mcp", "grpc", "websocket"), "api"),
+    "ssl": "ssl",
+    **dict.fromkeys(("dns", "rdap"), "dns"),
+    **dict.fromkeys(
+        ("smtp", "imap", "pop3", "email_roundtrip", "email_policy", "blacklist"),
+        "mail",
+    ),
+    "heartbeat": "heartbeat",
+    **dict.fromkeys(
+        ("tcp", "udp", "icmp", "mtr", "ntp", "ports", "ftp", "sftp"), "network"
+    ),
+    "game": "game",
+}
+
+
+def type_category(monitor_type: str) -> str:
+    """website, api, ssl, dns, mail, heartbeat, network, game or other."""
+    return TYPE_CATEGORIES.get(monitor_type, "other")
 
 
 @callback
@@ -93,11 +131,6 @@ def build_entry_payload(
             "binary_sensor", DOMAIN, f"{org_id}_{kind}_{object_id}_{key}"
         )
 
-    expiring = {
-        item.monitor_id: item.days_left
-        for item in (data.summary.expiring if data else ())
-        if item.kind == "certificate"
-    }
     monitors: list[dict[str, Any]] = []
     if data is not None:
         all_monitors = list(data.monitors.values()) + list(
@@ -109,9 +142,7 @@ def build_entry_payload(
         now = dt_util.utcnow()
         for monitor in all_monitors[:MAX_CARD_MONITORS]:
             metrics = data.metrics.get(monitor.id)
-            ssl_days = expiring.get(monitor.id)
-            if metrics and metrics.ssl_expires_at is not None:
-                ssl_days = (metrics.ssl_expires_at - now).days
+            expiry = monitor_expiry(data, monitor.id, now)
             incident = None
             if monitor.current_incident is not None:
                 current = monitor.current_incident
@@ -132,6 +163,7 @@ def build_entry_payload(
                     "id": monitor.id,
                     "name": monitor.name,
                     "type": monitor.type,
+                    "category": type_category(monitor.type),
                     "target": monitor.target,
                     "status": _card_status(monitor),
                     "response_time_ms": metrics.last_check_duration_ms
@@ -141,7 +173,14 @@ def build_entry_payload(
                     "last_check_at": metrics.last_check_at.isoformat()
                     if metrics and metrics.last_check_at
                     else None,
-                    "ssl_days_left": ssl_days,
+                    "ssl_days_left": expiry.cert_days_left,
+                    "ssl_expires_at": expiry.cert_expires_at.isoformat()
+                    if expiry.cert_expires_at
+                    else None,
+                    "domain_days_left": expiry.domain_days_left,
+                    "domain_expires_at": expiry.domain_expires_at.isoformat()
+                    if expiry.domain_expires_at
+                    else None,
                     "open_incident": incident,
                     "entity_id": entity_for("monitor", monitor.id, "problem"),
                     "tags": list(monitor.tags),
@@ -181,6 +220,17 @@ def build_entry_payload(
         "health_score": summary.health_score if summary else None,
         "monitors_total": summary.monitors_total if summary else 0,
         "monitors_truncated": bool(data and data.monitors_truncated),
+        "expiring": [
+            {
+                "monitor_id": item.monitor_id,
+                "name": item.name,
+                "kind": item.kind,
+                "target": scrub_target(item.target),
+                "expires_at": item.expires_at.isoformat() if item.expires_at else None,
+                "days_left": item.days_left,
+            }
+            for item in (summary.expiring if summary else ())
+        ],
         "monitors": monitors,
         "hosts": hosts,
         "watches": runtime.heartbeats.watches_payload(),

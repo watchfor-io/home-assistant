@@ -6,7 +6,8 @@
     "backup",
     "cloud",
     "frontend",
-    "llm"
+    "llm",
+    "lovelace"
   ],
   "categories": [
     "computers_network.monitoring"
@@ -27,5 +28,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/watchfor-io/home-assistant/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

@@ -159,6 +159,7 @@ class ExpiringItem:
     kind: str
     days_left: int | None
     expires_at: datetime | None
+    target: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +232,7 @@ class Summary:
                         kind=_str(item.get("kind")),
                         days_left=days if isinstance(days, int) else None,
                         expires_at=parse_datetime(item.get("expires_at")),
+                        target=_str(item.get("target")),
                     )
                 )
         score = fleet.get("health_score", monitors.get("health_score"))
@@ -503,6 +505,48 @@ class MonitorMetrics:
     ssl_expires_at: datetime | None = None
     domain_expires_at: datetime | None = None
     heartbeat_last_ping_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExpiryInfo:
+    """Certificate and domain expiry from a monitor's ``latest`` block.
+
+    ``GET /monitors/{id}`` carries it for every plan: website and API
+    monitors report the certificate their latest check saw
+    (``cert_days_left``), SSL monitors the certificate itself, domain
+    (RDAP) monitors the registration.
+    """
+
+    cert_days_left: int | None = None
+    cert_expires_at: datetime | None = None
+    domain_days_left: int | None = None
+    domain_expires_at: datetime | None = None
+    checked_at: datetime | None = None
+
+    @classmethod
+    def from_api(cls, raw: object) -> ExpiryInfo:
+        """Build from a ``GET /monitors/{id}`` payload."""
+        latest = _dict(_dict(raw).get("latest"))
+        kind = latest.get("kind")
+
+        def days(key: str) -> int | None:
+            value = latest.get(key)
+            return value if isinstance(value, int) else None
+
+        checked_at = parse_datetime(latest.get("checked_at"))
+        if kind == "ssl":
+            return cls(
+                cert_days_left=days("days_until_expiry"),
+                cert_expires_at=parse_datetime(latest.get("not_after")),
+                checked_at=checked_at,
+            )
+        if kind == "rdap":
+            return cls(
+                domain_days_left=days("days_until_expiry"),
+                domain_expires_at=parse_datetime(latest.get("expires_at")),
+                checked_at=checked_at,
+            )
+        return cls(cert_days_left=days("cert_days_left"), checked_at=checked_at)
 
 
 @dataclass(frozen=True, slots=True)

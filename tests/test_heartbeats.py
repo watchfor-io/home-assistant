@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+import json
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -90,10 +91,17 @@ async def advance(
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
+def _summary(body: str | None) -> str | None:
+    """The summary line of a structured report (or the plain body)."""
+    if body and body.startswith("{"):
+        return str(json.loads(body)["summary"])
+    return body
+
+
 def pings(mock_send_ping: AsyncMock) -> list[tuple[str, str, str | None]]:
-    """(url, signal, body) of every ping sent."""
+    """(url, signal, summary) of every ping sent."""
     return [
-        (call.args[1].removeprefix(PING_BASE), call.args[2], call.args[3])
+        (call.args[1].removeprefix(PING_BASE), call.args[2], _summary(call.args[3]))
         for call in mock_send_ping.await_args_list
     ]
 
@@ -156,9 +164,20 @@ async def test_first_round(
         "state": "ok",
         "reason": None,
         "monitor_id": "hb_alive",
+        "icon": "mdi:home-assistant",
+        "icon_hint": "ha",
+        "problems": 0,
+        "items": [],
     }
     assert heartbeats.watches_payload()[1]["state"] == "failing"
     assert heartbeats.watches_payload()[-1]["kind"] == "custom"
+    assert [w["icon_hint"] for w in heartbeats.watches_payload()] == [
+        "ha",
+        "backup",
+        "devices",
+        "system",
+        "custom",
+    ]
     assert hass.states.get("binary_sensor.watchfor_acme_home_backups").state == "on"
     assert hass.states.get("binary_sensor.watchfor_acme_home_freezer").state == "off"
     assert hass.states.get("binary_sensor.watchfor_acme_home_freezer").attributes[

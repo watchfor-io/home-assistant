@@ -33,6 +33,7 @@ from .exceptions import (
 )
 from .models import (
     AlertRule,
+    ExpiryInfo,
     Host,
     Incident,
     JsonDict,
@@ -283,6 +284,12 @@ class WatchForClient:
     async def get_monitor(self, monitor_id: str) -> Monitor:
         """Get one monitor."""
         return Monitor.from_api(
+            await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
+        )
+
+    async def get_monitor_expiry(self, monitor_id: str) -> ExpiryInfo:
+        """Certificate/domain expiry from the monitor's latest check."""
+        return ExpiryInfo.from_api(
             await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
         )
 

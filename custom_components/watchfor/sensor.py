@@ -1,9 +1,11 @@
 """Sensors.
 
-Only three organization sensors are enabled by default. Per-monitor and
-per-host numbers (response time, uptime, last check, CPU/RAM/disk) are
-created disabled: they change often, WatchFor already keeps their history,
-and enabling them is a per-device choice.
+Enabled by default: three organization sensors and, per monitor, the
+numbers that matter and change slowly — status, days until the certificate
+or domain expires (plus the expiry date) and the 30-day uptime (Pro plan
+and above, refreshed at most hourly). Fast-changing numbers (response time,
+last check, CPU/RAM/disk) are created disabled: WatchFor already keeps
+their history, and enabling them is a per-device choice.
 """
 
 from __future__ import annotations
@@ -20,12 +22,21 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .api import Host, Monitor, MonitorMetrics, Summary
-from .coordinator import WatchForConfigEntry, WatchForCoordinator, WatchForData
+from .const import UPTIME_SENSOR_INTERVAL
+from .coordinator import (
+    WatchForConfigEntry,
+    WatchForCoordinator,
+    WatchForData,
+    has_certificate,
+    has_domain_expiry,
+    monitor_expiry,
+)
 from .entity import HostEntity, MonitorEntity, OrgEntity, async_add_dynamic
 
 PARALLEL_UPDATES = 0
@@ -45,7 +56,7 @@ class MonitorSensorDescription(SensorEntityDescription):
     """Monitor sensor."""
 
     value_fn: Callable[[Monitor, MonitorMetrics | None, WatchForData], Any]
-    types: frozenset[str] | None = None
+    supported: Callable[[Monitor], bool] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -89,14 +100,27 @@ ORG_SENSORS: tuple[OrgSensorDescription, ...] = (
 
 
 def _ssl_days(
-    monitor: Monitor, metrics: MonitorMetrics | None, data: WatchForData
+    monitor: Monitor, _metrics: MonitorMetrics | None, data: WatchForData
 ) -> int | None:
-    if metrics is not None and metrics.ssl_expires_at is not None:
-        return (metrics.ssl_expires_at - dt_util.utcnow()).days
-    for item in data.summary.expiring:
-        if item.monitor_id == monitor.id and item.kind == "certificate":
-            return item.days_left
-    return None
+    return monitor_expiry(data, monitor.id).cert_days_left
+
+
+def _ssl_expires(
+    monitor: Monitor, _metrics: MonitorMetrics | None, data: WatchForData
+) -> datetime | None:
+    return monitor_expiry(data, monitor.id).cert_expires_at
+
+
+def _domain_days(
+    monitor: Monitor, _metrics: MonitorMetrics | None, data: WatchForData
+) -> int | None:
+    return monitor_expiry(data, monitor.id).domain_days_left
+
+
+def _domain_expires(
+    monitor: Monitor, _metrics: MonitorMetrics | None, data: WatchForData
+) -> datetime | None:
+    return monitor_expiry(data, monitor.id).domain_expires_at
 
 
 def _last_check(
@@ -113,7 +137,6 @@ MONITOR_SENSORS: tuple[MonitorSensorDescription, ...] = (
         translation_key="monitor_status",
         device_class=SensorDeviceClass.ENUM,
         options=MONITOR_STATUSES,
-        entity_registry_enabled_default=False,
         value_fn=lambda m, _x, _d: m.status,
     ),
     MonitorSensorDescription(
@@ -131,8 +154,9 @@ MONITOR_SENSORS: tuple[MonitorSensorDescription, ...] = (
         translation_key="uptime_30d",
         native_unit_of_measurement=PERCENTAGE,
         suggested_display_precision=2,
-        entity_registry_enabled_default=False,
-        value_fn=lambda _m, x, _d: x.uptime_30d if x else None,
+        value_fn=lambda _m, x, _d: (
+            round(x.uptime_30d, 2) if x and x.uptime_30d is not None else None
+        ),
     ),
     MonitorSensorDescription(
         key="last_check",
@@ -146,11 +170,33 @@ MONITOR_SENSORS: tuple[MonitorSensorDescription, ...] = (
         key="ssl_days_left",
         translation_key="ssl_days_left",
         native_unit_of_measurement=UnitOfTime.DAYS,
-        entity_registry_enabled_default=False,
-        types=frozenset({"ssl"}),
+        supported=has_certificate,
         value_fn=_ssl_days,
     ),
+    MonitorSensorDescription(
+        key="ssl_expires",
+        translation_key="ssl_expires",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        supported=lambda m: m.type == "ssl",
+        value_fn=_ssl_expires,
+    ),
+    MonitorSensorDescription(
+        key="domain_days_left",
+        translation_key="domain_days_left",
+        native_unit_of_measurement=UnitOfTime.DAYS,
+        supported=has_domain_expiry,
+        value_fn=_domain_days,
+    ),
+    MonitorSensorDescription(
+        key="domain_expires",
+        translation_key="domain_expires",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        supported=has_domain_expiry,
+        value_fn=_domain_expires,
+    ),
 )
+# Sensors 0.1.0 created disabled that are enabled by default since 0.2.0.
+ENABLED_SINCE_0_2_0: frozenset[str] = frozenset({"status", "ssl_days_left"})
 
 HOST_SENSORS: tuple[HostSensorDescription, ...] = (
     HostSensorDescription(
@@ -202,9 +248,11 @@ async def async_setup_entry(
 
     def monitors(c: WatchForCoordinator, monitor: Monitor) -> list[MonitorSensor]:
         return [
-            MonitorSensor(c, monitor, d)
+            UptimeSensor(c, monitor, d)
+            if d.key == "uptime_30d"
+            else MonitorSensor(c, monitor, d)
             for d in MONITOR_SENSORS
-            if d.types is None or monitor.type in d.types
+            if d.supported is None or d.supported(monitor)
         ]
 
     def hosts(c: WatchForCoordinator, host: Host) -> list[HostSensor]:
@@ -242,6 +290,77 @@ class MonitorSensor(MonitorEntity, SensorEntity):
         return self.entity_description.value_fn(
             monitor, data.metrics.get(monitor.id), data
         )
+
+
+class UptimeSensor(MonitorSensor):
+    """30-day uptime: enabled with the Pro plan's numbers, changes at most hourly.
+
+    The value slides a little with every refresh while a past outage is in
+    the 30-day window; one update an hour keeps the recorder quiet.
+    """
+
+    def __init__(
+        self,
+        coordinator: WatchForCoordinator,
+        monitor: Monitor,
+        description: MonitorSensorDescription,
+    ) -> None:
+        """Enabled by default only when the plan provides the numbers."""
+        super().__init__(coordinator, monitor, description)
+        plan = coordinator.plan
+        self._attr_entity_registry_enabled_default = bool(
+            plan and plan.allow_prometheus_metrics
+        )
+        self._value: float | None = None
+        self._value_at: datetime | None = None
+        self._timer: CALLBACK_TYPE | None = None
+
+    def _refresh(self) -> None:
+        now = dt_util.utcnow()
+        value = super().native_value
+        if (
+            self._value is None
+            or self._value_at is None
+            or now - self._value_at >= UPTIME_SENSOR_INTERVAL
+        ):
+            self._value = value
+            self._value_at = now
+        elif value != self._value and self._timer is None:
+            # Show the newer value when the hour is over, even if WatchFor
+            # sends nothing new by then.
+            delay = self._value_at + UPTIME_SENSOR_INTERVAL - now
+            self._timer = async_call_later(
+                self.hass, delay.total_seconds(), self._deferred
+            )
+
+    @callback
+    def _deferred(self, _now: datetime) -> None:
+        self._timer = None
+        self._refresh()
+        self.async_write_ha_state()
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        self._refresh()
+        await super().async_added_to_hass()
+
+    @override
+    async def async_will_remove_from_hass(self) -> None:
+        if self._timer is not None:
+            self._timer()
+            self._timer = None
+        await super().async_will_remove_from_hass()
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        self._refresh()
+        super()._handle_coordinator_update()
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        return self._value
 
 
 class HostSensor(HostEntity, SensorEntity):

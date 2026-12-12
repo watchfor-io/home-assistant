@@ -55,10 +55,12 @@ from .api import (
 )
 from .const import (
     ALIVE_PERIOD_SECONDS,
+    ALL_PRESETS,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
+    CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SILENCE_MINUTES,
     CONF_WATCHES,
@@ -72,13 +74,16 @@ from .const import (
     PRESET_BACKUPS,
     PRESET_DEVICE_HEALTH,
     PRESET_SYSTEM_HEALTH,
+    PRESET_ZIGBEE,
     SIGNAL_STATUS_UPDATED,
     SIGNAL_WATCHES_UPDATED,
     TAG_HOME_ASSISTANT,
     USER_AGENT,
+    VERSION,
     WATCH_GRACE_SECONDS,
     WATCH_KEEPALIVE_SECONDS,
 )
+from .report import build_report, card_items
 from .watches import (
     BackupEvaluator,
     CustomEvaluator,
@@ -87,7 +92,9 @@ from .watches import (
     SystemHealthEvaluator,
     WatchResult,
     WatchSpec,
+    ZigbeeEvaluator,
     describe_rule,
+    watch_icon,
 )
 
 if TYPE_CHECKING:
@@ -98,6 +105,22 @@ PRESET_LABELS: Final = {
     PRESET_BACKUPS: "Backups",
     PRESET_DEVICE_HEALTH: "Device health",
     PRESET_SYSTEM_HEALTH: "System health",
+    PRESET_ZIGBEE: "Zigbee coordinator",
+}
+# Icon hints (watches.watch_icon) as Material Design Icons for the card.
+ICON_HINTS_MDI: Final = {
+    "ha": "mdi:home-assistant",
+    "backup": "mdi:backup-restore",
+    "devices": "mdi:devices",
+    "system": "mdi:cog-outline",
+    "zigbee": "mdi:zigbee",
+    "leak": "mdi:water",
+    "smoke": "mdi:smoke-detector",
+    "door": "mdi:door",
+    "temperature": "mdi:thermometer",
+    "battery": "mdi:battery",
+    "schedule": "mdi:clock-check-outline",
+    "custom": "mdi:eye-check-outline",
 }
 RESTART_WINDOW_SUFFIX: Final = "Home Assistant restart"
 STOP_CALL_TIMEOUT: Final = 6.0
@@ -293,6 +316,7 @@ class Runner:
     timer: CALLBACK_TYPE | None = None
     missing: bool = False
     last_occurrence: datetime | None = None
+    icon: str = "custom"
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -331,14 +355,7 @@ class HeartbeatManager:
         options = self.entry.options
         presets = options.get(CONF_PRESETS) or {}
         keys: dict[str, WatchSpec | None] = {
-            key: None
-            for key in (
-                PRESET_ALIVE,
-                PRESET_BACKUPS,
-                PRESET_DEVICE_HEALTH,
-                PRESET_SYSTEM_HEALTH,
-            )
-            if presets.get(key)
+            key: None for key in ALL_PRESETS if presets.get(key)
         }
         for raw in options.get(CONF_WATCHES) or []:
             spec = WatchSpec.from_dict(raw)
@@ -353,9 +370,18 @@ class HeartbeatManager:
         if key == PRESET_BACKUPS:
             return BackupEvaluator(self.hass, key, name, options)
         if key == PRESET_DEVICE_HEALTH:
-            return DeviceHealthEvaluator(self.hass, key, name, options)
+            presets = options.get(CONF_PRESETS) or {}
+            return DeviceHealthEvaluator(
+                self.hass,
+                key,
+                name,
+                options,
+                coordinator_watched=bool(presets.get(PRESET_ZIGBEE)),
+            )
         if key == PRESET_SYSTEM_HEALTH:
             return SystemHealthEvaluator(self.hass, key, name, options)
+        if key == PRESET_ZIGBEE:
+            return ZigbeeEvaluator(self.hass, key, name, options)
         return None
 
     async def async_provision_missing(self) -> list[str]:
@@ -422,6 +448,7 @@ class HeartbeatManager:
                 monitor_id=str(ref.get("monitor_id", "")),
                 ping_url=str(ref["ping_url"]),
                 evaluator=evaluator,
+                icon=watch_icon(self.hass, key, spec),
             )
             self.runners[key] = runner
             if evaluator is not None:
@@ -623,7 +650,19 @@ class HeartbeatManager:
             return
         await self._ping(runner, ok=bool(result.ok), body=result.reason)
 
+    def _report(self, runner: Runner, *, ok: bool, summary: str) -> str:
+        """The structured ``watchfor.report/v1`` body of a ping."""
+        return build_report(
+            source_name=(self.hass.config.location_name or "Home").strip() or "Home",
+            version=VERSION,
+            ok=ok,
+            summary=summary,
+            items=runner.result.items if runner.result else (),
+            include_ok=bool(self.entry.options.get(CONF_REPORT_OK_ITEMS, True)),
+        )
+
     async def _ping(self, runner: Runner, *, ok: bool, body: str | None) -> bool:
+        """Send ``body`` (the summary line) as a structured report."""
         if runner.missing:
             return False
         try:
@@ -631,8 +670,9 @@ class HeartbeatManager:
                 self.session,
                 runner.ping_url,
                 "success" if ok else "fail",
-                body,
+                self._report(runner, ok=ok, summary=body or ""),
                 user_agent=USER_AGENT,
+                content_type="application/json",
             )
         except WatchForRateLimitError:
             runner.last_error = "rate_limited"
@@ -743,6 +783,10 @@ class HeartbeatManager:
                     "state": runner.state,
                     "reason": reason or None,
                     "monitor_id": runner.monitor_id,
+                    "icon": ICON_HINTS_MDI.get(runner.icon, ICON_HINTS_MDI["custom"]),
+                    "icon_hint": runner.icon,
+                    "problems": runner.result.problems if runner.result else 0,
+                    "items": card_items(runner.result.items) if runner.result else [],
                 }
             )
         return result

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
@@ -175,11 +176,13 @@ async def test_backups_lithuanian(
 
 
 @pytest.fixture
-def config_entry(hass: HomeAssistant) -> MockConfigEntry:
-    """A config entry that owns the test devices."""
+def config_entry(hass: HomeAssistant) -> Generator[MockConfigEntry]:
+    """A config entry that owns the test devices (set up and running)."""
     entry = MockConfigEntry(domain="zha")
     entry.add_to_hass(hass)
-    return entry
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    yield entry
+    entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
 def _device(

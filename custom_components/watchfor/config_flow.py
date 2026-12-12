@@ -21,10 +21,11 @@ from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_API_KEY
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_entry_oauth2_flow import AbstractOAuth2FlowHandler
@@ -56,13 +57,16 @@ from .auth import (
     async_get_client_id,
 )
 from .const import (
+    ALL_PRESETS,
     API_KEYS_PATH,
     AUTH_API_KEY,
     AUTH_OAUTH,
     CONF_AUTH_TYPE,
     CONF_CLIENT_ID,
+    CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
+    CONF_IGNORE_ORPHANED,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
     CONF_ORGANIZATION_ID,
@@ -72,6 +76,7 @@ from .const import (
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
+    CONF_SIDEBAR_DASHBOARD,
     CONF_WATCHES,
     DATA_FRESH_SETUP,
     DEFAULT_SERVER,
@@ -80,6 +85,7 @@ from .const import (
     PRESET_BACKUPS,
     PRESET_DEVICE_HEALTH,
     PRESET_SYSTEM_HEALTH,
+    PRESET_ZIGBEE,
     PRIVACY_URL,
     SCOPE_ALL,
     SCOPE_TAGS,
@@ -90,9 +96,15 @@ from .const import (
 )
 from .discovery import Suggestion, async_discover, battery_count
 from .heartbeats import async_create_heartbeat, async_monitor_tags, monitor_name
-from .options_flow import WatchForOptionsFlow
+from .options_flow import (
+    CONF_DEVICE_INTEGRATIONS,
+    WatchForOptionsFlow,
+    device_integrations_field,
+    excluded_integrations,
+)
 from .outside import Diagnosis, Region, async_diagnose, async_pick_region, public_url
 from .watches import BackupEvaluator, WatchSpec
+from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,6 +121,17 @@ def valid_server(server: str) -> bool:
     if parts.scheme == "https" and host:
         return True
     return parts.scheme == "http" and host in ("localhost", "127.0.0.1", "::1")
+
+
+def _zigbee_default(hass: HomeAssistant, coordinators: list[ZigbeeCoordinator]) -> bool:
+    """Tick the Zigbee watch for a Zigbee2MQTT bridge or a running ZHA."""
+    for coordinator in coordinators:
+        if coordinator.kind == KIND_Z2M:
+            return True
+        entry = hass.config_entries.async_get_entry(str(coordinator.config_entry_id))
+        if entry is not None and entry.state is ConfigEntryState.LOADED:
+            return True
+    return False
 
 
 class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
@@ -426,6 +449,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             fields[probatio.Required(PRESET_SYSTEM_HEALTH, default=True)] = (
                 BooleanSelector()
             )
+            if coordinators := async_find_coordinators(self.hass):
+                fields[
+                    probatio.Required(
+                        PRESET_ZIGBEE, default=_zigbee_default(self.hass, coordinators)
+                    )
+                ] = BooleanSelector()
             if self._suggestions:
                 fields[
                     probatio.Optional(
@@ -449,13 +478,23 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                     BooleanSelector()
                 )
         fields[probatio.Required(CONF_SHOW_MONITORS, default=True)] = BooleanSelector()
+        fields[probatio.Required(CONF_SIDEBAR_DASHBOARD, default=True)] = (
+            BooleanSelector()
+        )
         if self._can_write:
+            selector, ticked, _ = device_integrations_field(self.hass, [])
             fields[probatio.Optional("advanced")] = section(
                 probatio.Schema(
                     {
+                        probatio.Optional(
+                            CONF_DEVICE_INTEGRATIONS, default=ticked
+                        ): selector,
+                        probatio.Required(
+                            CONF_IGNORE_ORPHANED, default=True
+                        ): BooleanSelector(),
                         probatio.Optional(CONF_EXTRA_TAGS, default=[]): TextSelector(
                             TextSelectorConfig(multiple=True)
-                        )
+                        ),
                     }
                 ),
                 {"collapsed": True},
@@ -485,6 +524,15 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             outside = describe.text(lang, "outside_not_public")
         else:
             outside = describe.text(lang, "outside_ask", url=self._public_url)
+        found = [s.found for s in self._suggestions]
+        if names := sorted(
+            {
+                c.name
+                for c in async_find_coordinators(self.hass)
+                if _zigbee_default(self.hass, [c])
+            }
+        ):
+            found.insert(0, describe.text(lang, "zigbee_found", names=", ".join(names)))
         return {
             "plan": plan.name if plan else "?",
             "used": str(plan.monitors_used if plan else self._monitor_count),
@@ -492,7 +540,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             "free_slots": slots,
             "monitors": str(self._monitor_count),
             "hosts": str(self._host_count),
-            "found": ", ".join(s.found for s in self._suggestions) or "—",
+            "found": ", ".join(found) or "—",
             "batteries": describe.plural(
                 lang, "battery_device", battery_count(self.hass)
             ),
@@ -584,16 +632,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         )
 
     def _monitors_needed(self, user_input: Mapping[str, Any]) -> int:
-        count = sum(
-            1
-            for key in (
-                PRESET_ALIVE,
-                PRESET_BACKUPS,
-                PRESET_DEVICE_HEALTH,
-                PRESET_SYSTEM_HEALTH,
-            )
-            if user_input.get(key)
-        )
+        count = sum(1 for key in ALL_PRESETS if user_input.get(key))
         count += len(user_input.get(CONF_SUGGESTIONS) or [])
         if user_input.get(CONF_OUTSIDE):
             count += 2
@@ -604,15 +643,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     ) -> ConfigFlowResult:
         client = self._client
         assert client is not None
-        presets = {
-            key: bool(user_input.get(key))
-            for key in (
-                PRESET_ALIVE,
-                PRESET_BACKUPS,
-                PRESET_DEVICE_HEALTH,
-                PRESET_SYSTEM_HEALTH,
-            )
-        }
+        presets = {key: bool(user_input.get(key)) for key in ALL_PRESETS}
+        advanced = user_input.get("advanced") or {}
         chosen = set(user_input.get(CONF_SUGGESTIONS) or [])
         watches = [s.spec for s in self._suggestions if s.key in chosen]
         options: dict[str, Any] = {
@@ -622,12 +654,19 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             CONF_SHOW_HOSTS: True,
             CONF_MONITOR_SCOPE: user_input.get(CONF_MONITOR_SCOPE, SCOPE_ALL),
             CONF_MONITOR_TAGS: [TAG_HOME_ASSISTANT],
+            CONF_SIDEBAR_DASHBOARD: bool(user_input.get(CONF_SIDEBAR_DASHBOARD, True)),
             CONF_EXTRA_TAGS: [
                 str(t).strip().lower()
-                for t in (user_input.get("advanced") or {}).get(CONF_EXTRA_TAGS) or []
+                for t in advanced.get(CONF_EXTRA_TAGS) or []
                 if str(t).strip()
             ],
+            CONF_IGNORE_ORPHANED: bool(advanced.get(CONF_IGNORE_ORPHANED, True)),
         }
+        if CONF_DEVICE_INTEGRATIONS in advanced:
+            _, _, listed = device_integrations_field(self.hass, [])
+            options[CONF_DEVICE_INTEGRATIONS_EXCLUDED] = excluded_integrations(
+                listed, advanced[CONF_DEVICE_INTEGRATIONS], []
+            )
         heartbeats: dict[str, Any] = {}
         failed: list[str] = []
         if self._can_write:

@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+import contextlib
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final, override
 
@@ -41,18 +42,47 @@ from . import describe
 from .const import (
     CONF_BACKUP_MAX_AGE_HOURS,
     CONF_BATTERY_THRESHOLD,
+    CONF_COORDINATORS_EXCLUDED,
+    CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
+    CONF_IGNORE_ORPHANED,
     CONF_INCLUDE_UNKNOWN,
     CONF_INTEGRATION_GRACE_MINUTES,
     CONF_UNAVAILABLE_MINUTES,
     CONF_UPDATE_DAYS,
+    COORDINATOR_GRACE,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_INTEGRATION_GRACE_MINUTES,
     DEFAULT_UNAVAILABLE_MINUTES,
     DEFAULT_UPDATE_DAYS,
     DOMAIN,
+)
+from .report import (
+    KIND_ATTRIBUTE,
+    KIND_BACKUP,
+    KIND_BATTERY,
+    KIND_COORDINATOR,
+    KIND_DEVICE,
+    KIND_INTEGRATION,
+    KIND_REPAIR,
+    KIND_STALE,
+    KIND_STATE,
+    KIND_THRESHOLD,
+    KIND_UPDATE,
+    ReportItem,
+    entity_item,
+    private_item,
+)
+from .zigbee import (
+    KIND_Z2M,
+    KIND_ZHA,
+    REPAIR,
+    ZHA_DOMAIN,
+    ZigbeeCoordinator,
+    async_find_coordinators,
+    coordinator_status,
 )
 
 # Domains whose entities represent physical devices for "device health".
@@ -107,11 +137,16 @@ TRIGGER_EVENT: Final = "event"
 
 @dataclass(frozen=True, slots=True)
 class WatchResult:
-    """Outcome of one evaluation."""
+    """Outcome of one evaluation.
+
+    ``items`` feed the structured report; they don't count as a change of
+    the result (a battery dropping 1 % is not news for the card).
+    """
 
     ok: bool | None
     reason: str
     problems: int = 0
+    items: tuple[ReportItem, ...] = field(default=(), compare=False)
 
 
 class Evaluator(ABC):
@@ -225,10 +260,27 @@ class BackupEvaluator(Evaluator):
                 return True
         return False
 
+    def _item(
+        self, ok: bool, state: str, since: datetime | None = None
+    ) -> tuple[ReportItem, ...]:
+        return (
+            ReportItem(
+                kind=KIND_BACKUP,
+                ok=ok,
+                name=self.name,
+                id=self._last_success_entity,
+                state=state,
+                since=since,
+                icon="mdi:backup-restore",
+                integration="backup",
+            ),
+        )
+
     @override
     def evaluate(self, now: datetime) -> WatchResult:
         if not self.available:
-            return WatchResult(False, describe.text(self.lang, "backup_not_setup"), 1)
+            text = describe.text(self.lang, "backup_not_setup")
+            return WatchResult(False, text, 1, self._item(False, "not_set_up"))
         last_success: datetime | None = None
         if self._last_success_entity and (
             state := self.hass.states.get(self._last_success_entity)
@@ -247,10 +299,15 @@ class BackupEvaluator(Evaluator):
                     msg = describe.text(self.lang, "backup_failed", reason=reason)
                 else:
                     msg = describe.text(self.lang, "backup_failed_noreason")
-                return WatchResult(False, msg, 1)
+                return WatchResult(
+                    False, msg, 1, self._item(False, "failed", last_success)
+                )
         if last_success is None:
             key = "backup_never" if self.scheduled else "backup_not_setup"
-            return WatchResult(False, describe.text(self.lang, key), 1)
+            code = "never" if self.scheduled else "not_set_up"
+            return WatchResult(
+                False, describe.text(self.lang, key), 1, self._item(False, code)
+            )
         if now - last_success > self.max_age:
             return WatchResult(
                 False,
@@ -260,22 +317,106 @@ class BackupEvaluator(Evaluator):
                     time=describe.format_time(last_success, now),
                 ),
                 1,
+                self._item(False, "too_old", last_success),
             )
         return WatchResult(
             True,
             describe.text(
                 self.lang, "backup_ok", time=describe.format_time(last_success, now)
             ),
+            0,
+            self._item(True, "ok", last_success),
         )
 
 
+def config_entry_usable(hass: HomeAssistant, entry_id: str | None) -> bool:
+    """Whether an entity's integration is set up (or the entity has none).
+
+    Devices of an integration that is disabled, not loaded (failing to
+    start) or was removed sit in "unavailable" for good; they are leftovers,
+    not devices that dropped off.
+    """
+    if entry_id is None:
+        return True
+    entry = hass.config_entries.async_get_entry(entry_id)
+    return (
+        entry is not None
+        and entry.disabled_by is None
+        and entry.state is ConfigEntryState.LOADED
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class IntegrationDevices:
+    """How many devices one integration has here, and whether it runs."""
+
+    domain: str
+    name: str
+    devices: int
+    state: str  # loaded or not_loaded
+
+
+@callback
+def integration_device_counts(hass: HomeAssistant) -> list[IntegrationDevices]:
+    """Integrations that have devices in this home, most devices first."""
+    counts: dict[str, set[str]] = {}
+    for device in dr.async_get(hass).devices:
+        if device.disabled_by is not None:
+            continue
+        entry = hass.config_entries.async_get_entry(device.config_entry_id)
+        if entry is None or entry.domain in SKIP_PLATFORMS:
+            continue
+        counts.setdefault(entry.domain, set()).add(device.id)
+    result: list[IntegrationDevices] = []
+    for domain, devices in counts.items():
+        # Devices of a disabled integration are disabled too, so an
+        # integration listed here either runs or it doesn't.
+        entries = hass.config_entries.async_entries(domain)
+        if any(e.state is ConfigEntryState.LOADED for e in entries):
+            state = "loaded"
+        else:
+            state = "not_loaded"
+        result.append(
+            IntegrationDevices(
+                domain, integration_name(hass, domain), len(devices), state
+            )
+        )
+    result.sort(key=lambda item: (-item.devices, item.name.casefold()))
+    return result
+
+
+def _device_and_hubs(devices: dr.DeviceRegistry, device_id: str) -> list[str]:
+    """The device, its parent (child devices) and the hub it connects via."""
+    ids = [device_id]
+    device = devices.async_get(device_id)
+    if isinstance(device, dr.ChildDeviceEntry):
+        ids.append(device.parent_device_id)
+        device = devices.async_get(device.parent_device_id, include_child_devices=False)
+    if isinstance(device, dr.DeviceEntry) and device.via_device_id:
+        ids.append(device.via_device_id)
+    return ids
+
+
 class DeviceHealthEvaluator(Evaluator):
-    """Device health: devices unavailable for N minutes, low batteries."""
+    """Device health: devices unavailable for N minutes, low batteries.
+
+    Only integrations the person keeps in scope; devices of integrations
+    that aren't running are leftovers and skipped (unless asked not to).
+    While a Zigbee coordinator is offline its devices are not listed one by
+    one: the Zigbee coordinator watch reports it once, or — when that watch
+    is off — device health reports the coordinator as one problem.
+    """
 
     def __init__(
-        self, hass: HomeAssistant, key: str, name: str, options: Mapping[str, Any]
+        self,
+        hass: HomeAssistant,
+        key: str,
+        name: str,
+        options: Mapping[str, Any],
+        *,
+        coordinator_watched: bool = False,
     ) -> None:
-        """Read thresholds and exclusions from the options."""
+        """Read thresholds, scope and exclusions from the options."""
         super().__init__(hass, key, name)
         self.unavailable_for = timedelta(
             minutes=float(
@@ -288,8 +429,16 @@ class DeviceHealthEvaluator(Evaluator):
         )
         self.exclude_entities = set(options.get(CONF_EXCLUDE_ENTITIES) or [])
         self.exclude_devices = set(options.get(CONF_EXCLUDE_DEVICES) or [])
-        self._entities: dict[str, str] = {}
-        self._batteries: dict[str, str] = {}
+        self.excluded_integrations = set(
+            options.get(CONF_DEVICE_INTEGRATIONS_EXCLUDED) or []
+        )
+        self.ignore_orphaned = bool(options.get(CONF_IGNORE_ORPHANED, True))
+        self.coordinator_watched = coordinator_watched
+        # entity_id → (device_id, config entry id, integration)
+        self._entities: dict[str, tuple[str, str | None, str]] = {}
+        self._batteries: dict[str, tuple[str, str | None]] = {}
+        self._coordinators: list[ZigbeeCoordinator] = []
+        self._down_since: dict[str, datetime] = {}
         self._dirty = True
 
     @override
@@ -305,100 +454,186 @@ class DeviceHealthEvaluator(Evaluator):
             self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, mark_dirty)
         )
 
+    def _skipped(self, entry: er.RegistryEntry) -> bool:
+        return (
+            entry.device_id is None
+            or entry.disabled_by is not None
+            or entry.platform in SKIP_PLATFORMS
+            or entry.platform in self.excluded_integrations
+            or entry.entity_id in self.exclude_entities
+            or entry.device_id in self.exclude_devices
+        )
+
     def _rebuild(self) -> None:
-        """Map entity_id → device_id for every watched device entity."""
+        """Map entity_id → device for every watched device entity."""
         registry = er.async_get(self.hass)
         devices = dr.async_get(self.hass)
-        result: dict[str, str] = {}
+        result: dict[str, tuple[str, str | None, str]] = {}
+        batteries: dict[str, tuple[str, str | None]] = {}
         for entry in registry.entities.values():
-            if (
-                entry.device_id is None
-                or entry.disabled_by is not None
-                or entry.entity_category is not None
-                or entry.platform in SKIP_PLATFORMS
-                or entry.domain not in DEVICE_DOMAINS
-                or entry.entity_id in self.exclude_entities
-                or entry.device_id in self.exclude_devices
-            ):
+            if self._skipped(entry):
                 continue
-            device = devices.async_get(entry.device_id)
+            device_id = str(entry.device_id)
+            device = devices.async_get(device_id)
             if device is None or device.disabled_by is not None:
                 continue
-            result[entry.entity_id] = entry.device_id
-        self._entities = result
-        self._batteries = self._battery_entities()
-        self._dirty = False
-
-    def _battery_entities(self) -> dict[str, str]:
-        """Battery entities have entity_category diagnostic in many integrations."""
-        registry = er.async_get(self.hass)
-        result: dict[str, str] = {}
-        for entry in registry.entities.values():
-            if entry.device_id is None or entry.disabled_by is not None:
-                continue
-            if entry.domain not in ("sensor", "binary_sensor"):
-                continue
             device_class = entry.device_class or entry.original_device_class
-            if device_class != "battery" or entry.platform in SKIP_PLATFORMS:
-                continue
             if (
-                entry.entity_id in self.exclude_entities
-                or entry.device_id in self.exclude_devices
+                entry.domain in ("sensor", "binary_sensor")
+                and device_class == "battery"
             ):
-                continue
-            result[entry.entity_id] = entry.device_id
-        return result
+                # Battery entities are often diagnostic; they still count.
+                batteries[entry.entity_id] = (device_id, entry.config_entry_id)
+            if entry.entity_category is None and entry.domain in DEVICE_DOMAINS:
+                result[entry.entity_id] = (
+                    device_id,
+                    entry.config_entry_id,
+                    entry.platform,
+                )
+        self._entities = result
+        self._batteries = batteries
+        self._coordinators = async_find_coordinators(self.hass)
+        self._dirty = False
 
     @property
     def watched_count(self) -> int:
         """Number of devices currently watched."""
         if self._dirty:
             self._rebuild()
-        return len(set(self._entities.values()))
+        return len({device_id for device_id, _, _ in self._entities.values()})
+
+    def _usable(self, entry_id: str | None, state: State | None) -> bool:
+        if not self.ignore_orphaned:
+            return True
+        if state is not None and state.attributes.get("restored"):
+            # Restored by Home Assistant: its integration never set it up.
+            return False
+        return config_entry_usable(self.hass, entry_id)
+
+    def _down_coordinators(
+        self, now: datetime
+    ) -> tuple[dict[str, tuple[str, datetime]], tuple[str, datetime] | None]:
+        """Offline Zigbee2MQTT bridges (by device) and a ZHA that isn't up."""
+        bridges: dict[str, tuple[str, datetime]] = {}
+        zha: tuple[str, datetime] | None = None
+        for coordinator in self._coordinators:
+            status = coordinator_status(self.hass, coordinator)
+            if status.online is not False or status.detail == REPAIR:
+                self._down_since.pop(coordinator.key, None)
+                continue
+            since = self._down_since.setdefault(coordinator.key, status.since or now)
+            if coordinator.kind == KIND_Z2M and coordinator.device_id:
+                bridges[coordinator.device_id] = (coordinator.name, since)
+            elif coordinator.kind == KIND_ZHA:
+                zha = (coordinator.name, since)
+        return bridges, zha
 
     @override
     def evaluate(self, now: datetime) -> WatchResult:
         if self._dirty:
             self._rebuild()
-        devices = dr.async_get(self.hass)
+        hass = self.hass
+        devices = dr.async_get(hass)
         bad_states = {STATE_UNAVAILABLE}
         if self.include_unknown:
             bad_states.add(STATE_UNKNOWN)
+        bridges, zha = self._down_coordinators(now)
+        # coordinator name → (offline since, its devices)
+        skipped: dict[str, tuple[datetime, set[str]]] = {}
+
+        def coordinator_of(
+            device_id: str, platform: str
+        ) -> tuple[str, datetime] | None:
+            for linked in _device_and_hubs(devices, device_id):
+                if linked in bridges:
+                    return bridges[linked]
+            if zha is not None and platform == ZHA_DOMAIN:
+                return zha
+            return None
+
+        def device_name(device_id: str, fallback: str) -> str:
+            device = devices.async_get(device_id)
+            name = (device.name_by_user or device.name) if device else None
+            return name or fallback
 
         # A device counts as unavailable when ALL its watched entities are.
-        per_device: dict[str, list[State | None]] = {}
-        for entity_id, device_id in self._entities.items():
-            per_device.setdefault(device_id, []).append(self.hass.states.get(entity_id))
+        per_device: dict[str, list[State]] = {}
+        for entity_id, (device_id, entry_id, platform) in self._entities.items():
+            state = hass.states.get(entity_id)
+            if not self._usable(entry_id, state):
+                continue
+            if (down := coordinator_of(device_id, platform)) is not None:
+                skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
+                continue
+            bucket = per_device.setdefault(device_id, [])
+            if state is not None:
+                bucket.append(state)
         unavailable: list[tuple[datetime, str]] = []
-        for device_id, states in per_device.items():
-            present = [s for s in states if s is not None]
-            if not present or any(s.state not in bad_states for s in present):
+        items: list[ReportItem] = []
+        for device_id, states in sorted(per_device.items()):
+            if not states:
                 continue
-            since = max(s.last_changed for s in present)
-            if now - since < self.unavailable_for:
+            # The device's row in the report: its first entity that isn't
+            # about people or places (those never get details).
+            shown = next(
+                (s for s in states if not is_sensitive(hass, s.entity_id)), None
+            )
+            name = device_name(device_id, device_id)
+            since = max(s.last_changed for s in states)
+            gone = (
+                all(s.state in bad_states for s in states)
+                and now - since >= self.unavailable_for
+            )
+            if gone:
+                unavailable.append((since, name))
+            if shown is None:
                 continue
-            device = devices.async_get(device_id)
-            name = (device.name_by_user or device.name) if device else device_id
-            unavailable.append((since, name or device_id))
+            details: dict[str, Any] = {"state": shown.state, "since": since}
+            items.append(
+                entity_item(
+                    hass,
+                    shown.entity_id,
+                    kind=KIND_DEVICE,
+                    ok=not gone,
+                    name=name,
+                    ha_state=shown,
+                    **(details if gone else {}),
+                )
+            )
         unavailable.sort()
 
         low: list[str] = []
-        for entity_id, device_id in self._batteries.items():
-            state = self.hass.states.get(entity_id)
+        for entity_id, (device_id, entry_id) in self._batteries.items():
+            state = hass.states.get(entity_id)
             if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                 continue
-            device = devices.async_get(device_id)
-            name = (device.name_by_user or device.name) if device else None
-            name = name or describe.entity_name(self.hass, entity_id)
+            if not self._usable(entry_id, state):
+                continue
+            if any(device_id in group for _, group in skipped.values()):
+                continue
+            name = device_name(device_id, describe.entity_name(hass, entity_id))
             if entity_id.startswith("binary_sensor."):
-                if state.state == "on":
+                is_low = state.state == "on"
+                if is_low:
                     low.append(describe.text(self.lang, "battery_item_low", name=name))
+                items.append(
+                    entity_item(
+                        hass,
+                        entity_id,
+                        kind=KIND_BATTERY,
+                        ok=not is_low,
+                        name=name,
+                        ha_state=state,
+                        state="low" if is_low else "ok",
+                    )
+                )
                 continue
             try:
                 value = float(state.state)
             except ValueError:
                 continue
-            if value < self.battery_threshold:
+            is_low = value < self.battery_threshold
+            if is_low:
                 low.append(
                     describe.text(
                         self.lang,
@@ -407,10 +642,63 @@ class DeviceHealthEvaluator(Evaluator):
                         value=describe.format_number(round(value)),
                     )
                 )
+            items.append(
+                entity_item(
+                    hass,
+                    entity_id,
+                    kind=KIND_BATTERY,
+                    ok=not is_low,
+                    name=name,
+                    ha_state=state,
+                    value=round(value),
+                    unit="%",
+                    threshold=self.battery_threshold,
+                )
+            )
 
         parts: list[str] = []
+        notes: list[str] = []
+        problems = len(unavailable) + len(low)
+        for coordinator_name, (since, group) in sorted(skipped.items()):
+            if self.coordinator_watched or now - since < self.unavailable_for:
+                # Its devices are skipped at once; the note waits like the
+                # Zigbee watch does (MQTT reconnecting at startup is no news).
+                if now - since < COORDINATOR_GRACE:
+                    continue
+                notes.append(
+                    describe.text(
+                        self.lang,
+                        "devices_skipped",
+                        name=coordinator_name,
+                        count=len(group),
+                    )
+                )
+            else:
+                problems += 1
+                parts.append(
+                    describe.text(
+                        self.lang,
+                        "coordinator_down_devices",
+                        name=coordinator_name,
+                        count=len(group),
+                        since=describe.text(
+                            self.lang, "since", time=describe.format_time(since, now)
+                        ),
+                    )
+                )
+                items.append(
+                    ReportItem(
+                        kind=KIND_COORDINATOR,
+                        ok=False,
+                        name=coordinator_name,
+                        state="offline",
+                        value=len(group),
+                        since=since,
+                        icon="mdi:zigbee",
+                    )
+                )
         if unavailable:
-            items = [
+            texts = [
                 describe.text(
                     self.lang,
                     "item_unavailable",
@@ -425,8 +713,8 @@ class DeviceHealthEvaluator(Evaluator):
                 describe.text(
                     self.lang,
                     "devices_unavailable",
-                    count=len(items),
-                    items=describe.join_items(self.lang, items),
+                    count=len(texts),
+                    items=describe.join_items(self.lang, texts),
                 )
             )
         if low:
@@ -439,15 +727,13 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         if parts:
-            return WatchResult(False, ". ".join(parts), len(unavailable) + len(low))
-        return WatchResult(
-            True,
-            describe.text(
-                self.lang,
-                "devices_ok",
-                devices=describe.plural(self.lang, "device", len(per_device)),
-            ),
+            return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))
+        reason = describe.text(
+            self.lang,
+            "devices_ok",
+            devices=describe.plural(self.lang, "device", len(per_device)),
         )
+        return WatchResult(True, ". ".join([reason, *notes]), 0, tuple(items))
 
 
 class SystemHealthEvaluator(Evaluator):
@@ -482,20 +768,34 @@ class SystemHealthEvaluator(Evaluator):
     def evaluate(self, now: datetime) -> WatchResult:
         parts: list[str] = []
         problems = 0
+        items: list[ReportItem] = []
 
         updates: list[str] = []
         for state in self.hass.states.async_all("update"):
             if state.state != "on" or now - state.last_changed < self.update_age:
                 continue
+            title = str(
+                state.attributes.get("title")
+                or state.attributes.get("friendly_name")
+                or state.entity_id
+            )
+            version = str(state.attributes.get("latest_version") or "")
             updates.append(
                 describe.text(
-                    self.lang,
-                    "update_item",
-                    name=state.attributes.get("title")
-                    or state.attributes.get("friendly_name")
-                    or state.entity_id,
-                    version=state.attributes.get("latest_version") or "",
+                    self.lang, "update_item", name=title, version=version
                 ).strip()
+            )
+            items.append(
+                entity_item(
+                    self.hass,
+                    state.entity_id,
+                    kind=KIND_UPDATE,
+                    ok=False,
+                    name=title,
+                    ha_state=state,
+                    state=version or None,
+                    since=state.last_changed,
+                )
             )
         if updates:
             problems += len(updates)
@@ -514,7 +814,19 @@ class SystemHealthEvaluator(Evaluator):
                 continue
             if issue.domain == DOMAIN:
                 continue
-            repairs.append(issue.issue_domain or issue.domain)
+            domain = issue.issue_domain or issue.domain
+            repairs.append(domain)
+            items.append(
+                ReportItem(
+                    kind=KIND_REPAIR,
+                    ok=False,
+                    name=integration_name(self.hass, domain),
+                    id=issue.issue_id,
+                    state=str(issue.severity) if issue.severity else None,
+                    icon="mdi:tools",
+                    integration=domain,
+                )
+            )
         if repairs:
             problems += len(repairs)
             counted = sorted({f"{d} ×{repairs.count(d)}" for d in set(repairs)})
@@ -543,12 +855,22 @@ class SystemHealthEvaluator(Evaluator):
             if now - since < self.integration_grace:
                 continue
             state_key = f"state_{entry.state.value}"
+            name = integration_name(self.hass, entry.domain)
+            state_text = describe.text(self.lang, state_key)
             failing.append(
                 describe.text(
-                    self.lang,
-                    "integration_item",
-                    name=integration_name(self.hass, entry.domain),
-                    state=describe.text(self.lang, state_key),
+                    self.lang, "integration_item", name=name, state=state_text
+                )
+            )
+            items.append(
+                ReportItem(
+                    kind=KIND_INTEGRATION,
+                    ok=False,
+                    name=name,
+                    state=state_text,
+                    since=since,
+                    icon="mdi:puzzle-remove",
+                    integration=entry.domain,
                 )
             )
         for entry_id in set(self._failing_since) - seen:
@@ -563,8 +885,145 @@ class SystemHealthEvaluator(Evaluator):
                 )
             )
         if parts:
-            return WatchResult(False, ". ".join(parts), problems)
+            return WatchResult(False, ". ".join(parts), problems, tuple(items))
         return WatchResult(True, describe.text(self.lang, "system_ok"))
+
+
+class ZigbeeEvaluator(Evaluator):
+    """Zigbee coordinator: a Zigbee2MQTT bridge or ZHA stopped working.
+
+    One alert for the whole Zigbee network instead of "N devices offline".
+    A ZHA entry counts only after it ran at least once since Home Assistant
+    started: an entry that never loads is usually a leftover (the radio
+    moved to Zigbee2MQTT); System health still reports it.
+    """
+
+    def __init__(
+        self, hass: HomeAssistant, key: str, name: str, options: Mapping[str, Any]
+    ) -> None:
+        """Read which coordinators are left out."""
+        super().__init__(hass, key, name)
+        self.excluded = set(options.get(CONF_COORDINATORS_EXCLUDED) or [])
+        self._coordinators: list[ZigbeeCoordinator] = []
+        self._dirty = True
+        self._seen_running: set[str] = set()
+        self._down_since: dict[str, datetime] = {}
+        self._state_unsub: CALLBACK_TYPE | None = None
+
+    @override
+    async def _async_subscribe(self) -> None:
+        @callback
+        def mark_dirty(_: Event[Any]) -> None:
+            self._dirty = True
+
+        self._unsubs.append(
+            self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, mark_dirty)
+        )
+        self._unsubs.append(
+            self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, mark_dirty)
+        )
+        self._rebuild()
+
+    @override
+    @callback
+    def stop(self) -> None:
+        if self._state_unsub is not None:
+            self._state_unsub()
+            self._state_unsub = None
+        super().stop()
+
+    def _rebuild(self) -> None:
+        self._coordinators = [
+            c for c in async_find_coordinators(self.hass) if c.key not in self.excluded
+        ]
+        if self._state_unsub is not None:
+            self._state_unsub()
+            self._state_unsub = None
+        if ids := [c.entity_id for c in self._coordinators if c.entity_id]:
+            self._state_unsub = async_track_state_change_event(
+                self.hass, ids, self._changed
+            )
+        self._dirty = False
+
+    @property
+    def coordinators(self) -> list[ZigbeeCoordinator]:
+        """Coordinators this watch covers right now."""
+        if self._dirty:
+            self._rebuild()
+        return self._coordinators
+
+    @override
+    def evaluate(self, now: datetime) -> WatchResult:
+        coordinators = self.coordinators
+        if not coordinators:
+            return WatchResult(False, describe.text(self.lang, "zigbee_none"), 1)
+        problems: list[str] = []
+        running: list[str] = []
+        items: list[ReportItem] = []
+
+        def item(ok: bool, state: str, since: datetime | None = None) -> None:
+            items.append(
+                ReportItem(
+                    kind=KIND_COORDINATOR,
+                    ok=ok,
+                    name=coordinator.name,
+                    id=coordinator.entity_id,
+                    state=state,
+                    since=since,
+                    icon="mdi:zigbee",
+                    integration="mqtt" if coordinator.kind == KIND_Z2M else ZHA_DOMAIN,
+                )
+            )
+
+        for coordinator in coordinators:
+            status = coordinator_status(self.hass, coordinator)
+            if coordinator.kind == KIND_ZHA:
+                if status.online is True:
+                    self._seen_running.add(coordinator.key)
+                elif coordinator.key not in self._seen_running:
+                    continue
+            if status.online is None:
+                continue
+            if status.online:
+                self._down_since.pop(coordinator.key, None)
+                running.append(coordinator.name)
+                item(True, status.detail)
+                continue
+            if status.detail == REPAIR:
+                # ZHA itself says something is wrong: no grace time.
+                problems.append(
+                    describe.text(self.lang, "zigbee_repair", name=coordinator.name)
+                )
+                item(False, status.detail)
+                continue
+            since = self._down_since.setdefault(coordinator.key, status.since or now)
+            if now - since < COORDINATOR_GRACE:
+                running.append(coordinator.name)
+                item(True, status.detail, since)
+                continue
+            item(False, status.detail, since)
+            problems.append(
+                describe.text(
+                    self.lang,
+                    f"zigbee_{status.detail}",
+                    name=coordinator.name,
+                    since=describe.text(
+                        self.lang, "since", time=describe.format_time(since, now)
+                    ),
+                )
+            )
+        if problems:
+            return WatchResult(False, ". ".join(problems), len(problems), tuple(items))
+        if not running:
+            return WatchResult(None, describe.text(self.lang, "zigbee_waiting"))
+        return WatchResult(
+            True,
+            describe.text(
+                self.lang, "zigbee_ok", names=describe.join_items(self.lang, running)
+            ),
+            0,
+            tuple(items),
+        )
 
 
 def integration_name(hass: HomeAssistant, domain: str) -> str:
@@ -737,6 +1196,47 @@ def resolve_entities(
     return drop_sensitive(hass, ids, target)
 
 
+_PRESET_ICONS: Final = {
+    "alive": "ha",
+    "backups": "backup",
+    "device_health": "devices",
+    "system_health": "system",
+    "zigbee": "zigbee",
+}
+_CLASS_ICONS: Final = {
+    "moisture": "leak",
+    "smoke": "smoke",
+    "gas": "smoke",
+    "carbon_monoxide": "smoke",
+    "safety": "smoke",
+    "door": "door",
+    "window": "door",
+    "opening": "door",
+    "garage_door": "door",
+    "garage": "door",
+    "temperature": "temperature",
+    "battery": "battery",
+}
+
+
+def watch_icon(hass: HomeAssistant, key: str, spec: WatchSpec | None) -> str:
+    """Icon hint for the card: ha, backup, devices, system, zigbee, leak, …"""
+    if spec is None:
+        return _PRESET_ICONS.get(key, "custom")
+    if spec.is_schedule:
+        return "schedule"
+    registry = er.async_get(hass)
+    for entity_id in sorted(resolve_entities(hass, spec.target, spec.integration)):
+        entry = registry.async_get(entity_id)
+        state = hass.states.get(entity_id)
+        device_class = (
+            (entry.device_class or entry.original_device_class) if entry else None
+        ) or (state.attributes.get(ATTR_DEVICE_CLASS) if state else None)
+        if icon := _CLASS_ICONS.get(str(device_class)):
+            return icon
+    return "custom"
+
+
 class CustomEvaluator(Evaluator):
     """A user-defined watch over any entities, devices, areas or labels."""
 
@@ -881,18 +1381,22 @@ class CustomEvaluator(Evaluator):
         if spec.is_schedule:
             return WatchResult(None, "")
         items: list[str] = []
+        report: list[ReportItem] = []
         current: set[str] = set()
         for entity_id in sorted(self.entity_ids):
             state = self.hass.states.get(entity_id)
             item = self._check(entity_id, state, now)
             if item is None:
                 self._since.pop(entity_id, None)
+                report.append(self._report_item(entity_id, state, ok=True))
                 continue
             current.add(entity_id)
             since = self._since.setdefault(entity_id, _since_default(spec, state, now))
             if now - since < timedelta(minutes=spec.for_minutes):
+                report.append(self._report_item(entity_id, state, ok=True))
                 continue
             items.append(item)
+            report.append(self._report_item(entity_id, state, ok=False, since=since))
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
         if items:
@@ -905,9 +1409,51 @@ class CustomEvaluator(Evaluator):
                     items=describe.join_items(self.lang, items),
                 ),
                 len(items),
+                tuple(report),
             )
         return WatchResult(
-            True, describe.text(self.lang, "ok_entities", count=len(self.entity_ids))
+            True,
+            describe.text(self.lang, "ok_entities", count=len(self.entity_ids)),
+            0,
+            tuple(report),
+        )
+
+    def _report_item(
+        self,
+        entity_id: str,
+        state: State | None,
+        *,
+        ok: bool,
+        since: datetime | None = None,
+    ) -> ReportItem:
+        """The entity's row in the report (no details for people/places)."""
+        spec = self.spec
+        name = describe.entity_name(self.hass, entity_id)
+        kind = {
+            CONDITION_ABOVE: KIND_THRESHOLD,
+            CONDITION_BELOW: KIND_THRESHOLD,
+            CONDITION_STALE: KIND_STALE,
+            CONDITION_ATTRIBUTE_IS: KIND_ATTRIBUTE,
+        }.get(spec.condition, KIND_STATE)
+        if is_sensitive(self.hass, entity_id):
+            return private_item(kind=kind, ok=ok, name=name)
+        fields: dict[str, Any] = {}
+        if state is not None and kind == KIND_THRESHOLD:
+            try:
+                fields["value"] = round(float(state.state), 2)
+            except ValueError:
+                fields["state"] = describe.state_label(self.hass, state)
+            fields["unit"] = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            with contextlib.suppress(ValueError):
+                fields["threshold"] = float(spec.value)
+        elif state is not None and kind == KIND_STALE:
+            fields["since"] = getattr(state, spec.stale_basis, state.last_reported)
+        elif state is not None and kind == KIND_STATE:
+            fields["state"] = describe.state_label(self.hass, state)
+        if not ok and kind != KIND_STALE:
+            fields["since"] = since
+        return entity_item(
+            self.hass, entity_id, kind=kind, ok=ok, name=name, ha_state=state, **fields
         )
 
     def _check(self, entity_id: str, state: State | None, now: datetime) -> str | None:

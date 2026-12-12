@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.1.0"
+VERSION: Final = "0.2.0"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -45,6 +45,8 @@ CONF_ORGANIZATION_NAME: Final = "organization_name"
 CONF_CLIENT_ID: Final = "client_id"
 CONF_HEARTBEATS: Final = "heartbeats"
 CONF_OUTSIDE_MONITORS: Final = "outside_monitors"
+# The sidebar dashboard this entry created (never one the user made).
+CONF_DASHBOARD_ID: Final = "dashboard_id"
 
 # ------------------------------------------------------------------- options
 CONF_PRESETS: Final = "presets"
@@ -52,11 +54,13 @@ PRESET_ALIVE: Final = "alive"
 PRESET_BACKUPS: Final = "backups"
 PRESET_DEVICE_HEALTH: Final = "device_health"
 PRESET_SYSTEM_HEALTH: Final = "system_health"
+PRESET_ZIGBEE: Final = "zigbee"
 ALL_PRESETS: Final = (
     PRESET_ALIVE,
     PRESET_BACKUPS,
     PRESET_DEVICE_HEALTH,
     PRESET_SYSTEM_HEALTH,
+    PRESET_ZIGBEE,
 )
 
 CONF_SHOW_MONITORS: Final = "show_monitors"
@@ -66,6 +70,7 @@ SCOPE_TAGS: Final = "tags"
 SCOPE_NONE: Final = "none"
 CONF_MONITOR_TAGS: Final = "monitor_tags"
 CONF_SHOW_HOSTS: Final = "show_hosts"
+CONF_SIDEBAR_DASHBOARD: Final = "sidebar_dashboard"
 
 CONF_WATCHES: Final = "watches"
 CONF_EXTRA_TAGS: Final = "extra_tags"
@@ -81,6 +86,14 @@ CONF_UPDATE_DAYS: Final = "update_days"
 CONF_BACKUP_MAX_AGE_HOURS: Final = "backup_max_age_hours"
 CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
 CONF_VOICE_ACKNOWLEDGE: Final = "voice_acknowledge"
+# Structured reports also list the sensors that are fine (within 10 KB).
+CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
+# Device health scope: integrations left out (new integrations are watched)
+# and whether devices of disabled/not-loaded/removed integrations count.
+CONF_DEVICE_INTEGRATIONS_EXCLUDED: Final = "device_integrations_excluded"
+CONF_IGNORE_ORPHANED: Final = "ignore_orphaned"
+# Zigbee coordinator watch: coordinators left out (keys from coordinators.py).
+CONF_COORDINATORS_EXCLUDED: Final = "coordinators_excluded"
 
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30
@@ -91,6 +104,8 @@ DEFAULT_BATTERY_THRESHOLD: Final = 20
 DEFAULT_UPDATE_DAYS: Final = 14
 DEFAULT_BACKUP_MAX_AGE_HOURS: Final = 72
 DEFAULT_INTEGRATION_GRACE_MINUTES: Final = 15
+# A Zigbee coordinator (bridge or radio) counts as down after this long.
+COORDINATOR_GRACE: Final = timedelta(minutes=2)
 
 # Organizations up to this size show every monitor and host by default.
 SMART_SCOPE_LIMIT: Final = 25
@@ -102,10 +117,22 @@ MAX_CARD_MONITORS: Final = 200
 
 TAG_HOME_ASSISTANT: Final = "home-assistant"
 
+# Sidebar dashboard (a storage dashboard using the card's strategy).
+DASHBOARD_URL_PATH: Final = "watchfor"
+DASHBOARD_TITLE: Final = "WatchFor"
+DASHBOARD_ICON: Final = "mdi:pulse"
+DASHBOARD_STRATEGY: Final = "custom:watchfor"
+
 # Polling cadence (WatchFor → Home Assistant).
 FULL_REFRESH_INTERVAL: Final = timedelta(minutes=5)
 METRICS_REFRESH_INTERVAL: Final = timedelta(minutes=5)
 MAINTENANCE_REFRESH_INTERVAL: Final = timedelta(minutes=15)
+# Certificate and domain expiry from a monitor's own page (all plans): each
+# monitor is re-read every few hours, a few monitors per poll.
+DETAIL_REFRESH_INTERVAL: Final = timedelta(hours=6)
+DETAIL_FETCHES_PER_POLL: Final = 3
+# Uptime over 30 days changes the sensor at most hourly.
+UPTIME_SENSOR_INTERVAL: Final = timedelta(hours=1)
 
 # Heartbeats (Home Assistant → WatchFor).
 ALIVE_PERIOD_SECONDS: Final = 60

@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from . import describe
 from .api import (
+    ExpiryInfo,
     Host,
     Incident,
     MaintenanceWindow,
@@ -36,6 +37,7 @@ from .api import (
     WatchForClient,
     WatchForError,
     WatchForForbiddenError,
+    WatchForNotFoundError,
     WatchForRateLimitError,
 )
 from .const import (
@@ -46,6 +48,8 @@ from .const import (
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
     DEFAULT_POLL_INTERVAL,
+    DETAIL_FETCHES_PER_POLL,
+    DETAIL_REFRESH_INTERVAL,
     DOMAIN,
     EVENT_INCIDENT,
     EVENT_TYPE_ACKNOWLEDGED,
@@ -71,6 +75,37 @@ type WatchForConfigEntry = ConfigEntry[WatchForRuntime]
 MAX_BACKOFF: timedelta = timedelta(minutes=15)
 
 
+# Monitor types whose own page reports an expiry: website/API monitors the
+# certificate their latest check saw (https only), SSL monitors the
+# certificate, domain (RDAP) monitors the registration.
+CERT_TYPES: frozenset[str] = frozenset({"http", "api", "ssl"})
+DOMAIN_TYPES: frozenset[str] = frozenset({"rdap"})
+
+
+def has_certificate(monitor: Monitor) -> bool:
+    """Return True when the monitor reports a certificate expiry."""
+    if monitor.type == "ssl":
+        return True
+    return monitor.type in CERT_TYPES and monitor.target.casefold().startswith(
+        "https://"
+    )
+
+
+def has_domain_expiry(monitor: Monitor) -> bool:
+    """Return True for domain-registration (RDAP) monitors."""
+    return monitor.type in DOMAIN_TYPES
+
+
+@dataclass(frozen=True, slots=True)
+class Expiry:
+    """Days left and expiry time of a monitor's certificate and domain."""
+
+    cert_days_left: int | None = None
+    cert_expires_at: datetime | None = None
+    domain_days_left: int | None = None
+    domain_expires_at: datetime | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class IncidentEvent:
     """A change of an incident between two polls."""
@@ -89,6 +124,7 @@ class WatchForData:
     hosts: dict[str, Host] = field(default_factory=dict)
     incidents: dict[int, Incident] = field(default_factory=dict)
     metrics: dict[str, MonitorMetrics] = field(default_factory=dict)
+    expiry: dict[str, ExpiryInfo] = field(default_factory=dict)
     maintenance: tuple[MaintenanceWindow, ...] = ()
     monitors_in_scope_total: int = 0
     monitors_truncated: bool = False
@@ -133,6 +169,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self.known_monitor_ids: set[str] = set()
         self.known_host_ids: set[str] = set()
         self.devices_held = False
+        self._expiry_cache: dict[str, tuple[datetime, ExpiryInfo]] = {}
 
     @callback
     def async_hold_new_devices(self, seconds: float) -> None:
@@ -270,11 +307,13 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 hosts=previous.hosts,
                 incidents=previous.incidents,
                 metrics=previous.metrics,
+                expiry=previous.expiry,
                 maintenance=previous.maintenance,
                 monitors_in_scope_total=previous.monitors_in_scope_total,
                 monitors_truncated=previous.monitors_truncated,
             )
             await self._maybe_refresh_extras(data, now, force=False)
+            await self._maybe_refresh_expiry(data, now)
             return data
 
         self._last_full = now
@@ -306,6 +345,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             monitors_truncated=truncated,
         )
         await self._maybe_refresh_extras(data, now, force=previous is None)
+        await self._maybe_refresh_expiry(data, now)
         if previous is not None:
             data.events = tuple(_diff_incidents(previous.incidents, incidents))
             self._fire_events(data.events)
@@ -398,6 +438,50 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             else:
                 data.maintenance = tuple(windows)
 
+    async def _maybe_refresh_expiry(self, data: WatchForData, now: datetime) -> None:
+        """Read certificate/domain expiry from a few monitors' own pages.
+
+        Works on every plan (the Prometheus numbers are Pro and above). Each
+        monitor is re-read every few hours and only a few per poll, so a big
+        organization fills in over the first hour at about three extra
+        requests a minute, then costs almost nothing.
+        """
+        wanted: dict[str, Monitor] = {}
+        for monitor in data.monitors.values():
+            metrics = data.metrics.get(monitor.id)
+            if has_certificate(monitor):
+                if monitor.type == "ssl" and metrics and metrics.ssl_expires_at:
+                    continue
+            elif has_domain_expiry(monitor):
+                if metrics and metrics.domain_expires_at:
+                    continue
+            else:
+                continue
+            wanted[monitor.id] = monitor
+        cache = self._expiry_cache
+        for monitor_id in set(cache) - wanted.keys():
+            del cache[monitor_id]
+        due = sorted(
+            (
+                monitor_id
+                for monitor_id in wanted
+                if monitor_id not in cache
+                or now - cache[monitor_id][0] >= DETAIL_REFRESH_INTERVAL
+            ),
+            key=lambda monitor_id: (monitor_id in cache, monitor_id),
+        )
+        for monitor_id in due[:DETAIL_FETCHES_PER_POLL]:
+            try:
+                info = await self.client.get_monitor_expiry(monitor_id)
+            except WatchForNotFoundError:
+                info = ExpiryInfo()
+            except WatchForError as err:
+                # Never fails the poll; the next one tries again.
+                LOGGER.debug("Expiry of %s not read: %s", monitor_id, err)
+                break
+            cache[monitor_id] = (now, info)
+        data.expiry = {monitor_id: info for monitor_id, (_, info) in cache.items()}
+
     @callback
     def _fire_events(self, events: tuple[IncidentEvent, ...]) -> None:
         for event in events:
@@ -447,6 +531,57 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 registry.async_remove_device(device.id)
         self.known_monitor_ids -= stale_monitors
         self.known_host_ids -= stale_hosts
+
+
+def monitor_expiry(
+    data: WatchForData, monitor_id: str, now: datetime | None = None
+) -> Expiry:
+    """Best known certificate and domain expiry of a monitor.
+
+    Prometheus numbers (exact time) first, then the monitor's own page,
+    then the organization summary's "expiring soon" list.
+    """
+    now = now or dt_util.utcnow()
+    metrics = data.metrics.get(monitor_id)
+    info = data.expiry.get(monitor_id)
+    soonest = {
+        item.kind: item
+        for item in data.summary.expiring
+        if item.monitor_id == monitor_id
+    }
+
+    def resolve(
+        exact: datetime | None,
+        page_at: datetime | None,
+        page_days: int | None,
+        kind: str,
+    ) -> tuple[int | None, datetime | None]:
+        at = exact or page_at
+        if at is not None:
+            return (at - now).days, at
+        if page_days is not None:
+            checked = info.checked_at if info else None
+            elapsed = (now - checked).days if checked and checked < now else 0
+            return page_days - elapsed, None
+        if (item := soonest.get(kind)) is not None:
+            if item.expires_at is not None:
+                return (item.expires_at - now).days, item.expires_at
+            return item.days_left, None
+        return None, None
+
+    cert_days, cert_at = resolve(
+        metrics.ssl_expires_at if metrics else None,
+        info.cert_expires_at if info else None,
+        info.cert_days_left if info else None,
+        "certificate",
+    )
+    domain_days, domain_at = resolve(
+        metrics.domain_expires_at if metrics else None,
+        info.domain_expires_at if info else None,
+        info.domain_days_left if info else None,
+        "domain",
+    )
+    return Expiry(cert_days, cert_at, domain_days, domain_at)
 
 
 def public_monitor(monitor: Monitor) -> Monitor:

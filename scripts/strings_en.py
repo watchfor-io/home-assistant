@@ -78,9 +78,11 @@ S = {
                     "backups": "Backups",
                     "device_health": "Device health",
                     "system_health": "System health",
+                    "zigbee": "Zigbee coordinator",
                     "suggestions": "Watch these from outside too",
                     "check_reachable": "Check if my Home Assistant is reachable from the internet",
                     "show_monitors": "Show my WatchFor monitors and hosts in Home Assistant",
+                    "sidebar_dashboard": "Show WatchFor in the sidebar",
                     "monitor_scope": "Which monitors",
                 },
                 "data_description": {
@@ -88,17 +90,25 @@ S = {
                     "backups": "Alerts when an automatic backup fails or none succeeded for 3 days. Ticked only when automatic backups are set up (Settings › System › Backups) — otherwise it would alert right away.",
                     "device_health": "Alerts when devices drop off (unavailable for 15 min) or a battery falls below 20 %.",
                     "system_health": "Alerts when updates wait for 2 weeks, repairs are open or an integration fails to load.",
+                    "zigbee": "One alert when the Zigbee2MQTT bridge or ZHA stops for 2 minutes — instead of one for every Zigbee device.",
                     "suggestions": "Ready-made watches for sensors we found. Each one is a WatchFor monitor.",
                     "check_reachable": "Sends your internet address once to WatchFor's probes to test it. Leave it off if you prefer not to.",
                     "show_monitors": "Each monitor becomes a device with a problem sensor, an incident event, a pause switch and a check-now button.",
+                    "sidebar_dashboard": "Adds a WatchFor dashboard to the sidebar. It builds itself; you can edit or hide it like any dashboard.",
                     "monitor_scope": "Your organization has {monitors} monitors. To keep Home Assistant fast, show only the monitors tagged home-assistant (problems from all monitors still appear in the WatchFor card and sensors).",
                 },
                 "sections": {
                     "advanced": {
                         "name": "Advanced",
-                        "data": {"extra_tags": "Extra tags"},
+                        "data": {
+                            "device_integrations": "Device health watches devices of",
+                            "ignore_orphaned": "Ignore devices of integrations that aren't running",
+                            "extra_tags": "Extra tags",
+                        },
                         "data_description": {
-                            "extra_tags": "Added to every monitor created here, e.g. to group several homes."
+                            "device_integrations": "Untick integrations you don't care about, e.g. one you are removing.",
+                            "ignore_orphaned": "Devices of an integration that is disabled, not loaded or removed stay “unavailable” for good: leftovers, not devices that dropped off.",
+                            "extra_tags": "Added to every monitor created here, e.g. to group several homes.",
                         },
                     }
                 },
@@ -160,7 +170,8 @@ S = {
                 "menu_options": {
                     "add_watch": "Add a watch",
                     "manage_watches": "Edit or remove watches",
-                    "presets": "Built-in watches (online, backups, devices, system)",
+                    "presets": "Built-in watches (online, backups, devices, system, Zigbee)",
+                    "devices": "Device health and Zigbee",
                     "monitors": "Monitors shown in Home Assistant",
                     "ai": "Connect AI assistants",
                     "advanced": "Advanced settings",
@@ -169,7 +180,8 @@ S = {
                     "add_watch": "Alert from outside when something in your home is wrong — a leak, a door left open, a freezer too warm.",
                     "manage_watches": "Change a watch's rule or remove it.",
                     "presets": "Turn the ready-made watches on or off.",
-                    "monitors": "Which WatchFor monitors become devices here.",
+                    "devices": "Which integrations device health watches, leftovers to ignore, Zigbee coordinators.",
+                    "monitors": "Which WatchFor monitors become devices here, and the sidebar dashboard.",
                     "ai": "Ask an AI assistant “What's down?” or let it acknowledge incidents.",
                     "advanced": "Timings, thresholds, ignored devices and what happens on removal.",
                 },
@@ -260,6 +272,7 @@ S = {
                     "backups": "Backups",
                     "device_health": "Device health",
                     "system_health": "System health",
+                    "zigbee": "Zigbee coordinator",
                     "remove_mode": "When you turn one off",
                 },
                 "data_description": {
@@ -267,7 +280,22 @@ S = {
                     "backups": "Alerts when an automatic backup fails or none succeeded for 3 days. Needs automatic backups (Settings › System › Backups).",
                     "device_health": "Alerts when devices drop off or a battery runs low (limits under Advanced settings).",
                     "system_health": "Alerts when updates wait for 2 weeks, repairs are open or an integration fails to load.",
+                    "zigbee": "One alert when the Zigbee2MQTT bridge or ZHA stops for 2 minutes; device health then doesn't list every Zigbee device.",
                     "remove_mode": "What happens to the WatchFor monitor of a watch you turn off.",
+                },
+            },
+            "devices": {
+                "title": "Device health and Zigbee",
+                "description": "Device health alerts when a device stays unavailable. Tick the integrations whose devices matter to you — the numbers show how many devices each one has here.",
+                "data": {
+                    "device_integrations": "Watch devices of",
+                    "ignore_orphaned": "Ignore devices of integrations that aren't running",
+                    "coordinators": "Zigbee coordinators to watch",
+                },
+                "data_description": {
+                    "device_integrations": "Integrations you add later are watched too.",
+                    "ignore_orphaned": "Devices of an integration that is disabled, not loaded or removed stay “unavailable” for good: leftovers, not devices that dropped off.",
+                    "coordinators": "Used by the Zigbee coordinator watch (Built-in watches). A ZHA that never started since Home Assistant started is not counted — System health reports it.",
                 },
             },
             "monitors": {
@@ -277,9 +305,11 @@ S = {
                     "monitor_scope": "Show",
                     "monitor_tags": "Tags",
                     "show_hosts": "Show servers (hosts)",
+                    "sidebar_dashboard": "Show WatchFor in the sidebar",
                 },
                 "data_description": {
-                    "monitor_tags": "Used when showing tagged monitors only."
+                    "monitor_tags": "Used when showing tagged monitors only.",
+                    "sidebar_dashboard": "The WatchFor dashboard this integration added. Turning it off removes that dashboard; dashboards you made yourself are never touched.",
                 },
             },
             "ai": {
@@ -316,6 +346,7 @@ S = {
                 "title": "Advanced settings",
                 "data": {
                     "voice_acknowledge": "Voice may acknowledge incidents",
+                    "report_ok_items": "Include healthy sensors in reports",
                     "poll_interval": "Check WatchFor every",
                     "silence_minutes": "Alert when Home Assistant is silent for",
                     "restart_grace_minutes": "A planned restart may take up to",
@@ -331,6 +362,7 @@ S = {
                 },
                 "data_description": {
                     "voice_acknowledge": "Voice assistants don't know who is speaking, so by default they can only read WatchFor. Turn this on to let them acknowledge incidents too — nothing else.",
+                    "report_ok_items": "Each report to WatchFor lists the watched sensors with a problem; with this on it also lists the ones that are fine (name, area, state), up to 10 KB. Off: problems and counts only.",
                     "poll_interval": "How often Home Assistant asks WatchFor for news (every 60 s ≈ 1–2 requests a minute).",
                     "silence_minutes": "The “Home Assistant online” watch alerts when WatchFor hears nothing for this long.",
                     "restart_grace_minutes": "A planned restart opens a maintenance window this long, so it doesn't alert.",
@@ -461,6 +493,10 @@ S = {
                 "name": "System health",
                 "state_attributes": {"reason": {"name": "Reason"}},
             },
+            "watch_zigbee": {
+                "name": "Zigbee coordinator",
+                "state_attributes": {"reason": {"name": "Reason"}},
+            },
         },
         "sensor": {
             "open_incidents": {
@@ -491,6 +527,9 @@ S = {
             "uptime_30d": {"name": "Uptime (30 days)"},
             "last_check": {"name": "Last check"},
             "ssl_days_left": {"name": "Certificate expires in"},
+            "ssl_expires": {"name": "Certificate expiry"},
+            "domain_days_left": {"name": "Domain expires in"},
+            "domain_expires": {"name": "Domain expiry"},
             "cpu": {"name": "CPU"},
             "memory": {"name": "Memory"},
             "disk": {"name": "Disk"},

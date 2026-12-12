@@ -26,10 +26,12 @@ from .const import (
     CONF_VOICE_ACKNOWLEDGE,
     CONF_WATCHES,
     DOMAIN,
+    PRESET_ZIGBEE,
 )
 from .coordinator import WatchForConfigEntry, public_monitor
 from .discovery import async_discover
 from .heartbeats import PRESET_LABELS, monitor_name
+from .zigbee import async_find_coordinators
 
 API_PROMPT = (
     "WatchFor watches the user's websites, servers and this Home Assistant from "
@@ -395,10 +397,11 @@ class StarterPackageTool(llm.Tool):
             tuple(sorted((w.get("target") or {}).get("entity_id") or []))
             for w in options.get(CONF_WATCHES) or []
         }
+        has_zigbee = bool(async_find_coordinators(hass))
         proposals: list[JsonObjectType] = [
             {"key": key, "what": PRESET_LABELS[key]}
             for key in ALL_PRESETS
-            if not presets.get(key)
+            if not presets.get(key) and (key != PRESET_ZIGBEE or has_zigbee)
         ]
         suggestions = {
             s.key: s

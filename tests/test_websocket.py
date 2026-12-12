@@ -36,12 +36,16 @@ MONITOR_KEYS = {
     "id",
     "name",
     "type",
+    "category",
     "target",
     "status",
     "response_time_ms",
     "uptime_pct_30d",
     "last_check_at",
     "ssl_days_left",
+    "ssl_expires_at",
+    "domain_days_left",
+    "domain_expires_at",
     "open_incident",
     "entity_id",
     "tags",
@@ -89,6 +93,7 @@ async def test_status_payload(
         "health_score",
         "monitors_total",
         "monitors_truncated",
+        "expiring",
         "monitors",
         "hosts",
         "watches",
@@ -121,12 +126,16 @@ async def test_status_payload(
         "id": "mon_api",
         "name": "API",
         "type": "http",
+        "category": "website",
         "target": "https://api.example.com/health",
         "status": "down",
         "response_time_ms": None,
         "uptime_pct_30d": None,
         "last_check_at": None,
-        "ssl_days_left": None,
+        "ssl_days_left": 12,
+        "ssl_expires_at": None,
+        "domain_days_left": None,
+        "domain_expires_at": None,
         "open_incident": {
             "id": 101,
             "title": "API: Status code",
@@ -184,7 +193,29 @@ async def test_status_payload(
         "state": "failing",
         "reason": "Automatic backups are not set up in Home Assistant",
         "monitor_id": "hb_backups",
+        "icon": "mdi:backup-restore",
+        "icon_hint": "backup",
+        "problems": 1,
+        "items": [
+            {
+                "kind": "backup",
+                "ok": False,
+                "name": "Backups",
+                "state": "not_set_up",
+                "icon": "mdi:backup-restore",
+            }
+        ],
     }
+    assert entry["expiring"] == [
+        {
+            "monitor_id": "mon_ssl",
+            "name": "Certificate",
+            "kind": "certificate",
+            "target": "",
+            "expires_at": entry["expiring"][0]["expires_at"],
+            "days_left": 20,
+        }
+    ]
 
     await client.send_json_auto_id({"type": "watchfor/status", "entry_id": "nope"})
     response = await client.receive_json()
