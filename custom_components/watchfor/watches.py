@@ -1757,7 +1757,7 @@ def describe_rule(
     )
     if spec.is_schedule:
         if spec.trigger == TRIGGER_EVENT:
-            who = f"“{spec.event_type}”"
+            who = describe.text(lang, "event_name", event=spec.event_type)
             happened = describe.text(lang, "happened_event")
         elif spec.trigger == TRIGGER_AUTOMATION:
             happened = describe.text(lang, "happened_automation")

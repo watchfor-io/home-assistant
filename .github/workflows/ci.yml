@@ -40,8 +40,11 @@ jobs:
       - name: Translations match scripts/strings_*.py
         run: |
           python scripts/strings_en.py
-          python scripts/strings_lt.py
+          for script in scripts/strings_*.py; do
+            if [ "$script" != scripts/strings_en.py ]; then python "$script"; fi
+          done
           git diff --exit-code -- custom_components/watchfor/strings.json custom_components/watchfor/translations
+          test -z "$(git status --porcelain -- custom_components/watchfor/translations)"
       - name: Manual-install archive builds
         run: python scripts/build_zip.py
 

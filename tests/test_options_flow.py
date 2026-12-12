@@ -261,7 +261,7 @@ async def test_add_watch_conditions(
                 "severity": "warning",
             },
             None,
-            "Alert me if the selected entities (none match yet) has not run by 06:30"
+            "Alert me if any of the selected entities (none match yet) has not run by 06:30"
             " every day",
         ),
         (

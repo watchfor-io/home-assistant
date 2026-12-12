@@ -4,6 +4,24 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## Unreleased
+
+### New
+
+- **German, Dutch, French, Polish, Spanish and Portuguese.** Set up, options,
+  Repairs, entity names, the dashboard and card, rule previews and the alert
+  reasons sent to WatchFor now follow Home Assistant's language in these
+  languages too (Portuguese in both of Home Assistant's variants: Portugal and
+  Brazil). They use Home Assistant's own words for its menus and buttons, and
+  the smart search understands each language's status words. Any other
+  language still shows English.
+
+### Fixed
+
+- **The card picker suggests the WatchFor cards in every language.** It
+  recognised WatchFor's organization and monitor devices by their English
+  model name, so in Lithuanian it never suggested them.
+
 ## 0.3.1 — unreleased
 
 ### Fixed

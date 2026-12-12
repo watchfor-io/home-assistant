@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { watchDetails } from "../src/groups";
 import { collectItems } from "../src/model";
-import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, search } from "../src/search";
+import { type Lang, strings } from "../src/i18n";
+import { buildIndex, CMP_FIELDS_BY_LANG, highlightRanges, matchingItemKeys, parseQuery, search, STATUS_WORDS_BY_LANG } from "../src/search";
 import type { StatusPayload } from "../src/types";
 
 const p: StatusPayload = {
@@ -87,5 +88,45 @@ describe("highlight", () => {
       [9, 13],
     ]);
     expect(highlightRanges("DNS", parseQuery("down"))).toEqual([]);
+  });
+});
+
+describe("search words in every language", () => {
+  const LANGS: Lang[] = ["en", "lt", "de", "nl", "fr", "pl", "es", "pt", "pt-BR"];
+  it("each language has status and field words", () => {
+    for (const lang of LANGS) {
+      expect(Object.keys(STATUS_WORDS_BY_LANG[lang] ?? {}).length, lang).toBeGreaterThan(5);
+      expect(Object.keys(CMP_FIELDS_BY_LANG[lang] ?? {}).length, lang).toBeGreaterThan(0);
+    }
+  });
+  it("the card's search hint works as typed: a status word, then a comparison", () => {
+    for (const lang of LANGS) {
+      const parts = strings(lang).searchHint.replace(/^[^:]*:\s*/, "").split("·").map((p) => p.trim());
+      expect(parseQuery(parts[0]!).status, `${lang}: ${parts[0]}`).toHaveLength(1);
+      expect(parseQuery(parts[1]!).cmp, `${lang}: ${parts[1]}`).toHaveLength(1);
+    }
+  });
+  it("a word means the same thing in every language", () => {
+    const seen = new Map<string, string>();
+    for (const [lang, words] of Object.entries(STATUS_WORDS_BY_LANG)) {
+      for (const [word, status] of Object.entries(words)) {
+        const before = seen.get(word);
+        if (before) expect(before.split(":")[1], `${word} (${before.split(":")[0]} vs ${lang})`).toBe(status);
+        else seen.set(word, `${lang}:${status}`);
+        expect(word, `${lang}: ${word}`).toBe(word.toLowerCase());
+        expect(word, `${lang}: ${word}`).toBe(word.trim().replace(/\s+/g, " "));
+      }
+    }
+  });
+  it("status labels of several words work as typed", () => {
+    expect(parseQuery("hors ligne").status).toEqual(["problem"]);
+    expect(parseQuery("Hors ligne").words).toEqual([]);
+    expect(parseQuery("en ligne garage").status).toEqual(["ok"]);
+    expect(parseQuery("en ligne garage").words).toEqual(["garage"]);
+    expect(parseQuery("fora do ar").status).toEqual(["problem"]);
+    expect(parseQuery("piano ar").status).toEqual([]);
+  });
+  it("field words in other alphabets compare too", () => {
+    expect(parseQuery("sertifikatas<14").cmp).toEqual([{ field: "ssl", op: "<", value: 14 }]);
   });
 });

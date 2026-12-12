@@ -11,6 +11,7 @@ import { resolveMonitor, WatchforMonitorCard } from "./monitor-card";
 import { WatchforSpark } from "./spark";
 import { WatchforStatusCard } from "./status-card";
 import { WatchforDashboardStrategy } from "./strategy";
+import { watchforDeviceKind } from "./ha";
 import type { HomeAssistant } from "./types";
 
 declare const __VERSION__: string;
@@ -67,14 +68,12 @@ addCard({
   getEntitySuggestion: (hass, entityId) => {
     const h = hass as unknown as {
       entities?: Record<string, { platform?: string; device_id?: string | null }>;
-      devices?: Record<string, { model?: string | null }>;
+      devices?: Record<string, { identifiers?: [string, string][] | null }>;
     };
     const ent = h.entities?.[entityId];
     if (ent?.platform !== "watchfor" || !ent.device_id) return null;
     // The organization's entities (open incidents, health score, …) suggest the overview card.
-    return h.devices?.[ent.device_id]?.model === "Organization"
-      ? { config: { type: `custom:${STATUS_CARD_TYPE}` } }
-      : null;
+    return watchforDeviceKind(h.devices?.[ent.device_id]) === "org" ? { config: { type: `custom:${STATUS_CARD_TYPE}` } } : null;
   },
 });
 
@@ -87,16 +86,14 @@ addCard({
   getEntitySuggestion: (hass, entityId) => {
     const h = hass as unknown as {
       entities?: Record<string, { platform?: string; device_id?: string | null }>;
-      devices?: Record<string, { model?: string | null }>;
+      devices?: Record<string, { identifiers?: [string, string][] | null }>;
     };
     const ent = h.entities?.[entityId];
     if (ent?.platform !== "watchfor") return null;
     const hit = resolveMonitor(statusSource(hass).snapshot.data, { entity: entityId }, h.entities);
     if (hit) return { config: { type: `custom:${MONITOR_CARD_TYPE}`, monitor_id: hit.monitor.id } };
-    // No status loaded yet (no WatchFor card on screen): monitor devices are the ones that are not the
-    // organization or a server; the tile resolves the monitor from the entity's device.
-    const model = ent.device_id ? h.devices?.[ent.device_id]?.model : null;
-    if (!ent.device_id || !model || model === "Organization" || model.startsWith("Server")) return null;
+    // No status loaded yet (no WatchFor card on screen): the tile resolves the monitor from the entity's device.
+    if (!ent.device_id || watchforDeviceKind(h.devices?.[ent.device_id]) !== "monitor") return null;
     return { config: { type: `custom:${MONITOR_CARD_TYPE}`, entity: entityId } };
   },
 });

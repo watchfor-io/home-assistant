@@ -1,0 +1,722 @@
+"""Dutch strings (writes translations/nl.json; keys must mirror English).
+
+HA terms followed (frontend 20261125.5 + core 2026.12.2, nl):
+  Settings › Devices & services = Instellingen › Apparaten en diensten,
+  Settings › System › Backups = Instellingen › Systeem › Back-ups,
+  Repairs = Reparaties, Add integration = Integratie toevoegen,
+  Configure = Configureer, Reconfigure = Herconfigureer (config_entry.*),
+  config-flow Submit = Verzend, Skip and finish = Overslaan en voltooien,
+  System health = Systeemstatus, device = apparaat, entity = entiteit,
+  area = ruimte, floor = verdieping, administrator = beheerder,
+  sign in = aanmelden, credentials = inloggegevens, conversation agent = gespreksagent,
+  numeric Below / Above = Onder / Boven (numeric_state), last reported = gerapporteerd.
+WatchFor words: monitor/monitors (noun; "monitoren" is also the verb), watch = bewaking,
+  heartbeat = heartbeat, incident = incident, acknowledge = bevestigen, resolve = oplossen,
+  maintenance = onderhoud, host = server, probe = controleserver, alert = melding / waarschuwen.
+Voice: informal "je", quotes ‘…’, "20%", "min" as HA nl writes them.
+"""
+
+from translation_tools import write_language
+
+entry_fields = {
+    "config_entry_id": {
+        "name": "WatchFor-organisatie",
+        "description": "Alleen nodig als Home Assistant met meer dan één WatchFor-organisatie is verbonden.",
+    }
+}
+device_field = {
+    "name": "Monitor",
+    "description": "De WatchFor-monitor (apparaat) voor deze actie.",
+}
+monitor_id_field = {
+    "name": "Monitor-ID",
+    "description": "ID van de WatchFor-monitor, als je geen apparaat kiest.",
+}
+incident_field = {
+    "name": "Incident-ID",
+    "description": "Het incidentnummer. Automatiseringen halen het uit de gebeurtenis `watchfor_incident` (`trigger.event.data.incident_id`).",
+}
+status_states = {
+    "up": "Online",
+    "degraded": "Verstoord",
+    "down": "Offline",
+    "paused": "Gepauzeerd",
+    "unknown": "Onbekend",
+}
+event_states = {
+    "incident_opened": "Geopend",
+    "incident_acknowledged": "Bevestigd",
+    "incident_resolved": "Opgelost",
+}
+mcp_section = {
+    "advanced": {
+        "name": "Geavanceerd: alle WatchFor-tools",
+        "data": {"prepare_mcp": "WatchFor-aanmelding voorbereiden voor de MCP-client"},
+        "data_description": {
+            "prepare_mcp": "Verbindt de eigen MCP-server van WatchFor ({mcp_url}) via de Model Context Protocol-integratie van Home Assistant, voor alle WatchFor-tools. Home Assistant bereidt de aanmelding voor; daarna voeg je die integratie toe en plak je het adres."
+        },
+    }
+}
+ignore_orphaned_description = "Apparaten van een integratie die is uitgeschakeld, niet geladen of verwijderd, blijven voorgoed ‘niet beschikbaar’: restanten, geen apparaten die zijn weggevallen."
+alive_description = "Waarschuwt je binnen enkele minuten van buitenaf als Home Assistant, de stroom of het internet uitvalt. Een geplande herstart geeft nooit een melding."
+system_health_description = "Waarschuwt als updates 2 weken wachten, er reparaties openstaan of een integratie niet laadt."
+severity_description = (
+    "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger."
+)
+next_steps = "Meldingen gaan naar dezelfde plek als je WatchFor-notificaties (standaard e-mail). In het [WatchFor-dashboard]({dashboard_url}) kun je Slack, Telegram, Discord, ntfy of een ander kanaaltype toevoegen (16 typen in totaal). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
+
+S = {
+    "config": {
+        "flow_title": "WatchFor: {name}",
+        "step": {
+            "user": {
+                "title": "WatchFor verbinden",
+                "description": "WatchFor bewaakt je huis van buitenaf: als Home Assistant, de stroom of het internet uitvalt, krijg je toch een melding. Daarnaast toont het je WatchFor-monitors in Home Assistant.\n\nNog geen account? Bij het aanmelden kun je er gratis een aanmaken.",
+                "menu_options": {
+                    "oauth": "Aanmelden met WatchFor (of gratis account aanmaken)",
+                    "api_key": "API-sleutel gebruiken",
+                },
+                "menu_option_descriptions": {
+                    "oauth": "Aanbevolen. Opent watchfor.io: je meldt je aan of registreert je, geeft toegang en komt daarna meteen hier terug.",
+                    "api_key": "Plak een sleutel uit WatchFor → Settings → API keys.",
+                },
+            },
+            "auth": {
+                "title": "Aanmelden bij WatchFor",
+                "description": "Er opent een WatchFor-venster. Meld je aan — of maak een gratis account aan — en geef Home Assistant toegang. Daarna kom je meteen hier terug.",
+            },
+            "api_key": {
+                "title": "Plak je API-sleutel",
+                "description": "Maak een sleutel aan in WatchFor: [Settings → API keys]({keys_url}). Kies de scope **Read + write**, zodat Home Assistant zijn heartbeat-monitors kan aanmaken en incidenten kan bevestigen.\n\nGeen WatchFor-account? [Maak er gratis een aan]({signup_url}).",
+                "data": {"api_key": "API-sleutel"},
+                "data_description": {
+                    "api_key": "Begint met wf_live_. Wordt alleen in Home Assistant opgeslagen en nooit meer getoond."
+                },
+                "sections": {
+                    "advanced": {
+                        "name": "Geavanceerd",
+                        "data": {"server": "WatchFor-server"},
+                        "data_description": {
+                            "server": "Laat de standaardwaarde (watchfor.io) staan, tenzij je een andere WatchFor-server gebruikt."
+                        },
+                    }
+                },
+            },
+            "read_only": {
+                "title": "Deze sleutel kan alleen lezen",
+                "description": "Met een sleutel die alleen kan lezen, zie je je WatchFor-monitors in Home Assistant, maar kan WatchFor dit huis niet bewaken (daarvoor is een sleutel met de scope **Read + write** nodig) en werken acties zoals incidenten bevestigen niet.\n\nJe kunt [een sleutel met schrijfrechten aanmaken]({keys_url}) en die later wijzigen via ⋮ → Herconfigureer bij de integratie. Doorgaan met alleen lezen?",
+            },
+            "organization": {
+                "title": "Welke organisatie?",
+                "description": "Je WatchFor-account hoort bij meerdere organisaties. Kies de organisatie die dit huis moet gebruiken.",
+                "data": {"organization": "Organisatie"},
+            },
+            "package": {
+                "title": "Wat moet WatchFor bewaken?",
+                "description": "Alles is al aangevinkt — druk gewoon op **Verzend** en WatchFor begint met bewaken. Je kunt het altijd wijzigen via ‘Configureer’.\n\n**Je huis vanaf het internet:** {outside}\n**Gevonden in dit huis:** {found}; {batteries}.\n**Abonnement:** {plan} — {used} van {limit} monitors in gebruik, {free_slots} vrij. Elke bewaking hieronder gebruikt één monitor.\n\nAlleen wat je kiest verlaat je huis, en alleen als korte reden wanneer er iets mis is ([wat je huis verlaat]({privacy_url})).",
+                "data": {
+                    "alive": "Deze Home Assistant is online",
+                    "backups": "Back-ups",
+                    "device_health": "Apparaatstatus",
+                    "system_health": "Systeemstatus",
+                    "zigbee": "Zigbee-coördinator",
+                    "suggestions": "Ook deze van buitenaf bewaken",
+                    "check_reachable": "Controleren of mijn Home Assistant bereikbaar is vanaf het internet",
+                    "show_monitors": "Mijn WatchFor-monitors en -servers tonen in Home Assistant",
+                    "sidebar_dashboard": "WatchFor tonen in de zijbalk",
+                    "monitor_scope": "Welke monitors",
+                },
+                "data_description": {
+                    "alive": alive_description,
+                    "backups": "Waarschuwt als een automatische back-up mislukt of er 3 dagen lang geen enkele is gelukt. Alleen aangevinkt als automatische back-ups zijn ingesteld (Instellingen › Systeem › Back-ups) — anders zou er meteen een melding komen.",
+                    "device_health": "Waarschuwt als apparaten wegvallen (15 min niet beschikbaar) of een batterij onder 20% zakt.",
+                    "system_health": system_health_description,
+                    "zigbee": "Eén melding als de Zigbee2MQTT-bridge of ZHA 2 minuten stilvalt — in plaats van een melding per Zigbee-apparaat.",
+                    "suggestions": "Kant-en-klare bewakingen voor gevonden sensoren. Elke bewaking is één WatchFor-monitor.",
+                    "check_reachable": "Stuurt je internetadres één keer naar de controleservers van WatchFor om het te testen. Laat dit uit als je dat liever niet wilt.",
+                    "show_monitors": "Elke monitor wordt een apparaat met een probleemsensor, een incidentgebeurtenis, een pauzeschakelaar en een knop ‘Nu controleren’.",
+                    "sidebar_dashboard": "Voegt een WatchFor-dashboard toe aan de zijbalk. Het bouwt zichzelf op; je kunt het bewerken of verbergen zoals elk dashboard.",
+                    "monitor_scope": "Je organisatie heeft {monitors} monitors. Toon alleen de monitors met de tag home-assistant om Home Assistant snel te houden (problemen van alle monitors verschijnen nog steeds in de WatchFor-kaart en -sensoren).",
+                },
+                "sections": {
+                    "advanced": {
+                        "name": "Geavanceerd",
+                        "data": {
+                            "device_integrations": "Apparaatstatus bewaakt apparaten van",
+                            "ignore_orphaned": "Apparaten van niet-actieve integraties negeren",
+                            "extra_tags": "Extra tags",
+                        },
+                        "data_description": {
+                            "device_integrations": "Vink integraties uit die voor jou niet belangrijk zijn, bijvoorbeeld een die je gaat verwijderen.",
+                            "ignore_orphaned": ignore_orphaned_description,
+                            "extra_tags": "Worden toegevoegd aan elke monitor die hier wordt aangemaakt, bijvoorbeeld om meerdere huizen te groeperen.",
+                        },
+                    }
+                },
+            },
+            "outside": {
+                "title": "Je huis vanaf het internet",
+                "description": "{result}",
+                "data": {
+                    "outside_checks": "Mijn adres voor externe toegang van buitenaf controleren"
+                },
+                "data_description": {
+                    "outside_checks": "Elke 5 minuten een HTTPS-controle en een controle van de vervaldatum van het certificaat, vanuit {region}, de controleregio die het dichtst bij je ligt. Gebruikt 2 monitors."
+                },
+            },
+            "reauth_confirm": {
+                "title": "Opnieuw aanmelden bij WatchFor",
+                "description": "De WatchFor-aanmelding voor {organization} is verlopen. Meld je opnieuw aan om de monitors in Home Assistant actueel te houden. (Home Assistant is intussen gewoon heartbeats naar WatchFor blijven sturen.)",
+            },
+        },
+        "progress": {
+            "analyze": "We bekijken je abonnement, je apparaten en of Home Assistant bereikbaar is vanaf het internet… (een paar seconden)",
+        },
+        "error": {
+            "invalid_server": "Gebruik een https://-adres (gewoon http alleen voor een server op deze computer).",
+            "invalid_auth": "Die sleutel werkt niet. Controleer of je de hele sleutel hebt gekopieerd en of hij niet is ingetrokken.",
+            "cannot_connect": "Kan WatchFor niet bereiken. Controleer de internetverbinding van Home Assistant en probeer het opnieuw.",
+            "plan_limit": "Daarvoor zijn {needed} monitors nodig, maar je abonnement heeft er nog {free_slots} vrij. Vink een paar items uit of upgrade je abonnement.",
+            "unknown": "Er ging iets onverwachts mis. Probeer het opnieuw.",
+        },
+        "abort": {
+            "already_configured": "Deze WatchFor-organisatie is al verbonden.",
+            "reauth_successful": "Opnieuw aangemeld. Alles werkt weer normaal.",
+            "reconfigure_successful": "Opgeslagen.",
+            "wrong_organization": "Die sleutel of dat account hoort bij een andere WatchFor-organisatie. Gebruik er een van de organisatie die je oorspronkelijk hebt verbonden.",
+            "oauth_unavailable": "Aanmelden met WatchFor is nu niet beschikbaar. Gebruik in plaats daarvan een API-sleutel.",
+            "no_organization": "Je WatchFor-account heeft nog geen organisatie. Rond de registratie af op watchfor.io en voeg de integratie daarna opnieuw toe.",
+            "cannot_connect": "Kan WatchFor niet bereiken. Probeer het over een minuut opnieuw.",
+            "user_rejected_authorize": "Je hebt de toegang in WatchFor niet goedgekeurd. Probeer het opnieuw of gebruik een API-sleutel.",
+            "oauth_error": "Aanmelden bij WatchFor is niet gelukt. Probeer het opnieuw of gebruik een API-sleutel.",
+            "oauth_failed": "Aanmelden bij WatchFor is niet gelukt. Probeer het opnieuw of gebruik een API-sleutel.",
+            "oauth_unauthorized": "WatchFor heeft de aanmelding niet geaccepteerd. Probeer het opnieuw of gebruik een API-sleutel.",
+            "oauth_timeout": "WatchFor antwoordde niet op tijd. Probeer het opnieuw of gebruik een API-sleutel.",
+            "authorize_url_timeout": "WatchFor antwoordde niet op tijd. Probeer het opnieuw of gebruik een API-sleutel.",
+            "no_url_available": "Home Assistant kent zijn eigen adres niet, dus de aanmelding kan niet hierheen terugkeren. Gebruik in plaats daarvan een API-sleutel.",
+            "missing_configuration": "Aanmelden met WatchFor is niet ingesteld. Gebruik in plaats daarvan een API-sleutel.",
+            "missing_credentials": "Aanmelden met WatchFor is niet ingesteld. Gebruik in plaats daarvan een API-sleutel.",
+            "oauth_implementation_unavailable": "Aanmelden met WatchFor is nu niet beschikbaar. Gebruik in plaats daarvan een API-sleutel.",
+        },
+        "create_entry": {
+            "created": "WatchFor bewaakt nu je huis. Aangemaakt in WatchFor:\n{created}\n\n"
+            + next_steps,
+            "created_partial": "WatchFor bewaakt nu je huis. Aangemaakt in WatchFor:\n{created}\n\nNiet aangemaakt:\n{failed}\n\n"
+            + next_steps,
+            "default": "WatchFor is verbonden.",
+        },
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "WatchFor",
+                "menu_options": {
+                    "add_watch": "Bewaking toevoegen",
+                    "manage_watches": "Bewakingen wijzigen of verwijderen",
+                    "presets": "Ingebouwde bewakingen (online, back-ups, apparaten, systeem, Zigbee)",
+                    "devices": "Apparaatstatus en Zigbee",
+                    "monitors": "Monitors in Home Assistant",
+                    "ai": "AI-assistenten verbinden",
+                    "advanced": "Geavanceerde instellingen",
+                },
+                "menu_option_descriptions": {
+                    "add_watch": "Van buitenaf een melding als er thuis iets mis is — een lek, een deur die openstaat, een te warme vriezer.",
+                    "manage_watches": "De regel van een bewaking wijzigen of de bewaking verwijderen.",
+                    "presets": "De kant-en-klare bewakingen aan- of uitzetten.",
+                    "devices": "Welke integraties Apparaatstatus bewaakt, welke restanten genegeerd worden, Zigbee-coördinatoren.",
+                    "monitors": "Welke WatchFor-monitors hier apparaten worden, en het dashboard in de zijbalk.",
+                    "ai": "Vraag een AI-assistent ‘Wat ligt er plat?’ of laat hem incidenten bevestigen.",
+                    "advanced": "Tijden, drempels, genegeerde apparaten en wat er gebeurt bij verwijderen.",
+                },
+            },
+            "add_watch": {
+                "title": "Bewaking toevoegen",
+                "description": "Kies wat je wilt bewaken in je huis — entiteiten, apparaten, ruimtes, verdiepingen of labels — en geef aan wanneer WatchFor moet waarschuwen. WatchFor waarschuwt van buitenaf, dus het werkt ook als je telefoon je huis niet kan bereiken. Personen, telefoons en locatiesensoren tellen alleen mee als je ze een voor een kiest.",
+                "data": {
+                    "name": "Naam",
+                    "target": "Wat wil je bewaken",
+                    "integration": "Alleen entiteiten van deze integratie",
+                    "condition": "Waarschuwen als",
+                },
+                "data_description": {
+                    "name": "Wordt getoond in meldingen, bijvoorbeeld ‘Vriezer te warm’.",
+                    "target": "Ruimtes, verdiepingen, labels en apparaten omvatten hun entiteiten — ook die je later toevoegt.",
+                    "integration": "Optioneel, bijvoorbeeld mqtt voor Zigbee2MQTT-apparaten.",
+                    "condition": "Wat als probleem telt.",
+                },
+            },
+            "watch_details": {
+                "title": "Voorwaarde-instellingen",
+                "data": {
+                    "below_value": "Onder",
+                    "above_value": "Boven",
+                    "state": "Status",
+                    "value": "Waarde",
+                    "attribute": "Attribuut",
+                    "for_minutes": "Duurt minstens",
+                    "stale_hours": "Stil langer dan",
+                    "stale_basis": "Telt als levensteken",
+                    "severity": "Hoe dringend",
+                },
+                "data_description": {
+                    "below_value": "Een getal in de eenheid van de entiteit, bijvoorbeeld 20 voor 20%.",
+                    "above_value": "Een getal in de eenheid van de entiteit, bijvoorbeeld -12 voor een vriezer.",
+                    "state": "Kies de status zoals de entiteit die toont — voor een deur is dat Open of Dicht.",
+                    "value": "De attribuutwaarde waarbij gewaarschuwd wordt.",
+                    "attribute": "Zoals getoond onder Attributen in de details van de entiteit.",
+                    "for_minutes": "Negeer korte haperingen: alleen waarschuwen als het zo lang duurt.",
+                    "stale_basis": "Wat telt als teken dat de entiteit nog leeft.",
+                    "severity": severity_description,
+                },
+            },
+            "watch_schedule": {
+                "title": "Moet gebeuren vóór",
+                "data": {
+                    "deadline": "Uiterste tijd (elke dag)",
+                    "trigger": "Wat moet er gebeuren",
+                    "for_minutes": "Speling na de uiterste tijd",
+                    "severity": "Hoe dringend",
+                },
+                "data_description": {
+                    "deadline": "In de tijdzone van Home Assistant.",
+                    "trigger": "Een van de gekozen automatiseringen wordt uitgevoerd, wat je hebt gekozen verandert van status, of er wordt een eigen gebeurtenis afgevuurd.",
+                    "for_minutes": "WatchFor waarschuwt zoveel minuten na de uiterste tijd als het dan nog steeds niet is gebeurd.",
+                    "severity": severity_description,
+                },
+            },
+            "watch_event": {
+                "title": "Welke gebeurtenis?",
+                "data": {"event_type": "Gebeurtenistype"},
+                "data_description": {
+                    "event_type": "Het event_type dat je automatisering of script afvuurt, bijvoorbeeld backup_finished."
+                },
+            },
+            "watch_state_to": {
+                "title": "Welke status?",
+                "data": {"state": "Status die bereikt moet worden"},
+                "data_description": {"state": "Laat leeg als elke verandering telt."},
+            },
+            "watch_confirm": {
+                "title": "Klopt dit?",
+                "description": "**{preview}**\n\nDeze bewaking omvat op dit moment {count}. Bij opslaan wordt één WatchFor-monitor aangemaakt.",
+            },
+            "watch_confirm_private": {
+                "title": "Klopt dit?",
+                "description": "**{preview}**\n\nDeze bewaking omvat op dit moment {count}. Bij opslaan wordt één WatchFor-monitor aangemaakt.\n\n🔒 Deze bewaking omvat een persoon, een telefoon of een locatiesensor. WatchFor hoort alleen dat aan de regel is voldaan — nooit waar iemand is.",
+            },
+            "manage_watches": {
+                "title": "Bewaking wijzigen of verwijderen",
+                "data": {"watch": "Bewaking", "action": "Wat wil je doen"},
+            },
+            "presets": {
+                "title": "Ingebouwde bewakingen",
+                "data": {
+                    "alive": "Deze Home Assistant is online",
+                    "backups": "Back-ups",
+                    "device_health": "Apparaatstatus",
+                    "system_health": "Systeemstatus",
+                    "zigbee": "Zigbee-coördinator",
+                    "remove_mode": "Als je er een uitzet",
+                },
+                "data_description": {
+                    "alive": alive_description,
+                    "backups": "Waarschuwt als een automatische back-up mislukt of er 3 dagen lang geen enkele is gelukt. Vereist automatische back-ups (Instellingen › Systeem › Back-ups).",
+                    "device_health": "Waarschuwt als apparaten wegvallen of een batterij bijna leeg is (grenzen onder Geavanceerde instellingen).",
+                    "system_health": system_health_description,
+                    "zigbee": "Eén melding als de Zigbee2MQTT-bridge of ZHA 2 minuten stilvalt; Apparaatstatus somt dan niet elk Zigbee-apparaat op.",
+                    "remove_mode": "Wat er gebeurt met de WatchFor-monitor van een bewaking die je uitzet.",
+                },
+            },
+            "devices": {
+                "title": "Apparaatstatus en Zigbee",
+                "description": "Apparaatstatus meldt twee dingen: **apparaten die offline gaan** (niet beschikbaar blijven) en **bijna lege batterijen**. Kies voor elk de integraties — de getallen tonen hoeveel apparaten elke integratie hier heeft. Bij nieuwe installaties tellen telefoons (Mobile App) niet mee voor de batterijcontrole: een telefoon die bijna leeg raakt, is normaal. Uitgeschakelde of verwijderde integraties worden automatisch genegeerd.",
+                "data": {
+                    "scope_quick": "Snelle keuze",
+                    "battery_integrations": "Bijna lege batterijen: batterijen controleren van",
+                    "device_integrations": "Offline apparaten: apparaten bewaken van",
+                    "ignore_orphaned": "Apparaten van niet-actieve integraties negeren",
+                    "coordinators": "Te bewaken Zigbee-coördinatoren",
+                },
+                "data_description": {
+                    "scope_quick": "‘De lijsten hieronder behouden’ gebruikt je vinkjes; de andere keuzes vervangen beide lijsten als je op Verzend drukt.",
+                    "battery_integrations": "Alleen integraties die hierboven ook zijn aangevinkt, tellen mee. Integraties die je later toevoegt, worden ook gecontroleerd.",
+                    "device_integrations": "Integraties die je later toevoegt, worden ook bewaakt.",
+                    "ignore_orphaned": ignore_orphaned_description,
+                    "coordinators": "Gebruikt door de bewaking ‘Zigbee-coördinator’ (Ingebouwde bewakingen). Een ZHA die sinds de start van Home Assistant nog niet is gestart, telt niet mee — Systeemstatus meldt dat.",
+                },
+            },
+            "monitors": {
+                "title": "Monitors in Home Assistant",
+                "description": "Minder monitors tonen houdt Home Assistant snel. Problemen van elke monitor komen nog steeds in de WatchFor-kaart en de organisatiesensoren terecht.",
+                "data": {
+                    "monitor_scope": "Tonen",
+                    "monitor_tags": "Tags",
+                    "show_hosts": "Servers (hosts) tonen",
+                    "sidebar_dashboard": "WatchFor tonen in de zijbalk",
+                },
+                "data_description": {
+                    "monitor_tags": "Gebruikt als alleen monitors met tags worden getoond.",
+                    "sidebar_dashboard": "Het WatchFor-dashboard dat deze integratie heeft toegevoegd. Uitzetten verwijdert dat dashboard; dashboards die je zelf hebt gemaakt, blijven altijd ongemoeid.",
+                },
+            },
+            "ai": {
+                "title": "AI-assistenten verbinden",
+                "description": "**Werkt al:** je AI-assistent ({agents}) kan WatchFor gebruiken — vraag ‘Wat ligt er plat?’ of ‘Is mijn website online?’. Alleen beheerders van Home Assistant kunnen hem incidenten laten bevestigen of onderhoud laten starten, en hij vraagt eerst toestemming voordat hij iets wijzigt.",
+                "sections": mcp_section,
+            },
+            "ai_no_agent": {
+                "title": "AI-assistenten verbinden",
+                "description": "Nog geen AI-gespreksagent. Voeg er een toe (OpenAI, Google Gemini, Anthropic, Ollama…) via Instellingen › Apparaten en diensten, sta toe dat hij Home Assistant bedient en vraag hem daarna ‘Wat ligt er plat?’. De ingebouwde Assist van Home Assistant zonder AI begrijpt deze vragen niet.",
+                "sections": mcp_section,
+            },
+            "advanced": {
+                "title": "Geavanceerde instellingen",
+                "data": {
+                    "voice_acknowledge": "Spraak mag incidenten bevestigen",
+                    "report_ok_items": "Gezonde sensoren opnemen in rapporten",
+                    "poll_interval": "WatchFor controleren elke",
+                    "silence_minutes": "Waarschuwen als Home Assistant stil is gedurende",
+                    "restart_grace_minutes": "Een geplande herstart mag duren tot",
+                    "unavailable_minutes": "Een apparaat telt als weg na",
+                    "include_unknown": "Ook ‘onbekend’ tellen als weg",
+                    "battery_threshold": "Grens voor bijna lege batterij",
+                    "exclude_entities": "Deze entiteiten negeren",
+                    "exclude_devices": "Deze apparaten negeren",
+                    "update_days": "Updates mogen wachten",
+                    "backup_max_age_hours": "Waarschuwen als de laatste back-up ouder is dan",
+                    "extra_tags": "Extra tags op hier aangemaakte monitors",
+                    "remove_mode": "Als deze integratie wordt verwijderd",
+                },
+                "data_description": {
+                    "voice_acknowledge": "Spraakassistenten weten niet wie er praat, dus standaard kunnen ze WatchFor alleen lezen. Zet dit aan om ze ook incidenten te laten bevestigen — verder niets.",
+                    "report_ok_items": "Elk rapport aan WatchFor noemt de bewaakte sensoren met een probleem; staat dit aan, dan ook de sensoren die in orde zijn (naam, ruimte, status), tot 10 KB. Uit: alleen problemen en aantallen.",
+                    "poll_interval": "Hoe vaak Home Assistant WatchFor om nieuws vraagt (elke 60 s ≈ 1–2 verzoeken per minuut).",
+                    "silence_minutes": "De bewaking ‘Home Assistant online’ waarschuwt als WatchFor zo lang niets hoort.",
+                    "restart_grace_minutes": "Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt.",
+                    "unavailable_minutes": "Apparaatstatus telt een apparaat als weg als het zo lang niet beschikbaar blijft.",
+                    "include_unknown": "Sommige integraties tonen ‘onbekend’ in plaats van ‘niet beschikbaar’ als een apparaat weg is.",
+                    "battery_threshold": "Apparaatstatus waarschuwt als een batterij onder deze grens zakt.",
+                    "exclude_entities": "Tellen nooit mee voor Apparaatstatus of Systeemstatus.",
+                    "exclude_devices": "Tellen nooit mee voor Apparaatstatus — bijvoorbeeld een apparaat dat je bewust hebt losgekoppeld.",
+                    "update_days": "Systeemstatus waarschuwt als een update langer wacht.",
+                    "backup_max_age_hours": "De bewaking ‘Back-ups’ waarschuwt als de laatste geslaagde automatische back-up ouder is.",
+                    "extra_tags": "Worden toegevoegd aan elke WatchFor-monitor die deze Home Assistant aanmaakt, bijvoorbeeld om meerdere huizen te groeperen.",
+                    "remove_mode": "Wat er gebeurt met de WatchFor-monitors die deze Home Assistant heeft aangemaakt.",
+                },
+            },
+        },
+        "error": {
+            "attribute_private": "Locatie-attributen (breedtegraad, adres, …) kunnen niet worden bewaakt — die zouden je huis verlaten.",
+            "target_required": "Kies minstens één entiteit, apparaat, ruimte, verdieping, label of integratie.",
+            "plan_limit": "Je WatchFor-abonnement heeft geen vrije monitor meer. Verwijder een bewaking of upgrade je abonnement.",
+            "forbidden": "WatchFor weigerde: deze sleutel of dit account kan geen monitors aanmaken (schrijfrechten nodig).",
+            "cannot_connect": "Kan WatchFor niet bereiken. Probeer het opnieuw.",
+        },
+        "abort": {
+            "ai_done": "Er is niets gewijzigd. De tools van WatchFor blijven beschikbaar voor je AI-assistent.",
+            "mcp_ready": "Klaar. Voeg nu de Model Context Protocol-integratie toe (Instellingen › Apparaten en diensten › Integratie toevoegen, of [deze link]({start_url})), plak {mcp_url}, kies **WatchFor** als om inloggegevens wordt gevraagd en geef toegang. Schakel de integratie daarna in bij de instellingen van je gespreksagent.",
+            "mcp_failed": "Kon de aanmelding niet voorbereiden: {error}",
+            "not_loaded": "WatchFor draait nu niet (controleer de verbinding), dus bewakingen kunnen niet worden gewijzigd.",
+        },
+    },
+    "selector": {
+        "device_scope_quick": {
+            "options": {
+                "keep": "De lijsten hieronder behouden",
+                "only_mqtt": "Alleen MQTT (Zigbee2MQTT)",
+                "none": "Geen (geen offline apparaten, geen batterijen)",
+                "all": "Alle integraties",
+            }
+        },
+        "monitor_scope": {
+            "options": {
+                "all": "Alle monitors",
+                "tags": "Alleen monitors met deze tags",
+                "none": "Geen",
+            }
+        },
+        "condition": {
+            "options": {
+                "below": "een getal lager wordt dan…",
+                "above": "een getal hoger wordt dan…",
+                "state_is": "de status gelijk is aan…",
+                "state_not": "de status niet gelijk is aan…",
+                "unavailable": "het niet beschikbaar of onbekend is",
+                "stale": "het niets meer meldt",
+                "attribute_is": "een attribuut gelijk is aan…",
+                "happens_by": "iets niet vóór een vast tijdstip is gebeurd (dagelijks)",
+            }
+        },
+        "stale_basis": {
+            "options": {
+                "last_reported": "Elke rapportage (ook met dezelfde waarde)",
+                "last_updated": "Elke update",
+                "last_changed": "Een gewijzigde waarde",
+            }
+        },
+        "trigger": {
+            "options": {
+                "state": "Wat ik heb gekozen, verandert van status",
+                "automation": "Een van de gekozen automatiseringen wordt uitgevoerd",
+                "event": "Een eigen gebeurtenis wordt afgevuurd",
+            }
+        },
+        "severity": {"options": {"warning": "Waarschuwing", "critical": "Kritiek"}},
+        "watch_action": {
+            "options": {
+                "edit": "Wijzigen",
+                "remove_delete": "Verwijderen en ook de WatchFor-monitor ervan verwijderen",
+                "remove_pause": "Verwijderen en de WatchFor-monitor pauzeren (geschiedenis blijft)",
+                "remove_keep": "Verwijderen, WatchFor-monitor behouden",
+            }
+        },
+        "remove_mode": {
+            "options": {
+                "delete": "De aangemaakte monitors verwijderen",
+                "pause": "Ze pauzeren (geschiedenis blijft)",
+                "keep": "Ze laten draaien",
+            }
+        },
+    },
+    "entity": {
+        "binary_sensor": {
+            "monitor_problem": {
+                "name": "Status",
+                "state_attributes": {
+                    "status": {"name": "WatchFor-status", "state": status_states},
+                    "maintenance": {"name": "In onderhoud"},
+                },
+            },
+            "host_online": {
+                "name": "Online",
+                "state_attributes": {
+                    "status": {
+                        "name": "WatchFor-status",
+                        "state": {
+                            "online": "Online",
+                            "stale": "Te laat",
+                            "offline": "Offline",
+                            "never": "Nooit gemeld",
+                        },
+                    }
+                },
+            },
+            "organization_problem": {"name": "Algemene status"},
+            "watch": {"state_attributes": {"reason": {"name": "Reden"}}},
+            "watch_alive": {
+                "name": "Home Assistant online",
+                "state_attributes": {"reason": {"name": "Reden"}},
+            },
+            "watch_backups": {
+                "name": "Back-ups",
+                "state_attributes": {"reason": {"name": "Reden"}},
+            },
+            "watch_device_health": {
+                "name": "Apparaatstatus",
+                "state_attributes": {"reason": {"name": "Reden"}},
+            },
+            "watch_system_health": {
+                "name": "Systeemstatus",
+                "state_attributes": {"reason": {"name": "Reden"}},
+            },
+            "watch_zigbee": {
+                "name": "Zigbee-coördinator",
+                "state_attributes": {"reason": {"name": "Reden"}},
+            },
+        },
+        "sensor": {
+            "open_incidents": {
+                "name": "Open incidenten",
+                "unit_of_measurement": "incidenten",
+            },
+            "monitors_down": {
+                "name": "Monitors offline",
+                "unit_of_measurement": "monitors",
+            },
+            "monitors_degraded": {
+                "name": "Monitors verstoord",
+                "unit_of_measurement": "monitors",
+            },
+            "monitors_total": {"name": "Monitors"},
+            "health_score": {"name": "Gezondheidsscore"},
+            "monitor_status": {"name": "WatchFor-status", "state": status_states},
+            "response_time": {"name": "Reactietijd"},
+            "uptime_30d": {"name": "Uptime (30 dagen)"},
+            "last_check": {"name": "Laatste controle"},
+            "ssl_days_left": {"name": "Certificaat verloopt over"},
+            "ssl_expires": {"name": "Vervaldatum certificaat"},
+            "domain_days_left": {"name": "Domein verloopt over"},
+            "domain_expires": {"name": "Vervaldatum domein"},
+            "cpu": {"name": "CPU"},
+            "memory": {"name": "Geheugen"},
+            "disk": {"name": "Schijf"},
+            "last_seen": {"name": "Laatst gezien"},
+        },
+        "switch": {"monitoring": {"name": "Monitoring"}},
+        "button": {"check_now": {"name": "Nu controleren"}},
+        "event": {
+            "incident": {
+                "name": "Incident",
+                "state_attributes": {"event_type": {"state": event_states}},
+            },
+            "organization_incident": {
+                "name": "Incident",
+                "state_attributes": {"event_type": {"state": event_states}},
+            },
+        },
+        "image": {"screenshot": {"name": "Laatste schermafbeelding"}},
+        "calendar": {"maintenance": {"name": "Onderhoud"}},
+    },
+    "exceptions": {
+        "admin_required": {
+            "message": "Alleen een beheerder van Home Assistant kan WatchFor-monitors wijzigen."
+        },
+        "auth_failed": {
+            "message": "WatchFor heeft de sleutel geweigerd of de aanmelding is verlopen."
+        },
+        "organization_gone": {
+            "message": "Je WatchFor-account heeft geen toegang meer tot deze organisatie."
+        },
+        "rate_limited": {
+            "message": "WatchFor vroeg Home Assistant om het rustiger aan te doen; het wordt later opnieuw geprobeerd."
+        },
+        "update_failed": {"message": "Kon geen gegevens van WatchFor ophalen: {error}"},
+        "cannot_connect": {"message": "Kan WatchFor niet bereiken: {error}"},
+        "action_failed": {"message": "WatchFor kon dat niet uitvoeren: {error}"},
+        "forbidden": {
+            "message": "Niet toegestaan door WatchFor (de sleutel heeft schrijfrechten nodig, of een limiet van het abonnement): {error}"
+        },
+        "conflict": {"message": "Nu niet mogelijk: {error}"},
+        "entry_not_found": {
+            "message": "Die WatchFor-organisatie is niet ingesteld in Home Assistant."
+        },
+        "entry_not_loaded": {"message": "WatchFor is nu niet verbonden."},
+        "entry_ambiguous": {
+            "message": "Er is meer dan één WatchFor-organisatie verbonden; kies er een."
+        },
+        "not_a_monitor": {"message": "Apparaat {device_id} is geen WatchFor-monitor."},
+        "monitor_required": {
+            "message": "Kies een monitor (apparaat) of geef een monitor-ID op."
+        },
+        "incident_required": {
+            "message": "Geef een incident-ID op of kies de monitor van het bedoelde incident."
+        },
+        "no_open_incident": {"message": "Die monitor heeft geen open incident."},
+    },
+    "issues": {
+        "too_many_monitors": {
+            "title": "{limit} van {total} WatchFor-monitors getoond",
+            "description": "{organization} heeft {total} monitors; Home Assistant toont de eerste {limit} om licht te blijven. Kies er minder via WatchFor → Configureer → Monitors in Home Assistant (bijvoorbeeld alleen monitors met de tag home-assistant).",
+        },
+        "plan_limit": {
+            "title": "WatchFor-abonnement is vol",
+            "description": "WatchFor kon geen monitor aanmaken voor {organization}: {error}\n\nVerwijder een bewaking via ‘Configureer’ of upgrade het WatchFor-abonnement; Home Assistant probeert het opnieuw na de volgende herstart of na herladen.",
+        },
+        "heartbeat_failed": {
+            "title": "WatchFor-monitor kon niet worden aangemaakt",
+            "description": "Het aanmaken van een monitor voor {organization} is mislukt: {error}\n\nHerlaad de integratie om het opnieuw te proberen.",
+        },
+        "heartbeat_missing": {
+            "title": "WatchFor-monitor voor ‘{watch}’ is verwijderd",
+            "fix_flow": {
+                "step": {
+                    "confirm": {
+                        "title": "Opnieuw aanmaken?",
+                        "description": "De WatchFor-monitor achter ‘{watch}’ bestaat niet meer, dus deze bewaking kan niet waarschuwen. Een nieuwe aanmaken?",
+                    }
+                },
+                "abort": {"failed": "Kon hem niet aanmaken: {error}"},
+            },
+        },
+        "abandoned_integration": {
+            "title": "Gebruik je {name} niet meer? Stop dan met bewaken",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "Als je {name} niet meer gebruikt…",
+                        "description": "{count} apparaten van {name} zijn {since} offline, al meer dan 6 uur. Als je {name} niet meer gebruikt — bijvoorbeeld na een overstap van ZHA naar Zigbee2MQTT — kan WatchFor stoppen met het bewaken ervan. Is dit een storing, blijf dan bewaken.\n\nAls je {name} in Home Assistant verwijdert of uitschakelt ([openen](/config/integrations/integration/{domain})), verdwijnt dit ook. WatchFor verwijdert nooit een andere integratie en schakelt er ook nooit een uit.",
+                        "menu_options": {
+                            "stop_watching": "{name} niet meer bewaken (apparaten en batterijen)",
+                            "keep_watching": "{name} blijven bewaken (niet meer vragen)",
+                        },
+                    }
+                },
+                "abort": {"failed": "Kon het niet wijzigen: {error}"},
+            },
+        },
+    },
+    "services": {
+        "acknowledge_incident": {
+            "name": "Incident bevestigen",
+            "description": "Bevestigt een open WatchFor-incident, zodat de escalatie stopt.",
+            "fields": {
+                "incident_id": incident_field,
+                "device_id": device_field,
+                **entry_fields,
+            },
+        },
+        "resolve_incident": {
+            "name": "Incident oplossen",
+            "description": "Markeert een WatchFor-incident als opgelost.",
+            "fields": {
+                "incident_id": incident_field,
+                "device_id": device_field,
+                **entry_fields,
+            },
+        },
+        "pause_monitor": {
+            "name": "Monitor pauzeren",
+            "description": "Pauzeert een WatchFor-monitor (sluit de open incidenten ervan).",
+            "fields": {
+                "device_id": device_field,
+                "monitor_id": monitor_id_field,
+                **entry_fields,
+            },
+        },
+        "resume_monitor": {
+            "name": "Monitor hervatten",
+            "description": "Hervat een gepauzeerde WatchFor-monitor en voert een controle uit.",
+            "fields": {
+                "device_id": device_field,
+                "monitor_id": monitor_id_field,
+                **entry_fields,
+            },
+        },
+        "check_now": {
+            "name": "Nu controleren",
+            "description": "Voert direct één controle van een WatchFor-monitor uit.",
+            "fields": {
+                "device_id": device_field,
+                "monitor_id": monitor_id_field,
+                **entry_fields,
+            },
+        },
+        "start_maintenance": {
+            "name": "Onderhoud starten",
+            "description": "Zet WatchFor-meldingen een tijdje stil, bijvoorbeeld terwijl je aan het netwerk werkt.",
+            "fields": {
+                "duration": {"name": "Duur", "description": "Minuten (5 tot 43200)."},
+                "name": {"name": "Naam", "description": "Wordt getoond in WatchFor."},
+                "device_id": {
+                    "name": "Monitors",
+                    "description": "Laat leeg voor alle monitors die in Home Assistant worden getoond.",
+                },
+                **entry_fields,
+            },
+        },
+        "complete_maintenance": {
+            "name": "Onderhoud beëindigen",
+            "description": "Beëindigt nu het onderhoud dat vanuit Home Assistant is gestart.",
+            "fields": {
+                "window_id": {
+                    "name": "Onderhoudsvenster-ID",
+                    "description": "Laat leeg om al het onderhoud te beëindigen dat vanuit deze Home Assistant is gestart.",
+                },
+                **entry_fields,
+            },
+        },
+    },
+}
+
+if __name__ == "__main__":
+    write_language("nl", S)

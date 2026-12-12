@@ -1,21 +1,16 @@
-/* Card strings in English and Lithuanian. Plural forms use Intl.PluralRules. */
+/* Card strings. English and Lithuanian live here; the other languages in src/lang/. Plural forms: see plural.ts. */
 
-export type Lang = "en" | "lt";
+import { de } from "./lang/de";
+import { es } from "./lang/es";
+import { fr } from "./lang/fr";
+import { nl } from "./lang/nl";
+import { pl } from "./lang/pl";
+import { pt } from "./lang/pt";
+import { ptBR } from "./lang/pt-BR";
+import { plural } from "./plural";
 
-type Forms = { one: string; few?: string; other: string };
-
-const pluralRulesCache = new Map<string, Intl.PluralRules>();
-function plural(lang: Lang, n: number, forms: Forms): string {
-  let rules = pluralRulesCache.get(lang);
-  if (!rules) {
-    rules = new Intl.PluralRules(lang);
-    pluralRulesCache.set(lang, rules);
-  }
-  const cat = rules.select(n);
-  if (cat === "one") return forms.one;
-  if (cat === "few" && forms.few) return forms.few;
-  return forms.other;
-}
+/** Home Assistant language codes the card has strings for ("pt" is Portugal, "pt-BR" Brazil). */
+export type Lang = "en" | "lt" | "de" | "nl" | "fr" | "pl" | "es" | "pt" | "pt-BR";
 
 export interface Strings {
   lang: Lang;
@@ -756,7 +751,7 @@ const en: Strings = {
   kpiMonitorsSub: (down, warn, up, paused, total) => {
     // The tile's value already says "N up" (or "N down"): the line adds what it doesn't.
     if (!down && !warn && !paused) return total === 1 ? "the monitor is up" : `all ${total} monitors up`;
-    return [down ? `${up} up` : `${total} monitors`, warn ? `${warn} need${warn === 1 ? "s" : ""} attention` : null, paused ? `${paused} paused` : null].filter(Boolean).join(" · ");
+    return [down ? `${up} up` : `${total} ${plural("en", total, { one: "monitor", other: "monitors" })}`, warn ? `${warn} need${warn === 1 ? "s" : ""} attention` : null, paused ? `${paused} paused` : null].filter(Boolean).join(" · ");
   },
   kpiHostsSub: (offline, online, total) => (offline ? `${offline} offline · ${online} online` : total === 1 ? "the server is online" : `all ${total} servers online`),
   kpiHealthSub: (total) => `${total} ${plural("en", total, { one: "watch", other: "watches" })} · all OK`,
@@ -897,7 +892,7 @@ const lt: Strings = {
   paused: (n) => `pristabdyta: ${n}`,
   pending: (n) => `laukia pirmos patikros: ${n}`,
   problems: (n) => `${n} ${plural("lt", n, { one: "problema", few: "problemos", other: "problemų" })}`,
-  needAttention: (n) => `Reikia dėmesio: ${n}`,
+  needAttention: (n) => `Reikia dėmesio (${n})`,
   incidentsOpen: (n, acked) => {
     const base = `${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })}`;
     if (!acked) return base;
@@ -1392,10 +1387,16 @@ const lt: Strings = {
   },
 };
 
+const DICTS: Record<Lang, Strings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
+
+/** "de-CH" → "de", "es-419" → "es", "pt-BR" → "pt-BR", "pt" → "pt"; anything else → English. */
 export function pickLang(language: string | undefined): Lang {
-  return language && language.toLowerCase().startsWith("lt") ? "lt" : "en";
+  const code = (language || "").toLowerCase();
+  if (code === "pt-br") return "pt-BR";
+  const base = code.split("-")[0] ?? "";
+  return Object.prototype.hasOwnProperty.call(DICTS, base) ? (base as Lang) : "en";
 }
 
 export function strings(language: string | undefined): Strings {
-  return pickLang(language) === "lt" ? lt : en;
+  return DICTS[pickLang(language)];
 }

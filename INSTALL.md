@@ -144,11 +144,12 @@ System › Home information › Language*), not your profile language:
   the "Found in this home" summary
 - the names of the monitors created in WatchFor
 
-Set the system language before connecting if you want them in Lithuanian.
+Set the system language before connecting if you want them in your language.
 Everything else follows your profile language.
 
-The reasons sent to WatchFor are written in the system language too. English
-is used if the system language isn't English or Lithuanian.
+The reasons sent to WatchFor are written in the system language too. WatchFor
+speaks English, German, Dutch, French, Polish, Spanish, Portuguese (Portugal
+and Brazil) and Lithuanian; any other system language gets English.
 
 ---
 

@@ -1,0 +1,868 @@
+{
+  "config": {
+    "flow_title": "WatchFor: {name}",
+    "step": {
+      "user": {
+        "title": "WatchFor verbinden",
+        "description": "WatchFor überwacht dein Zuhause von außen: Fällt Home Assistant, der Strom oder das Internet aus, bekommst du trotzdem einen Alarm. Außerdem zeigt es deine WatchFor-Monitore in Home Assistant an.\n\nNoch kein Konto? Bei der Anmeldung kannst du kostenlos eins erstellen.",
+        "menu_options": {
+          "oauth": "Mit WatchFor anmelden (oder kostenloses Konto erstellen)",
+          "api_key": "API-Schlüssel verwenden"
+        },
+        "menu_option_descriptions": {
+          "oauth": "Empfohlen. Öffnet watchfor.io: Du meldest dich an oder registrierst dich, erlaubst den Zugriff und bist sofort wieder hier.",
+          "api_key": "Füge einen Schlüssel aus WatchFor → Settings → API keys ein."
+        }
+      },
+      "auth": {
+        "title": "Bei WatchFor anmelden",
+        "description": "Ein WatchFor-Fenster öffnet sich. Melde dich an – oder erstelle ein kostenloses Konto – und erlaube Home Assistant den Zugriff. Danach bist du sofort wieder hier."
+      },
+      "api_key": {
+        "title": "API-Schlüssel einfügen",
+        "description": "Erstelle einen Schlüssel in WatchFor: [Settings → API keys]({keys_url}). Wähle die Berechtigung **Read + write**, damit Home Assistant seine Heartbeat-Monitore anlegen und Vorfälle quittieren kann.\n\nKein WatchFor-Konto? [Erstelle ein kostenloses]({signup_url}).",
+        "data": {
+          "api_key": "API-Schlüssel"
+        },
+        "data_description": {
+          "api_key": "Beginnt mit wf_live_. Er wird nur in Home Assistant gespeichert und nie wieder angezeigt."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert",
+            "data": {
+              "server": "WatchFor-Server"
+            },
+            "data_description": {
+              "server": "Behalte den Standardwert (watchfor.io) bei, außer du nutzt einen anderen WatchFor-Server."
+            }
+          }
+        }
+      },
+      "read_only": {
+        "title": "Dieser Schlüssel kann nur lesen",
+        "description": "Mit einem Nur-Lese-Schlüssel siehst du deine WatchFor-Monitore in Home Assistant, aber WatchFor kann dieses Zuhause nicht überwachen (dafür braucht es einen Schlüssel mit der Berechtigung **Read + write**), und Aktionen wie das Quittieren von Vorfällen funktionieren nicht.\n\nDu kannst [einen Schlüssel mit Schreibzugriff erstellen]({keys_url}) und ihn später über ⋮ → Neu konfigurieren bei der Integration austauschen. Nur mit Lesezugriff fortfahren?"
+      },
+      "organization": {
+        "title": "Welche Organisation?",
+        "description": "Dein WatchFor-Konto gehört zu mehreren Organisationen. Wähle die, die dieses Zuhause verwenden soll.",
+        "data": {
+          "organization": "Organisation"
+        }
+      },
+      "package": {
+        "title": "Was soll WatchFor überwachen?",
+        "description": "Alles ist schon angehakt – wähle einfach **OK**, und die Überwachung startet. Du kannst das jederzeit unter „Konfigurieren“ ändern.\n\n**Dein Zuhause vom Internet aus:** {outside}\n**In diesem Zuhause gefunden:** {found}; {batteries}.\n**Tarif:** {plan} – {used} von {limit} Monitoren belegt, {free_slots} frei. Jeder Wächter unten belegt einen Monitor.\n\nNur was du auswählst, verlässt dein Zuhause – und nur als kurzer Grund, wenn etwas nicht stimmt ([was dein Zuhause verlässt]({privacy_url})).",
+        "data": {
+          "alive": "Home Assistant ist online",
+          "backups": "Backups",
+          "device_health": "Gerätezustand",
+          "system_health": "Systemzustand",
+          "zigbee": "Zigbee-Koordinator",
+          "suggestions": "Auch diese von außen überwachen",
+          "check_reachable": "Prüfen, ob mein Home Assistant aus dem Internet erreichbar ist",
+          "show_monitors": "Meine WatchFor-Monitore und -Server in Home Assistant anzeigen",
+          "sidebar_dashboard": "WatchFor in der Seitenleiste anzeigen",
+          "monitor_scope": "Welche Monitore"
+        },
+        "data_description": {
+          "alive": "Alarmiert dich innerhalb von Minuten von außen, wenn Home Assistant, der Strom oder das Internet ausfällt. Geplante Neustarts lösen nie einen Alarm aus.",
+          "backups": "Alarmiert, wenn ein automatisches Backup fehlschlägt oder 3 Tage lang keins gelungen ist. Nur angehakt, wenn automatische Backups eingerichtet sind (Einstellungen › System › Backups) – sonst gäbe es sofort einen Alarm.",
+          "device_health": "Alarmiert, wenn Geräte ausfallen (15 Min. nicht verfügbar) oder eine Batterie unter 20 % sinkt.",
+          "system_health": "Alarmiert, wenn Updates 2 Wochen lang warten, Reparaturen offen sind oder eine Integration nicht geladen werden kann.",
+          "zigbee": "Ein Alarm, wenn die Zigbee2MQTT-Bridge oder ZHA 2 Minuten lang ausfällt – statt eines Alarms für jedes Zigbee-Gerät.",
+          "suggestions": "Fertige Wächter für die gefundenen Sensoren. Jeder ist ein WatchFor-Monitor.",
+          "check_reachable": "Sendet deine Internetadresse einmalig an die Prüfserver von WatchFor, um sie zu testen. Lass es aus, wenn du das nicht möchtest.",
+          "show_monitors": "Jeder Monitor wird zu einem Gerät mit Problemsensor, Vorfall-Ereignis, Pausenschalter und „Jetzt prüfen“-Taste.",
+          "sidebar_dashboard": "Fügt der Seitenleiste ein WatchFor-Dashboard hinzu. Es baut sich selbst auf; du kannst es wie jedes Dashboard bearbeiten oder ausblenden.",
+          "monitor_scope": "Deine Organisation hat {monitors} Monitore. Damit Home Assistant schnell bleibt, zeig nur die Monitore mit dem Tag home-assistant an (Probleme aller Monitore erscheinen weiterhin in der WatchFor-Karte und den Sensoren)."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert",
+            "data": {
+              "device_integrations": "Gerätezustand überwacht Geräte von",
+              "ignore_orphaned": "Geräte nicht laufender Integrationen ignorieren",
+              "extra_tags": "Zusätzliche Tags"
+            },
+            "data_description": {
+              "device_integrations": "Entferne den Haken bei Integrationen, die dir egal sind, z. B. bei einer, die du gerade entfernst.",
+              "ignore_orphaned": "Geräte einer deaktivierten, nicht geladenen oder entfernten Integration bleiben dauerhaft „Nicht verfügbar“: Das sind Überbleibsel, keine ausgefallenen Geräte.",
+              "extra_tags": "Werden jedem hier angelegten Monitor hinzugefügt, z. B. um mehrere Zuhause zu gruppieren."
+            }
+          }
+        }
+      },
+      "outside": {
+        "title": "Dein Zuhause vom Internet aus",
+        "description": "{result}",
+        "data": {
+          "outside_checks": "Meine Fernzugriffsadresse von außen prüfen"
+        },
+        "data_description": {
+          "outside_checks": "Eine HTTPS-Prüfung alle 5 Minuten und eine Prüfung des Zertifikatsablaufs von {region} aus, der Prüfregion, die dir am nächsten liegt. Belegt 2 Monitore."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut bei WatchFor anmelden",
+        "description": "Die WatchFor-Anmeldung für {organization} ist abgelaufen. Melde dich erneut an, damit die Monitore in Home Assistant aktuell bleiben. (Home Assistant hat in der Zwischenzeit weiter seine Heartbeats an WatchFor gesendet.)"
+      }
+    },
+    "progress": {
+      "analyze": "Tarif, Geräte und Erreichbarkeit von Home Assistant aus dem Internet werden geprüft… (ein paar Sekunden)"
+    },
+    "error": {
+      "invalid_server": "Verwende eine https://-Adresse (einfaches http nur für einen Server auf diesem Computer).",
+      "invalid_auth": "Dieser Schlüssel funktioniert nicht. Stelle sicher, dass du den ganzen Schlüssel kopiert hast und er nicht widerrufen wurde.",
+      "cannot_connect": "WatchFor ist nicht erreichbar. Prüfe die Internetverbindung von Home Assistant und versuche es erneut.",
+      "plan_limit": "Dafür braucht es {needed} Monitore, dein Tarif hat aber nur {free_slots} frei. Entferne ein paar Haken oder wähle einen größeren Tarif.",
+      "unknown": "Etwas Unerwartetes ist schiefgelaufen. Versuche es erneut."
+    },
+    "abort": {
+      "already_configured": "Diese WatchFor-Organisation ist bereits verbunden.",
+      "reauth_successful": "Erneut angemeldet. Alles läuft wieder normal.",
+      "reconfigure_successful": "Gespeichert.",
+      "wrong_organization": "Dieser Schlüssel oder dieses Konto gehört zu einer anderen WatchFor-Organisation. Verwende einen Schlüssel oder ein Konto der ursprünglich verbundenen Organisation.",
+      "oauth_unavailable": "Die Anmeldung mit WatchFor ist gerade nicht verfügbar. Verwende stattdessen einen API-Schlüssel.",
+      "no_organization": "Dein WatchFor-Konto hat noch keine Organisation. Schließe die Registrierung auf watchfor.io ab und füge die Integration dann erneut hinzu.",
+      "cannot_connect": "WatchFor ist nicht erreichbar. Versuche es in einer Minute erneut.",
+      "user_rejected_authorize": "Du hast den Zugriff in WatchFor nicht erlaubt. Versuche es erneut oder verwende einen API-Schlüssel.",
+      "oauth_error": "Die Anmeldung bei WatchFor hat nicht geklappt. Versuche es erneut oder verwende einen API-Schlüssel.",
+      "oauth_failed": "Die Anmeldung bei WatchFor hat nicht geklappt. Versuche es erneut oder verwende einen API-Schlüssel.",
+      "oauth_unauthorized": "WatchFor hat die Anmeldung nicht akzeptiert. Versuche es erneut oder verwende einen API-Schlüssel.",
+      "oauth_timeout": "WatchFor hat zu lange nicht geantwortet. Versuche es erneut oder verwende einen API-Schlüssel.",
+      "authorize_url_timeout": "WatchFor hat zu lange nicht geantwortet. Versuche es erneut oder verwende einen API-Schlüssel.",
+      "no_url_available": "Home Assistant kennt seine eigene Adresse nicht, daher kann die Anmeldung nicht hierher zurückkehren. Verwende stattdessen einen API-Schlüssel.",
+      "missing_configuration": "Die Anmeldung mit WatchFor ist nicht eingerichtet. Verwende stattdessen einen API-Schlüssel.",
+      "missing_credentials": "Die Anmeldung mit WatchFor ist nicht eingerichtet. Verwende stattdessen einen API-Schlüssel.",
+      "oauth_implementation_unavailable": "Die Anmeldung mit WatchFor ist gerade nicht verfügbar. Verwende stattdessen einen API-Schlüssel."
+    },
+    "create_entry": {
+      "created": "WatchFor überwacht jetzt dein Zuhause. In WatchFor angelegt:\n{created}\n\nAlarme gehen dorthin, wohin auch deine WatchFor-Benachrichtigungen gehen (standardmäßig per E-Mail). Im [WatchFor-Dashboard]({dashboard_url}) kannst du Slack, Telegram, Discord, ntfy oder einen anderen der 16 Kanaltypen hinzufügen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
+      "created_partial": "WatchFor überwacht jetzt dein Zuhause. In WatchFor angelegt:\n{created}\n\nNicht angelegt:\n{failed}\n\nAlarme gehen dorthin, wohin auch deine WatchFor-Benachrichtigungen gehen (standardmäßig per E-Mail). Im [WatchFor-Dashboard]({dashboard_url}) kannst du Slack, Telegram, Discord, ntfy oder einen anderen der 16 Kanaltypen hinzufügen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
+      "default": "WatchFor ist verbunden."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WatchFor",
+        "menu_options": {
+          "add_watch": "Wächter hinzufügen",
+          "manage_watches": "Wächter bearbeiten oder entfernen",
+          "presets": "Eingebaute Wächter (online, Backups, Geräte, System, Zigbee)",
+          "devices": "Gerätezustand und Zigbee",
+          "monitors": "In Home Assistant angezeigte Monitore",
+          "ai": "KI-Assistenten verbinden",
+          "advanced": "Erweiterte Einstellungen"
+        },
+        "menu_option_descriptions": {
+          "add_watch": "Alarm von außen, wenn zu Hause etwas nicht stimmt – ein Wasserleck, eine offen gelassene Tür, ein zu warmer Gefrierschrank.",
+          "manage_watches": "Die Regel eines Wächters ändern oder ihn entfernen.",
+          "presets": "Die fertigen Wächter ein- oder ausschalten.",
+          "devices": "Welche Integrationen der Gerätezustand überwacht, welche Überbleibsel ignoriert werden, Zigbee-Koordinatoren.",
+          "monitors": "Welche WatchFor-Monitore hier zu Geräten werden, und das Dashboard in der Seitenleiste.",
+          "ai": "Frag einen KI-Assistenten „Was ist ausgefallen?“ oder lass ihn Vorfälle quittieren.",
+          "advanced": "Zeiten, Schwellenwerte, ignorierte Geräte und was beim Entfernen passiert."
+        }
+      },
+      "add_watch": {
+        "title": "Wächter hinzufügen",
+        "description": "Wähle irgendetwas in deinem Zuhause – Entitäten, Geräte, Bereiche, Etagen oder Labels – und sag WatchFor, wann es alarmieren soll. WatchFor alarmiert von außen, daher klappt es auch, wenn dein Smartphone dein Zuhause nicht erreicht. Personen, Smartphones und Standortsensoren werden nur einbezogen, wenn du sie einzeln auswählst.",
+        "data": {
+          "name": "Name",
+          "target": "Was überwacht werden soll",
+          "integration": "Nur Entitäten dieser Integration",
+          "condition": "Alarmieren, wenn"
+        },
+        "data_description": {
+          "name": "Wird in Alarmen angezeigt, z. B. „Gefrierschrank zu warm“.",
+          "target": "Bereiche, Etagen, Labels und Geräte schließen ihre Entitäten ein – auch später hinzugefügte.",
+          "integration": "Optional, z. B. mqtt für Zigbee2MQTT-Geräte.",
+          "condition": "Was als Problem gilt."
+        }
+      },
+      "watch_details": {
+        "title": "Einstellungen der Bedingung",
+        "data": {
+          "below_value": "Unter",
+          "above_value": "Über",
+          "state": "Zustand",
+          "value": "Wert",
+          "attribute": "Attribut",
+          "for_minutes": "Dauert mindestens",
+          "stale_hours": "Keine Meldung seit mehr als",
+          "stale_basis": "Als Lebenszeichen gilt",
+          "severity": "Dringlichkeit"
+        },
+        "data_description": {
+          "below_value": "Eine Zahl in der Einheit der Entität, z. B. 20 für 20 %.",
+          "above_value": "Eine Zahl in der Einheit der Entität, z. B. -12 für einen Gefrierschrank.",
+          "state": "Wähle den Zustand so, wie die Entität ihn anzeigt – bei einer Tür „Geöffnet“ oder „Geschlossen“.",
+          "value": "Der Attributwert, bei dem alarmiert wird.",
+          "attribute": "So, wie es in den Details der Entität unter „Attribute“ steht.",
+          "for_minutes": "Kurze Aussetzer ignorieren: Nur alarmieren, wenn es so lange anhält.",
+          "stale_basis": "Woran zu erkennen ist, dass die Entität noch lebt.",
+          "severity": "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser."
+        }
+      },
+      "watch_schedule": {
+        "title": "Tägliche Frist",
+        "data": {
+          "deadline": "Frist (jeden Tag)",
+          "trigger": "Was passieren muss",
+          "for_minutes": "Nachfrist",
+          "severity": "Dringlichkeit"
+        },
+        "data_description": {
+          "deadline": "In der Zeitzone von Home Assistant.",
+          "trigger": "Eine der ausgewählten Automationen läuft, das Ausgewählte ändert seinen Zustand oder ein eigenes Ereignis wird ausgelöst.",
+          "for_minutes": "WatchFor alarmiert so viele Minuten nach der Frist, wenn es dann immer noch nicht passiert ist.",
+          "severity": "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser."
+        }
+      },
+      "watch_event": {
+        "title": "Welches Ereignis?",
+        "data": {
+          "event_type": "Ereignistyp"
+        },
+        "data_description": {
+          "event_type": "Der event_type, den deine Automation oder dein Skript auslöst, z. B. backup_finished."
+        }
+      },
+      "watch_state_to": {
+        "title": "Welcher Zustand?",
+        "data": {
+          "state": "Zustand, der erreicht werden muss"
+        },
+        "data_description": {
+          "state": "Leer lassen, wenn jede Änderung zählt."
+        }
+      },
+      "watch_confirm": {
+        "title": "Passt das so?",
+        "description": "**{preview}**\n\nDieser Wächter umfasst derzeit {count}. Beim Speichern wird ein WatchFor-Monitor angelegt."
+      },
+      "watch_confirm_private": {
+        "title": "Passt das so?",
+        "description": "**{preview}**\n\nDieser Wächter umfasst derzeit {count}. Beim Speichern wird ein WatchFor-Monitor angelegt.\n\n🔒 Dieser Wächter umfasst eine Person, ein Smartphone oder einen Standortsensor. WatchFor erfährt nur, dass die Regel zutrifft – niemals, wo sich jemand aufhält."
+      },
+      "manage_watches": {
+        "title": "Wächter bearbeiten oder entfernen",
+        "data": {
+          "watch": "Wächter",
+          "action": "Was tun"
+        }
+      },
+      "presets": {
+        "title": "Eingebaute Wächter",
+        "data": {
+          "alive": "Home Assistant ist online",
+          "backups": "Backups",
+          "device_health": "Gerätezustand",
+          "system_health": "Systemzustand",
+          "zigbee": "Zigbee-Koordinator",
+          "remove_mode": "Wenn du einen ausschaltest"
+        },
+        "data_description": {
+          "alive": "Alarmiert dich innerhalb von Minuten von außen, wenn Home Assistant, der Strom oder das Internet ausfällt. Geplante Neustarts lösen nie einen Alarm aus.",
+          "backups": "Alarmiert, wenn ein automatisches Backup fehlschlägt oder 3 Tage lang keins gelungen ist. Setzt automatische Backups voraus (Einstellungen › System › Backups).",
+          "device_health": "Alarmiert, wenn Geräte ausfallen oder eine Batterie schwach wird (Grenzwerte unter „Erweiterte Einstellungen“).",
+          "system_health": "Alarmiert, wenn Updates 2 Wochen lang warten, Reparaturen offen sind oder eine Integration nicht geladen werden kann.",
+          "zigbee": "Ein Alarm, wenn die Zigbee2MQTT-Bridge oder ZHA 2 Minuten lang ausfällt; der Gerätezustand listet dann nicht jedes einzelne Zigbee-Gerät auf.",
+          "remove_mode": "Was mit dem WatchFor-Monitor eines ausgeschalteten Wächters passiert."
+        }
+      },
+      "devices": {
+        "title": "Gerätezustand und Zigbee",
+        "description": "Der Gerätezustand meldet zwei Dinge: **Geräte, die offline gehen** (länger nicht verfügbar) und **schwache Batterien**. Wähle für beides die Integrationen aus – die Zahlen zeigen, wie viele Geräte jede hier hat. Smartphones (Mobile App) sind bei neuen Installationen von der Batterieprüfung ausgenommen: Ein fast leerer Smartphone-Akku ist normal. Deaktivierte oder entfernte Integrationen werden automatisch ignoriert.",
+        "data": {
+          "scope_quick": "Schnellauswahl",
+          "battery_integrations": "Schwache Batterien: Batterien prüfen von",
+          "device_integrations": "Offline-Geräte: Geräte überwachen von",
+          "ignore_orphaned": "Geräte nicht laufender Integrationen ignorieren",
+          "coordinators": "Zu überwachende Zigbee-Koordinatoren"
+        },
+        "data_description": {
+          "scope_quick": "„Listen unten beibehalten“ nutzt deine Haken; die anderen Optionen ersetzen beim Absenden beide Listen.",
+          "battery_integrations": "Es zählen nur Integrationen, die auch oben angehakt sind. Später hinzugefügte Integrationen werden ebenfalls geprüft.",
+          "device_integrations": "Später hinzugefügte Integrationen werden ebenfalls überwacht.",
+          "ignore_orphaned": "Geräte einer deaktivierten, nicht geladenen oder entfernten Integration bleiben dauerhaft „Nicht verfügbar“: Das sind Überbleibsel, keine ausgefallenen Geräte.",
+          "coordinators": "Wird vom Wächter „Zigbee-Koordinator“ verwendet (Eingebaute Wächter). Eine ZHA-Integration, die seit dem Start von Home Assistant noch nie lief, zählt nicht – sie meldet der Systemzustand."
+        }
+      },
+      "monitors": {
+        "title": "In Home Assistant angezeigte Monitore",
+        "description": "Weniger angezeigte Monitore halten Home Assistant schnell. Probleme aller Monitore erreichen weiterhin die WatchFor-Karte und die Organisationssensoren.",
+        "data": {
+          "monitor_scope": "Anzeigen",
+          "monitor_tags": "Tags",
+          "show_hosts": "Server anzeigen (Hosts)",
+          "sidebar_dashboard": "WatchFor in der Seitenleiste anzeigen"
+        },
+        "data_description": {
+          "monitor_tags": "Gilt, wenn nur Monitore mit diesen Tags angezeigt werden.",
+          "sidebar_dashboard": "Das WatchFor-Dashboard, das diese Integration hinzugefügt hat. Ausschalten entfernt dieses Dashboard; selbst erstellte Dashboards werden nie angerührt."
+        }
+      },
+      "ai": {
+        "title": "KI-Assistenten verbinden",
+        "description": "**Funktioniert bereits:** Dein KI-Assistent ({agents}) kann WatchFor nutzen – frag ihn „Was ist ausgefallen?“ oder „Ist meine Website online?“. Nur Home-Assistant-Administratoren können ihm erlauben, Vorfälle zu quittieren oder Wartungen zu starten, und er fragt nach, bevor er etwas ändert.",
+        "sections": {
+          "advanced": {
+            "name": "Erweitert: alle WatchFor-Tools",
+            "data": {
+              "prepare_mcp": "WatchFor-Anmeldung für den MCP-Client vorbereiten"
+            },
+            "data_description": {
+              "prepare_mcp": "Verbindet den eigenen MCP-Server von WatchFor ({mcp_url}) über die Home-Assistant-Integration „Model Context Protocol“ – für alle WatchFor-Tools. Home Assistant bereitet die Anmeldung vor; danach fügst du diese Integration hinzu und trägst die Adresse ein."
+            }
+          }
+        }
+      },
+      "ai_no_agent": {
+        "title": "KI-Assistenten verbinden",
+        "description": "Noch kein KI-Konversationsagent vorhanden. Füge unter Einstellungen › Geräte & Dienste einen hinzu (OpenAI, Google Gemini, Anthropic, Ollama …), erlaube ihm, Home Assistant zu steuern, und frag ihn dann „Was ist ausgefallen?“. Der eingebaute Assist von Home Assistant ohne KI versteht diese Fragen nicht.",
+        "sections": {
+          "advanced": {
+            "name": "Erweitert: alle WatchFor-Tools",
+            "data": {
+              "prepare_mcp": "WatchFor-Anmeldung für den MCP-Client vorbereiten"
+            },
+            "data_description": {
+              "prepare_mcp": "Verbindet den eigenen MCP-Server von WatchFor ({mcp_url}) über die Home-Assistant-Integration „Model Context Protocol“ – für alle WatchFor-Tools. Home Assistant bereitet die Anmeldung vor; danach fügst du diese Integration hinzu und trägst die Adresse ein."
+            }
+          }
+        }
+      },
+      "advanced": {
+        "title": "Erweiterte Einstellungen",
+        "data": {
+          "voice_acknowledge": "Sprachassistenten dürfen Vorfälle quittieren",
+          "report_ok_items": "Fehlerfreie Sensoren in Berichte aufnehmen",
+          "poll_interval": "WatchFor abfragen alle",
+          "silence_minutes": "Alarmieren, wenn Home Assistant länger still ist als",
+          "restart_grace_minutes": "Ein geplanter Neustart darf höchstens dauern",
+          "unavailable_minutes": "Ein Gerät gilt als ausgefallen nach",
+          "include_unknown": "„Unbekannt“ auch als ausgefallen zählen",
+          "battery_threshold": "Grenze für schwache Batterie",
+          "exclude_entities": "Diese Entitäten ignorieren",
+          "exclude_devices": "Diese Geräte ignorieren",
+          "update_days": "Updates dürfen warten",
+          "backup_max_age_hours": "Alarmieren, wenn das letzte Backup älter ist als",
+          "extra_tags": "Zusätzliche Tags für hier angelegte Monitore",
+          "remove_mode": "Wenn diese Integration entfernt wird"
+        },
+        "data_description": {
+          "voice_acknowledge": "Sprachassistenten wissen nicht, wer spricht, daher können sie WatchFor standardmäßig nur lesen. Schalte das ein, damit sie auch Vorfälle quittieren können – sonst nichts.",
+          "report_ok_items": "Jeder Bericht an WatchFor listet die überwachten Sensoren mit Problem auf; ist das an, auch die fehlerfreien (Name, Bereich, Zustand), bis 10 KB. Aus: nur Probleme und Anzahlen.",
+          "poll_interval": "Wie oft Home Assistant WatchFor nach Neuigkeiten fragt (alle 60 s ≈ 1–2 Anfragen pro Minute).",
+          "silence_minutes": "Der Wächter „Home Assistant online“ alarmiert, wenn WatchFor so lange nichts hört.",
+          "restart_grace_minutes": "Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst.",
+          "unavailable_minutes": "Der Gerätezustand zählt ein Gerät als ausgefallen, wenn es so lange nicht verfügbar ist.",
+          "include_unknown": "Manche Integrationen zeigen „Unbekannt“ statt „Nicht verfügbar“, wenn ein Gerät ausgefallen ist.",
+          "battery_threshold": "Der Gerätezustand alarmiert, wenn eine Batterie darunter liegt.",
+          "exclude_entities": "Werden nie vom Gerätezustand oder Systemzustand gezählt.",
+          "exclude_devices": "Werden nie vom Gerätezustand gezählt – z. B. ein Gerät, das du absichtlich ausgesteckt hast.",
+          "update_days": "Der Systemzustand alarmiert, wenn ein Update länger wartet.",
+          "backup_max_age_hours": "Der Wächter „Backups“ alarmiert, wenn das letzte erfolgreiche automatische Backup älter ist.",
+          "extra_tags": "Werden jedem WatchFor-Monitor hinzugefügt, den diese Home-Assistant-Instanz anlegt, z. B. um mehrere Zuhause zu gruppieren.",
+          "remove_mode": "Was mit den WatchFor-Monitoren passiert, die diese Home-Assistant-Instanz angelegt hat."
+        }
+      }
+    },
+    "error": {
+      "attribute_private": "Standortattribute (Breitengrad, Adresse, …) können nicht überwacht werden – sie würden dein Zuhause verlassen.",
+      "target_required": "Wähle mindestens eine Entität, ein Gerät, einen Bereich, eine Etage, ein Label oder eine Integration.",
+      "plan_limit": "Dein WatchFor-Tarif hat keinen freien Monitor mehr. Entferne einen Wächter oder wähle einen größeren Tarif.",
+      "forbidden": "WatchFor hat abgelehnt: Dieser Schlüssel oder dieses Konto darf keine Monitore anlegen (braucht Schreibzugriff).",
+      "cannot_connect": "WatchFor ist nicht erreichbar. Versuche es erneut."
+    },
+    "abort": {
+      "ai_done": "Nichts geändert. Die WatchFor-Tools bleiben für deinen KI-Assistenten verfügbar.",
+      "mcp_ready": "Bereit. Füge jetzt die Integration „Model Context Protocol“ hinzu (Einstellungen › Geräte & Dienste › Integration hinzufügen oder über [diesen Link]({start_url})), trage {mcp_url} ein, wähle **WatchFor**, wenn nach Zugangsdaten gefragt wird, und erlaube den Zugriff. Aktiviere sie dann in den Einstellungen deines Konversationsagenten.",
+      "mcp_failed": "Die Anmeldung konnte nicht vorbereitet werden: {error}",
+      "not_loaded": "WatchFor läuft gerade nicht (prüfe die Verbindung), daher können Wächter nicht geändert werden."
+    }
+  },
+  "selector": {
+    "device_scope_quick": {
+      "options": {
+        "keep": "Listen unten beibehalten",
+        "only_mqtt": "Nur MQTT (Zigbee2MQTT)",
+        "none": "Keine (keine Offline-Geräte, keine Batterien)",
+        "all": "Alle Integrationen"
+      }
+    },
+    "monitor_scope": {
+      "options": {
+        "all": "Alle Monitore",
+        "tags": "Nur Monitore mit diesen Tags",
+        "none": "Keine"
+      }
+    },
+    "condition": {
+      "options": {
+        "below": "ein Wert unter … fällt",
+        "above": "ein Wert über … steigt",
+        "state_is": "der Zustand … ist",
+        "state_not": "der Zustand nicht … ist",
+        "unavailable": "es nicht verfügbar oder unbekannt ist",
+        "stale": "es nichts mehr meldet",
+        "attribute_is": "ein Attribut gleich … ist",
+        "happens_by": "etwas bis zu einer Uhrzeit nicht passiert ist (täglich)"
+      }
+    },
+    "stale_basis": {
+      "options": {
+        "last_reported": "Jede Meldung (auch derselbe Wert)",
+        "last_updated": "Jede Aktualisierung",
+        "last_changed": "Ein geänderter Wert"
+      }
+    },
+    "trigger": {
+      "options": {
+        "state": "Das Ausgewählte ändert seinen Zustand",
+        "automation": "Eine der ausgewählten Automationen läuft",
+        "event": "Ein eigenes Ereignis wird ausgelöst"
+      }
+    },
+    "severity": {
+      "options": {
+        "warning": "Warnung",
+        "critical": "Kritisch"
+      }
+    },
+    "watch_action": {
+      "options": {
+        "edit": "Bearbeiten",
+        "remove_delete": "Entfernen und seinen WatchFor-Monitor löschen",
+        "remove_pause": "Entfernen und seinen WatchFor-Monitor pausieren (Verlauf bleibt)",
+        "remove_keep": "Entfernen, WatchFor-Monitor behalten"
+      }
+    },
+    "remove_mode": {
+      "options": {
+        "delete": "Die angelegten Monitore löschen",
+        "pause": "Sie pausieren (Verlauf bleibt)",
+        "keep": "Weiterlaufen lassen"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "monitor_problem": {
+        "name": "Status",
+        "state_attributes": {
+          "status": {
+            "name": "WatchFor-Status",
+            "state": {
+              "up": "Online",
+              "degraded": "Eingeschränkt",
+              "down": "Ausgefallen",
+              "paused": "Pausiert",
+              "unknown": "Unbekannt"
+            }
+          },
+          "maintenance": {
+            "name": "In Wartung"
+          }
+        }
+      },
+      "host_online": {
+        "name": "Online",
+        "state_attributes": {
+          "status": {
+            "name": "WatchFor-Status",
+            "state": {
+              "online": "Online",
+              "stale": "Verspätet",
+              "offline": "Offline",
+              "never": "Nie gemeldet"
+            }
+          }
+        }
+      },
+      "organization_problem": {
+        "name": "Gesamtstatus"
+      },
+      "watch": {
+        "state_attributes": {
+          "reason": {
+            "name": "Grund"
+          }
+        }
+      },
+      "watch_alive": {
+        "name": "Home Assistant online",
+        "state_attributes": {
+          "reason": {
+            "name": "Grund"
+          }
+        }
+      },
+      "watch_backups": {
+        "name": "Backups",
+        "state_attributes": {
+          "reason": {
+            "name": "Grund"
+          }
+        }
+      },
+      "watch_device_health": {
+        "name": "Gerätezustand",
+        "state_attributes": {
+          "reason": {
+            "name": "Grund"
+          }
+        }
+      },
+      "watch_system_health": {
+        "name": "Systemzustand",
+        "state_attributes": {
+          "reason": {
+            "name": "Grund"
+          }
+        }
+      },
+      "watch_zigbee": {
+        "name": "Zigbee-Koordinator",
+        "state_attributes": {
+          "reason": {
+            "name": "Grund"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "open_incidents": {
+        "name": "Offene Vorfälle"
+      },
+      "monitors_down": {
+        "name": "Ausgefallene Monitore"
+      },
+      "monitors_degraded": {
+        "name": "Eingeschränkte Monitore"
+      },
+      "monitors_total": {
+        "name": "Monitore"
+      },
+      "health_score": {
+        "name": "Zustandswert"
+      },
+      "monitor_status": {
+        "name": "WatchFor-Status",
+        "state": {
+          "up": "Online",
+          "degraded": "Eingeschränkt",
+          "down": "Ausgefallen",
+          "paused": "Pausiert",
+          "unknown": "Unbekannt"
+        }
+      },
+      "response_time": {
+        "name": "Antwortzeit"
+      },
+      "uptime_30d": {
+        "name": "Verfügbarkeit (30 Tage)"
+      },
+      "last_check": {
+        "name": "Letzte Prüfung"
+      },
+      "ssl_days_left": {
+        "name": "Zertifikat läuft ab in"
+      },
+      "ssl_expires": {
+        "name": "Zertifikatsablauf"
+      },
+      "domain_days_left": {
+        "name": "Domain läuft ab in"
+      },
+      "domain_expires": {
+        "name": "Domainablauf"
+      },
+      "cpu": {
+        "name": "CPU"
+      },
+      "memory": {
+        "name": "Arbeitsspeicher"
+      },
+      "disk": {
+        "name": "Festplatte"
+      },
+      "last_seen": {
+        "name": "Zuletzt gesehen"
+      }
+    },
+    "switch": {
+      "monitoring": {
+        "name": "Überwachung"
+      }
+    },
+    "button": {
+      "check_now": {
+        "name": "Jetzt prüfen"
+      }
+    },
+    "event": {
+      "incident": {
+        "name": "Vorfall",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "incident_opened": "Eröffnet",
+              "incident_acknowledged": "Quittiert",
+              "incident_resolved": "Gelöst"
+            }
+          }
+        }
+      },
+      "organization_incident": {
+        "name": "Vorfall",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "incident_opened": "Eröffnet",
+              "incident_acknowledged": "Quittiert",
+              "incident_resolved": "Gelöst"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "screenshot": {
+        "name": "Letztes Bildschirmfoto"
+      }
+    },
+    "calendar": {
+      "maintenance": {
+        "name": "Wartung"
+      }
+    }
+  },
+  "exceptions": {
+    "admin_required": {
+      "message": "Nur ein Home-Assistant-Administrator kann WatchFor-Monitore ändern."
+    },
+    "auth_failed": {
+      "message": "WatchFor hat den Schlüssel abgelehnt, oder die Anmeldung ist abgelaufen."
+    },
+    "organization_gone": {
+      "message": "Dein WatchFor-Konto hat keinen Zugriff mehr auf diese Organisation."
+    },
+    "rate_limited": {
+      "message": "WatchFor hat Home Assistant gebeten, weniger Anfragen zu senden; später wird es erneut versucht."
+    },
+    "update_failed": {
+      "message": "Daten von WatchFor konnten nicht abgerufen werden: {error}"
+    },
+    "cannot_connect": {
+      "message": "WatchFor ist nicht erreichbar: {error}"
+    },
+    "action_failed": {
+      "message": "WatchFor konnte das nicht ausführen: {error}"
+    },
+    "forbidden": {
+      "message": "Von WatchFor nicht erlaubt (Schlüssel braucht Schreibzugriff oder Tariflimit erreicht): {error}"
+    },
+    "conflict": {
+      "message": "Gerade nicht möglich: {error}"
+    },
+    "entry_not_found": {
+      "message": "Diese WatchFor-Organisation ist in Home Assistant nicht eingerichtet."
+    },
+    "entry_not_loaded": {
+      "message": "WatchFor ist gerade nicht verbunden."
+    },
+    "entry_ambiguous": {
+      "message": "Mehr als eine WatchFor-Organisation ist verbunden; wähle eine aus."
+    },
+    "not_a_monitor": {
+      "message": "Gerät {device_id} ist kein WatchFor-Monitor."
+    },
+    "monitor_required": {
+      "message": "Wähle einen Monitor (Gerät) aus oder gib eine Monitor-ID an."
+    },
+    "incident_required": {
+      "message": "Gib eine Vorfall-ID an oder wähle den Monitor, dessen Vorfall du meinst."
+    },
+    "no_open_incident": {
+      "message": "Dieser Monitor hat keinen offenen Vorfall."
+    }
+  },
+  "issues": {
+    "too_many_monitors": {
+      "title": "{limit} von {total} WatchFor-Monitoren angezeigt",
+      "description": "{organization} hat {total} Monitore; Home Assistant zeigt die ersten {limit}, um schlank zu bleiben. Wähle unter WatchFor → Konfigurieren → In Home Assistant angezeigte Monitore weniger aus (zum Beispiel nur Monitore mit dem Tag home-assistant)."
+    },
+    "plan_limit": {
+      "title": "WatchFor-Tarif ausgeschöpft",
+      "description": "WatchFor konnte keinen Monitor für {organization} anlegen: {error}\n\nEntferne einen Wächter unter „Konfigurieren“ oder wähle einen größeren WatchFor-Tarif; Home Assistant versucht es beim nächsten Neustart oder Neuladen erneut."
+    },
+    "heartbeat_failed": {
+      "title": "WatchFor-Monitor konnte nicht angelegt werden",
+      "description": "Das Anlegen eines Monitors für {organization} ist fehlgeschlagen: {error}\n\nLade die Integration neu, um es erneut zu versuchen."
+    },
+    "heartbeat_missing": {
+      "title": "WatchFor-Monitor für „{watch}“ wurde gelöscht",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Neu anlegen?",
+            "description": "Der WatchFor-Monitor hinter „{watch}“ existiert nicht mehr, daher kann dieser Wächter nicht alarmieren. Einen neuen anlegen?"
+          }
+        },
+        "abort": {
+          "failed": "Anlegen fehlgeschlagen: {error}"
+        }
+      }
+    },
+    "abandoned_integration": {
+      "title": "Wenn du {name} nicht mehr nutzt, beende die Überwachung",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Nutzt du {name} nicht mehr?",
+            "description": "{count} Geräte von {name} sind {since} offline – länger als 6 Stunden. Wenn du {name} nicht mehr nutzt (zum Beispiel nach dem Umstieg von ZHA auf Zigbee2MQTT), kann WatchFor die Überwachung beenden. Handelt es sich um einen Ausfall, überwache weiter.\n\nWenn du {name} in Home Assistant entfernst oder deaktivierst ([öffnen](/config/integrations/integration/{domain})), verschwindet diese Meldung ebenfalls. WatchFor entfernt oder deaktiviert nie eine andere Integration.",
+            "menu_options": {
+              "stop_watching": "{name} nicht mehr überwachen (Geräte und Batterien)",
+              "keep_watching": "{name} weiter überwachen (nicht mehr fragen)"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Konnte nicht geändert werden: {error}"
+        }
+      }
+    }
+  },
+  "services": {
+    "acknowledge_incident": {
+      "name": "Vorfall quittieren",
+      "description": "Quittiert einen offenen WatchFor-Vorfall, damit die Eskalation stoppt.",
+      "fields": {
+        "incident_id": {
+          "name": "Vorfall-ID",
+          "description": "Die Nummer des Vorfalls. Automationen erhalten sie aus dem Ereignis `watchfor_incident` (`trigger.event.data.incident_id`)."
+        },
+        "device_id": {
+          "name": "Monitor",
+          "description": "Der WatchFor-Monitor (Gerät), auf den die Aktion wirkt."
+        },
+        "config_entry_id": {
+          "name": "WatchFor-Organisation",
+          "description": "Nur nötig, wenn Home Assistant mit mehr als einer WatchFor-Organisation verbunden ist."
+        }
+      }
+    },
+    "resolve_incident": {
+      "name": "Vorfall lösen",
+      "description": "Markiert einen WatchFor-Vorfall als gelöst.",
+      "fields": {
+        "incident_id": {
+          "name": "Vorfall-ID",
+          "description": "Die Nummer des Vorfalls. Automationen erhalten sie aus dem Ereignis `watchfor_incident` (`trigger.event.data.incident_id`)."
+        },
+        "device_id": {
+          "name": "Monitor",
+          "description": "Der WatchFor-Monitor (Gerät), auf den die Aktion wirkt."
+        },
+        "config_entry_id": {
+          "name": "WatchFor-Organisation",
+          "description": "Nur nötig, wenn Home Assistant mit mehr als einer WatchFor-Organisation verbunden ist."
+        }
+      }
+    },
+    "pause_monitor": {
+      "name": "Monitor pausieren",
+      "description": "Pausiert einen WatchFor-Monitor (schließt seine offenen Vorfälle).",
+      "fields": {
+        "device_id": {
+          "name": "Monitor",
+          "description": "Der WatchFor-Monitor (Gerät), auf den die Aktion wirkt."
+        },
+        "monitor_id": {
+          "name": "Monitor-ID",
+          "description": "ID des WatchFor-Monitors, falls du kein Gerät auswählst."
+        },
+        "config_entry_id": {
+          "name": "WatchFor-Organisation",
+          "description": "Nur nötig, wenn Home Assistant mit mehr als einer WatchFor-Organisation verbunden ist."
+        }
+      }
+    },
+    "resume_monitor": {
+      "name": "Monitor fortsetzen",
+      "description": "Setzt einen pausierten WatchFor-Monitor fort und führt eine Prüfung aus.",
+      "fields": {
+        "device_id": {
+          "name": "Monitor",
+          "description": "Der WatchFor-Monitor (Gerät), auf den die Aktion wirkt."
+        },
+        "monitor_id": {
+          "name": "Monitor-ID",
+          "description": "ID des WatchFor-Monitors, falls du kein Gerät auswählst."
+        },
+        "config_entry_id": {
+          "name": "WatchFor-Organisation",
+          "description": "Nur nötig, wenn Home Assistant mit mehr als einer WatchFor-Organisation verbunden ist."
+        }
+      }
+    },
+    "check_now": {
+      "name": "Jetzt prüfen",
+      "description": "Führt sofort eine Prüfung eines WatchFor-Monitors aus.",
+      "fields": {
+        "device_id": {
+          "name": "Monitor",
+          "description": "Der WatchFor-Monitor (Gerät), auf den die Aktion wirkt."
+        },
+        "monitor_id": {
+          "name": "Monitor-ID",
+          "description": "ID des WatchFor-Monitors, falls du kein Gerät auswählst."
+        },
+        "config_entry_id": {
+          "name": "WatchFor-Organisation",
+          "description": "Nur nötig, wenn Home Assistant mit mehr als einer WatchFor-Organisation verbunden ist."
+        }
+      }
+    },
+    "start_maintenance": {
+      "name": "Wartung starten",
+      "description": "Schaltet WatchFor-Alarme für eine Weile stumm, z. B. während du am Netzwerk arbeitest.",
+      "fields": {
+        "duration": {
+          "name": "Dauer",
+          "description": "Minuten (5 bis 43200)."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Wird in WatchFor angezeigt."
+        },
+        "device_id": {
+          "name": "Monitore",
+          "description": "Leer lassen für alle in Home Assistant angezeigten Monitore."
+        },
+        "config_entry_id": {
+          "name": "WatchFor-Organisation",
+          "description": "Nur nötig, wenn Home Assistant mit mehr als einer WatchFor-Organisation verbunden ist."
+        }
+      }
+    },
+    "complete_maintenance": {
+      "name": "Wartung beenden",
+      "description": "Beendet jetzt eine von Home Assistant gestartete Wartung.",
+      "fields": {
+        "window_id": {
+          "name": "Wartungsfenster-ID",
+          "description": "Leer lassen, um alle von dieser Home-Assistant-Instanz gestarteten Wartungen zu beenden."
+        },
+        "config_entry_id": {
+          "name": "WatchFor-Organisation",
+          "description": "Nur nötig, wenn Home Assistant mit mehr als einer WatchFor-Organisation verbunden ist."
+        }
+      }
+    }
+  }
+}

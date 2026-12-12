@@ -54,10 +54,12 @@ export const panelStyles = css`
   }
 
   /* panel header */
+  /* One line when it fits; on a narrow panel (phone, or a long translation) the count and the button wrap below. */
   .ph {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px 10px;
     margin: 0 0 12px;
     --tone: var(--wf-text2);
   }
@@ -92,7 +94,7 @@ export const panelStyles = css`
     height: 18px;
   }
   .ph h2 {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     margin: 0;
     font-size: var(--wf-fs-l);
@@ -100,9 +102,9 @@ export const panelStyles = css`
     line-height: 1.3;
   }
   .ph-meta {
+    min-width: 0;
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    white-space: nowrap;
   }
   .count {
     min-width: 22px;

@@ -349,8 +349,8 @@ itself and keeps itself up to date.
   monitor type — e.g. LCP/CLS/TBT for browser monitors, issuer and TLS grade
   for SSL, players for game servers — read from WatchFor only when you open
   it, recent incidents, Check now / Pause and **Automate…** for admins);
-  press `/` for smart search (`down`, `ssl<14`, `tag:prod`, Lithuanian words
-  too).
+  press `/` for smart search (`down`, `ssl<14`, `tag:prod`; the status words
+  of every supported language work too).
 
 Pencil › edit to limit it to monitors with certain tags; it is an ordinary
 dashboard under *Settings › Dashboards*. The panels are also available as
@@ -531,11 +531,13 @@ yourself by hand.
   The plain-language reason is in the incident's ping details (Pings tab), in
   the WatchFor card and in Home Assistant's `watchfor_incident` event, whose
   title says "Problem reported".
-- Texts built at runtime (alert reasons, rule previews, the names of monitors
+- Languages: English, German, Dutch, French, Polish, Spanish, Portuguese
+  (Portugal and Brazil) and Lithuanian; any other language shows English.
+  Texts built at runtime (alert reasons, rule previews, the names of monitors
   created in WatchFor, the activity log) follow Home Assistant's **system**
-  language (*Settings › System › Home information › Language*), English or
-  Lithuanian; screens and entity names use translations. Set the system
-  language before connecting if you want them in Lithuanian.
+  language (*Settings › System › Home information › Language*); screens,
+  entity names and the dashboard follow your profile language. Set the system
+  language before connecting if you want the monitor names in it.
 - The blueprints are in English only.
 - The monitors this Home Assistant creates for its own watches show up as
   watch sensors on the organization device, not as separate monitor devices.
