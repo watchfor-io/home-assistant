@@ -37,6 +37,22 @@ export function integrationPath(entryId?: string | null): string {
   return `/config/integrations/integration/watchfor${entryId ? `#config_entry=${encodeURIComponent(entryId)}` : ""}`;
 }
 
+export type SettingsDraft = NonNullable<WatchforSettings["_draft"]>;
+
+/** The dialog's starting values. The TVs-and-speakers box follows the integration (on unless turned off, 0.3.3+); hidden when an older one doesn't send it. */
+export function settingsDraft(d: SettingsPayload): SettingsDraft {
+  return {
+    devices: [...d.device_health.devices],
+    batteries: [...d.device_health.batteries],
+    threshold: d.device_health.battery_threshold,
+    offlineAfter: typeof d.device_health.unavailable_minutes === "number" ? d.device_health.unavailable_minutes : null,
+    media: typeof d.device_health.ignore_media === "boolean" ? d.device_health.ignore_media : null,
+    scope: d.monitors.scope,
+    tags: [...d.monitors.tags],
+    hosts: d.monitors.show_hosts,
+  };
+}
+
 export async function setSettings(
   hass: HomeAssistant,
   entryId: string | null | undefined,
@@ -112,18 +128,7 @@ export class WatchforSettings extends LitElement {
   }
 
   private _reset(): void {
-    const d = this._data;
-    if (!d) return;
-    this._draft = {
-      devices: [...d.device_health.devices],
-      batteries: [...d.device_health.batteries],
-      threshold: d.device_health.battery_threshold,
-      offlineAfter: typeof d.device_health.unavailable_minutes === "number" ? d.device_health.unavailable_minutes : null,
-      media: typeof d.device_health.ignore_media === "boolean" ? d.device_health.ignore_media : null,
-      scope: d.monitors.scope,
-      tags: [...d.monitors.tags],
-      hosts: d.monitors.show_hosts,
-    };
+    if (this._data) this._draft = settingsDraft(this._data);
   }
 
   private _all = (): void => {

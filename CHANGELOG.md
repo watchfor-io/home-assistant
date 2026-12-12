@@ -4,7 +4,19 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
-## 0.3.2 — unreleased
+## 0.3.3 — 2026-12-13
+
+### Changed
+
+- **TVs, speakers and consoles that are switched off no longer count as
+  offline — by default.** A TV turned off at night raised a Device health
+  incident. Now they are left out unless you turn the switch off (*Configure ›
+  Device health and Zigbee*, or the dashboard's Device health settings); if
+  you turned it off, it stays off. They are still listed in Device health's
+  details: "TV — probably switched off · not counted". "Ignored: N" counts
+  only the ones it leaves out right now.
+
+## 0.3.2 — 2026-12-12
 
 ### New
 

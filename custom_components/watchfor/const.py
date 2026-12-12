@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.3.2"
+VERSION: Final = "0.3.3"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -112,6 +112,8 @@ SNOOZE_UNTIL_ONLINE: Final = "until_online"
 SNOOZE_UNTIL_REPLACED: Final = "until_replaced"
 # Device health: TVs, speakers and consoles switched off are not offline.
 CONF_IGNORE_MEDIA: Final = "ignore_media_devices"
+# On unless someone turned it off (0.3.3; absent = on, new and older installs).
+DEFAULT_IGNORE_MEDIA: Final = True
 
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30

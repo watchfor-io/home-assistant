@@ -165,7 +165,7 @@ what happens on removal).
 |---|---|---|
 | **This Home Assistant is online** | Home Assistant, its power or its internet stops for 5 min | a heartbeat every minute, sent from the stored ping URL from the first second of setup. It keeps going even when the WatchFor API is unreachable or the key/sign-in needs renewing (that shows up as a repair, never as a false "offline"). **Planned restarts never alert**: a 15-min maintenance window opens on shutdown and closes when it is back; if it doesn't come back, the alert still goes out |
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
-| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
+| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; TVs, speakers and consoles that are switched off don't count as offline (on by default; listed in the details as "not counted"; turn it off under *Device health and Zigbee* or in the dashboard's settings); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
 | **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries. No false alarm after an update: "restart required" notices don't count, other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
@@ -354,7 +354,8 @@ itself and keeps itself up to date.
   new incident when the alert rule fires again), and *Open in WatchFor*.
   Everything with an open incident carries an *Incident open* badge.
 - *Needs attention* (each problem once, with every offline device and
-  "since …"; a TV, speaker or console reads "probably switched off"),
+  "since …"; if you count TVs, speakers and consoles, one that is off reads
+  "probably switched off"),
   *Home health* (checked by Home Assistant), all monitors grouped
   by type, servers (from WatchFor), and **Certificates & domains**: every known
   certificate and domain with its expiry date and days left (≤ 7 days red,

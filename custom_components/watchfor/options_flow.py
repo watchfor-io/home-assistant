@@ -57,6 +57,7 @@ from .const import (
     CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
+    CONF_IGNORE_MEDIA,
     CONF_IGNORE_ORPHANED,
     CONF_INCLUDE_UNKNOWN,
     CONF_MONITOR_SCOPE,
@@ -76,6 +77,7 @@ from .const import (
     CONF_WATCHES,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
     DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_IGNORE_MEDIA,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_SERVER,
@@ -793,6 +795,9 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                     options,
                 ),
                 CONF_IGNORE_ORPHANED: bool(user_input.get(CONF_IGNORE_ORPHANED)),
+                CONF_IGNORE_MEDIA: bool(
+                    user_input.get(CONF_IGNORE_MEDIA, DEFAULT_IGNORE_MEDIA)
+                ),
             }
             if coordinators:
                 chosen = set(user_input.get(CONF_COORDINATORS) or [])
@@ -814,6 +819,10 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
             ): selector,
             probatio.Required(
                 CONF_IGNORE_ORPHANED, default=options.get(CONF_IGNORE_ORPHANED, True)
+            ): BooleanSelector(),
+            probatio.Required(
+                CONF_IGNORE_MEDIA,
+                default=options.get(CONF_IGNORE_MEDIA, DEFAULT_IGNORE_MEDIA),
             ): BooleanSelector(),
         }
         if coordinators:

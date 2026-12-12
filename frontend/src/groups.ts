@@ -202,11 +202,28 @@ export function parseReason(reason: string, now: number): WatchDetails | null {
   return { counts, items, total, partial: items.length < total };
 }
 
+/** Lines listed but not counted (0.3.3+): offline TVs, speakers and consoles left out by the switch. */
+export function quietItems(w: WfWatch): DetailItem[] {
+  return (Array.isArray(w.items) ? w.items : [])
+    .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !!x.quiet)
+    .map((x) => ({
+      kind: "offline" as const,
+      name: x.name,
+      sinceMs: toMillis(x.since ?? null),
+      value: null,
+      entityId: x.entity_id ?? null,
+      deviceId: x.device_id ?? null,
+      integration: x.integration ?? null,
+      hint: x.hint ?? null,
+    }));
+}
+
 export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
-  if (Array.isArray(w.items) && w.items.length) {
+  // Quiet (not counted) lines are no problem: see quietItems().
+  if (Array.isArray(w.items) && w.items.some((x) => !!x && !x.quiet)) {
     const counts: Partial<Record<DetailKind, number>> = {};
     const all = w.items
-      .filter((x): x is WfWatchItem => !!x && typeof x.name === "string")
+      .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !x.quiet)
       .map((x) => {
         const kind = kindOf(x.kind);
         const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;

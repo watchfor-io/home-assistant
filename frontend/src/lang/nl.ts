@@ -164,6 +164,7 @@ export const nl: Strings = {
   undo: "Ongedaan maken",
   undoSkipped: "Niet ongedaan gemaakt: die instelling is intussen gewijzigd",
   probablyOff: (kind) => ({ tv: "Tv — staat waarschijnlijk uit", speaker: "Speaker — staat waarschijnlijk uit", console: "Console — staat waarschijnlijk uit" })[kind] ?? "Tv — staat waarschijnlijk uit",
+  notCounted: "niet meegeteld",
   ignoredChip: (n) => `${n} genegeerd`,
   settingsOfflineAfter: "Als offline tellen na",
   settingsMedia: "Tv’s, speakers en consoles niet als offline tellen (ze staan vaak uit)",

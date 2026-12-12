@@ -122,6 +122,7 @@ export const pt: Strings = {
   undo: "Desfazer",
   undoSkipped: "Nada foi desfeito: essa definição foi alterada entretanto",
   probablyOff: (kind) => ({ tv: "Televisor — provavelmente desligado", speaker: "Coluna — provavelmente desligada", console: "Consola — provavelmente desligada" })[kind] ?? "Televisor — provavelmente desligado",
+  notCounted: "não contabilizado",
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar offline após",
   settingsMedia: "Não considerar televisores, colunas e consolas offline (costumam estar desligados)",

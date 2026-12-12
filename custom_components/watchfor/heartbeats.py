@@ -71,7 +71,6 @@ from .const import (
     CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
-    CONF_IGNORE_MEDIA,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
@@ -978,7 +977,7 @@ class HeartbeatManager:
                 # left out by hand ("Ignored: N").
                 "integrations": self._problem_integrations(runner),
                 "battery_threshold": runner.evaluator.battery_threshold,
-                "ignored": self._ignored_count(),
+                "ignored": self._ignored_count(runner.evaluator),
                 "abandoned": [
                     {
                         "domain": info.domain,
@@ -1012,14 +1011,14 @@ class HeartbeatManager:
             for domain in sorted(domains)
         }
 
-    def _ignored_count(self) -> int:
+    def _ignored_count(self, evaluator: DeviceHealthEvaluator) -> int:
+        # The TVs-and-speakers switch counts only for what it leaves out now.
         options = self.entry.options
-        return (
+        return evaluator.media_hidden + (
             len(options.get(CONF_EXCLUDE_DEVICES) or [])
             + len(options.get(CONF_EXCLUDE_ENTITIES) or [])
             + len(options.get(CONF_SNOOZED_DEVICES) or {})
             + len(options.get(CONF_SNOOZED_BATTERIES) or {})
-            + (1 if options.get(CONF_IGNORE_MEDIA) else 0)
         )
 
     @callback

@@ -157,6 +157,7 @@ export const es: Strings = {
   undo: "Deshacer",
   undoSkipped: "No se ha deshecho: ese ajuste ha cambiado mientras tanto",
   probablyOff: (kind) => ({ tv: "Televisor: probablemente apagado", speaker: "Altavoz: probablemente apagado", console: "Consola: probablemente apagada" })[kind] ?? "Televisor: probablemente apagado",
+  notCounted: "no se cuenta",
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar sin conexión tras",
   settingsMedia: "No considerar sin conexión los televisores, altavoces y consolas (suelen estar apagados)",

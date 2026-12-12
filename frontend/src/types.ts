@@ -83,6 +83,8 @@ export interface WfWatchItem {
   integration?: string | null;
   threshold?: number | null;
   hint?: "tv" | "speaker" | "console" | string | null;
+  /** 0.3.3+: listed but not counted (a TV left out by the TVs-and-speakers switch). */
+  quiet?: boolean | null;
 }
 
 /** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */

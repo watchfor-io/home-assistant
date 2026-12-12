@@ -129,6 +129,8 @@ class ReportItem:
     group: str | None = None
     # For the card only: "tv", "speaker" or "console" (probably switched off).
     hint: str | None = None
+    # For the card only: listed but not counted (a TV left out by the switch).
+    quiet: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """Compact JSON object (no empty fields, strings clipped)."""
@@ -264,7 +266,7 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
     Healthy rows go to WatchFor's report only: the card lists every item it
     gets as something that needs attention.
     """
-    rows = [item for item in items if not item.ok][:MAX_CARD_ITEMS]
+    rows = [item for item in items if not item.ok or item.quiet][:MAX_CARD_ITEMS]
     return [
         {
             key: value
@@ -284,6 +286,7 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
                 "integration": item.integration,
                 "threshold": item.threshold,
                 "hint": item.hint,
+                "quiet": item.quiet or None,
             }.items()
             if value is not None
         }
@@ -307,7 +310,10 @@ def build_report(
 ) -> str:
     """The JSON body of a ping, problems first and within the size budget."""
     # Members of a group travel as their one summary row (the 10 KB budget).
-    rows: Sequence[ReportItem] = [item for item in items if item.group is None]
+    # Not counted (quiet) rows are the card's; WatchFor gets what counts.
+    rows: Sequence[ReportItem] = [
+        item for item in items if item.group is None and not item.quiet
+    ]
     problems = [item for item in rows if not item.ok]
     fine = [item for item in rows if item.ok]
     ordered = problems + (fine if include_ok else [])

@@ -137,3 +137,33 @@ describe("Stop checking: the toast says what stopped", () => {
     expect(stoppedCheckingText({ kind: "offline", name: "Kitchen plug" }, strings("en"))).toBe("Kitchen plug is no longer checked — WatchFor reloads");
   });
 });
+
+describe("Settings: the TVs-and-speakers box (0.3.3: on unless turned off)", () => {
+  it("starts as the integration says, hidden for an older one", async () => {
+    const { settingsDraft } = await import("../src/settings");
+    const payload = (media?: boolean) => ({
+      entry_id: "e",
+      device_health: { integrations: [], devices: [], batteries: [], battery_threshold: 20, excluded_devices: [], excluded_entities: [], ...(media === undefined ? {} : { ignore_media: media }) },
+      monitors: { scope: "all" as const, tags: [], show_hosts: true },
+    });
+    expect(settingsDraft(payload(true)).media).toBe(true);
+    expect(settingsDraft(payload(false)).media).toBe(false);
+    expect(settingsDraft(payload()).media).toBeNull();
+  });
+});
+
+describe("Not counted lines (0.3.3)", () => {
+  it("are listed apart from the problems", async () => {
+    const { quietItems, watchDetails } = await import("../src/groups");
+    const w = {
+      id: "device_health",
+      name: "Device health",
+      state: "ok",
+      items: [{ kind: "offline", name: "Samsung TV", quiet: true, hint: "tv", device_id: "dev-tv", entity_id: "media_player.tv" }],
+    };
+    expect(watchDetails(w as never, Date.now())).toBeNull();
+    expect(quietItems(w as never)).toMatchObject([{ name: "Samsung TV", hint: "tv", deviceId: "dev-tv" }]);
+    const failing = { ...w, state: "failing", items: [...w.items, { kind: "offline", name: "Plug" }] };
+    expect(watchDetails(failing as never, Date.now())!.items.map((x) => x.name)).toEqual(["Plug"]);
+  });
+});

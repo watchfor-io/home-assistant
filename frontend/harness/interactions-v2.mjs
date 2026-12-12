@@ -724,6 +724,19 @@ await p2.close();
   check("the Undo lines slide away", (await pg.locator(".att-row").count()) === 0);
   await pg.close();
 
+  // 0.3.3: by default a switched-off TV is listed in the details, not counted.
+  const pq = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await pq.goto(`${base}?view=v2&scenario=mediaquiet&push=0`);
+  await pq.waitForFunction(() => window.__wf?.ready === true);
+  await pq.waitForTimeout(600);
+  check("a switched-off TV needs no attention", (await pq.locator(".att-row").count()) === 0 && /s-ok/.test((await pq.locator(".pulse").first().getAttribute("class")) ?? ""));
+  await pq.locator("button.wtile", { hasText: "Device health" }).first().click();
+  await pq.waitForTimeout(600);
+  const quietLine = pq.locator("watchfor-detail li.quiet");
+  check("…but the details list it, not counted", (await quietLine.count()) === 1 && /TV — probably switched off · not counted/.test((await quietLine.textContent()) ?? ""), (await quietLine.textContent()) ?? "");
+  check("…with no Ignore on it, and no What's wrong", (await quietLine.locator("watchfor-ignore").count()) === 0 && !/What's wrong/.test((await pq.locator("watchfor-detail").textContent()) ?? ""));
+  await pq.close();
+
   // Touch: always there. Not an admin: never there.
   const touch = await browser.newPage({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
   await touch.goto(`${base}?view=v2&scenario=ignore&push=0`);

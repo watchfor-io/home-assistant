@@ -129,6 +129,7 @@ export interface Strings {
   undo: string;
   undoSkipped: string;
   probablyOff(kind: "tv" | "speaker" | "console"): string;
+  notCounted: string;
   ignoredChip(n: number): string;
   settingsOfflineAfter: string;
   settingsMedia: string;
@@ -508,6 +509,7 @@ const en: Strings = {
   undo: "Undo",
   undoSkipped: "Not undone: that setting was changed since",
   probablyOff: (kind) => ({ tv: "TV — probably switched off", speaker: "Speaker — probably switched off", console: "Console — probably switched off" })[kind] ?? "TV — probably switched off",
+  notCounted: "not counted",
   ignoredChip: (n) => `Ignored: ${n}`,
   settingsOfflineAfter: "Count as offline after",
   settingsMedia: "Don't count TVs, speakers and consoles as offline (they are often switched off)",
@@ -1074,6 +1076,7 @@ const lt: Strings = {
   undo: "Atšaukti",
   undoSkipped: "Neatšaukta: nustatymas per tą laiką buvo pakeistas",
   probablyOff: (kind) => ({ tv: "Televizorius – tikriausiai išjungtas", speaker: "Garsiakalbis – tikriausiai išjungtas", console: "Konsolė – tikriausiai išjungta" })[kind] ?? "Televizorius – tikriausiai išjungtas",
+  notCounted: "neskaičiuojama",
   ignoredChip: (n) => `Ignoruojama: ${n}`,
   settingsOfflineAfter: "Prietaisas laikomas atsijungusiu po",
   settingsMedia: "Nelaikyti televizorių, garsiakalbių ir konsolių atsijungusiais (jie dažnai išjungiami)",
