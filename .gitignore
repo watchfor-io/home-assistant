@@ -13,3 +13,4 @@ dist/
 node_modules/
 harness/.out/
 *.log
+tests/testing_config/

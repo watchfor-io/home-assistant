@@ -251,6 +251,10 @@ buttons (they are also in [`blueprints/automation/watchfor/`](blueprints/automat
 and in `watchfor.zip`). Then *Settings › Automations & scenes › Blueprints*,
 pick one, choose your phone, lights or speaker and save.
 
+Imported blueprints don't update by themselves: to get a fix, import the
+blueprint again with its button and overwrite it (automations made from it
+keep their settings).
+
 ### The `watchfor_incident` event
 
 ```yaml

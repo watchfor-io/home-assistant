@@ -4,6 +4,18 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## Unreleased
+
+### Fixed
+
+- **Flash lights blueprint:** two automations made from it (say, one per
+  room) that fire at the same time no longer overwrite each other's snapshot,
+  so every room's lights go back to how they were — before, one room could
+  stay off. Each automation now keeps its own snapshot and deletes it
+  afterwards. **Imported it before? Import it again** with the same button
+  and choose to overwrite: imported blueprints don't update by themselves,
+  and your automations keep their settings.
+
 ## 0.2.1 — 2026-12-12
 
 ### Fixed
