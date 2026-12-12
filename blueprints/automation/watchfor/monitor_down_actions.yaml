@@ -38,11 +38,16 @@ blueprint:
         action: {}
     recovered_actions:
       name: When it recovers
-      description: Optional.
+      description: >-
+        Optional. Runs only after the down actions ran for this outage.
       default: []
       selector:
         action: {}
 
+# One run per outage: the down actions, then the wait for the recovery. The
+# recovered actions run only after the down actions did, so a short blip
+# (back up before "Down for at least") runs neither. A restart of Home
+# Assistant during the wait ends it without the recovered actions.
 mode: queued
 max: 5
 
@@ -53,20 +58,31 @@ triggers:
     type: went_down
     for:
       minutes: !input down_for
-    id: down
-  - trigger: device
-    domain: watchfor
-    device_id: !input monitor
-    type: recovered
-    id: recovered
 
 actions:
-  - choose:
-      - conditions:
-          - condition: trigger
-            id: down
-        sequence: !input down_actions
-      - conditions:
-          - condition: trigger
-            id: recovered
-        sequence: !input recovered_actions
+  - sequence: !input down_actions
+  # Already back (perhaps thanks to the down actions)? Otherwise wait for the
+  # recovery, or for the next outage, which ends this run without the
+  # recovered actions and starts its own.
+  - if:
+      - condition: not
+        conditions:
+          - condition: device
+            domain: watchfor
+            device_id: !input monitor
+            type: is_up
+    then:
+      - wait_for_trigger:
+          - trigger: device
+            domain: watchfor
+            device_id: !input monitor
+            type: recovered
+          - trigger: device
+            domain: watchfor
+            device_id: !input monitor
+            type: went_down
+  - condition: device
+    domain: watchfor
+    device_id: !input monitor
+    type: is_up
+  - sequence: !input recovered_actions

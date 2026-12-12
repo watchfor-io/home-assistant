@@ -38,6 +38,7 @@ from .const import (
     EVENT_TYPE_ACKNOWLEDGED,
     EVENT_TYPE_OPENED,
     EVENT_TYPE_RESOLVED,
+    MONITOR_STATUSES,
 )
 from .device_automation import (
     ATTR_DISK_USED,
@@ -255,6 +256,9 @@ async def async_attach_trigger(
     if trigger_type in (WENT_DOWN, RECOVERED):
         state[CONF_ENTITY_ID] = _entity(target, KEY_STATUS)
         if trigger_type == WENT_DOWN:
+            # A real status change only: not unavailable → down after a failed
+            # poll, a reload or an options change while the monitor is down.
+            state["from"] = [s for s in MONITOR_STATUSES if s != "down"]
             state["to"] = "down"
         else:
             state["from"] = ["down", "degraded"]
@@ -282,6 +286,9 @@ async def async_attach_trigger(
             or config[CONF_ENTITY_ID]
         )
         if trigger_type == WATCH_PROBLEM:
+            # off → on only, as for the other direction: a reload while the
+            # problem lasts (unavailable → on) is the same problem.
+            state["from"] = "off"
             state["to"] = "on"
         else:
             state["from"] = "on"

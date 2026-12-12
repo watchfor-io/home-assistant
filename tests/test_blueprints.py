@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from pathlib import Path
 import shutil
@@ -102,15 +103,28 @@ async def test_expiring_soon(
     ]
     assert int(calls[0].data["count"]) == 2
 
-    # Nothing close: no reminder.
+    # Already expired counts too; unknown does not.
     api = entity(hass, "sensor", f"{ORG_ID}_monitor_mon_api_ssl_days_left")
+    hass.states.async_set(
+        web, "-3", {"unit_of_measurement": "d", "friendly_name": "Website"}
+    )
+    hass.states.async_set(
+        api, "unknown", {"unit_of_measurement": "d", "friendly_name": "API"}
+    )
+    async_fire_time_changed(hass, nine + timedelta(days=1))
+    await hass.async_block_till_done()
+    assert len(calls) == 2
+    assert calls[1].data["text"] == "Website: expired 3 d ago"
+    assert int(calls[1].data["count"]) == 1
+
+    # Nothing close: no reminder.
     for entity_id in (web, api):
         hass.states.async_set(
             entity_id, "60", {"unit_of_measurement": "d", "friendly_name": "x"}
         )
-    async_fire_time_changed(hass, nine + timedelta(days=1))
+    async_fire_time_changed(hass, nine + timedelta(days=2))
     await hass.async_block_till_done()
-    assert len(calls) == 1
+    assert len(calls) == 2
     await hass.services.async_call(
         "automation", "turn_off", {"entity_id": "all"}, blocking=True
     )
@@ -119,7 +133,7 @@ async def test_expiring_soon(
 async def test_monitor_down_actions(
     hass: HomeAssistant, init_integration: MockConfigEntry, calls: list[ServiceCall]
 ) -> None:
-    """Down (after the wait) and recovered run their own actions."""
+    """Recovered actions run only after the down actions ran, once per outage."""
     devices = dr.async_get(hass).async_get_devices(
         identifiers={(DOMAIN, "monitor_mon_web")}
     )
@@ -135,7 +149,8 @@ async def test_monitor_down_actions(
                         "monitor": devices[0].id,
                         "down_for": 2,
                         "down_actions": [
-                            {"action": "test.automation", "data": {"what": "down"}}
+                            {"action": "test.automation", "data": {"what": "down"}},
+                            {"delay": {"seconds": 10}},
                         ],
                         "recovered_actions": [
                             {"action": "test.automation", "data": {"what": "up"}}
@@ -147,11 +162,48 @@ async def test_monitor_down_actions(
     )
     await hass.async_block_till_done()
     status = entity(hass, "sensor", f"{ORG_ID}_monitor_mon_web_status")
-    hass.states.async_set(status, "down")
-    await hass.async_block_till_done()
-    assert calls == []
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=3))
-    await hass.async_block_till_done()
-    hass.states.async_set(status, "up")
-    await hass.async_block_till_done()
-    assert [c.data["what"] for c in calls] == ["down", "up"]
+    now = dt_util.utcnow()
+
+    async def settle() -> None:
+        # Not block_till_done: a run waiting for the recovery is a pending task.
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+    async def at(seconds: int, state: str | None = None) -> list[str]:
+        if state is not None:
+            hass.states.async_set(status, state)
+            await settle()
+        async_fire_time_changed(hass, now + timedelta(seconds=seconds))
+        await settle()
+        return [c.data["what"] for c in calls]
+
+    # A blip shorter than "down for": neither.
+    await at(30, "down")
+    assert await at(60, "up") == []
+    assert await at(400) == []
+
+    # An outage: down after the wait, up when it recovers.
+    await at(500, "down")
+    assert await at(630) == ["down"]
+    await at(650)
+    assert await at(700, "up") == ["down", "up"]
+
+    # Back up while the down actions still run: the recovery still counts.
+    calls.clear()
+    await at(800, "down")
+    assert await at(930) == ["down"]
+    await at(932, "up")
+    assert await at(950) == ["down", "up"]
+
+    # Degraded, then down again: a new outage, the first one has no recovery.
+    calls.clear()
+    await at(1000, "down")
+    assert await at(1130) == ["down"]
+    await at(1150, "degraded")
+    await at(1160, "down")
+    assert await at(1300) == ["down", "down"]
+    await at(1320)
+    assert await at(1400, "up") == ["down", "down", "up"]
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "all"}, blocking=True
+    )

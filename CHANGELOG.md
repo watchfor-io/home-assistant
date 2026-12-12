@@ -22,17 +22,21 @@ All notable changes to WatchFor for Home Assistant. Versions follow
     (triggers and conditions).
   - "Went down", "recovered", "offline" and the watch triggers take an
     optional *for at least*.
+  - "Went down" and "reports a problem" fire once per outage, not again when
+    the integration reloads or an update fails while it lasts.
   - They work from Home Assistant's own entities and events: no extra
     requests to WatchFor.
 - **Automate…** in the dashboard's detail dialog (admins): pick "goes down",
   "certificate has 14 days or fewer left", "disk use goes above 90 %"… and
   Home Assistant's automation editor opens with that trigger filled in. If
   the editor can't be opened that way, it goes to the device page, which
-  lists the same triggers.
+  lists the same triggers. Only triggers Home Assistant has are offered (a
+  disabled sensor's are left out).
 - Two blueprints:
-  - **Certificate or domain expiring soon**: a daily reminder with the list.
+  - **Certificate or domain expiring soon**: a daily reminder with the list,
+    already expired ones included.
   - **Monitor down → run actions**: down (optionally after N minutes) and
-    recovered actions.
+    recovered actions; the recovered ones run only after the down ones did.
   - Both have import buttons in the README.
 - **Latest check** in the detail dialog: the two to four numbers the WatchFor
   monitor page shows first, for each of the 35 monitor types (e.g. LCP, CLS,

@@ -83,6 +83,29 @@ def test_values_are_cleaned() -> None:
     assert headline_metrics(
         "ssl", {"latest": {"issuer": "x" * 200, "protocol": {}}}
     ) == [{"key": "issuer", "value": "x" * 80, "unit": "text"}]
+    # Empty lists, "no status code" and "0 of 0" say nothing.
+    assert headline_metrics(
+        "rdap", {"latest": {"nameservers": [], "registrar": "R"}}
+    ) == [{"key": "registrar", "value": "R", "unit": "text"}]
+    assert headline_metrics(
+        "seo", {"latest": {"robots_txt_status": 0, "changed_pages": 1}}
+    ) == [{"key": "changed_pages", "value": 1, "unit": "count"}]
+    assert (
+        headline_metrics(
+            "api",
+            {
+                "latest": {
+                    "status_code": 0,
+                    "assertions_failed": 0,
+                    "assertions_total": 0,
+                }
+            },
+        )
+        == []
+    )
+    assert headline_metrics(
+        "api", {"latest": {"assertions_failed": 1, "assertions_total": 3}}
+    ) == [{"key": "assertions_failed", "value": 1, "unit": "count", "of": 3}]
     assert headline_metrics("browser", {"latest": "nope"}) == []
     assert headline_metrics("unknown_type", HTTP_PAGE) == []
     # Never more than four, in the web app's order.

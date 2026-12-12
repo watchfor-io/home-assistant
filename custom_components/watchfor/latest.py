@@ -26,6 +26,8 @@ LATEST_CACHE_SIZE: Final = 64
 MAX_METRICS: Final = 4
 MAX_TEXT: Final = 80
 MAX_LIST: Final = 6
+# Status codes where 0 means "nothing was fetched", not a code.
+ZERO_IS_NONE: Final = frozenset({"status_code", "robots_txt"})
 
 L = "latest."
 LC = "last_check."
@@ -252,6 +254,8 @@ def _clean(value: Any, unit: str) -> Any:
         if not isinstance(value, list):
             return None
         items = [str(x)[:MAX_TEXT] for x in value if isinstance(x, (str, int, float))]
+        if not items:
+            return None
         return items[:MAX_LIST] + (
             [f"+{len(items) - MAX_LIST}"] if len(items) > MAX_LIST else []
         )
@@ -268,10 +272,13 @@ def headline_metrics(monitor_type: str, body: dict[str, Any]) -> list[dict[str, 
     for spec in METRICS.get(monitor_type, ()):
         key, path, unit = spec[0], spec[1], spec[2]
         value = _clean(_get(body, path), unit)
-        if value is None:
+        if value is None or (key in ZERO_IS_NONE and str(value) == "0"):
             continue
         metric: dict[str, Any] = {"key": key, "value": value, "unit": unit}
         if len(spec) > 3 and isinstance(total := _get(body, spec[3]), (int, float)):
+            if total == 0:
+                # "0 of 0 assertions failed": none are set up, nothing to show.
+                continue
             metric["of"] = total
         out.append(metric)
         if len(out) == MAX_METRICS:

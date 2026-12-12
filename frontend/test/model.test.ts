@@ -436,4 +436,31 @@ describe("Automate… (device automations from the detail dialog)", () => {
     ]);
     expect(automateTarget({ ...watch, w: { ...(watch as { w: object }).w, entity_id: null } } as typeof watch)).toBeNull();
   });
+
+  it("offers only the triggers Home Assistant has (a disabled entity has none)", async () => {
+    const { automateOptions } = await import("../src/automate");
+    const { strings } = await import("../src/i18n");
+    const { collectItems } = await import("../src/model");
+    const en = strings("en");
+    const items = collectItems(
+      {
+        entries: [
+          {
+            entry_id: "e",
+            monitors: [
+              { id: "w", name: "Website", status: "up", type: "http", ssl_days_left: 40, device_id: "dev-w", triggers: ["went_down", "recovered", "incident_opened", "incident_resolved"] },
+            ],
+            hosts: [{ id: "h", name: "nas", status: "online", device_id: "dev-h", triggers: [] }],
+            watches: [{ id: "backups", name: "Backups", state: "ok", entity_id: "binary_sensor.backups", device_id: "dev-org", triggers: ["watch_problem", "watch_ok"] }],
+          },
+        ],
+      },
+      ALL,
+    );
+    const by = (name: string) => items.find((i) => i.name === name)!;
+    // The certificate sensor is disabled: no "certificate expires" item.
+    expect(automateOptions(by("Website"), en).map((o) => o.type)).toEqual(["went_down", "recovered", "incident_opened"]);
+    expect(automateOptions(by("nas"), en)).toEqual([]);
+    expect(automateOptions(by("Backups"), en).map((o) => o.type)).toEqual(["watch_problem", "watch_ok"]);
+  });
 });

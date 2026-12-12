@@ -6,11 +6,13 @@ from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock
 
+from homeassistant.auth.models import User
 from homeassistant.components.device_automation import (
     DeviceAutomationType,
     InvalidDeviceAutomationConfig,
 )
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import Context, HomeAssistant, ServiceCall
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -305,6 +307,64 @@ async def test_host_and_watch_triggers(
     assert fired(calls) == ["offline", "online", "disk", "problem", "ok"]
 
 
+async def test_one_firing_per_outage(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    calls: list[ServiceCall],
+) -> None:
+    """A failed poll, a reload or a re-added entity mid-outage is the same outage."""
+    api = device_id(hass, "monitor_mon_api")
+    org = device_id(hass, f"org_{ORG_ID}")
+    status = entity_id(hass, "sensor", f"{ORG_ID}_monitor_mon_api_status")
+    watch = entity_id(hass, "binary_sensor", f"{ORG_ID}_watch_backups")
+    base = {"trigger": "device", "domain": DOMAIN}
+    await automations(
+        hass,
+        {"id": "down", "trigger": {**base, "device_id": api, "type": "went_down"}},
+        {
+            "id": "problem",
+            "trigger": {
+                **base,
+                "device_id": org,
+                "type": "watch_problem",
+                "entity_id": watch,
+            },
+        },
+    )
+    assert hass.states.get(status).state == "down"  # type: ignore[union-attr]
+
+    # Reloading the integration while the monitor is down: unavailable → down.
+    assert await hass.config_entries.async_reload(init_integration.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(status).state == "down"  # type: ignore[union-attr]
+    # A failed poll, and the entity removed and added back, mid-outage.
+    for interim in ("unavailable", None):
+        if interim is None:
+            hass.states.async_remove(status)
+        else:
+            hass.states.async_set(status, interim)
+        await hass.async_block_till_done()
+        hass.states.async_set(status, "down")
+        await hass.async_block_till_done()
+    assert fired(calls) == []
+
+    # A real outage fires once, however it flickers afterwards.
+    hass.states.async_set(status, "up")
+    hass.states.async_set(watch, "off")
+    await hass.async_block_till_done()
+    for state in ("down", "unavailable", "down"):
+        hass.states.async_set(status, state)
+        await hass.async_block_till_done()
+    for state in ("on", "unavailable", "on"):
+        hass.states.async_set(watch, state)
+        await hass.async_block_till_done()
+    hass.states.async_remove(watch)
+    await hass.async_block_till_done()
+    hass.states.async_set(watch, "on")
+    await hass.async_block_till_done()
+    assert fired(calls) == ["down", "problem"]
+
+
 async def test_trigger_errors(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
@@ -436,6 +496,24 @@ async def test_actions(
         await device_action.async_call_action_from_config(
             hass, {**base, "type": "pause"}, {}, None
         )
+
+
+async def test_actions_need_an_admin(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MockClient,
+    hass_read_only_user: User,
+) -> None:
+    """A device action run as a non-admin user changes nothing in WatchFor."""
+    api = device_id(hass, "monitor_mon_api")
+    with pytest.raises(Unauthorized):
+        await device_action.async_call_action_from_config(
+            hass,
+            {"domain": DOMAIN, "device_id": api, "type": "pause"},
+            {},
+            Context(user_id=hass_read_only_user.id),
+        )
+    mock_client.pause_monitor.assert_not_awaited()
 
 
 async def test_domain_monitor_and_foreign_entities(

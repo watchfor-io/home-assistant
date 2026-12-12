@@ -44,6 +44,8 @@ export interface WfMonitor {
   entity_id?: string | null;
   /** Home Assistant device of the monitor (0.3.0+): the Automate… menu needs it. */
   device_id?: string | null;
+  /** The device triggers Home Assistant offers for it (0.3.0+): Automate… shows only these. */
+  triggers?: string[] | null;
   tags?: string[] | null;
   dashboard_url?: string | null;
   /** In a WatchFor maintenance window (alerts held). */
@@ -61,6 +63,8 @@ export interface WfHost {
   last_seen_at?: string | number | null;
   entity_id?: string | null;
   device_id?: string | null;
+  /** The device triggers Home Assistant offers for it (0.3.0+): Automate… shows only these. */
+  triggers?: string[] | null;
   dashboard_url?: string | null;
 }
 
@@ -106,6 +110,8 @@ export interface WfWatch {
   /** The watch's binary sensor and the organization device (0.3.0+), for device automations. */
   entity_id?: string | null;
   device_id?: string | null;
+  /** The device triggers Home Assistant offers for it (0.3.0+): Automate… shows only these. */
+  triggers?: string[] | null;
 }
 
 /** Requested pass-through of the API summary's `expiring.soonest` (certificate + domain expiries). */

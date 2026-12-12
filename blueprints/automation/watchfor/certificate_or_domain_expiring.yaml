@@ -3,7 +3,7 @@ blueprint:
   description: >-
     Once a day, checks the certificate and domain expiry that WatchFor reports
     and runs your actions while any of them has the given number of days or
-    fewer left. Leave "Expiry sensors" empty to cover every WatchFor
+    fewer left, or has already expired. Leave "Expiry sensors" empty to cover every WatchFor
     certificate and domain. In your actions, `{{ expiring_text }}` lists what
     is expiring (one per line) and `{{ expiring_count }}` how many.
   domain: automation
@@ -26,7 +26,7 @@ blueprint:
               domain: sensor
     days:
       name: Days before expiry
-      description: Remind while this many days or fewer are left.
+      description: Remind while this many days or fewer are left (and after expiry).
       default: 14
       selector:
         number:
@@ -68,9 +68,11 @@ variables:
   expiring: >-
     {%- set ns = namespace(items=[]) -%}
     {%- for s in sensors -%}
-      {%- set left = states(s) | int(-1) -%}
-      {%- if left >= 0 and left <= days | int -%}
-        {%- set ns.items = ns.items + [state_attr(s, 'friendly_name') ~ ': ' ~ left ~ ' d'] -%}
+      {%- set raw = states(s) -%}
+      {%- if raw | is_number and raw | int <= days | int -%}
+        {%- set left = raw | int -%}
+        {%- set when = left ~ ' d' if left >= 0 else 'expired ' ~ (0 - left) ~ ' d ago' -%}
+        {%- set ns.items = ns.items + [state_attr(s, 'friendly_name') ~ ': ' ~ when] -%}
       {%- endif -%}
     {%- endfor -%}
     {{ ns.items }}

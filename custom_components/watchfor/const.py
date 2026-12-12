@@ -170,3 +170,6 @@ CARD_FILENAME: Final = "watchfor-card.js"
 
 SIGNAL_WATCHES_UPDATED: Final = "watchfor_watches_updated_{}"
 SIGNAL_STATUS_UPDATED: Final = "watchfor_status_updated"
+
+# Options of the monitor status sensor.
+MONITOR_STATUSES: Final = ["up", "degraded", "down", "paused", "unknown"]

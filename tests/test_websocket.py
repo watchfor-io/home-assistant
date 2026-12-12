@@ -8,7 +8,7 @@ from unittest.mock import ANY
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 import pytest
@@ -26,6 +26,7 @@ from custom_components.watchfor.websocket import build_payload
 
 from .conftest import (
     NOW,
+    ORG_ID,
     MockClient,
     entry_data,
     entry_options,
@@ -52,6 +53,7 @@ MONITOR_KEYS = {
     "open_incident",
     "entity_id",
     "device_id",
+    "triggers",
     "tags",
     "dashboard_url",
     "maintenance",
@@ -74,6 +76,34 @@ async def loaded(
 def fixed_time(freezer: FrozenDateTimeFactory) -> None:
     """Freeze time before the integration is set up."""
     freezer.move_to(NOW)
+
+
+async def test_automate_offers_only_enabled_entities(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """A disabled entity's triggers are not offered by the card's Automate…."""
+    registry = er.async_get(hass)
+    for unique_id in (
+        f"{ORG_ID}_monitor_mon_api_ssl_days_left",
+        f"{ORG_ID}_watch_backups",
+    ):
+        found = registry.async_get_entity_id(
+            "binary_sensor" if "watch" in unique_id else "sensor", DOMAIN, unique_id
+        )
+        assert found is not None
+        registry.async_update_entity(found, disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "watchfor/status"})
+    entry = (await client.receive_json())["result"]["entries"][0]
+    api = next(m for m in entry["monitors"] if m["id"] == "mon_api")
+    assert "certificate_expires" not in api["triggers"]
+    assert "went_down" in api["triggers"]
+    watches = {w["id"]: w["triggers"] for w in entry["watches"]}
+    assert watches["backups"] == []
+    assert watches["alive"] == ["watch_problem", "watch_ok"]
 
 
 async def test_status_payload(
@@ -153,6 +183,15 @@ async def test_status_payload(
         },
         "entity_id": "binary_sensor.api_status",
         "device_id": ANY,
+        # What "Automate…" offers: the enabled entities' triggers only.
+        "triggers": [
+            "went_down",
+            "recovered",
+            "certificate_expires",
+            "incident_opened",
+            "incident_acknowledged",
+            "incident_resolved",
+        ],
         "tags": ["prod"],
         "dashboard_url": f"{DASH}/monitors/mon_api",
         "maintenance": False,
@@ -175,6 +214,7 @@ async def test_status_payload(
             "last_seen_at": None,
             "entity_id": "binary_sensor.backup_box_online",
             "device_id": ANY,
+            "triggers": ["went_offline", "came_online", "disk_above"],
             "dashboard_url": f"{DASH}/hosts/host_2",
         },
         {
@@ -187,6 +227,7 @@ async def test_status_payload(
             "last_seen_at": "2026-12-11T11:59:00+00:00",
             "entity_id": "binary_sensor.server_1_online",
             "device_id": ANY,
+            "triggers": ["went_offline", "came_online", "disk_above"],
             "dashboard_url": f"{DASH}/hosts/host_1",
         },
     ]
@@ -216,6 +257,7 @@ async def test_status_payload(
         "alert_after_s": None,
         "entity_id": "binary_sensor.watchfor_acme_home_backups",
         "device_id": loaded.runtime_data.org_device_id,
+        "triggers": ["watch_problem", "watch_ok"],
         "problems": 1,
         "items": [
             {

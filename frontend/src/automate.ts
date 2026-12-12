@@ -1,8 +1,8 @@
 /*
  * "Automate…" in the detail dialog: start a new Home Assistant automation with this monitor's, server's
- * or watch's WatchFor device trigger already filled in. Uses Home Assistant's own, documented
- * `hass-automation-editor` event for custom cards; if the editor doesn't open, it falls back to the
- * device page, whose Automations card lists the same triggers.
+ * or watch's WatchFor device trigger already filled in. Uses the `hass-automation-editor` event that
+ * Home Assistant's frontend listens for (a semi-private hook, not a documented card API); if the editor
+ * doesn't open, it falls back to the device page, whose Automations card lists the same triggers.
  */
 
 import { fire } from "./ha";
@@ -33,6 +33,14 @@ export function automateTarget(i: Item): AutomateTarget | null {
 
 /** What can start an automation for this item, in the order people usually want them. */
 export function automateOptions(i: Item, t: Strings): AutomateOption[] {
+  // The integration says which triggers Home Assistant offers (a disabled entity has none);
+  // older versions don't, and then the card guesses from the data.
+  const offered = i.kind === "monitors" ? i.m.triggers : i.kind === "hosts" ? i.h.triggers : i.w.triggers;
+  const all = candidates(i, t);
+  return Array.isArray(offered) ? all.filter((o) => offered.includes(o.type)) : all;
+}
+
+function candidates(i: Item, t: Strings): AutomateOption[] {
   if (i.kind === "monitors") {
     const out: AutomateOption[] = [
       { type: "went_down", label: t.autoWentDown },
