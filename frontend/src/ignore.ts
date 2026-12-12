@@ -327,11 +327,11 @@ export class WatchforIgnore extends LitElement {
     const t = this.t;
     const choices = this._choices;
     if (!t || !this.item || !choices.length) return nothing;
-    return html`<button class="ign" type="button" ?disabled=${this._busy} title=${t.ignoreTitle} aria-label=${`${t.ignore}: ${this.item.name}`}
+    return html`<button class="ign" type="button" ?disabled=${this._busy} title=${t.ignoreTitle} aria-label=${`${t.ignore}${t.colon}${this.item.name}`}
         aria-haspopup="menu" aria-expanded=${this.open ? "true" : "false"} @click=${this._toggle}>
         ${icon(ICONS.hide)}<span class="lbl">${t.ignore}</span>
       </button>
-      <div class="menu" popover="auto" role="menu" aria-label=${`${t.ignore}: ${this.item.name}`} @toggle=${this._toggled} @keydown=${this._keys}>
+      <div class="menu" popover="auto" role="menu" aria-label=${`${t.ignore}${t.colon}${this.item.name}`} @toggle=${this._toggled} @keydown=${this._keys}>
         ${choices.map(
           (c) => html`<button type="button" role="menuitem" class="mi" data-choice=${c.id} @click=${() => void this._choose(c)}>
             <span class="mt">${c.label}</span>${c.sub ? html`<span class="ms">${c.sub}</span>` : nothing}
