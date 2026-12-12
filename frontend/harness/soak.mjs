@@ -8,7 +8,9 @@ import { serve } from "./serve.mjs";
 const MINUTES = Number(process.env.SOAK_MINUTES || 120);
 const STEP_MIN = 10;
 const server = await serve(0);
-const url = `http://127.0.0.1:${server.address().port}/harness/index.html?view=big&push=15000&count=500`;
+const V2 = process.env.SOAK_VIEW === "v2";
+const url = `http://127.0.0.1:${server.address().port}/harness/index.html?view=${V2 ? "v2&scenario=big" : "big"}&push=15000&count=500`;
+const CARD = V2 ? "watchfor-panel-card" : "watchfor-status-card";
 const browser = await chromium.launch({ args: ["--js-flags=--expose-gc"] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
@@ -35,17 +37,17 @@ const t0 = Date.now();
 await page.goto(url);
 await page.waitForFunction(() => window.__wf?.ready === true);
 await page.clock.runFor(1000);
-const firstRender = await page.evaluate(async () => {
-  const cards = [...document.querySelectorAll("watchfor-status-card")];
+const firstRender = await page.evaluate(async (CARD) => {
+  const cards = [...document.querySelectorAll(CARD)];
   await Promise.all(cards.map((c) => c.updateComplete));
   return cards.map((c) => c.shadowRoot.querySelectorAll("li").length);
-});
+}, CARD);
 console.log("rows rendered per card (of 524 items):", firstRender.join(", "), `· page ready in ${Date.now() - t0} ms (wall)`);
 
 // Cost of one websocket push with 500 monitors (all three cards re-render).
-const pushCost = await page.evaluate(async () => {
+const pushCost = await page.evaluate(async (CARD) => {
   const h = [...window.__wf.hassCache.values()][0];
-  const cards = [...document.querySelectorAll("watchfor-status-card")];
+  const cards = [...document.querySelectorAll(CARD)];
   const runs = [];
   for (let i = 0; i < 20; i++) {
     const t = performance.now();
@@ -55,13 +57,13 @@ const pushCost = await page.evaluate(async () => {
   }
   runs.sort((a, b) => a - b);
   return { median: runs[10], p95: runs[18] };
-});
+}, CARD);
 console.log(`push → re-render of 3 cards: median ${pushCost.median.toFixed(1)} ms, p95 ${pushCost.p95.toFixed(1)} ms`);
 
 // Cost of HA replacing `hass` (happens on every entity state change in the house).
-const hassCost = await page.evaluate(async () => {
+const hassCost = await page.evaluate(async (CARD) => {
   const h = [...window.__wf.hassCache.values()][0];
-  const cards = [...document.querySelectorAll("watchfor-status-card")];
+  const cards = [...document.querySelectorAll(CARD)];
   const t = performance.now();
   for (let i = 0; i < 10000; i++) {
     const next = { ...h.hass, states: { ...h.hass.states } };
@@ -69,22 +71,42 @@ const hassCost = await page.evaluate(async () => {
   }
   await Promise.all(cards.map((c) => c.updateComplete));
   return (performance.now() - t) / 10000;
-});
+}, CARD);
 console.log(`hass replacement: ${(hassCost * 1000).toFixed(1)} µs per update for 3 cards (no re-render)`);
 
 const rows = [await sample("t=0")];
 for (let min = STEP_MIN; min <= MINUTES; min += STEP_MIN) {
   // 10 hass replacements per second for the whole step would be 6000 — do them in one go, then run the clock.
-  await page.evaluate(() => {
+  await page.evaluate((CARD) => {
     const h = [...window.__wf.hassCache.values()][0];
-    const cards = [...document.querySelectorAll("watchfor-status-card")];
+    const cards = [...document.querySelectorAll(CARD)];
     for (let i = 0; i < 6000; i++) {
       const next = { ...h.hass, states: { ...h.hass.states } };
       for (const c of cards) c.hass = next;
     }
-  });
+  }, CARD);
+  // v2: search + KPI filter + a detail dialog every step.
+  if (V2 && !process.env.SOAK_NO_UI) {
+    await page.evaluate(async () => {
+      const [hero, , monitors] = document.querySelectorAll("watchfor-panel-card");
+      const input = hero.shadowRoot.querySelector("input");
+      for (const q of ["store", "down", "ssl<14", ""]) {
+        input.value = q;
+        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        await monitors.updateComplete;
+      }
+      const kpi = hero.shadowRoot.querySelector("button.kpi");
+      kpi.click();
+      await monitors.updateComplete;
+      kpi.click();
+      await monitors.updateComplete;
+      monitors.shadowRoot.querySelector("button.mtile")?.click();
+      await new Promise((r) => setTimeout(r, 0));
+      monitors.shadowRoot.querySelector("watchfor-detail")?.close();
+    });
+  }
   // Exercise the UI: expand, page, collapse.
-  if (!process.env.SOAK_NO_UI) await page.evaluate(async () => {
+  if (!V2 && !process.env.SOAK_NO_UI) await page.evaluate(async () => {
     const card = document.querySelector("watchfor-status-card");
     const fold = card.shadowRoot.querySelector(".fold");
     fold?.click();

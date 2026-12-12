@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { daysFromIncidents, dayTone, downsample, historyDays, historySeries, sparkGeometry } from "../src/charts";
 import { fetchHistory, historyRefreshIn, POLL_INTERVAL_MS, RELEASE_GRACE_MS, resetHistoryCache, StatusSource, type SourceSnapshot } from "../src/data";
-import { buildDashboard, MAX_TILES } from "../src/dashboard";
+import { buildDashboard } from "../src/dashboard";
 import type { HomeAssistant, StatusPayload } from "../src/types";
 
 // Minimal document for the visibility handling in data.ts (tests run in node).
@@ -281,8 +281,8 @@ describe("charts", () => {
   });
 });
 
-describe("dashboard strategy", () => {
-  const p = (n: number): StatusPayload => ({
+describe("dashboard strategy (v2)", () => {
+  const p = (n: number, extra: Partial<StatusPayload["entries"][number]> = {}): StatusPayload => ({
     entries: [
       {
         entry_id: "e",
@@ -293,32 +293,35 @@ describe("dashboard strategy", () => {
         ],
         hosts: [{ id: "h", name: "NAS", status: "up" }],
         watches: [{ id: "w", name: "Online", state: "ok", monitor_id: "hb" }],
+        ...extra,
       },
     ],
   });
-  const cards = (cfg: ReturnType<typeof buildDashboard>) => cfg.views[0]!.sections.flatMap((s) => s.cards);
+  const view = (cfg: ReturnType<typeof buildDashboard>, i = 0) => cfg.views[i] as { path: string; max_columns: number; sections: { column_span: number; cards: Record<string, unknown>[] }[] };
+  const parts = (cfg: ReturnType<typeof buildDashboard>, i = 0) => view(cfg, i).sections.flatMap((s) => s.cards.map((c) => (c.part === "row" ? `row:${(c.parts as string[]).join("+")}` : c.part)));
 
-  it("builds all sections with tiles for small orgs", () => {
+  it("builds hero, attention+home health, monitors, servers on a 4-column full-width view", () => {
     const cfg = buildDashboard({ type: "custom:watchfor" }, p(3), "en");
-    const headings = cards(cfg).filter((c) => c.type === "heading").map((c) => c.heading);
-    expect(headings).toEqual(["Problems now", "Open incidents", "Websites & APIs", "Other monitors", "Servers", "Home health (watches)"]);
-    expect(cards(cfg).filter((c) => c.type === "custom:watchfor-monitor-card")).toHaveLength(4);
-    // The HA-watch heartbeat is not duplicated under "Other monitors".
-    expect(cards(cfg).some((c) => c.monitor_id === "hb")).toBe(false);
+    expect(parts(cfg)).toEqual(["hero", "row:attention+watches", "monitors", "hosts"]);
+    expect(view(cfg).max_columns).toBe(4);
+    expect(view(cfg).sections.every((s) => s.column_span === 4)).toBe(true);
+    expect(cfg.views).toHaveLength(1);
   });
-  it("switches to the compact grid for big orgs", () => {
-    const cfg = buildDashboard({ type: "custom:watchfor" }, p(MAX_TILES + 1), "en");
-    expect(cards(cfg).filter((c) => c.type === "custom:watchfor-monitor-card")).toHaveLength(1);
-    expect(cards(cfg).some((c) => c.layout === "grid")).toBe(true);
+  it("adds certificates (panel + view) when SSL/domain data exists", () => {
+    const cfg = buildDashboard({ type: "custom:watchfor" }, p(2, { monitors: [{ id: "c", name: "Cert", status: "up", type: "ssl", ssl_days_left: 9 }] }), "en");
+    expect(parts(cfg)).toContain("row:hosts+certificates");
+    const row = view(cfg).sections.flatMap((s) => s.cards).find((c) => c.part === "row" && (c.parts as string[]).includes("certificates"));
+    expect(row).toMatchObject({ limit: 6, view_all_path: "certificates" });
+    expect(view(cfg, 1).path).toBe("certificates");
+    expect(parts(cfg, 1)).toEqual(["certificates"]);
   });
-  it("respects section choice and tag filter", () => {
-    const cfg = buildDashboard({ type: "custom:watchfor", sections: ["websites"], tags: ["a"] }, p(4), "lt");
-    const tiles = cards(cfg).filter((c) => c.type === "custom:watchfor-monitor-card");
-    expect(tiles.map((c) => c.monitor_id)).toEqual(["w1", "w3"]);
-    expect(cards(cfg).find((c) => c.type === "heading")?.heading).toBe("Svetainės ir API");
+  it("keeps v0.1 section names working and passes the tag filter to every panel", () => {
+    const cfg = buildDashboard({ type: "custom:watchfor", sections: ["websites", "servers"], tags: ["a"] }, p(4), "lt");
+    expect(parts(cfg)).toEqual(["hero", "monitors", "hosts"]);
+    expect(view(cfg).sections.flatMap((s) => s.cards).every((c) => (c.tags as string[])?.[0] === "a")).toBe(true);
   });
-  it("shows the set-up card when not connected", () => {
+  it("shows the hero (set-up hint) when not connected", () => {
     const cfg = buildDashboard({ type: "custom:watchfor" }, undefined, "en");
-    expect(cards(cfg)).toEqual([{ type: "custom:watchfor-status-card", title: "WatchFor" }]);
+    expect(view(cfg).sections.flatMap((s) => s.cards)).toEqual([{ type: "custom:watchfor-panel-card", part: "hero" }]);
   });
 });

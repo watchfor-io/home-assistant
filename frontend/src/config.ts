@@ -14,7 +14,14 @@ import type {
 export const STATUS_CARD_TYPE = "watchfor-status-card";
 export const MONITOR_CARD_TYPE = "watchfor-monitor-card";
 export const ALL_KINDS: ShowKind[] = ["monitors", "hosts", "watches"];
-export const ALL_SECTIONS: StrategySection[] = ["problems", "incidents", "websites", "servers", "home"];
+export const ALL_SECTIONS: StrategySection[] = ["hero", "attention", "watches", "monitors", "hosts", "certificates"];
+const LEGACY_SECTIONS: Record<string, StrategySection> = {
+  problems: "attention",
+  incidents: "attention",
+  websites: "monitors",
+  servers: "hosts",
+  home: "watches",
+};
 /** Monitor types that belong under "Websites & APIs". */
 export const WEB_TYPES = [
   "http", "ssl", "dns", "browser", "api", "mcp", "grpc", "websocket", "cdn", "sitemap", "favicon",
@@ -34,6 +41,7 @@ export interface NormalizedStatusConfig {
   showUptime: boolean;
   showSparklines: boolean;
   showHeader: boolean;
+  showSearch: boolean;
   tap: TapAction;
   maxRows: number;
 }
@@ -73,6 +81,7 @@ export function normalizeStatusConfig(c: StatusCardConfig): NormalizedStatusConf
     showUptime: c.show_uptime !== false,
     showSparklines: c.show_sparklines === true,
     showHeader: c.show_header !== false,
+    showSearch: c.show_search === true,
     tap: normalizeTap(c.tap_action),
     maxRows,
   };
@@ -113,7 +122,11 @@ export function normalizeStrategyConfig(c: StrategyConfig | undefined): {
   entryId: string | undefined;
   sections: StrategySection[];
 } {
-  const sections = strList(c?.sections).filter((s): s is StrategySection => (ALL_SECTIONS as string[]).includes(s));
+  const sections = strList(c?.sections)
+    .map((s) => LEGACY_SECTIONS[s] ?? s)
+    .filter((s): s is StrategySection => (ALL_SECTIONS as string[]).includes(s));
+  // A v0.1 config listed sections explicitly; the hero (search + KPIs) is new and always welcome.
+  if (sections.length && !sections.includes("hero") && strList(c?.sections).some((s) => s in LEGACY_SECTIONS)) sections.push("hero");
   return {
     tags: strList(c?.tags),
     entryId: typeof c?.entry_id === "string" && c.entry_id ? c.entry_id : undefined,

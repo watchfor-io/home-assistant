@@ -20,7 +20,7 @@ export type NormStatus = "up" | "down" | "degraded" | "paused" | "pending" | "un
 
 export const SEVERITY_RANK: Record<Severity, number> = { problem: 0, warning: 1, neutral: 2, ok: 3, paused: 4 };
 export const RESOURCE_WARN_PCT = 90;
-export const SSL_WARN_DAYS = 7;
+export const SSL_WARN_DAYS = 14;
 export const ATTENTION_PAGE = 50;
 export const HEALTHY_PAGE = 50;
 export const DEFAULT_MAX_ROWS = 12;

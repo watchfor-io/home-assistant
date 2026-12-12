@@ -1,4 +1,5 @@
 // Harness: mounts the WatchFor cards with a mock `hass`. Query: ?view=overview|layouts|states|big|tiles|strategy&theme=light|dark&lang=en|lt
+import "./ha-icon.js";
 import "../watchfor-card.js";
 import { createHass } from "./mock.js";
 
@@ -56,7 +57,47 @@ function grid(children, cls = "") {
   return g;
 }
 
+// HA-like chrome (sidebar + toolbar with view tabs) so v2 screenshots show real proportions.
+function haChrome(active, tabs) {
+  document.body.classList.add("ha-chrome");
+  const side = document.createElement("nav");
+  side.className = "ha-sidebar";
+  side.setAttribute("aria-hidden", "true");
+  side.innerHTML = `<div class="ha-brand">Home Assistant</div>` +
+    [["mdi:view-dashboard", "Overview"], ["mdi:map", "Map"], ["mdi:lightning-bolt", "Energy"], ["mdi:pulse", "WatchFor", true], ["mdi:format-list-bulleted", "Activity"], ["mdi:chart-box", "History"], ["mdi:play-box-multiple", "Media"]]
+      .map(([i, n, on]) => `<div class="ha-item${on ? " on" : ""}"><ha-icon icon="${i}"></ha-icon><span>${n}</span></div>`).join("") +
+    `<div class="ha-spacer"></div><div class="ha-item"><ha-icon icon="mdi:cog"></ha-icon><span>Settings</span></div><div class="ha-item"><span class="ha-avatar">D</span><span>Demo</span></div>`;
+  document.body.prepend(side);
+  for (const el of side.querySelectorAll("ha-icon")) el.icon = el.getAttribute("icon");
+  const bar = document.querySelector(".toolbar");
+  bar.innerHTML = `<span class="ha-title">WatchFor</span><div class="ha-tabs">${tabs.map((t, i) => `<span class="ha-tab${i === active ? " on" : ""}">${t}</span>`).join("")}</div>`;
+}
+
+async function renderStrategy(viewIdx) {
+  const Strategy = customElements.get("ll-strategy-dashboard-watchfor");
+  const { hass } = hassFor(q.get("scenario") || "owner");
+  await new Promise((r) => setTimeout(r, 80));
+  const cfg = await Strategy.generate({ type: "custom:watchfor" }, hass);
+  haChrome(viewIdx, cfg.views.map((v) => v.title));
+  root.className = "sections-view";
+  for (const section of cfg.views[viewIdx].sections) {
+    for (const cc of section.cards) {
+      const el = document.createElement(cc.type.replace("custom:", ""));
+      el.setConfig(cc);
+      el.hass = hass;
+      root.append(el);
+    }
+  }
+  window.__strategyConfig = cfg;
+}
+
 const views = {
+  async v2() {
+    await renderStrategy(0);
+  },
+  async v2certs() {
+    await renderStrategy(1);
+  },
   overview() {
     document.getElementById("viewtitle").textContent = "Home";
     root.append(

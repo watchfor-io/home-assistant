@@ -49,8 +49,10 @@ export const baseStyles = css`
     width: 20px;
     height: 20px;
   }
-  .status-icon ha-icon {
-    --mdc-icon-size: 20px;
+  ha-icon.icon {
+    --mdc-icon-size: 100%;
+    display: inline-flex;
+    color: inherit;
   }
   .chip {
     display: inline-flex;
@@ -90,7 +92,7 @@ export const baseStyles = css`
   }
   .btn.outline {
     background: transparent;
-    color: var(--wf-primary);
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wf-primary) 55%, transparent);
   }
   .btn[disabled] {
@@ -265,6 +267,40 @@ export const statusCardStyles = css`
   }
   .sections {
     padding: 4px 0 8px;
+  }
+  .local-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 16px 4px;
+    padding: 0 12px;
+    height: 38px;
+    border-radius: 19px;
+    border: 1px solid var(--wf-divider);
+    background: color-mix(in srgb, var(--wf-text) 4%, transparent);
+  }
+  .local-search:focus-within {
+    border-color: var(--wf-primary);
+  }
+  .local-search .icon {
+    width: 18px;
+    height: 18px;
+    color: var(--wf-text2);
+  }
+  .local-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--wf-text);
+    font: inherit;
+    font-size: var(--wf-fs-m);
+  }
+  mark {
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 38%, transparent);
+    color: inherit;
+    border-radius: 3px;
   }
   .section + .section {
     margin-top: 4px;
