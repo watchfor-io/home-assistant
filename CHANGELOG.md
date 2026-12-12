@@ -59,6 +59,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   "Svetainė (HTTP)") instead of raw type ids like "INTEGRITY".
 - The dashboard no longer shows the same problem under both "Problems now"
   and "Open incidents".
+- The *Home health* tile and the *Home health* panel now count the same
+  watches (the tile said "2 of 2 OK" while the panel said "3 of 3 OK").
 - Lithuanian dashboard and card editor use Home Assistant's terms
   ("subjektas", "prietaisas").
 
