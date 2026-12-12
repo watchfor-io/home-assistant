@@ -168,6 +168,7 @@ export const ptBR: Strings = {
   undo: "Desfazer",
   undoSkipped: "Nada foi desfeito: essa configuração mudou desde então",
   probablyOff: (kind) => ({ tv: "TV — provavelmente desligada", speaker: "Alto-falante — provavelmente desligado", console: "Console — provavelmente desligado" })[kind] ?? "TV — provavelmente desligada",
+  notCounted: "não contado",
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar offline após",
   settingsMedia: "Não considerar TVs, alto-falantes e consoles offline (costumam ficar desligados)",

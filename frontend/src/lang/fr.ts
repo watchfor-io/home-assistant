@@ -160,6 +160,7 @@ export const fr: Strings = {
   undo: "Annuler",
   undoSkipped: "Impossible d'annuler : ce paramètre a été modifié entre-temps",
   probablyOff: (kind) => ({ tv: "Téléviseur — probablement éteint", speaker: "Enceinte — probablement éteinte", console: "Console — probablement éteinte" })[kind] ?? "Téléviseur — probablement éteint",
+  notCounted: "non compté",
   ignoredChip: (n) => `${n} ${plural("fr", n, { one: "ignoré", other: "ignorés" })}`,
   settingsOfflineAfter: "Un appareil est considéré comme hors ligne après",
   settingsMedia: "Ne pas considérer les téléviseurs, enceintes et consoles comme hors ligne (ils sont souvent éteints)",

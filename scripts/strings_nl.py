@@ -336,6 +336,7 @@ S = {
                     "battery_integrations": "Bijna lege batterijen: batterijen controleren van",
                     "device_integrations": "Offline apparaten: apparaten bewaken van",
                     "ignore_orphaned": "Apparaten van niet-actieve integraties negeren",
+                    "ignore_media_devices": "Tv’s, speakers en consoles niet als offline tellen",
                     "coordinators": "Te bewaken Zigbee-coördinatoren",
                 },
                 "data_description": {
@@ -343,6 +344,7 @@ S = {
                     "battery_integrations": "Alleen integraties die hierboven ook zijn aangevinkt, tellen mee. Integraties die je later toevoegt, worden ook gecontroleerd.",
                     "device_integrations": "Integraties die je later toevoegt, worden ook bewaakt.",
                     "ignore_orphaned": ignore_orphaned_description,
+                    "ignore_media_devices": "Ze staan vaak uit. Ze blijven zichtbaar in de details van Apparaatstatus, als ‘niet meegeteld’.",
                     "coordinators": "Gebruikt door de bewaking ‘Zigbee-coördinator’ (Ingebouwde bewakingen). Een ZHA die sinds de start van Home Assistant nog niet is gestart, telt niet mee — Systeemstatus meldt dat.",
                 },
             },

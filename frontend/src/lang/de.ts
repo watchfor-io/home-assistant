@@ -163,6 +163,7 @@ export const de: Strings = {
   undo: "Rückgängig",
   undoSkipped: "Nicht rückgängig gemacht: Die Einstellung wurde inzwischen geändert",
   probablyOff: (kind) => ({ tv: "Fernseher – wahrscheinlich ausgeschaltet", speaker: "Lautsprecher – wahrscheinlich ausgeschaltet", console: "Konsole – wahrscheinlich ausgeschaltet" })[kind] ?? "Fernseher – wahrscheinlich ausgeschaltet",
+  notCounted: "nicht gezählt",
   ignoredChip: (n) => `Ignoriert: ${n}`,
   // Built like settingsThreshold just above it ("Batterie gilt als schwach unter") and the options flow ("Ein Gerät gilt als … nach").
   settingsOfflineAfter: "Gerät gilt als offline nach",

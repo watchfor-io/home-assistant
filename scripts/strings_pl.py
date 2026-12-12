@@ -323,6 +323,7 @@ S = {
                     "battery_integrations": "Słabe baterie: sprawdzaj baterie z",
                     "device_integrations": "Urządzenia offline: obserwuj urządzenia z",
                     "ignore_orphaned": "Ignoruj urządzenia niedziałających integracji",
+                    "ignore_media_devices": "Nie uznawaj telewizorów, głośników i konsol za offline",
                     "coordinators": "Obserwowane koordynatory Zigbee",
                 },
                 "data_description": {
@@ -330,6 +331,7 @@ S = {
                     "battery_integrations": "Liczą się tylko integracje zaznaczone także wyżej. Integracje dodane później też są sprawdzane.",
                     "device_integrations": "Integracje dodane później też są obserwowane.",
                     "ignore_orphaned": "Urządzenia integracji wyłączonej, niewczytanej lub usuniętej pozostają „niedostępne” na zawsze: to pozostałości, a nie urządzenia, które przestały odpowiadać.",
+                    "ignore_media_devices": "Często są wyłączone. Nadal widać je w szczegółach kondycji urządzeń jako „nie liczone”.",
                     "coordinators": "Używane przez obserwację „Koordynator Zigbee” (Wbudowane obserwacje). ZHA, która nie uruchomiła się ani razu od startu Home Assistant, nie jest liczona – zgłasza ją kondycja systemu.",
                 },
             },

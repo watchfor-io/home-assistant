@@ -36,6 +36,7 @@ from .const import (
     CONF_SNOOZED_DEVICES,
     CONF_UNAVAILABLE_MINUTES,
     DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_IGNORE_MEDIA,
     DEFAULT_UNAVAILABLE_MINUTES,
     DOMAIN,
     SCOPE_ALL,
@@ -209,7 +210,7 @@ def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[st
                     options.get(CONF_SNOOZED_BATTERIES) or {}
                 ).items()
             ],
-            "ignore_media": bool(options.get(CONF_IGNORE_MEDIA, False)),
+            "ignore_media": bool(options.get(CONF_IGNORE_MEDIA, DEFAULT_IGNORE_MEDIA)),
             "unavailable_minutes": int(
                 options.get(CONF_UNAVAILABLE_MINUTES, DEFAULT_UNAVAILABLE_MINUTES)
             ),

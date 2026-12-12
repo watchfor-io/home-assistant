@@ -292,6 +292,7 @@ S = {
                     "battery_integrations": "Low batteries: check batteries of",
                     "device_integrations": "Offline devices: watch devices of",
                     "ignore_orphaned": "Ignore devices of integrations that aren't running",
+                    "ignore_media_devices": "Don't count TVs, speakers and consoles as offline",
                     "coordinators": "Zigbee coordinators to watch",
                 },
                 "data_description": {
@@ -299,6 +300,7 @@ S = {
                     "battery_integrations": "Only integrations also ticked above count. Integrations you add later are checked too.",
                     "device_integrations": "Integrations you add later are watched too.",
                     "ignore_orphaned": "Devices of an integration that is disabled, not loaded or removed stay “unavailable” for good: leftovers, not devices that dropped off.",
+                    "ignore_media_devices": "They are often switched off. They still show in Device health's details, as “not counted”.",
                     "coordinators": "Used by the Zigbee coordinator watch (Built-in watches). A ZHA that never started since Home Assistant started is not counted — System health reports it.",
                 },
             },

@@ -350,7 +350,9 @@ async def test_device_health_after_a_restart(
     start = dt_util.utcnow()
     hass.set_state(CoreState.starting)
     try:
-        evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
+        evaluator = DeviceHealthEvaluator(
+            hass, "device_health", "x", {"ignore_media_devices": False}
+        )
     finally:
         hass.set_state(CoreState.running)
 
@@ -370,7 +372,9 @@ async def test_device_health_after_a_restart(
     assert result.reason.startswith("Offline devices (1): TV unavailable")
 
     # Set up while running (a reload): no hold, the usual OK meanwhile.
-    reloaded = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    reloaded = DeviceHealthEvaluator(
+        hass, "device_health", "x", {"ignore_media_devices": False}
+    )
     assert reloaded.evaluate(start + timedelta(minutes=10)).ok is True
 
 

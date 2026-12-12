@@ -5,7 +5,7 @@ import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
-import { detailSummary, expiryTone, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
+import { detailSummary, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -364,6 +364,13 @@ export class WatchforDetail extends LitElement {
         .items li.line watchfor-ignore[open] {
           opacity: 1;
         }
+      }
+      .items li.quiet {
+        color: var(--wf-text2);
+      }
+      .items li.quiet .s {
+        white-space: normal;
+        text-align: end;
       }
       .items li.ghost {
         max-height: 80px;
@@ -820,8 +827,14 @@ export class WatchforDetail extends LitElement {
     const item = this._item;
     const ghosts = item ? ghostsOf(item.key) : [];
     const ghostRow = (g: Ghost) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${ghostLine(this, this.hass, g, t)}</li>`;
+    // Offline TVs, speakers and consoles left out by the switch: listed quietly, not counted.
+    const quiet = quietItems(w);
+    const quietRows = quiet.map((x) => {
+      const kind = mediaKind(x.hint) ?? "tv";
+      return html`<li class="line quiet" title=${sinceLabel(x.sinceMs, now, t, lang) ?? ""}>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.probablyOff(kind)} · ${t.notCounted}</span></li>`;
+    });
     if (!d) {
-      if (ghosts.length) return html`<div><ul class="items">${ghosts.map(ghostRow)}</ul>${scope}</div>`;
+      if (ghosts.length || quiet.length) return html`<div><ul class="items">${ghosts.map(ghostRow)}${quietRows}</ul>${scope}</div>`;
       return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
     }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
@@ -865,6 +878,7 @@ export class WatchforDetail extends LitElement {
             ${item ? html`<watchfor-ignore .hass=${this.hass} .entryId=${item.entryId} .watchKey=${item.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>` : nothing}
           </li>`;
         })}
+        ${quietRows}
       </ul>
       ${d.partial ? html`<div class="note">${t.moreItems(d.total - d.items.length)}</div>` : nothing}
       ${scope}

@@ -68,6 +68,7 @@ from .const import (
     COORDINATOR_GRACE,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
     DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_IGNORE_MEDIA,
     DEFAULT_INTEGRATION_GRACE_MINUTES,
     DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_UNAVAILABLE_MINUTES,
@@ -634,7 +635,9 @@ class DeviceHealthEvaluator(Evaluator):
             options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
         )
         self.ignore_orphaned = bool(options.get(CONF_IGNORE_ORPHANED, True))
-        self.ignore_media = bool(options.get(CONF_IGNORE_MEDIA, False))
+        self.ignore_media = bool(options.get(CONF_IGNORE_MEDIA, DEFAULT_IGNORE_MEDIA))
+        # Offline TVs, speakers and consoles left out by that switch just now.
+        self.media_hidden = 0
         self.snoozed_devices = set(options.get(CONF_SNOOZED_DEVICES) or {})
         self.snoozed_batteries = set(options.get(CONF_SNOOZED_BATTERIES) or {})
         # Snoozes whose condition is met; the manager drops them from the
@@ -872,6 +875,7 @@ class DeviceHealthEvaluator(Evaluator):
         unavailable: list[tuple[datetime, str, str]] = []
         items: list[ReportItem] = []
         item_of: dict[str, int] = {}
+        self.media_hidden = 0
         # Something that may yet turn out to be a problem (offline, but not
         # for long enough; a battery not reported yet).
         waiting = False
@@ -899,8 +903,6 @@ class DeviceHealthEvaluator(Evaluator):
                 if offline
                 else None
             )
-            if hint and self.ignore_media:
-                continue
             # The device's row in the report: its first entity that isn't
             # about people or places (those never get details).
             shown = next(
@@ -908,6 +910,25 @@ class DeviceHealthEvaluator(Evaluator):
             )
             name = device_name(device_id, device_id)
             since = max(s.last_changed for s in states)
+            if hint and self.ignore_media:
+                # Probably switched off: not counted, but still listed (quietly).
+                self.media_hidden += 1
+                if shown is not None:
+                    items.append(
+                        entity_item(
+                            hass,
+                            shown.entity_id,
+                            kind=KIND_DEVICE,
+                            ok=True,
+                            name=name,
+                            ha_state=shown,
+                            state=shown.state,
+                            since=since,
+                            hint=hint,
+                            quiet=True,
+                        )
+                    )
+                continue
             gone = offline and now - since >= self.unavailable_for
             waiting = waiting or (offline and not gone)
             if gone:

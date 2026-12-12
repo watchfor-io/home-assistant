@@ -118,6 +118,26 @@ export function demoEntries(scenario) {
   }
   if (scenario === "empty") return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 20_000), open_incidents: 0, monitors: [], hosts: [], watches: [] }];
   // 0.3.1: a warning-level problem (amber, not red), and one reported OK whose incident WatchFor is closing.
+  // 0.3.3: a TV switched off with the default "don't count TVs and speakers": listed, not counted.
+  if (scenario === "mediaquiet") {
+    for (const m of monitors) {
+      if (m.status !== "paused") m.status = "up";
+      m.open_incident = null;
+    }
+    hosts[0].cpu_pct = 23;
+    watches[4].state = "ok";
+    watches[4].reason = null;
+    Object.assign(watches[2], {
+      id: "device_health",
+      state: "ok",
+      reason: "24 devices online, no low batteries",
+      problems: 0,
+      ignored: 1,
+      scope: { integrations: 15, watched: 15, batteries: 14 },
+      items: [{ kind: "offline", ok: true, quiet: true, name: "Samsung Q77AA 75 TV", since: iso(t - 3 * 60 * MIN), entity_id: "media_player.samsung_q77aa_75_tv", device_id: "dev-tv", integration: "dlna_dmr", hint: "tv" }],
+    });
+    return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: 0, incidents: [], monitors, hosts, watches }];
+  }
   // 0.3.2: "Ignore" - a TV that is switched off, a plug, a phone's battery; one warning incident.
   if (scenario === "ignore") {
     for (const m of monitors) {

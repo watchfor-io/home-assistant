@@ -337,6 +337,7 @@ S = {
                     "battery_integrations": "Schwache Batterien: Batterien prüfen von",
                     "device_integrations": "Offline-Geräte: Geräte überwachen von",
                     "ignore_orphaned": ignore_orphaned,
+                    "ignore_media_devices": "Fernseher, Lautsprecher und Konsolen nicht als offline zählen",
                     "coordinators": "Zu überwachende Zigbee-Koordinatoren",
                 },
                 "data_description": {
@@ -344,6 +345,7 @@ S = {
                     "battery_integrations": "Es zählen nur Integrationen, die auch oben angehakt sind. Später hinzugefügte Integrationen werden ebenfalls geprüft.",
                     "device_integrations": "Später hinzugefügte Integrationen werden ebenfalls überwacht.",
                     "ignore_orphaned": ignore_orphaned_description,
+                    "ignore_media_devices": "Sie sind oft ausgeschaltet. In den Details des Gerätezustands stehen sie weiter, als „nicht gezählt“.",
                     "coordinators": "Wird vom Wächter „Zigbee-Koordinator“ verwendet (Eingebaute Wächter). Eine ZHA-Integration, die seit dem Start von Home Assistant noch nie lief, zählt nicht – sie meldet der Systemzustand.",
                 },
             },

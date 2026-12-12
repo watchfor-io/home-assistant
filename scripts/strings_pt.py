@@ -339,6 +339,7 @@ S = {
                     "battery_integrations": "Baterias fracas: verificar as baterias de",
                     "device_integrations": "Dispositivos offline: monitorizar os dispositivos de",
                     "ignore_orphaned": "Ignorar dispositivos de integrações que não estão a funcionar",
+                    "ignore_media_devices": "Não considerar televisores, colunas e consolas offline",
                     "coordinators": "Coordenadores Zigbee a monitorizar",
                 },
                 "data_description": {
@@ -346,6 +347,7 @@ S = {
                     "battery_integrations": "Só contam as integrações também assinaladas acima. As integrações que adicionar mais tarde também são verificadas.",
                     "device_integrations": "As integrações que adicionar mais tarde também são monitorizadas.",
                     "ignore_orphaned": ignore_orphaned_description,
+                    "ignore_media_devices": "Costumam estar desligados. Continuam visíveis nos detalhes da Saúde dos dispositivos, como «não contado».",
                     "coordinators": "Usado pela monitorização «Coordenador Zigbee» (Monitorizações predefinidas). Um ZHA que não chegou a iniciar desde o arranque do Home Assistant não é contado — é a Saúde do sistema que o reporta.",
                 },
             },
