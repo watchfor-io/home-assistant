@@ -337,12 +337,13 @@ async def test_device_health_many_items(
 ) -> None:
     """Long lists are cut after five names."""
     hass.config.language = "lt"
-    for n in range(7):
+    for n in range(9):
         device = _device(device_registry, config_entry, f"D{n}")
         entity_id = entity_registry.async_get_or_create(
             "sensor", "zha", f"s{n}", device_id=device.id
         ).entity_id
-        hass.states.async_set(entity_id, "unavailable")
+        # Two stay online: 7 of 9 is not "the whole integration went away".
+        hass.states.async_set(entity_id, "unavailable" if n < 7 else "on")
     evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
     result = evaluator.evaluate(NOW + timedelta(hours=1))
     assert result.problems == 7

@@ -102,6 +102,8 @@ export interface DetailItem {
   value: string | null;
   entityId: string | null;
   deviceId: string | null;
+  /** A group's devices (e.g. every device of an integration that went offline together). */
+  members?: DetailItem[];
 }
 
 export interface WatchDetails {
@@ -198,15 +200,28 @@ export function parseReason(reason: string, now: number): WatchDetails | null {
 export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
   if (Array.isArray(w.items) && w.items.length) {
     const counts: Partial<Record<DetailKind, number>> = {};
-    const items = w.items
+    const all = w.items
       .filter((x): x is WfWatchItem => !!x && typeof x.name === "string")
       .map((x) => {
         const kind = kindOf(x.kind);
-        counts[kind] = (counts[kind] ?? 0) + 1;
         const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;
-        return { kind, name: x.name, sinceMs: toMillis(x.since ?? null), value, entityId: x.entity_id ?? null, deviceId: x.device_id ?? null };
+        const item: DetailItem = { kind, name: x.name, sinceMs: toMillis(x.since ?? null), value, entityId: x.entity_id ?? null, deviceId: x.device_id ?? null };
+        return { item, group: x.group ?? null };
       });
-    const total = typeof w.problems === "number" && w.problems > items.length ? w.problems : items.length;
+    // Grouped devices sit under their summary row (one row for an integration that went offline).
+    const items: DetailItem[] = [];
+    for (const { item, group } of all) {
+      if (group) continue;
+      const members = all.filter((m) => m.group === item.name && item.kind === "integration").map((m) => m.item);
+      if (members.length) {
+        item.kind = "offline";
+        item.members = members;
+        counts.offline = (counts.offline ?? 0) + members.length;
+      } else counts[item.kind] = (counts[item.kind] ?? 0) + 1;
+      items.push(item);
+    }
+    const shown = items.reduce((n, x) => n + (x.members?.length ?? 1), 0);
+    const total = typeof w.problems === "number" && w.problems > shown ? w.problems : items.length;
     return { counts, items, total, partial: total > items.length };
   }
   if (w.reason && String(w.state).toLowerCase() === "failing") return parseReason(w.reason, now);

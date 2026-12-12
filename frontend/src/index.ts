@@ -4,6 +4,7 @@ import { MONITOR_CARD_TYPE, STATUS_CARD_TYPE } from "./config";
 import { statusSource } from "./data";
 import { WatchforConfirm } from "./confirm";
 import { WatchforDetail } from "./detail";
+import { WatchforSettings } from "./settings";
 import { WatchforMonitorCardEditor, WatchforPanelCardEditor, WatchforStatusCardEditor, WatchforStrategyEditor } from "./editors";
 import { WatchforPanelCard } from "./panel-card";
 import { resolveMonitor, WatchforMonitorCard } from "./monitor-card";
@@ -29,6 +30,7 @@ define("watchfor-spark", WatchforSpark);
 define("watchfor-panel-card", WatchforPanelCard);
 define("watchfor-panel-card-editor", WatchforPanelCardEditor);
 define("watchfor-detail", WatchforDetail);
+define("watchfor-settings", WatchforSettings);
 define("watchfor-confirm", WatchforConfirm);
 define("ll-strategy-dashboard-watchfor", WatchforDashboardStrategy as unknown as CustomElementConstructor);
 

@@ -1,0 +1,124 @@
+"""'If you no longer use <integration>…': a Repairs issue and the dashboard card.
+
+Device health groups an integration whose devices went offline together (see
+``DeviceHealthEvaluator``) at once — that wording is neutral. Only after the
+devices stayed offline for ``ABANDON_SUGGEST_AFTER`` does this module suggest
+to stop watching it: a router, Wi-Fi or power outage must never invite
+switching monitoring off while it lasts. Answers: stop watching it (WatchFor's
+scope only — it never deletes or disables another integration), open it in
+Home Assistant, or keep watching (remembered, and undoable in the settings).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+from typing import Any, Final
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
+
+from .const import (
+    CONF_ABANDON_DISMISSED,
+    CONF_BATTERY_INTEGRATIONS_EXCLUDED,
+    CONF_DEVICE_INTEGRATIONS_EXCLUDED,
+    DOMAIN,
+)
+from .watches import AbandonedIntegration
+
+ISSUE_PREFIX = "abandoned_integration"
+# A real outage is short; a removed or replaced integration stays offline.
+ABANDON_SUGGEST_AFTER: Final = timedelta(hours=6)
+
+
+def issue_id(entry_id: str, domain: str) -> str:
+    """One issue per WatchFor entry and integration."""
+    return f"{ISSUE_PREFIX}_{entry_id}_{domain}"
+
+
+def stop_watching(options: Mapping[str, Any], domain: str) -> dict[str, Any]:
+    """Options without the integration in device health (offline and batteries)."""
+    result = dict(options)
+    for key in (CONF_DEVICE_INTEGRATIONS_EXCLUDED, CONF_BATTERY_INTEGRATIONS_EXCLUDED):
+        result[key] = sorted({*(options.get(key) or []), domain})
+    return result
+
+
+def keep_watching(options: Mapping[str, Any], domain: str) -> dict[str, Any]:
+    """Options that remember not to suggest this integration again."""
+    return {
+        **options,
+        CONF_ABANDON_DISMISSED: sorted(
+            {*(options.get(CONF_ABANDON_DISMISSED) or []), domain}
+        ),
+    }
+
+
+def unkeep(options: Mapping[str, Any], domain: str) -> dict[str, Any]:
+    """Options that may suggest this integration again (undo "keep watching")."""
+    return {
+        **options,
+        CONF_ABANDON_DISMISSED: [
+            d for d in options.get(CONF_ABANDON_DISMISSED) or [] if d != domain
+        ],
+    }
+
+
+def suggestions(
+    options: Mapping[str, Any],
+    found: Mapping[str, AbandonedIntegration],
+    now: datetime,
+) -> list[AbandonedIntegration]:
+    """What to suggest: offline long enough, and not dismissed before."""
+    dismissed = set(options.get(CONF_ABANDON_DISMISSED) or [])
+    return [
+        info
+        for domain, info in sorted(found.items())
+        if domain not in dismissed and now - info.since >= ABANDON_SUGGEST_AFTER
+    ]
+
+
+@callback
+def async_delete_issues(hass: HomeAssistant, entry_id: str) -> None:
+    """Remove this entry's suggestions (entry removed or disabled)."""
+    prefix = f"{ISSUE_PREFIX}_{entry_id}_"
+    for domain_key, existing in list(ir.async_get(hass).issues):
+        if domain_key == DOMAIN and existing.startswith(prefix):
+            ir.async_delete_issue(hass, DOMAIN, existing)
+
+
+@callback
+def async_sync_issues(
+    hass: HomeAssistant,
+    entry_id: str,
+    options: Mapping[str, Any],
+    found: Mapping[str, AbandonedIntegration],
+    lang_since: dict[str, str],
+    *,
+    now: datetime,
+) -> None:
+    """Raise an issue for each suggestion; remove the ones that went away."""
+    wanted = {info.domain: info for info in suggestions(options, found, now)}
+    registry = ir.async_get(hass)
+    prefix = f"{ISSUE_PREFIX}_{entry_id}_"
+    for (domain_key, existing), _ in list(registry.issues.items()):
+        if domain_key == DOMAIN and existing.startswith(prefix):
+            if existing.removeprefix(prefix) not in wanted:
+                ir.async_delete_issue(hass, DOMAIN, existing)
+    for domain, info in wanted.items():
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id(entry_id, domain),
+            is_fixable=True,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="abandoned_integration",
+            translation_placeholders={
+                "name": info.name,
+                "count": str(info.count),
+                "since": lang_since.get(domain, ""),
+                "domain": domain,
+            },
+            data={"entry_id": entry_id, "domain": domain, "name": info.name},
+        )

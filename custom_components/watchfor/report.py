@@ -123,6 +123,10 @@ class ReportItem:
     integration: str | None = None
     # For the card only (opens the device); not part of the report.
     device_id: str | None = None
+    # For the card only: the group summary row this one belongs to (e.g. every
+    # device of an integration that went offline at once). The report keeps
+    # only the summary row.
+    group: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Compact JSON object (no empty fields, strings clipped)."""
@@ -273,6 +277,7 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
                 "entity_id": item.id if item.id and "." in item.id else None,
                 "device_id": item.device_id,
                 "icon": item.icon,
+                "group": item.group,
             }.items()
             if value is not None
         }
@@ -295,7 +300,8 @@ def build_report(
     limit: int = MAX_REPORT_BYTES,
 ) -> str:
     """The JSON body of a ping, problems first and within the size budget."""
-    rows: Sequence[ReportItem] = list(items)
+    # Members of a group travel as their one summary row (the 10 KB budget).
+    rows: Sequence[ReportItem] = [item for item in items if item.group is None]
     problems = [item for item in rows if not item.ok]
     fine = [item for item in rows if item.ok]
     ordered = problems + (fine if include_ok else [])

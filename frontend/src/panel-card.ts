@@ -8,10 +8,11 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { statusSource, type SourceSnapshot } from "./data";
 import type { WatchforConfirm } from "./confirm";
+import { integrationPath, openSettings, setSettings, type SettingsSection, type WatchforSettings } from "./settings";
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
 import { detailSummary, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type Expiry, type GroupId } from "./groups";
-import { ensureHaForm, fire, hassSignature, languageOf, safeUrl, toast } from "./ha";
+import { ensureHaForm, fire, hassSignature, languageOf, navigate, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { GROUP_ICONS, icon, ICONS, logomark, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import {
@@ -307,7 +308,8 @@ export class WatchforPanelCard extends LitElement {
   private _syncHidden = (): void => {
     const dialogOpen =
       [...this.renderRoot.querySelectorAll<WatchforDetail>("watchfor-detail")].some((d) => d.isOpen) ||
-      [...this.renderRoot.querySelectorAll<WatchforConfirm>("watchfor-confirm")].some((d) => d.isOpen);
+      [...this.renderRoot.querySelectorAll<WatchforConfirm>("watchfor-confirm")].some((d) => d.isOpen) ||
+      [...this.renderRoot.querySelectorAll<WatchforSettings>("watchfor-settings")].some((d) => d.isOpen);
     const empty = !dialogOpen && !this.renderRoot.querySelector(".panel");
     if (empty === this.hasAttribute("hidden")) return;
     this.style.display = empty ? "none" : "";
@@ -529,6 +531,28 @@ export class WatchforPanelCard extends LitElement {
     }
   }
 
+  private get _admin(): boolean {
+    return !!this._hass?.user?.is_admin;
+  }
+
+  private get _entryId(): string | null {
+    return this._config?.entry_id ?? this._base?.items[0]?.entryId ?? null;
+  }
+
+  /** Admins: change a setting right here (or Home Assistant's page for this entry). */
+  private _settings(section: SettingsSection): void {
+    if (this._hass) openSettings(this.renderRoot, this._hass, this._entryId, section);
+  }
+
+  private _chooseShown(): TemplateResult | typeof nothing {
+    return this._admin ? html`<button class="btn text sm choose" @click=${() => this._settings("monitors")}>${this._t.chooseShown}</button>` : nothing;
+  }
+
+  private _toIntegration = (ev?: Event): void => {
+    ev?.preventDefault();
+    navigate(integrationPath(this._entryId));
+  };
+
   private _head(path: string, title: string, extra?: TemplateResult | string | typeof nothing, tone = "neutral", src?: string): TemplateResult {
     return html`<div class="ph tone-${tone}">
       <span class="ph-icon">${icon(path)}</span>
@@ -644,6 +668,9 @@ export class WatchforPanelCard extends LitElement {
           </div>
         </div>
         ${showSearch ? this._search(results) : nothing}
+        ${this._admin
+          ? html`<button class="icon-btn gear" aria-label=${t.settingsOpen} title=${t.settingsOpen} @click=${() => this._settings("menu")}>${icon(ICONS.settings)}</button>`
+          : nothing}
       </div>
       <div class="kpis" role="group" aria-label=${t.overview}>${this._kpiTiles(k, f, b)}</div>
       ${f || (vis?.q && !vis.q.empty)
@@ -846,9 +873,17 @@ export class WatchforPanelCard extends LitElement {
   }
 
   /** The incident chip used everywhere an item has an open incident (bell + acknowledged or not). */
-  private _incidentChip(acked: boolean, title?: string | null): TemplateResult {
+  /**
+   * "Incident open · Not acknowledged". `compact` (small tiles): the bell stands for "incident open"
+   * (still read out), and the state is what's shown; it shortens with "…" rather than overflow.
+   */
+  private _incidentChip(acked: boolean, title?: string | null, compact = false): TemplateResult {
     const t = this._t;
-    return html`<span class="chip inc tone-${acked ? "work" : "error"}" title=${title ?? ""}>${icon(ICONS.incident)}${t.incidentOpen}<span class="inc-state">&nbsp;· ${acked ? t.incidentAcked : t.incidentNotAcked}</span></span>`;
+    const state = acked ? t.incidentAcked : t.incidentNotAcked;
+    const full = `${t.incidentOpen} · ${state}${title ? ` — ${title}` : ""}`;
+    return compact
+      ? html`<span class="chip inc tone-${acked ? "work" : "error"}" title=${full}>${icon(ICONS.incident)}<span class="ct"><span class="visually-hidden">${t.incidentOpen}: </span>${state}</span></span>`
+      : html`<span class="chip inc tone-${acked ? "work" : "error"}" title=${full}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></span>`;
   }
 
   private _incidents(b: Base): TemplateResult {
@@ -966,7 +1001,14 @@ export class WatchforPanelCard extends LitElement {
       </div>
       ${open && d
         ? html`<ul class="dev-list">${this._devices(d.items).map(
-            (x) => html`<li>
+            (x) => x.members
+              ? html`<li class="grp"><details>
+                  <summary>${icon(ICONS.devices)}<span class="dn">${x.name}</span><span class="ds">${t.groupOffline(x.members.length)}${x.sinceMs ? ` · ${sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12)}` : ""}</span>${icon(ICONS.chevronDown, "icon chev")}</summary>
+                  <ul>${x.members.map((m) => html`<li>${m.entityId
+                    ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: m.entityId })}>${m.name}</button>`
+                    : html`<span class="dn">${m.name}</span>`}</li>`)}</ul>
+                </details></li>`
+              : html`<li>
               ${icon(x.kind === "battery" ? ICONS.battery : ICONS.devices)}
               ${x.entityId
                 ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: x.entityId })}>${this._name(x.name, this._vis?.q)}</button>`
@@ -1001,6 +1043,7 @@ export class WatchforPanelCard extends LitElement {
     const only = this._vs.filter === "ha";
     return html`<section class="panel">
       ${this._head(ICONS.home, only ? t.kpiHa : t.homeHealth, html`<span class="ph-meta">${only ? "" : t.kpiHealthOk(health.ok, health.total)}</span>`, "neutral", t.fromHa)}
+      ${this._admin && !only ? this._abandoned(b) : nothing}
       ${watches.length
         ? html`<ul class="wgrid ${only ? "one" : ""}">${watches.map((i) => {
             const inc = itemIncidents(b, i);
@@ -1014,11 +1057,69 @@ export class WatchforPanelCard extends LitElement {
             return html`<li><button class="wtile tone-${tone}" @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
               <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws">${state}</span>
-                ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title)}</span>` : nothing}</span>
+                ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true)}</span>` : nothing}</span>
             </button></li>`;
           })}</ul>`
         : nothing}
+      ${this._admin && !only ? this._healthFoot(b) : nothing}
     </section>`;
+  }
+
+  /** "Looks like you stopped using ZHA": stop watching it, open it, or keep watching (admins). */
+  private _abandoned(b: Base): TemplateResult | typeof nothing {
+    const t = this._t;
+    const dh = b.items.find((i): i is Extract<Item, { kind: "watches" }> => i.kind === "watches" && i.w.id === "device_health");
+    const list = dh?.w.abandoned ?? [];
+    if (!list.length) return nothing;
+    const entryId = dh?.entryId;
+    const answer = async (changes: Record<string, unknown>, done: string) => {
+      if (!this._hass || this._busy) return;
+      this._busy = "abandon";
+      try {
+        await setSettings(this._hass, entryId, changes);
+        toast(this, done);
+      } catch (err) {
+        toast(this, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
+      } finally {
+        this._busy = "";
+      }
+    };
+    return html`${list.map((a) => {
+      const since = sinceLabel(toMillis(a.since ?? null), this._now, t, this._lang, this._h12) ?? "";
+      const path = `/config/integrations/integration/${encodeURIComponent(a.domain)}`;
+      return html`<div class="suggest" role="note">
+        <span class="status-icon">${icon(ICONS.devices)}</span>
+        <div class="sg-text">
+          <div class="sg-title">${t.abandonedTitle(a.name, a.count, since)}</div>
+          <div class="sg-help">${t.abandonedHelp}</div>
+          <div class="sg-actions">
+            <button class="btn sm" ?disabled=${!!this._busy} @click=${async () => {
+              const ok = await confirmIn(this.renderRoot, { title: t.stopWatchingTitle(a.name), body: t.stopWatchingBody, confirm: t.stopWatchingOk, cancel: t.cancel });
+              if (ok) await answer({ stop_watching: a.domain }, t.stoppedWatching(a.name));
+            }}>${t.stopWatching(a.name)}</button>
+            <a class="btn outline sm" href=${path} @click=${(ev: Event) => {
+              ev.preventDefault();
+              navigate(path);
+            }}>${icon(ICONS.open)}${t.openIntegration(a.name)}</a>
+            <button class="btn text sm" ?disabled=${!!this._busy} @click=${() => answer({ keep_watching: a.domain }, t.keptWatching)}>${t.keepWatching}</button>
+          </div>
+        </div>
+      </div>`;
+    })}`;
+  }
+
+  /** "Watching 5 of 7 integrations · Change", "Add a watch", "Edit watches" (admins). */
+  private _healthFoot(b: Base): TemplateResult {
+    const t = this._t;
+    const dh = b.items.find((i): i is Extract<Item, { kind: "watches" }> => i.kind === "watches" && i.w.id === "device_health");
+    const s = dh?.w.scope;
+    return html`<div class="pfoot">
+      ${s ? html`<span class="pf-scope">${t.watchingN(s.watched, s.integrations)}</span>
+        <button class="btn text sm" @click=${() => this._settings("device_health")}>${t.change}</button>` : nothing}
+      <span class="spacer"></span>
+      <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${icon(ICONS.add)}${t.addWatch}</a>
+      <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${t.editWatches}</a>
+    </div>`;
   }
 
   /* ----- monitors ----- */
@@ -1040,7 +1141,7 @@ export class WatchforPanelCard extends LitElement {
     const c = (s: string) => visible.filter((m) => m.severity === s).length;
     const meta = this._vis?.q && !this._vis.q.empty ? t.resultsN(visible.length) : t.domMonitors(visible.length, c("problem"), c("warning"), c("ok") + c("neutral"), c("paused"));
     return html`<section class="panel">
-      ${this._head(ICONS.pulse, t.kpiMonitors, html`<span class="ph-meta">${meta}</span>`, "neutral", t.fromWatchfor)}
+      ${this._head(ICONS.pulse, t.kpiMonitors, html`<span class="ph-meta">${meta}</span>${this._chooseShown()}`, "neutral", t.fromWatchfor)}
       ${pins.length ? html`<div class="pins" role="group" aria-label=${t.pinned} data-pins=${pins.join(",")}></div>` : nothing}
       ${visible.length
         ? GROUP_ORDER.filter((g) => groups.has(g)).map((g) => this._group(g, groups.get(g)!))
@@ -1137,7 +1238,7 @@ export class WatchforPanelCard extends LitElement {
     const visible = hosts.filter((i) => this._visible(i)).sort((a, c) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[c.severity] || a.name.localeCompare(c.name));
     if (!this._shown("hosts", visible.length)) return html``;
     return html`<section class="panel">
-      ${this._head(ICONS.server, t.kpiServers, html`<span class="ph-meta">${t.domHosts(visible.length, visible.filter((h) => h.status === "down").length)}</span>`, "neutral", t.fromWatchfor)}
+      ${this._head(ICONS.server, t.kpiServers, html`<span class="ph-meta">${t.domHosts(visible.length, visible.filter((h) => h.status === "down").length)}</span>${this._chooseShown()}`, "neutral", t.fromWatchfor)}
       ${visible.length
         ? html`<ul class="hlist">${visible.map((i) => {
             const seen = relativeTime(i.h.last_seen_at, this._now, t);

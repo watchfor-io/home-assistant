@@ -30,6 +30,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from . import describe
+from .abandoned import async_delete_issues
 from .api import (
     WatchForAuthenticationError,
     WatchForClient,
@@ -67,6 +68,7 @@ from .heartbeats import (
 from .runtime import WatchForRuntime
 from .sensor import ENABLED_SINCE_0_2_0
 from .services import async_setup_services
+from .settings import async_setup_settings
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -82,6 +84,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register actions, websocket commands and the card."""
     async_setup_services(hass)
     async_setup_websocket(hass)
+    async_setup_settings(hass)
     await async_register_card(hass)
     return True
 
@@ -247,6 +250,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     """Unload a config entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
     async_stop_alive_pinger(hass, entry.entry_id)
+    if entry.disabled_by is not None:
+        # Disabled (not reloading): its suggestions would go stale.
+        async_delete_issues(hass, entry.entry_id)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
@@ -256,6 +262,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     the person made).
     """
     async_stop_alive_pinger(hass, entry.entry_id)
+    async_delete_issues(hass, entry.entry_id)
     await async_remove_dashboard(hass, entry)
     heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
     for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:

@@ -159,6 +159,95 @@ export const panelStyles = css`
     grid-template-columns: minmax(0, 1fr) minmax(260px, 460px);
     gap: 16px 24px;
     align-items: center;
+    position: relative;
+  }
+  /* Settings (admins): top right, the headline and search keep clear of it. */
+  .hero-top:has(.gear) {
+    padding-right: 40px;
+  }
+  .gear {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+  }
+  .suggest {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 0 0 12px;
+    padding: 12px;
+    border-radius: 12px;
+    --tone: var(--wf-warning);
+    background: color-mix(in srgb, var(--wf-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--wf-warning) 40%, transparent);
+  }
+  .sg-text {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .sg-title {
+    font-weight: var(--wf-fw-medium);
+    font-size: var(--wf-fs-m, 14px);
+  }
+  .sg-help {
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+  }
+  .sg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .dev-list > li.grp {
+    display: block;
+  }
+  .dev-list .grp details > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .dev-list .grp summary .dn {
+    flex: 1;
+    min-width: 0;
+  }
+  .dev-list .grp ul li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dev-list .grp summary {
+    list-style: none;
+  }
+  .dev-list .grp summary::-webkit-details-marker {
+    display: none;
+  }
+  .dev-list .grp details[open] .chev {
+    transform: rotate(180deg);
+  }
+  .dev-list .grp ul {
+    margin: 4px 0 0 26px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 2px;
+  }
+  .pfoot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--wf-divider);
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+  }
+  .pfoot .spacer {
+    flex: 1;
+  }
+  .ph .choose {
+    margin-left: 4px;
   }
   .headline-block {
     display: flex;
@@ -934,8 +1023,23 @@ export const panelStyles = css`
   .chip.inc .inc-state {
     font-weight: 400;
   }
+  .chip.inc {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .chip.inc .ct {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chip.inc .icon {
+    flex: none;
+  }
   .wi {
     margin-top: 4px;
+    display: flex;
+    min-width: 0;
   }
   .wgrid.one {
     grid-template-columns: minmax(0, 520px);
@@ -1059,6 +1163,7 @@ export const panelStyles = css`
     .h-bars {
       width: 100%;
       padding-left: 48px;
+      box-sizing: border-box;
     }
     .mgrid {
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

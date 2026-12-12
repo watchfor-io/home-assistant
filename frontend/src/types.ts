@@ -70,6 +70,16 @@ export interface WfWatchItem {
   unit?: string | null;
   entity_id?: string | null;
   device_id?: string | null;
+  /** 0.2.2+: the summary row this device belongs to (an integration whose devices all went offline). */
+  group?: string | null;
+}
+
+/** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */
+export interface WfAbandoned {
+  domain: string;
+  name: string;
+  count: number;
+  since?: string | null;
 }
 
 export interface WfWatch {
@@ -87,6 +97,9 @@ export interface WfWatch {
   last_ping_at?: string | null;
   ping_every_s?: number | null;
   alert_after_s?: number | null;
+  /** Device health only (0.2.2+): running integrations, how many it watches, how many for batteries. */
+  scope?: { integrations: number; watched: number; batteries: number } | null;
+  abandoned?: WfAbandoned[] | null;
 }
 
 /** Requested pass-through of the API summary's `expiring.soonest` (certificate + domain expiries). */

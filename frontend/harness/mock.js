@@ -174,7 +174,7 @@ export function ownerEntries(variant = "") {
     `Offline devices (${OFFLINE.length}): ${list(OFFLINE.map((n) => `${n} unavailable (since ${fmt(offSince)})`))}. ` +
     `Low batteries (${LOW_BATTERY.length}): ${list(LOW_BATTERY.map(([n, v]) => `${n} ${v} %`))}`;
   const items = [
-    ...OFFLINE.map((name, i) => ({ kind: "offline", name, since: iso(offSince - i * 60_000), entity_id: `binary_sensor.${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}` })),
+    ...OFFLINE.map((name, i) => ({ kind: "offline", name, since: iso(offSince - i * 60_000), entity_id: `binary_sensor.${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`, device_id: `dev-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` })),
     ...LOW_BATTERY.map(([name, v]) => ({ kind: "battery", name, value: v, unit: "%", entity_id: `sensor.${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "_")}_battery` })),
   ];
   const M = (id, name, type, target, extra = {}) =>
@@ -245,6 +245,9 @@ export function ownerEntries(variant = "") {
     if (m.type === "ssl" && typeof m.ssl_days_left === "number") m.ssl_expires_at = iso(t + m.ssl_days_left * 86_400_000 + 5 * 3_600_000);
     if (m.type === "rdap" && typeof m.domain_days_left === "number") m.domain_expires_at = iso(t + m.domain_days_left * 86_400_000 + 5 * 3_600_000);
   }
+  // Device health tells the card what it covers (0.2.2).
+  const dh = watches.find((w) => w.id === "device_health");
+  if (dh) dh.scope = { integrations: 7, watched: 5, batteries: 4 };
   // The watch heartbeats report to WatchFor; the online one every minute.
   watches[0].last_ping_at = iso(t - 20_000);
   watches[0].ping_every_s = 60;
@@ -293,6 +296,18 @@ export function ownerEntries(variant = "") {
       { id: 5301, title: "Shop API: Status code", monitor_id: "shop-api", monitor_name: "Shop API", severity: "critical", acknowledged: true, started_at: iso(t - 30 * MIN), reason: "HTTP 503", url: "https://watchfor.io/dashboard/organization/incidents/5301" },
       { id: 5302, title: "Shop API: Response time", monitor_id: "shop-api", monitor_name: "Shop API", severity: "critical", acknowledged: false, started_at: iso(t - 5 * MIN), reason: "Above 2 s", url: "https://watchfor.io/dashboard/organization/incidents/5302" },
     ];
+  }
+  if (variant === "abandoned") {
+    // Moved from ZHA to Zigbee2MQTT, ZHA still loaded: 23 devices offline at 15:53, grouped.
+    const zha = Array.from({ length: 23 }, (_, n) => ({ kind: "offline", name: `ZHA device ${n + 1}`, since: iso(t - 70 * MIN + n * 2000), entity_id: `switch.zha_${n + 1}`, device_id: `dev-zha-${n + 1}`, group: "Zigbee Home Automation" }));
+    const dh = watchList.find((w) => w.id === "device_health");
+    Object.assign(dh, {
+      state: "failing",
+      reason: "Zigbee Home Automation: 23 devices offline (since 15:53)",
+      problems: 1,
+      items: [{ kind: "integration", name: "Zigbee Home Automation", value: 23, since: iso(t - 70 * MIN), state: "offline" }, ...zha],
+      abandoned: [{ domain: "zha", name: "Zigbee Home Automation", count: 23, since: iso(t - 70 * MIN) }],
+    });
   }
   if (variant === "nohosts") hostList = [];
   if (variant === "nomonitors") {
@@ -416,6 +431,31 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       state.callWS++;
       if (notSetUp) return unknown();
       if (failing) return failure();
+      if (msg.type === "watchfor/settings/get" || msg.type === "watchfor/settings/set") {
+        state.settings = [...(state.settings ?? []), msg];
+        if (new URLSearchParams(location.search).get("nosettings") === "1") return unknown();
+        if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        if (msg.type === "watchfor/settings/set") return new Promise((res) => setTimeout(() => res({ changed: Object.keys(msg.changes) }), 200));
+        return Promise.resolve({
+          entry_id: "entry_owner",
+          device_health: {
+            integrations: [
+              { domain: "mqtt", label: "MQTT (Zigbee2MQTT) · 41 devices" },
+              { domain: "zha", label: "Zigbee Home Automation · 12 devices" },
+              { domain: "shelly", label: "Shelly · 6 devices" },
+              { domain: "mobile_app", label: "Mobile App · 2 devices" },
+              { domain: "hue", label: "Philips Hue · 9 devices" },
+            ],
+            devices: ["mqtt", "zha", "shelly", "mobile_app", "hue"],
+            batteries: ["mqtt", "zha", "shelly", "hue"],
+            battery_threshold: 20,
+            excluded_devices: [{ id: "dev-old", name: "Old kitchen plug" }],
+            excluded_entities: [],
+            kept: [{ domain: "shelly", name: "Shelly" }],
+          },
+          monitors: { scope: "all", tags: ["home-assistant"], show_hosts: true },
+        });
+      }
       if (msg.type === "watchfor/status") return Promise.resolve(payload());
       if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: userData[msg.key] ?? null });
       if (msg.type === "frontend/set_user_data") {

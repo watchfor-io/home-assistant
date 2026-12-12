@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.2.1"
+VERSION: Final = "0.2.2"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -91,6 +91,15 @@ CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
 # Device health scope: integrations left out (new integrations are watched)
 # and whether devices of disabled/not-loaded/removed integrations count.
 CONF_DEVICE_INTEGRATIONS_EXCLUDED: Final = "device_integrations_excluded"
+# Integrations whose batteries device health leaves out (a subset of the
+# device scope). Missing on entries made before 0.2.2: batteries then follow
+# the device scope, as before.
+CONF_BATTERY_INTEGRATIONS_EXCLUDED: Final = "battery_integrations_excluded"
+# Integrations the person chose to keep watching although their devices all
+# went offline at once ("Keep watching" on the suggestion).
+CONF_ABANDON_DISMISSED: Final = "abandoned_dismissed"
+# New installs: a phone's battery running low is normal, not device health.
+DEFAULT_BATTERY_INTEGRATIONS_EXCLUDED: Final = ("mobile_app",)
 CONF_IGNORE_ORPHANED: Final = "ignore_orphaned"
 # Zigbee coordinator watch: coordinators left out (keys from coordinators.py).
 CONF_COORDINATORS_EXCLUDED: Final = "coordinators_excluded"

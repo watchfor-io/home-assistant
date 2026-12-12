@@ -4,7 +4,11 @@ blueprint:
     Sends a notification to the Home Assistant app on your phone when WatchFor
     opens an incident, with an "Acknowledge" button (acknowledges it in
     WatchFor) and an "Open" button. The notification is removed when the
-    incident resolves.
+    incident resolves. On iPhone, critical incidents can break through Do Not
+    Disturb; on Android they are sent with high priority and follow Do Not
+    Disturb unless the Home Assistant app's notification channel is allowed to
+    override it
+    (https://companion.home-assistant.io/docs/notifications/critical-notifications/).
   domain: automation
   author: WatchFor
   source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/notify_phone.yaml
@@ -27,7 +31,11 @@ blueprint:
             - label: Critical incidents only
               value: critical
     critical_alert:
-      name: Critical incidents break through Do Not Disturb
+      name: On iPhone, critical incidents break through Do Not Disturb
+      description: >-
+        iPhone only (a critical alert). Android sends them with high priority;
+        they follow Do Not Disturb unless the Home Assistant app's notification
+        channel may override it.
       default: true
       selector:
         boolean:

@@ -5,10 +5,11 @@ import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./
 import { fetchHistory, historySupported } from "./data";
 import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
 import { detailSummary, expiryTone, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
-import { languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
+import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import { confirmIn, type WatchforConfirm } from "./confirm";
+import { integrationPath, openSettings, setSettings } from "./settings";
 import { hasResponseTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
@@ -287,6 +288,37 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
       }
+      .scope {
+        margin-top: 8px;
+      }
+      .items > li.grp {
+        display: block;
+      }
+      .items .grp summary {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .items .grp summary .n {
+        flex: 1;
+        min-width: 0;
+      }
+      .items .grp .items {
+        margin: 6px 0 0 20px;
+      }
+      .grp summary {
+        list-style: none;
+      }
+      .grp summary::-webkit-details-marker {
+        display: none;
+      }
+      .grp details[open] .chev {
+        transform: rotate(180deg);
+      }
+      .scope a {
+        color: color-mix(in srgb, var(--wf-primary) 75%, var(--wf-text));
+      }
       .incident {
         display: flex;
         align-items: center;
@@ -432,6 +464,13 @@ export class WatchforDetail extends LitElement {
               this._pins = pinned();
             }}>${icon(isPinned ? ICONS.unpin : ICONS.pin)}${isPinned ? t.unpin : t.pin}</button>`
           : nothing}
+        ${i.kind === "watches" && admin
+          ? html`<a class="btn outline" href=${integrationPath(i.entryId)} @click=${(ev: Event) => {
+              ev.preventDefault();
+              this.close();
+              navigate(integrationPath(i.entryId));
+            }}>${icon(ICONS.settings)}${t.editThisWatch}</a>`
+          : nothing}
         <span class="spacer"></span>
         ${monitorId && admin
           ? html`<button class="btn outline" ?disabled=${!!this._busy}
@@ -477,17 +516,58 @@ export class WatchforDetail extends LitElement {
     )}</div>`;
   }
 
+  private async _exclude(x: DetailItem): Promise<void> {
+    if (!this.hass || this._busy || !this._item) return;
+    const t = this.t;
+    this._busy = "exclude";
+    try {
+      await setSettings(this.hass, this._item.entryId, x.deviceId ? { exclude_device: x.deviceId } : { exclude_entity: x.entityId });
+      toast(this, t.excludedFromHealth);
+    } catch (err) {
+      toast(this, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
+    } finally {
+      this._busy = "";
+    }
+  }
+
+  /** "Watching 3 of 7 integrations … · Change": what device health covers, and where to change it. */
+  private _watchScope(w: WfWatch): TemplateResult | typeof nothing {
+    const s = w.scope;
+    if (!s || typeof s.integrations !== "number") return nothing;
+    const t = this.t;
+    const admin = !!this.hass?.user?.is_admin;
+    return html`<div class="scope note">
+      ${t.watchScope(s.watched, s.integrations, s.batteries)}${admin
+        ? html` · <a href=${integrationPath(this._item?.entryId)} @click=${(ev: Event) => {
+            ev.preventDefault();
+            this.close();
+            if (this.hass) openSettings(this.renderRoot, this.hass, this._item?.entryId, "device_health");
+          }}>${t.change}</a>`
+        : nothing}
+    </div>`;
+  }
+
   private _watchItems(w: WfWatch, now: number, lang: string): TemplateResult | typeof nothing {
     const t = this.t;
     const d = watchDetails(w, now);
-    if (!d) return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div></div>` : nothing;
+    const scope = this._watchScope(w);
+    if (!d) return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
+    const admin = !!this.hass?.user?.is_admin;
+    // Only device health can leave a device out (the exclusions are its settings).
+    const health = w.id === "device_health";
     return html`<div>
       <h3>${t.whatsWrong} · ${detailSummary(d, t)}</h3>
       <ul class="items">
         ${d.items.map(
-          (x) => html`<li>
+          (x) => x.members
+            ? html`<li class="grp"><details>
+                <summary>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.groupOffline(x.members.length)}</span>${icon(ICONS.chevronDown, "icon chev")}</summary>
+                <ul class="items">${x.members.map((m) => html`<li>${icon(ICONS.devices)}<span class="n">${m.name}</span>
+                  <span class="s">${sinceLabel(m.sinceMs, now, t, lang, h12) ?? ""}</span></li>`)}</ul>
+              </details></li>`
+            : html`<li>
             ${icon(kindIcon(x.kind))}
             ${x.entityId
               ? html`<button class="n" @click=${() => {
@@ -496,10 +576,23 @@ export class WatchforDetail extends LitElement {
                 }}>${x.name}</button>`
               : html`<span class="n">${x.name}</span>`}
             <span class="s">${x.value ?? sinceLabel(x.sinceMs, now, t, lang, h12) ?? ""}</span>
+            ${admin && x.deviceId
+              ? html`<a class="icon-btn" href=${`/config/devices/device/${encodeURIComponent(x.deviceId)}`} title=${t.openDevice} aria-label=${`${t.openDevice}: ${x.name}`}
+                  @click=${(ev: Event) => {
+                    ev.preventDefault();
+                    this.close();
+                    navigate(`/config/devices/device/${encodeURIComponent(x.deviceId!)}`);
+                  }}>${icon(ICONS.ha)}</a>`
+              : nothing}
+            ${admin && health && (x.deviceId || x.entityId)
+              ? html`<button class="icon-btn" ?disabled=${!!this._busy} title=${t.excludeFromHealth} aria-label=${`${t.excludeFromHealth}: ${x.name}`}
+                  @click=${() => this._exclude(x)}>${icon(ICONS.hide)}</button>`
+              : nothing}
           </li>`,
         )}
       </ul>
       ${d.partial ? html`<div class="note">${t.moreItems(d.total - d.items.length)}</div>` : nothing}
+      ${scope}
     </div>`;
   }
 

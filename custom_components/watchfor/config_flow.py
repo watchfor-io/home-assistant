@@ -62,6 +62,7 @@ from .const import (
     AUTH_API_KEY,
     AUTH_OAUTH,
     CONF_AUTH_TYPE,
+    CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_CLIENT_ID,
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXTRA_TAGS,
@@ -79,6 +80,7 @@ from .const import (
     CONF_SIDEBAR_DASHBOARD,
     CONF_WATCHES,
     DATA_FRESH_SETUP,
+    DEFAULT_BATTERY_INTEGRATIONS_EXCLUDED,
     DEFAULT_SERVER,
     DOMAIN,
     PRESET_ALIVE,
@@ -661,6 +663,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 if str(t).strip()
             ],
             CONF_IGNORE_ORPHANED: bool(advanced.get(CONF_IGNORE_ORPHANED, True)),
+            # Phones' batteries running low is normal: not device health.
+            CONF_BATTERY_INTEGRATIONS_EXCLUDED: list(
+                DEFAULT_BATTERY_INTEGRATIONS_EXCLUDED
+            ),
         }
         if CONF_DEVICE_INTEGRATIONS in advanced:
             _, _, listed = device_integrations_field(self.hass, [])

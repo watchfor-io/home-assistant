@@ -12,7 +12,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 import contextlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any, Final, override
 
@@ -41,6 +41,7 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .const import (
     CONF_BACKUP_MAX_AGE_HOURS,
+    CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_BATTERY_THRESHOLD,
     CONF_COORDINATORS_EXCLUDED,
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
@@ -397,6 +398,24 @@ def _device_and_hubs(devices: dr.DeviceRegistry, device_id: str) -> list[str]:
     return ids
 
 
+# Many devices of ONE integration going offline together usually means it is no
+# longer used (moved from ZHA to Zigbee2MQTT, say): one row instead of N, and a
+# suggestion to stop watching it.
+ABANDON_MIN_DEVICES: Final = 5
+ABANDON_SHARE: Final = 0.8
+ABANDON_WINDOW: Final = timedelta(minutes=10)
+
+
+@dataclass(frozen=True)
+class AbandonedIntegration:
+    """An integration whose watched devices all (or nearly all) went offline at once."""
+
+    domain: str
+    name: str
+    count: int
+    since: datetime
+
+
 class DeviceHealthEvaluator(Evaluator):
     """Device health: devices unavailable for N minutes, low batteries.
 
@@ -432,12 +451,17 @@ class DeviceHealthEvaluator(Evaluator):
         self.excluded_integrations = set(
             options.get(CONF_DEVICE_INTEGRATIONS_EXCLUDED) or []
         )
+        self.battery_excluded = set(
+            options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
+        )
         self.ignore_orphaned = bool(options.get(CONF_IGNORE_ORPHANED, True))
         self.coordinator_watched = coordinator_watched
         # entity_id → (device_id, config entry id, integration)
         self._entities: dict[str, tuple[str, str | None, str]] = {}
         self._batteries: dict[str, tuple[str, str | None]] = {}
         self._coordinators: list[ZigbeeCoordinator] = []
+        self._scope: dict[str, int] = {}
+        self.abandoned: dict[str, AbandonedIntegration] = {}
         self._down_since: dict[str, datetime] = {}
         self._dirty = True
 
@@ -481,6 +505,7 @@ class DeviceHealthEvaluator(Evaluator):
             if (
                 entry.domain in ("sensor", "binary_sensor")
                 and device_class == "battery"
+                and entry.platform not in self.battery_excluded
             ):
                 # Battery entities are often diagnostic; they still count.
                 batteries[entry.entity_id] = (device_id, entry.config_entry_id)
@@ -493,7 +518,57 @@ class DeviceHealthEvaluator(Evaluator):
         self._entities = result
         self._batteries = batteries
         self._coordinators = async_find_coordinators(self.hass)
+        running = [
+            item.domain
+            for item in integration_device_counts(self.hass)
+            if item.state == "loaded"
+        ]
+        watched = [d for d in running if d not in self.excluded_integrations]
+        self._scope = {
+            "integrations": len(running),
+            "watched": len(watched),
+            "batteries": len([d for d in watched if d not in self.battery_excluded]),
+        }
         self._dirty = False
+
+    def _abandoned(
+        self,
+        unavailable: list[tuple[datetime, str, str]],
+        platform_of: dict[str, str],
+        per_device: dict[str, list[State]],
+    ) -> list[tuple[AbandonedIntegration, list[str]]]:
+        """Integrations whose devices went offline together (and the devices)."""
+        watched: dict[str, int] = {}
+        for device_id, states in per_device.items():
+            if states:
+                platform = platform_of[device_id]
+                watched[platform] = watched.get(platform, 0) + 1
+        gone: dict[str, list[tuple[datetime, str]]] = {}
+        for since, _, device_id in unavailable:
+            gone.setdefault(platform_of[device_id], []).append((since, device_id))
+        result: list[tuple[AbandonedIntegration, list[str]]] = []
+        for platform, rows in sorted(gone.items()):
+            times = [since for since, _ in rows]
+            if (
+                len(rows) >= ABANDON_MIN_DEVICES
+                and len(rows) >= ABANDON_SHARE * watched[platform]
+                and max(times) - min(times) <= ABANDON_WINDOW
+            ):
+                info = AbandonedIntegration(
+                    platform,
+                    integration_name(self.hass, platform),
+                    len(rows),
+                    min(times),
+                )
+                result.append((info, [device_id for _, device_id in rows]))
+        return result
+
+    @property
+    def scope(self) -> dict[str, int]:
+        """How many running integrations are watched (offline, batteries)."""
+        if self._dirty:
+            self._rebuild()
+        return self._scope
 
     @property
     def watched_count(self) -> int:
@@ -558,6 +633,7 @@ class DeviceHealthEvaluator(Evaluator):
 
         # A device counts as unavailable when ALL its watched entities are.
         per_device: dict[str, list[State]] = {}
+        platform_of: dict[str, str] = {}
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
             if not self._usable(entry_id, state):
@@ -565,11 +641,13 @@ class DeviceHealthEvaluator(Evaluator):
             if (down := coordinator_of(device_id, platform)) is not None:
                 skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
                 continue
+            platform_of.setdefault(device_id, platform)
             bucket = per_device.setdefault(device_id, [])
             if state is not None:
                 bucket.append(state)
-        unavailable: list[tuple[datetime, str]] = []
+        unavailable: list[tuple[datetime, str, str]] = []
         items: list[ReportItem] = []
+        item_of: dict[str, int] = {}
         for device_id, states in sorted(per_device.items()):
             if not states:
                 continue
@@ -585,10 +663,11 @@ class DeviceHealthEvaluator(Evaluator):
                 and now - since >= self.unavailable_for
             )
             if gone:
-                unavailable.append((since, name))
+                unavailable.append((since, name, device_id))
             if shown is None:
                 continue
             details: dict[str, Any] = {"state": shown.state, "since": since}
+            item_of[device_id] = len(items)
             items.append(
                 entity_item(
                     hass,
@@ -601,6 +680,14 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         unavailable.sort()
+        abandoned = self._abandoned(unavailable, platform_of, per_device)
+        if abandoned:
+            grouped = {d: a for a in abandoned for d in a[1]}
+            for device_id, (info, _) in grouped.items():
+                if (index := item_of.get(device_id)) is not None:
+                    items[index] = replace(items[index], group=info.name)
+            unavailable = [u for u in unavailable if u[2] not in grouped]
+        self.abandoned = {info.domain: info for info, _ in abandoned}
 
         low: list[str] = []
         for entity_id, (device_id, entry_id) in self._batteries.items():
@@ -707,7 +794,7 @@ class DeviceHealthEvaluator(Evaluator):
                         self.lang, "since", time=describe.format_time(since, now)
                     ),
                 )
-                for since, name in unavailable
+                for since, name, _ in unavailable
             ]
             parts.append(
                 describe.text(
@@ -715,6 +802,31 @@ class DeviceHealthEvaluator(Evaluator):
                     "devices_unavailable",
                     count=len(texts),
                     items=describe.join_items(self.lang, texts),
+                )
+            )
+        for info, _ in abandoned:
+            problems += 1
+            parts.append(
+                describe.text(
+                    self.lang,
+                    "integration_devices_offline",
+                    name=info.name,
+                    count=info.count,
+                    since=describe.text(
+                        self.lang, "since", time=describe.format_time(info.since, now)
+                    ),
+                )
+            )
+            items.append(
+                ReportItem(
+                    kind=KIND_INTEGRATION,
+                    ok=False,
+                    name=info.name,
+                    state="offline",
+                    value=info.count,
+                    since=info.since,
+                    integration=info.domain,
+                    icon="mdi:devices",
                 )
             )
         if low:
