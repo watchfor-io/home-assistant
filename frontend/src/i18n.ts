@@ -54,6 +54,8 @@ export interface Strings {
   hide: string;
   showMore(n: number): string;
   incident: string;
+  severityCritical: string;
+  severityWarning: string;
   acknowledged: string;
   acknowledge: string;
   acknowledging: string;
@@ -98,6 +100,13 @@ export interface Strings {
   keepWatching: string;
   stoppedWatching(name: string): string;
   keptWatching: string;
+  resolvedStill: string;
+  resolvedStillShort: string;
+  stopCheckingBattery(name: string): string;
+  stopCheckingDevice(name: string): string;
+  changeBatteryWatch: string;
+  changeDeviceHealth: string;
+  stoppedChecking(name: string): string;
   stopWatchingTitle(name: string): string;
   stopWatchingBody: string;
   stopWatchingOk: string;
@@ -271,6 +280,10 @@ export interface Strings {
   kpiHealthSub(total: number): string;
   kpiHaPing(rel: string): string;
   kpiIncidentsSub(name: string, acked: boolean): string;
+  kpiIncidentRecovering(name: string): string;
+  recovering: string;
+  recoveringNote: string;
+  headRecovering(name: string): string;
   kpiIncidentsMany(open: number, acked: number): string;
   incidentsTitle: string;
   incidentOpen: string;
@@ -380,6 +393,8 @@ const en: Strings = {
   hide: "Hide",
   showMore: (n) => `Show ${n} more`,
   incident: "Incident",
+  severityCritical: "Critical",
+  severityWarning: "Warning",
   acknowledged: "Acknowledged",
   acknowledge: "Acknowledge",
   acknowledging: "Acknowledging…",
@@ -424,6 +439,13 @@ const en: Strings = {
   keepWatching: "Keep watching",
   stoppedWatching: (name) => `${name} is no longer watched — WatchFor reloads`,
   keptWatching: "OK — this won't be suggested again",
+  resolvedStill: "Incident resolved · Home Assistant still reports this problem — WatchFor opens a new incident if it continues.",
+  resolvedStillShort: "Incident resolved · Home Assistant still reports this problem",
+  stopCheckingBattery: (name) => `Stop checking ${name}'s battery`,
+  stopCheckingDevice: (name) => `Stop checking ${name}`,
+  changeBatteryWatch: "Change battery watch",
+  changeDeviceHealth: "Change device health",
+  stoppedChecking: (name) => `${name} is no longer checked — WatchFor reloads`,
   stopWatchingTitle: (name) => `Stop watching ${name}?`,
   stopWatchingBody: "Its devices will no longer be checked for going offline or low batteries. You can turn it back on in Settings.",
   stopWatchingOk: "Stop watching",
@@ -740,6 +762,10 @@ const en: Strings = {
   kpiHealthSub: (total) => `${total} ${plural("en", total, { one: "watch", other: "watches" })} · all OK`,
   kpiHaPing: (rel) => `checked from outside · last ping ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "acknowledged" : "not acknowledged"}`,
+  kpiIncidentRecovering: (name) => `${name} · recovering`,
+  recovering: "Recovering",
+  recoveringNote: "Recovering — last report OK, WatchFor is closing the incident",
+  headRecovering: (name) => `${name}: recovering — last report OK, WatchFor is closing the incident`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "all acknowledged" : acked ? `${open - acked} not acknowledged` : "none acknowledged"),
   incidentsTitle: "Open incidents",
   incidentOpen: "Incident open",
@@ -900,6 +926,8 @@ const lt: Strings = {
   hide: "Slėpti",
   showMore: (n) => `Rodyti dar ${n}`,
   incident: "Incidentas",
+  severityCritical: "Kritinis",
+  severityWarning: "Įspėjimas",
   acknowledged: "Perimtas",
   acknowledge: "Perimti",
   acknowledging: "Perimama…",
@@ -944,6 +972,13 @@ const lt: Strings = {
   keepWatching: "Toliau stebėti",
   stoppedWatching: (name) => `${name} nebestebima – WatchFor persikrauna`,
   keptWatching: "Gerai – daugiau nesiūlysime",
+  resolvedStill: "Incidentas išspręstas · Home Assistant vis dar praneša apie šią problemą – jei tęsis, WatchFor atidarys naują incidentą.",
+  resolvedStillShort: "Incidentas išspręstas · Home Assistant vis dar praneša apie šią problemą",
+  stopCheckingBattery: (name) => `Nebetikrinti ${name} baterijos`,
+  stopCheckingDevice: (name) => `Nebetikrinti ${name}`,
+  changeBatteryWatch: "Keisti baterijų patikrą",
+  changeDeviceHealth: "Keisti prietaisų būklę",
+  stoppedChecking: (name) => `${name} nebetikrinamas – WatchFor persikrauna`,
   stopWatchingTitle: (name) => `Nebestebėti ${name}?`,
   stopWatchingBody: "Jos prietaisai nebebus tikrinami (atsijungimai ir senkančios baterijos). Vėl įjungti galite nustatymuose.",
   stopWatchingOk: "Nebestebėti",
@@ -1258,6 +1293,10 @@ const lt: Strings = {
   kpiHealthSub: (total) => `${total} ${plural("lt", total, { one: "patikra", few: "patikros", other: "patikrų" })} · viskas gerai`,
   kpiHaPing: (rel) => `tikrinama iš išorės · signalas ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "perimtas" : "neperimtas"}`,
+  kpiIncidentRecovering: (name) => `${name} · atsistato`,
+  recovering: "Atsistato",
+  recoveringNote: "Atsistato – paskutinė ataskaita gera, WatchFor uždaro incidentą",
+  headRecovering: (name) => `${name}: atsistato – paskutinė ataskaita gera, WatchFor uždaro incidentą`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "visi perimti" : acked ? `neperimta: ${open - acked}` : "nė vienas neperimtas"),
   incidentsTitle: "Atviri incidentai",
   incidentOpen: "Atviras incidentas",

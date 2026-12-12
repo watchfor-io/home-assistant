@@ -16,7 +16,7 @@ import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } fro
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
 import type { HistoryPayload, HomeAssistant, WfWatch } from "./types";
-import { pinned, togglePin } from "./viewstate";
+import { markResolved, pinned, togglePin } from "./viewstate";
 
 export class WatchforDetail extends LitElement {
   static override properties = {
@@ -191,18 +191,20 @@ export class WatchforDetail extends LitElement {
       confirm: t.resolve,
       cancel: t.cancel,
     }).finally(() => (this._confirming = ""));
-    if (ok) await this._call("resolve_incident", { incident_id: id, config_entry_id: item.entryId }, t.resolveDone, `res:${id}`);
+    if (ok && (await this._call("resolve_incident", { incident_id: id, config_entry_id: item.entryId }, t.resolveDone, `res:${id}`))) markResolved(item.key);
   }
 
-  private async _call(service: string, data: Record<string, unknown>, done?: string, busyKey?: string): Promise<void> {
-    if (!this.hass || this._busy) return;
+  private async _call(service: string, data: Record<string, unknown>, done?: string, busyKey?: string): Promise<boolean> {
+    if (!this.hass || this._busy) return false;
     this._busy = busyKey ?? service;
     try {
       await this.hass.callService("watchfor", service, data);
       if (done) toast(this, done);
+      return true;
     } catch (err) {
       const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err);
       toast(this, this.t.actionFailed(msg));
+      return false;
     } finally {
       this._busy = "";
     }
@@ -350,6 +352,24 @@ export class WatchforDetail extends LitElement {
         color: var(--wf-text2);
         font-size: var(--wf-fs-s);
         white-space: nowrap;
+      }
+      .items li.inc {
+        align-items: flex-start;
+      }
+      .items li.inc > * {
+        margin-top: 2px;
+      }
+      .items li.inc .icon-btn {
+        margin-top: -6px;
+      }
+      .items .sev.tone-error .icon,
+      .items .sev.tone-warning .icon {
+        color: var(--tone);
+      }
+      .items .why {
+        display: block;
+        color: var(--wf-text2);
+        font-size: var(--wf-fs-s);
       }
       .items button.n {
         background: none;
@@ -823,7 +843,16 @@ export class WatchforDetail extends LitElement {
         const start = toMillis(x.started_at ?? null);
         const end = toMillis(x.resolved_at ?? null);
         const dur = start !== null ? compactDuration(start, end ?? Date.now()) : null;
-        return html`<li>${icon(ICONS.incident)}<span class="n">${x.title || t.incident}</span><span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${dur ?? ""}</span></li>`;
+        const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
+        const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
+        const title = x.title || t.incident;
+        const url = safeUrl(x.url ?? null);
+        return html`<li class="inc">
+          <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}: </span>` : nothing}</span>
+          <span class="n">${title}${x.reason && x.reason !== title ? html`<span class="why">${x.reason}</span>` : nothing}</span>
+          <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${dur ?? ""}</span>
+          ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}: ${title}`}>${icon(ICONS.open)}</a>` : nothing}
+        </li>`;
       })}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();

@@ -325,7 +325,7 @@ def plural(lang: str, key: str, n: int) -> str:
 RUN_FAILED_RULE: Final = "Run Failed"
 
 
-def incident_title(lang: str, incident: Incident) -> str:
+def incident_title(lang: str, incident: Incident, *, monitor: bool = True) -> str:
     """'<monitor>: <what>', with WatchFor's cron wording made human.
 
     A heartbeat created by Home Assistant fails through ``/fail`` with the
@@ -335,7 +335,7 @@ def incident_title(lang: str, incident: Incident) -> str:
     what = incident.rule_name or incident.message or "Incident"
     if incident.rule_name == RUN_FAILED_RULE:
         what = text(lang, "rule_run_failed")
-    if incident.monitor_name:
+    if incident.monitor_name and monitor:
         return f"{incident.monitor_name}: {what}"
     return what
 

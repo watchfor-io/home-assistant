@@ -1,6 +1,6 @@
 [project]
 name = "watchfor-home-assistant"
-version = "0.3.0"
+version = "0.3.1"
 description = "WatchFor for Home Assistant: outside-in monitoring of your home and your WatchFor monitors inside Home Assistant"
 requires-python = ">=3.14.2"
 license = "MIT"

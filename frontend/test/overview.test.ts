@@ -75,7 +75,7 @@ describe("overview model", () => {
     const failingAlive = { ...alive, watchState: "failing" } as typeof alive;
     expect(homeHealth([failingAlive, ...b.items.filter((i) => i !== alive)]).worst?.name).toBe("Device health");
     expect(homeHealth([failingAlive]).worst?.name).toBe("Home Assistant online");
-    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, total: 0, worst: null });
+    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, critical: 0, total: 0, worst: null });
   });
   it("watch details are precomputed", () => {
     const dh = b.items.find((i) => i.name === "Device health")!;
@@ -177,7 +177,7 @@ describe("several open incidents on one monitor (one per alert rule)", () => {
   const base = baseFor(two, { tags: [] }, t, "en", "en")!;
   const api = base.items.find((i) => i.name === "Shop API")!;
   it("counts all of them and acts on the one nobody acknowledged", () => {
-    expect(itemIncidents(base, api)).toEqual({ count: 2, ackedCount: 1, acked: false, title: "Shop API: Response time", ackTarget: 2, target: null });
+    expect(itemIncidents(base, api)).toEqual({ count: 2, ackedCount: 1, acked: false, title: "Shop API: Response time", ackTarget: 2, target: null, critical: true });
   });
   it("never calls the item acknowledged while one isn't, and the pulse stays red", () => {
     expect(pulseState(base)).toEqual({ state: "problem", ping: true });
@@ -217,3 +217,92 @@ describe("tile filters stay on the page that set them", () => {
   });
 });
 
+
+describe("recovering: reported OK, WatchFor is closing the incident", () => {
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+  const make = (okMinutesAgo: number | null, startedMinutesAgo = 10) =>
+    baseFor(
+      {
+        entries: [
+          {
+            entry_id: "e",
+            monitors: [
+              { id: "hb", name: "Home · Device health", status: "degraded", in_home_assistant: false, open_incident: { id: 7, acknowledged: false, severity: "warning", started_at: ago(startedMinutesAgo) } },
+            ],
+            hosts: [],
+            watches: [{ id: "device_health", name: "Device health", state: "ok", monitor_id: "hb", ok_reported_at: okMinutesAgo === null ? null : ago(okMinutesAgo) }],
+            incidents: [{ id: 7, monitor_id: "hb", title: "Device health: Problem reported", acknowledged: false, severity: "warning", reason: "Low batteries (1): Mi 10 1 %", started_at: ago(startedMinutesAgo) }],
+          },
+        ],
+      },
+      { tags: [] },
+      t,
+      "en",
+      "en",
+    )!;
+  const watch = (b: NonNullable<ReturnType<typeof make>>) => b.items.find((i) => i.kind === "watches")!;
+
+  it("is calm while WatchFor closes the incident", () => {
+    const b = make(1);
+    expect(watch(b)).toMatchObject({ severity: "ok", recovering: true });
+    expect(b.incidents[0]).toMatchObject({ recovering: true, reason: "Low batteries (1): Mi 10 1 %" });
+    expect(pulseState(b)).toEqual({ state: "ok", ping: false });
+  });
+
+  it("needs a look when the incident stays open, or the OK came before it", () => {
+    for (const b of [make(6), make(null), make(20, 10)]) {
+      expect(watch(b)).toMatchObject({ severity: "warning", recovering: false });
+      expect(b.incidents[0]!.recovering).toBe(false);
+      expect(pulseState(b)).toEqual({ state: "warning", ping: true });
+    }
+  });
+});
+
+describe("incident colours follow WatchFor's severity", () => {
+  it("a warning nobody acknowledged is amber, a critical one red", async () => {
+    const { isCritical } = await import("../src/overview");
+    expect(isCritical("warning")).toBe(false);
+    expect(isCritical("critical")).toBe(true);
+    // Older data without a severity stays red.
+    expect(isCritical(null)).toBe(true);
+    const make = (severity: string) =>
+      baseFor(
+        {
+          entries: [
+            {
+              entry_id: "e",
+              monitors: [{ id: "hb", name: "Garage", status: "degraded", open_incident: { id: 3, acknowledged: false, severity } }],
+              incidents: [{ id: 3, monitor_id: "hb", title: "Garage: run failed", acknowledged: false, severity }],
+            },
+          ],
+        },
+        { tags: [] },
+        t,
+        "en",
+        "en",
+      )!;
+    const warn = make("warning");
+    expect(itemIncidents(warn, warn.items[0]!)!.critical).toBe(false);
+    expect(pulseState(warn).state).toBe("warning");
+    const crit = make("critical");
+    expect(itemIncidents(crit, crit.items[0]!)!.critical).toBe(true);
+    expect(pulseState(crit).state).toBe("problem");
+  });
+});
+
+describe("resolved from this browser (the after-Resolve note)", () => {
+  it("is remembered for 12 hours per item", async () => {
+    const { markResolved, resolvedRecently, resetResolved } = await import("../src/viewstate");
+    resetResolved();
+    const at = Date.parse("2026-12-12T15:06:00Z");
+    expect(resolvedRecently("e:w:device_health", at)).toBe(false);
+    markResolved("e:w:device_health", at);
+    expect(resolvedRecently("e:w:device_health", at + 60_000)).toBe(true);
+    expect(resolvedRecently("e:w:backups", at + 60_000)).toBe(false);
+    expect(resolvedRecently("e:w:device_health", at + 13 * 3600_000)).toBe(false);
+    // Works without browser storage too (kept for the session).
+    markResolved("e:w:backups", at + 13 * 3600_000);
+    expect(resolvedRecently("e:w:backups", at + 13 * 3600_000)).toBe(true);
+    resetResolved();
+  });
+});

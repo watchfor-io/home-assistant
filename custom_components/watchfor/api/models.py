@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+import json
 from typing import Any, Literal, cast
 
 type JsonDict = dict[str, Any]
@@ -416,7 +417,6 @@ class Incident:
         root = _dict(data.get("root_cause"))
         trigger = _dict(data.get("trigger"))
         response = _dict(trigger.get("response"))
-        body = response.get("body")
         return cls(
             id=_int(data.get("id")),
             status=status,
@@ -429,10 +429,30 @@ class Incident:
             acknowledged_at=parse_datetime(data.get("acknowledged_at")),
             resolved_at=parse_datetime(data.get("resolved_at")),
             detected=_opt_str(root.get("detected")),
-            reason=body.strip()[:500]
-            if isinstance(body, str) and body.strip()
-            else None,
+            reason=_incident_reason(data.get("reported_reason"), response.get("body")),
         )
+
+
+def _incident_reason(reported: object, body: object) -> str | None:
+    """Why the incident opened, in words.
+
+    ``reported_reason`` is the summary of the report that opened it. Without
+    it, the raw response body: a structured report's summary, or the text.
+    """
+    if isinstance(reported, str) and reported.strip():
+        return reported.strip()[:500]
+    if not isinstance(body, str) or not body.strip():
+        return None
+    text = body.strip()
+    if text.startswith("{"):
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+        summary = parsed.get("summary") if isinstance(parsed, dict) else None
+        if isinstance(summary, str) and summary.strip():
+            return summary.strip()[:500]
+    return text[:500]
 
 
 @dataclass(frozen=True, slots=True)

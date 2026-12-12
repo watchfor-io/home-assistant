@@ -24,7 +24,14 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    CoreState,
+    Event,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -50,12 +57,14 @@ from .const import (
     CONF_IGNORE_ORPHANED,
     CONF_INCLUDE_UNKNOWN,
     CONF_INTEGRATION_GRACE_MINUTES,
+    CONF_RESTART_GRACE_MINUTES,
     CONF_UNAVAILABLE_MINUTES,
     CONF_UPDATE_DAYS,
     COORDINATOR_GRACE,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_INTEGRATION_GRACE_MINUTES,
+    DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_UNAVAILABLE_MINUTES,
     DEFAULT_UPDATE_DAYS,
     DOMAIN,
@@ -464,6 +473,13 @@ class DeviceHealthEvaluator(Evaluator):
         self.abandoned: dict[str, AbandonedIntegration] = {}
         self._down_since: dict[str, datetime] = {}
         self._dirty = True
+        self.restart_grace = timedelta(
+            minutes=float(
+                options.get(CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES)
+            )
+        )
+        # Set up while Home Assistant starts (not a reload): start-up hold.
+        self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
 
     @override
     async def _async_subscribe(self) -> None:
@@ -648,6 +664,9 @@ class DeviceHealthEvaluator(Evaluator):
         unavailable: list[tuple[datetime, str, str]] = []
         items: list[ReportItem] = []
         item_of: dict[str, int] = {}
+        # Something that may yet turn out to be a problem (offline, but not
+        # for long enough; a battery not reported yet).
+        waiting = False
         for device_id, states in sorted(per_device.items()):
             if not states:
                 continue
@@ -658,10 +677,9 @@ class DeviceHealthEvaluator(Evaluator):
             )
             name = device_name(device_id, device_id)
             since = max(s.last_changed for s in states)
-            gone = (
-                all(s.state in bad_states for s in states)
-                and now - since >= self.unavailable_for
-            )
+            offline = all(s.state in bad_states for s in states)
+            gone = offline and now - since >= self.unavailable_for
+            waiting = waiting or (offline and not gone)
             if gone:
                 unavailable.append((since, name, device_id))
             if shown is None:
@@ -693,6 +711,7 @@ class DeviceHealthEvaluator(Evaluator):
         for entity_id, (device_id, entry_id) in self._batteries.items():
             state = hass.states.get(entity_id)
             if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                waiting = True
                 continue
             if not self._usable(entry_id, state):
                 continue
@@ -748,6 +767,7 @@ class DeviceHealthEvaluator(Evaluator):
         problems = len(unavailable) + len(low)
         for coordinator_name, (since, group) in sorted(skipped.items()):
             if self.coordinator_watched or now - since < self.unavailable_for:
+                waiting = True
                 # Its devices are skipped at once; the note waits like the
                 # Zigbee watch does (MQTT reconnecting at startup is no news).
                 if now - since < COORDINATOR_GRACE:
@@ -840,6 +860,15 @@ class DeviceHealthEvaluator(Evaluator):
             )
         if parts:
             return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))
+        booted = self._booted_at
+        if (
+            waiting
+            and booted is not None
+            and now - booted < max(self.restart_grace, self.unavailable_for)
+        ):
+            # Just restarted and devices are still coming back: no OK yet,
+            # which would close an open incident only to reopen it.
+            return WatchResult(None, "", 0, tuple(items))
         reason = describe.text(
             self.lang,
             "devices_ok",
@@ -848,8 +877,28 @@ class DeviceHealthEvaluator(Evaluator):
         return WatchResult(True, ". ".join([reason, *notes]), 0, tuple(items))
 
 
+# A repair counts once it has been open this long (reloads raise and clear
+# some within seconds).
+REPAIR_GRACE: Final = timedelta(minutes=10)
+# "Restart required" (the Marketplace after an update, HACS, others) asks for
+# a restart; nothing is broken.
+RESTART_REQUIRED: Final = "restart_required"
+
+
+def _restart_notice(issue: ir.IssueEntry) -> bool:
+    return issue.translation_key == RESTART_REQUIRED or issue.issue_id.startswith(
+        RESTART_REQUIRED
+    )
+
+
 class SystemHealthEvaluator(Evaluator):
-    """System health: old pending updates, open repairs, failing integrations."""
+    """System health: old pending updates, open repairs, failing integrations.
+
+    After Home Assistant starts, repairs raised and integrations failing
+    during start-up count only once the restart grace is over; until then
+    the watch reports nothing (neither OK, which would close an open
+    incident, nor a problem).
+    """
 
     def __init__(
         self, hass: HomeAssistant, key: str, name: str, options: Mapping[str, Any]
@@ -867,6 +916,13 @@ class SystemHealthEvaluator(Evaluator):
             )
         )
         self._failing_since: dict[str, datetime] = {}
+        self.restart_grace = timedelta(
+            minutes=float(
+                options.get(CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES)
+            )
+        )
+        # Set up while Home Assistant starts (not a reload): start-up grace.
+        self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
 
     @override
     async def _async_subscribe(self) -> None:
@@ -920,11 +976,20 @@ class SystemHealthEvaluator(Evaluator):
                 )
             )
 
+        booted = self._booted_at
+        starting = booted is not None and now - booted < self.restart_grace
+        pending = False
         repairs: list[str] = []
         for issue in ir.async_get(self.hass).issues.values():
             if not issue.active or issue.dismissed_version is not None:
                 continue
-            if issue.domain == DOMAIN:
+            if issue.domain == DOMAIN or _restart_notice(issue):
+                continue
+            counts_from = issue.created + REPAIR_GRACE
+            if booted is not None and issue.created >= booted:
+                counts_from = max(counts_from, booted + self.restart_grace)
+            if now < counts_from:
+                pending = True
                 continue
             domain = issue.issue_domain or issue.domain
             repairs.append(domain)
@@ -964,7 +1029,8 @@ class SystemHealthEvaluator(Evaluator):
                 continue
             seen.add(entry.entry_id)
             since = self._failing_since.setdefault(entry.entry_id, now)
-            if now - since < self.integration_grace:
+            if now - since < self.integration_grace or starting:
+                pending = True
                 continue
             state_key = f"state_{entry.state.value}"
             name = integration_name(self.hass, entry.domain)
@@ -998,6 +1064,8 @@ class SystemHealthEvaluator(Evaluator):
             )
         if parts:
             return WatchResult(False, ". ".join(parts), problems, tuple(items))
+        if pending and starting:
+            return WatchResult(None, "")
         return WatchResult(True, describe.text(self.lang, "system_ok"))
 
 

@@ -70,6 +70,10 @@ export const baseStyles = css`
     color: color-mix(in srgb, var(--tone, var(--wf-neutral)) 55%, var(--wf-text));
     background: color-mix(in srgb, var(--tone, var(--wf-neutral)) 14%, transparent);
   }
+  /* Amber is light: less of it in the text keeps small chip labels readable (WCAG AA). */
+  .chip.tone-warning {
+    color: color-mix(in srgb, var(--tone) 42%, var(--wf-text));
+  }
   .chip .icon {
     width: 14px;
     height: 14px;

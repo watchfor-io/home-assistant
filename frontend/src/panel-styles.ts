@@ -170,6 +170,27 @@ export const panelStyles = css`
     top: -6px;
     right: -6px;
   }
+  .still {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 8px 8px 56px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text);
+    background: color-mix(in srgb, var(--wf-work) 10%, transparent);
+  }
+  .still .icon {
+    width: 16px;
+    height: 16px;
+    color: color-mix(in srgb, var(--wf-work) 80%, var(--wf-text));
+  }
+  .still > span {
+    flex: 1;
+    min-width: 200px;
+  }
   .suggest {
     display: flex;
     gap: 12px;
@@ -1077,6 +1098,14 @@ export const panelStyles = css`
   .inc-why {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
   }
+  /* Recovering: the reason that opened it stays readable, the note says what happens now. */
+  .inc-row.tone-success .inc-why {
+    color: var(--wf-text2);
+  }
+  .inc-note {
+    font-size: var(--wf-fs-s);
+    color: color-mix(in srgb, var(--tone) 70%, var(--wf-text));
+  }
   .inc-side {
     display: flex;
     align-items: center;
@@ -1222,7 +1251,8 @@ export const panelStyles = css`
       margin-top: -8px;
       padding-bottom: 6px;
     }
-    .dev-list {
+    .dev-list,
+    .still {
       margin-left: 8px;
     }
     .hrow {

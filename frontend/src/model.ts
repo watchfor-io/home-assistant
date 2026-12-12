@@ -1,6 +1,6 @@
 /* Pure view-model logic: normalising, classifying, filtering, sorting, summarising. No DOM. */
 
-import { formatPercent } from "./format";
+import { formatPercent, toMillis } from "./format";
 import type { Strings } from "./i18n";
 import type {
   OpenIncident,
@@ -113,6 +113,15 @@ export interface WatchItem extends ItemBase {
   watchState: "ok" | "failing" | "unknown";
   /** The WatchFor heartbeat monitor behind this watch (its incident is shown on the watch row). */
   linked: WfMonitor | null;
+  /** OK again and reported so; WatchFor is closing the incident (0.3.1+ integrations). */
+  recovering: boolean;
+}
+
+/** How long "recovering" may last; an incident still open after that needs a look after all. */
+export const RECOVERING_FOR_MS = 5 * 60_000;
+
+export function isRecovering(i: Item | null | undefined): boolean {
+  return !!i && i.kind === "watches" && i.recovering;
 }
 
 /** The open incident an item carries (monitor's own, or the linked monitor's for a watch). */
@@ -187,12 +196,23 @@ export function hostItem(entryId: string, h: WfHost): HostItem {
   };
 }
 
-export function watchItem(entryId: string, w: WfWatch, monitors: Map<string, WfMonitor>): WatchItem {
+export function watchItem(entryId: string, w: WfWatch, monitors: Map<string, WfMonitor>, now = Date.now()): WatchItem {
   const watchState = normalizeWatchState(w.state);
   const linked = w.monitor_id ? monitors.get(w.monitor_id) : undefined;
-  let severity: Severity = watchState === "failing" ? "problem" : watchState === "ok" ? "ok" : "neutral";
+  // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch
+  // set to critical, or its monitor down / a critical incident); low batteries, a door left open or
+  // backups are warnings → amber. Older integrations send no severity: red, as before.
+  const critical =
+    w.severity === undefined || w.severity === null || w.severity === "critical" || linked?.status === "down" ||
+    (!!linked?.open_incident && !linked.open_incident.acknowledged && linked.open_incident.severity === "critical");
+  let severity: Severity = watchState === "failing" ? (critical ? "problem" : "warning") : watchState === "ok" ? "ok" : "neutral";
+  // Recovered and reported OK: WatchFor closes the incident on that report, give it a few minutes.
+  const okAt = toMillis(w.ok_reported_at ?? null);
+  const started = toMillis(linked?.open_incident?.started_at ?? null);
+  const recovering =
+    watchState === "ok" && !!linked?.open_incident && okAt !== null && now - okAt < RECOVERING_FOR_MS && (started === null || okAt >= started);
   // Recovered at home but the WatchFor incident is still open → needs attention (acknowledge/resolve).
-  if (severity !== "problem" && linked?.open_incident) severity = "warning";
+  if (severity !== "problem" && linked?.open_incident && !recovering) severity = "warning";
   return {
     kind: "watches",
     key: `${entryId}:w:${str(w.id)}`,
@@ -206,6 +226,7 @@ export function watchItem(entryId: string, w: WfWatch, monitors: Map<string, WfM
     w,
     watchState,
     linked: linked ?? null,
+    recovering,
   };
 }
 

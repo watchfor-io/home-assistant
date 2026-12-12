@@ -331,6 +331,26 @@ async def test_hosts_and_incidents(session: Any, mock_api: FakeSession) -> None:
     assert Incident.from_api({}).title == "Incident"
 
 
+def test_incident_reason() -> None:
+    """The reason that opened it: reported_reason, a report's summary, or the body."""
+
+    def reason(**raw: Any) -> str | None:
+        return Incident.from_api(raw).reason
+
+    report = '{"schema":"watchfor.report/v1","status":"problem","summary":"Low batteries (1): Mi 10 1 %"}'
+    body = {"trigger": {"response": {"body": report}}}
+    assert reason(reported_reason=" Offline devices (1): TV ", **body) == (
+        "Offline devices (1): TV"
+    )
+    assert reason(**body) == "Low batteries (1): Mi 10 1 %"
+    assert reason(trigger={"response": {"body": "{not json"}}) == "{not json"
+    assert reason(trigger={"response": {"body": '{"status": "problem"}'}}) == (
+        '{"status": "problem"}'
+    )
+    assert reason(trigger={"response": {"body": "  "}}) is None
+    assert reason(reported_reason="", trigger={}) is None
+
+
 async def test_create_heartbeat_period_body(
     session: Any, mock_api: FakeSession
 ) -> None:

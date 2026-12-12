@@ -106,6 +106,10 @@ export interface WfWatch {
   alert_after_s?: number | null;
   /** Device health only (0.2.2+): running integrations, how many it watches, how many for batteries. */
   scope?: { integrations: number; watched: number; batteries: number } | null;
+  /** 0.3.1+: when WatchFor was told "OK" after a problem; it closes the incident on that report. */
+  ok_reported_at?: string | null;
+  /** 0.3.1+: how WatchFor alerts on this watch; a failing "warning" watch is amber, "critical" red. */
+  severity?: "critical" | "warning" | string | null;
   abandoned?: WfAbandoned[] | null;
   /** The watch's binary sensor and the organization device (0.3.0+), for device automations. */
   entity_id?: string | null;
@@ -184,7 +188,18 @@ export interface HistoryIncident {
 export interface HistoryPayload {
   monitor_id: string;
   /** Requested for the detail dialog: incidents in the range (newest first). */
-  recent_incidents?: { id?: string | number | null; title?: string | null; started_at?: string | null; resolved_at?: string | null; severity?: string | null }[] | null;
+  recent_incidents?:
+    | {
+        id?: string | number | null;
+        title?: string | null;
+        /** 0.3.1+: why it opened, and a link to it in WatchFor. */
+        reason?: string | null;
+        url?: string | null;
+        started_at?: string | null;
+        resolved_at?: string | null;
+        severity?: string | null;
+      }[]
+    | null;
   range?: string | null;
   bucket_seconds?: number | null;
   /** Integration contract (DECISIONS / websocket.py): `points` + `bars`, `uptime_pct` for the range. */
