@@ -1,10 +1,10 @@
 # WatchFor for Home Assistant
 
-Home Assistant can't tell you that Home Assistant is down. **WatchFor can**,
-from outside your home, even when the power or the internet is gone. It also
-watches your devices, batteries, backups and leak sensors, and brings your
-WatchFor monitors (websites, servers, certificates, cron jobs) into Home
-Assistant as devices, events and actions.
+**Home Assistant can't tell you it's down. WatchFor can.**
+
+Your home, watched from outside. Free for one Home Assistant. Secure by
+design: open source, hosted in the EU, and only the sensors you choose ever
+leave your home.
 
 [![Open your Home Assistant instance and add this repository to the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=watchfor-io&repository=home-assistant&category=integration)
 [![CI](https://github.com/watchfor-io/home-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/watchfor-io/home-assistant/actions/workflows/ci.yml)
@@ -14,6 +14,22 @@ Assistant as devices, events and actions.
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-dark.png">
   <img alt="The WatchFor dashboard in Home Assistant: problems now, open incidents with an Acknowledge button, and websites with response time and 30-day uptime" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
 </picture>
+
+**Secure by design, in facts:**
+
+- **Open source:** everything that runs in your Home Assistant is in this
+  repository, MIT licence.
+- **Hosted in the EU:** WatchFor is run by Innospike, UAB and hosted in
+  Lithuania; the ping and API endpoints are served through Cloudflare.
+- **Only the sensors you choose:** reports name only the sensors and devices
+  in your watches. Never sent: Home Assistant tokens, where people or phones
+  are, camera images, history or energy data. See
+  [What leaves your home](#what-leaves-your-home).
+- **No Home Assistant token:** the integration runs inside Home Assistant and
+  holds only your WatchFor sign-in or API key. Every request goes out from
+  Home Assistant; WatchFor never connects in, except the optional outside
+  check of your public address if you tick it.
+- **Encrypted:** all traffic is HTTPS, TLS 1.3 only.
 
 > **Beta.** It needs Home Assistant 2026.12 or newer (see the
 > [changelog](CHANGELOG.md)). Expect rough edges, and please report them in
