@@ -22,7 +22,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
   The line then reads "Kitchen plug — not checked any more · Undo" for a few
   seconds and slides away; when it was the last problem, the card turns
-  green.
+  green. Undo takes back only that one change: it never undoes a later
+  Ignore, and a setting changed since stays as it is (it says so).
 - **TVs and speakers that are switched off.** A device whose entities are a
   media player or remote and whose model, maker, name or integration says TV,
   speaker or console reads "TV — probably switched off", and *Ignore* leads

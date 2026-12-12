@@ -153,9 +153,10 @@ class Memory:
         self.data: dict[str, Any] = {}
 
     async def async_load(self) -> None:
-        """Read what was saved."""
+        """Read what was saved (a damaged file reads as nothing)."""
         if self._store is not None:
-            self.data = await self._store.async_load() or {}
+            data = await self._store.async_load()
+            self.data = data if isinstance(data, dict) else {}
 
     @callback
     def save(self) -> None:
@@ -177,6 +178,7 @@ SNOOZE_BACK_FOR: Final = timedelta(minutes=5)
 # "Ignore until the battery is replaced": a level this far above the
 # threshold clears it (a battery hovering around it doesn't).
 BATTERY_REARM_MARGIN: Final = 10
+BINARY_REPLACED_FOR: Final = timedelta(hours=2)
 
 # Devices people switch off (TVs, speakers, consoles): a device whose watched
 # entities are a media player or remote plus a few controls, and whose model,
@@ -237,6 +239,14 @@ MEDIA_KINDS: Final = (
 )
 
 
+# Integrations of TVs, speakers and consoles (a remote of theirs is the device).
+MEDIA_PLATFORMS: Final = frozenset(
+    {"cast", "dlna_dmr", "kodi", "plex", "jellyfin", "emby"}.union(
+        *(platforms for _, _, platforms in MEDIA_KINDS)
+    )
+)
+
+
 def _level(value: str) -> float | None:
     try:
         return float(value)
@@ -252,6 +262,10 @@ def media_hint(
     if not domains & MEDIA_CORE_DOMAINS or not domains <= (
         MEDIA_CORE_DOMAINS | MEDIA_EXTRA_DOMAINS
     ):
+        return None
+    # A remote alone is often an IR blaster ("TV remote" on a Broadlink):
+    # only a media integration's remote counts.
+    if "media_player" not in domains and platform not in MEDIA_PLATFORMS:
         return None
     parts: list[str | None] = []
     if device is not None:
@@ -333,7 +347,12 @@ class Evaluator(ABC):
         self._on_change = on_change
         self._on_occurrence = on_occurrence
         await self.memory.async_load()
+        self.memory.data = self._clean_memory(self.memory.data)
         await self._async_subscribe()
+
+    def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Keep only well-formed facts from the saved memory."""
+        return data
 
     async def _async_subscribe(self) -> None:
         """Override to subscribe; default relies on the periodic tick only."""
@@ -573,7 +592,7 @@ class AbandonedIntegration:
 # After a restart, a watch waiting for devices or integrations to come back
 # sends nothing for at most this long (WatchFor expects a report at least
 # every 10 minutes plus an hour's grace).
-STARTUP_HOLD_MAX: Final = timedelta(minutes=45)
+STARTUP_HOLD_MAX: Final = timedelta(minutes=40)
 
 
 class DeviceHealthEvaluator(Evaluator):
@@ -652,6 +671,25 @@ class DeviceHealthEvaluator(Evaluator):
         self._unsubs.append(
             self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, mark_dirty)
         )
+
+    @override
+    def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        batteries = data.get("batteries")
+        return {
+            "batteries": {
+                entity_id: [float(entry[0]), entry[1]]
+                for entity_id, entry in (
+                    batteries.items() if isinstance(batteries, dict) else ()
+                )
+                if isinstance(entity_id, str)
+                and isinstance(entry, list)
+                and len(entry) == 2
+                and isinstance(entry[0], (int, float))
+                and not isinstance(entry[0], bool)
+                and isinstance(entry[1], str)
+                and dt_util.parse_datetime(entry[1]) is not None
+            }
+        }
 
     def _skipped(self, entry: er.RegistryEntry) -> bool:
         return (
@@ -929,7 +967,9 @@ class DeviceHealthEvaluator(Evaluator):
                 # again (a binary one: no longer low).
                 level = _level(state.state)
                 replaced = (
+                    # A binary one: no longer low for 2 hours (no flapping).
                     state.state == "off"
+                    and now - state.last_changed >= BINARY_REPLACED_FOR
                     if entity_id.startswith("binary_sensor.")
                     else level is not None
                     and level > self.battery_threshold + BATTERY_REARM_MARGIN
@@ -960,16 +1000,15 @@ class DeviceHealthEvaluator(Evaluator):
                 continue
             known = levels.get(entity_id)
             at = dt_util.parse_datetime(known[1]) if known else None
+            # A live level is confirmed now (refreshed twice a day, so a
+            # steady battery stays remembered).
             if not last_known and (
                 known is None
                 or at is None
                 or round(known[0]) != round(value)
-                or (state.last_updated > at and now - at > BATTERY_MEMORY_REFRESH)
+                or now - at > BATTERY_MEMORY_REFRESH
             ):
-                levels[entity_id] = [
-                    value,
-                    max(state.last_updated, at or state.last_updated).isoformat(),
-                ]
+                levels[entity_id] = [value, now.isoformat()]
                 remembered = True
             is_low = value < self.battery_threshold
             if is_low:
@@ -995,6 +1034,16 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
 
+        # Forget batteries no longer watched, and levels too old to use.
+        for entity_id in list(levels):
+            at = dt_util.parse_datetime(levels[entity_id][1])
+            if (
+                entity_id not in self._batteries
+                or at is None
+                or now - at > BATTERY_MEMORY_MAX
+            ):
+                del levels[entity_id]
+                remembered = True
         if remembered:
             self.memory.save()
         parts: list[str] = []
@@ -1155,6 +1204,23 @@ class SystemHealthEvaluator(Evaluator):
         )
         # Set up while Home Assistant starts (not a reload): start-up grace.
         self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
+
+    @override
+    def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        updates = data.get("updates")
+        return {
+            "updates": {
+                entity_id: {"version": entry["version"], "since": entry["since"]}
+                for entity_id, entry in (
+                    updates.items() if isinstance(updates, dict) else ()
+                )
+                if isinstance(entity_id, str)
+                and isinstance(entry, dict)
+                and isinstance(entry.get("version"), str)
+                and isinstance(entry.get("since"), str)
+                and dt_util.parse_datetime(entry["since"]) is not None
+            }
+        }
 
     @override
     async def _async_subscribe(self) -> None:

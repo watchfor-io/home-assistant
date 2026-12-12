@@ -61,6 +61,9 @@ from .watches import integration_name
 
 LOGGER = logging.getLogger(__name__)
 
+_THRESHOLD = probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=99))
+_MINUTES = probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=1440))
+
 CHANGES_SCHEMA: Final = probatio.Schema(
     {
         probatio.Optional("device_integrations"): [cv.string],
@@ -95,49 +98,33 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         probatio.Optional(CONF_UNAVAILABLE_MINUTES): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=1440)
         ),
-        # Undo: put these options back as they were (None: not set).
-        probatio.Optional("restore"): probatio.Schema(
+        # Undo of "stop checking all <integration> devices".
+        probatio.Optional("include_device_integration"): cv.string,
+        probatio.Optional("include_battery_integration"): cv.string,
+        # Undo of a scalar Ignore (threshold, TVs and speakers, offline
+        # after): put the old value back only if it is still what that
+        # Ignore set (None: not set).
+        probatio.Optional("restore_if"): probatio.Schema(
             {
-                probatio.Optional(CONF_EXCLUDE_DEVICES): probatio.Any(
-                    None, [cv.string]
-                ),
-                probatio.Optional(CONF_EXCLUDE_ENTITIES): probatio.Any(
-                    None, [cv.string]
-                ),
-                probatio.Optional(CONF_SNOOZED_DEVICES): probatio.Any(
-                    None, {cv.string: probatio.In([SNOOZE_UNTIL_ONLINE])}
-                ),
-                probatio.Optional(CONF_SNOOZED_BATTERIES): probatio.Any(
-                    None, {cv.string: probatio.In([SNOOZE_UNTIL_REPLACED])}
-                ),
-                probatio.Optional(CONF_DEVICE_INTEGRATIONS_EXCLUDED): probatio.Any(
-                    None, [cv.string]
-                ),
-                probatio.Optional(CONF_BATTERY_INTEGRATIONS_EXCLUDED): probatio.Any(
-                    None, [cv.string]
-                ),
-                probatio.Optional(CONF_BATTERY_THRESHOLD): probatio.Any(
-                    None,
-                    probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=99)),
-                ),
-                probatio.Optional(CONF_IGNORE_MEDIA): probatio.Any(None, cv.boolean),
-                probatio.Optional(CONF_UNAVAILABLE_MINUTES): probatio.Any(
-                    None,
-                    probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=1440)),
-                ),
+                probatio.Optional(CONF_BATTERY_THRESHOLD): {
+                    probatio.Required("expect"): probatio.Any(None, _THRESHOLD),
+                    probatio.Required("value"): probatio.Any(None, _THRESHOLD),
+                },
+                probatio.Optional(CONF_IGNORE_MEDIA): {
+                    probatio.Required("expect"): probatio.Any(None, cv.boolean),
+                    probatio.Required("value"): probatio.Any(None, cv.boolean),
+                },
+                probatio.Optional(CONF_UNAVAILABLE_MINUTES): {
+                    probatio.Required("expect"): probatio.Any(None, _MINUTES),
+                    probatio.Required("value"): probatio.Any(None, _MINUTES),
+                },
             }
         ),
     }
 )
 
-# What "restore" (undo) may put back: device health's exclusions and limits.
-RESTORABLE: Final = (
-    CONF_EXCLUDE_DEVICES,
-    CONF_EXCLUDE_ENTITIES,
-    CONF_SNOOZED_DEVICES,
-    CONF_SNOOZED_BATTERIES,
-    CONF_DEVICE_INTEGRATIONS_EXCLUDED,
-    CONF_BATTERY_INTEGRATIONS_EXCLUDED,
+# Scalars an Ignore can set; their Undo is compare-and-swap.
+UNDO_SCALARS: Final = (
     CONF_BATTERY_THRESHOLD,
     CONF_IGNORE_MEDIA,
     CONF_UNAVAILABLE_MINUTES,
@@ -294,7 +281,13 @@ def ws_settings_set(
         | set(changes.get("battery_integrations") or [])
         | {
             changes[k]
-            for k in ("stop_watching", "keep_watching", "exclude_device_integration")
+            for k in (
+                "stop_watching",
+                "keep_watching",
+                "exclude_device_integration",
+                "include_device_integration",
+                "include_battery_integration",
+            )
             if k in changes
         }
     )
@@ -388,14 +381,39 @@ def ws_settings_set(
                 options,
             )
         )
+    if (
+        "include_device_integration" in changes
+        or "include_battery_integration" in changes
+    ):
+        # Undo of "stop checking all <integration> devices", on today's scope.
+        battery_excluded = options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
+        devices_on = list(ticked)
+        batteries_on = [d for d in ticked if d not in battery_excluded]
+        if (domain := changes.get("include_device_integration")) and (
+            domain not in devices_on
+        ):
+            devices_on.append(domain)
+        if (
+            (domain := changes.get("include_battery_integration"))
+            and domain in devices_on
+            and domain not in batteries_on
+        ):
+            batteries_on.append(domain)
+        options.update(
+            device_scope_options(listed, devices_on, batteries_on, QUICK_KEEP, options)
+        )
     for key in (CONF_IGNORE_MEDIA, CONF_UNAVAILABLE_MINUTES):
         if key in changes:
             options[key] = changes[key]
-    for key, value in (changes.get("restore") or {}).items():
-        if value is None:
+    # A scalar's Undo only if nothing changed it since ("changed since").
+    skipped: list[str] = []
+    for key, swap in (changes.get("restore_if") or {}).items():
+        if entry.options.get(key) != swap["expect"]:
+            skipped.append(key)
+        elif swap["value"] is None:
             options.pop(key, None)
         else:
-            options[key] = value
+            options[key] = swap["value"]
     if "stop_watching" in changes:
         options = stop_watching(options, changes["stop_watching"])
     if "keep_watching" in changes:
@@ -405,8 +423,7 @@ def ws_settings_set(
     changed = sorted(
         k for k in {*options, *entry.options} if options.get(k) != entry.options.get(k)
     )
-    # The way back: what these options were (the card's Undo sends it).
-    undo = {k: entry.options.get(k) for k in changed if k in RESTORABLE}
+    undo = _undo(entry.options, options, changes, ticked)
     if changed:
         LOGGER.info(
             "Options changed from the WatchFor dashboard by %s: %s",
@@ -421,5 +438,42 @@ def ws_settings_set(
         else:
             async_dispatcher_send(hass, SIGNAL_STATUS_UPDATED)
     connection.send_result(
-        msg["id"], {"changed": changed, "undo": {"restore": undo} if undo else None}
+        msg["id"], {"changed": changed, "undo": undo or None, "skipped": skipped}
     )
+
+
+def _undo(
+    before: Any, after: dict[str, Any], changes: dict[str, Any], ticked: list[str]
+) -> dict[str, Any]:
+    """The way back from what this change did - a delta, never a snapshot.
+
+    An older Undo must not wipe a later Ignore: each exclusion or snooze is
+    taken back on its own, on the options as they are then; a scalar only if
+    it still holds what this change set.
+    """
+    undo: dict[str, Any] = {}
+
+    def added(field: str, value: str) -> bool:
+        return value not in (before.get(field) or []) and value in (
+            after.get(field) or []
+        )
+
+    for key, field, back in (
+        ("exclude_device", CONF_EXCLUDE_DEVICES, "include_device"),
+        ("exclude_entity", CONF_EXCLUDE_ENTITIES, "include_entity"),
+        ("snooze_device", CONF_SNOOZED_DEVICES, "unsnooze_device"),
+        ("snooze_battery", CONF_SNOOZED_BATTERIES, "unsnooze_battery"),
+    ):
+        if key in changes and added(field, changes[key]):
+            undo[back] = changes[key]
+    if (domain := changes.get("exclude_device_integration")) and domain in ticked:
+        undo["include_device_integration"] = domain
+        if domain not in (before.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []):
+            undo["include_battery_integration"] = domain
+    for key in UNDO_SCALARS:
+        if key in changes and after.get(key) != before.get(key):
+            undo.setdefault("restore_if", {})[key] = {
+                "expect": after.get(key),
+                "value": before.get(key),
+            }
+    return undo

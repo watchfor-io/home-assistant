@@ -41,8 +41,8 @@ export async function setSettings(
   hass: HomeAssistant,
   entryId: string | null | undefined,
   changes: Record<string, unknown>,
-): Promise<{ changed: string[]; undo?: Record<string, unknown> | null }> {
-  return hass.callWS<{ changed: string[]; undo?: Record<string, unknown> | null }>({ type: "watchfor/settings/set", ...(entryId ? { entry_id: entryId } : {}), changes });
+): Promise<{ changed: string[]; undo?: Record<string, unknown> | null; skipped?: string[] }> {
+  return hass.callWS<{ changed: string[]; undo?: Record<string, unknown> | null; skipped?: string[] }>({ type: "watchfor/settings/set", ...(entryId ? { entry_id: entryId } : {}), changes });
 }
 
 export class WatchforSettings extends LitElement {

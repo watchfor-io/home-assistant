@@ -504,9 +504,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     const dh = entries.flatMap((e) => e.watches ?? []).find((w) => w.id === "device_health" && Array.isArray(w.items));
     if (!dh) return null;
     let undo = null;
-    if (changes.restore) {
-      const back = ignoredLines.filter((x) => x.token === changes.restore.token);
-      ignoredLines = ignoredLines.filter((x) => x.token !== changes.restore.token);
+    if (changes.restore_token) {
+      const back = ignoredLines.filter((x) => x.token === changes.restore_token);
+      ignoredLines = ignoredLines.filter((x) => x.token !== changes.restore_token);
       dh.items = [...dh.items, ...back.map((x) => x.item)];
     } else {
       const token = String(Math.random());
@@ -522,7 +522,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (!gone.length) return null;
       ignoredLines.push(...gone.map((item) => ({ token, item })));
       dh.items = dh.items.filter((x) => !drop(x));
-      undo = { restore: { token } };
+      undo = { restore_token: token };
     }
     dh.problems = dh.items.length;
     const wasFailing = dh.state === "failing";

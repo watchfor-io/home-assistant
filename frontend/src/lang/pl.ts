@@ -164,6 +164,7 @@ export const pl: Strings = {
   ghostIntegration: (integration) => `Urządzenia ${integration} nie są już sprawdzane`,
   ghostBelow: (percent) => `Baterie powiadamiają teraz dopiero poniżej ${percent}%`,
   undo: "Cofnij",
+  undoSkipped: "Nie cofnięto: to ustawienie zostało w międzyczasie zmienione",
   probablyOff: (kind) => ({ tv: "Telewizor – prawdopodobnie wyłączony", speaker: "Głośnik – prawdopodobnie wyłączony", console: "Konsola – prawdopodobnie wyłączona" })[kind] ?? "Telewizor – prawdopodobnie wyłączony",
   ignoredChip: (n) => `Ignorowane: ${n}`,
   settingsOfflineAfter: "Uznaj za offline po",

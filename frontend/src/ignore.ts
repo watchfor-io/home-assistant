@@ -215,7 +215,9 @@ export async function undoGhost(node: HTMLElement, hass: HomeAssistant, g: Ghost
   dropGhost(g.watchKey, g.line);
   if (!g.undo) return;
   try {
-    await setSettings(hass, g.entryId, g.undo);
+    const r = await setSettings(hass, g.entryId, g.undo);
+    // A setting changed since this Ignore: it stays as it is now.
+    if (r.skipped?.length) toast(node, t.undoSkipped);
   } catch (err) {
     toast(node, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
   }

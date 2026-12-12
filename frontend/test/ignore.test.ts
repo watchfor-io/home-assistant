@@ -111,3 +111,17 @@ describe("Stop checking a battery leaves only the battery (0.3.1 bug)", () => {
     expect(stopCheckingChanges({ kind: "offline", deviceId: null, entityId: "switch.x" })).toEqual({ exclude_entity: "switch.x" });
   });
 });
+
+describe("Undo after a later change", () => {
+  it("says so when a setting changed since (and nothing else)", async () => {
+    const { undoGhost } = await import("../src/ignore");
+    const events: { detail?: { message?: string } }[] = [];
+    const node = { dispatchEvent: (e: { detail?: { message?: string } }) => events.push(e) } as unknown as HTMLElement;
+    const ghost = { watchKey: "w", line: "x", entryId: "e", text: "t", undo: { restore_if: {} }, leaving: false, index: 0 };
+    await undoGhost(node, { callWS: async () => ({ changed: [], skipped: ["battery_threshold"] }) } as never, ghost, t);
+    expect(events.map((e) => e.detail?.message)).toEqual([t.undoSkipped]);
+    events.length = 0;
+    await undoGhost(node, { callWS: async () => ({ changed: ["exclude_devices"], skipped: [] }) } as never, ghost, t);
+    expect(events).toEqual([]);
+  });
+});

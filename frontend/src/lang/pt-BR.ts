@@ -162,6 +162,7 @@ export const ptBR: Strings = {
   ghostIntegration: (integration) => `Dispositivos de ${integration} — não são mais verificados`,
   ghostBelow: (percent) => `As baterias agora só avisam abaixo de ${percent}%`,
   undo: "Desfazer",
+  undoSkipped: "Não desfeito: essa configuração foi alterada depois",
   probablyOff: (kind) => ({ tv: "TV — provavelmente desligada", speaker: "Caixa de som — provavelmente desligada", console: "Console — provavelmente desligado" })[kind] ?? "TV — provavelmente desligada",
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar offline após",

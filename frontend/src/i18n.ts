@@ -125,6 +125,7 @@ export interface Strings {
   ghostIntegration(integration: string): string;
   ghostBelow(percent: number): string;
   undo: string;
+  undoSkipped: string;
   probablyOff(kind: "tv" | "speaker" | "console"): string;
   ignoredChip(n: number): string;
   settingsOfflineAfter: string;
@@ -502,6 +503,7 @@ const en: Strings = {
   ghostIntegration: (integration) => `${integration} devices — not checked any more`,
   ghostBelow: (percent) => `Batteries alert below ${percent} % now`,
   undo: "Undo",
+  undoSkipped: "Not undone: that setting was changed since",
   probablyOff: (kind) => ({ tv: "TV — probably switched off", speaker: "Speaker — probably switched off", console: "Console — probably switched off" })[kind] ?? "TV — probably switched off",
   ignoredChip: (n) => `Ignored: ${n}`,
   settingsOfflineAfter: "Count as offline after",
@@ -1066,6 +1068,7 @@ const lt: Strings = {
   ghostIntegration: (integration) => `${integration} prietaisai – nebetikrinami`,
   ghostBelow: (percent) => `Dabar baterijos įspėja žemiau ${percent} %`,
   undo: "Atšaukti",
+  undoSkipped: "Neatšaukta: šis nustatymas nuo to laiko pakeistas",
   probablyOff: (kind) => ({ tv: "Televizorius – tikriausiai išjungtas", speaker: "Garsiakalbis – tikriausiai išjungtas", console: "Konsolė – tikriausiai išjungta" })[kind] ?? "Televizorius – tikriausiai išjungtas",
   ignoredChip: (n) => `Ignoruojama: ${n}`,
   settingsOfflineAfter: "Laikyti neprisijungusiu po",

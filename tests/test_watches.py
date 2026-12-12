@@ -381,7 +381,7 @@ async def test_startup_hold_is_capped(
     config_entry: MockConfigEntry,
     frozen: FrozenDateTimeFactory,
 ) -> None:
-    """Long thresholds don't keep a watch silent for more than 45 minutes."""
+    """Long thresholds don't keep a watch silent for more than 40 minutes."""
     phone = _device(device_registry, config_entry, "Phone")
     battery = entity_registry.async_get_or_create(
         "sensor", "zha", "bat", device_id=phone.id, original_device_class="battery"
@@ -404,10 +404,10 @@ async def test_startup_hold_is_capped(
         )
     finally:
         hass.set_state(CoreState.running)
-    assert health.evaluate(start + timedelta(minutes=44)).ok is None
-    assert health.evaluate(start + timedelta(minutes=46)).ok is True
-    assert system.evaluate(start + timedelta(minutes=44)).ok is None
-    assert system.evaluate(start + timedelta(minutes=46)).ok is False
+    assert health.evaluate(start + timedelta(minutes=39)).ok is None
+    assert health.evaluate(start + timedelta(minutes=41)).ok is True
+    assert system.evaluate(start + timedelta(minutes=39)).ok is None
+    assert system.evaluate(start + timedelta(minutes=41)).ok is False
     failing.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 

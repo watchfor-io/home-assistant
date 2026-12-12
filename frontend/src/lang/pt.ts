@@ -119,6 +119,7 @@ export const pt: Strings = {
   ghostIntegration: (integration) => `Dispositivos de ${integration} — deixaram de ser verificados`,
   ghostBelow: (percent) => `As baterias passam a alertar só abaixo de ${percent} %`,
   undo: "Anular",
+  undoSkipped: "Não anulado: essa definição foi alterada entretanto",
   probablyOff: (kind) => ({ tv: "Televisor — provavelmente desligado", speaker: "Coluna — provavelmente desligada", console: "Consola — provavelmente desligada" })[kind] ?? "Televisor — provavelmente desligado",
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar offline após",

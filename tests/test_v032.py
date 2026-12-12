@@ -84,6 +84,12 @@ def test_media_hint() -> None:
     assert media_hint(_dev(name="TV"), ["light.l", "media_player.t"], "x") is None
     assert media_hint(_dev(name="TV"), ["sensor.s"], "x") is None
     assert media_hint(None, ["media_player.t"], "samsungtv") == "tv"
+    # A remote alone: an IR blaster's "TV remote" is not a TV; a TV's remote is.
+    assert media_hint(_dev(name="TV remote"), ["remote.ir"], "broadlink") is None
+    assert (
+        media_hint(_dev(name="Living room"), ["remote.lr"], "androidtv_remote") == "tv"
+    )
+    assert media_hint(_dev(name="Kitchen"), ["remote.k"], "cast") is None
 
 
 async def test_snoozes_and_media(
@@ -150,7 +156,9 @@ async def test_snoozes_and_media(
     binary.evaluate(later)
     assert binary.rearmed_batteries == set()
     hass.states.async_set(low, "off")
-    binary.evaluate(later)
+    binary.evaluate(later + timedelta(hours=1))
+    assert binary.rearmed_batteries == set()  # not for 2 hours yet
+    binary.evaluate(later + timedelta(hours=2))
     assert binary.rearmed_batteries == {low}
     # Not a number: still snoozed.
     hass.states.async_set(battery, "n/a")
@@ -249,16 +257,16 @@ async def test_ignore_through_settings_with_undo(
     response = await change({"snooze_device": tv.id})
     assert loaded.options["snoozed_devices"] == {tv.id: "until_online"}
     undo = response["result"]["undo"]
-    assert undo == {"restore": {"snoozed_devices": None}}
+    assert undo == {"unsnooze_device": tv.id}
     await change(undo)
     assert "snoozed_devices" not in loaded.options
 
     response = await change({"snooze_battery": battery})
     assert loaded.options["snoozed_batteries"] == {battery: "until_replaced"}
+    assert response["result"]["undo"] == {"unsnooze_battery": battery}
     await change({"unsnooze_battery": battery})
     assert "snoozed_batteries" not in loaded.options
     await change({"snooze_device": tv.id})
-    await change({"snooze_device": "x"})  # unknown device
     response = await change({"snooze_device": "nope"})
     assert response["error"]["code"] == "not_found"
     await change({"unsnooze_device": tv.id})
@@ -268,10 +276,37 @@ async def test_ignore_through_settings_with_undo(
     await change({"snooze_device": other.id})
     await change({"unsnooze_device": tv.id})
     assert loaded.options["snoozed_devices"] == {other.id: "until_online"}
-    await change({"restore": {"snoozed_devices": None, "battery_threshold": 15}})
-    assert "snoozed_devices" not in loaded.options
-    assert loaded.options["battery_threshold"] == 15
+    await change({"unsnooze_device": other.id})
 
+    # Undo is a delta: an older Undo leaves a later Ignore alone.
+    first = (await change({"exclude_device": tv.id}))["result"]["undo"]
+    assert first == {"include_device": tv.id}
+    await change({"exclude_device": other.id})
+    await change(first)
+    assert loaded.options["exclude_devices"] == [other.id]
+    # Already excluded: nothing to undo.
+    assert (await change({"exclude_device": other.id}))["result"]["undo"] is None
+    # Taken back in the settings meanwhile: an old Undo doesn't put it back.
+    stale = (await change({"exclude_entity": battery}))["result"]["undo"]
+    assert stale == {"include_entity": battery}
+    await change({"include_device": other.id})
+    await change({"exclude_device": other.id})
+    old = {"include_device": tv.id}  # tv was already taken back above
+    await change(old)
+    assert loaded.options["exclude_devices"] == [other.id]
+    await change(stale)
+    assert battery not in loaded.options["exclude_entities"]
+
+    # The case from the review: C excluded earlier, D ignored, C taken back
+    # in the settings - D's Undo must not exclude C again.
+    await change({"include_device": other.id})
+    await change({"exclude_device": tv.id})  # C
+    undo_d = (await change({"exclude_device": other.id}))["result"]["undo"]  # D
+    await change({"include_device": tv.id})  # C back in the settings
+    await change(undo_d)
+    assert not loaded.options.get("exclude_devices")
+
+    # Scalars: compare-and-swap.
     response = await change(
         {
             "battery_threshold": 10,
@@ -280,22 +315,53 @@ async def test_ignore_through_settings_with_undo(
         }
     )
     assert response["result"]["undo"] == {
-        "restore": {
-            "battery_threshold": 15,
-            "ignore_media_devices": None,
-            "unavailable_minutes": None,
+        "restore_if": {
+            "battery_threshold": {"expect": 10, "value": None},
+            "ignore_media_devices": {"expect": True, "value": None},
+            "unavailable_minutes": {"expect": 30, "value": None},
         }
     }
+    below_10 = response["result"]["undo"]
+    below_5 = (await change({"battery_threshold": 5}))["result"]["undo"]
+    assert below_5 == {"restore_if": {"battery_threshold": {"expect": 5, "value": 10}}}
+    # The first one's Undo: the threshold has changed since - it stays 5.
+    response = await change(
+        {
+            "restore_if": {
+                "battery_threshold": below_10["restore_if"]["battery_threshold"]
+            }
+        }
+    )
+    assert response["result"]["skipped"] == ["battery_threshold"]
+    assert loaded.options["battery_threshold"] == 5
+    await change(below_5)
+    assert loaded.options["battery_threshold"] == 10
+    await change({"restore_if": {"battery_threshold": {"expect": 10, "value": None}}})
+    assert "battery_threshold" not in loaded.options
     assert loaded.options["unavailable_minutes"] == 30
 
-    # "Stop checking all MQTT devices": unticked, its batteries with it.
+    # "Stop checking all MQTT devices": unticked, its batteries with it; the
+    # Undo ticks both again.
     response = await change({"exclude_device_integration": "mqtt"})
     assert "mqtt" in loaded.options["device_integrations_excluded"]
     assert "mqtt" in loaded.options["battery_integrations_excluded"]
-    restore = response["result"]["undo"]["restore"]
-    assert "device_integrations_excluded" in restore
-    await change(response["result"]["undo"])
+    undo = response["result"]["undo"]
+    assert undo == {
+        "include_device_integration": "mqtt",
+        "include_battery_integration": "mqtt",
+    }
+    await change(undo)
     assert "mqtt" not in (loaded.options.get("device_integrations_excluded") or [])
+    assert "mqtt" not in (loaded.options.get("battery_integrations_excluded") or [])
+    # Batteries already left out: the Undo ticks only the devices.
+    await change(
+        {"battery_integrations": ["zha"], "device_integrations": ["mqtt", "zha"]}
+    )
+    undo = (await change({"exclude_device_integration": "mqtt"}))["result"]["undo"]
+    assert undo == {"include_device_integration": "mqtt"}
+    await change(undo)
+    assert "mqtt" not in (loaded.options.get("device_integrations_excluded") or [])
+    assert "mqtt" in loaded.options["battery_integrations_excluded"]
     response = await change({"exclude_device_integration": "unknown_domain"})
     assert response["error"]["code"] == "invalid_format"
 
@@ -410,3 +476,79 @@ async def test_memory_across_restarts(
     await async_remove_memory(hass, "entry1")
     await hass.async_block_till_done()
     assert key not in hass_storage
+
+
+async def test_memory_shapes_and_pruning(
+    hass: HomeAssistant,
+    zha: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    hass_storage: dict[str, Any],
+) -> None:
+    """A damaged memory file reads as nothing; stale levels are forgotten."""
+    from custom_components.watchfor.watches import (  # noqa: PLC0415
+        Memory,
+        SystemHealthEvaluator,
+        memory_key,
+    )
+
+    now = dt_util.utcnow()
+    iso = now.isoformat()
+    lamp = _device(hass, zha, "Lamp")
+    battery = _entity(hass, "sensor", "bat", lamp, original_device_class="battery")
+    hass.states.async_set(battery, "60")
+    health_key = memory_key("e2", "device_health")
+    hass_storage[health_key] = {
+        "version": 1,
+        "key": health_key,
+        "data": {
+            "batteries": {
+                battery: [55, iso],
+                "sensor.gone": [10, iso],
+                "sensor.text": "low",
+                "sensor.flag": [True, iso],
+                "sensor.when": [10, "yesterday"],
+            }
+        },
+    }
+    system_key = memory_key("e2", "system_health")
+    hass_storage[system_key] = {
+        "version": 1,
+        "key": system_key,
+        "data": ["not", "a", "dict"],
+    }
+
+    health = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    health.memory = Memory(hass, health_key)
+    await health.async_start(lambda: None)
+    assert health.memory.data == {
+        "batteries": {battery: [55.0, iso], "sensor.gone": [10.0, iso]}
+    }
+    # Evaluated: the live level is remembered, a battery no longer watched goes.
+    health.evaluate(now)
+    assert set(health.memory.data["batteries"]) == {battery}
+    assert health.memory.data["batteries"][battery][0] == 60.0
+    health.stop()
+
+    system = SystemHealthEvaluator(hass, "system_health", "x", {})
+    system.memory = Memory(hass, system_key)
+    await system.async_start(lambda: None)
+    assert system.memory.data == {"updates": {}}
+    hass_storage[system_key]["data"] = {
+        "updates": {
+            "update.a": {"version": "1", "since": iso},
+            "update.b": {"version": 2, "since": iso},
+            "update.c": "x",
+        }
+    }
+    await system.memory.async_load()
+    assert system._clean_memory(system.memory.data) == {
+        "updates": {"update.a": {"version": "1", "since": iso}}
+    }
+    system.stop()
+
+    # A level older than a week is forgotten even while the battery is watched.
+    hass.states.async_set(battery, "unknown")
+    old = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    old.memory.data = {"batteries": {battery: [5.0, iso]}}
+    old.evaluate(now + timedelta(days=8))
+    assert old.memory.data["batteries"] == {}

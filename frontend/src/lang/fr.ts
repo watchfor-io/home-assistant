@@ -154,6 +154,7 @@ export const fr: Strings = {
   ghostIntegration: (integration) => `Appareils ${integration}\u00a0: vérification arrêtée`,
   ghostBelow: (percent) => `Les batteries alertent désormais sous ${percent}\u00a0%`,
   undo: "Annuler",
+  undoSkipped: "Non annulé\u00a0: ce réglage a été modifié depuis",
   probablyOff: (kind) => ({ tv: "Téléviseur — probablement éteint", speaker: "Enceinte — probablement éteinte", console: "Console — probablement éteinte" })[kind] ?? "Téléviseur — probablement éteint",
   ignoredChip: (n) => `Ignorés\u00a0: ${n}`,
   settingsOfflineAfter: "Considérer hors ligne après",

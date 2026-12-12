@@ -707,7 +707,7 @@ await p2.close();
   check("…in place after the reload", /TVs and speakers/.test((await att.locator(".dev-list li").first().textContent()) ?? ""));
   await ghost.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(900);
-  check("Undo puts it back", (await att.locator(".dev-list li.ghost").count()) === 0 && (await line("Samsung").count()) === 1 && "restore" in ((await sets(pg)).at(-1) ?? {}));
+  check("Undo puts it back", (await att.locator(".dev-list li.ghost").count()) === 0 && (await line("Samsung").count()) === 1 && "restore_token" in ((await sets(pg)).at(-1) ?? {}));
   // All three ignored: the last one gone, the card goes green.
   for (const [name, choice] of [["Samsung", "only"], ["Kitchen", "snooze"], ["Mi 10", "replaced"]]) {
     await line(name).hover();

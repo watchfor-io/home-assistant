@@ -158,6 +158,7 @@ export const de: Strings = {
   ghostIntegration: (integration) => `Geräte von ${integration} – werden nicht mehr geprüft`,
   ghostBelow: (percent) => `Batterien alarmieren jetzt erst unter ${percent} %`,
   undo: "Rückgängig",
+  undoSkipped: "Nicht rückgängig gemacht: die Einstellung wurde inzwischen geändert",
   probablyOff: (kind) => ({ tv: "Fernseher – wahrscheinlich ausgeschaltet", speaker: "Lautsprecher – wahrscheinlich ausgeschaltet", console: "Konsole – wahrscheinlich ausgeschaltet" })[kind] ?? "Fernseher – wahrscheinlich ausgeschaltet",
   ignoredChip: (n) => `Ignoriert: ${n}`,
   settingsOfflineAfter: "Als offline zählen nach",

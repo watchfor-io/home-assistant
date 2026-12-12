@@ -157,6 +157,7 @@ export const nl: Strings = {
   ghostIntegration: (integration) => `Apparaten van ${integration} — worden niet meer gecontroleerd`,
   ghostBelow: (percent) => `Batterijen waarschuwen nu pas onder ${percent}%`,
   undo: "Ongedaan maken",
+  undoSkipped: "Niet ongedaan gemaakt: die instelling is intussen gewijzigd",
   probablyOff: (kind) => ({ tv: "Tv — waarschijnlijk uitgeschakeld", speaker: "Speaker — waarschijnlijk uitgeschakeld", console: "Console — waarschijnlijk uitgeschakeld" })[kind] ?? "Tv — waarschijnlijk uitgeschakeld",
   ignoredChip: (n) => `Genegeerd: ${n}`,
   settingsOfflineAfter: "Als offline tellen na",
