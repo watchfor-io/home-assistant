@@ -6,6 +6,8 @@ export const baseStyles = css`
     --wf-ok: var(--success-color, #43a047);
     --wf-error: var(--error-color, #db4437);
     --wf-warn: var(--warning-color, #ffa600);
+    /* Acknowledged: someone is on it (WatchFor's blue). */
+    --wf-work: var(--wf-work-color, #3b82f6);
     --wf-neutral: var(--secondary-text-color, #727272);
     --wf-paused: var(--disabled-text-color, #9e9e9e);
     --wf-text: var(--primary-text-color, #141414);
@@ -27,6 +29,7 @@ export const baseStyles = css`
   .tone-warning { --tone: var(--wf-warn); }
   .tone-neutral { --tone: var(--wf-neutral); }
   .tone-paused { --tone: var(--wf-paused); }
+  .tone-work { --tone: var(--wf-work); }
 
   .icon {
     width: 24px;
@@ -94,6 +97,15 @@ export const baseStyles = css`
     background: transparent;
     color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wf-primary) 55%, transparent);
+  }
+  /* Secondary action next to a primary one (e.g. Resolve beside Acknowledge). */
+  .btn.text {
+    background: transparent;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    padding-inline: 8px;
+  }
+  .btn.text:hover {
+    background: color-mix(in srgb, var(--wf-primary) 10%, transparent);
   }
   .btn[disabled] {
     opacity: 0.6;

@@ -432,6 +432,10 @@ async def test_domain_and_detail_errors(
     cache = entry.runtime_data.coordinator._expiry_cache
     assert "mon_gone" in cache
     assert "mon_late" not in cache
+    # The card says expiries are still being read instead of "none known".
+    data = entry.runtime_data.coordinator.data
+    # mon_late failed and the poll stopped there: it and the two after it wait.
+    assert data.expiry_pending == 3
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")

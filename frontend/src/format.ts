@@ -163,6 +163,17 @@ export function shortDate(isoDate: string, language: string | undefined): string
   }
 }
 
+/** A date with the year ("Dec 11, 2027") for expiry dates. */
+export function longDate(isoDate: string, language: string | undefined): string {
+  const ms = Date.parse(`${isoDate}T12:00:00`);
+  if (Number.isNaN(ms)) return isoDate;
+  try {
+    return new Intl.DateTimeFormat(language || undefined, { year: "numeric", month: "short", day: "numeric" }).format(new Date(ms));
+  } catch {
+    return isoDate;
+  }
+}
+
 /** Monitor types whose `target` is a ping URL/token — never shown. */
 const SECRET_TARGET_TYPES = new Set(["heartbeat", "cron", "push"]);
 

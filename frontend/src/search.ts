@@ -49,6 +49,8 @@ const STATUS_WORDS: Record<string, StatusWord> = {
   acknowledged: "acked",
   acked: "acked",
   patvirtintas: "acked",
+  perimtas: "acked",
+  perimti: "acked",
 };
 
 export type CmpField = "ssl" | "domain" | "rt" | "uptime" | "cpu" | "ram" | "disk";

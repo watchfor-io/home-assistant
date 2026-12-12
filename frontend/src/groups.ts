@@ -330,8 +330,9 @@ export function collectExpiries(payload: StatusPayload | undefined, opts: { entr
 }
 
 export type ExpiryTone = "error" | "warning" | "success";
+/** ≤ 7 days red, ≤ 30 days amber, otherwise green. */
 export function expiryTone(days: number): ExpiryTone {
-  if (days < 7) return "error";
-  if (days < 30) return "warning";
+  if (days <= 7) return "error";
+  if (days <= 30) return "warning";
   return "success";
 }

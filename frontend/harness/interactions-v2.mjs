@@ -21,23 +21,84 @@ await page.evaluate(() => {
   window.__events = [];
   for (const t of ["hass-more-info", "hass-notification"]) document.addEventListener(t, (e) => window.__events.push({ t, d: e.detail }));
 });
-const card = (n) => page.locator("watchfor-panel-card").nth(n); // 0 hero, 1 attention+watches, 2 monitors, 3 servers+certs
-const tiles = () => card(2).locator("button.mtile").count();
+const card = (n) => page.locator("watchfor-panel-card").nth(n); // 0 hero, 1 open incidents, 2 attention+watches, 3 monitors, 4 servers+certs
+const tiles = () => card(3).locator("button.mtile").count();
 
-check("hero headline", /1 problem · 1 incident open \(acknowledged\)/.test((await card(0).locator(".headline").textContent()) ?? ""));
+const headline = (await card(0).locator(".headline").textContent()) ?? "";
+check("hero headline names the problem and its incident", /1 problem: Device health — 23 devices offline · 3 low batteries · incident open, acknowledged/.test(headline), headline);
+check("status pulse is calm amber with a text label", (await card(0).locator(".pulse.s-warning").getAttribute("aria-label")) === "Needs attention");
+check("open incidents list shows the incident, its source and state", /Home health › Device health watch/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
 const all = await tiles();
 check("all 37 monitors as tiles (watch heartbeat folded)", all === 37, String(all));
 
-// KPI filter
-const kpi = card(0).getByRole("button", { name: /Monitors/ });
+// KPI filter: a tile shows its whole domain, problems first; other panels step aside
+const kpi = card(0).getByRole("button", { name: /^Monitors/ });
 await kpi.click();
-await page.waitForTimeout(100);
+await page.waitForTimeout(150);
 check("KPI pressed", (await kpi.getAttribute("aria-pressed")) === "true");
-check("KPI 'Monitors' filters the grid to monitors needing attention", (await tiles()) === 2, String(await tiles()));
-check("…and the home-health panel to nothing", (await card(1).locator("button.wtile").count()) === 0);
+check("KPI 'Monitors' shows all 37 monitors", (await tiles()) === all, String(await tiles()));
+check("…with a plain count", /37 monitors · 2 need attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""));
+check("…and hides home health, servers and incidents (no 'Nothing matches')", (await card(2).locator("button.wtile").count()) === 0 && (await card(4).locator(".hrow").count()) === 0 && (await card(1).locator(".inc-row").count()) === 0);
+check("no 'Nothing matches' anywhere", !/Nothing matches/.test(await page.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.textContent ?? "").join(" "))));
 await kpi.click();
 await page.waitForTimeout(100);
-check("second click clears the filter", (await tiles()) === all);
+check("second click clears the filter", (await tiles()) === all && (await kpi.getAttribute("aria-pressed")) === "false");
+for (const [name, sel, n] of [[/^Servers/, ".hrow", 2], [/^Home health/, "button.wtile", 8], [/^Home Assistant/, "button.wtile", 1], [/^Open incidents/, ".inc-row", 1]]) {
+  await card(0).getByRole("button", { name }).click();
+  await page.waitForTimeout(120);
+  const count = await page.evaluate((s) => [...document.querySelectorAll("watchfor-panel-card")].reduce((a, c) => a + (c.shadowRoot?.querySelectorAll(s).length ?? 0), 0), sel);
+  check(`tile ${name} shows its ${n} item(s)`, count === n, String(count));
+  check(`…and hides the monitor grid`, (await tiles()) === 0);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+}
+check("Escape resets a tile filter", (await tiles()) === all);
+await card(0).getByRole("button", { name: /^Servers/ }).click();
+await page.waitForTimeout(150);
+const hiddenCards = () => page.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.hasAttribute("hidden")));
+check("panels outside the tile hide like HA cards (no gaps)", JSON.stringify(await hiddenCards()) === "[false,true,true,true,false]", JSON.stringify(await hiddenCards()));
+await page.keyboard.press("Escape");
+await page.waitForTimeout(150);
+check("…and come back", (await hiddenCards()).every((h) => !h));
+await card(0).getByRole("button", { name: /^Expiring soon/ }).click();
+await page.waitForTimeout(120);
+check("tile 'Expiring soon' shows every certificate and domain", (await card(4).locator(".ctable .crow").count()) === 5, String(await card(4).locator(".ctable .crow").count()));
+await card(0).getByRole("button", { name: /Clear filter/ }).click();
+await page.waitForTimeout(100);
+
+// The hover sparkline never sticks
+const web = card(3).locator("button.mtile", { hasText: "Website" }).first();
+await web.hover();
+await page.waitForTimeout(500);
+check("hover shows the sparkline", (await card(3).locator("watchfor-spark").count()) === 1);
+await page.mouse.move(5, 5);
+await page.waitForTimeout(100);
+check("…and it goes on mouse leave", (await card(3).locator("watchfor-spark").count()) === 0);
+await web.click();
+await page.waitForTimeout(300);
+await page.keyboard.press("Escape");
+await page.waitForTimeout(500);
+await page.mouse.move(5, 5);
+await page.waitForTimeout(500);
+check("click → close → mouse away: nothing sticks", (await card(3).locator("watchfor-spark").count()) === 0);
+await card(0).getByRole("button", { name: /^Servers/ }).click();
+await page.waitForTimeout(150);
+await card(0).getByRole("button", { name: /^Servers/ }).click();
+await page.waitForTimeout(500);
+check("…nor after a filter change", (await card(3).locator("watchfor-spark").count()) === 0);
+const tp = await browser.newPage({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
+await tp.goto(`${base}?view=v2&scenario=owner&push=0`);
+await tp.waitForFunction(() => window.__wf?.ready === true);
+await tp.waitForTimeout(600);
+const ttile = tp.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first();
+await ttile.scrollIntoViewIfNeeded();
+await ttile.tap();
+await tp.waitForTimeout(500);
+check("touch: a tap opens the dialog", await tp.locator("watchfor-panel-card").nth(3).locator("watchfor-detail dialog").evaluate((d) => d.open));
+await tp.keyboard.press("Escape");
+await tp.waitForTimeout(600);
+check("touch: no sparkline after closing", (await tp.locator("watchfor-panel-card").nth(3).locator("watchfor-spark").count()) === 0);
+await tp.close();
 
 // Search: "/" focuses, typing filters every panel, arrows + Enter open a device's more-info
 await page.locator("body").click({ position: { x: 5, y: 500 } });
@@ -53,7 +114,7 @@ await page.waitForTimeout(150);
 const options = card(0).getByRole("option");
 check("search suggests the offline HA device", (await options.count()) >= 1 && /Porch light/.test((await options.first().textContent()) ?? ""));
 check("matches are highlighted", (await card(0).locator("li mark").count()) >= 1);
-check("…and filters the attention panel to the watch behind it", (await card(1).locator(".att-row").count()) === 1);
+check("…and filters the attention panel to the watch behind it", (await card(2).locator(".att-row").count()) === 1);
 await page.keyboard.press("ArrowDown");
 const act1 = await card(0).locator('[role="option"][aria-selected="true"]').textContent();
 await page.keyboard.press("ArrowUp");
@@ -67,9 +128,10 @@ await page.waitForTimeout(100);
 check("Escape clears the search", (await tiles()) === all);
 
 // Detail dialog with admin actions
-await card(2).locator("button.mtile", { hasText: "Website" }).first().click();
+await card(3).locator("button.mtile", { hasText: "Website" }).first().click();
 await page.waitForTimeout(400);
-const dialog = card(2).locator("watchfor-detail dialog");
+check("opening the dialog drops the hover sparkline", (await card(3).locator("watchfor-spark").count()) === 0);
+const dialog = card(3).locator("watchfor-detail dialog");
 check("tile opens the detail dialog", await dialog.evaluate((d) => d.open));
 check("dialog shows 30-day uptime bars", (await dialog.locator("rect.day").count()) === 30);
 await dialog.getByRole("button", { name: /Check now/ }).click();
@@ -81,20 +143,204 @@ await page.waitForTimeout(300);
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 check("Escape closes the dialog", !(await dialog.evaluate((d) => d.open)));
-check("pinned monitor shows as a large tile", (await card(2).locator(".pins watchfor-monitor-card").count()) === 1);
+await page.mouse.move(5, 5);
+await page.waitForTimeout(500);
+check("no sparkline left on the tile after the dialog closes", (await card(3).locator("watchfor-spark").count()) === 0);
+check("pinned monitor shows as a large tile", (await card(3).locator(".pins watchfor-monitor-card").count()) === 1);
 const saved = await page.evaluate(() => [...window.__wf.hassCache.values()][0].state.userData?.watchfor_pinned);
 check("pin stored in HA user data", JSON.stringify(saved) === '["site"]', JSON.stringify(saved));
 
 // Attention: first device list open by default, can be collapsed
-const hit = card(1).locator("button.att-hit").first();
+const hit = card(2).locator("button.att-hit").first();
 check("Device health starts expanded", (await hit.getAttribute("aria-expanded")) === "true");
-check("…listing all 26 problems from the integration", (await card(1).locator(".dev-list li").count()) === 26);
+check("…listing all 26 problems from the integration", (await card(2).locator(".dev-list li").count()) === 26);
+check("…with its incident badge", /Incident open\s·\sAcknowledged/.test((await card(2).locator(".att-row").first().textContent()) ?? ""));
 await hit.click();
 check("…and collapses", (await hit.getAttribute("aria-expanded")) === "false");
 
 // Certificates link to the view
-const href = await card(3).getByRole("link", { name: /All certificates/ }).getAttribute("href").catch(() => null);
+const href = await card(4).getByRole("link", { name: /All certificates/ }).getAttribute("href").catch(() => null);
 check("certificates panel links to the certificates view", !href || href.endsWith("/certificates"), String(href));
+
+// The status pulse rests when the page is hidden and stays still under reduced motion.
+const pulseAnim = () => card(0).locator(".pulse").first().evaluate((el) => getComputedStyle(el, "::before").animationName + "|" + getComputedStyle(el, "::before").animationPlayState + "|" + getComputedStyle(el, "::before").display);
+check("pulse animates (CSS keyframes)", /^wf-sonar\|running\|block$/.test(await pulseAnim()), await pulseAnim());
+await page.evaluate(() => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+  document.dispatchEvent(new Event("visibilitychange"));
+});
+await page.waitForTimeout(100);
+check("…pauses while the page is hidden", /\|paused\|/.test(await pulseAnim()), await pulseAnim());
+await page.evaluate(() => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+  document.dispatchEvent(new Event("visibilitychange"));
+});
+await page.waitForTimeout(100);
+check("…and resumes", /\|running\|/.test(await pulseAnim()), await pulseAnim());
+await page.emulateMedia({ reducedMotion: "reduce" });
+await page.waitForTimeout(100);
+check("reduced motion: no rings", /\|none$/.test(await pulseAnim()), await pulseAnim());
+await page.emulateMedia({ reducedMotion: "no-preference" });
+
+// Reload: no filter or search survives a reload, every panel is back.
+await card(0).getByRole("button", { name: /^Servers/ }).click();
+await page.waitForTimeout(100);
+await page.reload();
+await page.waitForFunction(() => window.__wf?.ready === true);
+await page.waitForTimeout(600);
+check("after reload: no tile pressed and every monitor shown", (await card(0).locator('button[aria-pressed="true"]').count()) === 0 && (await tiles()) === all);
+
+// An incident on a monitor the dashboard doesn't show still gets named in the headline.
+const p3 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+await p3.goto(`${base}?view=v2&scenario=owner&variant=foreign&push=0`);
+await p3.waitForFunction(() => window.__wf?.ready === true);
+await p3.waitForTimeout(500);
+const h3 = (await p3.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "";
+check("lone incident outside the dashboard: headline names it", /Incident open: Payments API: Down · not acknowledged/.test(h3), h3);
+check("…and the pulse is red", (await p3.locator("watchfor-panel-card").first().locator(".pulse.s-problem").count()) === 1);
+await p3.close();
+
+// Two open incidents on one monitor: every button acts on its own row's incident.
+{
+  const p4 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p4.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
+  await p4.waitForFunction(() => window.__wf?.ready === true);
+  await p4.waitForTimeout(600);
+  const inc = p4.locator("watchfor-panel-card").nth(1);
+  const svc = () => p4.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.map((s) => `${s.service}:${s.data.incident_id}`));
+  const head = (await p4.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "";
+  check("headline never says acknowledged while another incident of it isn't", !/Shop API[^·]*· incident open, acknowledged/.test(head), head);
+  const ackB = inc.getByRole("button", { name: "Acknowledge: Shop API: Response time" });
+  check("the unacknowledged row has Acknowledge; the acknowledged one doesn't", (await ackB.count()) === 1 && (await inc.getByRole("button", { name: "Acknowledge: Shop API: Status code" }).count()) === 0);
+  await ackB.click();
+  await p4.waitForTimeout(80);
+  check("busy state on the clicked row only", /Acknowledging/.test((await ackB.textContent()) ?? "") && (await inc.locator("button", { hasText: "Acknowledging" }).count()) === 1);
+  await p4.waitForTimeout(700);
+  check("Acknowledge sends that row's incident id (not the monitor's current one)", (await svc()).includes("acknowledge_incident:5302"), (await svc()).join(","));
+  // Resolve asks first, and says the check is still failing.
+  await inc.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await p4.waitForTimeout(300);
+  const dlg = inc.locator("watchfor-confirm dialog");
+  check("Resolve asks for confirmation", await dlg.evaluate((d) => d.open));
+  const body = (await dlg.textContent()) ?? "";
+  check("…naming the incident and that a still-failing check opens a new one", /"Shop API: Status code" will be closed/.test(body) && /still failing/.test(body), body.replace(/\s+/g, " ").slice(0, 200));
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await p4.waitForTimeout(300);
+  check("Cancel resolves nothing", !(await svc()).some((s) => s.startsWith("resolve_incident")));
+  await inc.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await p4.waitForTimeout(300);
+  await dlg.getByRole("button", { name: "Resolve", exact: true }).click();
+  await p4.waitForTimeout(900);
+  check("Resolve sends that row's incident id", (await svc()).includes("resolve_incident:5301"), (await svc()).join(","));
+  check("…and the row goes away", (await inc.locator(".inc-row", { hasText: "Status code" }).count()) === 0);
+  // The detail dialog lists the item's open incidents with the same actions.
+  await p4.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Shop API" }).first().click();
+  await p4.waitForTimeout(500);
+  const det = p4.locator("watchfor-panel-card").nth(3).locator("watchfor-detail");
+  check("detail shows the open incident with Resolve", (await det.getByRole("button", { name: /^Resolve: Shop API/ }).count()) >= 1);
+  await p4.keyboard.press("Escape");
+  await p4.close();
+  // Not an admin: no Acknowledge, no Resolve.
+  const p5 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p5.goto(`${base}?view=v2&scenario=owner&variant=twoinc&admin=0&push=0`);
+  await p5.waitForFunction(() => window.__wf?.ready === true);
+  await p5.waitForTimeout(600);
+  const cnt = await p5.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].reduce((a, c) => a + [...(c.shadowRoot?.querySelectorAll("button") ?? [])].filter((b) => /^(Acknowledge|Resolve)/.test(b.textContent?.trim() ?? "")).length, 0));
+  check("non-admins see no Acknowledge or Resolve", cnt === 0, String(cnt));
+  await p5.close();
+}
+
+// A Resolve confirmation never leaves an invisible modal behind.
+{
+  const p8 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p8.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
+  await p8.waitForFunction(() => window.__wf?.ready === true);
+  await p8.waitForTimeout(600);
+  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => (c._config.parts ?? []).includes("attention")));
+  const row = p8.locator("watchfor-panel-card").nth(idx);
+  await row.locator(".att-actions button", { hasText: /^Resolve$/ }).first().click();
+  await p8.waitForTimeout(300);
+  check("(setup) confirm open in the attention row", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
+  // Data/filter change empties the row card while asking.
+  await p8.evaluate((i) => { const c = [...document.querySelectorAll("watchfor-panel-card")][i]; c._vs = { query: "", filter: "incidents" }; }, idx);
+  await p8.waitForTimeout(300);
+  check("a card with an open confirmation stays visible", await row.evaluate((c) => !c.hasAttribute("hidden")));
+  await row.locator("watchfor-confirm dialog").getByRole("button", { name: "Cancel" }).click();
+  await p8.waitForTimeout(300);
+  check("…and hides once it is answered", await row.evaluate((c) => c.hasAttribute("hidden")));
+  let clickable = true;
+  try { await p8.locator("watchfor-panel-card").first().locator("button.kpi").first().click({ timeout: 1500 }); } catch { clickable = false; }
+  check("…and the page is never left inert", clickable);
+  await p8.close();
+
+  // The incident is resolved elsewhere while asking: the confirmation goes away.
+  const p9 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p9.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
+  await p9.waitForFunction(() => window.__wf?.ready === true);
+  await p9.waitForTimeout(600);
+  const inc9 = p9.locator("watchfor-panel-card").nth(1);
+  await inc9.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await p9.waitForTimeout(300);
+  await p9.evaluate(() => [...window.__wf.hassCache.values()][0].hass.callService("watchfor", "resolve_incident", { incident_id: 5301 }));
+  await p9.waitForTimeout(900);
+  check("a confirmation about an incident that went away closes itself", !(await inc9.locator("watchfor-confirm dialog").evaluate((d) => d.open)));
+  // Removed while asking (e.g. Lit re-render): settles as a cancel.
+  await inc9.getByRole("button", { name: /^Resolve: / }).first().click();
+  await p9.waitForTimeout(300);
+  await inc9.locator("watchfor-confirm").evaluate((el) => el.remove());
+  await p9.waitForTimeout(100);
+  check("…and one removed while asking settles as a cancel", await p9.evaluate(() => document.querySelectorAll("watchfor-panel-card")[1]._confirming === ""));
+  await p9.close();
+}
+
+// A tile clicked on the WatchFor dashboard never filters panels elsewhere: leaving clears it.
+{
+  const p6 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p6.goto(`${base}?view=v2&scenario=owner&variant=unack&push=0`);
+  await p6.waitForFunction(() => window.__wf?.ready === true);
+  await p6.waitForTimeout(600);
+  const c6 = (n) => p6.locator("watchfor-panel-card").nth(n);
+  await c6(0).getByRole("button", { name: /^Servers/ }).click();
+  await p6.waitForTimeout(150);
+  check("(setup) Servers tile hides the monitor grid", (await c6(3).evaluate((e) => e.hasAttribute("hidden"))) === true);
+  // Esc with focus outside our cards leaves the filter alone.
+  await p6.evaluate(() => document.activeElement?.blur?.());
+  await p6.evaluate(() => { for (const c of document.querySelectorAll("watchfor-panel-card")) c.shadowRoot?.activeElement?.blur?.(); });
+  await p6.keyboard.press("Escape");
+  await p6.waitForTimeout(150);
+  check("Esc outside our cards doesn't clear the tile", (await c6(3).evaluate((e) => e.hasAttribute("hidden"))) === true);
+  // Pulses on open-incident rows rest when scrolled away.
+  await p6.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p6.waitForTimeout(100);
+  await c6(0).evaluate((el) => el.remove());
+  await p6.waitForTimeout(200);
+  check("removing the headline (leaving the page) clears the filter", (await c6(2).evaluate((e) => e.hasAttribute("hidden"))) === false && (await c6(2).locator("button.mtile").count()) > 30);
+  await p6.close();
+  const p7 = await browser.newPage({ viewport: { width: 1300, height: 700 } });
+  await p7.goto(`${base}?view=v2&scenario=owner&variant=unack&push=0`);
+  await p7.waitForFunction(() => window.__wf?.ready === true);
+  await p7.waitForTimeout(600);
+  const rowPulse = () => p7.locator("watchfor-panel-card").nth(1).locator(".inc-row .pulse").first().getAttribute("class");
+  check("incident-row pulse runs while visible", !/still/.test((await rowPulse()) ?? ""), String(await rowPulse()));
+  await p7.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p7.waitForTimeout(400);
+  check("…and rests when scrolled away", /still/.test((await rowPulse()) ?? ""), String(await rowPulse()));
+  await p7.close();
+}
+
+// The full Certificates view ignores a filter left on from the overview (it has no hero to show it).
+const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+await p2.goto(`${base}?view=v2certs&push=0`);
+await p2.waitForFunction(() => window.__wf?.ready === true);
+await p2.waitForTimeout(500);
+await p2.evaluate(async () => {
+  const mod = await import("/watchfor-card.js");
+  void mod;
+});
+const rows = await p2.locator("watchfor-panel-card").first().locator(".ctable .crow").count();
+check("certificates view lists every certificate and domain", rows === 5, String(rows));
+check("…with a summary", /3 certificates · 2 domains · 2 expire within 30 days/.test((await p2.locator("watchfor-panel-card").first().locator(".c-summary").textContent()) ?? ""));
+await p2.close();
 
 await browser.close();
 server.close();

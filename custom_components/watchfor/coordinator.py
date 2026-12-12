@@ -125,6 +125,8 @@ class WatchForData:
     incidents: dict[int, Incident] = field(default_factory=dict)
     metrics: dict[str, MonitorMetrics] = field(default_factory=dict)
     expiry: dict[str, ExpiryInfo] = field(default_factory=dict)
+    # Monitors whose certificate/domain expiry hasn't been read yet (fills in over the first polls).
+    expiry_pending: int = 0
     maintenance: tuple[MaintenanceWindow, ...] = ()
     monitors_in_scope_total: int = 0
     monitors_truncated: bool = False
@@ -308,6 +310,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 incidents=previous.incidents,
                 metrics=previous.metrics,
                 expiry=previous.expiry,
+                expiry_pending=previous.expiry_pending,
                 maintenance=previous.maintenance,
                 monitors_in_scope_total=previous.monitors_in_scope_total,
                 monitors_truncated=previous.monitors_truncated,
@@ -481,6 +484,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 break
             cache[monitor_id] = (now, info)
         data.expiry = {monitor_id: info for monitor_id, (_, info) in cache.items()}
+        data.expiry_pending = sum(1 for monitor_id in wanted if monitor_id not in cache)
 
     @callback
     def _fire_events(self, events: tuple[IncidentEvent, ...]) -> None:

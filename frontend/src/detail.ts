@@ -8,7 +8,9 @@ import { detailSummary, expiryTone, sinceLabel, watchDetails, watchIconKey, type
 import { languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
+import { confirmIn, type WatchforConfirm } from "./confirm";
 import { hasResponseTime, itemIncident, severityTone, type Item } from "./model";
+import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
 import type { HistoryPayload, HomeAssistant, WfWatch } from "./types";
 import { pinned, togglePin } from "./viewstate";
@@ -20,13 +22,16 @@ export class WatchforDetail extends LitElement {
     _h30: { state: true },
     _busy: { state: true },
     _pins: { state: true },
+    _openIncidents: { state: true },
   };
+  declare _openIncidents: IncidentRow[];
   declare _item: Item | null;
   declare _h24: HistoryPayload | null;
   declare _h30: HistoryPayload | null;
   declare _busy: string;
   declare _pins: string[];
   hass: HomeAssistant | undefined;
+  private _confirming = "";
 
   constructor() {
     super();
@@ -35,6 +40,7 @@ export class WatchforDetail extends LitElement {
     this._h30 = null;
     this._busy = "";
     this._pins = [];
+    this._openIncidents = [];
   }
 
   private get t(): Strings {
@@ -42,9 +48,10 @@ export class WatchforDetail extends LitElement {
   }
 
   /** Open for an item; history (24 h + 30 d) is fetched now, only for this monitor. */
-  show(item: Item, hass: HomeAssistant): void {
+  show(item: Item, hass: HomeAssistant, incidents: IncidentRow[] = []): void {
     this.hass = hass;
     this._item = item;
+    this._openIncidents = incidents;
     this._h24 = null;
     this._h30 = null;
     this._pins = pinned();
@@ -52,11 +59,11 @@ export class WatchforDetail extends LitElement {
     if (monitorId && historySupported()) {
       if (item.kind === "monitors" && hasResponseTime(item.m)) {
         void fetchHistory(hass, monitorId, item.entryId, "24h").then((p) => {
-          if (this._item === item) this._h24 = p ?? { monitor_id: monitorId };
+          if (this._item?.key === item.key) this._h24 = p ?? { monitor_id: monitorId };
         });
       }
       void fetchHistory(hass, monitorId, item.entryId, "30d").then((p) => {
-        if (this._item === item) this._h30 = p ?? { monitor_id: monitorId };
+        if (this._item?.key === item.key) this._h30 = p ?? { monitor_id: monitorId };
       });
     }
     void this.updateComplete.then(() => {
@@ -65,21 +72,54 @@ export class WatchforDetail extends LitElement {
     });
   }
 
+  /** Fresh data for the item that is open (same key): status and incidents update, history stays. */
+  refresh(item: Item, incidents: IncidentRow[]): void {
+    if (!this._item || this._item.key !== item.key) return;
+    this._item = item;
+    this._openIncidents = incidents;
+    // The incident a Resolve confirmation asks about is gone (resolved elsewhere): stop asking.
+    const still = incidents.some((r) => String(r.id) === this._confirming) || String(itemIncident(item)?.id ?? "") === this._confirming;
+    if (this._confirming && !still) this.renderRoot.querySelector<WatchforConfirm>("watchfor-confirm")?.cancel();
+  }
+
+  get openKey(): string | null {
+    return this.isOpen && this._item ? this._item.key : null;
+  }
+
   close(): void {
     this.renderRoot.querySelector("dialog")?.close();
   }
 
   private _closed = (): void => {
     this._item = null;
+    this.dispatchEvent(new CustomEvent("watchfor-detail-closed", { bubbles: true, composed: true }));
   };
+
+  get isOpen(): boolean {
+    return !!this.renderRoot?.querySelector("dialog")?.open;
+  }
 
   private _backdrop = (ev: MouseEvent): void => {
     if (ev.target === ev.currentTarget) this.close();
   };
 
-  private async _call(service: string, data: Record<string, unknown>, done?: string): Promise<void> {
+  private async _resolve(id: number | string, title: string, item: Item): Promise<void> {
+    const t = this.t;
     if (!this.hass || this._busy) return;
-    this._busy = service;
+    this._confirming = String(id);
+    const ok = await confirmIn(this.renderRoot, {
+      title: t.resolveTitle,
+      body: t.resolveBody(title),
+      note: stillFailing(item) ? t.resolveStillFailing : null,
+      confirm: t.resolve,
+      cancel: t.cancel,
+    }).finally(() => (this._confirming = ""));
+    if (ok) await this._call("resolve_incident", { incident_id: id, config_entry_id: item.entryId }, t.resolveDone, `res:${id}`);
+  }
+
+  private async _call(service: string, data: Record<string, unknown>, done?: string, busyKey?: string): Promise<void> {
+    if (!this.hass || this._busy) return;
+    this._busy = busyKey ?? service;
     try {
       await this.hass.callService("watchfor", service, data);
       if (done) toast(this, done);
@@ -330,6 +370,12 @@ export class WatchforDetail extends LitElement {
     const admin = !!hass?.user?.is_admin;
     const url = safeUrl(i.url);
     const inc = itemIncident(i);
+    // Every open incident of this item (a monitor can have several, one per alert rule).
+    const open: { id: number | string; title: string; acknowledged: boolean; startedAt: string | number | null }[] = this._openIncidents.length
+      ? this._openIncidents.map((r) => ({ id: r.id, title: r.title, acknowledged: r.acknowledged, startedAt: r.startedAt }))
+      : inc
+        ? [{ id: inc.id, title: inc.title || t.incident, acknowledged: !!inc.acknowledged, startedAt: inc.started_at ?? null }]
+        : [];
     let iconPath: string;
     let subtitle = "";
     if (i.kind === "monitors") {
@@ -357,18 +403,22 @@ export class WatchforDetail extends LitElement {
       </header>
       <div class="body">
         ${this._stats(i, statusText, numLoc, lang, now)}
-        ${inc
-          ? html`<div class="incident tone-${inc.acknowledged ? "success" : tone === "success" ? "warning" : tone}">
-              ${icon(ICONS.incident)}
-              <span class="grow">${inc.title || t.incident}${inc.started_at ? html` · <span class="note">${compactDuration(inc.started_at, now)}</span>` : nothing}</span>
-              ${inc.acknowledged
-                ? html`<span class="chip tone-success">${icon(ICONS.check)}${t.acknowledged}</span>`
-                : admin
-                  ? html`<button class="btn" ?disabled=${!!this._busy}
-                      @click=${() => this._call("acknowledge_incident", { incident_id: inc.id, config_entry_id: i.entryId }, t.ackDone)}>${t.acknowledge}</button>`
-                  : nothing}
-            </div>`
-          : nothing}
+        ${open.map(
+          (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
+            ${icon(ICONS.incident)}
+            <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now)}</span>` : nothing}</span>
+            ${x.acknowledged
+              ? html`<span class="chip tone-work">${icon(ICONS.check)}${t.acknowledged}</span>`
+              : admin
+                ? html`<button class="btn" ?disabled=${!!this._busy} aria-label=${`${t.acknowledge}: ${x.title}`}
+                    @click=${() => this._call("acknowledge_incident", { incident_id: x.id, config_entry_id: i.entryId }, t.ackDone, `ack:${x.id}`)}>${this._busy === `ack:${x.id}` ? t.acknowledging : t.acknowledge}</button>`
+                : nothing}
+            ${admin
+              ? html`<button class="btn text" ?disabled=${!!this._busy} aria-label=${`${t.resolve}: ${x.title}`}
+                  @click=${() => this._resolve(x.id, x.title, i)}>${this._busy === `res:${x.id}` ? t.resolving : t.resolve}</button>`
+              : nothing}
+          </div>`,
+        )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
         ${i.kind === "hosts" ? this._hostBars(i, numLoc, lang) : nothing}
         ${i.kind === "monitors" && hasResponseTime(i.m) ? this._spark() : nothing}

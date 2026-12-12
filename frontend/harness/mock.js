@@ -163,7 +163,7 @@ const OFFLINE = [
 ];
 const LOW_BATTERY = [["Bathroom TH sensor", 0], ["Mi T&H sensor", 1], ["Kitchen motion sensor", 4]];
 
-export function ownerEntries() {
+export function ownerEntries(variant = "") {
   const t = now();
   const since = (h) => t - h * 3_600_000;
   const pad = (n) => String(n).padStart(2, "0");
@@ -240,7 +240,75 @@ export function ownerEntries() {
     { monitor_id: "cert-shop", name: "shop.maplestreet.studio certificate", kind: "certificate", target: "shop.maplestreet.studio", expires_at: iso(t + 9 * 86_400_000), days_left: 9 },
     { monitor_id: "dom-studio", name: "maplestreet.studio domain", kind: "domain", target: "maplestreet.studio", expires_at: iso(t + 23 * 86_400_000), days_left: 23 },
   ];
-  return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), open_incidents: 1, monitors_total: monitors.length, expiring, monitors, hosts, watches }];
+  // SSL and RDAP monitors know the exact date; HTTP monitors only the days left.
+  for (const m of monitors) {
+    if (m.type === "ssl" && typeof m.ssl_days_left === "number") m.ssl_expires_at = iso(t + m.ssl_days_left * 86_400_000 + 5 * 3_600_000);
+    if (m.type === "rdap" && typeof m.domain_days_left === "number") m.domain_expires_at = iso(t + m.domain_days_left * 86_400_000 + 5 * 3_600_000);
+  }
+  // The watch heartbeats report to WatchFor; the online one every minute.
+  watches[0].last_ping_at = iso(t - 20_000);
+  watches[0].ping_every_s = 60;
+  watches[0].alert_after_s = 300;
+  for (const w of watches.slice(1)) Object.assign(w, { last_ping_at: iso(t - 4 * MIN), ping_every_s: 600, alert_after_s: null });
+  let incidents = [
+    { id: 5101, title: "Home · Device health: Problem reported", monitor_id: "hb-devices", monitor_name: "Home · Device health", severity: "warning", acknowledged: true, started_at: iso(t - 7 * MIN), reason: null, url: "https://watchfor.io/dashboard/organization/incidents/5101" },
+  ];
+  let mlist = monitors;
+  let hostList = hosts;
+  let watchList = watches;
+  let exp = expiring;
+  if (variant === "unack") {
+    incidents = incidents.map((x) => ({ ...x, acknowledged: false }));
+    const hb = mlist.find((m) => m.id === "hb-devices");
+    hb.open_incident = { ...hb.open_incident, acknowledged: false };
+  }
+  if (variant === "allok" || variant === "foreign") {
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
+    watchList = watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] }));
+    exp = [];
+  }
+  if (variant === "acked" || variant === "warn") {
+    // Everything else fine; acked = Device health being handled; warn = a slow API with an open warning.
+    incidents = variant === "acked" ? incidents : [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : m.id === "hb-devices" && variant === "acked" ? "down" : "up", open_incident: m.id === "hb-devices" && variant === "acked" ? m.open_incident : null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
+    watchList = watches.map((w) => (w.id === "device_health" && variant === "acked" ? w : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] }));
+    exp = [];
+    if (variant === "warn") {
+      const api = mlist.find((m) => m.id === "shop-api");
+      Object.assign(api, { status: "degraded", response_time_ms: 2840, open_incident: { id: 5202, title: "Shop API: Slow response", started_at: iso(t - 4 * MIN), acknowledged: false, severity: "warning" } });
+      incidents = [{ id: 5202, title: "Shop API: Slow response", monitor_id: "shop-api", monitor_name: "Shop API", severity: "warning", acknowledged: false, started_at: iso(t - 4 * MIN), reason: "Response time above 2 s", url: "https://watchfor.io/dashboard/organization/incidents/5202" }];
+    }
+  }
+  if (variant === "foreign") {
+    // An incident on a monitor this dashboard doesn't show (another tag).
+    incidents = [{ id: 5303, title: "Payments API: Down", monitor_id: "not-shown", monitor_name: "Payments API", severity: "critical", acknowledged: false, started_at: iso(t - 12 * MIN), reason: "HTTP 503 from 3 locations", url: "https://watchfor.io/dashboard/organization/incidents/5303" }];
+  }
+  if (variant === "twoinc") {
+    // One monitor, two open incidents (one per alert rule): the current one acknowledged, a newer one not.
+    const api = mlist.find((m) => m.id === "shop-api");
+    Object.assign(api, { status: "down", open_incident: { id: 5301, title: "Shop API: Status code", started_at: iso(t - 30 * MIN), acknowledged: true, severity: "critical" } });
+    incidents = [
+      ...incidents,
+      { id: 5301, title: "Shop API: Status code", monitor_id: "shop-api", monitor_name: "Shop API", severity: "critical", acknowledged: true, started_at: iso(t - 30 * MIN), reason: "HTTP 503", url: "https://watchfor.io/dashboard/organization/incidents/5301" },
+      { id: 5302, title: "Shop API: Response time", monitor_id: "shop-api", monitor_name: "Shop API", severity: "critical", acknowledged: false, started_at: iso(t - 5 * MIN), reason: "Above 2 s", url: "https://watchfor.io/dashboard/organization/incidents/5302" },
+    ];
+  }
+  if (variant === "nohosts") hostList = [];
+  if (variant === "nomonitors") {
+    mlist = mlist.filter((m) => m.id === "hb-devices");
+    exp = [];
+  }
+  if (variant === "nocerts" || variant === "reading") {
+    mlist = mlist.map((m) => ({ ...m, ssl_days_left: null, domain_days_left: null })).filter((m) => m.type !== "ssl" && m.type !== "rdap");
+    exp = [];
+  }
+  if (variant === "big") {
+    const extra = bigEntries(120)[0].monitors.map((m) => ({ ...m, id: `x-${m.id}`, open_incident: null, status: m.status === "down" ? "degraded" : m.status }));
+    mlist = [...mlist, ...extra];
+  }
+  const open = incidents.length;
+  return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList }];
 }
 
 /* ------------------------------------------------------------------ */
@@ -290,11 +358,11 @@ export function demoHistory(monitorId, range = "24h") {
 
 /* ------------------------------------------------------------------ */
 /* Fake hass */
-export function createHass({ scenario = "demo", dark = false, language = "en", admin = true, pushMs = 15000, count = 500, rateLimit = false } = {}) {
+export function createHass({ scenario = "demo", dark = false, language = "en", admin = true, pushMs = 15000, count = 500, rateLimit = false, variant = "" } = {}) {
   let budget = [];
   const userData = {};
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
-  let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries() : demoEntries(scenario);
+  let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries(variant) : demoEntries(scenario);
   const payload = () => ({ entries });
   const listeners = new Set();
 
@@ -370,7 +438,19 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     callService(domain, service, data) {
       state.services.push({ domain, service, data });
       if (domain === "watchfor" && service === "acknowledge_incident") {
-        for (const e of entries) for (const m of e.monitors) if (m.open_incident && String(m.open_incident.id) === String(data.incident_id)) m.open_incident.acknowledged = true;
+        for (const e of entries) {
+          for (const m of e.monitors) if (m.open_incident && String(m.open_incident.id) === String(data.incident_id)) m.open_incident.acknowledged = true;
+          for (const x of e.incidents ?? []) if (String(x.id) === String(data.incident_id)) x.acknowledged = true;
+        }
+        entries = JSON.parse(JSON.stringify(entries));
+        setTimeout(() => listeners.forEach((l) => l()), 400);
+      }
+      if (domain === "watchfor" && service === "resolve_incident") {
+        for (const e of entries) {
+          for (const m of e.monitors) if (m.open_incident && String(m.open_incident.id) === String(data.incident_id)) m.open_incident = null;
+          e.incidents = (e.incidents ?? []).filter((x) => String(x.id) !== String(data.incident_id));
+          e.open_incidents = e.incidents.length;
+        }
         entries = JSON.parse(JSON.stringify(entries));
         setTimeout(() => listeners.forEach((l) => l()), 400);
       }

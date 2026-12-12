@@ -6,7 +6,7 @@ import asyncio
 from datetime import timedelta
 import json
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import ANY, AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryDisabler
@@ -168,7 +168,14 @@ async def test_first_round(
         "icon_hint": "ha",
         "problems": 0,
         "items": [],
+        "last_ping_at": ANY,
+        "ping_every_s": 60,
+        "alert_after_s": 300,
     }
+    assert heartbeats.watches_payload()[0]["last_ping_at"] is not None
+    # Other watches report every 10 minutes and alert on problems, not silence.
+    assert heartbeats.watches_payload()[1]["ping_every_s"] == 600
+    assert heartbeats.watches_payload()[1]["alert_after_s"] is None
     assert heartbeats.watches_payload()[1]["state"] == "failing"
     assert heartbeats.watches_payload()[-1]["kind"] == "custom"
     assert [w["icon_hint"] for w in heartbeats.watches_payload()] == [
@@ -768,6 +775,10 @@ async def test_happens_by_occurrences(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert pings(mock_send_ping) == [("ev-secret", "success", "Happened: backup_done")]
     assert runner.state == "ok"
+    # A schedule has no keepalive: the card shows the last check-in only.
+    facts = entry.runtime_data.heartbeats.watches_payload()[0]
+    assert facts["last_ping_at"] is not None
+    assert (facts["ping_every_s"], facts["alert_after_s"]) == (None, None)
     await advance(hass, freezer, 61)
     hass.bus.async_fire("backup_done")
     await hass.async_block_till_done(wait_background_tasks=True)

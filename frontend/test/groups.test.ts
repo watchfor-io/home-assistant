@@ -124,9 +124,12 @@ describe("certificates & domains", () => {
     expect(collectExpiries(p, { tags: ["web"] }).map((x) => x.name)).toEqual(["Old API", "Shop"]);
   });
   it("tones", () => {
+    // ≤ 7 days red, ≤ 30 days amber, otherwise green.
     expect(expiryTone(-1)).toBe("error");
     expect(expiryTone(6)).toBe("error");
-    expect(expiryTone(9)).toBe("warning");
-    expect(expiryTone(30)).toBe("success");
+    expect(expiryTone(7)).toBe("error");
+    expect(expiryTone(8)).toBe("warning");
+    expect(expiryTone(30)).toBe("warning");
+    expect(expiryTone(31)).toBe("success");
   });
 });

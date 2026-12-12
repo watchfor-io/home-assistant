@@ -4,6 +4,58 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.2.1 — 2026-12-12
+
+### Fixed
+
+- **Tiles show their whole area.** The *Monitors* tile showed only monitors
+  with problems — with everything fine it said "Nothing matches" in every
+  panel. Every tile now shows all of its items (problems first) with a plain
+  count ("37 monitors · all up"); panels outside the tile hide the way Home
+  Assistant's own cards do (no gaps) instead of showing "Nothing matches".
+  Esc, *Clear filter* or a second click go back.
+- **Certificates & domains was empty.** A tile filter left on in the overview
+  also applied to the *Certificates & domains* view, where it isn't shown, and
+  the panel then said no expiries were known. The view now always lists every
+  known certificate and domain, sorted by days left, with expiry date, kind
+  and a summary ("3 certificates · 1 domain · 1 expires within 30 days");
+  ≤ 7 days red, ≤ 30 amber. Right after Home Assistant starts it says the
+  dates are still being read (a few monitors a minute) instead of "none";
+  the empty state appears only when there are none, says what to add, and
+  links to it.
+- The response-time preview on a monitor tile disappears when the pointer
+  leaves, on blur, when a dialog opens or a filter changes, and never on touch.
+- A tile clicked on the WatchFor dashboard no longer hides panels you placed
+  on your own dashboards: leaving the page clears it. Esc clears it only while
+  you are in the dashboard, never inside a dialog.
+- Lithuanian: "acknowledge" is "perimti" everywhere, as in WatchFor.
+
+### New
+
+- **Open incidents** panel: WatchFor's title, where it comes from ("Home
+  health › Device health watch"), what is wrong, since when, acknowledged or
+  not, Acknowledge (admins) and *Open in WatchFor*. Every item with an open
+  incident carries an *Incident open* badge. A monitor can have several open
+  incidents (one per alert rule): each button acts on its own incident, and a
+  monitor counts as acknowledged only when all of them are.
+- **Resolve** (admins) next to Acknowledge — in Open incidents, Needs
+  attention and the detail dialog, which now lists every open incident of the
+  item. It asks first and says what happens next: resolving resets the alert
+  rule's failure count, so a check that is still failing opens a new incident
+  when the rule fires again.
+- **The headline names the problem** ("1 problem: Device health — 4 low
+  batteries · incident open, acknowledged"; an incident on a monitor this
+  dashboard doesn't show is named too) and shows WatchFor's live status
+  pulse (red, amber, blue, green, grey). CSS only; still under *reduce motion*,
+  while the page is hidden and while it is scrolled away (also the pulses on
+  open-incident rows).
+- Tiles say something useful ("all 37 monitors up", "35 up · 1 needs
+  attention", "Device health · acknowledged", "last ping 20 s ago"); panels
+  say whether they come from Home Assistant or WatchFor.
+- The card payload adds `entries[].incidents` (every open incident),
+  `entries[].expiry_pending` and, per watch, `last_ping_at`, `ping_every_s`
+  and `alert_after_s`.
+
 ## 0.2.0 — 2026-12-12
 
 ### New

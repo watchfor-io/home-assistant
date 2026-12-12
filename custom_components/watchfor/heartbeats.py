@@ -770,6 +770,27 @@ class HeartbeatManager:
 
     # ----------------------------------------------------------- inspection
 
+    def _ping_facts(self, runner: Runner) -> dict[str, Any]:
+        """When Home Assistant last reported this watch and how WatchFor waits."""
+        last = runner.last_ping
+        if runner.key == PRESET_ALIVE:
+            pinger = async_get_alive_pinger(self.hass, self.entry.entry_id)
+            last = pinger.last_ping if pinger else None
+            silence = int(
+                self.entry.options.get(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES)
+            )
+            every: int | None = ALIVE_PERIOD_SECONDS
+            alert_after: int | None = silence * 60
+        elif runner.evaluator is not None and not runner.evaluator.sends_keepalive:
+            every, alert_after = None, None
+        else:
+            every, alert_after = WATCH_KEEPALIVE_SECONDS, None
+        return {
+            "last_ping_at": last.isoformat() if last else None,
+            "ping_every_s": every,
+            "alert_after_s": alert_after,
+        }
+
     def watches_payload(self) -> list[dict[str, Any]]:
         """The ``watches`` list of the card payload."""
         result: list[dict[str, Any]] = []
@@ -787,6 +808,7 @@ class HeartbeatManager:
                     "icon_hint": runner.icon,
                     "problems": runner.result.problems if runner.result else 0,
                     "items": card_items(runner.result.items) if runner.result else [],
+                    **self._ping_facts(runner),
                 }
             )
         return result

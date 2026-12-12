@@ -26,6 +26,8 @@ from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .history import async_get_history
 
+# Open incidents listed for the card (unacknowledged first, newest first).
+MAX_CARD_INCIDENTS: Final = 50
 STATUS_ORDER: Final = {
     "down": 0,
     "degraded": 1,
@@ -149,6 +151,7 @@ def build_entry_payload(
                 full = data.incidents.get(current.id)
                 incident = {
                     "id": current.id,
+                    "url": client.dashboard_url(f"/incidents/{current.id}"),
                     "title": describe.incident_title(lang, full)
                     if full
                     else (current.message or monitor.name),
@@ -208,6 +211,13 @@ def build_entry_payload(
                 }
             )
     summary = data.summary if data else None
+    incidents = sorted(
+        (data.incidents.values() if data else ()),
+        key=lambda i: (
+            i.status == "acknowledged",
+            -(i.started_at.timestamp() if i.started_at else 0),
+        ),
+    )[:MAX_CARD_INCIDENTS]
     return {
         "entry_id": entry.entry_id,
         "organization": {
@@ -220,6 +230,7 @@ def build_entry_payload(
         "health_score": summary.health_score if summary else None,
         "monitors_total": summary.monitors_total if summary else 0,
         "monitors_truncated": bool(data and data.monitors_truncated),
+        "expiry_pending": data.expiry_pending if data else 0,
         "expiring": [
             {
                 "monitor_id": item.monitor_id,
@@ -232,6 +243,22 @@ def build_entry_payload(
             for item in (summary.expiring if summary else ())
         ],
         "monitors": monitors,
+        "incidents": [
+            {
+                "id": incident.id,
+                "title": describe.incident_title(lang, incident),
+                "monitor_id": incident.monitor_id,
+                "monitor_name": incident.monitor_name,
+                "severity": incident.severity,
+                "acknowledged": incident.status == "acknowledged",
+                "started_at": incident.started_at.isoformat()
+                if incident.started_at
+                else None,
+                "reason": incident.reason or incident.detected or None,
+                "url": client.dashboard_url(f"/incidents/{incident.id}"),
+            }
+            for incident in incidents
+        ],
         "hosts": hosts,
         "watches": runtime.heartbeats.watches_payload(),
         "available": coordinator.last_update_success,
