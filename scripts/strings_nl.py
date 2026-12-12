@@ -9,7 +9,8 @@ HA terms followed (frontend 20261125.5 + core 2026.12.2, nl):
   System health = Systeemstatus, device = apparaat, entity = entiteit,
   area = ruimte, floor = verdieping, administrator = beheerder,
   sign in = aanmelden, credentials = inloggegevens, conversation agent = gespreksagent,
-  numeric Below / Above = Onder / Boven (numeric_state), last reported = gerapporteerd.
+  numeric Below / Above = Onder / Boven (numeric_state), last reported = gerapporteerd,
+  automation editor For at least = Voor minstens (triggers.type.state.for).
 WatchFor words: monitor/monitors (noun; "monitoren" is also the verb), watch = bewaking,
   heartbeat = heartbeat, incident = incident, acknowledge = bevestigen, resolve = oplossen,
   maintenance = onderhoud, host = server, probe = controleserver, alert = melding / waarschuwen.
@@ -567,7 +568,62 @@ S = {
         "image": {"screenshot": {"name": "Laatste schermafbeelding"}},
         "calendar": {"maintenance": {"name": "Onderhoud"}},
     },
+    # Automation editor (device triggers/conditions/actions). HA nl style: triggers as participles
+    # ("{entity_name} aangezet", "Incident geopend"), conditions as "… is …", actions as infinitives.
+    "device_automation": {
+        "trigger_type": {
+            "went_down": "Offline gegaan",
+            "recovered": "Hersteld (weer online)",
+            "certificate_expires": "Certificaat verloopt binnen het opgegeven aantal dagen",
+            "domain_expires": "Domein verloopt binnen het opgegeven aantal dagen",
+            "incident_opened": "Incident geopend",
+            "incident_acknowledged": "Incident bevestigd",
+            "incident_resolved": "Incident opgelost",
+            "went_offline": "Server is offline gegaan",
+            "came_online": "Server is weer online gekomen",
+            "disk_above": "Schijfgebruik is boven het opgegeven percentage gestegen",
+            "watch_problem": "{entity_name} meldt een probleem",
+            "watch_ok": "{entity_name} is weer in orde",
+        },
+        "condition_type": {
+            "is_down": "Is offline",
+            "is_up": "Is online",
+            "certificate_within": "Certificaat verloopt binnen het opgegeven aantal dagen",
+            "domain_within": "Domein verloopt binnen het opgegeven aantal dagen",
+            "has_open_incident": "Heeft een open incident",
+            "is_offline": "Server is offline",
+            "is_online": "Server is online",
+            "disk_above": "Schijfgebruik ligt boven het opgegeven percentage",
+            "watch_is_problem": "{entity_name} meldt een probleem",
+            "watch_is_ok": "{entity_name} is in orde",
+        },
+        "action_type": {
+            "check_now": "Nu controleren",
+            "pause": "Monitoring pauzeren",
+            "resume": "Monitoring hervatten",
+            "acknowledge": "Het open incident bevestigen",
+            "start_maintenance": "Onderhoud starten",
+        },
+        "extra_fields": {
+            "days": "Dagen",
+            "percent": "Percentage",
+            "duration": "Duur",
+            "for": "Voor minstens",
+        },
+        "extra_fields_descriptions": {
+            "days": "Gaat af bij dit aantal resterende dagen of minder (14 = twee weken of minder).",
+            "percent": "Gaat af als het schijfgebruik van de server boven deze waarde stijgt.",
+            "duration": "Hoe lang het onderhoudsvenster duurt, in minuten. In die tijd worden meldingen tegengehouden.",
+            "for": "Gaat pas af als de status minstens zo lang aanhoudt.",
+        },
+    },
     "exceptions": {
+        "automation_device_missing": {
+            "message": "Het WatchFor-apparaat {device_id} bestaat niet meer of is nog niet geladen."
+        },
+        "automation_entity_missing": {
+            "message": "Het WatchFor-apparaat {device_id} heeft geen ingeschakelde entiteit ‘{key}’; schakel die in bij de entiteiten van het apparaat."
+        },
         "admin_required": {
             "message": "Alleen een beheerder van Home Assistant kan WatchFor-monitors wijzigen."
         },
@@ -634,7 +690,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "Als je {name} niet meer gebruikt…",
-                        "description": "{count} apparaten van {name} zijn {since} offline, al meer dan 6 uur. Als je {name} niet meer gebruikt — bijvoorbeeld na een overstap van ZHA naar Zigbee2MQTT — kan WatchFor stoppen met het bewaken ervan. Is dit een storing, blijf dan bewaken.\n\nAls je {name} in Home Assistant verwijdert of uitschakelt ([openen](/config/integrations/integration/{domain})), verdwijnt dit ook. WatchFor verwijdert nooit een andere integratie en schakelt er ook nooit een uit.",
+                        "description": "{count} apparaten van {name} zijn al meer dan 6 uur offline{since}. Als je {name} niet meer gebruikt — bijvoorbeeld na een overstap van ZHA naar Zigbee2MQTT — kan WatchFor stoppen met het bewaken ervan. Is dit een storing, blijf dan bewaken.\n\nAls je {name} in Home Assistant verwijdert of uitschakelt ([openen](/config/integrations/integration/{domain})), verdwijnt dit ook. WatchFor verwijdert nooit een andere integratie en schakelt er ook nooit een uit.",
                         "menu_options": {
                             "stop_watching": "{name} niet meer bewaken (apparaten en batterijen)",
                             "keep_watching": "{name} blijven bewaken (niet meer vragen)",

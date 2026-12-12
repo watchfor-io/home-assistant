@@ -8,6 +8,8 @@ Home Assistant terms followed (HA frontend 20261125.5 + core 2026.12.2, language
   Floors → Plantas · Labels → Etiquetas · Dashboard → Panel de control · Sidebar → barra lateral
   Online / Offline → En línea / Sin conexión · Paused → En pausa · Unavailable → No disponible
   Conversation agent → Agente de conversación · API key → Clave API · Probe → Sonda
+  Device automations: Triggers → Disparadores · "Triggers when" → Se dispara cuando · For at least → Durante al menos
+  Disk usage → Uso de disco · Duration → Duración · binary_sensor problem off → OK
 WatchFor words: monitor → monitor, watch → vigilancia (verb: vigilar), heartbeat → latido,
 incident → incidente, acknowledge → reconocer, resolve → resolver, uptime → disponibilidad,
 alert → aviso / avisar. Voice: tú, as Home Assistant's Spanish. Quotes: «…».
@@ -565,7 +567,60 @@ S = {
         "image": {"screenshot": {"name": "Última captura de pantalla"}},
         "calendar": {"maintenance": {"name": "Mantenimiento"}},
     },
+    "device_automation": {
+        "trigger_type": {
+            "went_down": "Se ha caído",
+            "recovered": "Se ha recuperado (de nuevo operativo)",
+            "certificate_expires": "El certificado caduca dentro de los días indicados",
+            "domain_expires": "El dominio caduca dentro de los días indicados",
+            "incident_opened": "Incidente abierto",
+            "incident_acknowledged": "Incidente reconocido",
+            "incident_resolved": "Incidente resuelto",
+            "went_offline": "El servidor se ha desconectado",
+            "came_online": "El servidor ha vuelto a estar en línea",
+            "disk_above": "El uso de disco ha superado el porcentaje indicado",
+            "watch_problem": "{entity_name} informa de un problema",
+            "watch_ok": "{entity_name} vuelve a estar OK",
+        },
+        "condition_type": {
+            "is_down": "Está caído",
+            "is_up": "Está operativo",
+            "certificate_within": "El certificado caduca dentro de los días indicados",
+            "domain_within": "El dominio caduca dentro de los días indicados",
+            "has_open_incident": "Tiene un incidente abierto",
+            "is_offline": "El servidor está sin conexión",
+            "is_online": "El servidor está en línea",
+            "disk_above": "El uso de disco supera el porcentaje indicado",
+            "watch_is_problem": "{entity_name} informa de un problema",
+            "watch_is_ok": "{entity_name} está OK",
+        },
+        "action_type": {
+            "check_now": "Comprobar ahora",
+            "pause": "Pausar la monitorización",
+            "resume": "Reanudar la monitorización",
+            "acknowledge": "Reconocer el incidente abierto",
+            "start_maintenance": "Iniciar mantenimiento",
+        },
+        "extra_fields": {
+            "days": "Días",
+            "percent": "Porcentaje",
+            "duration": "Duración",
+            "for": "Durante al menos",
+        },
+        "extra_fields_descriptions": {
+            "days": "Se cumple cuando quedan estos días o menos (14 = dos semanas o menos).",
+            "percent": "Se cumple cuando el uso de disco del servidor supera este valor.",
+            "duration": "Cuánto dura la ventana de mantenimiento, en minutos. Durante ese tiempo, los avisos quedan retenidos.",
+            "for": "Se dispara solo cuando el estado se ha mantenido al menos este tiempo.",
+        },
+    },
     "exceptions": {
+        "automation_device_missing": {
+            "message": "El dispositivo de WatchFor {device_id} ya no existe o aún no se ha cargado."
+        },
+        "automation_entity_missing": {
+            "message": "El dispositivo de WatchFor {device_id} no tiene habilitada la entidad {key}; habilítala en las entidades del dispositivo."
+        },
         "admin_required": {
             "message": "Solo un administrador de Home Assistant puede cambiar los monitores de WatchFor."
         },
@@ -638,7 +693,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "Si ya no usas {name}…",
-                        "description": "{count} dispositivos de {name} están sin conexión {since} (más de 6 horas). Si ya no usas {name} (por ejemplo, tras pasar de ZHA a Zigbee2MQTT), WatchFor puede dejar de vigilarla. Si se trata de una caída pasajera, sigue vigilándola.\n\nEliminar o deshabilitar {name} en Home Assistant ([abrirla](/config/integrations/integration/{domain})) también lo resuelve. WatchFor nunca elimina ni deshabilita otra integración.",
+                        "description": "{count} dispositivos de {name} llevan sin conexión más de 6 horas{since}. Si ya no usas {name} (por ejemplo, tras pasar de ZHA a Zigbee2MQTT), WatchFor puede dejar de vigilarla. Si se trata de una caída pasajera, sigue vigilándola.\n\nEliminar o deshabilitar {name} en Home Assistant ([abrirla](/config/integrations/integration/{domain})) también lo resuelve. WatchFor nunca elimina ni deshabilita otra integración.",
                         "menu_options": {
                             "stop_watching": "Dejar de vigilar {name} (dispositivos y baterías)",
                             "keep_watching": "Seguir vigilando {name} (no volver a preguntar)",

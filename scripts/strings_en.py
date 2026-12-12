@@ -619,8 +619,8 @@ S = {
             "for": "For at least",
         },
         "extra_fields_descriptions": {
-            "days": "Fires when this many days or fewer are left (14 = two weeks or less).",
-            "percent": "Fires when the server's disk use goes above this.",
+            "days": "When this many days or fewer are left (14 = two weeks or less).",
+            "percent": "When the server's disk use is above this percent.",
             "duration": "How long the maintenance window lasts, in minutes. Alerts are held during it.",
             "for": "Fire only once the state has lasted this long.",
         },

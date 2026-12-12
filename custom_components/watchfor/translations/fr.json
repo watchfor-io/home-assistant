@@ -641,7 +641,60 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "went_down": "Est passé hors ligne",
+      "recovered": "Est revenu en ligne",
+      "certificate_expires": "Le certificat expire dans le nombre de jours indiqué ou moins",
+      "domain_expires": "Le domaine expire dans le nombre de jours indiqué ou moins",
+      "incident_opened": "Incident ouvert",
+      "incident_acknowledged": "Incident acquitté",
+      "incident_resolved": "Incident résolu",
+      "went_offline": "Le serveur est passé hors ligne",
+      "came_online": "Le serveur est revenu en ligne",
+      "disk_above": "L'utilisation du disque a dépassé le pourcentage indiqué",
+      "watch_problem": "{entity_name} signale un problème",
+      "watch_ok": "{entity_name} est de nouveau OK"
+    },
+    "condition_type": {
+      "is_down": "Est hors ligne",
+      "is_up": "Est en ligne",
+      "certificate_within": "Le certificat expire dans le nombre de jours indiqué ou moins",
+      "domain_within": "Le domaine expire dans le nombre de jours indiqué ou moins",
+      "has_open_incident": "A un incident ouvert",
+      "is_offline": "Le serveur est hors ligne",
+      "is_online": "Le serveur est en ligne",
+      "disk_above": "L'utilisation du disque dépasse le pourcentage indiqué",
+      "watch_is_problem": "{entity_name} signale un problème",
+      "watch_is_ok": "{entity_name} est OK"
+    },
+    "action_type": {
+      "check_now": "Vérifier maintenant",
+      "pause": "Mettre la supervision en pause",
+      "resume": "Reprendre la supervision",
+      "acknowledge": "Acquitter l'incident ouvert",
+      "start_maintenance": "Démarrer une maintenance"
+    },
+    "extra_fields": {
+      "days": "Jours",
+      "percent": "Pourcentage",
+      "duration": "Durée",
+      "for": "Pendant au moins"
+    },
+    "extra_fields_descriptions": {
+      "days": "Nombre maximal de jours restants (14 = deux semaines ou moins).",
+      "percent": "Taux d'utilisation du disque du serveur à dépasser.",
+      "duration": "Durée de la fenêtre de maintenance, en minutes. Les alertes sont mises en sourdine pendant ce temps.",
+      "for": "Ne se déclenche que si l'état persiste pendant au moins cette durée."
+    }
+  },
   "exceptions": {
+    "automation_device_missing": {
+      "message": "L'appareil WatchFor {device_id} n'existe plus ou n'est pas encore chargé."
+    },
+    "automation_entity_missing": {
+      "message": "L'appareil WatchFor {device_id} n'a pas d'entité « {key} » activée ; activez-la dans les entités de l'appareil."
+    },
     "admin_required": {
       "message": "Seul un administrateur de Home Assistant peut modifier les moniteurs WatchFor."
     },
@@ -724,7 +777,7 @@
         "step": {
           "init": {
             "title": "Si vous n'utilisez plus {name}…",
-            "description": "{count} appareils de {name} sont hors ligne {since}, soit plus de 6 heures. Si vous n'utilisez plus {name} — par exemple après être passé de ZHA à Zigbee2MQTT —, WatchFor peut arrêter de la surveiller. S'il s'agit d'une panne, continuez à la surveiller.\n\nSupprimer ou désactiver {name} dans Home Assistant ([l'ouvrir](/config/integrations/integration/{domain})) règle aussi ce problème. WatchFor ne supprime ni ne désactive jamais une autre intégration.",
+            "description": "Cela fait plus de 6 heures{since} que {count} appareils de {name} sont hors ligne. Si vous n'utilisez plus {name} — par exemple après être passé de ZHA à Zigbee2MQTT —, WatchFor peut arrêter de la surveiller. S'il s'agit d'une panne, continuez à la surveiller.\n\nSupprimer ou désactiver {name} dans Home Assistant ([l'ouvrir](/config/integrations/integration/{domain})) règle aussi ce problème. WatchFor ne supprime ni ne désactive jamais une autre intégration.",
             "menu_options": {
               "stop_watching": "Ne plus surveiller {name} (appareils et batteries)",
               "keep_watching": "Continuer à surveiller {name} (ne plus demander)"

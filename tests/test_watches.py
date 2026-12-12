@@ -1021,7 +1021,7 @@ async def test_describe_rule(hass: HomeAssistant) -> None:
     )
     hass.config.language = "lt"
     assert describe_rule(hass, happens_to) == (
-        "Įspėti, jei sensor.t kasdien iki 08:00 netaps „on“"
+        "Įspėti, jei sensor.t kasdien iki 08:00 nepasikeis į „on“"
     )
     hass.config.language = "en"
     # Several targets: any one of them is enough, so the alert means none did.

@@ -6,6 +6,7 @@
  */
 
 import { monitorGroup, type DetailItem, type WatchDetails } from "./groups";
+import { LANGS, strings } from "./i18n";
 import { itemIncident, type Item, type Severity } from "./model";
 
 export type StatusWord = "problem" | "warning" | "ok" | "paused" | "neutral" | "incident" | "acked" | "attention";
@@ -321,6 +322,29 @@ const STATUS_PHRASES: [RegExp, StatusWord][] = Object.keys(STATUS_WORDS)
   .sort((a, b) => b.length - a.length)
   .map((w) => [new RegExp(`(^|\\s)${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`, "u"), STATUS_WORDS[w]!]);
 
+// The words for a watch, a server and a device in every language ("Wächter", "servidores"). A typed word must equal
+// one of them: matched as part of the text, "monitor" would also find every Portuguese "monitorização" (a watch).
+const KIND_WORDS: Record<"watch" | "host" | "device", Set<string>> = (() => {
+  const words = { watch: new Set<string>(), host: new Set<string>(), device: new Set<string>() };
+  const add = (set: Set<string>, text: string) => {
+    for (const w of text.replace(/[()\d]/g, " ").toLowerCase().split(/\s+/)) if (w.length > 2) set.add(w);
+  };
+  for (const lang of LANGS) {
+    const t = strings(lang);
+    add(words.watch, t.watchWord);
+    add(words.watch, t.watchesN(2));
+    add(words.host, t.kpiServers);
+    add(words.host, t.hostsN(1));
+    add(words.device, t.device);
+  }
+  return words;
+})();
+
+function kindWord(d: SearchDoc, w: string): boolean {
+  const kind = d.device ? "device" : d.type === "host" ? "host" : d.type === "watch" ? "watch" : null;
+  return kind !== null && KIND_WORDS[kind].has(w);
+}
+
 export type CmpField = "ssl" | "domain" | "rt" | "uptime" | "cpu" | "ram" | "disk";
 export const CMP_FIELDS_BY_LANG: Record<string, Record<string, CmpField>> = {
   en: {
@@ -414,6 +438,7 @@ export const CMP_FIELDS_BY_LANG: Record<string, Record<string, CmpField>> = {
     resposta: "rt",
     latência: "rt",
     latencia: "rt",
+    atividade: "uptime",
     disponibilidade: "uptime",
     disco: "disk",
     memória: "ram",
@@ -599,7 +624,7 @@ function statusOk(d: SearchDoc, s: StatusWord): boolean {
 
 export function matches(d: SearchDoc, q: Query): boolean {
   if (q.empty) return true;
-  for (const w of q.words) if (!d.hay.includes(w)) return false;
+  for (const w of q.words) if (!d.hay.includes(w) && !kindWord(d, w)) return false;
   // Several status words are alternatives ("down degraded"), every other filter must hold.
   if (q.status.length && !q.status.some((s) => statusOk(d, s))) return false;
   for (const c of q.cmp) if (!cmp(d.nums[c.field], c)) return false;

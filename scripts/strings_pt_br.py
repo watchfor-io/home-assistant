@@ -10,9 +10,11 @@ Home Assistant pt-BR wording followed (frontend 20261125.5 + core 2026.12.2):
   Acknowledged = Reconhecido (alert) · Resolved = Resolvido · Maintenance = Manutenção ·
   Response time = Tempo de resposta · Last seen = Visto pela última vez ·
   Health score = Pontuação de saúde · Certificate expiry = Expiração do certificado ·
-  Conversation agent = Agente de conversação · uptime monitoring = monitoramento de disponibilidade.
+  Conversation agent = Agente de conversação · Uptime = Tempo de atividade (Uptime Kuma
+  "Tempo de atividade (30 dias)") · For at least = Por pelo menos · a trigger fires = aciona
+  (field hints shared by triggers and conditions start with "Quando …", since a condition never fires).
 WatchFor words: monitor = monitor, watch = verificação, heartbeat = heartbeat,
-incident = incidente, acknowledge = reconhecer, uptime = disponibilidade,
+incident = incidente, acknowledge = reconhecer, uptime % = tempo de atividade (owner, 2026-12-12),
 host = servidor, tag = tag. Voice: "você", as Home Assistant pt-BR.
 """
 
@@ -547,7 +549,7 @@ S = {
             "health_score": {"name": "Pontuação de saúde"},
             "monitor_status": {"name": "Status do WatchFor", "state": status_states},
             "response_time": {"name": "Tempo de resposta"},
-            "uptime_30d": {"name": "Disponibilidade (30 dias)"},
+            "uptime_30d": {"name": "Tempo de atividade (30 dias)"},
             "last_check": {"name": "Última verificação"},
             "ssl_days_left": {"name": "Certificado expira em"},
             "ssl_expires": {"name": "Expiração do certificado"},
@@ -573,7 +575,60 @@ S = {
         "image": {"screenshot": {"name": "Última captura de tela"}},
         "calendar": {"maintenance": {"name": "Manutenção"}},
     },
+    "device_automation": {
+        "trigger_type": {
+            "went_down": "Saiu do ar",
+            "recovered": "Voltou ao ar",
+            "certificate_expires": "Certificado expira dentro do número de dias informado",
+            "domain_expires": "Domínio expira dentro do número de dias informado",
+            "incident_opened": "Incidente aberto",
+            "incident_acknowledged": "Incidente reconhecido",
+            "incident_resolved": "Incidente resolvido",
+            "went_offline": "Servidor ficou offline",
+            "came_online": "Servidor voltou a ficar online",
+            "disk_above": "Uso do disco passou da porcentagem informada",
+            "watch_problem": "{entity_name} informou um problema",
+            "watch_ok": "{entity_name} voltou a ficar OK",
+        },
+        "condition_type": {
+            "is_down": "Está fora do ar",
+            "is_up": "Está no ar",
+            "certificate_within": "Certificado expira dentro do número de dias informado",
+            "domain_within": "Domínio expira dentro do número de dias informado",
+            "has_open_incident": "Tem um incidente aberto",
+            "is_offline": "Servidor está offline",
+            "is_online": "Servidor está online",
+            "disk_above": "Uso do disco está acima da porcentagem informada",
+            "watch_is_problem": "{entity_name} informa um problema",
+            "watch_is_ok": "{entity_name} está OK",
+        },
+        "action_type": {
+            "check_now": "Verificar agora",
+            "pause": "Pausar monitoramento",
+            "resume": "Retomar monitoramento",
+            "acknowledge": "Reconhecer o incidente aberto",
+            "start_maintenance": "Iniciar manutenção",
+        },
+        "extra_fields": {
+            "days": "Dias",
+            "percent": "Porcentagem",
+            "duration": "Duração",
+            "for": "Por pelo menos",
+        },
+        "extra_fields_descriptions": {
+            "days": "Quando faltar esse número de dias ou menos (14 = duas semanas ou menos).",
+            "percent": "Quando o uso do disco do servidor estiver acima desse valor.",
+            "duration": "Quanto tempo dura a janela de manutenção, em minutos. Os alertas ficam suspensos durante esse período.",
+            "for": "Aciona só depois que o estado se mantiver por esse tempo.",
+        },
+    },
     "exceptions": {
+        "automation_device_missing": {
+            "message": "O dispositivo {device_id} do WatchFor não existe mais ou ainda não foi carregado."
+        },
+        "automation_entity_missing": {
+            "message": "O dispositivo {device_id} do WatchFor não tem uma entidade {key} habilitada; habilite-a nas entidades do dispositivo."
+        },
         "admin_required": {
             "message": "Apenas um administrador do Home Assistant pode alterar monitores do WatchFor."
         },
@@ -642,7 +697,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "Se você não usa mais {name}…",
-                        "description": "{count} dispositivos de {name} estão offline {since}, há mais de 6 horas. Se você não usa mais {name} — por exemplo, depois de trocar o ZHA pelo Zigbee2MQTT —, o WatchFor pode parar de monitorá-la. Se for uma queda, continue monitorando.\n\nRemover ou desabilitar {name} no Home Assistant ([abrir](/config/integrations/integration/{domain})) também resolve isso. O WatchFor nunca remove nem desabilita outra integração.",
+                        "description": "{count} dispositivos de {name} estão offline há mais de 6 horas{since}. Se você não usa mais {name} — por exemplo, depois de trocar o ZHA pelo Zigbee2MQTT —, o WatchFor pode parar de monitorar essa integração. Se for uma queda, continue monitorando.\n\nRemover ou desabilitar {name} no Home Assistant ([abrir](/config/integrations/integration/{domain})) também resolve isso. O WatchFor nunca remove nem desabilita outra integração.",
                         "menu_options": {
                             "stop_watching": "Parar de monitorar {name} (dispositivos e baterias)",
                             "keep_watching": "Continuar monitorando {name} (não perguntar de novo)",

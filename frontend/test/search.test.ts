@@ -118,6 +118,14 @@ describe("search words in every language", () => {
       }
     }
   });
+  it("finds watches, servers and devices by their word in any language", () => {
+    const docs = buildIndex(items, details, (g) => g);
+    for (const word of ["patikra", "wächter", "surveillance", "monitorização", "monitorizações", "serwery", "servidor", "prietaisas", "gerät"]) {
+      expect(search(docs, parseQuery(word)).length, word).toBeGreaterThan(0);
+    }
+    // Whole words only: "monitor" is not part of a watch just because Portuguese calls a watch "monitorização".
+    expect(search(docs, parseQuery("monitor"), 50).filter((r) => r.doc.type === "watch")).toEqual([]);
+  });
   it("status labels of several words work as typed", () => {
     expect(parseQuery("hors ligne").status).toEqual(["problem"]);
     expect(parseQuery("Hors ligne").words).toEqual([]);

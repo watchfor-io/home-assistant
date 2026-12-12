@@ -130,7 +130,14 @@ export interface Strings {
   yes: string;
   no: string;
   automate: string;
+  /**
+   * Automate… menu: `automateHeading(name)` followed by one of the auto* labels, and `automationName(name, label)` for the
+   * automation it creates. Translators: keep the monitor / server / watch as the subject of every auto* label ("has a
+   * certificate expiring…", not "its certificate expires…") so both the menu and the name read as one sentence.
+   */
   automateHeading(name: string): string;
+  /** Name of the automation Automate… creates, from the monitor's name and the chosen trigger's label. */
+  automationName(name: string, label: string): string;
   autoWentDown: string;
   autoRecovered: string;
   autoCertDays(n: number): string;
@@ -582,6 +589,7 @@ const en: Strings = {
   no: "No",
   automate: "Automate…",
   automateHeading: (name) => `New automation when ${name}…`,
+  automationName: (name, label) => `${name}: ${label}`,
   autoWentDown: "goes down",
   autoRecovered: "recovers",
   autoCertDays: (n) => `certificate has ${n} days or fewer left`,
@@ -1116,6 +1124,7 @@ const lt: Strings = {
   no: "Ne",
   automate: "Automatizuoti…",
   automateHeading: (name) => `Nauja automatizacija, kai ${name}…`,
+  automationName: (name, label) => `${name}: ${label}`,
   autoWentDown: "nustoja veikti",
   autoRecovered: "vėl veikia",
   autoCertDays: (n) => `sertifikatui liko ${n} d. ar mažiau`,
@@ -1397,6 +1406,9 @@ const lt: Strings = {
 };
 
 const DICTS: Record<Lang, Strings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
+
+/** Every language the card speaks. */
+export const LANGS = Object.keys(DICTS) as Lang[];
 
 /** "de-CH" → "de", "es-419" → "es", "pt-BR" → "pt-BR", "pt" → "pt"; anything else → English. */
 export function pickLang(language: string | undefined): Lang {

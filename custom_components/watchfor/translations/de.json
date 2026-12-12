@@ -641,7 +641,60 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "went_down": "Sobald der Monitor ausfällt",
+      "recovered": "Sobald der Monitor wieder online ist",
+      "certificate_expires": "Sobald das Zertifikat innerhalb der angegebenen Tage abläuft",
+      "domain_expires": "Sobald die Domain innerhalb der angegebenen Tage abläuft",
+      "incident_opened": "Sobald ein Vorfall eröffnet wird",
+      "incident_acknowledged": "Sobald ein Vorfall quittiert wird",
+      "incident_resolved": "Sobald ein Vorfall gelöst wird",
+      "went_offline": "Sobald der Server offline geht",
+      "came_online": "Sobald der Server wieder online ist",
+      "disk_above": "Sobald die Festplattenbelegung den angegebenen Prozentwert übersteigt",
+      "watch_problem": "Sobald {entity_name} ein Problem meldet",
+      "watch_ok": "Sobald {entity_name} wieder OK ist"
+    },
+    "condition_type": {
+      "is_down": "Wenn der Monitor ausgefallen ist",
+      "is_up": "Wenn der Monitor online ist",
+      "certificate_within": "Wenn das Zertifikat innerhalb der angegebenen Tage abläuft",
+      "domain_within": "Wenn die Domain innerhalb der angegebenen Tage abläuft",
+      "has_open_incident": "Wenn der Monitor einen offenen Vorfall hat",
+      "is_offline": "Wenn der Server offline ist",
+      "is_online": "Wenn der Server online ist",
+      "disk_above": "Wenn die Festplattenbelegung über dem angegebenen Prozentwert liegt",
+      "watch_is_problem": "Wenn {entity_name} ein Problem meldet",
+      "watch_is_ok": "Wenn {entity_name} OK ist"
+    },
+    "action_type": {
+      "check_now": "Jetzt prüfen",
+      "pause": "Überwachung pausieren",
+      "resume": "Überwachung fortsetzen",
+      "acknowledge": "Offenen Vorfall quittieren",
+      "start_maintenance": "Wartung starten"
+    },
+    "extra_fields": {
+      "days": "Tage",
+      "percent": "Prozent",
+      "duration": "Dauer",
+      "for": "Für mindestens"
+    },
+    "extra_fields_descriptions": {
+      "days": "Greift, wenn noch höchstens so viele Tage übrig sind (14 = zwei Wochen oder weniger).",
+      "percent": "Greift, wenn die Festplattenbelegung des Servers diesen Wert übersteigt.",
+      "duration": "Dauer des Wartungsfensters in Minuten. Währenddessen werden Alarme zurückgehalten.",
+      "for": "Erst auslösen, wenn der Zustand mindestens so lange besteht."
+    }
+  },
   "exceptions": {
+    "automation_device_missing": {
+      "message": "Das WatchFor-Gerät {device_id} existiert nicht mehr oder ist noch nicht geladen."
+    },
+    "automation_entity_missing": {
+      "message": "Das WatchFor-Gerät {device_id} hat keine aktivierte Entität {key}; aktiviere sie unter den Entitäten des Geräts."
+    },
     "admin_required": {
       "message": "Nur ein Home-Assistant-Administrator kann WatchFor-Monitore ändern."
     },
@@ -724,7 +777,7 @@
         "step": {
           "init": {
             "title": "Nutzt du {name} nicht mehr?",
-            "description": "{count} Geräte von {name} sind {since} offline – länger als 6 Stunden. Wenn du {name} nicht mehr nutzt (zum Beispiel nach dem Umstieg von ZHA auf Zigbee2MQTT), kann WatchFor die Überwachung beenden. Handelt es sich um einen Ausfall, überwache weiter.\n\nWenn du {name} in Home Assistant entfernst oder deaktivierst ([öffnen](/config/integrations/integration/{domain})), verschwindet diese Meldung ebenfalls. WatchFor entfernt oder deaktiviert nie eine andere Integration.",
+            "description": "{count} Geräte von {name} sind schon länger als 6 Stunden offline{since}. Wenn du {name} nicht mehr nutzt (zum Beispiel nach dem Umstieg von ZHA auf Zigbee2MQTT), kann WatchFor die Überwachung beenden. Handelt es sich um einen Ausfall, überwache weiter.\n\nWenn du {name} in Home Assistant entfernst oder deaktivierst ([öffnen](/config/integrations/integration/{domain})), verschwindet diese Meldung ebenfalls. WatchFor entfernt oder deaktiviert nie eine andere Integration.",
             "menu_options": {
               "stop_watching": "{name} nicht mehr überwachen (Geräte und Batterien)",
               "keep_watching": "{name} weiter überwachen (nicht mehr fragen)"

@@ -1,7 +1,7 @@
 /* Formats the latest-check headline numbers (from `watchfor/latest`) for the detail dialog. */
 
 import type { LatestMetric } from "./data";
-import { formatPercent, formatResponseTime, relativeTime } from "./format";
+import { formatPercent, formatResponseTime, nf, relativeTime } from "./format";
 import type { Strings } from "./i18n";
 
 export interface MetricView {
@@ -14,17 +14,25 @@ export interface MetricView {
 /** True is bad for these (an open relay, being on a blocklist, a missed ping, landing in spam). */
 const TRUE_IS_BAD = new Set(["open_relay", "safe_browsing", "missed", "in_spam"]);
 
-function ms(v: number, lang: string): string {
+// Numbers in the user's number format ("4,2 KB" in German); English when none is known.
+function fixed(v: number, min: number, max: number, numLoc: string | undefined): string {
+  return nf(numLoc ?? "en", min, max, false).format(v);
+}
+
+function ms(v: number, lang: string, numLoc?: string): string {
   // NTP offsets and the like are fractions of a millisecond and may be negative.
-  if (Math.abs(v) < 10 && !Number.isInteger(v)) return `${v.toFixed(2)} ms`;
+  if (Math.abs(v) < 10 && !Number.isInteger(v)) return `${fixed(v, 2, 2, numLoc)} ms`;
   const s = formatResponseTime(Math.abs(v), lang) ?? `${Math.round(Math.abs(v))} ms`;
   return v < 0 ? `−${s}` : s;
 }
 
-function bytes(v: number): string {
+function bytes(v: number, numLoc?: string): string {
   if (v < 1024) return `${Math.round(v)} B`;
-  if (v < 1024 * 1024) return `${(v / 1024).toFixed(v < 10 * 1024 ? 1 : 0)} KB`;
-  return `${(v / 1024 / 1024).toFixed(1)} MB`;
+  if (v < 1024 * 1024) {
+    const d = v < 10 * 1024 ? 1 : 0;
+    return `${fixed(v / 1024, d, d, numLoc)} KB`;
+  }
+  return `${fixed(v / 1024 / 1024, 1, 1, numLoc)} MB`;
 }
 
 export function formatMetric(m: LatestMetric, t: Strings, now: number, lang: string, numLoc?: string): MetricView {
@@ -42,7 +50,7 @@ export function formatMetric(m: LatestMetric, t: Strings, now: number, lang: str
   } else if (typeof v === "number") {
     switch (m.unit) {
       case "ms":
-        value = ms(v, lang);
+        value = ms(v, lang, numLoc);
         break;
       case "%":
         value = formatPercent(v, numLoc, lang) ?? String(v);
@@ -59,10 +67,10 @@ export function formatMetric(m: LatestMetric, t: Strings, now: number, lang: str
         tone = v <= 7 ? "error" : v <= 30 ? "warning" : "success";
         break;
       case "bytes":
-        value = bytes(v);
+        value = bytes(v, numLoc);
         break;
       case "unitless":
-        value = v.toFixed(v < 1 ? 3 : 2).replace(/\.?0+$/, "") || "0";
+        value = fixed(v, 0, v < 1 ? 3 : 2, numLoc);
         break;
       default:
         value = typeof m.of === "number" ? t.metricOf(v, m.of) : String(v);

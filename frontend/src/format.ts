@@ -85,7 +85,7 @@ export function numberLocale(locale: HassLocale | undefined, fallbackLanguage = 
 }
 
 const nfCache = new Map<string, Intl.NumberFormat>();
-function nf(locale: string | undefined, min: number, max: number, grouping = true): Intl.NumberFormat {
+export function nf(locale: string | undefined, min: number, max: number, grouping = true): Intl.NumberFormat {
   const key = `${locale ?? ""}|${min}|${max}|${grouping}`;
   let f = nfCache.get(key);
   if (!f) {

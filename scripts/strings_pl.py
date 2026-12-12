@@ -12,6 +12,11 @@ WatchFor words: monitor (monitor), obserwacja (watch), sygnał życia (heartbeat
   incydent, potwierdzić (acknowledge), rozwiązać (resolve), serwer (host), tag,
   organizacja, dostępność (uptime), kondycja urządzeń / domu (device / home health).
 The user is addressed informally (ty), as Home Assistant's Polish UI does.
+Device automations follow HA pl: triggers in the future tense ("zmieni się", "wykryje" →
+  "Przestanie działać"), conditions in the present ("jest zamknięty" → "Nie działa"), actions
+  imperative; "For at least" = "Przez co najmniej" (HA's own label). The days/percent field
+  descriptions are shared by a trigger and a condition, so they say "Zadziała, gdy…" (fits both),
+  not "Uruchamia się" (a condition starts nothing).
 """
 
 from translation_tools import write_language
@@ -555,7 +560,62 @@ S = {
         "image": {"screenshot": {"name": "Ostatni zrzut ekranu"}},
         "calendar": {"maintenance": {"name": "Konserwacja"}},
     },
+    # Phrased as Home Assistant's Polish device automations: triggers in the future tense
+    # ("sensor {entity_name} wykryje ruch"), conditions in the present ("… wykrywa ruch").
+    "device_automation": {
+        "trigger_type": {
+            "went_down": "Przestanie działać",
+            "recovered": "Znów zacznie działać",
+            "certificate_expires": "Certyfikat wygaśnie w ciągu podanej liczby dni",
+            "domain_expires": "Domena wygaśnie w ciągu podanej liczby dni",
+            "incident_opened": "Incydent zostanie otwarty",
+            "incident_acknowledged": "Incydent zostanie potwierdzony",
+            "incident_resolved": "Incydent zostanie rozwiązany",
+            "went_offline": "Serwer przejdzie w tryb offline",
+            "came_online": "Serwer znów będzie online",
+            "disk_above": "Zajętość dysku przekroczy podany procent",
+            "watch_problem": "{entity_name} zgłosi problem",
+            "watch_ok": "{entity_name} znów będzie OK",
+        },
+        "condition_type": {
+            "is_down": "Nie działa",
+            "is_up": "Działa",
+            "certificate_within": "Certyfikat wygasa w ciągu podanej liczby dni",
+            "domain_within": "Domena wygasa w ciągu podanej liczby dni",
+            "has_open_incident": "Ma otwarty incydent",
+            "is_offline": "Serwer jest offline",
+            "is_online": "Serwer jest online",
+            "disk_above": "Zajętość dysku przekracza podany procent",
+            "watch_is_problem": "{entity_name} zgłasza problem",
+            "watch_is_ok": "{entity_name} jest OK",
+        },
+        "action_type": {
+            "check_now": "Sprawdź teraz",
+            "pause": "Wstrzymaj monitorowanie",
+            "resume": "Wznów monitorowanie",
+            "acknowledge": "Potwierdź otwarty incydent",
+            "start_maintenance": "Rozpocznij konserwację",
+        },
+        "extra_fields": {
+            "days": "Dni",
+            "percent": "Procent",
+            "duration": "Czas trwania",
+            "for": "Przez co najmniej",
+        },
+        "extra_fields_descriptions": {
+            "days": "Zadziała, gdy do wygaśnięcia zostanie tyle dni lub mniej (14 = dwa tygodnie lub mniej).",
+            "percent": "Zadziała, gdy zajętość dysku serwera przekracza tę wartość.",
+            "duration": "Jak długo trwa okno konserwacji, w minutach. W tym czasie alerty są wstrzymywane.",
+            "for": "Zadziała dopiero wtedy, gdy stan utrzyma się co najmniej tak długo.",
+        },
+    },
     "exceptions": {
+        "automation_device_missing": {
+            "message": "Urządzenie WatchFor {device_id} już nie istnieje lub nie zostało jeszcze wczytane."
+        },
+        "automation_entity_missing": {
+            "message": "Urządzenie WatchFor {device_id} nie ma włączonej encji „{key}”; włącz ją na liście encji tego urządzenia."
+        },
         "admin_required": {
             "message": "Tylko administrator Home Assistant może zmieniać monitory WatchFor."
         },
@@ -624,7 +684,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "Jeśli nie używasz już integracji {name}…",
-                        "description": "Urządzenia integracji {name} (liczba: {count}) są offline {since}, już ponad 6 godzin. Jeśli ta integracja nie jest już używana – na przykład po przejściu z ZHA na Zigbee2MQTT – WatchFor może przestać ją obserwować. Jeśli to awaria, obserwuj dalej.\n\nUsunięcie lub wyłączenie integracji {name} w Home Assistant ([otwórz ją](/config/integrations/integration/{domain})) również to rozwiązuje. WatchFor nigdy nie usuwa ani nie wyłącza innej integracji.",
+                        "description": "Urządzenia integracji {name} (liczba: {count}) są offline już ponad 6 godzin{since}. Jeśli ta integracja nie jest już używana – na przykład po przejściu z ZHA na Zigbee2MQTT – WatchFor może przestać ją obserwować. Jeśli to awaria, obserwuj dalej.\n\nUsunięcie lub wyłączenie integracji {name} w Home Assistant ([otwórz ją](/config/integrations/integration/{domain})) również to rozwiązuje. WatchFor nigdy nie usuwa ani nie wyłącza innej integracji.",
                         "menu_options": {
                             "stop_watching": "Przestań obserwować integrację {name} (urządzenia i baterie)",
                             "keep_watching": "Obserwuj dalej integrację {name} (nie pytaj ponownie)",
