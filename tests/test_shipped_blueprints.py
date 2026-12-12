@@ -1,0 +1,91 @@
+"""The shipped blueprints are valid; flash_lights keeps one snapshot per automation."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import shutil
+
+from homeassistant.components.blueprint import models, schemas
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.setup import async_setup_component
+from homeassistant.util import yaml as yaml_util
+import pytest
+from pytest_homeassistant.common import async_mock_service
+
+SOURCE = Path(__file__).resolve().parents[1] / "blueprints" / "automation" / "watchfor"
+
+
+@pytest.mark.parametrize("path", sorted(SOURCE.glob("*.yaml")), ids=lambda p: p.name)
+def test_blueprint_is_valid(path: Path) -> None:
+    """Each file loads as an automation blueprint for HA 2026.12."""
+    blueprint = models.Blueprint(
+        yaml_util.load_yaml(str(path)),
+        expected_domain="automation",
+        schema=schemas.BLUEPRINT_SCHEMA,
+    )
+    assert blueprint.metadata["homeassistant"]["min_version"] == "2026.12.0"
+
+
+@pytest.fixture
+def install_flash(hass: HomeAssistant) -> None:
+    """Put the blueprint where Home Assistant looks for it."""
+    target = Path(hass.config.path("blueprints", "automation", "watchfor"))
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copy(SOURCE / "flash_lights.yaml", target / "flash_lights.yaml")
+
+
+@pytest.mark.usefixtures("install_flash")
+async def test_two_rooms_flash_at_once_keep_their_own_snapshot(
+    hass: HomeAssistant,
+) -> None:
+    """Kitchen and bedroom automations from one blueprint never share a scene."""
+    created = async_mock_service(hass, "scene", "create")
+    restored = async_mock_service(hass, "scene", "turn_on")
+    deleted = async_mock_service(hass, "scene", "delete")
+    async_mock_service(hass, "light", "turn_on")
+    async_mock_service(hass, "light", "turn_off")
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": room,
+                    "alias": f"Flash {room}",
+                    "use_blueprint": {
+                        "path": "watchfor/flash_lights.yaml",
+                        "input": {
+                            "lights": [f"light.{room}"],
+                            "severity": "any",
+                            "flashes": 1,
+                        },
+                    },
+                }
+                for room in ("kitchen", "bedroom")
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+    hass.bus.async_fire(
+        "watchfor_incident",
+        {"type": "incident_opened", "severity": "critical", "monitor_name": "Freezer"},
+    )
+    await hass.async_block_till_done()
+    # Two delays per flash: let them pass.
+    for _ in range(3):
+        await hass.async_block_till_done(wait_background_tasks=True)
+    scenes = {call.data["scene_id"]: call.data["snapshot_entities"] for call in created}
+    assert scenes == {
+        "watchfor_flash_flash_kitchen": ["light.kitchen"],
+        "watchfor_flash_flash_bedroom": ["light.bedroom"],
+    }
+
+    def targets(calls: list[ServiceCall]) -> set[str]:
+        return {e for call in calls for e in call.data["entity_id"]}
+
+    expected = {
+        "scene.watchfor_flash_flash_kitchen",
+        "scene.watchfor_flash_flash_bedroom",
+    }
+    assert targets(restored) == expected
+    assert targets(deleted) == expected
