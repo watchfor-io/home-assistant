@@ -135,7 +135,7 @@ export class WatchforDetail extends LitElement {
     return html`<div class="latest">
       <h3>${t.latestCheck}${ago ? html` <span class="note">· ${ago}</span>` : nothing}</h3>
       <dl class="mgrid">
-        ${cells.map((c) => html`<div class="mcell tone-${c.tone}"><dt>${c.label}</dt><dd>${c.value}</dd></div>`)}
+        ${cells.map((c) => html`<div class="mcell tone-${c.tone}"><dt>${c.title ? html`<abbr title=${c.title}>${c.label}</abbr>` : c.label}</dt><dd>${c.value}</dd></div>`)}
       </dl>
     </div>`;
   }

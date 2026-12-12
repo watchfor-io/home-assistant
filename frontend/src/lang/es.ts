@@ -210,9 +210,9 @@ export const es: Strings = {
     tools: "Herramientas",
     server: "Servidor",
     // Acronym first (what Search Console and web developers use), Google's Spanish name as the gloss; 2 lines in a 130 px cell.
-    lcp: "LCP (renderizado del mayor elemento)",
-    cls: "CLS (cambio de diseño acumulado)",
-    tbt: "TBT (tiempo total de bloqueo)",
+    lcp: "Renderizado del mayor elemento",
+    cls: "Cambio de diseño acumulado",
+    tbt: "Tiempo total de bloqueo",
     performance: "Rendimiento",
     last_run: "Última ejecución",
     run_time: "Tiempo de ejecución",

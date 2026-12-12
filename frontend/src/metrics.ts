@@ -7,9 +7,15 @@ import type { Strings } from "./i18n";
 export interface MetricView {
   key: string;
   label: string;
+  /** The full name when the label is an acronym (shown as a tooltip). */
+  title?: string;
   value: string;
   tone: "success" | "warning" | "error" | "neutral";
 }
+
+// Web-vitals cells show the acronym every web developer knows; the full (translated) name is the tooltip.
+const ACRONYMS: Record<string, string> = { lcp: "LCP", cls: "CLS", inp: "INP", tbt: "TBT" };
+const FULL_NAMES: Record<string, string> = { inp: "Interaction to Next Paint" };
 
 /** True is bad for these (an open relay, being on a blocklist, a missed ping, landing in spam). */
 const TRUE_IS_BAD = new Set(["open_relay", "safe_browsing", "missed", "in_spam"]);
@@ -36,7 +42,9 @@ function bytes(v: number, numLoc?: string): string {
 }
 
 export function formatMetric(m: LatestMetric, t: Strings, now: number, lang: string, numLoc?: string): MetricView {
-  const label = t.metric[m.key] ?? m.key;
+  const full = t.metric[m.key] ?? FULL_NAMES[m.key] ?? m.key;
+  const acronym = Object.prototype.hasOwnProperty.call(ACRONYMS, m.key) ? ACRONYMS[m.key] : undefined;
+  const label = acronym ?? full;
   const v = m.value;
   let value = "";
   let tone: MetricView["tone"] = "neutral";
@@ -80,5 +88,5 @@ export function formatMetric(m: LatestMetric, t: Strings, now: number, lang: str
   } else {
     value = String(v);
   }
-  return { key: m.key, label, value, tone };
+  return acronym ? { key: m.key, label, title: full, value, tone } : { key: m.key, label, value, tone };
 }
