@@ -223,7 +223,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_offline": "{name} – nėra ryšio ({since})",
         "zigbee_unavailable": "{name}: Zigbee2MQTT nepraneša būsenos ({since}) – patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris",
         "zigbee_mqtt_not_loaded": "{name}: neveikia MQTT integracija",
-        "zigbee_no_entity": "{name}: nėra jo jutiklio „Connection state“ (pašalintas ar išjungtas)",
+        "zigbee_no_entity": "{name}: nėra jutiklio „Connection state“ (pašalintas ar išjungtas)",
         "zigbee_not_loaded": "ZHA neveikia – ar prijungtas Zigbee radijas? ({since})",
         "zigbee_repair": "ZHA praneša apie problemą (Nustatymai › Remontai)",
         "zigbee_none": "Home Assistant nerastas Zigbee koordinatorius",
