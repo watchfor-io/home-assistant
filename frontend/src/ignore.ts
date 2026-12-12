@@ -57,6 +57,11 @@ export function stopCheckingChanges(x: Pick<DetailItem, "kind" | "deviceId" | "e
   return x.deviceId ? { exclude_device: x.deviceId } : x.entityId ? { exclude_entity: x.entityId } : null;
 }
 
+/** The toast after "Stop checking" one line: a battery says only its battery stopped being checked. */
+export function stoppedCheckingText(x: Pick<DetailItem, "kind" | "name">, t: Strings): string {
+  return x.kind === "battery" ? t.stoppedCheckingBattery(x.name) : t.stoppedChecking(x.name);
+}
+
 /** The menu for one line, in the order people want them; empty when there is nothing to offer. */
 export function ignoreChoices(x: DetailItem, ctx: IgnoreContext, t: Strings): IgnoreChoice[] {
   if (!ctx.admin || !ctx.health || x.members) return [];

@@ -139,6 +139,7 @@ export const de: Strings = {
   changeBatteryWatch: "Batterieprüfung anpassen",
   changeDeviceHealth: "Einstellungen für den Gerätezustand",
   stoppedChecking: (name) => `${name} wird nicht mehr geprüft – WatchFor lädt neu`,
+  stoppedCheckingBattery: (name) => `Batterie von ${name} wird nicht mehr geprüft – WatchFor lädt neu`,
   ignore: "Ignorieren",
   // du, as everywhere in HA de (the draft had "wählen Sie").
   ignoreTitle: "Wähle aus, wie das ignoriert werden soll",
@@ -146,7 +147,7 @@ export const de: Strings = {
   // "das Gerät", not "es": in the TV/speaker/console menu this item follows "Nur diesen Fernseher" (der) / "Nur diese Konsole" (die).
   ignoreUntilOnline: "Ignorieren, bis das Gerät wieder online ist",
   ignoreAllOf: (integration) => `Alle Geräte von ${integration} nicht mehr prüfen`,
-  ignoreMedia: "Fernseher und Lautsprecher nicht mehr prüfen",
+  ignoreMedia: "Fernseher, Lautsprecher und Konsolen nicht mehr prüfen",
   ignoreOnlyThis: (kind) => ({ tv: "Nur diesen Fernseher", speaker: "Nur diesen Lautsprecher", console: "Nur diese Konsole" })[kind] ?? "Nur diesen Fernseher",
   ignoreBelow: (percent) => `Erst unter ${percent} % alarmieren`,
   ignoreBelowSub: "Gilt für alle Batterien",
@@ -156,7 +157,7 @@ export const de: Strings = {
   ghostBatteryStopped: (name) => `Batterie von ${name} – wird nicht mehr geprüft`,
   ghostUntilOnline: (name) => `${name} – ignoriert, bis das Gerät wieder online ist`,
   ghostUntilReplaced: (name) => `${name} – ignoriert, bis die Batterie gewechselt ist`,
-  ghostMedia: "Fernseher und Lautsprecher – werden nicht mehr geprüft",
+  ghostMedia: "Fernseher, Lautsprecher und Konsolen – werden nicht mehr geprüft",
   ghostIntegration: (integration) => `Geräte von ${integration} – werden nicht mehr geprüft`,
   ghostBelow: (percent) => `Batterien – Alarm jetzt erst unter ${percent} %`,
   undo: "Rückgängig",
@@ -170,7 +171,8 @@ export const de: Strings = {
   untilOnline: "bis wieder online",
   untilReplaced: "bis zum Batteriewechsel",
   ackHint: "Ich kümmere mich darum: keine wiederholten Benachrichtigungen mehr, der Vorfall bleibt offen",
-  resolveHint: "Den Vorfall jetzt schließen; er wird wiedereröffnet, wenn Home Assistant das Problem weiterhin meldet",
+  // Tooltip of "Lösen" on every incident (websites too), so no Home Assistant here; "eröffnet … einen neuen" as in resolvedStill.
+  resolveHint: "Den Vorfall jetzt schließen; besteht das Problem weiter, eröffnet WatchFor einen neuen",
   stopWatchingTitle: (name) => `${name} nicht mehr überwachen?`,
   stopWatchingBody: "Die Geräte dieser Integration werden nicht mehr auf Ausfälle oder schwache Batterien geprüft. Du kannst das in den Einstellungen wieder einschalten.",
   stopWatchingOk: "Nicht mehr überwachen",

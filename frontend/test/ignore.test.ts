@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DetailItem } from "../src/groups";
 import { strings } from "../src/i18n";
-import { addGhost, batteryStep, dropGhost, ghostFor, ghostsOf, ignoreChoices, ignoreContext, isGhost, lineKey, onGhosts, resetGhosts, UNDO_MS, withGhosts } from "../src/ignore";
+import { addGhost, batteryStep, dropGhost, ghostFor, ghostsOf, ignoreChoices, ignoreContext, isGhost, lineKey, onGhosts, resetGhosts, stoppedCheckingText, UNDO_MS, withGhosts } from "../src/ignore";
 
 const t = strings("en");
 const item = (o: Partial<DetailItem>): DetailItem => ({ kind: "offline", name: "Plug", sinceMs: null, value: null, entityId: "switch.plug", deviceId: "dev-plug", ...o });
@@ -123,5 +123,17 @@ describe("Undo after a later change", () => {
     events.length = 0;
     await undoGhost(node, { callWS: async () => ({ changed: ["exclude_devices"], skipped: [] }) } as never, ghost, t);
     expect(events).toEqual([]);
+  });
+});
+
+describe("Stop checking: the toast says what stopped", () => {
+  it("a battery line: only its battery", () => {
+    expect(stoppedCheckingText({ kind: "battery", name: "Mi 10" }, strings("en"))).toBe("Mi 10's battery is no longer checked — WatchFor reloads");
+    // French elides "de" before a vowel ("d'iPhone").
+    expect(stoppedCheckingText({ kind: "battery", name: "iPhone de Marie" }, strings("fr"))).toMatch(/^Batterie d'iPhone de Marie/);
+    expect(stoppedCheckingText({ kind: "battery", name: "Mi 10" }, strings("fr"))).toMatch(/^Batterie de Mi 10/);
+  });
+  it("an offline device line: the device", () => {
+    expect(stoppedCheckingText({ kind: "offline", name: "Kitchen plug" }, strings("en"))).toBe("Kitchen plug is no longer checked — WatchFor reloads");
   });
 });

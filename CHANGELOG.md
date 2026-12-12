@@ -27,15 +27,15 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **TVs and speakers that are switched off.** A device whose entities are a
   media player or remote and whose model, maker, name or integration says TV,
   speaker or console reads "TV — probably switched off", and *Ignore* leads
-  with *Stop checking TVs and speakers* (one switch in the settings) or *Only
-  this TV*. Nothing changes unless you choose it.
+  with *Stop checking TVs, speakers and consoles* (one switch in the settings)
+  or *Only this TV*. Nothing changes unless you choose it.
 - **Device health settings in the dashboard** also have *Count as offline
-  after* (5–60 minutes), the TVs and speakers switch, and the list of what is
+  after* (5–60 minutes), the TVs, speakers and consoles switch, and the list of what is
   ignored until back online or replaced, each with *Include again*. The
   details show "Ignored: N", which opens them.
 - **Acknowledge and Resolve explain themselves** in a tooltip: "I'm on it:
   stops repeat notifications, the incident stays open" and "Close the
-  incident now; it reopens if Home Assistant still reports the problem".
+  incident now; if the problem continues, WatchFor opens a new one".
 - **German, Dutch, French, Polish, Spanish and Portuguese.** Set-up, options,
   Repairs, entity names, device triggers, the dashboard and cards, rule
   previews and the alert reasons sent to WatchFor now follow Home Assistant's

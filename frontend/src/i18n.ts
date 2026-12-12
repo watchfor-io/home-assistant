@@ -106,6 +106,8 @@ export interface Strings {
   changeBatteryWatch: string;
   changeDeviceHealth: string;
   stoppedChecking(name: string): string;
+  /** Toast after "Stop checking" on a low-battery line: only the battery leaves Device health. */
+  stoppedCheckingBattery(name: string): string;
   ignore: string;
   ignoreTitle: string;
   ignoreStopDevice: string;
@@ -484,12 +486,13 @@ const en: Strings = {
   changeBatteryWatch: "Change battery watch",
   changeDeviceHealth: "Device health settings",
   stoppedChecking: (name) => `${name} is no longer checked — WatchFor reloads`,
+  stoppedCheckingBattery: (name) => `${name}'s battery is no longer checked — WatchFor reloads`,
   ignore: "Ignore",
   ignoreTitle: "Ignore this: choose how",
   ignoreStopDevice: "Stop checking this device",
   ignoreUntilOnline: "Ignore until it's back online",
   ignoreAllOf: (integration) => `Stop checking all ${integration} devices`,
-  ignoreMedia: "Stop checking TVs and speakers",
+  ignoreMedia: "Stop checking TVs, speakers and consoles",
   ignoreOnlyThis: (kind) => ({ tv: "Only this TV", speaker: "Only this speaker", console: "Only this console" })[kind] ?? "Only this TV",
   ignoreBelow: (percent) => `Alert only below ${percent} %`,
   ignoreBelowSub: "Applies to all batteries",
@@ -499,7 +502,7 @@ const en: Strings = {
   ghostBatteryStopped: (name) => `${name}'s battery — not checked any more`,
   ghostUntilOnline: (name) => `${name} — ignored until it's back online`,
   ghostUntilReplaced: (name) => `${name} — ignored until the battery is replaced`,
-  ghostMedia: "TVs and speakers — not checked any more",
+  ghostMedia: "TVs, speakers and consoles — not checked any more",
   ghostIntegration: (integration) => `${integration} devices — not checked any more`,
   ghostBelow: (percent) => `Batteries alert below ${percent} % now`,
   undo: "Undo",
@@ -512,7 +515,7 @@ const en: Strings = {
   untilOnline: "until back online",
   untilReplaced: "until replaced",
   ackHint: "I'm on it: stops repeat notifications, the incident stays open",
-  resolveHint: "Close the incident now; it reopens if Home Assistant still reports the problem",
+  resolveHint: "Close the incident now; if the problem continues, WatchFor opens a new one",
   stopWatchingTitle: (name) => `Stop watching ${name}?`,
   stopWatchingBody: "Its devices will no longer be checked for going offline or low batteries. You can turn it back on in Settings.",
   stopWatchingOk: "Stop watching",
@@ -1048,13 +1051,14 @@ const lt: Strings = {
   stopCheckingDevice: (name) => `Nebetikrinti ${name}`,
   changeBatteryWatch: "Keisti baterijų patikrą",
   changeDeviceHealth: "Prietaisų būklės nustatymai",
-  stoppedChecking: (name) => `${name} nebetikrinamas – WatchFor persikrauna`,
+  stoppedChecking: (name) => `${name}: nebetikrinama – WatchFor persikrauna`,
+  stoppedCheckingBattery: (name) => `${name}: baterija nebetikrinama – WatchFor persikrauna`,
   ignore: "Ignoruoti",
   ignoreTitle: "Pasirinkite, kaip tai ignoruoti",
   ignoreStopDevice: "Nebetikrinti šio prietaiso",
   ignoreUntilOnline: "Ignoruoti, kol vėl prisijungs",
   ignoreAllOf: (integration) => `Nebetikrinti jokių ${integration} prietaisų`,
-  ignoreMedia: "Nebetikrinti televizorių ir garsiakalbių",
+  ignoreMedia: "Nebetikrinti televizorių, garsiakalbių ir konsolių",
   ignoreOnlyThis: (kind) => ({ tv: "Nebetikrinti tik šio televizoriaus", speaker: "Nebetikrinti tik šio garsiakalbio", console: "Nebetikrinti tik šios konsolės" })[kind] ?? "Nebetikrinti tik šio televizoriaus",
   ignoreBelow: (percent) => `Įspėti tik tada, kai liks mažiau nei ${percent} %`,
   ignoreBelowSub: "Galioja visoms baterijoms",
@@ -1064,7 +1068,7 @@ const lt: Strings = {
   ghostBatteryStopped: (name) => `${name}: baterija nebetikrinama`,
   ghostUntilOnline: (name) => `${name}: ignoruojama, kol vėl prisijungs`,
   ghostUntilReplaced: (name) => `${name}: baterija ignoruojama, kol bus pakeista`,
-  ghostMedia: "Televizoriai ir garsiakalbiai – nebetikrinami",
+  ghostMedia: "Televizoriai, garsiakalbiai ir konsolės – nebetikrinami",
   ghostIntegration: (integration) => `${integration} prietaisai – nebetikrinami`,
   ghostBelow: (percent) => `Dabar įspėjama, kai baterijos lieka mažiau nei ${percent} %`,
   undo: "Atšaukti",
@@ -1077,7 +1081,7 @@ const lt: Strings = {
   untilOnline: "kol vėl prisijungs",
   untilReplaced: "kol bus pakeista",
   ackHint: "Imuosi: nebesiunčiami pakartotiniai pranešimai, incidentas lieka atviras",
-  resolveHint: "Uždaryti incidentą dabar; jis vėl atsidarys, jei Home Assistant vis dar praneša apie problemą",
+  resolveHint: "Uždaryti incidentą dabar; jei problema išliks, WatchFor atidarys naują",
   stopWatchingTitle: (name) => `Nebestebėti ${name}?`,
   stopWatchingBody: "Jos prietaisai nebebus tikrinami (atsijungimai ir senkančios baterijos). Vėl įjungti galite nustatymuose.",
   stopWatchingOk: "Nebestebėti",

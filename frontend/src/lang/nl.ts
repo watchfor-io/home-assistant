@@ -138,6 +138,7 @@ export const nl: Strings = {
   changeBatteryWatch: "Batterijbewaking wijzigen",
   changeDeviceHealth: "Instellingen voor Apparaatstatus",
   stoppedChecking: (name) => `${name} wordt niet meer gecontroleerd — WatchFor wordt herladen`,
+  stoppedCheckingBattery: (name) => `Batterij van ${name} wordt niet meer gecontroleerd — WatchFor wordt herladen`,
   // Ignore menu (0.3.2): "Negeren" = HA core Repairs menu option (infinitive like every button here); tv/tv’s as
   // HA nl writes them in running text ("Tv’s, speakers, … spelconsoles"); "uit staan" for switched off, because HA nl
   // "Uitgeschakeld" means *disabled*. The settings list repeats the menu's "tot het weer online is" / "tot de batterij
@@ -147,7 +148,7 @@ export const nl: Strings = {
   ignoreStopDevice: "Dit apparaat niet meer controleren",
   ignoreUntilOnline: "Negeren tot het weer online is",
   ignoreAllOf: (integration) => `Alle apparaten van ${integration} niet meer controleren`,
-  ignoreMedia: "Tv’s en speakers niet meer controleren",
+  ignoreMedia: "Tv’s, speakers en consoles niet meer controleren",
   ignoreOnlyThis: (kind) => ({ tv: "Alleen deze tv", speaker: "Alleen deze speaker", console: "Alleen deze console" })[kind] ?? "Alleen deze tv",
   ignoreBelow: (percent) => `Pas onder ${percent}% waarschuwen`,
   ignoreBelowSub: "Geldt voor alle batterijen",
@@ -157,7 +158,7 @@ export const nl: Strings = {
   ghostBatteryStopped: (name) => `Batterij van ${name} — wordt niet meer gecontroleerd`,
   ghostUntilOnline: (name) => `${name} — genegeerd tot het weer online is`,
   ghostUntilReplaced: (name) => `${name} — genegeerd tot de batterij is vervangen`,
-  ghostMedia: "Tv’s en speakers — worden niet meer gecontroleerd",
+  ghostMedia: "Tv’s, speakers en consoles — worden niet meer gecontroleerd",
   ghostIntegration: (integration) => `Apparaten van ${integration} — worden niet meer gecontroleerd`,
   ghostBelow: (percent) => `Batterijen — waarschuwing voortaan pas onder ${percent}%`,
   undo: "Ongedaan maken",
@@ -170,7 +171,7 @@ export const nl: Strings = {
   untilOnline: "tot het weer online is",
   untilReplaced: "tot de batterij is vervangen",
   ackHint: "Ik pak het op: geen herhaalde meldingen meer, het incident blijft open",
-  resolveHint: "Het incident nu sluiten; het wordt heropend als Home Assistant het probleem nog steeds meldt",
+  resolveHint: "Het incident nu sluiten; als het probleem aanhoudt, opent WatchFor een nieuw incident",
   stopWatchingTitle: (name) => `${name} niet meer bewaken?`,
   stopWatchingBody:
     "De apparaten ervan worden niet meer gecontroleerd op offline gaan of bijna lege batterijen. Je kunt het weer aanzetten in de instellingen.",

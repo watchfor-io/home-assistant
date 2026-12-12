@@ -386,18 +386,18 @@ monitors | hosts | certificates`) for your own dashboards.
 **Ignore, on the line (admins).** Every Device health line has *Ignore*
 (on hover or keyboard focus; always on touch screens) with choices that fit
 it: stop checking this device, ignore it until it's back online, stop
-checking all devices of its integration, stop checking TVs and speakers; for
-a battery, alert only below a lower level, ignore it until the battery is
-replaced, or stop checking it. It applies at once and the line offers *Undo*
-for a few seconds. "Until back online" and "until replaced" end by
+checking all devices of its integration, stop checking TVs, speakers and
+consoles; for a battery, alert only below a lower level, ignore it until
+the battery is replaced, or stop checking it. It applies at once and the line
+offers *Undo* for a few seconds. "Until back online" and "until replaced" end by
 themselves (back for 5 minutes; a battery well above the threshold).
 
 **Settings from the dashboard (admins).** The gear in the headline, *Change*
 next to "Watching N integrations" in Home health, "Ignored: N" in Device
 health's details, and *Choose what's shown* on Monitors and Servers open a
 small dialog for Device health's integrations (offline devices and low
-batteries), battery level, *Count as offline after*, the TVs and speakers
-switch, what is excluded or ignored until something happens, and the
+batteries), battery level, *Count as offline after*, the TVs, speakers and
+consoles switch, what is excluded or ignored until something happens, and the
 monitors and servers shown. Watches and everything else open
 Home Assistant's page for this WatchFor entry (*Configure* is on its row).
 When most of one integration's devices go offline at once, Device health

@@ -38,7 +38,7 @@ import { highlightRanges, search, type Query, type SearchResult } from "./search
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
-import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, stopCheckingChanges, withGhosts, type Ghost } from "./ignore";
+import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, stopCheckingChanges, stoppedCheckingText, withGhosts, type Ghost } from "./ignore";
 import { heroAttached, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 export type PanelPart = "hero" | "incidents" | "attention" | "watches" | "monitors" | "hosts" | "certificates" | "row";
@@ -1300,7 +1300,7 @@ export class WatchforPanelCard extends LitElement {
           try {
             // A battery leaves only its battery entity, as the label says.
             await setSettings(this._hass, i.entryId, changes);
-            toast(this, t.stoppedChecking(only.name));
+            toast(this, stoppedCheckingText(only, t));
           } catch (err) {
             toast(this, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
           } finally {
