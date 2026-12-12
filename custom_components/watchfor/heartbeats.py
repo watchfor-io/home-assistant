@@ -20,9 +20,11 @@ from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import hashlib
+import time
 from typing import TYPE_CHECKING, Any, Final
 
 import aiohttp
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import (
     CALLBACK_TYPE,
@@ -32,12 +34,16 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.helpers import (
+    device_registry as dr,
     entity_registry as er,
     instance_id,
     issue_registry as ir,
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import (
+    async_dispatcher_connect,
+    async_dispatcher_send,
+)
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
@@ -77,6 +83,8 @@ from .const import (
     PRESET_DEVICE_HEALTH,
     PRESET_SYSTEM_HEALTH,
     PRESET_ZIGBEE,
+    REPORT_SOON_MIN_GAP_SECONDS,
+    REPORT_SOON_SECONDS,
     SIGNAL_STATUS_UPDATED,
     SIGNAL_WATCHES_UPDATED,
     TAG_HOME_ASSISTANT,
@@ -316,6 +324,9 @@ class Runner:
     last_error: str | None = None
     pending: bool = False
     timer: CALLBACK_TYPE | None = None
+    # "Report soon" after a registry / integration change (device health).
+    soon_timer: CALLBACK_TYPE | None = None
+    last_soon: float | None = None
     missing: bool = False
     last_occurrence: datetime | None = None
     icon: str = "custom"
@@ -458,6 +469,8 @@ class HeartbeatManager:
                 await evaluator.async_start(
                     self._make_on_change(runner), self._make_on_occurrence(runner)
                 )
+            if isinstance(evaluator, DeviceHealthEvaluator):
+                self._watch_for_changes(runner)
 
         if PRESET_ALIVE in self.runners:
             # The pings themselves come from the AlivePinger, which runs even
@@ -554,6 +567,9 @@ class HeartbeatManager:
             if runner.timer:
                 runner.timer()
                 runner.timer = None
+            if runner.soon_timer:
+                runner.soon_timer()
+                runner.soon_timer = None
             if runner.evaluator is not None:
                 runner.evaluator.stop()
 
@@ -566,6 +582,62 @@ class HeartbeatManager:
         async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED)
 
     # --------------------------------------------------------------- pinging
+
+    def _watch_for_changes(self, runner: Runner) -> None:
+        """Re-report device health soon after devices, entities or integrations change."""
+        hass = self.hass
+
+        @callback
+        def registry_changed(event: Event[Any]) -> None:
+            # WatchFor's own devices and entities (created while it starts) are no news.
+            if (entity_id := event.data.get("entity_id")) is not None:
+                entity = er.async_get(hass).async_get(entity_id)
+                if entity is not None and entity.platform == DOMAIN:
+                    return
+            if (device_id := event.data.get("device_id")) is not None:
+                device = dr.async_get(hass).async_get(device_id)
+                if device is not None and any(
+                    d == DOMAIN for d, _ in device.identifiers
+                ):
+                    return
+            self._report_soon(runner)
+
+        @callback
+        def entry_changed(change: Any, entry: Any) -> None:
+            # Our own options change reloads WatchFor, which reports at start.
+            if entry.domain != DOMAIN:
+                self._report_soon(runner)
+
+        self._unsubs += [
+            hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, registry_changed),
+            hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, registry_changed),
+            async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, entry_changed),
+        ]
+
+    @callback
+    def _report_soon(self, runner: Runner) -> None:
+        """Evaluate and send a report shortly after the last change (debounced, capped).
+
+        Its listeners go with the entry (async_stop), so this never runs while stopping.
+        """
+        if runner.soon_timer is not None:
+            runner.soon_timer()
+        wait = REPORT_SOON_SECONDS
+        if runner.last_soon is not None:
+            wait = max(
+                wait, runner.last_soon + REPORT_SOON_MIN_GAP_SECONDS - time.monotonic()
+            )
+
+        @callback
+        def fire(_: datetime) -> None:
+            runner.soon_timer = None
+            runner.last_soon = time.monotonic()
+            self._background(
+                self._evaluate_and_ping(runner, force=True),
+                f"watchfor report {runner.key}",
+            )
+
+        runner.soon_timer = async_call_later(self.hass, wait, fire)
 
     def _make_on_change(self, runner: Runner) -> Callable[[], None]:
         @callback

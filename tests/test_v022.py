@@ -178,3 +178,80 @@ async def test_card_shows_the_scope(
     health = next(w for w in watches if w["id"] == "device_health")
     assert health["scope"]["batteries"] == health["scope"]["watched"] - 1
     assert all("scope" not in w for w in watches if w["id"] != "device_health")
+
+
+async def test_reports_soon_after_registry_changes(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: Any,
+) -> None:
+    """Removed devices or integrations show in WatchFor within a minute, not 10.
+
+    Debounced (45 s after the last change) and at most one such extra report
+    every 3 minutes.
+    """
+    from homeassistant.config_entries import (  # noqa: PLC0415
+        SIGNAL_CONFIG_ENTRY_CHANGED,
+        ConfigEntryChange,
+    )
+    from homeassistant.helpers.dispatcher import async_dispatcher_send  # noqa: PLC0415
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
+
+    from .conftest import NOW  # noqa: PLC0415
+
+    freezer.move_to(NOW)
+    entry = await setup_entry(hass, make_config_entry(options=entry_options()))
+
+    async def advance(seconds: float) -> None:
+        freezer.tick(seconds)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    def health_pings() -> int:
+        return sum(
+            1
+            for call in mock_send_ping.await_args_list
+            if call.args[1].endswith("secret-token-device_health")
+        )
+
+    await advance(30)
+    before = health_pings()
+    other = MockConfigEntry(domain="zha")
+    other.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    # Another integration's device appears (a real registry event).
+    zha_device = devices.async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("zha", "a")}
+    )
+    await advance(30)
+    # Another change restarts the wait (another integration's entry).
+    async_dispatcher_send(
+        hass, SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange.REMOVED, other
+    )
+    # WatchFor's own entry, devices and entities are no news.
+    async_dispatcher_send(
+        hass, SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange.UPDATED, entry
+    )
+    own = next(iter(er.async_entries_for_config_entry(entities, entry.entry_id)))
+    entities.async_update_entity(own.entity_id, name="Renamed")
+    own_device = next(iter(dr.async_entries_for_config_entry(devices, entry.entry_id)))
+    devices.async_update_device(own_device.id, name_by_user="Renamed")
+    await advance(30)
+    assert health_pings() == before
+    await advance(20)
+    assert health_pings() == before + 1
+
+    # A burst right after: the next extra report waits out the 3 minutes.
+    entities.async_get_or_create("switch", "zha", "s1", device_id=zha_device.id)
+    await advance(60)
+    assert health_pings() == before + 1
+    await advance(130)
+    assert health_pings() == before + 2
+
+    # Unloading cancels a pending one.
+    entities.async_get_or_create("switch", "zha", "s2", device_id=zha_device.id)
+    await hass.config_entries.async_unload(entry.entry_id)
+    await advance(300)
+    assert health_pings() == before + 2

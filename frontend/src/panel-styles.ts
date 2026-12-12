@@ -816,8 +816,72 @@ export const panelStyles = css`
     cursor: pointer;
   }
   button.hrow:hover,
-  button.crow:hover {
+  button.crow:hover,
+  .crow.clickable:hover {
     background: var(--wf-hover);
+  }
+  .crow.clickable {
+    cursor: pointer;
+  }
+  .c-open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .c-go {
+    display: flex;
+    justify-content: flex-end;
+  }
+  /* "Open in WatchFor" on tiles and server rows: on hover or keyboard focus only. */
+  .go-wrap {
+    position: relative;
+  }
+  /* In the type icon's place (it steps aside while the link shows). */
+  .go-wrap > .go {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    transform: translateY(-50%);
+    background: var(--card-background-color, var(--wf-surface, #fff));
+  }
+  .go-wrap:hover .ti,
+  .go-wrap:has(.go:focus-visible) .ti {
+    visibility: hidden;
+  }
+  .go-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .go-row > .hrow {
+    flex: 1;
+    min-width: 0;
+  }
+  .go {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .go-wrap:hover > .go,
+  .go-row:hover > .go,
+  .go:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .go {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .go {
+      transition: none;
+    }
   }
   .h-text,
   .c-text {
@@ -1058,7 +1122,7 @@ export const panelStyles = css`
   .c-head,
   .ctable .crow {
     display: grid;
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr) 32px;
     align-items: center;
     gap: 12px;
   }
@@ -1122,8 +1186,12 @@ export const panelStyles = css`
       display: none;
     }
     .ctable .crow {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) auto 32px;
       row-gap: 2px;
+    }
+    .ctable .c-go {
+      grid-column: 3;
+      grid-row: 1 / span 2;
     }
     .ctable .c-n {
       grid-column: 1;

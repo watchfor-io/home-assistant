@@ -4,6 +4,25 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.2.3 — 2026-12-12
+
+### Fixed
+
+- **Device health reports changes within a minute.** Removing an integration
+  or its devices, or disabling or reloading one, now sends a fresh Device
+  health report about 45 seconds after the last change (changing WatchFor's
+  own options reloads it, which reports at once). Before, "22 devices
+  offline" could stay in WatchFor until the next regular report, up to 10
+  minutes later. At most one such extra report every 3 minutes.
+
+### New
+
+- Every row in *Certificates & domains* has an *Open in WatchFor* button that
+  opens that monitor in WatchFor in a new tab; clicking the row still opens
+  its details.
+- Monitor tiles and server rows show an *Open in WatchFor* button on hover or
+  keyboard focus (on touch screens it's in the details, as before).
+
 ## 0.2.2 — 2026-12-12
 
 ### New
