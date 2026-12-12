@@ -118,6 +118,40 @@ export function demoEntries(scenario) {
   }
   if (scenario === "empty") return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 20_000), open_incidents: 0, monitors: [], hosts: [], watches: [] }];
   // 0.3.1: a warning-level problem (amber, not red), and one reported OK whose incident WatchFor is closing.
+  // 0.3.2: "Ignore" - a TV that is switched off, a plug, a phone's battery; one warning incident.
+  if (scenario === "ignore") {
+    for (const m of monitors) {
+      if (m.status !== "paused") m.status = "up";
+      m.open_incident = null;
+    }
+    hosts[0].cpu_pct = 23;
+    watches[4].state = "ok";
+    watches[4].reason = null;
+    monitors.push(
+      mon({ id: "hb-devices", name: "Maple Street · Device health", type: "heartbeat", target: "/p/demo-dh", status: "degraded", response_time_ms: null, uptime_pct_30d: 99.6, tags: ["home-assistant"],
+        open_incident: { id: 4890, title: "Device health: Problem reported", started_at: iso(t - 18 * MIN), acknowledged: false, severity: "warning" } }),
+    );
+    Object.assign(watches[2], {
+      id: "device_health",
+      state: "failing",
+      severity: "warning",
+      reason: "Offline devices (2): Samsung Q77AA 75 TV unavailable, Kitchen plug unavailable. Low batteries (1): Mi 10 12 %",
+      problems: 3,
+      battery_threshold: 20,
+      ignored: 1,
+      scope: { integrations: 15, watched: 15, batteries: 14 },
+      integrations: { dlna_dmr: { name: "DLNA Digital Media Renderer", devices: 1 }, zha: { name: "Zigbee Home Automation", devices: 12 }, mobile_app: { name: "Mobile App", devices: 2 } },
+      items: [
+        { kind: "offline", ok: false, name: "Samsung Q77AA 75 TV", since: iso(t - 31 * MIN), entity_id: "media_player.samsung_q77aa_75_tv", device_id: "dev-tv", integration: "dlna_dmr", hint: "tv" },
+        { kind: "offline", ok: false, name: "Kitchen plug", since: iso(t - 22 * MIN), entity_id: "switch.kitchen_plug", device_id: "dev-plug", integration: "zha" },
+        { kind: "battery", ok: false, name: "Mi 10", value: 12, unit: "%", threshold: 20, entity_id: "sensor.mi_10_battery", device_id: "dev-mi10", integration: "mobile_app" },
+      ],
+    });
+    const incidents = [
+      { id: 4890, monitor_id: "hb-devices", title: "Device health: Problem reported", acknowledged: false, severity: "warning", started_at: iso(t - 18 * MIN), reason: "Offline devices (2): Samsung Q77AA 75 TV unavailable, Kitchen plug unavailable" },
+    ];
+    return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: 1, incidents, monitors, hosts, watches }];
+  }
   // 0.3.1: the incident was resolved from this browser, Home Assistant still reports one low battery.
   if (scenario === "resolvedstill") {
     for (const m of monitors) {
@@ -463,6 +497,55 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
   let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries(variant) : demoEntries(scenario);
   const payload = () => ({ entries });
+  // "Ignore" in the harness: the reload drops the lines (Undo puts them back); the last one
+  // gone, Home Assistant reports OK and WatchFor closes the incident a moment later.
+  let ignoredLines = [];
+  const applyIgnore = (changes) => {
+    const dh = entries.flatMap((e) => e.watches ?? []).find((w) => w.id === "device_health" && Array.isArray(w.items));
+    if (!dh) return null;
+    let undo = null;
+    if (changes.restore) {
+      const back = ignoredLines.filter((x) => x.token === changes.restore.token);
+      ignoredLines = ignoredLines.filter((x) => x.token !== changes.restore.token);
+      dh.items = [...dh.items, ...back.map((x) => x.item)];
+    } else {
+      const token = String(Math.random());
+      const drop = (x) =>
+        (changes.exclude_device && x.device_id === changes.exclude_device) ||
+        (changes.snooze_device && x.device_id === changes.snooze_device) ||
+        (changes.exclude_entity && x.entity_id === changes.exclude_entity) ||
+        (changes.snooze_battery && x.entity_id === changes.snooze_battery) ||
+        (changes.ignore_media_devices && x.hint) ||
+        (changes.exclude_device_integration && x.integration === changes.exclude_device_integration) ||
+        (typeof changes.battery_threshold === "number" && x.kind === "battery" && x.value >= changes.battery_threshold);
+      const gone = dh.items.filter(drop);
+      if (!gone.length) return null;
+      ignoredLines.push(...gone.map((item) => ({ token, item })));
+      dh.items = dh.items.filter((x) => !drop(x));
+      undo = { restore: { token } };
+    }
+    dh.problems = dh.items.length;
+    const wasFailing = dh.state === "failing";
+    dh.state = dh.items.length ? "failing" : "ok";
+    dh.reason = dh.items.length ? dh.reason : "24 devices online, no low batteries";
+    const hb = entries.flatMap((e) => e.monitors).find((m) => m.id === dh.monitor_id);
+    if (!dh.items.length && wasFailing && hb?.open_incident) {
+      dh.ok_reported_at = new Date(now()).toISOString();
+      setTimeout(() => {
+        for (const e of entries) {
+          for (const m of e.monitors) if (m.id === dh.monitor_id) { m.open_incident = null; m.status = "up"; }
+          e.incidents = (e.incidents ?? []).filter((x) => x.monitor_id !== dh.monitor_id);
+          e.open_incidents = e.incidents.length;
+        }
+        entries = JSON.parse(JSON.stringify(entries));
+        listeners.forEach((l) => l());
+      }, 3000);
+    }
+    if (dh.items.length && hb) dh.ok_reported_at = null;
+    entries = JSON.parse(JSON.stringify(entries));
+    setTimeout(() => listeners.forEach((l) => l()), 600);
+    return undo;
+  };
   const listeners = new Set();
 
   function mutate() {
@@ -519,7 +602,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         state.settings = [...(state.settings ?? []), msg];
         if (new URLSearchParams(location.search).get("nosettings") === "1") return unknown();
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
-        if (msg.type === "watchfor/settings/set") return new Promise((res) => setTimeout(() => res({ changed: Object.keys(msg.changes) }), 200));
+        if (msg.type === "watchfor/settings/set") {
+          const undo = applyIgnore(msg.changes);
+          return new Promise((res) => setTimeout(() => res({ changed: Object.keys(msg.changes), undo }), 200));
+        }
         return Promise.resolve({
           entry_id: "entry_owner",
           device_health: {
@@ -536,6 +622,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
             excluded_devices: [{ id: "dev-old", name: "Old kitchen plug" }],
             excluded_entities: [],
             kept: [{ domain: "shelly", name: "Shelly" }],
+            snoozed: [{ kind: "device", id: "dev-garage", name: "Garage door sensor", until: "until_online" }],
+            ignore_media: false,
+            unavailable_minutes: 15,
           },
           monitors: { scope: "all", tags: ["home-assistant"], show_hosts: true },
         });

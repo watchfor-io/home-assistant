@@ -24,6 +24,10 @@ export interface SettingsPayload {
     excluded_devices: { id: string; name: string | null }[];
     excluded_entities: string[];
     kept?: { domain: string; name: string }[];
+    /** 0.3.2+: "Ignore until…", TVs and speakers, offline after N minutes. */
+    snoozed?: { kind: "device" | "battery"; id: string; name: string | null; until: string }[];
+    ignore_media?: boolean;
+    unavailable_minutes?: number;
   };
   monitors: { scope: "all" | "tags" | "none"; tags: string[]; show_hosts: boolean };
 }
@@ -33,8 +37,12 @@ export function integrationPath(entryId?: string | null): string {
   return `/config/integrations/integration/watchfor${entryId ? `#config_entry=${encodeURIComponent(entryId)}` : ""}`;
 }
 
-export async function setSettings(hass: HomeAssistant, entryId: string | null | undefined, changes: Record<string, unknown>): Promise<{ changed: string[] }> {
-  return hass.callWS<{ changed: string[] }>({ type: "watchfor/settings/set", ...(entryId ? { entry_id: entryId } : {}), changes });
+export async function setSettings(
+  hass: HomeAssistant,
+  entryId: string | null | undefined,
+  changes: Record<string, unknown>,
+): Promise<{ changed: string[]; undo?: Record<string, unknown> | null }> {
+  return hass.callWS<{ changed: string[]; undo?: Record<string, unknown> | null }>({ type: "watchfor/settings/set", ...(entryId ? { entry_id: entryId } : {}), changes });
 }
 
 export class WatchforSettings extends LitElement {
@@ -47,7 +55,16 @@ export class WatchforSettings extends LitElement {
   };
   declare _section: SettingsSection;
   declare _data: SettingsPayload | null;
-  declare _draft: { devices: string[]; batteries: string[]; threshold: number; scope: string; tags: string[]; hosts: boolean } | null;
+  declare _draft: {
+    devices: string[];
+    batteries: string[];
+    threshold: number;
+    scope: string;
+    tags: string[];
+    hosts: boolean;
+    offlineAfter: number | null;
+    media: boolean | null;
+  } | null;
   declare _busy: boolean;
   declare _tag: string;
   hass: HomeAssistant | undefined;
@@ -101,6 +118,8 @@ export class WatchforSettings extends LitElement {
       devices: [...d.device_health.devices],
       batteries: [...d.device_health.batteries],
       threshold: d.device_health.battery_threshold,
+      offlineAfter: typeof d.device_health.unavailable_minutes === "number" ? d.device_health.unavailable_minutes : null,
+      media: typeof d.device_health.ignore_media === "boolean" ? d.device_health.ignore_media : null,
       scope: d.monitors.scope,
       tags: [...d.monitors.tags],
       hosts: d.monitors.show_hosts,
@@ -171,6 +190,20 @@ export class WatchforSettings extends LitElement {
         <span class="num"><input type="number" min="1" max="99" .value=${String(dr.threshold)}
           @input=${(e: Event) => (this._draft = { ...dr, threshold: Number((e.target as HTMLInputElement).value) })} /> %</span>
       </label>
+      ${dr.offlineAfter !== null
+        ? html`<label class="field">
+            <span>${t.settingsOfflineAfter}</span>
+            <select .value=${String(dr.offlineAfter)} @change=${(e: Event) => (this._draft = { ...dr, offlineAfter: Number((e.target as HTMLSelectElement).value) })}>
+              ${[...new Set([5, 10, 15, 30, 60, dr.offlineAfter])].sort((a, b) => a - b).map(
+                (m) => html`<option value=${String(m)} ?selected=${m === dr.offlineAfter}>${m} min</option>`,
+              )}
+            </select>
+          </label>`
+        : nothing}
+      ${dr.media !== null
+        ? html`<label class="check"><input type="checkbox" .checked=${dr.media}
+            @change=${(e: Event) => (this._draft = { ...dr, media: (e.target as HTMLInputElement).checked })} /><span>${t.settingsMedia}</span></label>`
+        : nothing}
       ${d.excluded_devices.length || d.excluded_entities.length
         ? html`<fieldset>
             <legend>${t.settingsExcluded}</legend>
@@ -181,6 +214,15 @@ export class WatchforSettings extends LitElement {
             ${d.excluded_entities.map(
               (x) => html`<div class="ex"><span>${this.hass?.states[x]?.attributes.friendly_name ?? x}</span>
                 <button class="btn text sm" @click=${() => this._save({ include_entity: x })}>${t.includeAgain}</button></div>`,
+            )}
+          </fieldset>`
+        : nothing}
+      ${d.snoozed?.length
+        ? html`<fieldset>
+            <legend>${t.settingsSnoozed}</legend>
+            ${d.snoozed.map(
+              (x) => html`<div class="ex"><span>${x.name ?? x.id} <span class="until">· ${x.kind === "battery" ? t.untilReplaced : t.untilOnline}</span></span>
+                <button class="btn text sm" @click=${() => this._save(x.kind === "battery" ? { unsnooze_battery: x.id } : { unsnooze_device: x.id })}>${t.includeAgain}</button></div>`,
             )}
           </fieldset>`
         : nothing}
@@ -197,7 +239,14 @@ export class WatchforSettings extends LitElement {
         <button class="btn outline" @click=${this._all}>${t.allSettings}</button>
         <span class="spacer"></span>
         <button class="btn" ?disabled=${this._busy || !(dr.threshold >= 1 && dr.threshold <= 99)}
-          @click=${() => this._save({ device_integrations: dr.devices, battery_integrations: dr.batteries.filter((b) => dr.devices.includes(b)), battery_threshold: dr.threshold })}>
+          @click=${() =>
+            this._save({
+              device_integrations: dr.devices,
+              battery_integrations: dr.batteries.filter((b) => dr.devices.includes(b)),
+              battery_threshold: dr.threshold,
+              ...(dr.offlineAfter !== null ? { unavailable_minutes: dr.offlineAfter } : {}),
+              ...(dr.media !== null ? { ignore_media_devices: dr.media } : {}),
+            })}>
           ${this._busy ? t.saving : t.save}
         </button>
       </div>`;
@@ -368,6 +417,19 @@ export class WatchforSettings extends LitElement {
         gap: 6px;
         margin: 0 0 12px;
         font-size: var(--wf-fs-s);
+      }
+      .field select {
+        justify-self: start;
+        min-width: 120px;
+        padding: 6px 8px;
+        border: 1px solid var(--wf-divider);
+        border-radius: 8px;
+        background: var(--card-background-color, transparent);
+        color: var(--wf-text);
+        font: inherit;
+      }
+      .until {
+        color: var(--wf-text2);
       }
       .num input {
         width: 72px;

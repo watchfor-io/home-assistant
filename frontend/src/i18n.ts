@@ -106,6 +106,34 @@ export interface Strings {
   changeBatteryWatch: string;
   changeDeviceHealth: string;
   stoppedChecking(name: string): string;
+  ignore: string;
+  ignoreTitle: string;
+  ignoreStopDevice: string;
+  ignoreUntilOnline: string;
+  ignoreAllOf(integration: string): string;
+  ignoreMedia: string;
+  ignoreOnlyThis(kind: "tv" | "speaker" | "console"): string;
+  ignoreBelow(percent: number): string;
+  ignoreBelowSub: string;
+  ignoreUntilReplaced: string;
+  ignoreStopBattery: string;
+  ghostStopped(name: string): string;
+  ghostBatteryStopped(name: string): string;
+  ghostUntilOnline(name: string): string;
+  ghostUntilReplaced(name: string): string;
+  ghostMedia: string;
+  ghostIntegration(integration: string): string;
+  ghostBelow(percent: number): string;
+  undo: string;
+  probablyOff(kind: "tv" | "speaker" | "console"): string;
+  ignoredChip(n: number): string;
+  settingsOfflineAfter: string;
+  settingsMedia: string;
+  settingsSnoozed: string;
+  untilOnline: string;
+  untilReplaced: string;
+  ackHint: string;
+  resolveHint: string;
   stopWatchingTitle(name: string): string;
   stopWatchingBody: string;
   stopWatchingOk: string;
@@ -453,8 +481,36 @@ const en: Strings = {
   stopCheckingBattery: (name) => `Stop checking ${name}'s battery`,
   stopCheckingDevice: (name) => `Stop checking ${name}`,
   changeBatteryWatch: "Change battery watch",
-  changeDeviceHealth: "Change device health",
+  changeDeviceHealth: "Device health settings",
   stoppedChecking: (name) => `${name} is no longer checked — WatchFor reloads`,
+  ignore: "Ignore",
+  ignoreTitle: "Ignore this: choose how",
+  ignoreStopDevice: "Stop checking this device",
+  ignoreUntilOnline: "Ignore until it's back online",
+  ignoreAllOf: (integration) => `Stop checking all ${integration} devices`,
+  ignoreMedia: "Stop checking TVs and speakers",
+  ignoreOnlyThis: (kind) => ({ tv: "Only this TV", speaker: "Only this speaker", console: "Only this console" })[kind] ?? "Only this TV",
+  ignoreBelow: (percent) => `Alert only below ${percent} %`,
+  ignoreBelowSub: "Applies to all batteries",
+  ignoreUntilReplaced: "Ignore until the battery is replaced",
+  ignoreStopBattery: "Stop checking this battery",
+  ghostStopped: (name) => `${name} — not checked any more`,
+  ghostBatteryStopped: (name) => `${name}'s battery — not checked any more`,
+  ghostUntilOnline: (name) => `${name} — ignored until it's back online`,
+  ghostUntilReplaced: (name) => `${name} — ignored until the battery is replaced`,
+  ghostMedia: "TVs and speakers — not checked any more",
+  ghostIntegration: (integration) => `${integration} devices — not checked any more`,
+  ghostBelow: (percent) => `Batteries alert below ${percent} % now`,
+  undo: "Undo",
+  probablyOff: (kind) => ({ tv: "TV — probably switched off", speaker: "Speaker — probably switched off", console: "Console — probably switched off" })[kind] ?? "TV — probably switched off",
+  ignoredChip: (n) => `Ignored: ${n}`,
+  settingsOfflineAfter: "Count as offline after",
+  settingsMedia: "Don't count TVs, speakers and consoles as offline (they are often switched off)",
+  settingsSnoozed: "Ignored until…",
+  untilOnline: "until back online",
+  untilReplaced: "until replaced",
+  ackHint: "I'm on it: stops repeat notifications, the incident stays open",
+  resolveHint: "Close the incident now; it reopens if Home Assistant still reports the problem",
   stopWatchingTitle: (name) => `Stop watching ${name}?`,
   stopWatchingBody: "Its devices will no longer be checked for going offline or low batteries. You can turn it back on in Settings.",
   stopWatchingOk: "Stop watching",
@@ -989,8 +1045,36 @@ const lt: Strings = {
   stopCheckingBattery: (name) => `Nebetikrinti ${name} baterijos`,
   stopCheckingDevice: (name) => `Nebetikrinti ${name}`,
   changeBatteryWatch: "Keisti baterijų patikrą",
-  changeDeviceHealth: "Keisti prietaisų būklę",
+  changeDeviceHealth: "Prietaisų būklės nustatymai",
   stoppedChecking: (name) => `${name} nebetikrinamas – WatchFor persikrauna`,
+  ignore: "Ignoruoti",
+  ignoreTitle: "Ignoruoti: pasirinkite, kaip",
+  ignoreStopDevice: "Nebetikrinti šio prietaiso",
+  ignoreUntilOnline: "Ignoruoti, kol vėl prisijungs",
+  ignoreAllOf: (integration) => `Nebetikrinti jokių ${integration} prietaisų`,
+  ignoreMedia: "Nebetikrinti televizorių ir garsiakalbių",
+  ignoreOnlyThis: (kind) => ({ tv: "Tik šio televizoriaus", speaker: "Tik šio garsiakalbio", console: "Tik šios konsolės" })[kind] ?? "Tik šio televizoriaus",
+  ignoreBelow: (percent) => `Įspėti tik žemiau ${percent} %`,
+  ignoreBelowSub: "Galioja visoms baterijoms",
+  ignoreUntilReplaced: "Ignoruoti, kol bus pakeista baterija",
+  ignoreStopBattery: "Nebetikrinti šios baterijos",
+  ghostStopped: (name) => `${name} – nebetikrinamas`,
+  ghostBatteryStopped: (name) => `${name} baterija – nebetikrinama`,
+  ghostUntilOnline: (name) => `${name} – ignoruojamas, kol vėl prisijungs`,
+  ghostUntilReplaced: (name) => `${name} – ignoruojama, kol bus pakeista baterija`,
+  ghostMedia: "Televizoriai ir garsiakalbiai – nebetikrinami",
+  ghostIntegration: (integration) => `${integration} prietaisai – nebetikrinami`,
+  ghostBelow: (percent) => `Dabar baterijos įspėja žemiau ${percent} %`,
+  undo: "Atšaukti",
+  probablyOff: (kind) => ({ tv: "Televizorius – tikriausiai išjungtas", speaker: "Garsiakalbis – tikriausiai išjungtas", console: "Konsolė – tikriausiai išjungta" })[kind] ?? "Televizorius – tikriausiai išjungtas",
+  ignoredChip: (n) => `Ignoruojama: ${n}`,
+  settingsOfflineAfter: "Laikyti neprisijungusiu po",
+  settingsMedia: "Nelaikyti televizorių, garsiakalbių ir konsolių neprisijungusiais (jie dažnai išjungiami)",
+  settingsSnoozed: "Ignoruojama, kol…",
+  untilOnline: "kol vėl prisijungs",
+  untilReplaced: "kol bus pakeista",
+  ackHint: "Imuosi: nebesiunčiami pakartotiniai pranešimai, incidentas lieka atviras",
+  resolveHint: "Uždaryti incidentą dabar; jis atsidarys vėl, jei Home Assistant vis dar praneš apie problemą",
   stopWatchingTitle: (name) => `Nebestebėti ${name}?`,
   stopWatchingBody: "Jos prietaisai nebebus tikrinami (atsijungimai ir senkančios baterijos). Vėl įjungti galite nustatymuose.",
   stopWatchingOk: "Nebestebėti",

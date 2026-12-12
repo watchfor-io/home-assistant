@@ -127,6 +127,8 @@ class ReportItem:
     # device of an integration that went offline at once). The report keeps
     # only the summary row.
     group: str | None = None
+    # For the card only: "tv", "speaker" or "console" (probably switched off).
+    hint: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Compact JSON object (no empty fields, strings clipped)."""
@@ -278,6 +280,10 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
                 "device_id": item.device_id,
                 "icon": item.icon,
                 "group": item.group,
+                # What "Ignore" offers: the integration, the threshold, a hint.
+                "integration": item.integration,
+                "threshold": item.threshold,
+                "hint": item.hint,
             }.items()
             if value is not None
         }

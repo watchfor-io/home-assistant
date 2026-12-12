@@ -69,6 +69,7 @@ from .runtime import WatchForRuntime
 from .sensor import ENABLED_SINCE_0_2_0
 from .services import async_setup_services
 from .settings import async_setup_settings
+from .watches import async_remove_memory
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -263,6 +264,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     """
     async_stop_alive_pinger(hass, entry.entry_id)
     async_delete_issues(hass, entry.entry_id)
+    await async_remove_memory(hass, entry.entry_id)
     await async_remove_dashboard(hass, entry)
     heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
     for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:

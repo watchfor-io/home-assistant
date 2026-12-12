@@ -79,6 +79,10 @@ export interface WfWatchItem {
   device_id?: string | null;
   /** 0.2.2+: the summary row this device belongs to (an integration whose devices all went offline). */
   group?: string | null;
+  /** 0.3.2+: for "Ignore" - its integration, the battery threshold, and "tv"/"speaker"/"console" (probably switched off). */
+  integration?: string | null;
+  threshold?: number | null;
+  hint?: "tv" | "speaker" | "console" | string | null;
 }
 
 /** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */
@@ -106,6 +110,10 @@ export interface WfWatch {
   alert_after_s?: number | null;
   /** Device health only (0.2.2+): running integrations, how many it watches, how many for batteries. */
   scope?: { integrations: number; watched: number; batteries: number } | null;
+  /** Device health only (0.3.2+): watched devices per integration of the problems, the battery threshold, how many are left out. */
+  integrations?: Record<string, { name: string; devices: number }> | null;
+  battery_threshold?: number | null;
+  ignored?: number | null;
   /** 0.3.1+: when WatchFor was told "OK" after a problem; it closes the incident on that report. */
   ok_reported_at?: string | null;
   /** 0.3.1+: how WatchFor alerts on this watch; a failing "warning" watch is amber, "critical" red. */

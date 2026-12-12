@@ -102,6 +102,11 @@ export interface DetailItem {
   value: string | null;
   entityId: string | null;
   deviceId: string | null;
+  /** 0.3.2+: the number behind value (batteries), the integration, the threshold, "tv"/"speaker"/"console". */
+  num?: number | null;
+  integration?: string | null;
+  threshold?: number | null;
+  hint?: string | null;
   /** A group's devices (e.g. every device of an integration that went offline together). */
   members?: DetailItem[];
 }
@@ -205,7 +210,18 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
       .map((x) => {
         const kind = kindOf(x.kind);
         const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;
-        const item: DetailItem = { kind, name: x.name, sinceMs: toMillis(x.since ?? null), value, entityId: x.entity_id ?? null, deviceId: x.device_id ?? null };
+        const item: DetailItem = {
+          kind,
+          name: x.name,
+          sinceMs: toMillis(x.since ?? null),
+          value,
+          entityId: x.entity_id ?? null,
+          deviceId: x.device_id ?? null,
+          num: typeof x.value === "number" ? x.value : null,
+          integration: x.integration ?? null,
+          threshold: typeof x.threshold === "number" ? x.threshold : null,
+          hint: x.hint ?? null,
+        };
         return { item, group: x.group ?? null };
       });
     // Grouped devices sit under their summary row (one row for an integration that went offline).

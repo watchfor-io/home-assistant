@@ -374,6 +374,43 @@ async def test_device_health_after_a_restart(
     assert reloaded.evaluate(start + timedelta(minutes=10)).ok is True
 
 
+async def test_startup_hold_is_capped(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+    config_entry: MockConfigEntry,
+    frozen: FrozenDateTimeFactory,
+) -> None:
+    """Long thresholds don't keep a watch silent for more than 45 minutes."""
+    phone = _device(device_registry, config_entry, "Phone")
+    battery = entity_registry.async_get_or_create(
+        "sensor", "zha", "bat", device_id=phone.id, original_device_class="battery"
+    ).entity_id
+    hass.states.async_set(battery, "unknown")
+    failing = MockConfigEntry(domain="hue")
+    failing.add_to_hass(hass)
+    failing.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    start = dt_util.utcnow()
+    hass.set_state(CoreState.starting)
+    try:
+        health = DeviceHealthEvaluator(
+            hass, "device_health", "x", {"unavailable_minutes": 120}
+        )
+        system = SystemHealthEvaluator(
+            hass,
+            "system_health",
+            "x",
+            {"restart_grace_minutes": 120, "integration_grace_minutes": 1},
+        )
+    finally:
+        hass.set_state(CoreState.running)
+    assert health.evaluate(start + timedelta(minutes=44)).ok is None
+    assert health.evaluate(start + timedelta(minutes=46)).ok is True
+    assert system.evaluate(start + timedelta(minutes=44)).ok is None
+    assert system.evaluate(start + timedelta(minutes=46)).ok is False
+    failing.mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+
 async def test_device_health_many_items(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,

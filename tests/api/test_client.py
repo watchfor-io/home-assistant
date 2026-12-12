@@ -344,9 +344,9 @@ def test_incident_reason() -> None:
     )
     assert reason(**body) == "Low batteries (1): Mi 10 1 %"
     assert reason(trigger={"response": {"body": "{not json"}}) == "{not json"
-    assert reason(trigger={"response": {"body": '{"status": "problem"}'}}) == (
-        '{"status": "problem"}'
-    )
+    # A structured report without a summary: nothing, never the raw JSON.
+    assert reason(trigger={"response": {"body": '{"status": "problem"}'}}) is None
+    assert reason(trigger={"response": {"body": "[1, 2]"}}) == "[1, 2]"
     assert reason(trigger={"response": {"body": "  "}}) is None
     assert reason(reported_reason="", trigger={}) is None
 

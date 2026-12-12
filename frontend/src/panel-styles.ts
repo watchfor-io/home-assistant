@@ -590,11 +590,55 @@ export const panelStyles = css`
   }
   .dev-list li {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) auto;
+    grid-template-columns: 18px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 10px;
     padding: 6px 0;
     font-size: var(--wf-fs-s);
+  }
+  /* "Ignore": on a desktop it shows on row hover or keyboard focus; on touch it is always there. */
+  @media (hover: hover) {
+    .dev-list li watchfor-ignore {
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    .dev-list li:hover watchfor-ignore,
+    .dev-list li:focus-within watchfor-ignore,
+    .dev-list li watchfor-ignore[open] {
+      opacity: 1;
+    }
+  }
+  /* Just ignored: the line says so, with Undo, then slides away. */
+  .dev-list li.ghost {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    color: var(--wf-text);
+    animation: wf-ghost-in 0.18s ease-out;
+    max-height: 80px;
+    overflow: hidden;
+    transition:
+      max-height 0.3s ease,
+      opacity 0.3s ease,
+      padding 0.3s ease;
+  }
+  .dev-list li.ghost .icon {
+    color: var(--wf-ok);
+  }
+  .dev-list li.ghost.leaving {
+    max-height: 0;
+    opacity: 0;
+    padding-block: 0;
+  }
+  @keyframes wf-ghost-in {
+    from {
+      opacity: 0.4;
+      transform: translateX(-4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dev-list li.ghost {
+      animation: none;
+      transition: none;
+    }
   }
   .dev-list li + li {
     border-top: 1px solid var(--wf-divider);
@@ -1197,6 +1241,19 @@ export const panelStyles = css`
 
   /* ---------------- narrow ---------------- */
   @container (max-width: 760px) {
+    /* Name and summary keep the full width; the incident's chip and buttons wrap below. */
+    .att-row.heavy .att-main {
+      flex-wrap: wrap;
+    }
+    .att-row.heavy .att-hit {
+      flex-basis: 100%;
+    }
+    .att-row.heavy .att-actions {
+      width: 100%;
+      justify-content: flex-end;
+      margin-top: -8px;
+      padding-bottom: 6px;
+    }
     .hero-top {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -1265,6 +1322,19 @@ export const panelStyles = css`
     .dev-list,
     .still {
       margin-left: 8px;
+    }
+    /* Narrow: the name keeps the width, "since …" / the hint goes under it, Ignore stays on the right. */
+    .dev-list li:not(.ghost):not(.grp):not(.more-note) {
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      row-gap: 2px;
+    }
+    .dev-list li:not(.ghost):not(.grp) > .ds {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .dev-list li > watchfor-ignore {
+      grid-column: 3;
+      grid-row: 1 / span 2;
     }
     .hrow {
       flex-wrap: wrap;

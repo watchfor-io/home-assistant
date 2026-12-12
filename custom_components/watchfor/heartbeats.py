@@ -67,14 +67,19 @@ from .const import (
     ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
     CONF_ABANDON_DISMISSED,
+    CONF_EXCLUDE_DEVICES,
+    CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
+    CONF_IGNORE_MEDIA,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SIDEBAR_DASHBOARD,
     CONF_SILENCE_MINUTES,
+    CONF_SNOOZED_BATTERIES,
+    CONF_SNOOZED_DEVICES,
     CONF_WATCHES,
     DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_SILENCE_MINUTES,
@@ -103,11 +108,14 @@ from .watches import (
     CustomEvaluator,
     DeviceHealthEvaluator,
     Evaluator,
+    Memory,
     SystemHealthEvaluator,
     WatchResult,
     WatchSpec,
     ZigbeeEvaluator,
     describe_rule,
+    integration_name,
+    memory_key,
     watch_icon,
 )
 
@@ -347,7 +355,15 @@ class Runner:
 
 
 # Options whose change doesn't reload the entry (nothing that runs uses them).
-NO_RELOAD_OPTIONS: Final = frozenset({CONF_ABANDON_DISMISSED, CONF_SIDEBAR_DASHBOARD})
+# Snoozes are cleared by device health itself, which has dropped them already.
+NO_RELOAD_OPTIONS: Final = frozenset(
+    {
+        CONF_ABANDON_DISMISSED,
+        CONF_SIDEBAR_DASHBOARD,
+        CONF_SNOOZED_DEVICES,
+        CONF_SNOOZED_BATTERIES,
+    }
+)
 # After an options change, how long reports wait for the reload at most.
 HOLD_MAX_SECONDS: Final = 30
 
@@ -410,15 +426,21 @@ class HeartbeatManager:
             return BackupEvaluator(self.hass, key, name, options)
         if key == PRESET_DEVICE_HEALTH:
             presets = options.get(CONF_PRESETS) or {}
-            return DeviceHealthEvaluator(
+            health = DeviceHealthEvaluator(
                 self.hass,
                 key,
                 name,
                 options,
                 coordinator_watched=bool(presets.get(PRESET_ZIGBEE)),
             )
+            # Battery levels across restarts.
+            health.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
+            return health
         if key == PRESET_SYSTEM_HEALTH:
-            return SystemHealthEvaluator(self.hass, key, name, options)
+            system = SystemHealthEvaluator(self.hass, key, name, options)
+            # When each pending update first showed up, across restarts.
+            system.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
+            return system
         if key == PRESET_ZIGBEE:
             return ZigbeeEvaluator(self.hass, key, name, options)
         return None
@@ -770,16 +792,24 @@ class HeartbeatManager:
         runner.result = result
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
+            self._rearm(evaluator)
         if changed:
             self._notify()
-        if result.ok is None:
-            return
         since_last = (
             (now - runner.last_ping).total_seconds() if runner.last_ping else None
         )
+        keepalive_due = since_last is None or since_last >= WATCH_KEEPALIVE_SECONDS
+        if result.ok is None:
+            # Undecided (just restarted, devices still coming back): nothing
+            # new to say, but WatchFor still hears from us - the last report
+            # again, so its state stays as it was.
+            if keepalive_due and runner.sent_ok is not None:
+                await self._ping(
+                    runner, ok=runner.sent_ok, body=runner.sent_reason, again=True
+                )
+            return
         state_changed = result.ok != runner.sent_ok
         reason_changed = result.reason != runner.sent_reason
-        keepalive_due = since_last is None or since_last >= WATCH_KEEPALIVE_SECONDS
         if not (
             force
             or state_changed
@@ -803,19 +833,28 @@ class HeartbeatManager:
             return
         await self._ping(runner, ok=bool(result.ok), body=result.reason)
 
-    def _report(self, runner: Runner, *, ok: bool, summary: str) -> str:
+    def _report(
+        self, runner: Runner, *, ok: bool, summary: str, again: bool = False
+    ) -> str:
         """The structured ``watchfor.report/v1`` body of a ping."""
         return build_report(
             source_name=(self.hass.config.location_name or "Home").strip() or "Home",
             version=VERSION,
             ok=ok,
             summary=summary,
-            items=runner.result.items if runner.result else (),
+            # A repeated report has its summary only: the items of now are
+            # not what it said.
+            items=runner.result.items if runner.result and not again else (),
             include_ok=bool(self.entry.options.get(CONF_REPORT_OK_ITEMS, True)),
         )
 
-    async def _ping(self, runner: Runner, *, ok: bool, body: str | None) -> bool:
-        """Send ``body`` (the summary line) as a structured report."""
+    async def _ping(
+        self, runner: Runner, *, ok: bool, body: str | None, again: bool = False
+    ) -> bool:
+        """Send ``body`` (the summary line) as a structured report.
+
+        ``again`` repeats the last report (same state and summary).
+        """
         if runner.missing:
             return False
         try:
@@ -823,7 +862,7 @@ class HeartbeatManager:
                 self.session,
                 runner.ping_url,
                 "success" if ok else "fail",
-                self._report(runner, ok=ok, summary=body or ""),
+                self._report(runner, ok=ok, summary=body or "", again=again),
                 user_agent=USER_AGENT,
                 content_type="application/json",
             )
@@ -848,7 +887,9 @@ class HeartbeatManager:
             runner.ok_reported_at = None
         runner.sent_ok = ok
         runner.sent_reason = (
-            body if not ok else (runner.result.reason if runner.result else None)
+            body
+            if not ok or again
+            else (runner.result.reason if runner.result else None)
         )
         runner.last_error = None
         return True
@@ -932,6 +973,12 @@ class HeartbeatManager:
         if isinstance(runner.evaluator, DeviceHealthEvaluator):
             return {
                 "scope": runner.evaluator.scope,
+                # For "Ignore": watched devices per integration (of the
+                # problems only), the battery threshold, and how many are
+                # left out by hand ("Ignored: N").
+                "integrations": self._problem_integrations(runner),
+                "battery_threshold": runner.evaluator.battery_threshold,
+                "ignored": self._ignored_count(),
                 "abandoned": [
                     {
                         "domain": info.domain,
@@ -947,6 +994,55 @@ class HeartbeatManager:
                 ],
             }
         return {}
+
+    def _problem_integrations(self, runner: Runner) -> dict[str, dict[str, Any]]:
+        evaluator = runner.evaluator
+        assert isinstance(evaluator, DeviceHealthEvaluator)
+        counts = evaluator.integration_devices
+        domains = {
+            item.integration
+            for item in (runner.result.items if runner.result else ())
+            if not item.ok and item.integration
+        }
+        return {
+            domain: {
+                "name": integration_name(self.hass, domain),
+                "devices": counts.get(domain, 0),
+            }
+            for domain in sorted(domains)
+        }
+
+    def _ignored_count(self) -> int:
+        options = self.entry.options
+        return (
+            len(options.get(CONF_EXCLUDE_DEVICES) or [])
+            + len(options.get(CONF_EXCLUDE_ENTITIES) or [])
+            + len(options.get(CONF_SNOOZED_DEVICES) or {})
+            + len(options.get(CONF_SNOOZED_BATTERIES) or {})
+            + (1 if options.get(CONF_IGNORE_MEDIA) else 0)
+        )
+
+    @callback
+    def _rearm(self, evaluator: DeviceHealthEvaluator) -> None:
+        """Drop the snoozes device health ended (back online, battery replaced)."""
+        devices, batteries = evaluator.rearmed_devices, evaluator.rearmed_batteries
+        if not devices and not batteries:
+            return
+        options = dict(self.entry.options)
+        for key, done in (
+            (CONF_SNOOZED_DEVICES, devices),
+            (CONF_SNOOZED_BATTERIES, batteries),
+        ):
+            left = {k: v for k, v in (options.get(key) or {}).items() if k not in done}
+            if left:
+                options[key] = left
+            else:
+                options.pop(key, None)
+        evaluator.rearmed_devices = set()
+        evaluator.rearmed_batteries = set()
+        LOGGER.debug("Device health checks again: %s", sorted(devices | batteries))
+        # One options update, no reload (device health has dropped them).
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
 
     def _sync_abandoned(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
         """Keep the Repairs suggestions in step (only when the set changes)."""

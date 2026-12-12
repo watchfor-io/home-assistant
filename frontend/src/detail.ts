@@ -11,6 +11,7 @@ import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
+import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings } from "./settings";
 import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
@@ -51,6 +52,20 @@ export class WatchforDetail extends LitElement {
     this._openIncidents = [];
     this._autoOpen = false;
     this._latest = null;
+  }
+
+  private _unGhosts: (() => void) | null = null;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Lines just ignored (with Undo) come and go.
+    this._unGhosts = onGhosts(() => this.requestUpdate());
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unGhosts?.();
+    this._unGhosts = null;
   }
 
   private get t(): Strings {
@@ -338,6 +353,59 @@ export class WatchforDetail extends LitElement {
       .items li:last-child {
         border-bottom: 0;
       }
+      /* "Ignore": on a desktop on row hover or keyboard focus; on touch always. */
+      @media (hover: hover) {
+        .items li.line watchfor-ignore {
+          opacity: 0;
+          transition: opacity 0.12s;
+        }
+        .items li.line:hover watchfor-ignore,
+        .items li.line:focus-within watchfor-ignore,
+        .items li.line watchfor-ignore[open] {
+          opacity: 1;
+        }
+      }
+      .items li.ghost {
+        max-height: 80px;
+        overflow: hidden;
+        animation: wf-ghost-in 0.18s ease-out;
+        transition:
+          max-height 0.3s ease,
+          opacity 0.3s ease,
+          padding 0.3s ease;
+      }
+      .items li.ghost .icon {
+        color: var(--wf-ok);
+      }
+      .items li.ghost .ghost-t {
+        flex: 1;
+      }
+      .items li.ghost.leaving {
+        max-height: 0;
+        opacity: 0;
+        padding-block: 0;
+      }
+      @keyframes wf-ghost-in {
+        from {
+          opacity: 0.4;
+          transform: translateX(-4px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .items li.ghost {
+          animation: none;
+          transition: none;
+        }
+      }
+      .scope .ignored {
+        margin-left: 8px;
+        text-decoration: none;
+        vertical-align: middle;
+      }
+      .scope .ignored .icon {
+        width: 14px;
+        height: 14px;
+      }
       .items .icon {
         width: 18px;
         height: 18px;
@@ -569,6 +637,19 @@ export class WatchforDetail extends LitElement {
         footer {
           padding: 12px 16px 16px;
         }
+        /* A long hint ("TV — probably switched off") goes under the name. */
+        .items li.line {
+          flex-wrap: wrap;
+        }
+        .items li.line .n {
+          flex-basis: calc(100% - 140px);
+        }
+        .items li.line .s {
+          order: 5;
+          flex-basis: 100%;
+          padding-left: 28px;
+          white-space: normal;
+        }
       }
     `,
   ];
@@ -631,11 +712,11 @@ export class WatchforDetail extends LitElement {
             ${x.acknowledged
               ? html`<span class="chip tone-work">${icon(ICONS.check)}${t.acknowledged}</span>`
               : admin
-                ? html`<button class="btn" ?disabled=${!!this._busy} aria-label=${`${t.acknowledge}: ${x.title}`}
+                ? html`<button class="btn" title=${t.ackHint} ?disabled=${!!this._busy} aria-label=${`${t.acknowledge}: ${x.title}`}
                     @click=${() => this._call("acknowledge_incident", { incident_id: x.id, config_entry_id: i.entryId }, t.ackDone, `ack:${x.id}`)}>${this._busy === `ack:${x.id}` ? t.acknowledging : t.acknowledge}</button>`
                 : nothing}
             ${admin
-              ? html`<button class="btn text" ?disabled=${!!this._busy} aria-label=${`${t.resolve}: ${x.title}`}
+              ? html`<button class="btn text" title=${t.resolveHint} ?disabled=${!!this._busy} aria-label=${`${t.resolve}: ${x.title}`}
                   @click=${() => this._resolve(x.id, x.title, i)}>${this._busy === `res:${x.id}` ? t.resolving : t.resolve}</button>`
               : nothing}
           </div>`,
@@ -710,33 +791,24 @@ export class WatchforDetail extends LitElement {
     )}</div>`;
   }
 
-  private async _exclude(x: DetailItem): Promise<void> {
-    if (!this.hass || this._busy || !this._item) return;
-    const t = this.t;
-    this._busy = "exclude";
-    try {
-      await setSettings(this.hass, this._item.entryId, x.deviceId ? { exclude_device: x.deviceId } : { exclude_entity: x.entityId });
-      toast(this, t.excludedFromHealth);
-    } catch (err) {
-      toast(this, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
-    } finally {
-      this._busy = "";
-    }
-  }
-
   /** "Watching 3 of 7 integrations … · Change": what device health covers, and where to change it. */
   private _watchScope(w: WfWatch): TemplateResult | typeof nothing {
-    const s = w.scope;
-    if (!s || typeof s.integrations !== "number") return nothing;
+    const s = w.scope && typeof w.scope.integrations === "number" ? w.scope : null;
     const t = this.t;
     const admin = !!this.hass?.user?.is_admin;
+    if (!s && !(admin && typeof w.ignored === "number" && w.ignored > 0)) return nothing;
+    const settings = (ev: Event) => {
+      ev.preventDefault();
+      this.close();
+      if (this.hass) openSettings(this.renderRoot, this.hass, this._item?.entryId, "device_health");
+    };
+    const ignored = typeof w.ignored === "number" ? w.ignored : 0;
     return html`<div class="scope note">
-      ${t.watchScope(s.watched, s.integrations, s.batteries)}${admin
-        ? html` · <a href=${integrationPath(this._item?.entryId)} @click=${(ev: Event) => {
-            ev.preventDefault();
-            this.close();
-            if (this.hass) openSettings(this.renderRoot, this.hass, this._item?.entryId, "device_health");
-          }}>${t.change}</a>`
+      ${s ? t.watchScope(s.watched, s.integrations, s.batteries) : nothing}${s && admin
+        ? html` · <a href=${integrationPath(this._item?.entryId)} @click=${settings}>${t.change}</a>`
+        : nothing}
+      ${admin && ignored > 0
+        ? html`<a class="chip tone-neutral ignored" href=${integrationPath(this._item?.entryId)} @click=${settings}>${icon(ICONS.hide)}${t.ignoredChip(ignored)}</a>`
         : nothing}
     </div>`;
   }
@@ -745,23 +817,35 @@ export class WatchforDetail extends LitElement {
     const t = this.t;
     const d = watchDetails(w, now);
     const scope = this._watchScope(w);
-    if (!d) return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
+    const item = this._item;
+    const ghosts = item ? ghostsOf(item.key) : [];
+    const ghostRow = (g: Ghost) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${ghostLine(this, this.hass, g, t)}</li>`;
+    if (!d) {
+      if (ghosts.length) return html`<div><ul class="items">${ghosts.map(ghostRow)}</ul>${scope}</div>`;
+      return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
+    }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
     const admin = !!this.hass?.user?.is_admin;
     // Only device health can leave a device out (the exclusions are its settings).
-    const health = w.id === "device_health";
+    const ctx = ignoreContext(w, admin);
     return html`<div>
       <h3>${t.whatsWrong} · ${detailSummary(d, t)}</h3>
       <ul class="items">
-        ${d.items.map(
-          (x) => x.members
-            ? html`<li class="grp"><details>
+        ${withGhosts(d.items, ghosts, lineKey).map((x, index) => {
+          if (isGhost(x)) return ghostRow(x);
+          const g = item ? ghostFor(item.key, lineKey(x)) : undefined;
+          if (g) return ghostRow(g);
+          if (x.members) {
+            return html`<li class="grp"><details>
                 <summary>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.groupOffline(x.members.length)}</span>${icon(ICONS.chevronDown, "icon chev")}</summary>
                 <ul class="items">${x.members.map((m) => html`<li>${icon(ICONS.devices)}<span class="n">${m.name}</span>
                   <span class="s">${sinceLabel(m.sinceMs, now, t, lang, h12) ?? ""}</span></li>`)}</ul>
-              </details></li>`
-            : html`<li>
+              </details></li>`;
+          }
+          const kind = mediaKind(x.hint);
+          const when = sinceLabel(x.sinceMs, now, t, lang, h12);
+          return html`<li class="line">
             ${icon(kindIcon(x.kind))}
             ${x.entityId
               ? html`<button class="n" @click=${() => {
@@ -769,7 +853,7 @@ export class WatchforDetail extends LitElement {
                   moreInfo(this, x.entityId!);
                 }}>${x.name}</button>`
               : html`<span class="n">${x.name}</span>`}
-            <span class="s">${x.value ?? sinceLabel(x.sinceMs, now, t, lang, h12) ?? ""}</span>
+            <span class="s" title=${kind && when ? when : ""}>${x.value ?? (kind ? t.probablyOff(kind) : when) ?? ""}</span>
             ${admin && x.deviceId
               ? html`<a class="icon-btn" href=${`/config/devices/device/${encodeURIComponent(x.deviceId)}`} title=${t.openDevice} aria-label=${`${t.openDevice}: ${x.name}`}
                   @click=${(ev: Event) => {
@@ -778,12 +862,9 @@ export class WatchforDetail extends LitElement {
                     navigate(`/config/devices/device/${encodeURIComponent(x.deviceId!)}`);
                   }}>${icon(ICONS.ha)}</a>`
               : nothing}
-            ${admin && health && (x.deviceId || x.entityId)
-              ? html`<button class="icon-btn" ?disabled=${!!this._busy} title=${t.excludeFromHealth} aria-label=${`${t.excludeFromHealth}: ${x.name}`}
-                  @click=${() => this._exclude(x)}>${icon(ICONS.hide)}</button>`
-              : nothing}
-          </li>`,
-        )}
+            ${item ? html`<watchfor-ignore .hass=${this.hass} .entryId=${item.entryId} .watchKey=${item.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>` : nothing}
+          </li>`;
+        })}
       </ul>
       ${d.partial ? html`<div class="note">${t.moreItems(d.total - d.items.length)}</div>` : nothing}
       ${scope}

@@ -10,10 +10,11 @@ into WatchFor pings.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 import contextlib
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+import re
 from typing import Any, Final, override
 
 from homeassistant.config_entries import ConfigEntryState
@@ -38,6 +39,7 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.target import (
     TargetStateChangedData,
     async_track_target_selector_state_change_event,
@@ -54,10 +56,13 @@ from .const import (
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
+    CONF_IGNORE_MEDIA,
     CONF_IGNORE_ORPHANED,
     CONF_INCLUDE_UNKNOWN,
     CONF_INTEGRATION_GRACE_MINUTES,
     CONF_RESTART_GRACE_MINUTES,
+    CONF_SNOOZED_BATTERIES,
+    CONF_SNOOZED_DEVICES,
     CONF_UNAVAILABLE_MINUTES,
     CONF_UPDATE_DAYS,
     COORDINATOR_GRACE,
@@ -122,6 +127,144 @@ SKIP_PLATFORMS: Final = frozenset(
     {DOMAIN, "backup", "sun", "template", "group", "derivative", "utility_meter"}
 )
 
+# What a watch remembers across restarts (Home Assistant's storage).
+MEMORY_VERSION: Final = 1
+MEMORY_SAVE_DELAY: Final = 60
+MEMORY_WATCHES: Final = ("device_health", "system_health")
+# A battery's last known level stands in for a sensor that hasn't reported
+# since the restart, for this long.
+BATTERY_MEMORY_MAX: Final = timedelta(days=7)
+BATTERY_MEMORY_REFRESH: Final = timedelta(hours=12)
+
+
+def memory_key(entry_id: str, watch: str) -> str:
+    """Storage key of a watch's memory."""
+    return f"{DOMAIN}.{entry_id}.{watch}"
+
+
+class Memory:
+    """A few facts a watch keeps across restarts."""
+
+    def __init__(self, hass: HomeAssistant, key: str | None) -> None:
+        """Without a key it lives in memory only."""
+        self._store: Store[dict[str, Any]] | None = (
+            Store(hass, MEMORY_VERSION, key) if key else None
+        )
+        self.data: dict[str, Any] = {}
+
+    async def async_load(self) -> None:
+        """Read what was saved."""
+        if self._store is not None:
+            self.data = await self._store.async_load() or {}
+
+    @callback
+    def save(self) -> None:
+        """Save a little later (changes are batched)."""
+        if self._store is not None:
+            self._store.async_delay_save(lambda: self.data, MEMORY_SAVE_DELAY)
+
+
+async def async_remove_memory(hass: HomeAssistant, entry_id: str) -> None:
+    """Delete what an entry's watches remembered (entry removed)."""
+    for watch in MEMORY_WATCHES:
+        await Store[dict[str, Any]](
+            hass, MEMORY_VERSION, memory_key(entry_id, watch)
+        ).async_remove()
+
+
+# "Ignore until it's back online": back for this long clears it.
+SNOOZE_BACK_FOR: Final = timedelta(minutes=5)
+# "Ignore until the battery is replaced": a level this far above the
+# threshold clears it (a battery hovering around it doesn't).
+BATTERY_REARM_MARGIN: Final = 10
+
+# Devices people switch off (TVs, speakers, consoles): a device whose watched
+# entities are a media player or remote plus a few controls, and whose model,
+# maker, name or integration says what it is.
+MEDIA_CORE_DOMAINS: Final = frozenset({"media_player", "remote"})
+MEDIA_EXTRA_DOMAINS: Final = frozenset(
+    {"button", "switch", "select", "number", "sensor", "binary_sensor", "update"}
+)
+MEDIA_KINDS: Final = (
+    (
+        "console",
+        re.compile(r"\b(playstation|xbox|nintendo|switch console|console)\b"),
+        frozenset({"ps4", "playstation_network", "xbox"}),
+    ),
+    (
+        "tv",
+        re.compile(
+            r"\b(tv|television|bravia|webos|tizen|android ?tv|google ?tv|"
+            r"apple ?tv|fire ?tv|roku|chromecast|shield)\b"
+        ),
+        frozenset(
+            {
+                "samsungtv",
+                "webostv",
+                "braviatv",
+                "androidtv",
+                "androidtv_remote",
+                "philips_js",
+                "panasonic_viera",
+                "vizio",
+                "roku",
+                "apple_tv",
+                "firetv",
+            }
+        ),
+    ),
+    (
+        "speaker",
+        re.compile(
+            r"\b(speaker|soundbar|sound ?bar|homepod|nest (audio|mini)|"
+            r"google home|echo|receiver|avr|amplifier|sonos)\b"
+        ),
+        frozenset(
+            {
+                "sonos",
+                "heos",
+                "bluesound",
+                "yamaha_musiccast",
+                "denonavr",
+                "onkyo",
+                "songpal",
+                "soundtouch",
+                "linkplay",
+                "squeezebox",
+            }
+        ),
+    ),
+)
+
+
+def _level(value: str) -> float | None:
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def media_hint(
+    device: dr.AnyDeviceEntry | None, entity_ids: Iterable[str], platform: str
+) -> str | None:
+    """'tv', 'speaker' or 'console' for a device people switch off, else None."""
+    domains = {entity_id.split(".", 1)[0] for entity_id in entity_ids}
+    if not domains & MEDIA_CORE_DOMAINS or not domains <= (
+        MEDIA_CORE_DOMAINS | MEDIA_EXTRA_DOMAINS
+    ):
+        return None
+    parts: list[str | None] = []
+    if device is not None:
+        parts += [device.name, device.name_by_user]
+        if isinstance(device, dr.DeviceEntry):
+            parts += [device.model, device.manufacturer]
+    words = " ".join(str(part).lower() for part in parts if part)
+    for kind, pattern, platforms in MEDIA_KINDS:
+        if platform in platforms or pattern.search(words):
+            return kind
+    return None
+
+
 CONDITION_BELOW: Final = "below"
 CONDITION_ABOVE: Final = "above"
 CONDITION_STATE_IS: Final = "state_is"
@@ -174,6 +317,7 @@ class Evaluator(ABC):
         self._unsubs: list[CALLBACK_TYPE] = []
         self._on_change: Callable[[], None] | None = None
         self._on_occurrence: Callable[[str], None] | None = None
+        self.memory = Memory(hass, None)
 
     @property
     def lang(self) -> str:
@@ -188,6 +332,7 @@ class Evaluator(ABC):
         """Subscribe to whatever can change the result."""
         self._on_change = on_change
         self._on_occurrence = on_occurrence
+        await self.memory.async_load()
         await self._async_subscribe()
 
     async def _async_subscribe(self) -> None:
@@ -425,6 +570,12 @@ class AbandonedIntegration:
     since: datetime
 
 
+# After a restart, a watch waiting for devices or integrations to come back
+# sends nothing for at most this long (WatchFor expects a report at least
+# every 10 minutes plus an hour's grace).
+STARTUP_HOLD_MAX: Final = timedelta(minutes=45)
+
+
 class DeviceHealthEvaluator(Evaluator):
     """Device health: devices unavailable for N minutes, low batteries.
 
@@ -464,12 +615,20 @@ class DeviceHealthEvaluator(Evaluator):
             options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
         )
         self.ignore_orphaned = bool(options.get(CONF_IGNORE_ORPHANED, True))
+        self.ignore_media = bool(options.get(CONF_IGNORE_MEDIA, False))
+        self.snoozed_devices = set(options.get(CONF_SNOOZED_DEVICES) or {})
+        self.snoozed_batteries = set(options.get(CONF_SNOOZED_BATTERIES) or {})
+        # Snoozes whose condition is met; the manager drops them from the
+        # options (no reload: they are already off here).
+        self.rearmed_devices: set[str] = set()
+        self.rearmed_batteries: set[str] = set()
         self.coordinator_watched = coordinator_watched
         # entity_id → (device_id, config entry id, integration)
         self._entities: dict[str, tuple[str, str | None, str]] = {}
         self._batteries: dict[str, tuple[str, str | None]] = {}
         self._coordinators: list[ZigbeeCoordinator] = []
         self._scope: dict[str, int] = {}
+        self._integration_devices: dict[str, int] = {}
         self.abandoned: dict[str, AbandonedIntegration] = {}
         self._down_since: dict[str, datetime] = {}
         self._dirty = True
@@ -533,6 +692,10 @@ class DeviceHealthEvaluator(Evaluator):
                 )
         self._entities = result
         self._batteries = batteries
+        devices_of: dict[str, set[str]] = {}
+        for device_id, _, platform in result.values():
+            devices_of.setdefault(platform, set()).add(device_id)
+        self._integration_devices = {p: len(d) for p, d in devices_of.items()}
         self._coordinators = async_find_coordinators(self.hass)
         running = [
             item.domain
@@ -585,6 +748,13 @@ class DeviceHealthEvaluator(Evaluator):
         if self._dirty:
             self._rebuild()
         return self._scope
+
+    @property
+    def integration_devices(self) -> dict[str, int]:
+        """Watched devices per integration ("stop checking all <its> devices")."""
+        if self._dirty:
+            self._rebuild()
+        return self._integration_devices
 
     @property
     def watched_count(self) -> int:
@@ -670,6 +840,29 @@ class DeviceHealthEvaluator(Evaluator):
         for device_id, states in sorted(per_device.items()):
             if not states:
                 continue
+            offline = all(s.state in bad_states for s in states)
+            if device_id in self.snoozed_devices:
+                # "Until it's back online": back for a while ends the snooze.
+                if any(
+                    s.state not in bad_states
+                    and now - s.last_changed >= SNOOZE_BACK_FOR
+                    for s in states
+                ):
+                    self.snoozed_devices.discard(device_id)
+                    self.rearmed_devices.add(device_id)
+                else:
+                    continue
+            hint = (
+                media_hint(
+                    devices.async_get(device_id),
+                    (s.entity_id for s in states),
+                    platform_of[device_id],
+                )
+                if offline
+                else None
+            )
+            if hint and self.ignore_media:
+                continue
             # The device's row in the report: its first entity that isn't
             # about people or places (those never get details).
             shown = next(
@@ -677,7 +870,6 @@ class DeviceHealthEvaluator(Evaluator):
             )
             name = device_name(device_id, device_id)
             since = max(s.last_changed for s in states)
-            offline = all(s.state in bad_states for s in states)
             gone = offline and now - since >= self.unavailable_for
             waiting = waiting or (offline and not gone)
             if gone:
@@ -685,6 +877,8 @@ class DeviceHealthEvaluator(Evaluator):
             if shown is None:
                 continue
             details: dict[str, Any] = {"state": shown.state, "since": since}
+            if hint:
+                details["hint"] = hint
             item_of[device_id] = len(items)
             items.append(
                 entity_item(
@@ -708,16 +902,42 @@ class DeviceHealthEvaluator(Evaluator):
         self.abandoned = {info.domain: info for info, _ in abandoned}
 
         low: list[str] = []
+        levels: dict[str, list[Any]] = self.memory.data.setdefault("batteries", {})
+        remembered = False
         for entity_id, (device_id, entry_id) in self._batteries.items():
             state = hass.states.get(entity_id)
+            last_known = False
             if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-                waiting = True
-                continue
+                # A sleepy sensor not reported since the restart: its last
+                # known level, for a while.
+                known = levels.get(entity_id)
+                at = dt_util.parse_datetime(known[1]) if known else None
+                if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
+                    waiting = True
+                    continue
+                state = State(
+                    entity_id, str(known[0]), state.attributes if state else {}
+                )
+                last_known = True
             if not self._usable(entry_id, state):
                 continue
             if any(device_id in group for _, group in skipped.values()):
                 continue
             name = device_name(device_id, describe.entity_name(hass, entity_id))
+            if entity_id in self.snoozed_batteries:
+                # "Until the battery is replaced": well above the threshold
+                # again (a binary one: no longer low).
+                level = _level(state.state)
+                replaced = (
+                    state.state == "off"
+                    if entity_id.startswith("binary_sensor.")
+                    else level is not None
+                    and level > self.battery_threshold + BATTERY_REARM_MARGIN
+                )
+                if not replaced:
+                    continue
+                self.snoozed_batteries.discard(entity_id)
+                self.rearmed_batteries.add(entity_id)
             if entity_id.startswith("binary_sensor."):
                 is_low = state.state == "on"
                 if is_low:
@@ -738,6 +958,19 @@ class DeviceHealthEvaluator(Evaluator):
                 value = float(state.state)
             except ValueError:
                 continue
+            known = levels.get(entity_id)
+            at = dt_util.parse_datetime(known[1]) if known else None
+            if not last_known and (
+                known is None
+                or at is None
+                or round(known[0]) != round(value)
+                or (state.last_updated > at and now - at > BATTERY_MEMORY_REFRESH)
+            ):
+                levels[entity_id] = [
+                    value,
+                    max(state.last_updated, at or state.last_updated).isoformat(),
+                ]
+                remembered = True
             is_low = value < self.battery_threshold
             if is_low:
                 low.append(
@@ -762,6 +995,8 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
 
+        if remembered:
+            self.memory.save()
         parts: list[str] = []
         notes: list[str] = []
         problems = len(unavailable) + len(low)
@@ -861,11 +1096,8 @@ class DeviceHealthEvaluator(Evaluator):
         if parts:
             return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))
         booted = self._booted_at
-        if (
-            waiting
-            and booted is not None
-            and now - booted < max(self.restart_grace, self.unavailable_for)
-        ):
+        hold = min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
+        if waiting and booted is not None and now - booted < hold:
             # Just restarted and devices are still coming back: no OK yet,
             # which would close an open incident only to reopen it.
             return WatchResult(None, "", 0, tuple(items))
@@ -939,15 +1171,35 @@ class SystemHealthEvaluator(Evaluator):
         items: list[ReportItem] = []
 
         updates: list[str] = []
+        # When each update first showed up: a restart resets last_changed,
+        # so it is remembered (per version).
+        first_seen: dict[str, dict[str, str]] = self.memory.data.setdefault(
+            "updates", {}
+        )
+        live: set[str] = set()
+        dirty = False
         for state in self.hass.states.async_all("update"):
-            if state.state != "on" or now - state.last_changed < self.update_age:
+            if state.state != "on":
+                continue
+            version = str(state.attributes.get("latest_version") or "")
+            live.add(state.entity_id)
+            first = state.last_changed
+            known = first_seen.get(state.entity_id)
+            if known and known.get("version") == version:
+                since = dt_util.parse_datetime(known.get("since") or "")
+                if since is not None and since < first:
+                    first = since
+            record = {"version": version, "since": first.isoformat()}
+            if known != record:
+                first_seen[state.entity_id] = record
+                dirty = True
+            if now - first < self.update_age:
                 continue
             title = str(
                 state.attributes.get("title")
                 or state.attributes.get("friendly_name")
                 or state.entity_id
             )
-            version = str(state.attributes.get("latest_version") or "")
             updates.append(
                 describe.text(
                     self.lang, "update_item", name=title, version=version
@@ -962,9 +1214,14 @@ class SystemHealthEvaluator(Evaluator):
                     name=title,
                     ha_state=state,
                     state=version or None,
-                    since=state.last_changed,
+                    since=first,
                 )
             )
+        for gone in set(first_seen) - live:
+            del first_seen[gone]
+            dirty = True
+        if dirty:
+            self.memory.save()
         if updates:
             problems += len(updates)
             parts.append(
@@ -977,7 +1234,8 @@ class SystemHealthEvaluator(Evaluator):
             )
 
         booted = self._booted_at
-        starting = booted is not None and now - booted < self.restart_grace
+        hold = min(self.restart_grace, STARTUP_HOLD_MAX)
+        starting = booted is not None and now - booted < hold
         pending = False
         repairs: list[str] = []
         for issue in ir.async_get(self.hass).issues.values():
@@ -987,7 +1245,7 @@ class SystemHealthEvaluator(Evaluator):
                 continue
             counts_from = issue.created + REPAIR_GRACE
             if booted is not None and issue.created >= booted:
-                counts_from = max(counts_from, booted + self.restart_grace)
+                counts_from = max(counts_from, booted + hold)
             if now < counts_from:
                 pending = True
                 continue

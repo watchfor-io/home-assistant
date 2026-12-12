@@ -354,7 +354,8 @@ itself and keeps itself up to date.
   new incident when the alert rule fires again), and *Open in WatchFor*.
   Everything with an open incident carries an *Incident open* badge.
 - *Needs attention* (each problem once, with every offline device and
-  "since …"), *Home health* (checked by Home Assistant), all monitors grouped
+  "since …"; a TV, speaker or console reads "probably switched off"),
+  *Home health* (checked by Home Assistant), all monitors grouped
   by type, servers (from WatchFor), and **Certificates & domains**: every known
   certificate and domain with its expiry date and days left (≤ 7 days red,
   ≤ 30 amber).
@@ -382,11 +383,22 @@ monitors | hosts | certificates`) for your own dashboards.
   brought back.
 - Removing the integration removes the dashboard it added (never yours).
 
+**Ignore, on the line (admins).** Every Device health line has *Ignore*
+(on hover or keyboard focus; always on touch screens) with choices that fit
+it: stop checking this device, ignore it until it's back online, stop
+checking all devices of its integration, stop checking TVs and speakers; for
+a battery, alert only below a lower level, ignore it until the battery is
+replaced, or stop checking it. It applies at once and the line offers *Undo*
+for a few seconds. "Until back online" and "until replaced" end by
+themselves (back for 5 minutes; a battery well above the threshold).
+
 **Settings from the dashboard (admins).** The gear in the headline, *Change*
-next to "Watching N integrations" in Home health, and *Choose what's shown* on
-Monitors and Servers open a small dialog for Device health's integrations
-(offline devices and low batteries), battery level and excluded devices, and
-the monitors and servers shown. Watches and everything else open
+next to "Watching N integrations" in Home health, "Ignored: N" in Device
+health's details, and *Choose what's shown* on Monitors and Servers open a
+small dialog for Device health's integrations (offline devices and low
+batteries), battery level, *Count as offline after*, the TVs and speakers
+switch, what is excluded or ignored until something happens, and the
+monitors and servers shown. Watches and everything else open
 Home Assistant's page for this WatchFor entry (*Configure* is on its row).
 When most of one integration's devices go offline at once, Device health
 shows one row for it; if they stay offline for more than 6 hours (say, ZHA
