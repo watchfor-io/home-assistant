@@ -4,9 +4,62 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
-## Unreleased
+## 0.2.2 — 2026-12-12
+
+### New
+
+- **Settings right in the dashboard (admins).**
+  - A gear in the headline opens WatchFor settings.
+  - Home health shows "Watching 5 of 7 integrations · Change", *Add a watch*
+    and *Edit watches*.
+  - Monitors and Servers have *Choose what's shown*.
+  - A watch's detail has *Edit this watch*; each device in Device health has
+    *Open in Home Assistant* and *Exclude from device health*.
+  - Device health's integrations, battery level and excluded devices, and the
+    monitors and servers shown, change in a small dialog. They use the same
+    rules as *Configure*, followed by a reload. Everything else opens
+    Home Assistant's page for this WatchFor entry.
+  - None of this is shown to people who aren't administrators, and the
+    integration refuses the changes for them.
+- **"Looks like you stopped using ZHA."**
+  - When most of one integration's devices (5 or more, 80 %+) go offline
+    within ten minutes — typically after moving from ZHA to Zigbee2MQTT while
+    ZHA is still set up — Device health shows them as **one** row ("Zigbee
+    Home Automation: 23 devices offline"). In the dashboard that row expands
+    to the devices; the WatchFor report and incident carry the one row.
+  - A Repairs suggestion, and the same card on the dashboard for admins,
+    offer *Stop watching it* (WatchFor's scope only), *Open it* in
+    Home Assistant, or *Keep watching* (remembered).
+  - Removing or disabling that integration in Home Assistant also clears
+    it; WatchFor never removes or disables another integration.
+
+### Changed
+
+- **Device health says what it covers.**
+  - *Configure › Device health and Zigbee* now says that the integrations you
+    pick decide both **offline devices** and **low batteries**.
+  - Batteries have their own list (only integrations also picked for offline
+    devices count).
+  - A *Quick choice* sets both lists at once: only MQTT (Zigbee2MQTT), none,
+    or every integration.
+  - New installs leave phones (Mobile App) out of the battery check: a phone
+    running low is normal, not device health.
+  - Existing setups keep their choices; batteries follow the device list
+    until you change it.
+- The Device health detail on the dashboard shows "Watching 5 of 7
+  integrations for offline devices, 4 for low batteries · Change", and
+  *Change* opens the integration's page.
 
 ### Fixed
+
+- The "Incident open · Not acknowledged" badge on a Home health tile no longer
+  runs out of the tile into the next one on wide screens: it shortens with
+  "…" and shows the full text on hover.
+- Server CPU / RAM / Disk bars no longer stick out of their row on phones.
+- The phone blueprint and the README no longer promise that critical
+  incidents always break through Do Not Disturb: that's iPhone only. On
+  Android they're sent with high priority and follow Do Not Disturb unless the
+  Home Assistant app's notification channel is allowed to override it.
 
 - **Flash lights blueprint:** two automations made from it (say, one per
   room) that fire at the same time no longer overwrite each other's snapshot,

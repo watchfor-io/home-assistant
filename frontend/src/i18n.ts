@@ -58,6 +58,55 @@ export interface Strings {
   acknowledge: string;
   acknowledging: string;
   ackDone: string;
+  settingsTitle: string;
+  settingsHealthTitle: string;
+  settingsHealthSub: string;
+  settingsHealthLead: string;
+  settingsMonitorsTitle: string;
+  settingsMonitorsSub: string;
+  settingsWatchesTitle: string;
+  settingsWatchesSub: string;
+  allSettings: string;
+  allSettingsSub: string;
+  settingsQuick: string;
+  quickMqtt: string;
+  quickNone: string;
+  quickAll: string;
+  settingsOffline: string;
+  settingsBatteries: string;
+  settingsThreshold: string;
+  settingsExcluded: string;
+  includeAgain: string;
+  settingsShow: string;
+  settingsScope: Record<"all" | "tags" | "none", string>;
+  settingsTags: string;
+  addTag: string;
+  removeTag(tag: string): string;
+  settingsHosts: string;
+  save: string;
+  saving: string;
+  settingsSaved: string;
+  settingsUnchanged: string;
+  back: string;
+  settingsOpen: string;
+  watchingN(watched: number, total: number): string;
+  groupOffline(n: number): string;
+  abandonedTitle(name: string, count: number, since: string): string;
+  abandonedHelp: string;
+  stopWatching(name: string): string;
+  openIntegration(name: string): string;
+  keepWatching: string;
+  stoppedWatching(name: string): string;
+  keptWatching: string;
+  chooseShown: string;
+  addWatch: string;
+  editWatches: string;
+  editThisWatch: string;
+  openDevice: string;
+  excludeFromHealth: string;
+  excludedFromHealth: string;
+  watchScope(watched: number, total: number, batteries: number): string;
+  change: string;
   ackFailed(msg: string): string;
   resolve: string;
   resolving: string;
@@ -307,6 +356,56 @@ const en: Strings = {
   acknowledge: "Acknowledge",
   acknowledging: "Acknowledging…",
   ackDone: "Incident acknowledged",
+  settingsTitle: "WatchFor settings",
+  settingsHealthTitle: "Device health: what's watched",
+  settingsHealthSub: "Integrations for offline devices and low batteries, battery level, excluded devices",
+  settingsHealthLead: "Device health reports devices that go offline and low batteries — only for the integrations ticked here. Saving reloads WatchFor.",
+  settingsMonitorsTitle: "Monitors and servers shown",
+  settingsMonitorsSub: "All monitors, only some tags, or none; servers on or off",
+  settingsWatchesTitle: "Add or edit watches",
+  settingsWatchesSub: "In Home Assistant: Configure on the WatchFor row",
+  allSettings: "All settings in Home Assistant",
+  allSettingsSub: "Everything else, in Configure",
+  settingsQuick: "Quick choice",
+  quickMqtt: "Only MQTT",
+  quickNone: "None",
+  quickAll: "All",
+  settingsOffline: "Offline devices",
+  settingsBatteries: "Low batteries",
+  settingsThreshold: "A battery is low below",
+  settingsExcluded: "Excluded from device health",
+  includeAgain: "Include again",
+  settingsShow: "Show in Home Assistant",
+  settingsScope: { all: "All monitors", tags: "Only monitors with these tags", none: "No monitors" },
+  settingsTags: "Tags",
+  addTag: "Add a tag and press Enter",
+  removeTag: (tag) => `Remove ${tag}`,
+  settingsHosts: "Show servers",
+  save: "Save",
+  saving: "Saving…",
+  settingsSaved: "Saved — WatchFor reloads",
+  settingsUnchanged: "Nothing changed",
+  back: "Back",
+  settingsOpen: "WatchFor settings",
+  watchingN: (w, n) => `Watching ${w} of ${n} ${plural("en", n, { one: "integration", other: "integrations" })}`,
+  groupOffline: (n) => `${n} devices offline`,
+  abandonedTitle: (name, count, since) => `Looks like you stopped using ${name} (${count} devices offline${since ? ` ${since}` : ""}).`,
+  abandonedHelp: "Removing or disabling it in Home Assistant clears this too. WatchFor never removes or disables another integration.",
+  stopWatching: (name) => `Stop watching ${name}`,
+  openIntegration: (name) => `Open ${name}`,
+  keepWatching: "Keep watching",
+  stoppedWatching: (name) => `${name} is no longer watched — WatchFor reloads`,
+  keptWatching: "OK — this won't be suggested again",
+  chooseShown: "Choose what's shown",
+  addWatch: "Add a watch",
+  editWatches: "Edit watches",
+  editThisWatch: "Edit this watch",
+  openDevice: "Open in Home Assistant",
+  excludeFromHealth: "Exclude from device health",
+  excludedFromHealth: "Excluded from device health — WatchFor reloads",
+  watchScope: (w, n, b) =>
+    `Watching ${w} of ${n} ${plural("en", n, { one: "integration", other: "integrations" })} for offline devices, ${b} for low batteries`,
+  change: "Change",
   ackFailed: (msg) => `Couldn't acknowledge: ${msg}`,
   resolve: "Resolve",
   resolving: "Resolving…",
@@ -641,6 +740,55 @@ const lt: Strings = {
   acknowledge: "Perimti",
   acknowledging: "Perimama…",
   ackDone: "Incidentas perimtas",
+  settingsTitle: "WatchFor nustatymai",
+  settingsHealthTitle: "Prietaisų būklė: kas stebima",
+  settingsHealthSub: "Integracijos atsijungusiems prietaisams ir senkančioms baterijoms, baterijos lygis, neįtraukti prietaisai",
+  settingsHealthLead: "Prietaisų būklė praneša apie atsijungusius prietaisus ir senkančias baterijas – tik čia pažymėtų integracijų. Išsaugojus WatchFor persikrauna.",
+  settingsMonitorsTitle: "Rodomi monitoriai ir serveriai",
+  settingsMonitorsSub: "Visi monitoriai, tik su tam tikromis žymomis arba jokių; serveriai rodomi ar ne",
+  settingsWatchesTitle: "Pridėti ar keisti patikras",
+  settingsWatchesSub: "Home Assistant: „Konfigūruoti“ WatchFor eilutėje",
+  allSettings: "Visi nustatymai Home Assistant",
+  allSettingsSub: "Visa kita – „Konfigūruoti“",
+  settingsQuick: "Greitas pasirinkimas",
+  quickMqtt: "Tik MQTT",
+  quickNone: "Jokių",
+  quickAll: "Visos",
+  settingsOffline: "Atsijungę prietaisai",
+  settingsBatteries: "Senkančios baterijos",
+  settingsThreshold: "Baterija senka žemiau",
+  settingsExcluded: "Neįtraukta į prietaisų būklę",
+  includeAgain: "Vėl įtraukti",
+  settingsShow: "Rodyti Home Assistant",
+  settingsScope: { all: "Visus monitorius", tags: "Tik su šiomis žymomis", none: "Jokių monitorių" },
+  settingsTags: "Žymos",
+  addTag: "Įveskite žymą ir spauskite Enter",
+  removeTag: (tag) => `Pašalinti ${tag}`,
+  settingsHosts: "Rodyti serverius",
+  save: "Išsaugoti",
+  saving: "Saugoma…",
+  settingsSaved: "Išsaugota – WatchFor persikrauna",
+  settingsUnchanged: "Niekas nepakeista",
+  back: "Atgal",
+  settingsOpen: "WatchFor nustatymai",
+  watchingN: (w, n) => `Stebima integracijų: ${w} iš ${n}`,
+  groupOffline: (n) => `atsijungę prietaisai: ${n}`,
+  abandonedTitle: (name, count, since) => `Panašu, kad nebenaudojate ${name} (atsijungę prietaisai: ${count}${since ? `, ${since}` : ""}).`,
+  abandonedHelp: "Pašalinus ar išjungus ją Home Assistant, tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
+  stopWatching: (name) => `Nebestebėti ${name}`,
+  openIntegration: (name) => `Atidaryti ${name}`,
+  keepWatching: "Toliau stebėti",
+  stoppedWatching: (name) => `${name} nebestebima – WatchFor persikrauna`,
+  keptWatching: "Gerai – daugiau nesiūlysime",
+  chooseShown: "Pasirinkti, kas rodoma",
+  addWatch: "Pridėti patikrą",
+  editWatches: "Keisti patikras",
+  editThisWatch: "Keisti šią patikrą",
+  openDevice: "Atidaryti Home Assistant",
+  excludeFromHealth: "Neįtraukti į prietaisų būklę",
+  excludedFromHealth: "Neįtraukta į prietaisų būklę – WatchFor persikrauna",
+  watchScope: (w, n, b) => `Stebima integracijų: ${w} iš ${n} (atsijungę prietaisai), ${b} (senkančios baterijos)`,
+  change: "Keisti",
   ackFailed: (msg) => `Nepavyko perimti: ${msg}`,
   resolve: "Išspręsti",
   resolving: "Sprendžiama…",

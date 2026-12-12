@@ -328,6 +328,140 @@ await p3.close();
   await p7.close();
 }
 
+// Device health says what it covers and links to where it's changed.
+{
+  const ps = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await ps.goto(`${base}?view=v2&scenario=owner&push=0`);
+  await ps.waitForFunction(() => window.__wf?.ready === true);
+  await ps.waitForTimeout(600);
+  const row = ps.locator("watchfor-panel-card").nth(2);
+  await row.locator("button.wtile", { hasText: "Device health" }).first().click();
+  await ps.waitForTimeout(500);
+  const det = row.locator("watchfor-detail");
+  const scope = ((await det.locator(".scope").textContent()) ?? "").replace(/\s+/g, " ").trim();
+  check("device health shows its scope", scope === "Watching 5 of 7 integrations for offline devices, 4 for low batteries · Change", scope);
+  await det.getByRole("link", { name: "Change" }).click();
+  await ps.waitForTimeout(400);
+  check("…Change opens the device health settings", ((await det.locator("watchfor-settings h2").textContent()) ?? "").includes("Device health"));
+  await ps.close();
+}
+
+// Settings from the dashboard (admins): every entry point lands in the right place.
+{
+  const open = async (q = "") => {
+    const pg = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+    await pg.goto(`${base}?view=v2&scenario=owner&push=0${q}`);
+    await pg.waitForFunction(() => window.__wf?.ready === true);
+    await pg.waitForTimeout(600);
+    return pg;
+  };
+  const sent = (pg) => pg.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
+  const dlg = (pg, n = 0) => pg.locator("watchfor-panel-card").nth(n).locator("watchfor-settings dialog");
+
+  let pg = await open();
+  await pg.locator("watchfor-panel-card").first().getByRole("button", { name: "WatchFor settings" }).click();
+  await pg.waitForTimeout(300);
+  check("headline gear opens the settings menu", (await dlg(pg).evaluate((d) => d.open)) && (await dlg(pg).locator(".mi").count()) === 4);
+  await dlg(pg).locator(".mi", { hasText: "Device health" }).click();
+  await pg.waitForTimeout(200);
+  check("…Device health: two lists, every integration", (await dlg(pg).locator("fieldset").first().locator("input[type=checkbox]").count()) === 5);
+  check("…phones are not in the battery list", !(await dlg(pg).locator("fieldset").nth(1).locator("label", { hasText: "Mobile App" }).locator("input").isChecked()));
+  await dlg(pg).getByRole("button", { name: "Only MQTT" }).click();
+  await dlg(pg).getByRole("button", { name: "Save" }).click();
+  await pg.waitForTimeout(500);
+  check("…Only MQTT + Save sends both lists and the threshold", JSON.stringify((await sent(pg))[0]) === JSON.stringify({ device_integrations: ["mqtt"], battery_integrations: ["mqtt"], battery_threshold: 20 }), JSON.stringify(await sent(pg)));
+  check("…and closes", !(await dlg(pg).evaluate((d) => d.open)));
+
+  // Home health footer: scope + Change → device health section; Add a watch → Home Assistant's page for this entry.
+  const hh = pg.locator("watchfor-panel-card").nth(2);
+  check("Home health shows what it watches", /Watching 5 of 7 integrations/.test((await hh.locator(".pfoot").textContent()) ?? ""));
+  await hh.locator(".pfoot").getByRole("button", { name: "Change" }).click();
+  await pg.waitForTimeout(300);
+  check("…Change opens the device health settings", (await dlg(pg, 2).locator("h2").textContent())?.includes("Device health"));
+  await dlg(pg, 2).getByRole("button", { name: "Include again" }).click();
+  await pg.waitForTimeout(400);
+  check("…an excluded device can be included again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ include_device: "dev-old" }));
+  await hh.locator(".pfoot").getByRole("link", { name: "Add a watch" }).click();
+  await pg.waitForTimeout(200);
+  check("…Add a watch goes to Home Assistant's page for this entry", (await pg.evaluate(() => location.pathname + location.hash)) === "/config/integrations/integration/watchfor#config_entry=entry_owner", await pg.evaluate(() => location.pathname + location.hash));
+  await pg.close();
+
+  // Monitors: choose what's shown, with tags.
+  pg = await open();
+  const mon = pg.locator("watchfor-panel-card").nth(3);
+  await mon.getByRole("button", { name: "Choose what's shown" }).click();
+  await pg.waitForTimeout(300);
+  await dlg(pg, 3).getByRole("radio", { name: "Only monitors with these tags" }).check();
+  await dlg(pg, 3).getByRole("textbox", { name: "Tags" }).fill("Prod");
+  await dlg(pg, 3).getByRole("textbox", { name: "Tags" }).press("Enter");
+  await dlg(pg, 3).getByRole("button", { name: "Save" }).click();
+  await pg.waitForTimeout(500);
+  check("Monitors: choose what's shown → tags saved", JSON.stringify((await sent(pg))[0]) === JSON.stringify({ monitor_scope: "tags", monitor_tags: ["home-assistant", "prod"], show_hosts: true }), JSON.stringify(await sent(pg)));
+  check("Servers panel has the same entry", (await pg.locator("watchfor-panel-card").nth(4).getByRole("button", { name: "Choose what's shown" }).count()) === 1);
+
+  // Device health detail: open a device in Home Assistant, exclude one, edit the watch.
+  const row = pg.locator("watchfor-panel-card").nth(2);
+  await row.locator("button.wtile", { hasText: "Device health" }).first().click();
+  await pg.waitForTimeout(500);
+  const det = row.locator("watchfor-detail");
+  await det.getByRole("button", { name: /^Exclude from device health: / }).first().click();
+  await pg.waitForTimeout(400);
+  check("detail: exclude a device from device health", Object.keys((await sent(pg)).at(-1) ?? {})[0] === "exclude_device", JSON.stringify((await sent(pg)).at(-1)));
+  check("detail: each device opens in Home Assistant", (await det.getByRole("link", { name: /^Open in Home Assistant: / }).count()) > 0);
+  await det.getByRole("link", { name: "Edit this watch" }).click();
+  await pg.waitForTimeout(300);
+  check("detail: Edit this watch → Home Assistant's page for this entry", (await pg.evaluate(() => location.hash)) === "#config_entry=entry_owner");
+  await pg.close();
+
+  // Without the settings commands (older integration): the gear goes to the integration page.
+  pg = await open("&nosettings=1");
+  await pg.locator("watchfor-panel-card").first().getByRole("button", { name: "WatchFor settings" }).click();
+  await pg.waitForTimeout(400);
+  check("no settings commands → the integration's page", (await pg.evaluate(() => location.pathname)) === "/config/integrations/integration/watchfor");
+  await pg.close();
+
+  // Not an admin: none of it.
+  pg = await open("&admin=0");
+  const n = await pg.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].reduce((a, c) => a + (c.shadowRoot?.querySelectorAll(".gear, .pfoot, .choose").length ?? 0), 0));
+  check("non-admins see no settings entry points", n === 0, String(n));
+  await pg.close();
+}
+
+// An integration that looks abandoned: one grouped row, and a suggestion for admins.
+{
+  const pa = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await pa.goto(`${base}?view=v2&scenario=owner&variant=abandoned&push=0`);
+  await pa.waitForFunction(() => window.__wf?.ready === true);
+  await pa.waitForTimeout(600);
+  const row = pa.locator("watchfor-panel-card").nth(2);
+  const sg = row.locator(".suggest");
+  check("suggestion names the integration and the count", /Looks like you stopped using Zigbee Home Automation \(23 devices offline/.test((await sg.textContent()) ?? ""));
+  check("…says Home Assistant's Delete/Disable also clears it", /WatchFor never removes or disables another integration/.test((await sg.textContent()) ?? ""));
+  const grp = row.locator(".dev-list .grp").first();
+  check("the 23 devices are one row", (await row.locator(".dev-list > li").count()) === 1 && /23 devices offline/.test((await grp.locator("summary").textContent()) ?? ""));
+  await grp.locator("summary").click();
+  await pa.waitForTimeout(150);
+  check("…that expands to the device list", (await grp.locator("details ul li").count()) === 23);
+  await sg.getByRole("button", { name: "Keep watching" }).click();
+  await pa.waitForTimeout(400);
+  const changes = await pa.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
+  check("Keep watching remembers the answer", JSON.stringify(changes.at(-1)) === JSON.stringify({ keep_watching: "zha" }), JSON.stringify(changes));
+  await sg.getByRole("button", { name: "Stop watching Zigbee Home Automation" }).click();
+  await pa.waitForTimeout(400);
+  const changes2 = await pa.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
+  check("Stop watching leaves it out of device health", JSON.stringify(changes2.at(-1)) === JSON.stringify({ stop_watching: "zha" }));
+  await sg.getByRole("link", { name: "Open Zigbee Home Automation" }).click();
+  await pa.waitForTimeout(200);
+  check("Open goes to the integration in Home Assistant", (await pa.evaluate(() => location.pathname)) === "/config/integrations/integration/zha");
+  await pa.close();
+  const pn = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await pn.goto(`${base}?view=v2&scenario=owner&variant=abandoned&admin=0&push=0`);
+  await pn.waitForFunction(() => window.__wf?.ready === true);
+  await pn.waitForTimeout(600);
+  check("non-admins don't get the suggestion", (await pn.locator("watchfor-panel-card").nth(2).locator(".suggest").count()) === 0);
+  await pn.close();
+}
+
 // The full Certificates view ignores a filter left on from the overview (it has no hero to show it).
 const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 await p2.goto(`${base}?view=v2certs&push=0`);

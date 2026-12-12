@@ -286,13 +286,17 @@ S = {
             },
             "devices": {
                 "title": "Device health and Zigbee",
-                "description": "Device health alerts when a device stays unavailable. Tick the integrations whose devices matter to you — the numbers show how many devices each one has here.",
+                "description": "Device health reports two things: **devices that go offline** (stay unavailable) and **low batteries**. Pick the integrations for each — the numbers show how many devices each one has here. Phones (Mobile App) are left out of the battery check on new installs: a phone running low is normal. Integrations that are disabled or removed are ignored automatically.",
                 "data": {
-                    "device_integrations": "Watch devices of",
+                    "scope_quick": "Quick choice",
+                    "battery_integrations": "Low batteries: check batteries of",
+                    "device_integrations": "Offline devices: watch devices of",
                     "ignore_orphaned": "Ignore devices of integrations that aren't running",
                     "coordinators": "Zigbee coordinators to watch",
                 },
                 "data_description": {
+                    "scope_quick": "“Keep the lists below” uses your ticks; the other choices replace both lists when you submit.",
+                    "battery_integrations": "Only integrations also ticked above count. Integrations you add later are checked too.",
                     "device_integrations": "Integrations you add later are watched too.",
                     "ignore_orphaned": "Devices of an integration that is disabled, not loaded or removed stay “unavailable” for good: leftovers, not devices that dropped off.",
                     "coordinators": "Used by the Zigbee coordinator watch (Built-in watches). A ZHA that never started since Home Assistant started is not counted — System health reports it.",
@@ -393,6 +397,14 @@ S = {
         },
     },
     "selector": {
+        "device_scope_quick": {
+            "options": {
+                "keep": "Keep the lists below",
+                "only_mqtt": "Only MQTT (Zigbee2MQTT)",
+                "none": "None (no offline devices, no batteries)",
+                "all": "Every integration",
+            }
+        },
         "monitor_scope": {
             "options": {
                 "all": "All monitors",
@@ -623,6 +635,22 @@ S = {
                     }
                 },
                 "abort": {"failed": "Couldn't create it: {error}"},
+            },
+        },
+        "abandoned_integration": {
+            "title": "Looks like you stopped using {name}",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "Looks like you stopped using {name}",
+                        "description": "{count} devices of {name} went offline at about the same time ({since}). That usually means it isn't used any more — for example after moving from ZHA to Zigbee2MQTT. WatchFor's device health shows them as one row until you decide.\n\nRemoving or disabling {name} in Home Assistant ([open it](/config/integrations/integration/{domain})) clears this as well. WatchFor never removes or disables another integration.",
+                        "menu_options": {
+                            "stop_watching": "Stop watching {name} (devices and batteries)",
+                            "keep_watching": "Keep watching {name} (don't ask again)",
+                        },
+                    }
+                },
+                "abort": {"failed": "Couldn't change it: {error}"},
             },
         },
     },

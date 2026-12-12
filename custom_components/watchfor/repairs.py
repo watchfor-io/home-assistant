@@ -1,4 +1,4 @@
-"""Repair flows: re-create a WatchFor monitor that was deleted in WatchFor."""
+"""Repair flows: re-create a deleted heartbeat monitor; an integration that looks abandoned."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 import probatio
 
+from .abandoned import ISSUE_PREFIX, keep_watching, stop_watching
 from .api import WatchForError
 from .const import CONF_HEARTBEATS, DOMAIN
 from .heartbeats import async_create_heartbeat
@@ -74,11 +75,70 @@ class RecreateHeartbeatFlow(RepairsFlow):
         return self.async_create_entry(data={})
 
 
+class AbandonedIntegrationFlow(RepairsFlow):
+    """'Looks like you stopped using <integration>': stop or keep watching it.
+
+    Only WatchFor's own options change; the other integration is never deleted
+    or disabled (Home Assistant's own Delete/Disable also clears this).
+    """
+
+    def __init__(self, entry_id: str, domain: str, name: str) -> None:
+        """Remember the integration."""
+        self.entry_id = entry_id
+        self.domain = domain
+        self.name = name
+
+    async def async_step_init(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Ask what to do."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["stop_watching", "keep_watching"],
+            description_placeholders={"name": self.name, "domain": self.domain},
+        )
+
+    def _entry(self) -> Any:
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        return entry if entry is not None and entry.domain == DOMAIN else None
+
+    async def async_step_stop_watching(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Leave the integration out of device health, then reload."""
+        if (entry := self._entry()) is None:
+            return self.async_abort(
+                reason="failed", description_placeholders={"error": "not found"}
+            )
+        self.hass.config_entries.async_update_entry(
+            entry, options=stop_watching(entry.options, self.domain)
+        )
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_create_entry(data={})
+
+    async def async_step_keep_watching(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Remember the answer; no reload needed."""
+        if (entry := self._entry()) is None:
+            return self.async_abort(
+                reason="failed", description_placeholders={"error": "not found"}
+            )
+        self.hass.config_entries.async_update_entry(
+            entry, options=keep_watching(entry.options, self.domain)
+        )
+        return self.async_create_entry(data={})
+
+
 async def async_create_fix_flow(
     hass: HomeAssistant, issue_id: str, data: dict[str, Any] | None
 ) -> RepairsFlow:
-    """Create the fix flow for a heartbeat_missing issue."""
+    """Create the fix flow for a heartbeat_missing or abandoned_integration issue."""
     data = data or {}
+    if issue_id.startswith(ISSUE_PREFIX):
+        return AbandonedIntegrationFlow(
+            str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))
+        )
     return RecreateHeartbeatFlow(
         str(data.get("entry_id")),
         str(data.get("key")),

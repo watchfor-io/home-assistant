@@ -43,6 +43,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import describe
+from .abandoned import async_sync_issues, suggestions
 from .api import (
     Monitor,
     WatchForClient,
@@ -56,6 +57,7 @@ from .api import (
 from .const import (
     ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
+    CONF_ABANDON_DISMISSED,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
     CONF_OUTSIDE_MONITORS,
@@ -347,6 +349,7 @@ class HeartbeatManager:
         self.runners: dict[str, Runner] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._stopping = False
+        self._abandoned_signature: object = None
         self.pings_sent = 0
 
     # ------------------------------------------------------------ lifecycle
@@ -617,6 +620,8 @@ class HeartbeatManager:
         result = evaluator.evaluate(now)
         changed = runner.result != result
         runner.result = result
+        if isinstance(evaluator, DeviceHealthEvaluator):
+            self._sync_abandoned(evaluator, now)
         if changed:
             self._notify()
         if result.ok is None:
@@ -770,6 +775,47 @@ class HeartbeatManager:
 
     # ----------------------------------------------------------- inspection
 
+    def _scope_facts(self, runner: Runner) -> dict[str, Any]:
+        """Device health: what it watches, and integrations that look abandoned."""
+        if isinstance(runner.evaluator, DeviceHealthEvaluator):
+            return {
+                "scope": runner.evaluator.scope,
+                "abandoned": [
+                    {
+                        "domain": info.domain,
+                        "name": info.name,
+                        "count": info.count,
+                        "since": info.since.isoformat(),
+                    }
+                    for info in suggestions(
+                        self.entry.options, runner.evaluator.abandoned
+                    )
+                ],
+            }
+        return {}
+
+    def _sync_abandoned(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
+        """Keep the Repairs suggestions in step (only when the set changes)."""
+        found = evaluator.abandoned
+        signature = (
+            tuple(sorted((d, i.count) for d, i in found.items())),
+            tuple(self.entry.options.get(CONF_ABANDON_DISMISSED) or []),
+        )
+        if signature == self._abandoned_signature:
+            return
+        self._abandoned_signature = signature
+        lang = describe.language(self.hass)
+        async_sync_issues(
+            self.hass,
+            self.entry.entry_id,
+            self.entry.options,
+            found,
+            {
+                d: describe.text(lang, "since", time=describe.format_time(i.since, now))
+                for d, i in found.items()
+            },
+        )
+
     def _ping_facts(self, runner: Runner) -> dict[str, Any]:
         """When Home Assistant last reported this watch and how WatchFor waits."""
         last = runner.last_ping
@@ -809,6 +855,7 @@ class HeartbeatManager:
                     "problems": runner.result.problems if runner.result else 0,
                     "items": card_items(runner.result.items) if runner.result else [],
                     **self._ping_facts(runner),
+                    **self._scope_facts(runner),
                 }
             )
         return result

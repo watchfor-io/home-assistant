@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 import uuid
 
@@ -48,6 +49,7 @@ from .auth import OAuthUnavailableError, async_get_client_id
 from .const import (
     ALL_PRESETS,
     CONF_BACKUP_MAX_AGE_HOURS,
+    CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_BATTERY_THRESHOLD,
     CONF_COORDINATORS_EXCLUDED,
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
@@ -204,6 +206,12 @@ def _number(
 
 
 CONF_DEVICE_INTEGRATIONS = "device_integrations"
+CONF_BATTERY_INTEGRATIONS = "battery_integrations"
+CONF_SCOPE_QUICK = "scope_quick"
+QUICK_KEEP = "keep"
+QUICK_MQTT = "only_mqtt"
+QUICK_NONE = "none"
+QUICK_ALL = "all"
 CONF_COORDINATORS = "coordinators"
 
 
@@ -253,6 +261,45 @@ def excluded_integrations(
     chosen = set(ticked)
     keep = {d for d in previous if d not in listed}
     return sorted(keep | {d for d in listed if d not in chosen})
+
+
+def device_scope_options(
+    listed: list[str],
+    devices: list[str],
+    batteries: list[str],
+    quick: str,
+    options: Mapping[str, Any],
+) -> dict[str, list[str]]:
+    """The device health scope to store (options flow and dashboard settings).
+
+    ``quick`` replaces both lists (only MQTT, none, every integration);
+    integrations not listed now keep their earlier choice.
+    """
+    if quick == QUICK_MQTT:
+        devices = batteries = [d for d in listed if d == "mqtt"]
+    elif quick == QUICK_NONE:
+        devices = batteries = []
+    elif quick == QUICK_ALL:
+        devices = batteries = list(listed)
+    return {
+        CONF_DEVICE_INTEGRATIONS_EXCLUDED: excluded_integrations(
+            listed, devices, options.get(CONF_DEVICE_INTEGRATIONS_EXCLUDED) or []
+        ),
+        CONF_BATTERY_INTEGRATIONS_EXCLUDED: excluded_integrations(
+            listed, batteries, options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
+        ),
+    }
+
+
+def monitors_options(scope: str, tags: list[str], show_hosts: bool) -> dict[str, Any]:
+    """Which monitors and servers appear (options flow and dashboard settings)."""
+    clean = [t.strip().lower() for t in tags if t.strip()]
+    return {
+        CONF_SHOW_MONITORS: scope != SCOPE_NONE,
+        CONF_MONITOR_SCOPE: scope,
+        CONF_MONITOR_TAGS: clean or [TAG_HOME_ASSISTANT],
+        CONF_SHOW_HOSTS: show_hosts,
+    }
 
 
 def coordinator_label(coordinator: ZigbeeCoordinator) -> str:
@@ -730,13 +777,20 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         """Device health scope and the Zigbee coordinators to watch."""
         options = self.config_entry.options
         previous = options.get(CONF_DEVICE_INTEGRATIONS_EXCLUDED) or []
+        # Before 0.2.2 batteries simply followed the device list.
+        battery_previous = options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
         selector, ticked, listed = device_integrations_field(self.hass, previous)
+        battery_ticked = [d for d in ticked if d not in battery_previous]
         coordinators = async_find_coordinators(self.hass)
         if user_input is not None:
             data = {
                 **options,
-                CONF_DEVICE_INTEGRATIONS_EXCLUDED: excluded_integrations(
-                    listed, user_input.get(CONF_DEVICE_INTEGRATIONS) or [], previous
+                **device_scope_options(
+                    listed,
+                    list(user_input.get(CONF_DEVICE_INTEGRATIONS) or []),
+                    list(user_input.get(CONF_BATTERY_INTEGRATIONS) or []),
+                    user_input.get(CONF_SCOPE_QUICK, QUICK_KEEP),
+                    options,
                 ),
                 CONF_IGNORE_ORPHANED: bool(user_input.get(CONF_IGNORE_ORPHANED)),
             }
@@ -747,7 +801,17 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                 )
             return self.async_create_entry(data=data)
         fields: dict[Any, Any] = {
+            probatio.Required(CONF_SCOPE_QUICK, default=QUICK_KEEP): SelectSelector(
+                SelectSelectorConfig(
+                    options=[QUICK_KEEP, QUICK_MQTT, QUICK_NONE, QUICK_ALL],
+                    translation_key="device_scope_quick",
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
             probatio.Optional(CONF_DEVICE_INTEGRATIONS, default=ticked): selector,
+            probatio.Optional(
+                CONF_BATTERY_INTEGRATIONS, default=battery_ticked
+            ): selector,
             probatio.Required(
                 CONF_IGNORE_ORPHANED, default=options.get(CONF_IGNORE_ORPHANED, True)
             ): BooleanSelector(),
@@ -781,18 +845,14 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         """Which WatchFor monitors and hosts appear in Home Assistant."""
         options = self.config_entry.options
         if user_input is not None:
-            tags = [
-                t.strip().lower()
-                for t in user_input.get(CONF_MONITOR_TAGS) or []
-                if t.strip()
-            ]
             return self.async_create_entry(
                 data={
                     **options,
-                    CONF_SHOW_MONITORS: user_input[CONF_MONITOR_SCOPE] != SCOPE_NONE,
-                    CONF_MONITOR_SCOPE: user_input[CONF_MONITOR_SCOPE],
-                    CONF_MONITOR_TAGS: tags or [TAG_HOME_ASSISTANT],
-                    CONF_SHOW_HOSTS: user_input[CONF_SHOW_HOSTS],
+                    **monitors_options(
+                        user_input[CONF_MONITOR_SCOPE],
+                        list(user_input.get(CONF_MONITOR_TAGS) or []),
+                        user_input[CONF_SHOW_HOSTS],
+                    ),
                     CONF_SIDEBAR_DASHBOARD: user_input[CONF_SIDEBAR_DASHBOARD],
                 }
             )

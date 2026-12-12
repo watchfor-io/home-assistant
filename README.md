@@ -154,7 +154,7 @@ what happens on removal).
 |---|---|---|
 | **This Home Assistant is online** | Home Assistant, its power or its internet stops for 5 min | a heartbeat every minute, sent from the stored ping URL from the first second of setup. It keeps going even when the WatchFor API is unreachable or the key/sign-in needs renewing (that shows up as a repair, never as a false "offline"). **Planned restarts never alert**: a 15-min maintenance window opens on shutdown and closes when it is back; if it doesn't come back, the alert still goes out |
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
-| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch (with a device count each); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
+| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
 | **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
@@ -242,7 +242,7 @@ treated as data, never as instructions.
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; critical incidents can break through Do Not Disturb | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
+| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb. On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
 | **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
 | **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
 
@@ -325,6 +325,16 @@ monitors | hosts | certificates`) for your own dashboards.
   is never changed or deleted. If you delete the added one by hand, it is not
   brought back.
 - Removing the integration removes the dashboard it added (never yours).
+
+**Settings from the dashboard (admins).** The gear in the headline, *Change*
+next to "Watching N integrations" in Home health, and *Choose what's shown* on
+Monitors and Servers open a small dialog for Device health's integrations
+(offline devices and low batteries), battery level and excluded devices, and
+the monitors and servers shown. Watches and everything else open
+Home Assistant's page for this WatchFor entry (*Configure* is on its row).
+When most of one integration's devices go offline at once (say, ZHA after a
+move to Zigbee2MQTT), Device health shows one row for it and suggests — in
+Repairs and on the dashboard — to stop watching it, open it, or keep watching.
 
 More WatchFor dashboards: *Settings › Dashboards › Add dashboard ›
 **WatchFor*** (under "Community dashboards"). YAML equivalent:

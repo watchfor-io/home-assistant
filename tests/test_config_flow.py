@@ -270,6 +270,8 @@ async def test_api_key_full_flow(
         "sidebar_dashboard": True,
         "extra_tags": ["garage"],
         "ignore_orphaned": True,
+        # New installs leave phones out of the battery check.
+        "battery_integrations_excluded": ["mobile_app"],
         "device_integrations_excluded": [],
     }
     assert mock_client.create_heartbeat.await_count == 2

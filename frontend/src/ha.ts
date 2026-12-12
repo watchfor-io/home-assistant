@@ -14,6 +14,12 @@ export function toast(node: EventTarget, message: string): void {
   fire(node, "hass-notification", { message });
 }
 
+/** Home Assistant's in-app navigation (no reload). */
+export function navigate(path: string): void {
+  history.pushState(null, "", path);
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+}
+
 export function openUrl(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
 }

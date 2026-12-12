@@ -67,6 +67,7 @@ from .heartbeats import (
 from .runtime import WatchForRuntime
 from .sensor import ENABLED_SINCE_0_2_0
 from .services import async_setup_services
+from .settings import async_setup_settings
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -82,6 +83,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register actions, websocket commands and the card."""
     async_setup_services(hass)
     async_setup_websocket(hass)
+    async_setup_settings(hass)
     await async_register_card(hass)
     return True
 

@@ -133,3 +133,24 @@ describe("certificates & domains", () => {
     expect(expiryTone(31)).toBe("success");
   });
 });
+
+describe("grouped devices (an integration that went offline together)", () => {
+  it("sit under one summary row and count as offline devices", () => {
+    const w = {
+      id: "device_health",
+      name: "Device health",
+      state: "failing",
+      problems: 2,
+      items: [
+        { kind: "offline", name: "Door", since: "2026-12-12T13:00:00Z" },
+        { kind: "integration", name: "Zigbee Home Automation", value: 3, since: "2026-12-12T13:53:00Z" },
+        ...[1, 2, 3].map((n) => ({ kind: "offline", name: `ZHA ${n}`, group: "Zigbee Home Automation" })),
+      ],
+    };
+    const d = watchDetails(w as never, Date.parse("2026-12-12T15:00:00Z"))!;
+    expect(d.items.map((x) => x.name)).toEqual(["Door", "Zigbee Home Automation"]);
+    expect(d.items[1]!.members!.map((x) => x.name)).toEqual(["ZHA 1", "ZHA 2", "ZHA 3"]);
+    expect(d.counts.offline).toBe(4);
+    expect(d.partial).toBe(false);
+  });
+});
