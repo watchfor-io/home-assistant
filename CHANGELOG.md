@@ -21,6 +21,14 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **The card picker suggests the WatchFor cards in every language.** It
   recognised WatchFor's organization and monitor devices by their English
   model name, so in Lithuanian it never suggested them.
+- **Panel headers fit on phones.** At 390 px the *Monitors* and *Servers*
+  headers (their count and *Choose what's shown*) ran over the title and made
+  the page scroll sideways. They now wrap below the title when there isn't
+  room.
+- **Smaller wording fixes:** a schedule preview with nothing picked yet reads
+  "any of the selected entities (none match yet)", the *Monitors* tile no
+  longer says "1 monitors", and the Lithuanian headline no longer shows two
+  colons ("Reikia dėmesio: 1: Shop").
 
 ## 0.3.1 — unreleased
 
