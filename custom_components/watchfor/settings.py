@@ -16,9 +16,10 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 import probatio
 
-from .abandoned import keep_watching, stop_watching
+from .abandoned import keep_watching, stop_watching, unkeep
 from .const import (
     CONF_ABANDON_DISMISSED,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
@@ -35,6 +36,7 @@ from .const import (
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
+    SIGNAL_STATUS_UPDATED,
     TAG_HOME_ASSISTANT,
 )
 from .coordinator import WatchForConfigEntry
@@ -47,6 +49,7 @@ from .options_flow import (
     device_scope_options,
     monitors_options,
 )
+from .watches import integration_name
 
 LOGGER = logging.getLogger(__name__)
 
@@ -72,6 +75,8 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         # "Looks like you stopped using <integration>": the two answers.
         probatio.Optional("stop_watching"): cv.string,
         probatio.Optional("keep_watching"): cv.string,
+        # Undo a "keep watching" (suggest it again if it stays offline).
+        probatio.Optional("unkeep"): cv.string,
     }
 )
 
@@ -126,6 +131,11 @@ def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[st
             ),
             "excluded_devices": excluded_devices,
             "excluded_entities": list(options.get(CONF_EXCLUDE_ENTITIES) or []),
+            # Kept although their devices all went offline ("keep watching").
+            "kept": [
+                {"domain": d, "name": integration_name(hass, d)}
+                for d in options.get(CONF_ABANDON_DISMISSED) or []
+            ],
         },
         "monitors": {
             "scope": scope,
@@ -184,8 +194,10 @@ def ws_settings_set(
     _, ticked, listed = device_integrations_field(
         hass, options.get(CONF_DEVICE_INTEGRATIONS_EXCLUDED) or []
     )
-    asked = set(changes.get("device_integrations") or []) | set(
-        changes.get("battery_integrations") or []
+    asked = (
+        set(changes.get("device_integrations") or [])
+        | set(changes.get("battery_integrations") or [])
+        | {changes[k] for k in ("stop_watching", "keep_watching") if k in changes}
     )
     if unknown := sorted(asked - set(listed)):
         connection.send_error(
@@ -244,6 +256,8 @@ def ws_settings_set(
         options = stop_watching(options, changes["stop_watching"])
     if "keep_watching" in changes:
         options = keep_watching(options, changes["keep_watching"])
+    if "unkeep" in changes:
+        options = unkeep(options, changes["unkeep"])
     changed = sorted(k for k in options if options.get(k) != entry.options.get(k))
     if changed:
         LOGGER.info(
@@ -252,7 +266,10 @@ def ws_settings_set(
             ", ".join(changed),
         )
         hass.config_entries.async_update_entry(entry, options=options)
-        # Remembering "keep watching" changes nothing that runs: no reload.
+        # Remembering "keep watching" changes nothing that runs: no reload,
+        # but the dashboard's suggestion card must update now.
         if changed != [CONF_ABANDON_DISMISSED]:
             hass.config_entries.async_schedule_reload(entry.entry_id)
+        else:
+            async_dispatcher_send(hass, SIGNAL_STATUS_UPDATED)
     connection.send_result(msg["id"], {"changed": changed})

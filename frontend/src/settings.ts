@@ -23,6 +23,7 @@ export interface SettingsPayload {
     battery_threshold: number;
     excluded_devices: { id: string; name: string | null }[];
     excluded_entities: string[];
+    kept?: { domain: string; name: string }[];
   };
   monitors: { scope: "all" | "tags" | "none"; tags: string[]; show_hosts: boolean };
 }
@@ -180,6 +181,15 @@ export class WatchforSettings extends LitElement {
             ${d.excluded_entities.map(
               (x) => html`<div class="ex"><span>${this.hass?.states[x]?.attributes.friendly_name ?? x}</span>
                 <button class="btn text sm" @click=${() => this._save({ include_entity: x })}>${t.includeAgain}</button></div>`,
+            )}
+          </fieldset>`
+        : nothing}
+      ${d.kept?.length
+        ? html`<fieldset>
+            <legend>${t.settingsKept}</legend>
+            ${d.kept.map(
+              (x) => html`<div class="ex"><span>${x.name}</span>
+                <button class="btn text sm" @click=${() => this._save({ unkeep: x.domain })}>${t.askAgain}</button></div>`,
             )}
           </fieldset>`
         : nothing}

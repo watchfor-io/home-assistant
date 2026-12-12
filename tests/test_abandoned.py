@@ -9,7 +9,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     device_registry as dr,
@@ -169,7 +169,8 @@ async def home(
     freezer.move_to(NOW)
     ids = zigbee("zha", 8)
     _offline(hass, freezer, ids)
-    freezer.move_to(NOW + timedelta(minutes=30))
+    # Offline for 7 hours: long enough to suggest (a short outage never is).
+    freezer.move_to(NOW + timedelta(hours=7))
     entry = await setup_entry(hass, make_config_entry(options=entry_options()))
     await entry.runtime_data.heartbeats._evaluate_and_ping(
         entry.runtime_data.heartbeats.runners["device_health"]
@@ -190,9 +191,14 @@ async def test_suggestion_issue_and_card(
     watches = home.runtime_data.heartbeats.watches_payload()
     health = next(w for w in watches if w["id"] == "device_health")
     assert [a["domain"] for a in health["abandoned"]] == ["zha"]
-    assert suggestions({"abandoned_dismissed": ["zha"]}, {"zha": object()}) == []  # type: ignore[dict-item]
+    info = home.runtime_data.heartbeats.runners["device_health"].evaluator.abandoned[
+        "zha"
+    ]  # type: ignore[union-attr]
+    later = NOW + timedelta(hours=7)
+    assert suggestions({"abandoned_dismissed": ["zha"]}, {"zha": info}, later) == []
+    assert suggestions({}, {"zha": info}, NOW + timedelta(hours=5)) == []
     # Gone (the devices came back): the issue goes too.
-    async_sync_issues(hass, home.entry_id, home.options, {}, {})
+    async_sync_issues(hass, home.entry_id, home.options, {}, {}, now=later)
     assert (
         issue_registry.async_get_issue(DOMAIN, issue_id(home.entry_id, "zha")) is None
     )
@@ -203,6 +209,7 @@ async def test_fix_flow_stop_watching(
     home: MockConfigEntry,
     hass_client: ClientSessionGenerator,
     issue_registry: ir.IssueRegistry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Stop watching: ZHA leaves device health (devices and batteries); reload."""
     assert await async_setup_component(hass, "repairs", {})
@@ -221,6 +228,7 @@ async def test_fix_flow_stop_watching(
     assert (
         issue_registry.async_get_issue(DOMAIN, issue_id(home.entry_id, "zha")) is None
     )
+    assert "device health no longer watches zha" in caplog.text
 
 
 async def test_fix_flow_keep_watching_is_remembered(
@@ -228,6 +236,7 @@ async def test_fix_flow_keep_watching_is_remembered(
     home: MockConfigEntry,
     hass_client: ClientSessionGenerator,
     issue_registry: ir.IssueRegistry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Keep watching: no reload, the issue goes and isn't raised again."""
     assert await async_setup_component(hass, "repairs", {})
@@ -239,6 +248,7 @@ async def test_fix_flow_keep_watching_is_remembered(
         )
     reload.assert_not_called()
     assert home.options["abandoned_dismissed"] == ["zha"]
+    assert "keep watching zha" in caplog.text
     heartbeats = home.runtime_data.heartbeats
     await heartbeats._evaluate_and_ping(heartbeats.runners["device_health"])
     assert (
@@ -290,3 +300,92 @@ async def test_dashboard_answers(
         await client.receive_json()
         reload.assert_called_once()
     assert "zha" in home.options["device_integrations_excluded"]
+
+
+@pytest.mark.parametrize("minutes", [16, 1])
+async def test_an_outage_is_not_called_abandoned(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    zigbee: Callable[..., list[str]],
+    freezer: FrozenDateTimeFactory,
+    issue_registry: ir.IssueRegistry,
+    minutes: int,
+) -> None:
+    """Everything offline for minutes (router, Wi-Fi, power): one neutral row, no suggestion."""
+    freezer.move_to(NOW)
+    ids = zigbee("esphome", 6)
+    _offline(hass, freezer, ids)
+    freezer.move_to(NOW + timedelta(minutes=minutes + 1))
+    entry = await setup_entry(
+        hass, make_config_entry(options=entry_options(unavailable_minutes=minutes))
+    )
+    heartbeats = entry.runtime_data.heartbeats
+    await heartbeats._evaluate_and_ping(heartbeats.runners["device_health"])
+    reason = heartbeats.runners["device_health"].result.reason or ""
+    assert "esphome: 6 devices offline" in reason
+    assert (
+        issue_registry.async_get_issue(DOMAIN, issue_id(entry.entry_id, "esphome"))
+        is None
+    )
+    health = next(w for w in heartbeats.watches_payload() if w["id"] == "device_health")
+    assert health["abandoned"] == []
+    # Six hours later it is suggested.
+    freezer.move_to(NOW + timedelta(hours=6, minutes=1))
+    await heartbeats._evaluate_and_ping(heartbeats.runners["device_health"])
+    assert (
+        issue_registry.async_get_issue(DOMAIN, issue_id(entry.entry_id, "esphome"))
+        is not None
+    )
+
+
+async def test_issues_go_with_the_entry(
+    hass: HomeAssistant, home: MockConfigEntry, issue_registry: ir.IssueRegistry
+) -> None:
+    """Disabling or removing WatchFor removes its suggestions; a reload keeps them."""
+    key = issue_id(home.entry_id, "zha")
+    await hass.config_entries.async_reload(home.entry_id)
+    await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, key) is not None
+    await hass.config_entries.async_set_disabled_by(
+        home.entry_id, ConfigEntryDisabler.USER
+    )
+    await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, key) is None
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        key,
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="abandoned_integration",
+    )
+    await hass.config_entries.async_remove(home.entry_id)
+    await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, key) is None
+
+
+async def test_answers_are_checked_and_undone(
+    hass: HomeAssistant, home: MockConfigEntry, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Only listed integrations; "keep" refreshes the card at once; and can be undone."""
+    client = await hass_ws_client(hass)
+    for key in ("stop_watching", "keep_watching"):
+        await client.send_json_auto_id(
+            {"type": "watchfor/settings/set", "changes": {key: "not_here"}}
+        )
+        assert (await client.receive_json())["success"] is False
+    with patch("custom_components.watchfor.settings.async_dispatcher_send") as refresh:
+        await client.send_json_auto_id(
+            {"type": "watchfor/settings/set", "changes": {"keep_watching": "zha"}}
+        )
+        await client.receive_json()
+    refresh.assert_called_once()
+    await client.send_json_auto_id({"type": "watchfor/settings/get"})
+    kept = (await client.receive_json())["result"]["device_health"]["kept"]
+    assert kept == [{"domain": "zha", "name": "zha"}]
+    await client.send_json_auto_id(
+        {"type": "watchfor/settings/set", "changes": {"unkeep": "zha"}}
+    )
+    await client.receive_json()
+    assert home.options["abandoned_dismissed"] == []

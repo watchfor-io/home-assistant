@@ -451,6 +451,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
             battery_threshold: 20,
             excluded_devices: [{ id: "dev-old", name: "Old kitchen plug" }],
             excluded_entities: [],
+            kept: [{ domain: "shelly", name: "Shelly" }],
           },
           monitors: { scope: "all", tags: ["home-assistant"], show_hosts: true },
         });

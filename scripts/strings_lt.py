@@ -625,12 +625,12 @@ S = {
             },
         },
         "abandoned_integration": {
-            "title": "Panašu, kad nebenaudojate {name}",
+            "title": "Jei nebenaudojate {name}, nebestebėkite jos",
             "fix_flow": {
                 "step": {
                     "init": {
-                        "title": "Panašu, kad nebenaudojate {name}",
-                        "description": "{count} {name} prietaisai atsijungė maždaug tuo pačiu metu ({since}). Dažniausiai tai reiškia, kad integracija nebenaudojama – pvz., perėjus nuo ZHA prie Zigbee2MQTT. Kol nuspręsite, WatchFor prietaisų būklė juos rodo viena eilute.\n\nPašalinus ar išjungus {name} Home Assistant ([atidaryti](/config/integrations/integration/{domain})), tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
+                        "title": "Jei nebenaudojate {name}…",
+                        "description": "{count} {name} prietaisai atsijungę {since}, jau daugiau nei 6 valandas. Jei {name} nebenaudojate – pvz., perėjus nuo ZHA prie Zigbee2MQTT – WatchFor gali nebestebėti jos. Jei tai gedimas ar dingęs ryšys, stebėkite toliau.\n\nPašalinus ar išjungus {name} Home Assistant ([atidaryti](/config/integrations/integration/{domain})), tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
                         "menu_options": {
                             "stop_watching": "Nebestebėti {name} (prietaisų ir baterijų)",
                             "keep_watching": "Toliau stebėti {name} (daugiau neklausti)",

@@ -21,15 +21,17 @@ All notable changes to WatchFor for Home Assistant. Versions follow
     Home Assistant's page for this WatchFor entry.
   - None of this is shown to people who aren't administrators, and the
     integration refuses the changes for them.
-- **"Looks like you stopped using ZHA."**
+- **"If you no longer use ZHA…"**
   - When most of one integration's devices (5 or more, 80 %+) go offline
-    within ten minutes — typically after moving from ZHA to Zigbee2MQTT while
-    ZHA is still set up — Device health shows them as **one** row ("Zigbee
+    within ten minutes, Device health shows them as **one** row ("Zigbee
     Home Automation: 23 devices offline"). In the dashboard that row expands
     to the devices; the WatchFor report and incident carry the one row.
-  - A Repairs suggestion, and the same card on the dashboard for admins,
-    offer *Stop watching it* (WatchFor's scope only), *Open it* in
-    Home Assistant, or *Keep watching* (remembered).
+  - Only when they stay offline for **more than 6 hours** — typically after
+    moving from ZHA to Zigbee2MQTT while ZHA is still set up, never during a
+    router, Wi-Fi or power outage — a Repairs suggestion, and the same card
+    on the dashboard for admins, offer *Stop watching it* (WatchFor's scope
+    only, after a confirmation), *Open it* in Home Assistant, or *Keep
+    watching* (remembered; *Ask again* in the settings undoes it).
   - Removing or disabling that integration in Home Assistant also clears
     it; WatchFor never removes or disables another integration.
 

@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 import probatio
 
 from .abandoned import ISSUE_PREFIX, keep_watching, stop_watching
 from .api import WatchForError
-from .const import CONF_HEARTBEATS, DOMAIN
+from .const import CONF_HEARTBEATS, DOMAIN, SIGNAL_STATUS_UPDATED
 from .heartbeats import async_create_heartbeat
 from .watches import WatchSpec
+
+LOGGER = logging.getLogger(__name__)
 
 
 class RecreateHeartbeatFlow(RepairsFlow):
@@ -113,6 +117,10 @@ class AbandonedIntegrationFlow(RepairsFlow):
         self.hass.config_entries.async_update_entry(
             entry, options=stop_watching(entry.options, self.domain)
         )
+        LOGGER.info(
+            "Options changed from Repairs: device health no longer watches %s",
+            self.domain,
+        )
         self.hass.config_entries.async_schedule_reload(entry.entry_id)
         return self.async_create_entry(data={})
 
@@ -127,6 +135,11 @@ class AbandonedIntegrationFlow(RepairsFlow):
         self.hass.config_entries.async_update_entry(
             entry, options=keep_watching(entry.options, self.domain)
         )
+        LOGGER.info(
+            "Options changed from Repairs: keep watching %s (not suggested again)",
+            self.domain,
+        )
+        async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED)
         return self.async_create_entry(data={})
 
 

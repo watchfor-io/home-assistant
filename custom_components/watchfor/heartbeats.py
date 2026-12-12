@@ -788,7 +788,9 @@ class HeartbeatManager:
                         "since": info.since.isoformat(),
                     }
                     for info in suggestions(
-                        self.entry.options, runner.evaluator.abandoned
+                        self.entry.options,
+                        runner.evaluator.abandoned,
+                        dt_util.utcnow(),
                     )
                 ],
             }
@@ -797,8 +799,10 @@ class HeartbeatManager:
     def _sync_abandoned(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
         """Keep the Repairs suggestions in step (only when the set changes)."""
         found = evaluator.abandoned
+        due = {info.domain for info in suggestions(self.entry.options, found, now)}
+        # "Due" is part of it: the issue appears once the 6 hours have passed.
         signature = (
-            tuple(sorted((d, i.count) for d, i in found.items())),
+            tuple(sorted((d, i.count, d in due) for d, i in found.items())),
             tuple(self.entry.options.get(CONF_ABANDON_DISMISSED) or []),
         )
         if signature == self._abandoned_signature:
@@ -814,6 +818,7 @@ class HeartbeatManager:
                 d: describe.text(lang, "since", time=describe.format_time(i.since, now))
                 for d, i in found.items()
             },
+            now=now,
         )
 
     def _ping_facts(self, runner: Runner) -> dict[str, Any]:

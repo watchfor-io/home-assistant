@@ -98,6 +98,11 @@ export interface Strings {
   keepWatching: string;
   stoppedWatching(name: string): string;
   keptWatching: string;
+  stopWatchingTitle(name: string): string;
+  stopWatchingBody: string;
+  stopWatchingOk: string;
+  settingsKept: string;
+  askAgain: string;
   chooseShown: string;
   addWatch: string;
   editWatches: string;
@@ -389,13 +394,18 @@ const en: Strings = {
   settingsOpen: "WatchFor settings",
   watchingN: (w, n) => `Watching ${w} of ${n} ${plural("en", n, { one: "integration", other: "integrations" })}`,
   groupOffline: (n) => `${n} devices offline`,
-  abandonedTitle: (name, count, since) => `Looks like you stopped using ${name} (${count} devices offline${since ? ` ${since}` : ""}).`,
+  abandonedTitle: (name, count, since) => `If you no longer use ${name}: its ${count} devices have been offline${since ? ` ${since}` : ""}.`,
   abandonedHelp: "Removing or disabling it in Home Assistant clears this too. WatchFor never removes or disables another integration.",
   stopWatching: (name) => `Stop watching ${name}`,
   openIntegration: (name) => `Open ${name}`,
   keepWatching: "Keep watching",
   stoppedWatching: (name) => `${name} is no longer watched — WatchFor reloads`,
   keptWatching: "OK — this won't be suggested again",
+  stopWatchingTitle: (name) => `Stop watching ${name}?`,
+  stopWatchingBody: "Its devices will no longer be checked for going offline or low batteries. You can turn it back on in Settings.",
+  stopWatchingOk: "Stop watching",
+  settingsKept: "Kept although their devices went offline",
+  askAgain: "Ask again",
   chooseShown: "Choose what's shown",
   addWatch: "Add a watch",
   editWatches: "Edit watches",
@@ -773,13 +783,18 @@ const lt: Strings = {
   settingsOpen: "WatchFor nustatymai",
   watchingN: (w, n) => `Stebima integracijų: ${w} iš ${n}`,
   groupOffline: (n) => `atsijungę prietaisai: ${n}`,
-  abandonedTitle: (name, count, since) => `Panašu, kad nebenaudojate ${name} (atsijungę prietaisai: ${count}${since ? `, ${since}` : ""}).`,
+  abandonedTitle: (name, count, since) => `Jei nebenaudojate ${name}: jos prietaisai (${count}) atsijungę${since ? ` ${since}` : ""}.`,
   abandonedHelp: "Pašalinus ar išjungus ją Home Assistant, tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
   stopWatching: (name) => `Nebestebėti ${name}`,
   openIntegration: (name) => `Atidaryti ${name}`,
   keepWatching: "Toliau stebėti",
   stoppedWatching: (name) => `${name} nebestebima – WatchFor persikrauna`,
   keptWatching: "Gerai – daugiau nesiūlysime",
+  stopWatchingTitle: (name) => `Nebestebėti ${name}?`,
+  stopWatchingBody: "Jos prietaisai nebebus tikrinami (atsijungimai ir senkančios baterijos). Vėl įjungti galite nustatymuose.",
+  stopWatchingOk: "Nebestebėti",
+  settingsKept: "Stebimos, nors jų prietaisai atsijungę",
+  askAgain: "Klausti vėl",
   chooseShown: "Pasirinkti, kas rodoma",
   addWatch: "Pridėti patikrą",
   editWatches: "Keisti patikras",

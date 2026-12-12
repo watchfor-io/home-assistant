@@ -332,9 +332,10 @@ Monitors and Servers open a small dialog for Device health's integrations
 (offline devices and low batteries), battery level and excluded devices, and
 the monitors and servers shown. Watches and everything else open
 Home Assistant's page for this WatchFor entry (*Configure* is on its row).
-When most of one integration's devices go offline at once (say, ZHA after a
-move to Zigbee2MQTT), Device health shows one row for it and suggests — in
-Repairs and on the dashboard — to stop watching it, open it, or keep watching.
+When most of one integration's devices go offline at once, Device health
+shows one row for it; if they stay offline for more than 6 hours (say, ZHA
+after a move to Zigbee2MQTT — not an outage), it suggests in Repairs and on
+the dashboard to stop watching it, open it, or keep watching.
 
 More WatchFor dashboards: *Settings › Dashboards › Add dashboard ›
 **WatchFor*** (under "Community dashboards"). YAML equivalent:

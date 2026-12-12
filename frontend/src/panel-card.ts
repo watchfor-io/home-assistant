@@ -1093,7 +1093,10 @@ export class WatchforPanelCard extends LitElement {
           <div class="sg-title">${t.abandonedTitle(a.name, a.count, since)}</div>
           <div class="sg-help">${t.abandonedHelp}</div>
           <div class="sg-actions">
-            <button class="btn sm" ?disabled=${!!this._busy} @click=${() => answer({ stop_watching: a.domain }, t.stoppedWatching(a.name))}>${t.stopWatching(a.name)}</button>
+            <button class="btn sm" ?disabled=${!!this._busy} @click=${async () => {
+              const ok = await confirmIn(this.renderRoot, { title: t.stopWatchingTitle(a.name), body: t.stopWatchingBody, confirm: t.stopWatchingOk, cancel: t.cancel });
+              if (ok) await answer({ stop_watching: a.domain }, t.stoppedWatching(a.name));
+            }}>${t.stopWatching(a.name)}</button>
             <a class="btn outline sm" href=${path} @click=${(ev: Event) => {
               ev.preventDefault();
               navigate(path);
