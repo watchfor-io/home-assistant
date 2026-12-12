@@ -45,6 +45,14 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - The card payload adds `device_id` for monitors and servers, and `entity_id`
   and `device_id` for watches. The host *Online* sensor carries
   `disk_used_percent` (whole percent, not recorded).
+
+### Fixed
+
+- Device health no longer sends an extra report each time another
+  integration retries its setup (an integration stuck retrying could raise
+  the reports from 6 to 15 an hour); it reports once that integration is
+  loaded, failed or removed.
+
 ## 0.2.3 — 2026-12-12
 
 ### Fixed

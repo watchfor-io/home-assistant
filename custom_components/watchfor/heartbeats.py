@@ -24,7 +24,10 @@ import time
 from typing import TYPE_CHECKING, Any, Final
 
 import aiohttp
-from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntryState,
+)
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import (
     CALLBACK_TYPE,
@@ -340,6 +343,16 @@ class Runner:
         return "ok" if self.result.ok else "failing"
 
 
+# Config entry states that are on their way somewhere else.
+TRANSITIONAL_STATES: Final = frozenset(
+    {
+        ConfigEntryState.SETUP_IN_PROGRESS,
+        ConfigEntryState.SETUP_RETRY,
+        ConfigEntryState.UNLOAD_IN_PROGRESS,
+    }
+)
+
+
 class HeartbeatManager:
     """Runs every watch of one config entry."""
 
@@ -605,7 +618,9 @@ class HeartbeatManager:
         @callback
         def entry_changed(change: Any, entry: Any) -> None:
             # Our own options change reloads WatchFor, which reports at start.
-            if entry.domain != DOMAIN:
+            # A foreign entry passing through a transitional state (one stuck
+            # retrying its setup flips every few minutes) is no news either.
+            if entry.domain != DOMAIN and entry.state not in TRANSITIONAL_STATES:
                 self._report_soon(runner)
 
         self._unsubs += [
