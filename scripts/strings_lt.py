@@ -90,9 +90,11 @@ S = {
                     "backups": "Atsarginės kopijos",
                     "device_health": "Prietaisų būklė",
                     "system_health": "Sistemos būklė",
+                    "zigbee": "Zigbee koordinatorius",
                     "suggestions": "Stebėti ir šiuos iš išorės",
                     "check_reachable": "Patikrinti, ar mano Home Assistant pasiekiamas iš interneto",
                     "show_monitors": "Rodyti mano WatchFor monitorius ir serverius Home Assistant",
+                    "sidebar_dashboard": "Rodyti WatchFor šoninėje juostoje",
                     "monitor_scope": "Kuriuos monitorius",
                 },
                 "data_description": {
@@ -100,17 +102,25 @@ S = {
                     "backups": "Įspės, kai automatinė kopija nepavyks arba 3 dienas nebus nė vienos sėkmingos. Pažymėta tik tada, kai automatinės kopijos įjungtos (Nustatymai › Sistema › Atsarginės kopijos), – kitaip įspėtų iškart.",
                     "device_health": "Įspės, kai prietaisai atsijungs (nepasiekiami 15 min.) arba baterija nukris žemiau 20 %.",
                     "system_health": "Įspės, kai atnaujinimai lauks 2 savaites, bus atvirų remontų ar neįsikraus integracija.",
+                    "zigbee": "Vienas įspėjimas, kai Zigbee2MQTT tiltas ar ZHA neveikia 2 minutes, – užuot įspėjus apie kiekvieną Zigbee prietaisą.",
                     "suggestions": "Paruoštos patikros rastiems jutikliams. Kiekviena – vienas WatchFor monitorius.",
                     "check_reachable": "Vieną kartą nusiunčia jūsų interneto adresą WatchFor tikrinimo serveriams. Jei nenorite – palikite išjungtą.",
                     "show_monitors": "Kiekvienas monitorius taps prietaisu su problemos jutikliu, incidentų įvykiu, pristabdymo jungikliu ir „Tikrinti dabar“ mygtuku.",
+                    "sidebar_dashboard": "Prideda WatchFor prietaisų skydelį į šoninę juostą. Jis susikuria pats; galite jį keisti ar paslėpti kaip bet kurį skydelį.",
                     "monitor_scope": "Jūsų organizacija turi {monitors} monitorių. Kad Home Assistant veiktų sparčiau, rodykite tik monitorius su žyma home-assistant (visų monitorių problemos vis tiek matysis WatchFor kortelėje ir jutikliuose).",
                 },
                 "sections": {
                     "advanced": {
                         "name": "Išplėstiniai nustatymai",
-                        "data": {"extra_tags": "Papildoma žyma"},
+                        "data": {
+                            "device_integrations": "Prietaisų būklė stebi šių integracijų prietaisus",
+                            "ignore_orphaned": "Nepaisyti neveikiančių integracijų prietaisų",
+                            "extra_tags": "Papildoma žyma",
+                        },
                         "data_description": {
-                            "extra_tags": "Pridedama prie kiekvieno čia sukurto monitoriaus, pvz., kelių namų grupavimui."
+                            "device_integrations": "Atžymėkite integracijas, kurios jums nesvarbios, pvz., tą, kurią šalinate.",
+                            "ignore_orphaned": "Išjungtos, neįkeltos ar pašalintos integracijos prietaisai lieka „nepasiekiami“ visam laikui: tai likučiai, o ne atsijungę prietaisai.",
+                            "extra_tags": "Pridedama prie kiekvieno čia sukurto monitoriaus, pvz., kelių namų grupavimui.",
                         },
                     }
                 },
@@ -172,7 +182,8 @@ S = {
                 "menu_options": {
                     "add_watch": "Pridėti patikrą",
                     "manage_watches": "Keisti ar šalinti patikras",
-                    "presets": "Pagrindinės patikros (veikimas, kopijos, prietaisai, sistema)",
+                    "presets": "Pagrindinės patikros (veikimas, kopijos, prietaisai, sistema, Zigbee)",
+                    "devices": "Prietaisų būklė ir Zigbee",
                     "monitors": "Home Assistant rodomi monitoriai",
                     "ai": "Prijungti AI asistentus",
                     "advanced": "Išplėstiniai nustatymai",
@@ -181,7 +192,8 @@ S = {
                     "add_watch": "Įspėjimas iš išorės, kai namuose kas nors negerai – nuotėkis, paliktos atviros durys, per šiltas šaldiklis.",
                     "manage_watches": "Pakeisti patikros taisyklę arba ją pašalinti.",
                     "presets": "Įjungti ar išjungti paruoštas patikras.",
-                    "monitors": "Kurie WatchFor monitoriai čia tampa prietaisais.",
+                    "devices": "Kurių integracijų prietaisus stebėti, kokių likučių nepaisyti, Zigbee koordinatoriai.",
+                    "monitors": "Kurie WatchFor monitoriai čia tampa prietaisais, ir skydelis šoninėje juostoje.",
                     "ai": "Paklauskite AI asistento „Kas neveikia?“ arba leiskite jam perimti incidentus.",
                     "advanced": "Laikai, ribos, ignoruojami prietaisai ir kas nutinka pašalinus integraciją.",
                 },
@@ -274,6 +286,7 @@ S = {
                     "backups": "Atsarginės kopijos",
                     "device_health": "Prietaisų būklė",
                     "system_health": "Sistemos būklė",
+                    "zigbee": "Zigbee koordinatorius",
                     "remove_mode": "Kai išjungiate",
                 },
                 "data_description": {
@@ -281,7 +294,22 @@ S = {
                     "backups": "Įspės, kai automatinė kopija nepavyks arba 3 dienas nebus nė vienos sėkmingos. Reikia įjungtų automatinių kopijų (Nustatymai › Sistema › Atsarginės kopijos).",
                     "device_health": "Įspės, kai prietaisai atsijungs arba seks baterija (ribos – išplėstiniuose nustatymuose).",
                     "system_health": "Įspės, kai atnaujinimai lauks 2 savaites, bus atvirų remontų ar neįsikraus integracija.",
+                    "zigbee": "Vienas įspėjimas, kai Zigbee2MQTT tiltas ar ZHA neveikia 2 minutes; tada prietaisų būklė neišvardija kiekvieno Zigbee prietaiso.",
                     "remove_mode": "Kas nutinka išjungtos patikros WatchFor monitoriui.",
+                },
+            },
+            "devices": {
+                "title": "Prietaisų būklė ir Zigbee",
+                "description": "Prietaisų būklė įspėja, kai prietaisas ilgai nepasiekiamas. Pažymėkite integracijas, kurių prietaisai jums svarbūs, – skaičiai rodo, kiek prietaisų kiekviena čia turi.",
+                "data": {
+                    "device_integrations": "Stebėti šių integracijų prietaisus",
+                    "ignore_orphaned": "Nepaisyti neveikiančių integracijų prietaisų",
+                    "coordinators": "Stebimi Zigbee koordinatoriai",
+                },
+                "data_description": {
+                    "device_integrations": "Vėliau pridėtos integracijos taip pat stebimos.",
+                    "ignore_orphaned": "Išjungtos, neįkeltos ar pašalintos integracijos prietaisai lieka „nepasiekiami“ visam laikui: tai likučiai, o ne atsijungę prietaisai.",
+                    "coordinators": "Naudoja patikra „Zigbee koordinatorius“ (Pagrindinės patikros). ZHA, kuri nė karto nepasileido nuo Home Assistant paleidimo, neskaičiuojama – apie ją praneša Sistemos būklė.",
                 },
             },
             "monitors": {
@@ -291,9 +319,11 @@ S = {
                     "monitor_scope": "Rodyti",
                     "monitor_tags": "Žyma",
                     "show_hosts": "Rodyti serverius",
+                    "sidebar_dashboard": "Rodyti WatchFor šoninėje juostoje",
                 },
                 "data_description": {
-                    "monitor_tags": "Naudojama, kai rodomi tik monitoriai su šiomis žymomis."
+                    "monitor_tags": "Naudojama, kai rodomi tik monitoriai su šiomis žymomis.",
+                    "sidebar_dashboard": "WatchFor skydelis, kurį pridėjo ši integracija. Išjungus jis pašalinamas; jūsų pačių sukurti skydeliai niekada neliečiami.",
                 },
             },
             "ai": {
@@ -330,6 +360,7 @@ S = {
                 "title": "Išplėstiniai nustatymai",
                 "data": {
                     "voice_acknowledge": "Balsu galima perimti incidentus",
+                    "report_ok_items": "Ataskaitose rodyti ir tvarkingus jutiklius",
                     "poll_interval": "Tikrinti WatchFor kas",
                     "silence_minutes": "Įspėti, kai Home Assistant tyli",
                     "restart_grace_minutes": "Planinis paleidimas iš naujo gali trukti iki",
@@ -345,6 +376,7 @@ S = {
                 },
                 "data_description": {
                     "voice_acknowledge": "Balso asistentai nežino, kas kalba, todėl numatytai gali tik skaityti WatchFor. Įjunkite, kad jie galėtų ir perimti incidentus – nieko daugiau.",
+                    "report_ok_items": "Kiekviena ataskaita WatchFor išvardija stebimus jutiklius su problema; įjungus – ir tvarkingus (pavadinimas, sritis, būsena), iki 10 KB. Išjungus – tik problemos ir skaičiai.",
                     "poll_interval": "Kaip dažnai Home Assistant klausia WatchFor naujienų (kas 60 s – apie 1–2 užklausos per minutę).",
                     "silence_minutes": "Patikra „Home Assistant veikia“ įspėja, kai WatchFor tiek laiko nieko negirdi.",
                     "restart_grace_minutes": "Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra.",
@@ -466,6 +498,10 @@ S = {
                 "name": "Sistemos būklė",
                 "state_attributes": {"reason": {"name": "Priežastis"}},
             },
+            "watch_zigbee": {
+                "name": "Zigbee koordinatorius",
+                "state_attributes": {"reason": {"name": "Priežastis"}},
+            },
         },
         "sensor": {
             "open_incidents": {
@@ -490,6 +526,9 @@ S = {
             "uptime_30d": {"name": "Pasiekiamumas (30 d.)"},
             "last_check": {"name": "Paskutinė patikra"},
             "ssl_days_left": {"name": "Sertifikatas baigiasi po"},
+            "ssl_expires": {"name": "Sertifikato galiojimo pabaiga"},
+            "domain_days_left": {"name": "Domenas baigiasi po"},
+            "domain_expires": {"name": "Domeno galiojimo pabaiga"},
             "cpu": {"name": "CPU"},
             "memory": {"name": "Atmintis"},
             "disk": {"name": "Diskas"},

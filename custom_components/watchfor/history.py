@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from . import describe
 from .api import WatchForError, parse_datetime
 from .const import DOMAIN
 
@@ -117,6 +118,36 @@ def build_bars(
     return bars
 
 
+MAX_RECENT_INCIDENTS = 10
+
+
+def recent_incidents(
+    entry: WatchForConfigEntry, incidents: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The newest incidents of the period, with a title when one is known."""
+    data = entry.runtime_data.coordinator.data
+    known = data.incidents if data else {}
+    lang = describe.language(entry.runtime_data.coordinator.hass)
+    rows = sorted(
+        incidents, key=lambda i: str(i.get("started_at") or ""), reverse=True
+    )[:MAX_RECENT_INCIDENTS]
+    result: list[dict[str, Any]] = []
+    for incident in rows:
+        incident_id = incident.get("id")
+        full = known.get(incident_id) if isinstance(incident_id, int) else None
+        result.append(
+            {
+                "id": incident_id,
+                "title": describe.incident_title(lang, full) if full else None,
+                "started_at": incident.get("started_at"),
+                "resolved_at": incident.get("resolved_at"),
+                "severity": incident.get("severity"),
+                "downtime_ms": incident.get("downtime_ms"),
+            }
+        )
+    return result
+
+
 async def async_get_history(
     hass: HomeAssistant, entry: WatchForConfigEntry, monitor_id: str, range_key: str
 ) -> dict[str, Any]:
@@ -177,6 +208,7 @@ async def async_get_history(
         "bucket_seconds": raw.get("series_bucket_seconds"),
         "points": downsample(points),
         "bars": build_bars(incidents, range_key, now),
+        "recent_incidents": recent_incidents(entry, incidents),
     }
     cache[key] = (now_mono + CACHE_TTL[range_key], result)
     while len(cache) > CACHE_SIZE:

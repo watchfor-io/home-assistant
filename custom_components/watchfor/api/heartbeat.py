@@ -36,8 +36,13 @@ async def send_ping(
     *,
     user_agent: str = "watchfor-python",
     request_timeout: float = 15.0,
+    content_type: str = "text/plain; charset=utf-8",
 ) -> None:
-    """Send one ping; raise a WatchFor error when it was not recorded."""
+    """Send one ping; raise a WatchFor error when it was not recorded.
+
+    ``content_type="application/json"`` for structured reports (the sender
+    keeps those under the size limit itself).
+    """
     url = ping_url.rstrip("/")
     if signal == "fail":
         url = f"{url}/fail"
@@ -46,7 +51,7 @@ async def send_ping(
     data = truncate_body(body).encode() if body else None
     headers = {"User-Agent": user_agent}
     if data is not None:
-        headers["Content-Type"] = "text/plain; charset=utf-8"
+        headers["Content-Type"] = content_type
     try:
         async with session.post(
             url,

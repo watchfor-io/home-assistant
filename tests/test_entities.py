@@ -81,8 +81,16 @@ async def test_sensors(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     assert state(hass, "sensor.api_response_time") == "unknown"
     assert state(hass, "sensor.api_last_check") == "unknown"
     assert state(hass, "sensor.certificate_certificate_expires_in") == "30"
-    # Only certificate monitors get the expiry sensor.
-    assert hass.states.get("sensor.website_certificate_expires_in") is None
+    assert (
+        state(hass, "sensor.certificate_certificate_expiry")
+        == "2027-01-10T13:00:00+00:00"
+    )
+    # https website/API monitors report the certificate their check saw.
+    assert state(hass, "sensor.website_certificate_expires_in") == "45"
+    assert state(hass, "sensor.api_certificate_expires_in") == "12"
+    assert hass.states.get("sensor.website_certificate_expiry") is None
+    # Plain checks get no certificate sensor.
+    assert hass.states.get("sensor.new_dns_certificate_expires_in") is None
 
     assert state(hass, "sensor.server_1_cpu") == "12.5"
     assert state(hass, "sensor.server_1_memory") == "40.0"

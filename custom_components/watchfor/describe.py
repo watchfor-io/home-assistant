@@ -117,6 +117,21 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "preset_backups": "Backups",
         "preset_device_health": "Device health",
         "preset_system_health": "System health",
+        "preset_zigbee": "Zigbee coordinator",
+        "zigbee_offline": "{name} offline ({since})",
+        "zigbee_unavailable": "{name}: no status from Zigbee2MQTT ({since}) — check that Zigbee2MQTT and the MQTT broker are running",
+        "zigbee_mqtt_not_loaded": "{name}: the MQTT integration isn't running",
+        "zigbee_no_entity": "{name}: its Connection state sensor is missing or disabled",
+        "zigbee_not_loaded": "ZHA isn't running — is the Zigbee radio plugged in? ({since})",
+        "zigbee_repair": "ZHA reports a problem (Settings › Repairs)",
+        "zigbee_none": "No Zigbee coordinator found in Home Assistant",
+        "zigbee_waiting": "Waiting for the Zigbee coordinator to start",
+        "zigbee_ok": "Online: {names}",
+        "zigbee_found": "Zigbee coordinator: {names}",
+        "devices_skipped": "While {name} is offline, devices not checked: {count}",
+        "coordinator_down_devices": "{name} offline ({since}), devices unreachable: {count}",
+        "integration_devices": "{name} · {devices}",
+        "integration_not_loaded": "not loaded",
         "logbook_opened": "incident opened",
         "logbook_acknowledged": "incident acknowledged",
         "logbook_resolved": "incident resolved",
@@ -188,6 +203,21 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "preset_backups": "Atsarginės kopijos",
         "preset_device_health": "Prietaisų būklė",
         "preset_system_health": "Sistemos būklė",
+        "preset_zigbee": "Zigbee koordinatorius",
+        "zigbee_offline": "{name} – nėra ryšio ({since})",
+        "zigbee_unavailable": "{name}: Zigbee2MQTT nepraneša būsenos ({since}) – patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris",
+        "zigbee_mqtt_not_loaded": "{name}: neveikia MQTT integracija",
+        "zigbee_no_entity": "{name}: nėra jo jutiklio „Connection state“ (pašalintas ar išjungtas)",
+        "zigbee_not_loaded": "ZHA neveikia – ar prijungtas Zigbee radijas? ({since})",
+        "zigbee_repair": "ZHA praneša apie problemą (Nustatymai › Remontai)",
+        "zigbee_none": "Home Assistant nerastas Zigbee koordinatorius",
+        "zigbee_waiting": "Laukiama, kol pasileis Zigbee koordinatorius",
+        "zigbee_ok": "Veikia: {names}",
+        "zigbee_found": "Zigbee koordinatorius: {names}",
+        "devices_skipped": "Kol {name} neveikia, netikrinami prietaisai: {count}",
+        "coordinator_down_devices": "{name} neveikia ({since}), nepasiekiami prietaisai: {count}",
+        "integration_devices": "{name} · {devices}",
+        "integration_not_loaded": "neįkelta",
         "logbook_opened": "atidarytas incidentas",
         "logbook_acknowledged": "incidentas perimtas",
         "logbook_resolved": "incidentas išspręstas",
@@ -228,6 +258,21 @@ _KIND_NAMES: Final[dict[str, dict[str, str]]] = {
         "power": "bet kuris galios jutiklis",
     },
 }
+
+
+BRAND: Final = "WatchFor"
+
+
+def with_brand(name: str) -> str:
+    """'WatchFor · <name>', unless the name already says WatchFor.
+
+    An organization or monitor called "WatchFor …" must not read
+    "WatchFor WatchFor …".
+    """
+    name = name.strip() or BRAND
+    if BRAND.casefold() in name.casefold():
+        return name
+    return f"{BRAND} · {name}"
 
 
 def language(hass: HomeAssistant) -> str:

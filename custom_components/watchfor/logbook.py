@@ -48,7 +48,7 @@ def async_describe_events(
             message += f": {detail}"
         monitor = data.get("monitor_name") or texts.text(lang, "monitor")
         return {
-            LOGBOOK_ENTRY_NAME: f"WatchFor · {monitor}",
+            LOGBOOK_ENTRY_NAME: texts.with_brand(str(monitor)),
             LOGBOOK_ENTRY_MESSAGE: message,
         }
 

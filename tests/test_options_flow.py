@@ -89,6 +89,7 @@ async def test_menu(hass: HomeAssistant, init_integration: MockConfigEntry) -> N
         "add_watch",
         "manage_watches",
         "presets",
+        "devices",
         "monitors",
         "ai",
         "advanced",
@@ -106,6 +107,7 @@ async def test_menu_without_watches(
     assert result["menu_options"] == [
         "add_watch",
         "presets",
+        "devices",
         "monitors",
         "ai",
         "advanced",

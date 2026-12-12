@@ -17,6 +17,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.watchfor.api import (
     AlertRule,
+    ExpiryInfo,
     Host,
     Incident,
     KeyIdentity,
@@ -402,6 +403,12 @@ def build_client_mocks() -> dict[str, AsyncMock]:
             monitors = [m for m in monitors if m.status == status]
         return monitors
 
+    async def get_monitor_expiry(monitor_id: str) -> ExpiryInfo:
+        days = {"mon_web": 45, "mon_api": 12}
+        return ExpiryInfo(
+            cert_days_left=days.get(monitor_id), checked_at=NOW - timedelta(hours=1)
+        )
+
     async def list_incidents(**kwargs: Any) -> list[Incident]:
         if kwargs.get("status") in (None, "firing"):
             return [make_incident()]
@@ -415,6 +422,7 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "list_locations": AsyncMock(return_value={"data": []}),
         "list_monitors": AsyncMock(side_effect=list_monitors),
         "get_monitor": AsyncMock(side_effect=get_monitor),
+        "get_monitor_expiry": AsyncMock(side_effect=get_monitor_expiry),
         "create_monitor": AsyncMock(side_effect=create_monitor),
         "create_heartbeat": AsyncMock(side_effect=create_heartbeat),
         "update_monitor": AsyncMock(side_effect=update_monitor),

@@ -49,19 +49,24 @@ from .const import (
     ALL_PRESETS,
     CONF_BACKUP_MAX_AGE_HOURS,
     CONF_BATTERY_THRESHOLD,
+    CONF_COORDINATORS_EXCLUDED,
+    CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
+    CONF_IGNORE_ORPHANED,
     CONF_INCLUDE_UNKNOWN,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
     CONF_POLL_INTERVAL,
     CONF_PRESETS,
+    CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
+    CONF_SIDEBAR_DASHBOARD,
     CONF_SILENCE_MINUTES,
     CONF_UNAVAILABLE_MINUTES,
     CONF_UPDATE_DAYS,
@@ -77,6 +82,7 @@ from .const import (
     DEFAULT_UPDATE_DAYS,
     DOMAIN,
     MIN_POLL_INTERVAL,
+    PRESET_ZIGBEE,
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
@@ -104,9 +110,11 @@ from .watches import (
     WatchSpec,
     describe_rule,
     has_target,
+    integration_device_counts,
     resolve_entities,
     watch_has_sensitive,
 )
+from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 
 CONF_REMOVE_MODE = "remove_mode"
 # Per-condition field names, so the label says "Below" / "Above" / "State"
@@ -195,6 +203,63 @@ def _number(
     )
 
 
+CONF_DEVICE_INTEGRATIONS = "device_integrations"
+CONF_COORDINATORS = "coordinators"
+
+
+def device_integrations_field(
+    hass: HomeAssistant, excluded: list[str] | set[str]
+) -> tuple[SelectSelector, list[str], list[str]]:
+    """Selector of integrations that have devices, with live counts.
+
+    Returns (selector, ticked domains, every listed domain). Integrations
+    that aren't running are listed but not ticked unless asked for.
+    """
+    lang = describe.language(hass)
+    counts = integration_device_counts(hass)
+    z2m = any(c.kind == KIND_Z2M for c in async_find_coordinators(hass))
+    options: list[SelectOptionDict] = []
+    ticked: list[str] = []
+    for item in counts:
+        name = item.name
+        if item.domain == "mqtt" and z2m:
+            name = f"{name} (Zigbee2MQTT)"
+        label = describe.text(
+            lang,
+            "integration_devices",
+            name=name,
+            devices=describe.plural(lang, "device", item.devices),
+        )
+        if item.state != "loaded":
+            label += f" ({describe.text(lang, 'integration_not_loaded')})"
+        options.append(SelectOptionDict(value=item.domain, label=label))
+        if item.state == "loaded" and item.domain not in excluded:
+            ticked.append(item.domain)
+    return (
+        SelectSelector(
+            SelectSelectorConfig(
+                options=options, multiple=True, mode=SelectSelectorMode.LIST
+            )
+        ),
+        ticked,
+        [item.domain for item in counts],
+    )
+
+
+def excluded_integrations(
+    listed: list[str], ticked: list[str], previous: list[str] | set[str]
+) -> list[str]:
+    """Integrations left out: unticked ones plus earlier ones not listed now."""
+    chosen = set(ticked)
+    keep = {d for d in previous if d not in listed}
+    return sorted(keep | {d for d in listed if d not in chosen})
+
+
+def coordinator_label(coordinator: ZigbeeCoordinator) -> str:
+    """'Zigbee2MQTT Bridge' or 'ZHA'."""
+    return coordinator.name
+
+
 class WatchForOptionsFlow(OptionsFlowWithReload):
     """Options flow."""
 
@@ -215,7 +280,7 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         menu = ["add_watch"]
         if self.config_entry.options.get(CONF_WATCHES):
             menu.append("manage_watches")
-        menu += ["presets", "monitors", "ai", "advanced"]
+        menu += ["presets", "devices", "monitors", "ai", "advanced"]
         return self.async_show_menu(step_id="init", menu_options=menu)
 
     # ---------------------------------------------------------- add a watch
@@ -615,6 +680,8 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
             heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
             mode = user_input.pop(CONF_REMOVE_MODE, "remove_delete")
             for key in ALL_PRESETS:
+                if key not in user_input:
+                    continue
                 enabled = bool(user_input.get(key))
                 if presets.get(key) and not enabled and key in heartbeats:
                     ref = heartbeats.pop(key)
@@ -632,9 +699,16 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
             return self.async_create_entry(
                 data={**self.config_entry.options, CONF_PRESETS: presets}
             )
+        shown = [
+            key
+            for key in ALL_PRESETS
+            if key != PRESET_ZIGBEE
+            or presets.get(key)
+            or async_find_coordinators(self.hass)
+        ]
         fields: dict[Any, Any] = {
             probatio.Required(key, default=bool(presets.get(key))): BooleanSelector()
-            for key in ALL_PRESETS
+            for key in shown
         }
         fields[probatio.Required(CONF_REMOVE_MODE, default="remove_delete")] = (
             SelectSelector(
@@ -646,6 +720,57 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="presets", data_schema=probatio.Schema(fields)
+        )
+
+    # ------------------------------------------------------------- devices
+
+    async def async_step_devices(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Device health scope and the Zigbee coordinators to watch."""
+        options = self.config_entry.options
+        previous = options.get(CONF_DEVICE_INTEGRATIONS_EXCLUDED) or []
+        selector, ticked, listed = device_integrations_field(self.hass, previous)
+        coordinators = async_find_coordinators(self.hass)
+        if user_input is not None:
+            data = {
+                **options,
+                CONF_DEVICE_INTEGRATIONS_EXCLUDED: excluded_integrations(
+                    listed, user_input.get(CONF_DEVICE_INTEGRATIONS) or [], previous
+                ),
+                CONF_IGNORE_ORPHANED: bool(user_input.get(CONF_IGNORE_ORPHANED)),
+            }
+            if coordinators:
+                chosen = set(user_input.get(CONF_COORDINATORS) or [])
+                data[CONF_COORDINATORS_EXCLUDED] = sorted(
+                    c.key for c in coordinators if c.key not in chosen
+                )
+            return self.async_create_entry(data=data)
+        fields: dict[Any, Any] = {
+            probatio.Optional(CONF_DEVICE_INTEGRATIONS, default=ticked): selector,
+            probatio.Required(
+                CONF_IGNORE_ORPHANED, default=options.get(CONF_IGNORE_ORPHANED, True)
+            ): BooleanSelector(),
+        }
+        if coordinators:
+            excluded = set(options.get(CONF_COORDINATORS_EXCLUDED) or [])
+            fields[
+                probatio.Optional(
+                    CONF_COORDINATORS,
+                    default=[c.key for c in coordinators if c.key not in excluded],
+                )
+            ] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=c.key, label=coordinator_label(c))
+                        for c in coordinators
+                    ],
+                    multiple=True,
+                    mode=SelectSelectorMode.LIST,
+                )
+            )
+        return self.async_show_form(
+            step_id="devices", data_schema=probatio.Schema(fields)
         )
 
     # ------------------------------------------------------------ monitors
@@ -668,6 +793,7 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                     CONF_MONITOR_SCOPE: user_input[CONF_MONITOR_SCOPE],
                     CONF_MONITOR_TAGS: tags or [TAG_HOME_ASSISTANT],
                     CONF_SHOW_HOSTS: user_input[CONF_SHOW_HOSTS],
+                    CONF_SIDEBAR_DASHBOARD: user_input[CONF_SIDEBAR_DASHBOARD],
                 }
             )
         scope = options.get(CONF_MONITOR_SCOPE, SCOPE_ALL)
@@ -692,6 +818,10 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                     ): TextSelector(TextSelectorConfig(multiple=True)),
                     probatio.Required(
                         CONF_SHOW_HOSTS, default=options.get(CONF_SHOW_HOSTS, True)
+                    ): BooleanSelector(),
+                    probatio.Required(
+                        CONF_SIDEBAR_DASHBOARD,
+                        default=options.get(CONF_SIDEBAR_DASHBOARD, True),
                     ): BooleanSelector(),
                 }
             ),
@@ -819,6 +949,9 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                 probatio.Optional(
                     CONF_EXTRA_TAGS, default=o(CONF_EXTRA_TAGS) or []
                 ): TextSelector(TextSelectorConfig(multiple=True)),
+                probatio.Required(
+                    CONF_REPORT_OK_ITEMS, default=o(CONF_REPORT_OK_ITEMS, True)
+                ): BooleanSelector(),
                 probatio.Required(
                     CONF_VOICE_ACKNOWLEDGE, default=o(CONF_VOICE_ACKNOWLEDGE, False)
                 ): BooleanSelector(),

@@ -18,12 +18,18 @@ from homeassistant.exceptions import (
     ConfigEntryNotReady,
     OAuth2TokenRequestBaseError,
 )
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    entity_registry as er,
+)
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
+from . import describe
 from .api import (
     WatchForAuthenticationError,
     WatchForClient,
@@ -50,6 +56,8 @@ from .const import (
     USER_AGENT,
 )
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
+from .dashboard import async_remove_dashboard, async_sync_dashboard
+from .entity import device_model, org_device_name
 from .heartbeats import (
     HeartbeatManager,
     async_delete_entry_monitors,
@@ -57,12 +65,17 @@ from .heartbeats import (
     async_stop_alive_pinger,
 )
 from .runtime import WatchForRuntime
+from .sensor import ENABLED_SINCE_0_2_0
 from .services import async_setup_services
 from .websocket import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CONF_REMOVE_MODE = "remove_mode"
+# Entity defaults the entry has been brought up to (0.2.0 enabled a few
+# sensors that 0.1.0 created disabled).
+CONF_DEFAULTS_VERSION = "defaults_version"
+DEFAULTS_VERSION = 2
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -170,13 +183,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
     org_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, f"org_{entry.runtime_data.organization_id}")},
-        name=f"WatchFor {entry.title}",
+        name=org_device_name(entry.title),
         manufacturer="WatchFor",
-        model="Organization",
+        model=device_model(describe.language(hass), "organization"),
         entry_type=dr.DeviceEntryType.SERVICE,
         configuration_url=client.dashboard_url(),
     )
     entry.runtime_data.org_device_id = org_device.id
+    _async_enable_new_defaults(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await heartbeats.async_start()
     entry.async_on_unload(heartbeats.async_stop)
@@ -187,8 +201,45 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
 
     entry.async_on_unload(coordinator.async_add_listener(status_changed))
     status_changed()
+
+    @callback
+    def started(_: HomeAssistant) -> None:
+        # Dashboards are ready once Home Assistant has started.
+        entry.async_create_background_task(
+            hass, async_sync_dashboard(hass, entry), "watchfor sidebar dashboard"
+        )
+
+    entry.async_on_unload(async_at_started(hass, started))
     LOGGER.debug(
         "WatchFor %s set up: %s heartbeats", entry.title, len(heartbeats.runners)
+    )
+
+
+@callback
+def _async_enable_new_defaults(
+    hass: HomeAssistant, entry: WatchForConfigEntry, coordinator: WatchForCoordinator
+) -> None:
+    """Enable the sensors that became default in 0.2.0 (once per entry).
+
+    Only entities Home Assistant disabled because of the old default; a
+    sensor the person disabled stays disabled.
+    """
+    if entry.data.get(CONF_DEFAULTS_VERSION, 1) >= DEFAULTS_VERSION:
+        return
+    keys = set(ENABLED_SINCE_0_2_0)
+    if coordinator.plan is not None and coordinator.plan.allow_prometheus_metrics:
+        keys.add("uptime_30d")
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if (
+            entity.domain == "sensor"
+            and entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+            and "_monitor_" in entity.unique_id
+            and any(entity.unique_id.endswith(f"_{key}") for key in keys)
+        ):
+            registry.async_update_entity(entity.entity_id, disabled_by=None)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_DEFAULTS_VERSION: DEFAULTS_VERSION}
     )
 
 
@@ -199,8 +250,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
-    """Delete (or pause) the heartbeat monitors this entry created."""
+    """Delete (or pause) the heartbeat monitors this entry created.
+
+    Also removes the sidebar dashboard this entry created (never a dashboard
+    the person made).
+    """
     async_stop_alive_pinger(hass, entry.entry_id)
+    await async_remove_dashboard(hass, entry)
     heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
     for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:
         heartbeats[f"outside_{monitor_id}"] = {"monitor_id": monitor_id}

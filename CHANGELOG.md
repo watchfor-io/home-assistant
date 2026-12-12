@@ -4,6 +4,74 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.2.0 — 2026-12-12
+
+### New
+
+- **WatchFor in the sidebar**: after setup a WatchFor dashboard appears in the
+  sidebar by itself. Turn it off at setup or under *Configure › Monitors shown
+  in Home Assistant*. A WatchFor dashboard you already made is kept as it is
+  (no second one), and removing the integration removes only the dashboard it
+  added.
+- **Dashboard v2**: one clear overview. A status headline with KPI tiles
+  (Home Assistant online, home health, monitors, servers, open incidents,
+  expiring soon) that filter everything below; *Needs attention* lists each
+  problem once ("23 devices offline · 3 low batteries", every device with
+  "since …"); *Home health* with icons; all monitors in a dense grid grouped
+  by type (websites & APIs, certificates & domains, DNS & mail, heartbeats,
+  network, games); servers; a full *Certificates & domains* view; a detail
+  dialog with 24-hour response time, 30-day uptime, certificate/domain days,
+  recent incidents and Check now / Pause (admins). Smart search (`/`) finds
+  monitors, servers, watches and the devices behind a failing watch, and
+  understands `down`, `ssl<14`, `tag:` and Lithuanian words. Pins per user.
+  New card `custom:watchfor-panel-card`; saved 0.1 dashboards keep working.
+- **Zigbee coordinator** watch: one clear alert when the Zigbee2MQTT bridge is
+  offline (or MQTT isn't running) for 2 minutes, or ZHA stops or reports a
+  repair. Suggested at setup when a coordinator is found. While the
+  coordinator is down, device health doesn't list every Zigbee device.
+- **Device health scope** (*Configure › Device health and Zigbee*, and at
+  setup under *Advanced*): pick the integrations whose devices are watched,
+  with a device count for each. Devices of integrations that are disabled,
+  not loaded or removed (e.g. leftovers of an old ZHA) no longer count as
+  offline. Saving re-checks right away and resolves the incident when the
+  rest is fine.
+- **Structured reports**: every watch ping now sends a small JSON report
+  (`watchfor.report/v1`, ≤ 10 KB): the summary line first, counts, and a row
+  per watched sensor or device (problems first; healthy rows optional under
+  *Advanced settings › Include healthy sensors in reports*, on by default),
+  with icons, areas and integrations, so WatchFor can show a table of what is
+  wrong. People, phones and location sensors get no details; attributes are
+  never sent.
+- **Expiry and status sensors on by default**: certificate days left for
+  https websites/APIs and SSL monitors (plus the expiry date for SSL), domain
+  days left and expiry date for domain monitors — on every plan — and the
+  monitor status. 30-day uptime is on with the Pro plan and changes at most
+  hourly. Response time, last check and server CPU/RAM/disk stay off by
+  default. Sensors 0.1.0 had turned off are switched on once when you update
+  (not ones you turned off yourself).
+
+### Fixed
+
+- An organization called "WatchFor" no longer shows as "WatchFor WatchFor":
+  the organization device is "WatchFor · <organization>", or just the name
+  when it already says WatchFor (also in the logbook).
+- Device models show friendly, translated monitor types ("Page integrity",
+  "Svetainė (HTTP)") instead of raw type ids like "INTEGRITY".
+- The dashboard no longer shows the same problem under both "Problems now"
+  and "Open incidents".
+- Lithuanian dashboard and card editor use Home Assistant's terms
+  ("subjektas", "prietaisas").
+
+### For dashboards and automations
+
+- The card payload carries each monitor's `category` (website, api, ssl, dns,
+  mail, heartbeat, network, game, other), `ssl_days_left`, `ssl_expires_at`,
+  `domain_days_left`, `domain_expires_at` and `tags`; each watch an `icon`
+  (`mdi:*`), an `icon_hint` (ha, backup, devices, system, zigbee, leak, smoke,
+  door, temperature, battery, schedule, custom), `problems` and up to 100
+  `items` (its current problems); each organization the summary's `expiring` list;
+  `watchfor/history` adds `recent_incidents`.
+
 ## 0.1.0 — 2026-12-12
 
 First public release (beta). Requires Home Assistant 2026.12 or newer.
