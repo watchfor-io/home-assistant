@@ -336,6 +336,7 @@ S = {
                     "battery_integrations": "Batteries faibles : vérifier les batteries de",
                     "device_integrations": "Appareils hors ligne : surveiller les appareils de",
                     "ignore_orphaned": "Ignorer les appareils des intégrations inactives",
+                    "ignore_media_devices": "Ne pas considérer les téléviseurs, enceintes et consoles comme hors ligne",
                     "coordinators": "Coordinateurs Zigbee à surveiller",
                 },
                 "data_description": {
@@ -343,6 +344,7 @@ S = {
                     "battery_integrations": "Seules comptent les intégrations également cochées ci-dessus. Les intégrations ajoutées plus tard sont aussi vérifiées.",
                     "device_integrations": "Les intégrations ajoutées plus tard sont aussi surveillées.",
                     "ignore_orphaned": orphaned_help,
+                    "ignore_media_devices": "Ils sont souvent éteints. Ils restent visibles dans les détails de la santé des appareils, comme « non comptés ».",
                     "coordinators": "Utilisé par la surveillance « Coordinateur Zigbee » (Surveillances intégrées). Si ZHA n'a jamais démarré depuis le lancement de Home Assistant, il n'est pas compté — la santé du système le signale.",
                 },
             },

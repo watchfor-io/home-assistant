@@ -306,6 +306,7 @@ S = {
                     "battery_integrations": "Senkančios baterijos: tikrinti šių integracijų baterijas",
                     "device_integrations": "Atsijungę prietaisai: stebėti šių integracijų prietaisus",
                     "ignore_orphaned": "Nepaisyti neveikiančių integracijų prietaisų",
+                    "ignore_media_devices": "Nelaikyti televizorių, garsiakalbių ir konsolių atsijungusiais",
                     "coordinators": "Stebimi Zigbee koordinatoriai",
                 },
                 "data_description": {
@@ -313,6 +314,7 @@ S = {
                     "battery_integrations": "Skaičiuojamos tik ir viršuje pažymėtos integracijos. Vėliau pridėtos integracijos taip pat tikrinamos.",
                     "device_integrations": "Vėliau pridėtos integracijos taip pat stebimos.",
                     "ignore_orphaned": "Išjungtos, neįkeltos ar pašalintos integracijos prietaisai lieka „nepasiekiami“ visam laikui: tai likučiai, o ne atsijungę prietaisai.",
+                    "ignore_media_devices": "Jie dažnai išjungiami. Prietaisų būklės išsamioje informacijoje jie vis tiek rodomi kaip „neskaičiuojama“.",
                     "coordinators": "Naudoja patikra „Zigbee koordinatorius“ (Pagrindinės patikros). ZHA, kuri nė karto nepasileido nuo Home Assistant paleidimo, neskaičiuojama – apie ją praneša Sistemos būklė.",
                 },
             },
