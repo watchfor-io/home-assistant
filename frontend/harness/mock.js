@@ -284,6 +284,16 @@ export function ownerEntries(variant = "") {
     // An incident on a monitor this dashboard doesn't show (another tag).
     incidents = [{ id: 5303, title: "Payments API: Down", monitor_id: "not-shown", monitor_name: "Payments API", severity: "critical", acknowledged: false, started_at: iso(t - 12 * MIN), reason: "HTTP 503 from 3 locations", url: "https://watchfor.io/dashboard/organization/incidents/5303" }];
   }
+  if (variant === "twoinc") {
+    // One monitor, two open incidents (one per alert rule): the current one acknowledged, a newer one not.
+    const api = mlist.find((m) => m.id === "shop-api");
+    Object.assign(api, { status: "down", open_incident: { id: 5301, title: "Shop API: Status code", started_at: iso(t - 30 * MIN), acknowledged: true, severity: "critical" } });
+    incidents = [
+      ...incidents,
+      { id: 5301, title: "Shop API: Status code", monitor_id: "shop-api", monitor_name: "Shop API", severity: "critical", acknowledged: true, started_at: iso(t - 30 * MIN), reason: "HTTP 503", url: "https://watchfor.io/dashboard/organization/incidents/5301" },
+      { id: 5302, title: "Shop API: Response time", monitor_id: "shop-api", monitor_name: "Shop API", severity: "critical", acknowledged: false, started_at: iso(t - 5 * MIN), reason: "Above 2 s", url: "https://watchfor.io/dashboard/organization/incidents/5302" },
+    ];
+  }
   if (variant === "nohosts") hostList = [];
   if (variant === "nomonitors") {
     mlist = mlist.filter((m) => m.id === "hb-devices");
@@ -431,6 +441,15 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         for (const e of entries) {
           for (const m of e.monitors) if (m.open_incident && String(m.open_incident.id) === String(data.incident_id)) m.open_incident.acknowledged = true;
           for (const x of e.incidents ?? []) if (String(x.id) === String(data.incident_id)) x.acknowledged = true;
+        }
+        entries = JSON.parse(JSON.stringify(entries));
+        setTimeout(() => listeners.forEach((l) => l()), 400);
+      }
+      if (domain === "watchfor" && service === "resolve_incident") {
+        for (const e of entries) {
+          for (const m of e.monitors) if (m.open_incident && String(m.open_incident.id) === String(data.incident_id)) m.open_incident = null;
+          e.incidents = (e.incidents ?? []).filter((x) => String(x.id) !== String(data.incident_id));
+          e.open_incidents = e.incidents.length;
         }
         entries = JSON.parse(JSON.stringify(entries));
         setTimeout(() => listeners.forEach((l) => l()), 400);

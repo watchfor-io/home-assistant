@@ -14,7 +14,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import WebSocketGenerator
 
-from custom_components.watchfor.api import WatchForError
+from custom_components.watchfor.api import Incident, WatchForError
 from custom_components.watchfor.const import (
     CONF_ORGANIZATION_ID,
     DOMAIN,
@@ -28,6 +28,7 @@ from .conftest import (
     MockClient,
     entry_data,
     entry_options,
+    incident_payload,
     iso,
     make_summary,
     setup_entry,
@@ -241,6 +242,31 @@ async def test_status_payload(
     await client.send_json_auto_id({"type": "watchfor/status", "entry_id": "nope"})
     response = await client.receive_json()
     assert response["result"] == {"entries": []}
+
+
+async def test_incident_list_order_and_cap(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    """Unacknowledged first, then newest; never more than 50; several per monitor."""
+    coordinator = loaded.runtime_data.coordinator
+    rows = {}
+    for n in range(60):
+        payload = incident_payload(
+            incident_id=1000 + n, status="acknowledged" if n % 2 else "firing"
+        )
+        payload["started_at"] = iso(NOW - timedelta(minutes=n))
+        rows[1000 + n] = Incident.from_api(payload)
+    coordinator.data.incidents = rows
+    listed = build_payload(hass, None)["entries"][0]["incidents"]
+    assert len(listed) == 50
+    flags = [x["acknowledged"] for x in listed]
+    # All 30 unacknowledged come first, newest first; then the newest acknowledged.
+    assert flags == [False] * 30 + [True] * 20
+    assert [x["id"] for x in listed[:3]] == [1000, 1002, 1004]
+    assert [x["id"] for x in listed[30:32]] == [1001, 1003]
+    # Every one of them is the same monitor's, with its own id.
+    assert {x["monitor_id"] for x in listed} == {"mon_api"}
+    assert len({x["id"] for x in listed}) == 50
 
 
 async def test_status_edge_cases(hass: HomeAssistant, loaded: MockConfigEntry) -> None:

@@ -10,21 +10,25 @@ const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 let total = 0;
-for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack"]) {
+for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve"]) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}?view=${view === "v2dialog" || view === "v2unack" ? "v2" : view}${view === "v2unack" ? "&scenario=owner&variant=unack" : ""}&theme=${theme}&push=0`);
+    await page.goto(`${base}?view=${view === "v2dialog" || view === "v2unack" || view === "v2resolve" ? "v2" : view}${view === "v2unack" ? "&scenario=owner&variant=unack" : view === "v2resolve" ? "&scenario=owner&variant=twoinc" : ""}&theme=${theme}&push=0`);
     await page.waitForFunction(() => window.__wf?.ready === true);
     await page.waitForTimeout(900);
     if (view === "v2dialog") {
       await page.locator("watchfor-panel-card").nth(3).locator("button.mtile").first().click();
       await page.waitForTimeout(500);
     }
+    if (view === "v2resolve") {
+      await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: / }).first().click();
+      await page.waitForTimeout(400);
+    }
     await page.addScriptTag({ content: axeSource });
     const res = await page.evaluate(async () => {
       // Only our cards (the harness chrome is not shipped).
       const r = await window.axe.run(
-        { include: [["watchfor-status-card"], ["watchfor-monitor-card"], ["watchfor-panel-card"]] },
+        { include: [["watchfor-status-card"], ["watchfor-monitor-card"], ["watchfor-panel-card"], ["watchfor-confirm"]] },
         { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } },
       );
       return r.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes.slice(0, 2).map((n) => n.failureSummary?.split("\n").slice(0, 2).join(" ") + " @ " + n.target.join(" ")) }));

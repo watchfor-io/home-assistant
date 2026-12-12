@@ -314,7 +314,7 @@ describe("summary", () => {
     expect(lt.problems(1)).toBe("1 problema");
     expect(lt.problems(3)).toBe("3 problemos");
     expect(lt.problems(10)).toBe("10 problemų");
-    expect(lt.incidentsOpen(1, 1)).toBe("1 atviras incidentas (patvirtintas)");
+    expect(lt.incidentsOpen(1, 1)).toBe("1 atviras incidentas (perimtas)");
     expect(lt.incidentsOpen(2, 0)).toBe("2 atviri incidentai");
   });
   it("English edge wording", () => {
@@ -382,5 +382,9 @@ describe("config normalisation", () => {
     expect(normalizeStrategyConfig(undefined).sections).toHaveLength(7);
     // "incidents" (v0.1) now means the open-incidents panel itself.
     expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["problems", "incidents"] }).sections).toEqual(["hero", "incidents", "attention"]);
+    // A v0.1 config with only "incidents" keeps its headline (search + tiles).
+    expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["incidents"] }).sections).toEqual(["hero", "incidents"]);
+    // …but a v0.2+ choice without the headline stays as chosen.
+    expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["incidents", "monitors"] }).sections).toEqual(["incidents", "monitors"]);
   });
 });

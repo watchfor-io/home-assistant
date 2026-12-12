@@ -90,6 +90,39 @@ export const EXPIRING_DAYS = 30;
 export const isExpiringSoon = (days: number): boolean => days <= EXPIRING_DAYS;
 
 /** Open incidents: the integration's list (every open incident), else the incidents items carry. */
+/** Whether the check behind an item is still failing right now (decides the Resolve warning). */
+export function stillFailing(i: Item): boolean {
+  if (i.kind === "monitors") return i.status === "down" || i.status === "degraded";
+  if (i.kind === "hosts") return i.status === "down";
+  return i.watchState === "failing";
+}
+
+/** The open incidents of one item (a monitor can have several, one per alert rule). */
+export interface ItemIncidents {
+  count: number;
+  ackedCount: number;
+  /** True only when every one of them is acknowledged. */
+  acked: boolean;
+  title: string | null;
+  /** The incident an Acknowledge button acts on: the newest one nobody acknowledged. */
+  ackTarget: string | number | null;
+  /** The single open incident's id (Resolve on a row is offered only when there is exactly one). */
+  target: string | number | null;
+}
+
+export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncidents | null {
+  const rows = base.incidents.filter((r) => r.source?.key === i.key);
+  if (!rows.length) {
+    const inc = itemIncident(i);
+    if (!inc) return null;
+    const acked = !!inc.acknowledged;
+    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, ackTarget: acked ? null : inc.id, target: inc.id };
+  }
+  const open = rows.find((r) => !r.acknowledged) ?? null;
+  const ackedCount = rows.filter((r) => r.acknowledged).length;
+  return { count: rows.length, ackedCount, acked: !open, title: (open ?? rows[0]!).title, ackTarget: open?.id ?? null, target: rows.length === 1 ? rows[0]!.id : null };
+}
+
 export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
   const byMonitor = new Map<string, Item>();
   for (const i of items) {
@@ -196,8 +229,8 @@ export function pulseState(base: Base, available = true): { state: PulseState; p
   let warning = false;
   for (const i of base.items) {
     if (i.severity !== "problem" && i.severity !== "warning") continue;
-    const inc = itemIncident(i);
-    if (inc?.acknowledged) continue;
+    const inc = itemIncidents(base, i);
+    if (inc?.acked) continue;
     // A certificate getting close is a calm amber (below), not something firing.
     if (i.kind === "monitors" && i.severity === "warning" && i.status === "up" && !inc && i.sslWarn) continue;
     if (i.severity === "problem") problem = true;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { strings } from "../src/i18n";
-import { baseFor, collectIncidents, computeKpis, FILTER_PANELS, homeHealth, kpiMatch, panelInFilter, pulseState, visibleFor } from "../src/overview";
+import { baseFor, collectIncidents, computeKpis, FILTER_PANELS, homeHealth, itemIncidents, kpiMatch, panelInFilter, pulseState, stillFailing, visibleFor } from "../src/overview";
+import { heroAttached, heroCount, heroDetached, resetViewState, viewState } from "../src/viewstate";
 import type { StatusPayload } from "../src/types";
 
 const t = strings("en");
@@ -159,3 +160,60 @@ describe("certificates still being read", () => {
     expect(baseFor({ entries: [{ entry_id: "a", monitors: [] }] }, { tags: [] }, t, "en", "en")!.expiryPending).toBe(0);
   });
 });
+
+describe("several open incidents on one monitor (one per alert rule)", () => {
+  const two: StatusPayload = {
+    entries: [
+      {
+        entry_id: "e",
+        monitors: [{ id: "api", name: "Shop API", status: "down", open_incident: { id: 1, acknowledged: true, title: "Shop API: Status code" } }],
+        incidents: [
+          { id: 1, title: "Shop API: Status code", monitor_id: "api", acknowledged: true, started_at: "2026-12-12T10:00:00Z", severity: "critical" },
+          { id: 2, title: "Shop API: Response time", monitor_id: "api", acknowledged: false, started_at: "2026-12-12T11:00:00Z", severity: "critical" },
+        ],
+      },
+    ],
+  };
+  const base = baseFor(two, { tags: [] }, t, "en", "en")!;
+  const api = base.items.find((i) => i.name === "Shop API")!;
+  it("counts all of them and acts on the one nobody acknowledged", () => {
+    expect(itemIncidents(base, api)).toEqual({ count: 2, ackedCount: 1, acked: false, title: "Shop API: Response time", ackTarget: 2, target: null });
+  });
+  it("never calls the item acknowledged while one isn't, and the pulse stays red", () => {
+    expect(pulseState(base)).toEqual({ state: "problem", ping: true });
+  });
+  it("one incident: Resolve targets it; acknowledged: nothing to acknowledge", () => {
+    const one = baseFor({ entries: [{ ...two.entries[0]!, incidents: [two.entries[0]!.incidents![0]!] }] }, { tags: [] }, t, "en", "en")!;
+    const item = one.items.find((i) => i.name === "Shop API")!;
+    expect(itemIncidents(one, item)).toMatchObject({ count: 1, acked: true, ackTarget: null, target: 1 });
+  });
+  it("falls back to the item's own incident and knows when nothing is open", () => {
+    const own = baseFor({ entries: [{ entry_id: "e", monitors: two.entries[0]!.monitors }] }, { tags: [] }, t, "en", "en")!;
+    const item = own.items.find((i) => i.name === "Shop API")!;
+    expect(itemIncidents({ incidents: [] }, item)).toMatchObject({ count: 1, acked: true, target: 1 });
+    const up = own.items.find((i) => i.name === "Shop API")!;
+    if (up.kind !== "monitors") throw new Error("expected a monitor");
+    expect(itemIncidents({ incidents: [] }, { ...up, m: { ...up.m, open_incident: null } })).toBeNull();
+  });
+  it("knows whether the check is still failing (for the Resolve warning)", () => {
+    expect(stillFailing(api)).toBe(true);
+    const all = baseFor(p, { tags: [] }, t, "en", "en")!;
+    expect(all.items.filter(stillFailing).map((i) => i.name).sort()).toEqual(all.items.filter((i) => i.severity === "problem" || i.status === "degraded").map((i) => i.name).sort());
+  });
+});
+
+describe("tile filters stay on the page that set them", () => {
+  it("clears when the last headline leaves", () => {
+    resetViewState();
+    heroAttached();
+    heroAttached();
+    viewState.set({ filter: "hosts", query: "x" });
+    heroDetached();
+    expect(viewState.state.filter).toBe("hosts");
+    heroDetached();
+    expect(viewState.state).toEqual({ query: "", filter: null });
+    heroDetached();
+    expect(heroCount()).toBe(0);
+  });
+});
+

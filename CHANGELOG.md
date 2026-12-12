@@ -25,6 +25,15 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   links to it.
 - The response-time preview on a monitor tile disappears when the pointer
   leaves, on blur, when a dialog opens or a filter changes, and never on touch.
+- **Acknowledge acts on the incident you clicked.** A monitor can have several
+  open incidents (one per alert rule); every button now sends its own
+  incident's number, and a monitor counts as acknowledged only when all of
+  them are.
+- A tile clicked on the WatchFor dashboard no longer hides panels you placed
+  on your own dashboards: leaving the page clears it. Esc clears it only while
+  you are in the dashboard, never inside a dialog.
+- A v0.1 dashboard set to show only incidents keeps its headline.
+- Lithuanian: "acknowledge" is "perimti" everywhere, as in WatchFor.
 
 ### New
 
@@ -32,11 +41,17 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   health › Device health watch"), what is wrong, since when, acknowledged or
   not, Acknowledge (admins) and *Open in WatchFor*. Every item with an open
   incident carries an *Incident open* badge.
+- **Resolve** (admins) next to Acknowledge — in Open incidents, Needs
+  attention and the detail dialog, which now lists every open incident of the
+  item. It asks first and says what happens next: resolving resets the alert
+  rule's failure count, so a check that is still failing opens a new incident
+  when the rule fires again.
 - **The headline names the problem** ("1 problem: Device health — 4 low
   batteries · incident open, acknowledged"; an incident on a monitor this
   dashboard doesn't show is named too) and shows WatchFor's live status
-  pulse (red, amber, blue, green, grey). CSS only; still under *reduce motion*
-  and while the page is hidden.
+  pulse (red, amber, blue, green, grey). CSS only; still under *reduce motion*,
+  while the page is hidden and while it is scrolled away (also the pulses on
+  open-incident rows).
 - Tiles say something useful ("all 37 monitors up", "35 up · 1 needs
   attention", "Device health · acknowledged", "last ping 20 s ago"); panels
   say whether they come from Home Assistant or WatchFor.

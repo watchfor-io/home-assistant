@@ -38,6 +38,26 @@ class Store {
 
 export const viewState = new Store();
 
+/*
+ * Tile filters and search belong to the page with the headline (hero) that sets them. When the last
+ * hero leaves (another view, another dashboard), they are cleared, so panels placed on the person's own
+ * dashboards never stay filtered by a tile clicked elsewhere.
+ */
+let heroes = 0;
+
+export function heroAttached(): void {
+  heroes++;
+}
+
+export function heroDetached(): void {
+  heroes = Math.max(0, heroes - 1);
+  if (!heroes) viewState.set({ query: "", filter: null });
+}
+
+export function heroCount(): number {
+  return heroes;
+}
+
 /* ------------------------------------------------------------------ */
 /* Pinned monitors (large tiles) — HA frontend user data, key `watchfor_pinned`. */
 
@@ -81,6 +101,7 @@ export async function togglePin(hass: HomeAssistant, monitorId: string): Promise
 /** For tests. */
 export function resetViewState(): void {
   viewState.state = { query: "", filter: null };
+  heroes = 0;
   pins = [];
   loaded = null;
 }

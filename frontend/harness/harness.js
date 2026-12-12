@@ -75,7 +75,7 @@ function haChrome(active, tabs) {
 
 async function renderStrategy(viewIdx) {
   const Strategy = customElements.get("ll-strategy-dashboard-watchfor");
-  const { hass } = hassFor(q.get("scenario") || "owner");
+  const { hass } = hassFor(q.get("scenario") || "owner", { admin: q.get("admin") !== "0" });
   await new Promise((r) => setTimeout(r, 80));
   const cfg = await Strategy.generate({ type: "custom:watchfor" }, hass);
   // The Certificates tab stays once it was generated, even if every certificate monitor is later deleted.

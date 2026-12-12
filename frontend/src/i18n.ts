@@ -59,6 +59,15 @@ export interface Strings {
   acknowledging: string;
   ackDone: string;
   ackFailed(msg: string): string;
+  resolve: string;
+  resolving: string;
+  resolveDone: string;
+  resolveFailed(msg: string): string;
+  resolveTitle: string;
+  resolveBody(title: string): string;
+  resolveStillFailing: string;
+  resolveMaybeFailing: string;
+  cancel: string;
   sslDays(n: number): string;
   cpu: string;
   ram: string;
@@ -299,6 +308,15 @@ const en: Strings = {
   acknowledging: "Acknowledging…",
   ackDone: "Incident acknowledged",
   ackFailed: (msg) => `Couldn't acknowledge: ${msg}`,
+  resolve: "Resolve",
+  resolving: "Resolving…",
+  resolveDone: "Incident resolved",
+  resolveFailed: (msg) => `Couldn't resolve: ${msg}`,
+  resolveTitle: "Resolve this incident?",
+  resolveBody: (title) => `"${title}" will be closed in WatchFor.`,
+  resolveStillFailing: "The check is still failing, so WatchFor opens a new incident when the alert rule fires again — its failure count starts over.",
+  resolveMaybeFailing: "If the check is still failing, WatchFor opens a new incident when the alert rule fires again.",
+  cancel: "Cancel",
   sslDays: (n) => (n <= 0 ? "SSL expired" : `SSL ${n} d`),
   cpu: "CPU",
   ram: "RAM",
@@ -594,8 +612,8 @@ const lt: Strings = {
   incidentsOpen: (n, acked) => {
     const base = `${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })}`;
     if (!acked) return base;
-    if (n === 1) return `${base} (patvirtintas)`;
-    return acked === n ? `${base} (visi patvirtinti)` : `${base} (patvirtinta: ${acked})`;
+    if (n === 1) return `${base} (perimtas)`;
+    return acked === n ? `${base} (visi perimti)` : `${base} (perimta: ${acked})`;
   },
   updated: (rel) => `Atnaujinta ${rel}`,
   andMore: (n) => `ir dar ${n}`,
@@ -619,11 +637,20 @@ const lt: Strings = {
   hide: "Slėpti",
   showMore: (n) => `Rodyti dar ${n}`,
   incident: "Incidentas",
-  acknowledged: "Patvirtintas",
-  acknowledge: "Patvirtinti",
-  acknowledging: "Tvirtinama…",
-  ackDone: "Incidentas patvirtintas",
-  ackFailed: (msg) => `Nepavyko patvirtinti: ${msg}`,
+  acknowledged: "Perimtas",
+  acknowledge: "Perimti",
+  acknowledging: "Perimama…",
+  ackDone: "Incidentas perimtas",
+  ackFailed: (msg) => `Nepavyko perimti: ${msg}`,
+  resolve: "Išspręsti",
+  resolving: "Sprendžiama…",
+  resolveDone: "Incidentas išspręstas",
+  resolveFailed: (msg) => `Nepavyko išspręsti: ${msg}`,
+  resolveTitle: "Išspręsti šį incidentą?",
+  resolveBody: (title) => `„${title}“ bus uždarytas WatchFor.`,
+  resolveStillFailing: "Patikra vis dar nepavyksta, todėl WatchFor atidarys naują incidentą, kai įspėjimo taisyklė vėl suveiks – nesėkmės skaičiuojamos iš naujo.",
+  resolveMaybeFailing: "Jei patikra vis dar nepavyksta, WatchFor atidarys naują incidentą, kai įspėjimo taisyklė vėl suveiks.",
+  cancel: "Atšaukti",
   sslDays: (n) => (n <= 0 ? "SSL nebegalioja" : `SSL ${n} d.`),
   cpu: "CPU",
   ram: "RAM",

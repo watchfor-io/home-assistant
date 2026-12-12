@@ -200,6 +200,91 @@ check("lone incident outside the dashboard: headline names it", /Incident open: 
 check("…and the pulse is red", (await p3.locator("watchfor-panel-card").first().locator(".pulse.s-problem").count()) === 1);
 await p3.close();
 
+// Two open incidents on one monitor: every button acts on its own row's incident.
+{
+  const p4 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p4.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
+  await p4.waitForFunction(() => window.__wf?.ready === true);
+  await p4.waitForTimeout(600);
+  const inc = p4.locator("watchfor-panel-card").nth(1);
+  const svc = () => p4.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.map((s) => `${s.service}:${s.data.incident_id}`));
+  const head = (await p4.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "";
+  check("headline never says acknowledged while another incident of it isn't", !/Shop API[^·]*· incident open, acknowledged/.test(head), head);
+  const ackB = inc.getByRole("button", { name: "Acknowledge: Shop API: Response time" });
+  check("the unacknowledged row has Acknowledge; the acknowledged one doesn't", (await ackB.count()) === 1 && (await inc.getByRole("button", { name: "Acknowledge: Shop API: Status code" }).count()) === 0);
+  await ackB.click();
+  await p4.waitForTimeout(80);
+  check("busy state on the clicked row only", /Acknowledging/.test((await ackB.textContent()) ?? "") && (await inc.locator("button", { hasText: "Acknowledging" }).count()) === 1);
+  await p4.waitForTimeout(700);
+  check("Acknowledge sends that row's incident id (not the monitor's current one)", (await svc()).includes("acknowledge_incident:5302"), (await svc()).join(","));
+  // Resolve asks first, and says the check is still failing.
+  await inc.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await p4.waitForTimeout(300);
+  const dlg = inc.locator("watchfor-confirm dialog");
+  check("Resolve asks for confirmation", await dlg.evaluate((d) => d.open));
+  const body = (await dlg.textContent()) ?? "";
+  check("…naming the incident and that a still-failing check opens a new one", /"Shop API: Status code" will be closed/.test(body) && /still failing/.test(body), body.replace(/\s+/g, " ").slice(0, 200));
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await p4.waitForTimeout(300);
+  check("Cancel resolves nothing", !(await svc()).some((s) => s.startsWith("resolve_incident")));
+  await inc.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await p4.waitForTimeout(300);
+  await dlg.getByRole("button", { name: "Resolve", exact: true }).click();
+  await p4.waitForTimeout(900);
+  check("Resolve sends that row's incident id", (await svc()).includes("resolve_incident:5301"), (await svc()).join(","));
+  check("…and the row goes away", (await inc.locator(".inc-row", { hasText: "Status code" }).count()) === 0);
+  // The detail dialog lists the item's open incidents with the same actions.
+  await p4.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Shop API" }).first().click();
+  await p4.waitForTimeout(500);
+  const det = p4.locator("watchfor-panel-card").nth(3).locator("watchfor-detail");
+  check("detail shows the open incident with Resolve", (await det.getByRole("button", { name: /^Resolve: Shop API/ }).count()) >= 1);
+  await p4.keyboard.press("Escape");
+  await p4.close();
+  // Not an admin: no Acknowledge, no Resolve.
+  const p5 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p5.goto(`${base}?view=v2&scenario=owner&variant=twoinc&admin=0&push=0`);
+  await p5.waitForFunction(() => window.__wf?.ready === true);
+  await p5.waitForTimeout(600);
+  const cnt = await p5.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].reduce((a, c) => a + [...(c.shadowRoot?.querySelectorAll("button") ?? [])].filter((b) => /^(Acknowledge|Resolve)/.test(b.textContent?.trim() ?? "")).length, 0));
+  check("non-admins see no Acknowledge or Resolve", cnt === 0, String(cnt));
+  await p5.close();
+}
+
+// A tile clicked on the WatchFor dashboard never filters panels elsewhere: leaving clears it.
+{
+  const p6 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p6.goto(`${base}?view=v2&scenario=owner&variant=unack&push=0`);
+  await p6.waitForFunction(() => window.__wf?.ready === true);
+  await p6.waitForTimeout(600);
+  const c6 = (n) => p6.locator("watchfor-panel-card").nth(n);
+  await c6(0).getByRole("button", { name: /^Servers/ }).click();
+  await p6.waitForTimeout(150);
+  check("(setup) Servers tile hides the monitor grid", (await c6(3).evaluate((e) => e.hasAttribute("hidden"))) === true);
+  // Esc with focus outside our cards leaves the filter alone.
+  await p6.evaluate(() => document.activeElement?.blur?.());
+  await p6.evaluate(() => { for (const c of document.querySelectorAll("watchfor-panel-card")) c.shadowRoot?.activeElement?.blur?.(); });
+  await p6.keyboard.press("Escape");
+  await p6.waitForTimeout(150);
+  check("Esc outside our cards doesn't clear the tile", (await c6(3).evaluate((e) => e.hasAttribute("hidden"))) === true);
+  // Pulses on open-incident rows rest when scrolled away.
+  await p6.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p6.waitForTimeout(100);
+  await c6(0).evaluate((el) => el.remove());
+  await p6.waitForTimeout(200);
+  check("removing the headline (leaving the page) clears the filter", (await c6(2).evaluate((e) => e.hasAttribute("hidden"))) === false && (await c6(2).locator("button.mtile").count()) > 30);
+  await p6.close();
+  const p7 = await browser.newPage({ viewport: { width: 1300, height: 700 } });
+  await p7.goto(`${base}?view=v2&scenario=owner&variant=unack&push=0`);
+  await p7.waitForFunction(() => window.__wf?.ready === true);
+  await p7.waitForTimeout(600);
+  const rowPulse = () => p7.locator("watchfor-panel-card").nth(1).locator(".inc-row .pulse").first().getAttribute("class");
+  check("incident-row pulse runs while visible", !/still/.test((await rowPulse()) ?? ""), String(await rowPulse()));
+  await p7.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p7.waitForTimeout(400);
+  check("…and rests when scrolled away", /still/.test((await rowPulse()) ?? ""), String(await rowPulse()));
+  await p7.close();
+}
+
 // The full Certificates view ignores a filter left on from the overview (it has no hero to show it).
 const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 await p2.goto(`${base}?view=v2certs&push=0`);

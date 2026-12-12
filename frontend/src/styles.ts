@@ -98,6 +98,15 @@ export const baseStyles = css`
     color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wf-primary) 55%, transparent);
   }
+  /* Secondary action next to a primary one (e.g. Resolve beside Acknowledge). */
+  .btn.text {
+    background: transparent;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    padding-inline: 8px;
+  }
+  .btn.text:hover {
+    background: color-mix(in srgb, var(--wf-primary) 10%, transparent);
+  }
   .btn[disabled] {
     opacity: 0.6;
     cursor: progress;

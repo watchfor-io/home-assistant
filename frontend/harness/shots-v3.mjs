@@ -30,6 +30,8 @@ const CASES = {
   "many-monitors": ["view=v2&scenario=owner&variant=big", /^Monitors/],
   "search-and-filter": ["view=v2&scenario=owner", /^Monitors/, "shop"],
   "error-state": ["view=v2&scenario=error", null],
+  "two-incidents": ["view=v2&scenario=owner&variant=twoinc", /^Open incidents/],
+  "resolve-confirm": ["view=v2&scenario=owner&variant=twoinc", /^Open incidents/, "@resolve"],
   "lithuanian": ["view=v2&scenario=owner&lang=lt", null],
 };
 
@@ -49,7 +51,10 @@ for (const [name, [query, tile, typed]] of Object.entries(CASES)) {
         if (await btn.count()) await btn.first().click();
         await page.waitForTimeout(250);
       }
-      if (typed) {
+      if (typed === "@resolve") {
+        await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: Shop API: Status code/ }).click();
+        await page.waitForTimeout(400);
+      } else if (typed) {
         await page.locator("watchfor-panel-card").first().locator("input").fill(typed);
         await page.waitForTimeout(250);
         await page.locator("body").click({ position: { x: 2, y: 2 } });

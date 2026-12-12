@@ -295,8 +295,10 @@ itself and keeps itself up to date.
   tile again, press Esc or *Clear filter* to go back.
 - **Open incidents**: each one with WatchFor's title, where it comes from
   ("Home health › Device health watch"), what is wrong, since when, whether
-  someone acknowledged it, and *Open in WatchFor*. Everything with an open
-  incident carries an *Incident open* badge.
+  someone acknowledged it, *Acknowledge* and *Resolve* (admins; Resolve asks
+  first and warns when the check is still failing, since WatchFor then opens a
+  new incident when the alert rule fires again), and *Open in WatchFor*.
+  Everything with an open incident carries an *Incident open* badge.
 - *Needs attention* (each problem once, with every offline device and
   "since …"), *Home health* (checked by Home Assistant), all monitors grouped
   by type, servers (from WatchFor), and **Certificates & domains**: every known

@@ -18,7 +18,9 @@ import {
   computeKpis,
   homeHealth,
   isExpiringSoon,
+  itemIncidents,
   panelInFilter,
+  stillFailing,
   pulseState,
   visibleFor,
   type Base,
@@ -32,7 +34,8 @@ import { panelStyles } from "./panel-styles";
 import { highlightRanges, search, type Query, type SearchResult } from "./search";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
-import { loadPins, onPins, pinned, viewState, type KpiFilter, type ViewState } from "./viewstate";
+import { confirmIn } from "./confirm";
+import { heroAttached, heroDetached, loadPins, onPins, pinned, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 export type PanelPart = "hero" | "incidents" | "attention" | "watches" | "monitors" | "hosts" | "certificates" | "row";
 export const PANEL_PARTS: PanelPart[] = ["hero", "incidents", "attention", "watches", "monitors", "hosts", "certificates"];
@@ -109,6 +112,7 @@ export class WatchforPanelCard extends LitElement {
   private _unsubs: (() => void)[] = [];
   private _tick: ReturnType<typeof setInterval> | undefined;
   private _hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  private _heroCounted = false;
   private _base: Base | null = null;
   private _vis: Visible | null = null;
   private readonly _onVisibility = () => this._syncTicker();
@@ -194,14 +198,17 @@ export class WatchforPanelCard extends LitElement {
     if (this._hass) this._attach();
     document.addEventListener("visibilitychange", this._onVisibility);
     if (this._has("hero")) {
+      heroAttached();
+      this._heroCounted = true;
       window.addEventListener("keydown", this._onKey);
-      if (typeof IntersectionObserver !== "undefined") {
-        this._io = new IntersectionObserver((entries) => {
-          this._offscreen = !entries.some((e) => e.isIntersecting);
-          this._syncTicker();
-        });
-        this._io.observe(this);
-      }
+    }
+    // Pulses rest while scrolled away: the headline's and the open-incident rows'.
+    if ((this._has("hero") || this._has("incidents")) && typeof IntersectionObserver !== "undefined") {
+      this._io = new IntersectionObserver((entries) => {
+        this._offscreen = !entries.some((e) => e.isIntersecting);
+        this._syncTicker();
+      });
+      this._io.observe(this);
     }
     this._syncTicker();
   }
@@ -212,6 +219,10 @@ export class WatchforPanelCard extends LitElement {
     this._unsubs = [];
     document.removeEventListener("visibilitychange", this._onVisibility);
     window.removeEventListener("keydown", this._onKey);
+    if (this._heroCounted) {
+      this._heroCounted = false;
+      heroDetached();
+    }
     this._io?.disconnect();
     this._io = undefined;
     if (this._tick !== undefined) clearInterval(this._tick);
@@ -265,7 +276,21 @@ export class WatchforPanelCard extends LitElement {
 
   protected override updated(): void {
     if (this._has("monitors")) this._syncPins();
+    this._refreshDetail();
     this._syncHidden();
+  }
+
+  private _incidentsOf(i: Item): IncidentRow[] {
+    return this._base?.incidents.filter((r) => r.source?.key === i.key) ?? [];
+  }
+
+  /** An open detail dialog follows new data (an acknowledged or resolved incident, a status change). */
+  private _refreshDetail(): void {
+    const d = this.renderRoot.querySelector("watchfor-detail") as WatchforDetail | null;
+    const key = d?.openKey;
+    if (!d || !key || !this._base) return;
+    const fresh = this._base.items.find((x) => x.key === key);
+    if (fresh) d.refresh(fresh, this._incidentsOf(fresh));
   }
 
   /**
@@ -322,16 +347,16 @@ export class WatchforPanelCard extends LitElement {
       d = document.createElement("watchfor-detail") as WatchforDetail;
       this.renderRoot.appendChild(d);
     }
-    d.show(i, this._hass);
+    d.show(i, this._hass, this._incidentsOf(i));
   }
 
-  private async _ack(ev: Event, i: Item): Promise<void> {
+  /** Acknowledge exactly this incident (a monitor can have several open at once, one per rule). */
+  private async _ack(ev: Event, id: number | string, entryId: string | null | undefined): Promise<void> {
     ev.stopPropagation();
-    const inc = itemIncident(i);
-    if (!inc || !this._hass || this._busy) return;
-    this._busy = String(inc.id);
+    if (!this._hass || this._busy) return;
+    this._busy = `ack:${id}`;
     try {
-      await this._hass.callService("watchfor", "acknowledge_incident", { incident_id: inc.id, config_entry_id: i.entryId });
+      await this._hass.callService("watchfor", "acknowledge_incident", { incident_id: id, ...(entryId ? { config_entry_id: entryId } : {}) });
       toast(this, this._t.ackDone);
     } catch (err) {
       toast(this, this._t.ackFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
@@ -339,6 +364,34 @@ export class WatchforPanelCard extends LitElement {
       this._busy = "";
     }
   }
+  /**
+   * Resolve exactly this incident, after a confirmation that says what happens next: WatchFor resets the
+   * rule's failure count, so a check that is still failing opens a new incident when the rule fires again.
+   */
+  private async _resolve(ev: Event, id: number | string, entryId: string | null | undefined, title: string, source: Item | null): Promise<void> {
+    ev.stopPropagation();
+    if (!this._hass || this._busy) return;
+    const t = this._t;
+    const failing = source ? stillFailing(source) : null;
+    const ok = await confirmIn(this.renderRoot, {
+      title: t.resolveTitle,
+      body: t.resolveBody(title),
+      note: failing === true ? t.resolveStillFailing : failing === null ? t.resolveMaybeFailing : null,
+      confirm: t.resolve,
+      cancel: t.cancel,
+    });
+    if (!ok || !this._hass || this._busy) return;
+    this._busy = `res:${id}`;
+    try {
+      await this._hass.callService("watchfor", "resolve_incident", { incident_id: id, ...(entryId ? { config_entry_id: entryId } : {}) });
+      toast(this, t.resolveDone);
+    } catch (err) {
+      toast(this, t.resolveFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
+    } finally {
+      this._busy = "";
+    }
+  }
+
 
   private _toggle(set: "_open" | "_groupsOpen" | "_shut", key: string): void {
     const next = new Set(this[set]);
@@ -360,7 +413,9 @@ export class WatchforPanelCard extends LitElement {
   private _globalKey(e: KeyboardEvent): void {
     const path = e.composedPath();
     const typing = path.some((n) => n instanceof HTMLElement && (n.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)));
-    if (e.key === "Escape" && !typing && this._vs.filter && !path.some((n) => n instanceof HTMLElement && n.tagName === "WATCHFOR-DETAIL")) {
+    const inCard = path.some((n) => n instanceof HTMLElement && n.tagName === "WATCHFOR-PANEL-CARD");
+    const inDialog = path.some((n) => n instanceof HTMLElement && (n.tagName === "WATCHFOR-DETAIL" || n.tagName === "WATCHFOR-CONFIRM" || n.tagName === "DIALOG" || n.tagName === "HA-DIALOG" || n.tagName === "HA-MD-DIALOG"));
+    if (e.key === "Escape" && !typing && this._vs.filter && inCard && !inDialog) {
       viewState.set({ filter: null });
       return;
     }
@@ -509,12 +564,13 @@ export class WatchforPanelCard extends LitElement {
     if (lead.length === 1) {
       const i = lead[0]!;
       const text = problems.length ? t.headOne(i.name, this._what(i)) : `${t.needAttention(1)}: ${i.name}${this._what(i) ? ` — ${this._what(i)}` : ""}`;
-      const own = itemIncident(i);
-      const inc = own ? t.headIncident(!!own.acknowledged) : incText;
+      // Every open incident of this item, not only the monitor's current one.
+      const own = itemIncidents(b, i);
+      const inc = own ? (own.count > 1 ? t.headIncidents(own.count, own.ackedCount) : t.headIncident(own.acked)) : incText;
       const others = attention.filter((x) => x !== i);
       const sub = [
         others.length ? t.alsoAttention(others.slice(0, 3).map((x) => x.name).join(", ") + (others.length > 3 ? ` ${t.andMore(others.length - 3)}` : "")) : null,
-        own && incidents.length > 1 ? t.headIncidents(incidents.length, acked) : null,
+        own && incidents.length > own.count ? t.headIncidents(incidents.length, acked) : null,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -591,6 +647,14 @@ export class WatchforPanelCard extends LitElement {
   }
 
   /** The line next to the active filter: what the tile shows ("37 monitors · all up"), or the search result count. */
+  /** The open incidents a search keeps (by their item, or by title when they have none here). */
+  private _incidentRows(b: Base): IncidentRow[] {
+    const vis = this._vis;
+    if (!vis || vis.q.empty) return b.incidents;
+    const words = vis.q.words.join(" ");
+    return b.incidents.filter((r) => (r.source ? !!vis.keys?.has(r.source.key) : r.title.toLowerCase().includes(words)));
+  }
+
   private _filterCount(b: Base): string {
     const t = this._t;
     const f = this._vs.filter;
@@ -602,7 +666,7 @@ export class WatchforPanelCard extends LitElement {
       return t.domCerts(list.filter((e) => e.kind === "certificate").length, list.filter((e) => e.kind === "domain").length, list.filter((e) => isExpiringSoon(e.days)).length);
     }
     if (f === "incidents") {
-      const rows = b.incidents.filter((r) => !searching || !r.source || shown(r.source));
+      const rows = this._incidentRows(b);
       return rows.length ? t.domIncidents(rows.length, rows.filter((r) => r.acknowledged).length) : t.noResults;
     }
     const list = b.items.filter(shown);
@@ -781,7 +845,7 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const vis = this._vis;
     const searching = !!vis && !vis.q.empty;
-    const rows = b.incidents.filter((r) => !searching || (r.source ? vis!.keys!.has(r.source.key) : r.title.toLowerCase().includes(vis!.q.words.join(" "))));
+    const rows = this._incidentRows(b);
     const focused = this._vs.filter === "incidents";
     if (!panelInFilter("incidents", this._vs.filter)) return html``;
     if (!rows.length && !focused) return html``;
@@ -794,7 +858,6 @@ export class WatchforPanelCard extends LitElement {
             const d = r.source?.kind === "watches" ? b.details.get(r.source.key) : null;
             const why = d ? detailSummary(d, t) : r.source ? this._what(r.source) : (r.reason ?? "");
             const url = safeUrl(r.url ?? r.source?.url ?? null);
-            const inc = r.source ? itemIncident(r.source) : null;
             return html`<li class="inc-row tone-${r.acknowledged ? "work" : "error"}">
               <span class="status-icon">${r.acknowledged ? icon(ICONS.incident) : this._pulse(r.severity === "warning" ? "warning" : "problem", true, true)}</span>
               <span class="inc-text">
@@ -805,8 +868,11 @@ export class WatchforPanelCard extends LitElement {
               <span class="inc-side">
                 ${since ? html`<span class="since" title=${absoluteTime(toMillis(r.startedAt), this._hass?.locale) ?? ""}>${since}</span>` : nothing}
                 <span class="chip tone-${r.acknowledged ? "work" : "error"}">${r.acknowledged ? t.incidentAcked : t.incidentNotAcked}</span>
-                ${!r.acknowledged && admin && r.source && inc
-                  ? html`<button class="btn sm" ?disabled=${this._busy === String(r.id)} @click=${(e: Event) => this._ack(e, r.source!)}>${this._busy === String(r.id) ? t.acknowledging : t.acknowledge}</button>`
+                ${!r.acknowledged && admin
+                  ? html`<button class="btn sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, r.id, r.entryId)} aria-label=${`${t.acknowledge}: ${r.title}`}>${this._busy === `ack:${r.id}` ? t.acknowledging : t.acknowledge}</button>`
+                  : nothing}
+                ${admin
+                  ? html`<button class="btn text sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, r.id, r.entryId, r.title, r.source)} aria-label=${`${t.resolve}: ${r.title}`}>${this._busy === `res:${r.id}` ? t.resolving : t.resolve}</button>`
                   : nothing}
                 ${r.source ? html`<button class="icon-btn" @click=${() => this._detail(r.source!)} title=${t.details} aria-label=${`${t.details}: ${r.title}`}>${icon(ICONS.chevronRight)}</button>` : nothing}
                 ${url ? html`<a class="btn outline sm" href=${url} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.openInWatchfor}</a>` : nothing}
@@ -841,7 +907,7 @@ export class WatchforPanelCard extends LitElement {
   private _attRow(i: Item, autoOpen = false): TemplateResult {
     const t = this._t;
     const tone = severityTone(i.severity === "ok" || i.severity === "neutral" ? "warning" : i.severity);
-    const inc = itemIncident(i);
+    const inc = this._base ? itemIncidents(this._base, i) : null;
     const d = i.kind === "watches" ? this._base?.details.get(i.key) : null;
     const open = autoOpen ? !this._shut.has(i.key) : this._open.has(i.key);
     let summary = "";
@@ -850,7 +916,7 @@ export class WatchforPanelCard extends LitElement {
     if (i.kind === "watches") {
       path = WATCH_ICONS[watchIconKey(i.w)];
       summary = d ? detailSummary(d, t) : (i.w.reason ?? t.watchState[i.watchState] ?? "");
-      sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(inc?.started_at ?? null);
+      sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
     } else if (i.kind === "hosts") {
       path = ICONS.server;
       summary = i.hottest ? `${i.hottest.what === "cpu" ? t.cpu : i.hottest.what === "ram" ? t.ram : t.disk} ${formatPercent(i.hottest.pct, this._numLoc, this._lang)}` : (t.hostStatus[i.status] ?? i.status);
@@ -859,7 +925,7 @@ export class WatchforPanelCard extends LitElement {
       path = i.severity === "ok" ? monitorTypeIcon(i.m.type) : severityIcon(i.severity, i.status);
       const ssl = i.sslWarn && typeof i.m.ssl_days_left === "number" ? t.sslDays(i.m.ssl_days_left) : null;
       summary = [t.status[i.status] ?? i.status, ssl, prettyTarget(i.m.target, i.m.type)].filter(Boolean).join(" · ");
-      sinceMs = toMillis(inc?.started_at ?? null);
+      sinceMs = toMillis(itemIncident(i)?.started_at ?? null);
     }
     const since = sinceLabel(sinceMs, this._now, t, this._lang, this._h12);
     const admin = !!this._hass?.user?.is_admin;
@@ -877,9 +943,12 @@ export class WatchforPanelCard extends LitElement {
           ${expandable ? icon(open ? ICONS.chevronUp : ICONS.chevronDown, "icon chev") : nothing}
         </button>
         <div class="att-actions">
-          ${inc ? this._incidentChip(!!inc.acknowledged, inc.title) : nothing}
-          ${inc && !inc.acknowledged && admin
-            ? html`<button class="btn sm" ?disabled=${this._busy === String(inc.id)} @click=${(e: Event) => this._ack(e, i)} aria-label=${`${t.acknowledge}: ${i.name}`}>${this._busy === String(inc.id) ? t.acknowledging : t.acknowledge}</button>`
+          ${inc ? this._incidentChip(inc.acked, inc.title) : nothing}
+          ${inc && inc.ackTarget !== null && admin
+            ? html`<button class="btn sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, inc.ackTarget!, i.entryId)} aria-label=${`${t.acknowledge}: ${inc.title ?? i.name}`}>${this._busy === `ack:${inc.ackTarget}` ? t.acknowledging : t.acknowledge}</button>`
+            : nothing}
+          ${inc && inc.count === 1 && inc.target !== null && admin
+            ? html`<button class="btn text sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, inc.target!, i.entryId, inc.title ?? i.name, i)} aria-label=${`${t.resolve}: ${inc.title ?? i.name}`}>${this._busy === `res:${inc.target}` ? t.resolving : t.resolve}</button>`
             : nothing}
           <button class="icon-btn" @click=${() => this._detail(i)} title=${t.details} aria-label=${`${t.details}: ${i.name}`}>${icon(ICONS.chevronRight)}</button>
           ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}: ${i.name}`}>${icon(ICONS.open)}</a>` : nothing}
@@ -924,7 +993,7 @@ export class WatchforPanelCard extends LitElement {
       ${this._head(ICONS.home, only ? t.kpiHa : t.homeHealth, html`<span class="ph-meta">${only ? "" : t.kpiHealthOk(health.ok, health.total)}</span>`, "neutral", t.fromHa)}
       ${watches.length
         ? html`<ul class="wgrid ${only ? "one" : ""}">${watches.map((i) => {
-            const inc = itemIncident(i);
+            const inc = itemIncidents(b, i);
             const tone = i.watchState === "failing" ? "error" : inc ? "warning" : i.watchState === "ok" ? "success" : "neutral";
             const d = b.details.get(i.key);
             let state = i.watchState === "failing" ? (d ? detailSummary(d, t) : t.watchState.failing) : (t.watchState[i.watchState] ?? i.watchState);
@@ -935,7 +1004,7 @@ export class WatchforPanelCard extends LitElement {
             return html`<li><button class="wtile tone-${tone}" @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
               <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws">${state}</span>
-                ${inc ? html`<span class="wi">${this._incidentChip(!!inc.acknowledged, inc.title)}</span>` : nothing}</span>
+                ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title)}</span>` : nothing}</span>
             </button></li>`;
           })}</ul>`
         : nothing}
@@ -1010,10 +1079,10 @@ export class WatchforPanelCard extends LitElement {
       badges.push(html`<span class="badge tone-${expiryTone(m.ssl_days_left)}" title=${t.certificate}>SSL ${t.daysShort(m.ssl_days_left)}</span>`);
     if (certDays === null && typeof m.domain_days_left === "number" && isExpiringSoon(m.domain_days_left))
       badges.push(html`<span class="badge tone-${expiryTone(m.domain_days_left)}" title=${t.domain}>${t.domain} ${t.daysShort(m.domain_days_left)}</span>`);
-    const inc = itemIncident(i);
+    const inc = this._base ? itemIncidents(this._base, i) : null;
     if (inc)
       badges.push(
-        html`<span class="badge tone-${inc.acknowledged ? "work" : "error"}" title=${`${t.incidentOpen} · ${inc.acknowledged ? t.incidentAcked : t.incidentNotAcked}${inc.title ? ` — ${inc.title}` : ""}`}>${icon(ICONS.incident)}<span class="visually-hidden">${t.incidentOpen}, ${inc.acknowledged ? t.incidentAcked : t.incidentNotAcked}</span></span>`,
+        html`<span class="badge tone-${inc.acked ? "work" : "error"}" title=${`${t.incidentOpen} · ${inc.acked ? t.incidentAcked : t.incidentNotAcked}${inc.title ? ` — ${inc.title}` : ""}`}>${icon(ICONS.incident)}<span class="visually-hidden">${t.incidentOpen}, ${inc.acked ? t.incidentAcked : t.incidentNotAcked}</span></span>`,
       );
     const hovered = this._hover === i.key;
     return html`<li>
