@@ -12,7 +12,7 @@ leave your home.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-dark.png">
-  <img alt="The WatchFor dashboard in Home Assistant: problems now, open incidents with an Acknowledge button, and websites with response time and 30-day uptime" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
+  <img alt="The WatchFor dashboard in Home Assistant: status headline, search, KPI tiles for Home Assistant, home health, monitors, servers, incidents and expiring certificates, a Needs attention list with offline devices and a low battery, and Home health watches" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
 </picture>
 
 **Secure by design, in facts:**
