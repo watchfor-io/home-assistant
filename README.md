@@ -279,18 +279,38 @@ actions:
 ## WatchFor dashboard (in the sidebar)
 
 After setup **WatchFor** appears in the sidebar: a dashboard that builds
-itself and keeps itself up to date — a status headline with KPI tiles (Home
-Assistant online, home health, monitors, servers, open incidents, expiring
-soon) that filter everything below, *Needs attention* (each problem once,
-with every offline device and "since …"), *Home health*, all monitors grouped
-by type, servers, and *Certificates & domains*. Click anything for a detail
-dialog (response time, 30-day uptime, certificate/domain days, recent
-incidents, Check now / Pause for admins); press `/` for smart search
-(`down`, `ssl<14`, `tag:prod`, Lithuanian words too). Pencil › edit to limit
-it to monitors with certain tags; it is an ordinary dashboard under
-*Settings › Dashboards*. The panels are also available as
-`custom:watchfor-panel-card` (`part: hero | attention | watches | monitors |
-hosts | certificates`) for your own dashboards.
+itself and keeps itself up to date.
+
+- **Status headline** that names the problem and its incident ("1 problem:
+  Device health — 4 low batteries · incident open, acknowledged") next to a
+  live status pulse in WatchFor's colours: red = something is wrong and nobody
+  acknowledged it, amber = a warning or a certificate/domain expiring within 30
+  days, blue = every open incident is acknowledged, green = all clear, grey =
+  no data. The pulse is CSS only, rests while the page is hidden or scrolled
+  away, and stays still with *reduce motion*.
+- **Tiles** (Home Assistant online, Home health, Monitors, Servers, Open
+  incidents, Expiring soon): a click shows that whole area — every monitor,
+  every server, every watch, every certificate — with problems first and a
+  plain count ("37 monitors · all up"); the other panels step aside. Click the
+  tile again, press Esc or *Clear filter* to go back.
+- **Open incidents**: each one with WatchFor's title, where it comes from
+  ("Home health › Device health watch"), what is wrong, since when, whether
+  someone acknowledged it, and *Open in WatchFor*. Everything with an open
+  incident carries an *Incident open* badge.
+- *Needs attention* (each problem once, with every offline device and
+  "since …"), *Home health* (checked by Home Assistant), all monitors grouped
+  by type, servers (from WatchFor), and **Certificates & domains**: every known
+  certificate and domain with its expiry date and days left (≤ 7 days red,
+  ≤ 30 amber).
+- Click anything for a detail dialog (response time, 30-day uptime,
+  certificate/domain days, recent incidents, Check now / Pause for admins);
+  press `/` for smart search (`down`, `ssl<14`, `tag:prod`, Lithuanian words
+  too).
+
+Pencil › edit to limit it to monitors with certain tags; it is an ordinary
+dashboard under *Settings › Dashboards*. The panels are also available as
+`custom:watchfor-panel-card` (`part: hero | incidents | attention | watches |
+monitors | hosts | certificates`) for your own dashboards.
 
 - Turn it off under *Configure › Monitors shown in Home Assistant › Show
   WatchFor in the sidebar* (or at setup). Off removes only the dashboard the

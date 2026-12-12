@@ -48,6 +48,8 @@ export function buildDashboard(config: StrategyConfig | undefined, payload: Stat
     sections.push(section(4, panel("hero")));
   } else {
     if (on("hero")) sections.push(section(4, panel("hero")));
+    // Open incidents: shown only while there are any (the panel renders nothing otherwise).
+    if (on("incidents")) sections.push(section(4, panel("incidents")));
     // Every section spans the full width (HA clamps 4 to the columns that fit) and pairs sit side by side
     // *inside* one card, so a 3-column screen never gets a hole next to a 2-column section.
     const row = (a: StrategySection | null, b: StrategySection | null, extraB: CardConfig = {}) => {

@@ -10,14 +10,14 @@ const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 let total = 0;
-for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog"]) {
+for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack"]) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}?view=${view === "v2dialog" ? "v2" : view}&theme=${theme}&push=0`);
+    await page.goto(`${base}?view=${view === "v2dialog" || view === "v2unack" ? "v2" : view}${view === "v2unack" ? "&scenario=owner&variant=unack" : ""}&theme=${theme}&push=0`);
     await page.waitForFunction(() => window.__wf?.ready === true);
     await page.waitForTimeout(900);
     if (view === "v2dialog") {
-      await page.locator("watchfor-panel-card").nth(2).locator("button.mtile").first().click();
+      await page.locator("watchfor-panel-card").nth(3).locator("button.mtile").first().click();
       await page.waitForTimeout(500);
     }
     await page.addScriptTag({ content: axeSource });

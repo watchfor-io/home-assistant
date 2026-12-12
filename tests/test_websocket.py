@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from unittest.mock import ANY
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
@@ -93,8 +94,10 @@ async def test_status_payload(
         "health_score",
         "monitors_total",
         "monitors_truncated",
+        "expiry_pending",
         "expiring",
         "monitors",
+        "incidents",
         "hosts",
         "watches",
         "available",
@@ -110,6 +113,7 @@ async def test_status_payload(
     assert entry["health_score"] == 80
     assert entry["monitors_total"] == 5
     assert entry["monitors_truncated"] is False
+    assert entry["expiry_pending"] == 0
     assert entry["available"] is True
 
     monitors = entry["monitors"]
@@ -138,6 +142,7 @@ async def test_status_payload(
         "domain_expires_at": None,
         "open_incident": {
             "id": 101,
+            "url": f"{DASH}/incidents/101",
             "title": "API: Status code",
             "started_at": "2026-12-11T09:00:00+00:00",
             "acknowledged": False,
@@ -195,6 +200,9 @@ async def test_status_payload(
         "monitor_id": "hb_backups",
         "icon": "mdi:backup-restore",
         "icon_hint": "backup",
+        "last_ping_at": ANY,
+        "ping_every_s": 600,
+        "alert_after_s": None,
         "problems": 1,
         "items": [
             {
@@ -206,6 +214,19 @@ async def test_status_payload(
             }
         ],
     }
+    assert entry["incidents"] == [
+        {
+            "id": 101,
+            "title": "API: Status code",
+            "monitor_id": "mon_api",
+            "monitor_name": "API",
+            "severity": "critical",
+            "acknowledged": False,
+            "started_at": entry["incidents"][0]["started_at"],
+            "reason": entry["incidents"][0]["reason"],
+            "url": f"{DASH}/incidents/101",
+        }
+    ]
     assert entry["expiring"] == [
         {
             "monitor_id": "mon_ssl",
@@ -241,6 +262,7 @@ async def test_status_edge_cases(hass: HomeAssistant, loaded: MockConfigEntry) -
     assert payload["health_score"] is None
     assert payload["monitors_total"] == 0
     assert payload["monitors_truncated"] is False
+    assert payload["expiry_pending"] == 0
     assert payload["updated_at"] == dt_util.utcnow().isoformat()
 
 

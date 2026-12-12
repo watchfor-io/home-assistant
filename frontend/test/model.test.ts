@@ -379,6 +379,8 @@ describe("config normalisation", () => {
     // v0.1 names map to v2 panels; the new hero is added for old configs.
     expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["servers", "problems"] }).sections).toEqual(["hero", "attention", "hosts"]);
     expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["monitors"] }).sections).toEqual(["monitors"]);
-    expect(normalizeStrategyConfig(undefined).sections).toHaveLength(6);
+    expect(normalizeStrategyConfig(undefined).sections).toHaveLength(7);
+    // "incidents" (v0.1) now means the open-incidents panel itself.
+    expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["problems", "incidents"] }).sections).toEqual(["hero", "incidents", "attention"]);
   });
 });

@@ -2,15 +2,35 @@
 
 import { collectExpiries, isAliveWatch, watchDetails, type Expiry, type WatchDetails } from "./groups";
 import type { Strings } from "./i18n";
+import { toMillis } from "./format";
 import { collectItems, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
 import type { StatusPayload } from "./types";
 import type { KpiFilter } from "./viewstate";
 
+/** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
+export interface IncidentRow {
+  key: string;
+  id: string | number;
+  entryId: string;
+  title: string;
+  acknowledged: boolean;
+  startedAt: string | number | null;
+  severity: string | null;
+  url: string | null;
+  reason: string | null;
+  monitorName: string | null;
+  /** The watch, monitor or server the incident belongs to (null when it isn't on the dashboard). */
+  source: Item | null;
+}
+
 export interface Base {
   items: Item[];
   details: Map<string, WatchDetails | null>;
   expiries: Expiry[];
+  incidents: IncidentRow[];
+  /** Expiries still being read by the integration (after a restart they fill in over a few polls). */
+  expiryPending: number;
   summary: Summary;
   orgName: string | null;
   orgUrl: string | null;
@@ -49,6 +69,8 @@ export function baseFor(
     items,
     details,
     expiries: collectExpiries(payload, scope),
+    incidents: collectIncidents(payload, items, scope.entryId),
+    expiryPending: entries.reduce((n, e) => n + (e.expiry_pending ?? 0), 0),
     summary: summarize(items, payload, { entryId: scope.entryId, tagsOrTypesFiltered: scope.tags.length > 0 }, t, numLocale, lang),
     orgName: org?.name ?? null,
     orgUrl: entries[0]?.organization?.dashboard_url ?? null,
@@ -63,23 +85,135 @@ export function baseFor(
   return base;
 }
 
+/** "Expiring soon": within 30 days (inclusive), the same window WatchFor uses. */
 export const EXPIRING_DAYS = 30;
+export const isExpiringSoon = (days: number): boolean => days <= EXPIRING_DAYS;
 
-export function kpiMatch(i: Item, f: KpiFilter, expiringMonitors: Set<string>): boolean {
+/** Open incidents: the integration's list (every open incident), else the incidents items carry. */
+export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
+  const byMonitor = new Map<string, Item>();
+  for (const i of items) {
+    if (i.kind === "monitors") byMonitor.set(`${i.entryId}|${i.id}`, i);
+    else if (i.kind === "watches" && i.w.monitor_id) byMonitor.set(`${i.entryId}|${i.w.monitor_id}`, i);
+  }
+  const rows: IncidentRow[] = [];
+  const seen = new Set<string>();
+  for (const e of payload.entries ?? []) {
+    if (entryId && e.entry_id !== entryId) continue;
+    for (const x of e.incidents ?? []) {
+      if (!x || x.id === undefined || x.id === null) continue;
+      const key = `${e.entry_id}|${x.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const source = x.monitor_id ? (byMonitor.get(`${e.entry_id}|${x.monitor_id}`) ?? null) : null;
+      rows.push({
+        key,
+        id: x.id,
+        entryId: e.entry_id,
+        title: x.title || x.monitor_name || String(x.id),
+        acknowledged: !!x.acknowledged,
+        startedAt: x.started_at ?? null,
+        severity: x.severity ?? null,
+        url: x.url ?? null,
+        reason: x.reason ?? null,
+        monitorName: x.monitor_name ?? null,
+        source,
+      });
+    }
+  }
+  // Older integrations: only the incidents on monitors/watches in the payload.
+  for (const i of items) {
+    const inc = itemIncident(i);
+    if (!inc) continue;
+    const key = `${i.entryId}|${inc.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push({
+      key,
+      id: inc.id,
+      entryId: i.entryId,
+      title: inc.title || i.name,
+      acknowledged: !!inc.acknowledged,
+      startedAt: inc.started_at ?? null,
+      severity: inc.severity ?? null,
+      url: inc.url ?? i.url,
+      reason: null,
+      monitorName: i.name,
+      source: i,
+    });
+  }
+  const started = (r: IncidentRow) => toMillis(r.startedAt) ?? 0;
+  return rows.sort((a, b) => Number(a.acknowledged) - Number(b.acknowledged) || started(b) - started(a));
+}
+
+/** Which item a KPI tile selects: the whole domain behind the tile, problems or not. */
+export function kpiMatch(i: Item, f: KpiFilter, incidentKeys: Set<string>): boolean {
   switch (f) {
     case "ha":
       return i.kind === "watches" && isAliveWatch(i.w);
     case "health":
       return i.kind === "watches";
     case "monitors":
-      return i.kind === "monitors" && (i.severity === "problem" || i.severity === "warning");
+      return i.kind === "monitors";
     case "hosts":
       return i.kind === "hosts";
     case "incidents":
-      return !!itemIncident(i);
+      return incidentKeys.has(i.key);
     case "expiring":
-      return i.kind === "monitors" && expiringMonitors.has(i.id);
+      return false;
   }
+}
+
+export type PanelId = "attention" | "incidents" | "watches" | "monitors" | "hosts" | "certificates";
+
+/** The panels a KPI filter keeps on screen; every other panel is hidden (not shown empty). */
+export const FILTER_PANELS: Record<KpiFilter, readonly PanelId[]> = {
+  ha: ["watches"],
+  health: ["attention", "watches"],
+  monitors: ["attention", "monitors"],
+  hosts: ["attention", "hosts"],
+  incidents: ["incidents"],
+  expiring: ["certificates"],
+};
+
+/** Whether a panel belongs on screen under the current KPI filter. */
+export function panelInFilter(panel: PanelId, filter: KpiFilter | null): boolean {
+  return !filter || FILTER_PANELS[filter].includes(panel);
+}
+
+export type PulseState = "problem" | "warning" | "acked" | "ok" | "none";
+
+/**
+ * The headline's live status, with WatchFor's dashboard rules: red = something is wrong and nobody
+ * acknowledged it; amber = a warning (pinging), or a certificate/domain expiring within 30 days (calm);
+ * blue = every open incident is acknowledged and nothing else needs a person; green = all clear;
+ * grey = nothing to show or no connection.
+ * `ping` (two rings) while something is firing, a slow beat when calm.
+ */
+export function pulseState(base: Base, available = true): { state: PulseState; ping: boolean } {
+  if (!available || !base.items.length) return { state: "none", ping: false };
+  let problem = false;
+  let warning = false;
+  for (const i of base.items) {
+    if (i.severity !== "problem" && i.severity !== "warning") continue;
+    const inc = itemIncident(i);
+    if (inc?.acknowledged) continue;
+    // A certificate getting close is a calm amber (below), not something firing.
+    if (i.kind === "monitors" && i.severity === "warning" && i.status === "up" && !inc && i.sslWarn) continue;
+    if (i.severity === "problem") problem = true;
+    else warning = true;
+  }
+  for (const r of base.incidents) {
+    if (r.acknowledged) continue;
+    if (r.severity === "critical" || !r.severity) problem = true;
+    else warning = true;
+  }
+  if (problem) return { state: "problem", ping: true };
+  if (warning) return { state: "warning", ping: true };
+  if (base.expiries.some((e) => isExpiringSoon(e.days))) return { state: "warning", ping: false };
+  if (base.incidents.length) return { state: "acked", ping: false };
+  const running = base.items.some((i) => i.severity !== "paused");
+  return running ? { state: "ok", ping: false } : { state: "none", ping: false };
 }
 
 export interface Visible {
@@ -99,8 +233,8 @@ export function visibleFor(base: Base, query: string, filter: KpiFilter | null):
   const q = parseQuery(query);
   let keys = matchingItemKeys(q.empty ? [] : base.docs(), q);
   if (filter) {
-    const soon = new Set(base.expiries.filter((e) => e.days < EXPIRING_DAYS && e.monitorId).map((e) => e.monitorId!));
-    const f = new Set(base.items.filter((i) => kpiMatch(i, filter, soon)).map((i) => i.key));
+    const withIncident = new Set(base.incidents.filter((r) => r.source).map((r) => r.source!.key));
+    const f = new Set(base.items.filter((i) => kpiMatch(i, filter, withIncident)).map((i) => i.key));
     keys = keys ? new Set([...keys].filter((x) => f.has(x))) : f;
   }
   const v: Visible = { q, keys, active: !!keys };
@@ -155,7 +289,7 @@ export function computeKpis(base: Base): Kpis {
     monitors: { up: 0, down: 0, warn: 0, paused: 0, total: 0 },
     hosts: { online: 0, offline: 0, total: 0 },
     incidents: { open: base.summary.incidents, acked: base.summary.acked },
-    expiring: base.expiries.find((e) => e.days < EXPIRING_DAYS) ?? null,
+    expiring: base.expiries.find((e) => isExpiringSoon(e.days)) ?? null,
   };
   for (const i of base.items) {
     if (i.kind === "watches") {

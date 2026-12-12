@@ -26,7 +26,7 @@ document.addEventListener("hass-more-info", (e) => showToast(`more-info → ${e.
 const hassCache = new Map();
 function hassFor(scenario, opts = {}) {
   const key = `${scenario}|${opts.language ?? lang}|${opts.admin ?? true}`;
-  if (!hassCache.has(key)) hassCache.set(key, createHass({ scenario, dark, language: opts.language ?? lang, admin: opts.admin ?? true, pushMs, count: Number(q.get("count") || 500), rateLimit: q.get("ratelimit") === "1" }));
+  if (!hassCache.has(key)) hassCache.set(key, createHass({ scenario, dark, language: opts.language ?? lang, admin: opts.admin ?? true, pushMs, count: Number(q.get("count") || 500), rateLimit: q.get("ratelimit") === "1", variant: q.get("variant") || "" }));
   return hassCache.get(key);
 }
 
@@ -78,9 +78,11 @@ async function renderStrategy(viewIdx) {
   const { hass } = hassFor(q.get("scenario") || "owner");
   await new Promise((r) => setTimeout(r, 80));
   const cfg = await Strategy.generate({ type: "custom:watchfor" }, hass);
-  haChrome(viewIdx, cfg.views.map((v) => v.title));
+  // The Certificates tab stays once it was generated, even if every certificate monitor is later deleted.
+  const view = cfg.views[viewIdx] ?? { title: "Certificates & domains", sections: [{ cards: [{ type: "custom:watchfor-panel-card", part: "certificates" }] }] };
+  haChrome(viewIdx, [...cfg.views.map((v) => v.title), ...(cfg.views[viewIdx] ? [] : [view.title])]);
   root.className = "sections-view";
-  for (const section of cfg.views[viewIdx].sections) {
+  for (const section of view.sections) {
     for (const cc of section.cards) {
       const el = document.createElement(cc.type.replace("custom:", ""));
       el.setConfig(cc);

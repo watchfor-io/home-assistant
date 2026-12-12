@@ -1,0 +1,65 @@
+// Screenshots of the dashboard (harness, invented demo data) for review: every case in light and dark,
+// desktop 1440 and phone 390. Usage: OUT=/path [PREFIX=after] [CASES=a,b] node harness/shots-v3.mjs
+import { mkdirSync } from "node:fs";
+import { chromium } from "@playwright/test";
+import { serve } from "./serve.mjs";
+
+const out = process.env.OUT;
+if (!out) throw new Error("OUT=<dir> is required");
+mkdirSync(out, { recursive: true });
+const prefix = process.env.PREFIX ?? "after";
+const only = (process.env.CASES ?? "").split(",").filter(Boolean);
+
+// name → [harness query, KPI tile to click (accessible name) or null, extra action]
+const CASES = {
+  overview: ["view=v2&scenario=owner", null],
+  "tile-monitors": ["view=v2&scenario=owner", /^Monitors/],
+  "tile-health": ["view=v2&scenario=owner", /^Home health/],
+  "tile-ha": ["view=v2&scenario=owner", /^Home Assistant/],
+  "tile-servers": ["view=v2&scenario=owner", /^Servers/],
+  "tile-incidents": ["view=v2&scenario=owner", /^Open incidents/],
+  "tile-expiring": ["view=v2&scenario=owner", /^Expiring soon/],
+  "incident-unack": ["view=v2&scenario=owner&variant=unack", null],
+  "all-ok": ["view=v2&scenario=owner&variant=allok", null],
+  "all-ok-tile-monitors": ["view=v2&scenario=owner&variant=allok", /^Monitors/],
+  "no-servers": ["view=v2&scenario=owner&variant=nohosts", null],
+  "no-monitors": ["view=v2&scenario=owner&variant=nomonitors", null],
+  "no-certs": ["view=v2certs&scenario=owner&variant=nocerts", null],
+  "certs-reading": ["view=v2certs&scenario=owner&variant=reading", null],
+  certificates: ["view=v2certs&scenario=owner", null],
+  "many-monitors": ["view=v2&scenario=owner&variant=big", /^Monitors/],
+  "search-and-filter": ["view=v2&scenario=owner", /^Monitors/, "shop"],
+  "error-state": ["view=v2&scenario=error", null],
+  "lithuanian": ["view=v2&scenario=owner&lang=lt", null],
+};
+
+const server = await serve(0);
+const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
+const browser = await chromium.launch();
+for (const [name, [query, tile, typed]] of Object.entries(CASES)) {
+  if (only.length && !only.includes(name)) continue;
+  for (const theme of ["light", "dark"]) {
+    for (const width of [1440, 390]) {
+      const page = await browser.newPage({ viewport: { width, height: width > 500 ? 1000 : 900 }, deviceScaleFactor: width > 500 ? 1 : 2 });
+      await page.goto(`${base}?${query}&theme=${theme}&push=0`);
+      await page.waitForFunction(() => window.__wf?.ready === true);
+      await page.waitForTimeout(700);
+      if (tile) {
+        const btn = page.locator("watchfor-panel-card").first().getByRole("button", { name: tile });
+        if (await btn.count()) await btn.first().click();
+        await page.waitForTimeout(250);
+      }
+      if (typed) {
+        await page.locator("watchfor-panel-card").first().locator("input").fill(typed);
+        await page.waitForTimeout(250);
+        await page.locator("body").click({ position: { x: 2, y: 2 } });
+        await page.waitForTimeout(200);
+      }
+      await page.screenshot({ path: `${out}/${prefix}-${name}-${theme}-${width}.png`, fullPage: true });
+      await page.close();
+    }
+  }
+}
+await browser.close();
+server.close();
+console.log("shots written to", out);

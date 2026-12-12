@@ -65,7 +65,6 @@ export interface Strings {
   disk: string;
   lastSeen(rel: string): string;
   checked(rel: string): string;
-  lastPing(rel: string): string;
   uptime30d: string;
   responseTime: string;
   openInWatchfor: string;
@@ -171,6 +170,71 @@ export interface Strings {
   overview: string;
   lastPingTitle: string;
   lastSeenTitle: string;
+  /* ---- dashboard v3 ---- */
+  noResults: string;
+  noResultsFor(q: string): string;
+  resultsN(n: number): string;
+  domMonitors(total: number, down: number, warn: number, up: number, paused: number): string;
+  domWatches(total: number, failing: number): string;
+  domHosts(total: number, offline: number): string;
+  domIncidents(n: number, acked: number): string;
+  domCerts(certs: number, domains: number, soon: number): string;
+  domHa: string;
+  kpiMonitorsSub(down: number, warn: number, up: number, paused: number, total: number): string;
+  kpiHostsSub(offline: number, online: number, total: number): string;
+  kpiHealthSub(total: number): string;
+  kpiHaPing(rel: string): string;
+  kpiIncidentsSub(name: string, acked: boolean): string;
+  kpiIncidentsMany(open: number, acked: number): string;
+  incidentsTitle: string;
+  incidentOpen: string;
+  incidentAcked: string;
+  incidentNotAcked: string;
+  incidentFrom(area: string, name: string): string;
+  watchWord: string;
+  fromHa: string;
+  fromWatchfor: string;
+  headOne(name: string, what: string): string;
+  headMany(n: number, names: string): string;
+  headIncident(acked: boolean): string;
+  headIncidentNamed(title: string, acked: boolean): string;
+  headIncidents(n: number, acked: number): string;
+  headAllClear: string;
+  alsoAttention(names: string): string;
+  pulse: Record<string, string>;
+  lastPing(rel: string): string;
+  alertsAfter(min: number): string;
+  certsSummary(certs: number, domains: number, soon: number): string;
+  colName: string;
+  colKind: string;
+  colExpiresOn: string;
+  colDaysLeft: string;
+  dateEstimated: string;
+  noExpiriesTitle: string;
+  noExpiriesBody: string;
+  certsReading(n: number): string;
+  readingExpiriesTitle: string;
+  readingExpiriesBody(n: number): string;
+  addMonitor: string;
+}
+
+function certsSummaryEn(certs: number, domains: number, soon: number): string {
+  return [
+    certs ? `${certs} ${plural("en", certs, { one: "certificate", other: "certificates" })}` : null,
+    domains ? `${domains} ${plural("en", domains, { one: "domain", other: "domains" })}` : null,
+    soon ? `${soon} ${soon === 1 ? "expires" : "expire"} within 30 days` : "none expires within 30 days",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+function certsSummaryLt(certs: number, domains: number, soon: number): string {
+  return [
+    certs ? `${certs} ${plural("lt", certs, { one: "sertifikatas", few: "sertifikatai", other: "sertifikatų" })}` : null,
+    domains ? `${domains} ${plural("lt", domains, { one: "domenas", few: "domenai", other: "domenų" })}` : null,
+    soon ? `per 30 d. baigsis: ${soon}` : "per 30 d. niekas nesibaigia",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 const en: Strings = {
@@ -334,18 +398,18 @@ const en: Strings = {
   daysLeft: (n) => `${n} ${plural("en", n, { one: "day", other: "days" })} left`,
   expiredAgo: (n) => (n === 0 ? "expires today" : `expired ${n} ${plural("en", n, { one: "day", other: "days" })} ago`),
   expires: "Expires",
-  noExpiries: "No certificate or domain expiries known yet. SSL and domain (RDAP) monitors report them.",
+  noExpiries: "No certificates or domains yet.",
   viewAll: "All certificates & domains",
   searchPlaceholder: "Search monitors, servers, watches, devices…",
   searchLabel: "Search WatchFor",
   searchHint: "Try: down · ssl<14 · tag:shop · garage",
-  noMatches: "Nothing matches",
-  matchesN: (n) => `${n} ${plural("en", n, { one: "match", other: "matches" })}`,
+  noMatches: "No results",
+  matchesN: (n) => `${n} ${plural("en", n, { one: "result", other: "results" })}`,
   clearFilter: "Clear filter",
   filterLabel: {
     ha: "Home Assistant online",
     health: "Home health",
-    monitors: "Monitors with problems",
+    monitors: "Monitors",
     hosts: "Servers",
     incidents: "Open incidents",
     expiring: "Expiring soon",
@@ -372,6 +436,59 @@ const en: Strings = {
   tags: "Tags",
   actionFailed: (msg) => `Couldn't do that: ${msg}`,
   ago24h: "24 h",
+  noResults: "No results",
+  noResultsFor: (q) => `No results for “${q}”`,
+  resultsN: (n) => `${n} ${plural("en", n, { one: "result", other: "results" })}`,
+  domMonitors: (total, down, warn, up, paused) => {
+    const head = `${total} ${plural("en", total, { one: "monitor", other: "monitors" })}`;
+    if (!down && !warn && !paused) return `${head} · ${total === 1 ? "up" : "all up"}`;
+    return [head, down ? `${down} down` : null, warn ? `${warn} need${warn === 1 ? "s" : ""} attention` : null, up ? `${up} up` : null, paused ? `${paused} paused` : null].filter(Boolean).join(" · ");
+  },
+  domWatches: (total, failing) => `${total} ${plural("en", total, { one: "watch", other: "watches" })} · ${failing ? `${failing} ${plural("en", failing, { one: "problem", other: "problems" })}` : total === 1 ? "OK" : "all OK"}`,
+  domHosts: (total, offline) => `${total} ${plural("en", total, { one: "server", other: "servers" })} · ${offline ? `${offline} offline` : total === 1 ? "online" : "all online"}`,
+  domIncidents: (n, acked) =>
+    `${n} open ${plural("en", n, { one: "incident", other: "incidents" })} · ${acked === n ? (n === 1 ? "acknowledged" : "all acknowledged") : acked ? `${n - acked} not acknowledged` : "not acknowledged"}`,
+  domCerts: (certs, domains, soon) => certsSummaryEn(certs, domains, soon),
+  domHa: "This Home Assistant, checked from outside by WatchFor",
+  kpiMonitorsSub: (down, warn, up, paused, total) => {
+    // The tile's value already says "N up" (or "N down"): the line adds what it doesn't.
+    if (!down && !warn && !paused) return total === 1 ? "the monitor is up" : `all ${total} monitors up`;
+    return [down ? `${up} up` : `${total} monitors`, warn ? `${warn} need${warn === 1 ? "s" : ""} attention` : null, paused ? `${paused} paused` : null].filter(Boolean).join(" · ");
+  },
+  kpiHostsSub: (offline, online, total) => (offline ? `${offline} offline · ${online} online` : total === 1 ? "the server is online" : `all ${total} servers online`),
+  kpiHealthSub: (total) => `${total} ${plural("en", total, { one: "watch", other: "watches" })} · all OK`,
+  kpiHaPing: (rel) => `checked from outside · last ping ${rel}`,
+  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "acknowledged" : "not acknowledged"}`,
+  kpiIncidentsMany: (open, acked) => (acked === open ? "all acknowledged" : acked ? `${open - acked} not acknowledged` : "none acknowledged"),
+  incidentsTitle: "Open incidents",
+  incidentOpen: "Incident open",
+  incidentAcked: "Acknowledged",
+  incidentNotAcked: "Not acknowledged",
+  incidentFrom: (area, name) => `${area} › ${name}`,
+  watchWord: "watch",
+  fromHa: "checked by Home Assistant",
+  fromWatchfor: "from WatchFor",
+  headOne: (name, what) => (what ? `1 problem: ${name} — ${what}` : `1 problem: ${name}`),
+  headMany: (n, names) => `${n} problems: ${names}`,
+  headIncident: (acked) => (acked ? "incident open, acknowledged" : "incident open, not acknowledged"),
+  headIncidentNamed: (title, acked) => `Incident open: ${title} · ${acked ? "acknowledged" : "not acknowledged"}`,
+  headIncidents: (n, acked) => `${n} open incidents${acked === n ? ", all acknowledged" : acked ? `, ${n - acked} not acknowledged` : ", not acknowledged"}`,
+  headAllClear: "All clear",
+  alsoAttention: (names) => `Also needs attention: ${names}`,
+  pulse: { problem: "Problem", warning: "Needs attention", acked: "Being handled", ok: "All clear", none: "No data" },
+  alertsAfter: (min) => `WatchFor alerts after ${min} min without a ping`,
+  certsSummary: (certs, domains, soon) => certsSummaryEn(certs, domains, soon),
+  colName: "Name",
+  colKind: "Kind",
+  colExpiresOn: "Expires on",
+  colDaysLeft: "Days left",
+  dateEstimated: "Estimated from the days left (WatchFor sent no exact date)",
+  certsReading: (n) => `reading ${n} more from WatchFor`,
+  readingExpiriesTitle: "Reading expiry dates from WatchFor…",
+  readingExpiriesBody: (n) => `${n} ${n === 1 ? "monitor" : "monitors"} to go — a few are read each minute, so this fills in shortly after Home Assistant starts.`,
+  noExpiriesTitle: "No certificates or domains yet",
+  noExpiriesBody: "Add an SSL certificate or domain (RDAP) monitor in WatchFor — or a website monitor for an https address — and its expiry shows up here.",
+  addMonitor: "Add a monitor in WatchFor",
   statusTitle: "Status",
   overview: "Overview",
   lastPingTitle: "Last ping",
@@ -417,6 +534,7 @@ const en: Strings = {
     show_uptime_bar: "Uptime bar (30 days)",
     sections: "Sections",
     "sections.hero": "Status, search and key numbers",
+    "sections.incidents": "Open incidents",
     "sections.attention": "Needs attention",
     "sections.watches": "Home health (watches)",
     "sections.monitors": "Monitors",
@@ -424,6 +542,7 @@ const en: Strings = {
     "sections.certificates": "Certificates & domains",
     part: "Panel",
     "part.hero": "Status, search and key numbers",
+    "part.incidents": "Open incidents",
     "part.attention": "Needs attention",
     "part.watches": "Home health (watches)",
     "part.monitors": "Monitors (grid by type)",
@@ -604,7 +723,7 @@ const lt: Strings = {
   daysLeft: (n) => `liko ${n} d.`,
   expiredAgo: (n) => (n === 0 ? "baigiasi šiandien" : `baigėsi prieš ${n} d.`),
   expires: "Galioja iki",
-  noExpiries: "Sertifikatų ir domenų galiojimo duomenų dar nėra. Juos praneša SSL ir domeno (RDAP) monitoriai.",
+  noExpiries: "Sertifikatų ir domenų dar nėra.",
   viewAll: "Visi sertifikatai ir domenai",
   searchPlaceholder: "Ieškoti monitorių, serverių, patikrų, prietaisų…",
   searchLabel: "Paieška WatchFor",
@@ -615,7 +734,7 @@ const lt: Strings = {
   filterLabel: {
     ha: "Home Assistant prisijungęs",
     health: "Namų sveikata",
-    monitors: "Monitoriai su problemomis",
+    monitors: "Monitoriai",
     hosts: "Serveriai",
     incidents: "Atviri incidentai",
     expiring: "Greitai baigsis",
@@ -642,6 +761,58 @@ const lt: Strings = {
   tags: "Žymos",
   actionFailed: (msg) => `Nepavyko: ${msg}`,
   ago24h: "24 val.",
+  noResults: "Nieko nerasta",
+  noResultsFor: (q) => `Pagal „${q}“ nieko nerasta`,
+  resultsN: (n) => `rasta: ${n}`,
+  domMonitors: (total, down, warn, up, paused) => {
+    const head = `${total} ${plural("lt", total, { one: "monitorius", few: "monitoriai", other: "monitorių" })}`;
+    if (!down && !warn && !paused) return `${head} · ${total === 1 ? "veikia" : "visi veikia"}`;
+    return [head, down ? `neveikia: ${down}` : null, warn ? `reikia dėmesio: ${warn}` : null, up ? `veikia: ${up}` : null, paused ? `pristabdyta: ${paused}` : null].filter(Boolean).join(" · ");
+  },
+  domWatches: (total, failing) => `${total} ${plural("lt", total, { one: "patikra", few: "patikros", other: "patikrų" })} · ${failing ? `problemų: ${failing}` : "viskas gerai"}`,
+  domHosts: (total, offline) => `${total} ${plural("lt", total, { one: "serveris", few: "serveriai", other: "serverių" })} · ${offline ? `atsijungę: ${offline}` : "visi prisijungę"}`,
+  domIncidents: (n, acked) =>
+    `${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })} · ${acked === n ? (n === 1 ? "perimtas" : "visi perimti") : acked ? `neperimta: ${n - acked}` : "neperimta"}`,
+  domCerts: (certs, domains, soon) => certsSummaryLt(certs, domains, soon),
+  domHa: "Šis Home Assistant, WatchFor tikrinamas iš išorės",
+  kpiMonitorsSub: (down, warn, up, paused, total) => {
+    if (!down && !warn && !paused) return total === 1 ? "monitorius veikia" : `visi ${total} monitoriai veikia`;
+    return [down ? `veikia: ${up}` : `monitorių: ${total}`, warn ? `reikia dėmesio: ${warn}` : null, paused ? `pristabdyta: ${paused}` : null].filter(Boolean).join(" · ");
+  },
+  kpiHostsSub: (offline, online, total) => (offline ? `atsijungę: ${offline} · prisijungę: ${online}` : total === 1 ? "serveris prisijungęs" : `visi ${total} serveriai prisijungę`),
+  kpiHealthSub: (total) => `${total} ${plural("lt", total, { one: "patikra", few: "patikros", other: "patikrų" })} · viskas gerai`,
+  kpiHaPing: (rel) => `tikrinama iš išorės · signalas ${rel}`,
+  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "perimtas" : "neperimtas"}`,
+  kpiIncidentsMany: (open, acked) => (acked === open ? "visi perimti" : acked ? `neperimta: ${open - acked}` : "nė vienas neperimtas"),
+  incidentsTitle: "Atviri incidentai",
+  incidentOpen: "Atviras incidentas",
+  incidentAcked: "Perimtas",
+  incidentNotAcked: "Neperimtas",
+  incidentFrom: (area, name) => `${area} › ${name}`,
+  watchWord: "patikra",
+  fromHa: "tikrina Home Assistant",
+  fromWatchfor: "iš WatchFor",
+  headOne: (name, what) => (what ? `1 problema: ${name} — ${what}` : `1 problema: ${name}`),
+  headMany: (n, names) => `${n} ${plural("lt", n, { one: "problema", few: "problemos", other: "problemų" })}: ${names}`,
+  headIncident: (acked) => (acked ? "atviras incidentas, perimtas" : "atviras incidentas, neperimtas"),
+  headIncidentNamed: (title, acked) => `Atviras incidentas: ${title} · ${acked ? "perimtas" : "neperimtas"}`,
+  headIncidents: (n, acked) => `atvirų incidentų: ${n}${acked === n ? ", visi perimti" : acked ? `, neperimta: ${n - acked}` : ", neperimti"}`,
+  headAllClear: "Viskas tvarkoje",
+  alsoAttention: (names) => `Taip pat reikia dėmesio: ${names}`,
+  pulse: { problem: "Problema", warning: "Reikia dėmesio", acked: "Sprendžiama", ok: "Viskas tvarkoje", none: "Nėra duomenų" },
+  alertsAfter: (min) => `WatchFor įspėja po ${min} min. be signalo`,
+  certsSummary: (certs, domains, soon) => certsSummaryLt(certs, domains, soon),
+  colName: "Pavadinimas",
+  colKind: "Rūšis",
+  colExpiresOn: "Galioja iki",
+  colDaysLeft: "Liko dienų",
+  dateEstimated: "Apskaičiuota pagal likusias dienas (WatchFor tikslios datos neatsiuntė)",
+  certsReading: (n) => `dar skaitoma iš WatchFor: ${n}`,
+  readingExpiriesTitle: "Skaitomos galiojimo datos iš WatchFor…",
+  readingExpiriesBody: (n) => `Liko monitorių: ${n}. Kas minutę nuskaitoma po kelis, tad netrukus po Home Assistant paleidimo viskas atsiras.`,
+  noExpiriesTitle: "Sertifikatų ir domenų dar nėra",
+  noExpiriesBody: "Pridėkite SSL sertifikato ar domeno (RDAP) monitorių WatchFor – arba svetainės monitorių https adresui – ir jo galiojimas atsiras čia.",
+  addMonitor: "Pridėti monitorių WatchFor",
   statusTitle: "Būsena",
   overview: "Apžvalga",
   lastPingTitle: "Paskutinis signalas",
@@ -687,6 +858,7 @@ const lt: Strings = {
     show_uptime_bar: "Veikimo juosta (30 d.)",
     sections: "Skiltys",
     "sections.hero": "Būsena, paieška ir pagrindiniai skaičiai",
+    "sections.incidents": "Atviri incidentai",
     "sections.attention": "Reikia dėmesio",
     "sections.watches": "Namų sveikata (patikros)",
     "sections.monitors": "Monitoriai",
@@ -694,6 +866,7 @@ const lt: Strings = {
     "sections.certificates": "Sertifikatai ir domenai",
     part: "Skydelis",
     "part.hero": "Būsena, paieška ir pagrindiniai skaičiai",
+    "part.incidents": "Atviri incidentai",
     "part.attention": "Reikia dėmesio",
     "part.watches": "Namų sveikata (patikros)",
     "part.monitors": "Monitoriai (tinklelis pagal tipą)",

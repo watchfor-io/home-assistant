@@ -8,6 +8,22 @@ export interface OpenIncident {
   title?: string | null;
   started_at?: string | number | null;
   acknowledged?: boolean | null;
+  severity?: string | null;
+  /** The incident in WatchFor (0.2.1+). */
+  url?: string | null;
+}
+
+/** One open incident of the organization (`entries[].incidents`, integration 0.2.1+). */
+export interface WfIncident {
+  id: string | number;
+  title?: string | null;
+  monitor_id?: string | null;
+  monitor_name?: string | null;
+  severity?: string | null;
+  acknowledged?: boolean | null;
+  started_at?: string | null;
+  reason?: string | null;
+  url?: string | null;
 }
 
 export interface WfMonitor {
@@ -67,6 +83,10 @@ export interface WfWatch {
   problems?: number | null;
   items?: WfWatchItem[] | null;
   icon?: string | null;
+  /** When Home Assistant last reported this watch and how WatchFor waits (integration 0.2.1+). */
+  last_ping_at?: string | null;
+  ping_every_s?: number | null;
+  alert_after_s?: number | null;
 }
 
 /** Requested pass-through of the API summary's `expiring.soonest` (certificate + domain expiries). */
@@ -93,10 +113,13 @@ export interface WfEntry {
   /** All monitors in the organization; the payload may carry fewer (problems first). */
   monitors_total?: number | null;
   monitors_truncated?: boolean | null;
+  /** Monitors whose certificate/domain expiry the integration hasn't read yet (a few per poll). */
+  expiry_pending?: number | null;
   /** false while the integration can't reach WatchFor (data is the last known state). */
   available?: boolean | null;
   health_score?: number | null;
   expiring?: WfExpiry[] | null;
+  incidents?: WfIncident[] | null;
   monitors?: WfMonitor[] | null;
   hosts?: WfHost[] | null;
   watches?: WfWatch[] | null;
@@ -241,6 +264,6 @@ export interface StrategyConfig {
   sections?: (StrategySection | LegacyStrategySection)[];
 }
 
-export type StrategySection = "hero" | "attention" | "watches" | "monitors" | "hosts" | "certificates";
+export type StrategySection = "hero" | "incidents" | "attention" | "watches" | "monitors" | "hosts" | "certificates";
 /** v0.1 section names, still accepted in saved dashboards. */
 export type LegacyStrategySection = "problems" | "incidents" | "websites" | "servers" | "home";

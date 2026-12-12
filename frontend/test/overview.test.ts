@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { strings } from "../src/i18n";
-import { baseFor, computeKpis, homeHealth, kpiMatch, visibleFor } from "../src/overview";
+import { baseFor, collectIncidents, computeKpis, FILTER_PANELS, homeHealth, kpiMatch, panelInFilter, pulseState, visibleFor } from "../src/overview";
 import type { StatusPayload } from "../src/types";
 
 const t = strings("en");
@@ -51,11 +51,13 @@ describe("overview model", () => {
       return v.keys ? b.items.filter((i) => v.keys!.has(i.key)).map((i) => i.name) : null;
     };
     expect(names("", null)).toBeNull();
-    expect(names("", "monitors")).toEqual(["A", "B"]);
+    // A tile shows its whole domain, problems or not.
+    expect(names("", "monitors")).toEqual(["A", "B", "C"]);
     expect(names("", "hosts")).toEqual(["h1", "h2"]);
     expect(names("", "ha")).toEqual(["Home Assistant online"]);
     expect(names("", "incidents")).toEqual(["B"]);
-    expect(names("", "expiring")).toEqual(["A"]);
+    // "Expiring soon" opens the certificates panel; no monitor/watch/server rows.
+    expect(names("", "expiring")).toEqual([]);
     expect(names("water", "health")).toEqual(["Water leak"]);
     expect(names("zzz", null)).toEqual([]);
     expect(visibleFor(b, "", "hosts")).toBe(visibleFor(b, "", "hosts"));
@@ -78,5 +80,82 @@ describe("overview model", () => {
     const dh = b.items.find((i) => i.name === "Device health")!;
     expect(b.details.get(dh.key)?.counts.offline).toBe(3);
     expect(kpiMatch(dh, "health", new Set())).toBe(true);
+  });
+  it("every tile keeps its own panels and hides the rest", () => {
+    expect(FILTER_PANELS.monitors).toEqual(["attention", "monitors"]);
+    expect(panelInFilter("monitors", null)).toBe(true);
+    expect(panelInFilter("hosts", "monitors")).toBe(false);
+    expect(panelInFilter("watches", "ha")).toBe(true);
+    expect(panelInFilter("incidents", "incidents")).toBe(true);
+    expect(panelInFilter("attention", "incidents")).toBe(false);
+    expect(panelInFilter("certificates", "expiring")).toBe(true);
+    // A tile never filters its own domain down to nothing when the domain has items.
+    for (const f of ["monitors", "hosts", "health", "ha"] as const) expect(visibleFor(b, "", f).keys!.size).toBeGreaterThan(0);
+  });
+});
+
+describe("open incidents", () => {
+  it("lists the integration's incidents, tied to the watch or monitor they are about", () => {
+    const withList: StatusPayload = {
+      entries: [
+        {
+          ...p.entries[0]!,
+          watches: [{ id: "device_health", name: "Device health", state: "failing", monitor_id: "hb-dh", reason: "Low batteries (4): a 1 %, b 2 %, c 3 %, d 4 %" }],
+          monitors: [...(p.entries[0]!.monitors ?? []), { id: "hb-dh", name: "Home · Device health", status: "down", type: "heartbeat", open_incident: { id: 9, acknowledged: true } }],
+          incidents: [
+            { id: 9, title: "Home · Device health: Problem reported", monitor_id: "hb-dh", acknowledged: true, started_at: "2026-12-12T09:00:00Z", severity: "warning" },
+            { id: 10, title: "Payments API: Down", monitor_id: "elsewhere", acknowledged: false, started_at: "2026-12-12T10:00:00Z", severity: "critical", url: "https://watchfor.io/x" },
+          ],
+        },
+      ],
+    };
+    const base = baseFor(withList, { tags: [] }, t, "en", "en")!;
+    const rows = base.incidents;
+    // Unacknowledged first.
+    expect(rows.map((r) => r.id)).toEqual([10, 9, 1]);
+    expect(rows[0]!.source).toBeNull();
+    expect(rows[1]!.source?.name).toBe("Device health");
+    expect(rows[1]!.acknowledged).toBe(true);
+    // The monitor B's incident isn't in the integration's list: still shown (older integrations).
+    expect(rows[2]!.source?.name).toBe("B");
+    const dh = base.items.find((i) => i.name === "Device health")!;
+    expect(visibleFor(base, "", "incidents").keys!.has(dh.key)).toBe(true);
+  });
+  it("falls back to the incidents items carry", () => {
+    const base = baseFor(p, { tags: [] }, t, "en", "en")!;
+    const rows = collectIncidents(p, base.items);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 1, acknowledged: true, title: "B" });
+  });
+});
+
+describe("status pulse (WatchFor's rules)", () => {
+  const make = (entry: Partial<StatusPayload["entries"][number]>) =>
+    baseFor({ entries: [{ entry_id: "e", monitors: [], hosts: [], watches: [], ...entry }] }, { tags: [] }, t, "en", "en")!;
+  it("red while something is wrong and nobody acknowledged it", () => {
+    expect(pulseState(make({ monitors: [{ id: "a", name: "A", status: "down" }] }))).toEqual({ state: "problem", ping: true });
+    expect(pulseState(make({ monitors: [{ id: "a", name: "A", status: "up" }], incidents: [{ id: 1, acknowledged: false, severity: "critical" }] })).state).toBe("problem");
+  });
+  it("amber for warnings (pinging) and for expiries within 30 days (calm)", () => {
+    expect(pulseState(make({ monitors: [{ id: "a", name: "A", status: "degraded" }] }))).toEqual({ state: "warning", ping: true });
+    expect(pulseState(make({ monitors: [{ id: "a", name: "A", status: "up", type: "ssl", ssl_days_left: 30 }] }))).toEqual({ state: "warning", ping: false });
+  });
+  it("blue when every open incident is acknowledged", () => {
+    const base = make({ monitors: [{ id: "a", name: "A", status: "down", open_incident: { id: 1, acknowledged: true } }] });
+    expect(pulseState(base)).toEqual({ state: "acked", ping: false });
+  });
+  it("green when all clear, grey with nothing to show or no connection", () => {
+    expect(pulseState(make({ monitors: [{ id: "a", name: "A", status: "up" }] }))).toEqual({ state: "ok", ping: false });
+    expect(pulseState(make({ monitors: [{ id: "a", name: "A", status: "paused" }] })).state).toBe("none");
+    expect(pulseState(make({}))).toEqual({ state: "none", ping: false });
+    expect(pulseState(make({ monitors: [{ id: "a", name: "A", status: "up" }] }), false).state).toBe("none");
+  });
+});
+
+describe("certificates still being read", () => {
+  it("adds up what every entry is still reading", () => {
+    const base = baseFor({ entries: [{ entry_id: "a", monitors: [], expiry_pending: 4 }, { entry_id: "b", monitors: [], expiry_pending: 2 }] }, { tags: [] }, t, "en", "en")!;
+    expect(base.expiryPending).toBe(6);
+    expect(baseFor({ entries: [{ entry_id: "a", monitors: [] }] }, { tags: [] }, t, "en", "en")!.expiryPending).toBe(0);
   });
 });

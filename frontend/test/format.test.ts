@@ -3,6 +3,7 @@ import {
   absoluteTime,
   compactDuration,
   formatPercent,
+  longDate,
   formatResponseTime,
   formatUptime,
   numberLocale,
@@ -108,5 +109,14 @@ describe("prettyTarget", () => {
     expect(prettyTarget("/p/40d8404a-aa63-4593", "heartbeat")).toBeNull();
     expect(prettyTarget("/p/40d8404a-aa63-4593")).toBeNull();
     expect(prettyTarget("https://ingest.watchfor.io/p/abc", "cron")).toBeNull();
+  });
+});
+
+describe("longDate", () => {
+  it("keeps the year for expiry dates", () => {
+    expect(longDate("2027-07-12", "en")).toBe("Jul 12, 2027");
+    expect(longDate("2027-07-12", "lt")).toMatch(/2027/);
+    expect(longDate("not a date", "en")).toBe("not a date");
+    expect(longDate("2027-07-12", "xx-invalid-@@")).toBe("2027-07-12");
   });
 });

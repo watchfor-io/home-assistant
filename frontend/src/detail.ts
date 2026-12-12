@@ -71,7 +71,12 @@ export class WatchforDetail extends LitElement {
 
   private _closed = (): void => {
     this._item = null;
+    this.dispatchEvent(new CustomEvent("watchfor-detail-closed", { bubbles: true, composed: true }));
   };
+
+  get isOpen(): boolean {
+    return !!this.renderRoot?.querySelector("dialog")?.open;
+  }
 
   private _backdrop = (ev: MouseEvent): void => {
     if (ev.target === ev.currentTarget) this.close();
