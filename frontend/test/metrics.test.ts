@@ -28,6 +28,14 @@ describe("latest-check numbers", () => {
     expect(f({ key: "cls", value: 0.04, unit: "unitless" }).value).toBe("0.04");
     expect(f({ key: "cls", value: 1.5, unit: "unitless" }).value).toBe("1.5");
     expect(f({ key: "cls", value: 0, unit: "unitless" }).value).toBe("0");
+    // Web vitals: the acronym in the cell, the full translated name as its tooltip.
+    expect(formatMetric({ key: "lcp", value: 1800, unit: "ms" }, strings("pl"), Date.now(), "pl", "pl")).toMatchObject({ label: "LCP", title: "Największe wyrenderowanie treści" });
+    expect(f({ key: "inp", value: 120, unit: "ms" })).toMatchObject({ label: "INP", title: "Interaction to Next Paint" });
+    expect(f({ key: "ttfb", value: 90, unit: "ms" }).title).toBeUndefined();
+    // The user's number format: a decimal comma in German.
+    expect(formatMetric({ key: "size", value: 5000, unit: "bytes" }, strings("de"), Date.now(), "de", "de").value).toBe("4,9 KB");
+    expect(formatMetric({ key: "cls", value: 0.04, unit: "unitless" }, strings("de"), Date.now(), "de", "de").value).toBe("0,04");
+    expect(formatMetric({ key: "offset", value: -0.123, unit: "ms" }, strings("de"), Date.now(), "de", "de").value).toBe("-0,12 ms");
     expect(f({ key: "players", value: 7, unit: "count", of: 20 }).value).toBe("7 of 20");
     expect(f({ key: "answers", value: 2, unit: "count" }).value).toBe("2");
     expect(f({ key: "last_ping", value: "2026-12-12T11:56:00Z", unit: "timestamp" }).value).toMatch(/4 min/);

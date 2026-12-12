@@ -619,8 +619,8 @@ S = {
             "for": "For at least",
         },
         "extra_fields_descriptions": {
-            "days": "Fires when this many days or fewer are left (14 = two weeks or less).",
-            "percent": "Fires when the server's disk use goes above this.",
+            "days": "When this many days or fewer are left (14 = two weeks or less).",
+            "percent": "When the server's disk use is above this percent.",
             "duration": "How long the maintenance window lasts, in minutes. Alerts are held during it.",
             "for": "Fire only once the state has lasted this long.",
         },
@@ -696,7 +696,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "If you no longer use {name}…",
-                        "description": "{count} devices of {name} have been offline {since}, for more than 6 hours. If you no longer use {name} — for example after moving from ZHA to Zigbee2MQTT — WatchFor can stop watching it. If this is an outage, keep watching.\n\nRemoving or disabling {name} in Home Assistant ([open it](/config/integrations/integration/{domain})) clears this as well. WatchFor never removes or disables another integration.",
+                        "description": "{count} devices of {name} have been offline for more than 6 hours{since}. If you no longer use {name} — for example after moving from ZHA to Zigbee2MQTT — WatchFor can stop watching it. If this is an outage, keep watching.\n\nRemoving or disabling {name} in Home Assistant ([open it](/config/integrations/integration/{domain})) clears this as well. WatchFor never removes or disables another integration.",
                         "menu_options": {
                             "stop_watching": "Stop watching {name} (devices and batteries)",
                             "keep_watching": "Keep watching {name} (don't ask again)",

@@ -39,6 +39,18 @@ export function languageOf(hass: HomeAssistant | undefined): string {
   return hass?.locale?.language || hass?.language || "en";
 }
 
+/**
+ * Which WatchFor device this is, from its registry identifier ("org_…", "monitor_…", "host_…"). The device model
+ * can't tell: it is shown in the system language ("Organization", "Organisation", …).
+ */
+export function watchforDeviceKind(device: { identifiers?: [string, string][] | null } | null | undefined): "org" | "monitor" | "host" | null {
+  const id = device?.identifiers?.find(([domain]) => domain === "watchfor")?.[1] ?? "";
+  if (id.startsWith("org_")) return "org";
+  if (id.startsWith("monitor_")) return "monitor";
+  if (id.startsWith("host_")) return "host";
+  return null;
+}
+
 interface CardHelpers {
   createCardElement(config: Record<string, unknown>): HTMLElement;
 }

@@ -31,22 +31,37 @@ async def utc(hass: HomeAssistant) -> None:
 # ------------------------------------------------------------------ texts
 
 
-async def test_language(hass: HomeAssistant) -> None:
-    """Lithuanian when Home Assistant speaks it, English otherwise."""
-    assert describe.language(hass) == "en"
-    hass.config.language = "lt-LT"
-    assert describe.language(hass) == "lt"
-    hass.config.language = "de"
-    assert describe.language(hass) == "en"
-    hass.config.language = ""
-    assert describe.language(hass) == "en"
+@pytest.mark.parametrize(
+    ("configured", "expected"),
+    [
+        ("en", "en"),
+        ("en-GB", "en"),
+        ("lt", "lt"),
+        ("lt-LT", "lt"),
+        ("de", "de"),
+        ("de-CH", "de"),
+        ("nl", "nl"),
+        ("fr", "fr"),
+        ("pl", "pl"),
+        ("es", "es"),
+        ("es-419", "es"),
+        ("pt", "pt"),
+        ("pt-BR", "pt-BR"),
+        ("ru", "en"),
+        ("", "en"),
+    ],
+)
+async def test_language(hass: HomeAssistant, configured: str, expected: str) -> None:
+    """The system language when the integration speaks it, English otherwise."""
+    hass.config.language = configured
+    assert describe.language(hass) == expected
 
 
 def test_text_fallbacks() -> None:
     """Unknown languages fall back to English."""
     assert describe.text("en", "since", time="10:00") == "since 10:00"
     assert describe.text("lt", "since", time="10:00") == "nuo 10:00"
-    assert describe.text("fr", "since", time="10:00") == "since 10:00"
+    assert describe.text("ru", "since", time="10:00") == "since 10:00"
 
 
 def test_kind_name() -> None:
@@ -336,6 +351,10 @@ async def test_discover_garage_value(
         ("lt", "device", 0, "0 prietaisų"),
         ("lt", "battery_device", 2, "2 prietaisai su baterijomis"),
         ("xx", "entity", 2, "2 entities"),
+        ("en", "day", 1, "1 day"),
+        ("en", "day", 7, "7 days"),
+        ("lt", "day", 1, "1 dieną"),
+        ("lt", "day", 12, "12 dienų"),
     ],
 )
 def test_plural(lang: str, key: str, n: int, text: str) -> None:

@@ -4,7 +4,56 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
-## 0.3.1 — unreleased
+## 0.3.2 — unreleased
+
+### New
+
+- **German, Dutch, French, Polish, Spanish and Portuguese.** Set-up, options,
+  Repairs, entity names, device triggers, the dashboard and cards, rule
+  previews and the alert reasons sent to WatchFor now follow Home Assistant's
+  language in these languages too (Portuguese in both of Home Assistant's
+  variants: Portugal and Brazil). They use Home Assistant's own words for its
+  menus and buttons, and the smart search understands each language's status
+  words and its words for watches, servers and devices. Any other language
+  still shows English.
+- **A smaller card download.** `watchfor-card.js.gz` ships next to the card:
+  Home Assistant sends it to browsers that accept gzip, about 114 KB instead
+  of 409 KB.
+
+### Fixed
+
+- **Daily deadlines with several targets say what the rule does.** "Alert me
+  if none of the 3 entities has changed by 07:00 every day" — any one of them
+  is enough. Before, the preview read "if any of 3 entities has not changed",
+  the opposite.
+- **The card picker suggests the WatchFor cards in every language.** It
+  recognised WatchFor's organization and monitor devices by their English
+  model name, so in Lithuanian it never suggested them.
+- **Panel headers fit on phones.** At 390 px the *Monitors* and *Servers*
+  headers (their count and *Choose what's shown*) ran over the title and made
+  the page scroll sideways. They now wrap below the title when there isn't
+  room.
+- **Automate… names the new automation in your language** ("Wanneer Website
+  offline gaat"), not "Website: offline gaat".
+- **Durations and numbers in your language** in the dashboard ("3 Std. 5
+  Min.", "2 j", "4,9 KB").
+- **Latest check shows LCP, CLS, INP and TBT as acronyms**, with the full name
+  as a tooltip; the long names took three lines in a cell.
+- **Long names on buttons wrap on phones** ("Stop checking …" after Resolve,
+  "Stop watching Zigbee Home Automation" in the abandoned-integration
+  suggestion) instead of making the page scroll sideways.
+- **Device trigger hints fit conditions too:** "When this many days or fewer
+  are left" instead of "Fires when…".
+- **Smaller wording fixes:** "Updates waiting for more than 1 day" (not "1
+  days"); the abandoned-integration suggestion leaves out "(since …)" when the
+  time is unknown instead of printing "offline , for"; a schedule preview with
+  nothing picked yet reads "any of the selected entities (none match yet)";
+  the *Monitors* tile no longer says "1 monitors"; the Lithuanian headline no
+  longer shows two colons ("Reikia dėmesio: 1: Shop").
+- **Smart search:** typing "constructor" or "toString" no longer counts as a
+  status filter.
+
+## 0.3.1 — 2026-12-12
 
 ### Fixed
 

@@ -1021,7 +1021,25 @@ async def test_describe_rule(hass: HomeAssistant) -> None:
     )
     hass.config.language = "lt"
     assert describe_rule(hass, happens_to) == (
-        "Įspėti, jei sensor.t kasdien iki 08:00 netaps „on“"
+        "Įspėti, jei sensor.t kasdien iki 08:00 nepasikeis į „on“"
+    )
+    hass.config.language = "en"
+    # Several targets: any one of them is enough, so the alert means none did.
+    both = {"entity_id": ["sensor.a", "sensor.b"]}
+    many = spec(condition="happens_by", deadline="08:00", value="", target=both)
+    assert describe_rule(hass, many) == (
+        "Alert me if none of the 2 entities has changed by 08:00 every day"
+    )
+    many_to = spec(condition="happens_by", deadline="08:00", value="1", target=both)
+    assert describe_rule(hass, many_to) == (
+        "Alert me if none of the 2 entities has become “1” by 08:00 every day"
+    )
+    runs = {"entity_id": ["automation.a", "automation.b"]}
+    many_runs = spec(
+        condition="happens_by", deadline="08:00", trigger="automation", target=runs
+    )
+    assert describe_rule(hass, many_runs, {"automation.a", "automation.b"}) == (
+        "Alert me if none of the 2 entities has run by 08:00 every day"
     )
 
 

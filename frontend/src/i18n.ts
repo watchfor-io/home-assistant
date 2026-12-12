@@ -1,21 +1,16 @@
-/* Card strings in English and Lithuanian. Plural forms use Intl.PluralRules. */
+/* Card strings. English and Lithuanian live here; the other languages in src/lang/. Plural forms: see plural.ts. */
 
-export type Lang = "en" | "lt";
+import { de } from "./lang/de";
+import { es } from "./lang/es";
+import { fr } from "./lang/fr";
+import { nl } from "./lang/nl";
+import { pl } from "./lang/pl";
+import { pt } from "./lang/pt";
+import { ptBR } from "./lang/pt-BR";
+import { plural } from "./plural";
 
-type Forms = { one: string; few?: string; other: string };
-
-const pluralRulesCache = new Map<string, Intl.PluralRules>();
-function plural(lang: Lang, n: number, forms: Forms): string {
-  let rules = pluralRulesCache.get(lang);
-  if (!rules) {
-    rules = new Intl.PluralRules(lang);
-    pluralRulesCache.set(lang, rules);
-  }
-  const cat = rules.select(n);
-  if (cat === "one") return forms.one;
-  if (cat === "few" && forms.few) return forms.few;
-  return forms.other;
-}
+/** Home Assistant language codes the card has strings for ("pt" is Portugal, "pt-BR" Brazil). */
+export type Lang = "en" | "lt" | "de" | "nl" | "fr" | "pl" | "es" | "pt" | "pt-BR";
 
 export interface Strings {
   lang: Lang;
@@ -29,6 +24,10 @@ export interface Strings {
   watchesN(n: number): string;
   allMonitorsUp(n: number): string;
   allGood: string;
+  /** Unit abbreviations for compact durations ("3 h 5 min", "2 d"). */
+  durUnits: { m: string; h: string; d: string };
+  /** ": " between a label and its value (French puts a no-break space before the colon). */
+  colon: string;
   monitorsUp(n: number): string;
   hostsOnline(n: number): string;
   watchesOk(n: number): string;
@@ -131,7 +130,14 @@ export interface Strings {
   yes: string;
   no: string;
   automate: string;
+  /**
+   * Automate… menu: `automateHeading(name)` followed by one of the auto* labels, and `automationName(name, label)` for the
+   * automation it creates. Translators: keep the monitor / server / watch as the subject of every auto* label ("has a
+   * certificate expiring…", not "its certificate expires…") so both the menu and the name read as one sentence.
+   */
   automateHeading(name: string): string;
+  /** Name of the automation Automate… creates, from the monitor's name and the chosen trigger's label. */
+  automationName(name: string, label: string): string;
   autoWentDown: string;
   autoRecovered: string;
   autoCertDays(n: number): string;
@@ -362,6 +368,8 @@ const en: Strings = {
   watchesN: (n) => `${n} ${plural("en", n, { one: "watch", other: "watches" })}`,
   allMonitorsUp: (n) => (n === 1 ? "Your monitor is up" : n === 2 ? "Both monitors up" : `All ${n} monitors up`),
   allGood: "All good",
+  durUnits: { m: "min", h: "h", d: "d" },
+  colon: ": ",
   monitorsUp: (n) => `${n} ${plural("en", n, { one: "monitor", other: "monitors" })} up`,
   hostsOnline: (n) => `${n} ${plural("en", n, { one: "host", other: "hosts" })} online`,
   watchesOk: (n) => `${n} ${plural("en", n, { one: "watch", other: "watches" })} OK`,
@@ -431,8 +439,9 @@ const en: Strings = {
   back: "Back",
   settingsOpen: "WatchFor settings",
   watchingN: (w, n) => `Watching ${w} of ${n} ${plural("en", n, { one: "integration", other: "integrations" })}`,
-  groupOffline: (n) => `${n} devices offline`,
-  abandonedTitle: (name, count, since) => `If you no longer use ${name}: its ${count} devices have been offline${since ? ` ${since}` : ""}.`,
+  groupOffline: (n) => `${n} ${plural("en", n, { one: "device", other: "devices" })} offline`,
+  abandonedTitle: (name, count, since) =>
+    `If you no longer use ${name}: its ${count} ${plural("en", count, { one: "device has", other: "devices have" })} been offline${since ? ` ${since}` : ""}.`,
   abandonedHelp: "Removing or disabling it in Home Assistant clears this too. WatchFor never removes or disables another integration.",
   stopWatching: (name) => `Stop watching ${name}`,
   openIntegration: (name) => `Open ${name}`,
@@ -580,6 +589,7 @@ const en: Strings = {
   no: "No",
   automate: "Automate…",
   automateHeading: (name) => `New automation when ${name}…`,
+  automationName: (name, label) => `${name}: ${label}`,
   autoWentDown: "goes down",
   autoRecovered: "recovers",
   autoCertDays: (n) => `certificate has ${n} days or fewer left`,
@@ -756,7 +766,7 @@ const en: Strings = {
   kpiMonitorsSub: (down, warn, up, paused, total) => {
     // The tile's value already says "N up" (or "N down"): the line adds what it doesn't.
     if (!down && !warn && !paused) return total === 1 ? "the monitor is up" : `all ${total} monitors up`;
-    return [down ? `${up} up` : `${total} monitors`, warn ? `${warn} need${warn === 1 ? "s" : ""} attention` : null, paused ? `${paused} paused` : null].filter(Boolean).join(" · ");
+    return [down ? `${up} up` : `${total} ${plural("en", total, { one: "monitor", other: "monitors" })}`, warn ? `${warn} need${warn === 1 ? "s" : ""} attention` : null, paused ? `${paused} paused` : null].filter(Boolean).join(" · ");
   },
   kpiHostsSub: (offline, online, total) => (offline ? `${offline} offline · ${online} online` : total === 1 ? "the server is online" : `all ${total} servers online`),
   kpiHealthSub: (total) => `${total} ${plural("en", total, { one: "watch", other: "watches" })} · all OK`,
@@ -890,6 +900,8 @@ const lt: Strings = {
       ? "Monitorius veikia"
       : `Visi ${n} ${plural("lt", n, { one: "monitorius", few: "monitoriai", other: "monitorių" })} veikia`,
   allGood: "Viskas gerai",
+  durUnits: { m: "min.", h: "val.", d: "d." },
+  colon: ": ",
   monitorsUp: (n) => `${n} ${plural("lt", n, { one: "monitorius", few: "monitoriai", other: "monitorių" })} veikia`,
   hostsOnline: (n) =>
     `${n} ${plural("lt", n, { one: "serveris prisijungęs", few: "serveriai prisijungę", other: "serverių prisijungę" })}`,
@@ -897,7 +909,7 @@ const lt: Strings = {
   paused: (n) => `pristabdyta: ${n}`,
   pending: (n) => `laukia pirmos patikros: ${n}`,
   problems: (n) => `${n} ${plural("lt", n, { one: "problema", few: "problemos", other: "problemų" })}`,
-  needAttention: (n) => `Reikia dėmesio: ${n}`,
+  needAttention: (n) => `Reikia dėmesio (${n})`,
   incidentsOpen: (n, acked) => {
     const base = `${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })}`;
     if (!acked) return base;
@@ -1061,9 +1073,9 @@ const lt: Strings = {
     content_type_ok: "Turinio tipas tinkamas",
     tools: "Įrankiai",
     server: "Serveris",
-    lcp: "Didžiausio turinio atvaizdavimas (LCP)",
-    cls: "Išdėstymo poslinkis (CLS)",
-    tbt: "Blokavimo laikas (TBT)",
+    lcp: "Didžiausio turinio atvaizdavimas",
+    cls: "Išdėstymo poslinkis",
+    tbt: "Blokavimo laikas",
     performance: "Našumas",
     last_run: "Paskutinis paleidimas",
     run_time: "Vykdymo trukmė",
@@ -1112,6 +1124,7 @@ const lt: Strings = {
   no: "Ne",
   automate: "Automatizuoti…",
   automateHeading: (name) => `Nauja automatizacija, kai ${name}…`,
+  automationName: (name, label) => `${name}: ${label}`,
   autoWentDown: "nustoja veikti",
   autoRecovered: "vėl veikia",
   autoCertDays: (n) => `sertifikatui liko ${n} d. ar mažiau`,
@@ -1392,10 +1405,19 @@ const lt: Strings = {
   },
 };
 
+const DICTS: Record<Lang, Strings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
+
+/** Every language the card speaks. */
+export const LANGS = Object.keys(DICTS) as Lang[];
+
+/** "de-CH" → "de", "es-419" → "es", "pt-BR" → "pt-BR", "pt" → "pt"; anything else → English. */
 export function pickLang(language: string | undefined): Lang {
-  return language && language.toLowerCase().startsWith("lt") ? "lt" : "en";
+  const code = (language || "").toLowerCase();
+  if (code === "pt-br") return "pt-BR";
+  const base = code.split("-")[0] ?? "";
+  return Object.prototype.hasOwnProperty.call(DICTS, base) ? (base as Lang) : "en";
 }
 
 export function strings(language: string | undefined): Strings {
-  return pickLang(language) === "lt" ? lt : en;
+  return DICTS[pickLang(language)];
 }

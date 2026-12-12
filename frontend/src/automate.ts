@@ -67,7 +67,7 @@ function candidates(i: Item, t: Strings): AutomateOption[] {
 /** The new automation as Home Assistant's editor expects it. */
 export function automationDraft(i: Item, target: AutomateTarget, o: AutomateOption, t: Strings): Record<string, unknown> {
   return {
-    alias: `${i.name}: ${o.label}`,
+    alias: t.automationName(i.name, o.label),
     description: t.autoDescription,
     triggers: [
       {

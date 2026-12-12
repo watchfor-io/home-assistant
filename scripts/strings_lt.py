@@ -602,8 +602,8 @@ S = {
             "for": "Bent",
         },
         "extra_fields_descriptions": {
-            "days": "Suveikia, kai liko ne daugiau nei tiek dienų (14 = dvi savaitės ar mažiau).",
-            "percent": "Suveikia, kai serverio disko užimtumas viršija šią reikšmę.",
+            "days": "Kai liko ne daugiau nei tiek dienų (14 = dvi savaitės ar mažiau).",
+            "percent": "Kai serverio disko užimtumas viršija šią reikšmę.",
             "duration": "Kiek trunka priežiūros langas, minutėmis. Tuo metu įspėjimai sulaikomi.",
             "for": "Suveikti tik tada, kai būsena truko bent tiek.",
         },
@@ -683,7 +683,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "Jei nebenaudojate {name}…",
-                        "description": "{count} {name} prietaisai atsijungę {since}, jau daugiau nei 6 valandas. Jei {name} nebenaudojate – pvz., perėjus nuo ZHA prie Zigbee2MQTT – WatchFor gali nebestebėti jos. Jei tai gedimas ar dingęs ryšys, stebėkite toliau.\n\nPašalinus ar išjungus {name} Home Assistant ([atidaryti](/config/integrations/integration/{domain})), tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
+                        "description": "Neprisijungę {name} prietaisai: {count}. Ryšio su jais nėra jau ilgiau nei 6 valandas{since}. Jei {name} nebenaudojate (pvz., perėjote nuo ZHA prie Zigbee2MQTT), WatchFor gali nebestebėti šios integracijos. Jei tai laikinas sutrikimas, stebėkite toliau.\n\nŠis pranešimas išnyks ir tada, jei {name} integraciją pašalinsite ar išjungsite Home Assistant nustatymuose ([atidaryti](/config/integrations/integration/{domain})). WatchFor niekada nešalina ir neišjungia kitų integracijų.",
                         "menu_options": {
                             "stop_watching": "Nebestebėti {name} (prietaisų ir baterijų)",
                             "keep_watching": "Toliau stebėti {name} (daugiau neklausti)",

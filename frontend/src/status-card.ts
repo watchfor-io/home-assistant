@@ -606,7 +606,7 @@ export class WatchforStatusCard extends LitElement {
     if (!inc) return nothing;
     const t = this._t;
     const acked = !!inc.acknowledged || this._ackedLocal.has(String(inc.id));
-    const since = compactDuration(inc.started_at ?? null, this._now);
+    const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
     const busy = this._busy.has(String(inc.id));
     const canAck = !acked && !!this._hass?.user?.is_admin;
     return html`<div class="incident tone-${severityTone(i.severity === "ok" ? "warning" : i.severity)}">

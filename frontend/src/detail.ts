@@ -135,7 +135,7 @@ export class WatchforDetail extends LitElement {
     return html`<div class="latest">
       <h3>${t.latestCheck}${ago ? html` <span class="note">· ${ago}</span>` : nothing}</h3>
       <dl class="mgrid">
-        ${cells.map((c) => html`<div class="mcell tone-${c.tone}"><dt>${c.label}</dt><dd>${c.value}</dd></div>`)}
+        ${cells.map((c) => html`<div class="mcell tone-${c.tone}"><dt>${c.title ? html`<abbr title=${c.title}>${c.label}</abbr>` : c.label}</dt><dd>${c.value}</dd></div>`)}
       </dl>
     </div>`;
   }
@@ -627,7 +627,7 @@ export class WatchforDetail extends LitElement {
         ${open.map(
           (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
             ${icon(ICONS.incident)}
-            <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now)}</span>` : nothing}</span>
+            <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now, t.durUnits)}</span>` : nothing}</span>
             ${x.acknowledged
               ? html`<span class="chip tone-work">${icon(ICONS.check)}${t.acknowledged}</span>`
               : admin
@@ -842,22 +842,22 @@ export class WatchforDetail extends LitElement {
       return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => {
         const start = toMillis(x.started_at ?? null);
         const end = toMillis(x.resolved_at ?? null);
-        const dur = start !== null ? compactDuration(start, end ?? Date.now()) : null;
+        const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
         const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
         const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
         const title = x.title || t.incident;
         const url = safeUrl(x.url ?? null);
         return html`<li class="inc">
-          <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}: </span>` : nothing}</span>
+          <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
           <span class="n">${title}${x.reason && x.reason !== title ? html`<span class="why">${x.reason}</span>` : nothing}</span>
           <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${dur ?? ""}</span>
-          ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}: ${title}`}>${icon(ICONS.open)}</a>` : nothing}
+          ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
         </li>`;
       })}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length
-      ? html`<ul class="items">${days.map((d) => html`<li>${icon(ICONS.incident)}<span class="n">${t.downtimeOn(shortDate(d.date, lang), compactDuration(0, d.downtime_ms ?? 0) ?? "")}</span></li>`)}</ul>`
+      ? html`<ul class="items">${days.map((d) => html`<li>${icon(ICONS.incident)}<span class="n">${t.downtimeOn(shortDate(d.date, lang), compactDuration(0, d.downtime_ms ?? 0, t.durUnits) ?? "")}</span></li>`)}</ul>`
       : html`<div class="note">${t.noRecentIncidents}</div>`}</div>`;
   }
 }

@@ -54,10 +54,12 @@ export const panelStyles = css`
   }
 
   /* panel header */
+  /* One line when it fits; on a narrow panel (phone, or a long translation) the count and the button wrap below. */
   .ph {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px 10px;
     margin: 0 0 12px;
     --tone: var(--wf-text2);
   }
@@ -92,7 +94,7 @@ export const panelStyles = css`
     height: 18px;
   }
   .ph h2 {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     margin: 0;
     font-size: var(--wf-fs-l);
@@ -100,9 +102,9 @@ export const panelStyles = css`
     line-height: 1.3;
   }
   .ph-meta {
+    min-width: 0;
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    white-space: nowrap;
   }
   .count {
     min-width: 22px;
@@ -191,6 +193,14 @@ export const panelStyles = css`
     flex: 1;
     min-width: 200px;
   }
+  /* A long device or integration name ("Stop watching Zigbee Home Automation", longer still in other languages)
+     wraps instead of sticking out on a phone. */
+  .still .btn,
+  .sg-actions .btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+  }
   .suggest {
     display: flex;
     gap: 12px;
@@ -204,6 +214,7 @@ export const panelStyles = css`
   }
   .sg-text {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     min-width: 0;
   }

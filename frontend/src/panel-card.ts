@@ -600,7 +600,7 @@ export class WatchforPanelCard extends LitElement {
     const incText = incidents.length === 1 ? t.headIncident(acked === 1) : incidents.length ? t.headIncidents(incidents.length, acked) : "";
     if (lead.length === 1) {
       const i = lead[0]!;
-      const text = problems.length ? t.headOne(i.name, this._what(i)) : `${t.needAttention(1)}: ${i.name}${this._what(i) ? ` — ${this._what(i)}` : ""}`;
+      const text = problems.length ? t.headOne(i.name, this._what(i)) : `${t.needAttention(1)}${t.colon}${i.name}${this._what(i) ? ` — ${this._what(i)}` : ""}`;
       // Every open incident of this item, not only the monitor's current one.
       const own = itemIncidents(b, i);
       const inc = own ? (own.count > 1 ? t.headIncidents(own.count, own.ackedCount) : t.headIncident(own.acked)) : incText;
@@ -616,7 +616,7 @@ export class WatchforPanelCard extends LitElement {
     }
     if (lead.length > 1) {
       const names = lead.slice(0, 3).map((i) => i.name).join(", ") + (lead.length > 3 ? ` ${t.andMore(lead.length - 3)}` : "");
-      const text = problems.length ? t.headMany(lead.length, names) : `${t.needAttention(lead.length)}: ${names}`;
+      const text = problems.length ? t.headMany(lead.length, names) : `${t.needAttention(lead.length)}${t.colon}${names}`;
       return { text, sub: incText };
     }
     // Incidents on monitors this dashboard doesn't show (another tag, outside Home Assistant): still name them.
@@ -1206,7 +1206,7 @@ export class WatchforPanelCard extends LitElement {
     let meta = "";
     if (i.status === "down" || i.status === "degraded") {
       const inc = itemIncident(i);
-      meta = [t.status[i.status], inc?.started_at ? compactDuration(inc.started_at, this._now) : null].filter(Boolean).join(" · ");
+      meta = [t.status[i.status], inc?.started_at ? compactDuration(inc.started_at, this._now, t.durUnits) : null].filter(Boolean).join(" · ");
     } else if (i.status === "paused" || m.maintenance) meta = m.maintenance ? t.maintenance : t.status.paused!;
     else if (i.status === "pending" || i.status === "unknown") meta = t.status[i.status] ?? "";
     else

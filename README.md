@@ -12,7 +12,7 @@ leave your home.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-dark.png">
-  <img alt="The WatchFor dashboard in Home Assistant: status headline, search, KPI tiles for Home Assistant, home health, monitors, servers, incidents and expiring certificates, a Needs attention list with offline devices and a low battery, and Home health watches" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
+  <img alt="The WatchFor dashboard in Home Assistant (demo data): a red status pulse with the headline '1 problem: Device health — 23 devices offline', key-number tiles, an open incident with Acknowledge and Resolve, Needs attention with the offline devices, Home health watches and every monitor grouped by type" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
 </picture>
 
 **Secure by design, in facts:**
@@ -48,6 +48,14 @@ leave your home.
   dashboard, Assist tools, device triggers, conditions and actions in the
   automation editor, and five blueprints (phone, lights, speaker, expiring
   certificates and domains, monitor down → your actions).
+- **A dashboard that builds itself:** a status pulse (red for critical, amber
+  for warnings, green while an incident is *Recovering*), open incidents with
+  *Acknowledge* and *Resolve*, home health, every monitor by type, servers,
+  certificates and domains with days left, smart search, settings for admins,
+  and *Automate…* to start an automation from any monitor.
+- **In your language:** English, Lithuanian, German, Dutch, French, Polish,
+  Spanish, Portuguese (Portugal) and Portuguese (Brazil), following each
+  user's Home Assistant language ([details](#languages)).
 - **Only what you pick leaves your home**, and only as a short reason when
   something is wrong. No Home Assistant token needed. See
   [What leaves your home](#what-leaves-your-home).
@@ -64,7 +72,8 @@ plan's 15 monitors (each watch is one heartbeat monitor). Sign in with WatchFor
 - [Who can do what](#who-can-do-what)
 - [Assist and AI agents](#assist-and-ai-agents)
 - [Automations and blueprints](#automations-and-blueprints)
-- [Dashboard and cards](#watchfor-dashboard-one-click)
+- [Dashboard and cards](#watchfor-dashboard-in-the-sidebar)
+- [Languages](#languages)
 - [Resource use](#resource-use-raspberry-pi-friendly)
 - [What leaves your home](#what-leaves-your-home)
 - [Removing](#removing), [Troubleshooting](#troubleshooting),
@@ -158,7 +167,7 @@ what happens on removal).
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
 | **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
-| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries |
+| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries. No false alarm after an update: "restart required" notices don't count, other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
@@ -265,6 +274,11 @@ In the automation editor, pick a WatchFor monitor, server or the WatchFor
 organization as the device (or use **Automate…** in the dashboard's detail
 dialog, which opens the editor with the trigger filled in):
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/automate-dark.png">
+  <img width="420" alt="A monitor's detail dialog (demo data) with the Automate… menu open: goes down, recovers, certificate has 14 days or fewer left, gets a new incident, all triggers, conditions and actions" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/automate-light.png">
+</picture>
+
 | Device | Triggers | Conditions | Actions |
 |---|---|---|---|
 | Monitor | went down · recovered · certificate expires within N days · domain expires within N days · incident opened / acknowledged / resolved | is down · is up · certificate < N days · domain < N days · has an open incident | check now · pause · resume · acknowledge the open incident · start maintenance (N minutes) |
@@ -344,13 +358,16 @@ itself and keeps itself up to date.
   by type, servers (from WatchFor), and **Certificates & domains**: every known
   certificate and domain with its expiry date and days left (≤ 7 days red,
   ≤ 30 amber).
+- *Open in WatchFor* on every certificate and domain row, and on monitor
+  tiles and server rows on hover or keyboard focus (on touch screens it is in
+  the details).
 - Click anything for a detail dialog (response time, 30-day uptime,
   certificate/domain days, the latest check's headline numbers for that
   monitor type — e.g. LCP/CLS/TBT for browser monitors, issuer and TLS grade
   for SSL, players for game servers — read from WatchFor only when you open
   it, recent incidents, Check now / Pause and **Automate…** for admins);
-  press `/` for smart search (`down`, `ssl<14`, `tag:prod`, Lithuanian words
-  too).
+  press `/` for smart search (`down`, `ssl<14`, `tag:prod`; the status words
+  of every supported language work too).
 
 Pencil › edit to limit it to monitors with certain tags; it is an ordinary
 dashboard under *Settings › Dashboards*. The panels are also available as
@@ -436,6 +453,33 @@ The cards work in light and dark themes and at any width; admins see an
 **Acknowledge** button on open incidents. With hundreds of monitors they share
 one websocket subscription, render problems first and fold the rest. The cards
 come with the integration: there is no dashboard resource to add.
+
+## Languages
+
+Available in English, Lithuanian, German, Dutch, French, Polish, Spanish,
+Portuguese (Portugal) and Portuguese (Brazil). Follows each user's Home
+Assistant language; any other language shows English.
+
+- Set-up, options, Repairs, entity names, the dashboard and the cards follow
+  your profile language. They use Home Assistant's own words for its menus and
+  buttons (*Settings › Devices & services*, *Repairs*, *Configure*…).
+- Texts built at runtime — alert reasons sent to WatchFor, rule previews, the
+  names of the monitors created in WatchFor, the activity log — follow the
+  **system** language (*Settings › System › Home information › Language*). Set
+  it before connecting if you want the monitor names in it.
+- Smart search understands each language's status words (`ausgefallen`,
+  `hors ligne`, `awaria`, `caído`, `fora do ar`…).
+- The blueprints are in English.
+
+**A better word for your language?** Open an
+[issue](https://github.com/watchfor-io/home-assistant/issues/new/choose) or a
+pull request. The texts live in
+[`scripts/strings_<language>.py`](scripts/) (set-up, options, Repairs,
+entities; run the script to regenerate `translations/<language>.json`),
+[`frontend/src/lang/`](frontend/src/lang/) (dashboard and cards) and
+[`custom_components/watchfor/describe.py`](custom_components/watchfor/describe.py)
+(runtime texts). Tests check that every language keeps the English keys and
+placeholders.
 
 ## Resource use (Raspberry Pi friendly)
 
@@ -531,11 +575,8 @@ yourself by hand.
   The plain-language reason is in the incident's ping details (Pings tab), in
   the WatchFor card and in Home Assistant's `watchfor_incident` event, whose
   title says "Problem reported".
-- Texts built at runtime (alert reasons, rule previews, the names of monitors
-  created in WatchFor, the activity log) follow Home Assistant's **system**
-  language (*Settings › System › Home information › Language*), English or
-  Lithuanian; screens and entity names use translations. Set the system
-  language before connecting if you want them in Lithuanian.
+- Runtime texts follow the system language, not each user's (see
+  [Languages](#languages)).
 - The blueprints are in English only.
 - The monitors this Home Assistant creates for its own watches show up as
   watch sensors on the organization device, not as separate monitor devices.

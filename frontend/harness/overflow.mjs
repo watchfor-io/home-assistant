@@ -1,4 +1,4 @@
-// Nothing sticks out of its tile: every tile, light/dark, 390/768/1440/2560, English and Lithuanian.
+// Nothing sticks out of its tile: every tile, light/dark, 390/768/1440/2560, every card language (LANGS=en,de to narrow).
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
 
@@ -8,7 +8,7 @@ const browser = await chromium.launch();
 const TILES = [".wtile", ".mtile", ".kpi", ".att-row", ".inc-row", ".hrow", ".crow"];
 let failed = 0;
 for (const variant of ["", "unack", "twoinc", "abandoned"]) {
-  for (const lang of ["en", "lt"]) {
+  for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
     for (const theme of ["light", "dark"]) {
       for (const width of [390, 768, 1440, 2560]) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });

@@ -576,7 +576,7 @@ export class WatchforMonitorCard extends LitElement {
     const inc = item.m.open_incident;
     if (!inc) return nothing;
     const t = this._t;
-    const since = compactDuration(inc.started_at ?? null, this._now);
+    const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
     const canAck = !inc.acknowledged && !!this._hass?.user?.is_admin;
     const started = toMillis(inc.started_at ?? null);
     return html`<div class="incident tone-${item.severity === "ok" ? "warning" : severityTone(item.severity)}">
