@@ -131,6 +131,7 @@ export interface Strings {
   uptime30d: string;
   responseTime: string;
   openInWatchfor: string;
+  openNamedInWatchfor(name: string): string;
   watchPreset: string;
   watchCustom: string;
   notSetUpTitle: string;
@@ -436,6 +437,7 @@ const en: Strings = {
   uptime30d: "Uptime (30 days)",
   responseTime: "Response time",
   openInWatchfor: "Open in WatchFor",
+  openNamedInWatchfor: (name) => `Open ${name} in WatchFor`,
   watchPreset: "Home Assistant watch",
   watchCustom: "Your watch",
   notSetUpTitle: "WatchFor isn't connected yet",
@@ -824,6 +826,7 @@ const lt: Strings = {
   uptime30d: "Veikimas (30 d.)",
   responseTime: "Atsako laikas",
   openInWatchfor: "Atidaryti WatchFor",
+  openNamedInWatchfor: (name) => `Atidaryti ${name} WatchFor`,
   watchPreset: "Home Assistant patikra",
   watchCustom: "Jūsų patikra",
   notSetUpTitle: "WatchFor dar neprijungtas",

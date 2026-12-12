@@ -478,6 +478,65 @@ await p3.close();
   await pn.close();
 }
 
+// Certificates: each row opens WatchFor directly; the row itself still opens the details.
+{
+  const pc = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  await pc.goto(`${base}?view=v2certs&push=0`);
+  await pc.waitForFunction(() => window.__wf?.ready === true);
+  await pc.waitForTimeout(500);
+  const card = pc.locator("watchfor-panel-card").first();
+  const links = card.locator(".ctable .crow .c-go a");
+  check("every certificate row has an Open in WatchFor link", (await links.count()) === (await card.locator(".ctable .crow").count()) && (await links.count()) > 0);
+  const first = links.first();
+  check("…named for the row, opening a new tab", /^Open .+ in WatchFor$/.test((await first.getAttribute("aria-label")) ?? "") && (await first.getAttribute("target")) === "_blank");
+  const [popup] = await Promise.all([pc.waitForEvent("popup", { timeout: 3000 }).catch(() => null), first.click()]);
+  await pc.waitForTimeout(300);
+  check("…and the link doesn't open the detail dialog", !(await card.locator("watchfor-detail dialog").evaluate((d) => d.open).catch(() => false)) && !!popup);
+  await popup?.close();
+  await card.locator(".ctable .crow").first().locator(".c-kind").click();
+  await pc.waitForTimeout(400);
+  check("clicking the row still opens the details", await card.locator("watchfor-detail dialog").evaluate((d) => d.open));
+  await pc.close();
+  const pm = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  await pm.goto(`${base}?view=v2certs&push=0`);
+  await pm.waitForFunction(() => window.__wf?.ready === true);
+  await pm.waitForTimeout(500);
+  check("…the link stays visible on a phone", await pm.locator("watchfor-panel-card").first().locator(".ctable .crow .c-go a").first().isVisible());
+  await pm.close();
+}
+
+// Monitor tiles and server rows: Open in WatchFor on hover or keyboard focus, not on touch.
+{
+  const ph = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await ph.goto(`${base}?view=v2&scenario=owner&push=0`);
+  await ph.waitForFunction(() => window.__wf?.ready === true);
+  await ph.waitForTimeout(600);
+  const tile = ph.locator("watchfor-panel-card").nth(3).locator("li.go-wrap", { hasText: "Website" }).first();
+  const go = tile.locator("a.go");
+  const opacity = () => go.evaluate((a) => getComputedStyle(a).opacity);
+  check("tile link hidden until hover", (await opacity()) === "0");
+  await tile.locator("button.mtile").hover();
+  await ph.waitForTimeout(250);
+  check("…shown on hover, named, new tab", (await opacity()) === "1" && /^Open Website in WatchFor$/.test((await go.getAttribute("aria-label")) ?? "") && (await go.getAttribute("target")) === "_blank");
+  await ph.mouse.move(5, 5);
+  await go.focus();
+  await ph.keyboard.press("Shift+Tab");
+  await ph.keyboard.press("Tab");
+  await ph.waitForTimeout(250);
+  check("…and on keyboard focus", (await opacity()) === "1");
+  const host = ph.locator("watchfor-panel-card").nth(4).locator("li.go-row").first();
+  await host.locator("button.hrow").hover();
+  await ph.waitForTimeout(250);
+  check("server rows too", (await host.locator("a.go").evaluate((a) => getComputedStyle(a).opacity)) === "1");
+  await ph.close();
+  const pt = await browser.newPage({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
+  await pt.goto(`${base}?view=v2&scenario=owner&push=0`);
+  await pt.waitForFunction(() => window.__wf?.ready === true);
+  await pt.waitForTimeout(600);
+  check("touch screens: no hover link (it's in the details)", (await pt.locator("watchfor-panel-card").nth(3).locator("a.go").first().evaluate((a) => getComputedStyle(a).display)) === "none");
+  await pt.close();
+}
+
 // The full Certificates view ignores a filter left on from the overview (it has no hero to show it).
 const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 await p2.goto(`${base}?view=v2certs&push=0`);

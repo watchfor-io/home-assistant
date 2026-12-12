@@ -1196,7 +1196,7 @@ export class WatchforPanelCard extends LitElement {
         html`<span class="badge tone-${inc.acked ? "work" : "error"}" title=${`${t.incidentOpen} · ${inc.acked ? t.incidentAcked : t.incidentNotAcked}${inc.title ? ` — ${inc.title}` : ""}`}>${icon(ICONS.incident)}<span class="visually-hidden">${t.incidentOpen}, ${inc.acked ? t.incidentAcked : t.incidentNotAcked}</span></span>`,
       );
     const hovered = this._hover === i.key;
-    return html`<li>
+    return html`<li class="go-wrap">
       <button class="mtile tone-${tone} ${att ? "att" : ""}" title=${i.name} @click=${() => this._detail(i)}
         @pointerenter=${(e: PointerEvent) => e.pointerType !== "touch" && this._hoverIn(i)} @pointerleave=${this._hoverOut}
         @focus=${() => focusFromTab() && this._hoverIn(i)} @blur=${this._hoverOut}>
@@ -1210,7 +1210,17 @@ export class WatchforPanelCard extends LitElement {
           ? html`<watchfor-spark class="mt-spark" fluid .hass=${this._hass} .monitorId=${i.id} .entryId=${i.entryId} .width=${160} .height=${22} .label=${t.responseTime}></watchfor-spark>`
           : nothing}
       </button>
+      ${this._goLink(i)}
     </li>`;
+  }
+
+  /** "Open in WatchFor" next to a tile or row: shown on hover or keyboard focus (touch: in the details). */
+  private _goLink(i: Item): TemplateResult | typeof nothing {
+    const url = safeUrl(i.url);
+    if (!url) return nothing;
+    const t = this._t;
+    return html`<a class="go icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor}
+      aria-label=${t.openNamedInWatchfor(i.name)}>${icon(ICONS.open)}</a>`;
   }
 
   private _hoverIn(i: Item): void {
@@ -1242,7 +1252,7 @@ export class WatchforPanelCard extends LitElement {
       ${visible.length
         ? html`<ul class="hlist">${visible.map((i) => {
             const seen = relativeTime(i.h.last_seen_at, this._now, t);
-            return html`<li><button class="hrow tone-${severityTone(i.severity)}" @click=${() => this._detail(i)}>
+            return html`<li class="go-row"><button class="hrow tone-${severityTone(i.severity)}" @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(i.severity === "ok" ? ICONS.server : severityIcon(i.severity, i.status))}</span>
               <span class="h-text"><span class="h-name">${this._name(i.name, this._vis?.q)}</span>
                 <span class="h-sub">${t.hostStatus[i.status] ?? i.status}${seen ? ` · ${t.lastSeen(seen)}` : ""}</span></span>
@@ -1258,7 +1268,7 @@ export class WatchforPanelCard extends LitElement {
                   const pct = Math.min(100, Math.max(0, v as number));
                   return html`<span class="hb ${pct >= 95 ? "err" : pct >= RESOURCE_WARN_PCT ? "warn" : ""}"><span class="hb-l">${k} <b>${formatPercent(pct, this._numLoc, this._lang)}</b></span><span class="hb-t"><span style="width:${pct}%"></span></span></span>`;
                 })}</span>
-            </button></li>`;
+            </button>${this._goLink(i)}</li>`;
           })}</ul>`
         : nothing}
     </section>`;
@@ -1305,6 +1315,7 @@ export class WatchforPanelCard extends LitElement {
               <div class="c-head" role="row">
                 <span role="columnheader">${t.colName}</span><span role="columnheader">${t.colKind}</span>
                 <span role="columnheader">${t.colExpiresOn}</span><span role="columnheader" class="num">${t.colDaysLeft}</span>
+                <span role="columnheader" class="c-go"><span class="visually-hidden">${t.openInWatchfor}</span></span>
               </div>
               ${list.map((e) => this._certRow(e, b))}
             </div>`
@@ -1332,14 +1343,27 @@ export class WatchforPanelCard extends LitElement {
     const date = `${estimated ? "≈ " : ""}${longDate(day, this._lang)}`;
     const kind = e.kind === "domain" ? t.domain : t.certificate;
     const days = e.days < 0 ? t.expiredAgo(-e.days) : t.daysLeft(e.days);
-    const cells = html`<span role="cell" class="c-n"><span class="c-icon tone-${tone}">${icon(e.kind === "domain" ? ICONS.domain : ICONS.cert)}</span>
-        <span class="c-text"><span class="c-name">${this._name(e.name, this._vis?.q)}</span>${prettyTarget(e.target) ? html`<span class="c-sub">${prettyTarget(e.target)}</span>` : nothing}<span class="c-mob" aria-hidden="true">${kind} · ${date}</span></span></span>
+    // The row opens the detail dialog (the name is its keyboard target); the trailing icon opens
+    // the monitor in WatchFor directly, in a new tab.
+    const open = item ? () => this._detail(item) : null;
+    const url = safeUrl(e.url ?? item?.url ?? null);
+    const name = this._name(e.name, this._vis?.q);
+    return html`<div class="crow ${open ? "clickable" : ""}" role="row" @click=${open ?? nothing}>
+      <span role="cell" class="c-n"><span class="c-icon tone-${tone}">${icon(e.kind === "domain" ? ICONS.domain : ICONS.cert)}</span>
+        <span class="c-text">${open
+          ? html`<button class="c-name c-open" @click=${(ev: Event) => {
+              ev.stopPropagation();
+              open();
+            }}>${name}</button>`
+          : html`<span class="c-name">${name}</span>`}${prettyTarget(e.target) ? html`<span class="c-sub">${prettyTarget(e.target)}</span>` : nothing}<span class="c-mob" aria-hidden="true">${kind} · ${date}</span></span></span>
       <span role="cell" class="c-kind">${kind}</span>
       <span role="cell" class="c-date" title=${estimated ? t.dateEstimated : nothing}>${date}</span>
-      <span role="cell" class="num"><span class="badge tone-${tone}">${days}</span></span>`;
-    return item
-      ? html`<button class="crow" role="row" @click=${() => this._detail(item)}>${cells}</button>`
-      : html`<div class="crow" role="row">${cells}</div>`;
+      <span role="cell" class="num"><span class="badge tone-${tone}">${days}</span></span>
+      <span role="cell" class="c-go">${url
+        ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor}
+            aria-label=${t.openNamedInWatchfor(e.name)} @click=${(ev: Event) => ev.stopPropagation()}>${icon(ICONS.open)}</a>`
+        : nothing}</span>
+    </div>`;
   }
 
   private _navigate(ev: Event, path: string): void {

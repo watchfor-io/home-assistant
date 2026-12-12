@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.2.2"
+VERSION: Final = "0.2.3"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -149,6 +149,11 @@ WATCH_KEEPALIVE_SECONDS: Final = 600
 WATCH_GRACE_SECONDS: Final = 3600
 MIN_PING_GAP_SECONDS: Final = 10.0
 EVALUATION_DEBOUNCE_SECONDS: Final = 3.0
+# Device health reports again soon after devices, entities or integrations
+# change (removed ZHA → "22 devices offline" goes within a minute): this long
+# after the last change, and at most one such extra report in this window.
+REPORT_SOON_SECONDS: Final = 45.0
+REPORT_SOON_MIN_GAP_SECONDS: Final = 180.0
 
 EVENT_INCIDENT: Final = "watchfor_incident"
 EVENT_TYPE_OPENED: Final = "incident_opened"
