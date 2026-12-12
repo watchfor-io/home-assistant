@@ -1,0 +1,72 @@
+blueprint:
+  name: WatchFor – monitor down → run actions
+  description: >-
+    Runs your actions when a WatchFor monitor goes down (optionally only after
+    it has stayed down a while), and other actions when it recovers — flash a
+    light, play an announcement, turn something off and on again. The monitor
+    is picked as a device; WatchFor confirms the outage from several places
+    before it reports "down".
+  domain: automation
+  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/monitor_down_actions.yaml
+  author: WatchFor
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    monitor:
+      name: Monitor
+      description: The WatchFor monitor to follow.
+      selector:
+        device:
+          filter:
+            - integration: watchfor
+          entity:
+            - integration: watchfor
+              domain: sensor
+              device_class: enum
+    down_for:
+      name: Down for at least
+      description: Wait this long before acting (0 = at once).
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 120
+          unit_of_measurement: minutes
+    down_actions:
+      name: When it goes down
+      selector:
+        action: {}
+    recovered_actions:
+      name: When it recovers
+      description: Optional.
+      default: []
+      selector:
+        action: {}
+
+mode: queued
+max: 5
+
+triggers:
+  - trigger: device
+    domain: watchfor
+    device_id: !input monitor
+    type: went_down
+    for:
+      minutes: !input down_for
+    id: down
+  - trigger: device
+    domain: watchfor
+    device_id: !input monitor
+    type: recovered
+    id: recovered
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: down
+        sequence: !input down_actions
+      - conditions:
+          - condition: trigger
+            id: recovered
+        sequence: !input recovered_actions

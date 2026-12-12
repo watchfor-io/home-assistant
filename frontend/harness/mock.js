@@ -248,6 +248,10 @@ export function ownerEntries(variant = "") {
   // Device health tells the card what it covers (0.2.2).
   const dh = watches.find((w) => w.id === "device_health");
   if (dh) dh.scope = { integrations: 7, watched: 5, batteries: 4 };
+  // 0.3.0: Home Assistant device ids (and watch entities) for the Automate… menu.
+  for (const m of monitors) m.device_id = `dev-${m.id}`;
+  for (const h of hosts) h.device_id = `dev-${h.id}`;
+  for (const w of watches) Object.assign(w, { entity_id: `binary_sensor.watchfor_${w.id}`, device_id: "dev-org" });
   // The watch heartbeats report to WatchFor; the online one every minute.
   watches[0].last_ping_at = iso(t - 20_000);
   watches[0].ping_every_s = 60;
@@ -373,6 +377,35 @@ export function demoHistory(monitorId, range = "24h") {
 
 /* ------------------------------------------------------------------ */
 /* Fake hass */
+/** Invented latest-check numbers per type, as `watchfor/latest` returns them. */
+function latestFor(m) {
+  const ssl = typeof m.ssl_days_left === "number" ? [{ key: "ssl_certificate", value: m.ssl_days_left, unit: "d" }] : [];
+  switch (m.type) {
+    case "http":
+      return [{ key: "response_time", value: m.response_time_ms ?? 180, unit: "ms" }, ...ssl, { key: "status_code", value: m.status === "down" ? "503" : "200", unit: "text" }, { key: "ttfb", value: 92, unit: "ms" }].slice(0, 4);
+    case "api":
+      return [{ key: "response_time", value: m.response_time_ms ?? 240, unit: "ms" }, { key: "status_code", value: "200", unit: "text" }, { key: "assertions_failed", value: 0, unit: "count", of: 6 }, ...ssl].slice(0, 4);
+    case "browser":
+      return [{ key: "lcp", value: 2140, unit: "ms" }, { key: "cls", value: 0.04, unit: "unitless" }, { key: "tbt", value: 180, unit: "ms" }, { key: "performance", value: 0.91, unit: "score" }];
+    case "ssl":
+      return [{ key: "ssl_certificate", value: m.ssl_days_left ?? 60, unit: "d" }, { key: "issuer", value: "Let's Encrypt R11", unit: "text" }, { key: "protocol", value: "TLS 1.3", unit: "text" }, { key: "tls_grade", value: "A+", unit: "text" }];
+    case "rdap":
+      return [{ key: "domain_expiry", value: m.domain_days_left ?? 200, unit: "d" }, { key: "registrar", value: "Example Registrar", unit: "text" }, { key: "nameservers", value: ["ns1.example.net", "ns2.example.net"], unit: "list" }];
+    case "dns":
+      return [{ key: "lookup_time", value: 21, unit: "ms" }, { key: "rcode", value: "NOERROR", unit: "text" }, { key: "answers", value: 2, unit: "count" }];
+    case "smtp":
+      return [{ key: "connect_time", value: 48, unit: "ms" }, { key: "tls", value: true, unit: "bool" }, { key: "open_relay", value: false, unit: "bool" }, { key: "fcrdns", value: true, unit: "bool" }];
+    case "icmp":
+      return [{ key: "ping_rtt", value: 12.4, unit: "ms" }, { key: "packet_loss", value: 0, unit: "%" }, { key: "jitter", value: 1.3, unit: "ms" }];
+    case "game":
+      return [{ key: "players", value: 7, unit: "count", of: 20 }, { key: "ping", value: 49, unit: "ms" }, { key: "server", value: "Maple Street LAN", unit: "text" }];
+    case "heartbeat":
+      return [{ key: "last_ping", value: iso(now() - 4 * 60_000), unit: "timestamp" }, { key: "next_ping", value: iso(now() + 6 * 60_000), unit: "timestamp" }, { key: "missed", value: m.status === "down", unit: "bool" }];
+    default:
+      return [{ key: "response_time", value: m.response_time_ms ?? 100, unit: "ms" }];
+  }
+}
+
 export function createHass({ scenario = "demo", dark = false, language = "en", admin = true, pushMs = 15000, count = 500, rateLimit = false, variant = "" } = {}) {
   let budget = [];
   const userData = {};
@@ -462,6 +495,12 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         userData[msg.key] = msg.value;
         state.userData = { ...userData };
         return Promise.resolve(null);
+      }
+      if (msg.type === "watchfor/latest") {
+        state.latest = (state.latest ?? 0) + 1;
+        const m = entries.flatMap((e) => e.monitors).find((x) => x.id === msg.monitor_id);
+        if (!m) return Promise.reject({ code: "not_found", message: "Unknown monitor" });
+        return new Promise((res) => setTimeout(() => res({ monitor_id: m.id, type: m.type, checked_at: iso(now() - 40_000), metrics: latestFor(m) }), 250));
       }
       if (msg.type === "watchfor/history") {
         state.history++;

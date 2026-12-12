@@ -287,6 +287,11 @@ class WatchForClient:
             await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
         )
 
+    async def get_monitor_detail(self, monitor_id: str) -> dict[str, Any]:
+        """The monitor's full page (with its ``latest`` and ``last_check`` blocks)."""
+        body = await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
+        return body if isinstance(body, dict) else {}
+
     async def get_monitor_expiry(self, monitor_id: str) -> ExpiryInfo:
         """Certificate/domain expiry from the monitor's latest check."""
         return ExpiryInfo.from_api(

@@ -15,7 +15,7 @@ from typing import Any, Final
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 import probatio
@@ -25,6 +25,7 @@ from .api import Monitor
 from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .history import async_get_history
+from .latest import async_get_latest
 
 # Open incidents listed for the card (unacknowledged first, newest first).
 MAX_CARD_INCIDENTS: Final = 50
@@ -82,6 +83,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_status)
     websocket_api.async_register_command(hass, ws_subscribe_status)
     websocket_api.async_register_command(hass, ws_history)
+    websocket_api.async_register_command(hass, ws_latest)
 
 
 def _loaded_entries(
@@ -132,6 +134,22 @@ def build_entry_payload(
         return registry.async_get_entity_id(
             "binary_sensor", DOMAIN, f"{org_id}_{kind}_{object_id}_{key}"
         )
+
+    devices = dr.async_get(hass)
+
+    def device_for(kind: str, object_id: str) -> str | None:
+        # The card opens Home Assistant's automation editor for this device.
+        device = devices.async_get_device_by_identifier(
+            (DOMAIN, f"{kind}_{object_id}"), entry.entry_id
+        )
+        return device.id if device else None
+
+    watches = runtime.heartbeats.watches_payload()
+    for watch in watches:
+        watch["entity_id"] = registry.async_get_entity_id(
+            "binary_sensor", DOMAIN, f"{org_id}_watch_{watch['id']}"
+        )
+        watch["device_id"] = runtime.org_device_id
 
     monitors: list[dict[str, Any]] = []
     if data is not None:
@@ -186,6 +204,7 @@ def build_entry_payload(
                     else None,
                     "open_incident": incident,
                     "entity_id": entity_for("monitor", monitor.id, "problem"),
+                    "device_id": device_for("monitor", monitor.id),
                     "tags": list(monitor.tags),
                     "dashboard_url": client.dashboard_url(f"/monitors/{monitor.id}"),
                     "maintenance": monitor.maintenance,
@@ -207,6 +226,7 @@ def build_entry_payload(
                     if host.last_seen_at
                     else None,
                     "entity_id": entity_for("host", host.id, "online"),
+                    "device_id": device_for("host", host.id),
                     "dashboard_url": client.dashboard_url(f"/hosts/{host.id}"),
                 }
             )
@@ -260,7 +280,7 @@ def build_entry_payload(
             for incident in incidents
         ],
         "hosts": hosts,
-        "watches": runtime.heartbeats.watches_payload(),
+        "watches": watches,
         "available": coordinator.last_update_success,
     }
 
@@ -366,6 +386,32 @@ async def ws_history(
             result = await async_get_history(
                 hass, entry, msg["monitor_id"], msg["range"]
             )
+            connection.send_result(msg["id"], result)
+            return
+    connection.send_error(msg["id"], "not_found", "Unknown monitor")
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/latest",
+        probatio.Required("monitor_id"): str,
+        probatio.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_latest(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the headline numbers of one monitor's latest check (on demand)."""
+    for entry in _loaded_entries(hass, msg.get("entry_id")):
+        data = entry.runtime_data.coordinator.data
+        if data is not None and (
+            msg["monitor_id"] in data.monitors
+            or msg["monitor_id"] in data.problem_monitors
+        ):
+            result = await async_get_latest(hass, entry, msg["monitor_id"])
             connection.send_result(msg["id"], result)
             return
     connection.send_error(msg["id"], "not_found", "Unknown monitor")

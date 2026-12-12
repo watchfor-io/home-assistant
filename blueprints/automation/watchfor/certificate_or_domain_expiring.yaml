@@ -1,0 +1,84 @@
+blueprint:
+  name: WatchFor – certificate or domain expiring soon
+  description: >-
+    Once a day, checks the certificate and domain expiry that WatchFor reports
+    and runs your actions while any of them has the given number of days or
+    fewer left. Leave "Expiry sensors" empty to cover every WatchFor
+    certificate and domain. In your actions, `{{ expiring_text }}` lists what
+    is expiring (one per line) and `{{ expiring_count }}` how many.
+  domain: automation
+  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/certificate_or_domain_expiring.yaml
+  author: WatchFor
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    expiry_sensors:
+      name: Expiry sensors
+      description: >-
+        WatchFor "Certificate expires in" / "Domain expires in" sensors. Empty
+        means all of them.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: watchfor
+              domain: sensor
+    days:
+      name: Days before expiry
+      description: Remind while this many days or fewer are left.
+      default: 14
+      selector:
+        number:
+          min: 1
+          max: 365
+          unit_of_measurement: days
+    at_time:
+      name: Time of day
+      description: When to check (once a day).
+      default: "09:00:00"
+      selector:
+        time: {}
+    reminder_actions:
+      name: Actions
+      description: >-
+        What to do, e.g. send a notification. Use `{{ expiring_text }}` in the
+        message.
+      default:
+        - action: persistent_notification.create
+          data:
+            title: Expiring soon
+            message: "{{ expiring_text }}"
+      selector:
+        action: {}
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input at_time
+
+variables:
+  days: !input days
+  chosen: !input expiry_sensors
+  sensors: >-
+    {{ chosen if chosen | count > 0 else (integration_entities('watchfor')
+       | select('match', 'sensor[.]')
+       | select('is_state_attr', 'unit_of_measurement', 'd') | list) }}
+  expiring: >-
+    {%- set ns = namespace(items=[]) -%}
+    {%- for s in sensors -%}
+      {%- set left = states(s) | int(-1) -%}
+      {%- if left >= 0 and left <= days | int -%}
+        {%- set ns.items = ns.items + [state_attr(s, 'friendly_name') ~ ': ' ~ left ~ ' d'] -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {{ ns.items }}
+  expiring_count: "{{ expiring | count }}"
+  expiring_text: '{{ expiring | join("\n") }}'
+
+conditions:
+  - condition: template
+    value_template: "{{ expiring_count | int > 0 }}"
+
+actions: !input reminder_actions

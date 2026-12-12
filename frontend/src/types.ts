@@ -42,6 +42,8 @@ export interface WfMonitor {
   domain_expires_at?: string | null;
   open_incident?: OpenIncident | null;
   entity_id?: string | null;
+  /** Home Assistant device of the monitor (0.3.0+): the Automate… menu needs it. */
+  device_id?: string | null;
   tags?: string[] | null;
   dashboard_url?: string | null;
   /** In a WatchFor maintenance window (alerts held). */
@@ -58,6 +60,7 @@ export interface WfHost {
   disk_pct?: number | null;
   last_seen_at?: string | number | null;
   entity_id?: string | null;
+  device_id?: string | null;
   dashboard_url?: string | null;
 }
 
@@ -100,6 +103,9 @@ export interface WfWatch {
   /** Device health only (0.2.2+): running integrations, how many it watches, how many for batteries. */
   scope?: { integrations: number; watched: number; batteries: number } | null;
   abandoned?: WfAbandoned[] | null;
+  /** The watch's binary sensor and the organization device (0.3.0+), for device automations. */
+  entity_id?: string | null;
+  device_id?: string | null;
 }
 
 /** Requested pass-through of the API summary's `expiring.soonest` (certificate + domain expiries). */

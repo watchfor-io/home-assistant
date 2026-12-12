@@ -8,6 +8,7 @@ from unittest.mock import ANY
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 import pytest
@@ -50,6 +51,7 @@ MONITOR_KEYS = {
     "domain_expires_at",
     "open_incident",
     "entity_id",
+    "device_id",
     "tags",
     "dashboard_url",
     "maintenance",
@@ -150,6 +152,7 @@ async def test_status_payload(
             "severity": "critical",
         },
         "entity_id": "binary_sensor.api_status",
+        "device_id": ANY,
         "tags": ["prod"],
         "dashboard_url": f"{DASH}/monitors/mon_api",
         "maintenance": False,
@@ -171,6 +174,7 @@ async def test_status_payload(
             "disk_pct": None,
             "last_seen_at": None,
             "entity_id": "binary_sensor.backup_box_online",
+            "device_id": ANY,
             "dashboard_url": f"{DASH}/hosts/host_2",
         },
         {
@@ -182,9 +186,15 @@ async def test_status_payload(
             "disk_pct": 71.2,
             "last_seen_at": "2026-12-11T11:59:00+00:00",
             "entity_id": "binary_sensor.server_1_online",
+            "device_id": ANY,
             "dashboard_url": f"{DASH}/hosts/host_1",
         },
     ]
+    # Device ids let the card open Home Assistant's automation editor.
+    devices = dr.async_get(hass)
+    api_device = devices.async_get(monitors[0]["device_id"])
+    assert api_device is not None
+    assert (DOMAIN, "monitor_mon_api") in api_device.identifiers
     assert [w["id"] for w in entry["watches"]] == [
         "alive",
         "backups",
@@ -204,6 +214,8 @@ async def test_status_payload(
         "last_ping_at": ANY,
         "ping_every_s": 600,
         "alert_after_s": None,
+        "entity_id": "binary_sensor.watchfor_acme_home_backups",
+        "device_id": loaded.runtime_data.org_device_id,
         "problems": 1,
         "items": [
             {

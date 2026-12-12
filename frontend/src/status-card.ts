@@ -5,9 +5,9 @@ import { normalizeStatusConfig, STATUS_CARD_TYPE, type NormalizedStatusConfig } 
 import { statusSource, type SourceSnapshot } from "./data";
 import {
   absoluteTime,
+  checkTime,
   compactDuration,
   formatPercent,
-  formatResponseTime,
   formatUptime,
   numberLocale,
   prettyTarget,
@@ -569,7 +569,7 @@ export class WatchforStatusCard extends LitElement {
     const c = this._config!;
     const t = this._t;
     const parts: TemplateResult[] = [];
-    const rt = c.showResponseTime && i.status !== "paused" && i.status !== "down" && hasResponseTime(i.m) ? formatResponseTime(i.m.response_time_ms, this._numLocale) : null;
+    const rt = c.showResponseTime && i.status !== "paused" && i.status !== "down" && hasResponseTime(i.m) ? checkTime(i.m, this._t, this._numLocale) : null;
     const up = c.showUptime ? formatUptime(i.m.uptime_pct_30d, this._numLocale, this._lang) : null;
     if (rt) parts.push(html`<span class="metric" title=${t.responseTime}><span class="v">${rt}</span><span class="k visually-hidden">${t.responseTime}</span></span>`);
     if (up) {
@@ -664,7 +664,7 @@ export class WatchforStatusCard extends LitElement {
     let right: string | null = null;
     if (i.kind === "hosts" && i.hottest) right = `${i.hottest.what === "cpu" ? t.cpu : i.hottest.what === "ram" ? t.ram : t.disk} ${formatPercent(i.hottest.pct, this._numLocale, this._lang)}`;
     else if (i.severity !== "ok") right = this._statusLabel(i);
-    else if (i.kind === "monitors" && this._config!.showResponseTime && hasResponseTime(i.m)) right = formatResponseTime(i.m.response_time_ms, this._numLocale);
+    else if (i.kind === "monitors" && this._config!.showResponseTime && hasResponseTime(i.m)) right = checkTime(i.m, this._t, this._numLocale);
     else if (i.kind === "hosts" && typeof i.h.cpu_pct === "number") right = `${t.cpu} ${formatPercent(i.h.cpu_pct, this._numLocale, this._lang)}`;
     const incident = itemIncident(i);
     const content = html`<span class="dot"></span>
@@ -689,7 +689,7 @@ export class WatchforStatusCard extends LitElement {
     let metric: string | null = null;
     if (i.kind === "monitors") {
       metric =
-        (this._config!.showResponseTime && i.status === "up" && hasResponseTime(i.m) ? formatResponseTime(i.m.response_time_ms, this._numLocale) : null) ??
+        (this._config!.showResponseTime && i.status === "up" && hasResponseTime(i.m) ? checkTime(i.m, this._t, this._numLocale) : null) ??
         (this._config!.showUptime ? formatUptime(i.m.uptime_pct_30d, this._numLocale, this._lang) : null);
     } else if (i.kind === "hosts") {
       if (i.hottest) metric = `${i.hottest.what === "cpu" ? t.cpu : i.hottest.what === "ram" ? t.ram : t.disk} ${formatPercent(i.hottest.pct, this._numLocale, this._lang)}`;

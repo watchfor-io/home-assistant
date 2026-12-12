@@ -194,3 +194,12 @@ export function prettyTarget(target: string | null | undefined, type?: string | 
   }
   return trimmed.slice(0, 80);
 }
+
+/** A monitor's latest time, worded as a run for browser/Playwright journeys ("run 19 s"). */
+export function checkTime(m: { type?: string | null; response_time_ms?: number | null }, t: { runFor(d: string): string }, locale?: string): string | null {
+  const s = formatResponseTime(m.response_time_ms, locale);
+  if (!s) return null;
+  const type = String(m.type ?? "").toLowerCase();
+  return type === "browser" || type === "playwright" ? t.runFor(s) : s;
+}
+

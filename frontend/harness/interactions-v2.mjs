@@ -293,6 +293,60 @@ await p3.close();
   await p9.close();
 }
 
+// Automate…: start an automation with this monitor's device trigger already filled in.
+{
+  const pa = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await pa.goto(`${base}?view=v2&scenario=owner&push=0`);
+  await pa.waitForFunction(() => window.__wf?.ready === true);
+  await pa.waitForTimeout(600);
+  const grid = pa.locator("watchfor-panel-card").nth(3);
+  await grid.locator("button.mtile", { hasText: "Website" }).first().click();
+  await pa.waitForTimeout(400);
+  const det = grid.locator("watchfor-detail");
+  await det.getByRole("button", { name: "Automate…" }).click();
+  await pa.waitForTimeout(200);
+  const items = await det.getByRole("menuitem").allTextContents();
+  check("Automate… lists the monitor's triggers", items.map((x) => x.trim()).join("|") === "goes down|recovers|certificate has 14 days or fewer left|gets a new incident|All triggers, conditions and actions…", items.join("|"));
+  check("…with focus on the first one", await det.evaluate((d) => d.shadowRoot.activeElement?.getAttribute("role") === "menuitem"));
+  await pa.keyboard.press("Escape");
+  await pa.waitForTimeout(200);
+  check("Esc closes the menu, not the dialog", (await det.getByRole("menuitem").count()) === 0 && (await det.locator("dialog").evaluate((d) => d.open)));
+  await det.getByRole("button", { name: "Automate…" }).click();
+  await pa.waitForTimeout(200);
+  await det.getByRole("menuitem", { name: /certificate has 14 days/ }).click();
+  await pa.waitForTimeout(300);
+  const sent = await pa.evaluate(() => window.__automations?.[0]?.data);
+  check("opens Home Assistant's automation editor with the device trigger", JSON.stringify(sent?.triggers) === JSON.stringify([{ trigger: "device", domain: "watchfor", device_id: "dev-site", type: "certificate_expires", days: 14 }]) && sent?.alias === "Website: certificate has 14 days or fewer left", JSON.stringify(sent));
+  check("…and closes the dialog", !(await det.locator("dialog").evaluate((d) => d.open)));
+  await pa.close();
+  // An older Home Assistant without the editor event: the device page instead.
+  const pb = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await pb.goto(`${base}?view=v2&scenario=owner&push=0&noeditor=1`);
+  await pb.waitForFunction(() => window.__wf?.ready === true);
+  await pb.waitForTimeout(600);
+  const hosts = pb.locator("watchfor-panel-card").nth(4);
+  await hosts.locator(".hrow, button", { hasText: "home-nas" }).first().click();
+  await pb.waitForTimeout(400);
+  const d2 = pb.locator("watchfor-panel-card").nth(4).locator("watchfor-detail");
+  await d2.getByRole("button", { name: "Automate…" }).click();
+  await pb.waitForTimeout(200);
+  const hostItems = (await d2.getByRole("menuitem").allTextContents()).map((x) => x.trim());
+  check("servers offer offline / online / disk", hostItems.slice(0, 3).join("|") === "goes offline|comes back online|disk use goes above 90 %", hostItems.join("|"));
+  await d2.getByRole("menuitem", { name: "goes offline" }).click();
+  await pb.waitForTimeout(900);
+  check("without the editor event it falls back to the device page", (await pb.evaluate(() => location.pathname)) === "/config/devices/device/dev-nas", await pb.evaluate(() => location.pathname));
+  await pb.close();
+  // Not an admin: no Automate… (the automation editor is admin-only).
+  const pc = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await pc.goto(`${base}?view=v2&scenario=owner&admin=0&push=0`);
+  await pc.waitForFunction(() => window.__wf?.ready === true);
+  await pc.waitForTimeout(600);
+  await pc.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first().click();
+  await pc.waitForTimeout(400);
+  check("non-admins see no Automate…", (await pc.locator("watchfor-panel-card").nth(3).locator("watchfor-detail").getByRole("button", { name: "Automate…" }).count()) === 0);
+  await pc.close();
+}
+
 // A tile clicked on the WatchFor dashboard never filters panels elsewhere: leaving clears it.
 {
   const p6 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });

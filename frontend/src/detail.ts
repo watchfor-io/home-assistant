@@ -2,15 +2,17 @@
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
-import { fetchHistory, historySupported } from "./data";
+import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
+import { formatMetric } from "./metrics";
 import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
 import { detailSummary, expiryTone, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
+import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings } from "./settings";
-import { hasResponseTime, itemIncident, severityTone, type Item } from "./model";
+import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
 import type { HistoryPayload, HomeAssistant, WfWatch } from "./types";
@@ -24,7 +26,12 @@ export class WatchforDetail extends LitElement {
     _busy: { state: true },
     _pins: { state: true },
     _openIncidents: { state: true },
+    _autoOpen: { state: true },
+    _latest: { state: true },
   };
+  /** undefined while loading; null when there's nothing to show (older integration, error). */
+  declare _latest: LatestPayload | null | undefined;
+  declare _autoOpen: boolean;
   declare _openIncidents: IncidentRow[];
   declare _item: Item | null;
   declare _h24: HistoryPayload | null;
@@ -42,6 +49,8 @@ export class WatchforDetail extends LitElement {
     this._busy = "";
     this._pins = [];
     this._openIncidents = [];
+    this._autoOpen = false;
+    this._latest = null;
   }
 
   private get t(): Strings {
@@ -51,11 +60,19 @@ export class WatchforDetail extends LitElement {
   /** Open for an item; history (24 h + 30 d) is fetched now, only for this monitor. */
   show(item: Item, hass: HomeAssistant, incidents: IncidentRow[] = []): void {
     this.hass = hass;
+    this._autoOpen = false;
     this._item = item;
     this._openIncidents = incidents;
     this._h24 = null;
     this._h30 = null;
     this._pins = pinned();
+    this._latest = null;
+    if (item.kind === "monitors") {
+      this._latest = undefined;
+      void fetchLatest(hass, item.id, item.entryId).then((p) => {
+        if (this._item?.key === item.key) this._latest = p;
+      });
+    }
     const monitorId = item.kind === "monitors" ? item.id : item.kind === "watches" ? (item.w.monitor_id ?? null) : null;
     if (monitorId && historySupported()) {
       if (item.kind === "monitors" && hasResponseTime(item.m)) {
@@ -103,6 +120,65 @@ export class WatchforDetail extends LitElement {
   private _backdrop = (ev: MouseEvent): void => {
     if (ev.target === ev.currentTarget) this.close();
   };
+
+  /** The type's headline numbers from the latest check (WatchFor's monitor page, first cards). */
+  private _latestSection(now: number, lang: string, numLoc: string | undefined): TemplateResult | typeof nothing {
+    const t = this.t;
+    const p = this._latest;
+    if (p === null) return nothing;
+    if (p === undefined) {
+      return html`<div class="latest" aria-busy="true"><h3>${t.latestCheck}</h3><div class="mgrid">${[0, 1, 2, 3].map(() => html`<div class="mcell sk"></div>`)}</div></div>`;
+    }
+    const cells = (p.metrics ?? []).map((m) => formatMetric(m, t, now, lang, numLoc));
+    if (!cells.length) return nothing;
+    const ago = relativeTime(p.checked_at ?? null, now, t);
+    return html`<div class="latest">
+      <h3>${t.latestCheck}${ago ? html` <span class="note">· ${ago}</span>` : nothing}</h3>
+      <dl class="mgrid">
+        ${cells.map((c) => html`<div class="mcell tone-${c.tone}"><dt>${c.label}</dt><dd>${c.value}</dd></div>`)}
+      </dl>
+    </div>`;
+  }
+
+  /** Esc closes the Automate menu first, then the dialog. */
+  private _cancel = (ev: Event): void => {
+    if (!this._autoOpen) return;
+    ev.preventDefault();
+    this._toggleAutomate(false);
+  };
+
+  private _toggleAutomate(open = !this._autoOpen): void {
+    this._autoOpen = open;
+    void this.updateComplete.then(() => {
+      if (open) this.renderRoot.querySelector<HTMLButtonElement>(".auto-menu [role=menuitem]")?.focus();
+      else this.renderRoot.querySelector<HTMLButtonElement>("button.automate")?.focus();
+    });
+  }
+
+  private _automateMenu(i: Item, target: AutomateTarget): TemplateResult {
+    const t = this.t;
+    const go = (draft: Record<string, unknown> | null) => {
+      this.close();
+      if (draft) openAutomationEditor(this, draft, target.deviceId);
+      else navigatePath(`/config/devices/device/${encodeURIComponent(target.deviceId)}`);
+    };
+    const move = (ev: KeyboardEvent) => {
+      if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+      ev.preventDefault();
+      const items = [...this.renderRoot.querySelectorAll<HTMLButtonElement>(".auto-menu [role=menuitem]")];
+      const at = items.indexOf((this.shadowRoot?.activeElement ?? null) as HTMLButtonElement);
+      items[(at + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    };
+    return html`<div class="auto-menu" @keydown=${move}>
+      <div class="auto-head" id="wf-auto-head">${t.automateHeading(i.name)}</div>
+      <div role="menu" aria-labelledby="wf-auto-head">
+        ${automateOptions(i, t).map(
+          (o) => html`<button role="menuitem" class="auto-item" @click=${() => go(automationDraft(i, target, o, t))}>${icon(ICONS.automation)}<span>${o.label}</span></button>`,
+        )}
+        <button role="menuitem" class="auto-item more" @click=${() => go(null)}>${icon(ICONS.open)}<span>${t.autoDevicePage}</span></button>
+      </div>
+    </div>`;
+  }
 
   private async _resolve(id: number | string, title: string, item: Item): Promise<void> {
     const t = this.t;
@@ -343,6 +419,97 @@ export class WatchforDetail extends LitElement {
       footer .spacer {
         flex: 1;
       }
+      .latest h3 {
+        margin: 0 0 8px;
+      }
+      .mgrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 8px;
+        margin: 0;
+      }
+      .mcell {
+        min-height: 56px;
+        padding: 8px 12px;
+        border-radius: var(--wf-radius-sm);
+        background: color-mix(in srgb, var(--wf-text) 4%, transparent);
+      }
+      .mcell dt {
+        font-size: var(--wf-fs-xs, 11px);
+        color: var(--wf-text2);
+        margin: 0 0 2px;
+      }
+      .mcell dd {
+        margin: 0;
+        font-size: var(--wf-fs-m, 14px);
+        font-weight: var(--wf-fw-medium, 500);
+        color: var(--wf-text);
+        overflow-wrap: anywhere;
+      }
+      .mcell.tone-success dd,
+      .mcell.tone-warning dd,
+      .mcell.tone-error dd {
+        /* Half tone, half text: AA contrast (4.5:1) on the light cell in every theme. */
+        color: color-mix(in srgb, var(--tone) 50%, var(--wf-text));
+      }
+      .body:focus-visible {
+        outline: 2px solid var(--wf-primary);
+        outline-offset: -2px;
+      }
+      .mcell.sk {
+        background: color-mix(in srgb, var(--wf-text) 7%, transparent);
+        animation: wf-sk 1.2s ease-in-out infinite alternate;
+      }
+      @keyframes wf-sk {
+        to {
+          opacity: 0.5;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mcell.sk {
+          animation: none;
+        }
+      }
+      .auto-menu {
+        margin: 0 24px 8px;
+        padding: 8px;
+        border-radius: var(--wf-radius-sm);
+        background: var(--wf-surface2, color-mix(in srgb, var(--wf-text) 5%, transparent));
+      }
+      .auto-head {
+        padding: 4px 8px 6px;
+        font-size: var(--wf-fs-s);
+        color: var(--wf-text2);
+      }
+      .auto-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 40px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: var(--wf-text);
+        font: inherit;
+        font-size: var(--wf-fs-m, 14px);
+        text-align: start;
+        cursor: pointer;
+      }
+      .auto-item:hover,
+      .auto-item:focus-visible {
+        background: color-mix(in srgb, var(--wf-primary) 12%, transparent);
+        outline: none;
+      }
+      .auto-item .icon {
+        width: 18px;
+        height: 18px;
+        color: var(--wf-text2);
+      }
+      .auto-item.more {
+        color: var(--wf-text2);
+      }
       .bars {
         display: grid;
         gap: 10px;
@@ -387,7 +554,7 @@ export class WatchforDetail extends LitElement {
   ];
 
   protected override render(): TemplateResult {
-    return html`<dialog @close=${this._closed} @click=${this._backdrop} aria-labelledby="wf-d-title">
+    return html`<dialog @close=${this._closed} @cancel=${this._cancel} @click=${this._backdrop} aria-labelledby="wf-d-title">
       ${this._item ? this._content(this._item) : nothing}
     </dialog>`;
   }
@@ -402,6 +569,7 @@ export class WatchforDetail extends LitElement {
     const admin = !!hass?.user?.is_admin;
     const url = safeUrl(i.url);
     const inc = itemIncident(i);
+    const autoTarget = automateTarget(i);
     // Every open incident of this item (a monitor can have several, one per alert rule).
     const open: { id: number | string; title: string; acknowledged: boolean; startedAt: string | number | null }[] = this._openIncidents.length
       ? this._openIncidents.map((r) => ({ id: r.id, title: r.title, acknowledged: r.acknowledged, startedAt: r.startedAt }))
@@ -433,8 +601,9 @@ export class WatchforDetail extends LitElement {
         </div>
         <button class="icon-btn" @click=${() => this.close()} aria-label=${t.close} title=${t.close}>${icon(ICONS.close)}</button>
       </header>
-      <div class="body">
+      <div class="body" tabindex="0" role="region" aria-labelledby="wf-d-title">
         ${this._stats(i, statusText, numLoc, lang, now)}
+        ${i.kind === "monitors" ? this._latestSection(now, lang, numLoc) : nothing}
         ${open.map(
           (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
             ${icon(ICONS.incident)}
@@ -457,7 +626,12 @@ export class WatchforDetail extends LitElement {
         ${i.kind !== "hosts" ? this._uptime(numLoc, lang) : nothing}
         ${i.kind !== "hosts" ? this._incidents(lang) : nothing}
       </div>
+      ${this._autoOpen && autoTarget ? this._automateMenu(i, autoTarget) : nothing}
       <footer>
+        ${admin && autoTarget
+          ? html`<button class="btn outline automate" aria-haspopup="menu" aria-expanded=${this._autoOpen ? "true" : "false"}
+              @click=${() => this._toggleAutomate()}>${icon(ICONS.automation)}${t.automate}</button>`
+          : nothing}
         ${monitorId
           ? html`<button class="btn outline" @click=${async () => {
               if (hass) await togglePin(hass, monitorId);
@@ -497,7 +671,7 @@ export class WatchforDetail extends LitElement {
     if (i.kind === "monitors") {
       const m = i.m;
       const rt = hasResponseTime(m) ? formatResponseTime(m.response_time_ms, numLoc) : null;
-      if (rt) stats.push(["neutral", t.responseTime, rt]);
+      if (rt) stats.push(["neutral", isRunTime(m) ? t.metric.run_time! : t.responseTime, rt]);
       const up = formatUptime(m.uptime_pct_30d, numLoc, lang);
       if (up) stats.push([typeof m.uptime_pct_30d === "number" && m.uptime_pct_30d < 99.9 ? "warning" : "neutral", t.uptime30d, up]);
       if (typeof m.ssl_days_left === "number") stats.push([expiryTone(m.ssl_days_left), t.certificate, m.ssl_days_left < 0 ? t.expiredAgo(-m.ssl_days_left) : t.daysLeft(m.ssl_days_left)]);
