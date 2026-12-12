@@ -1,0 +1,131 @@
+"""Constants for the WatchFor integration."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import logging
+from typing import Final
+
+from homeassistant.const import Platform
+
+DOMAIN: Final = "watchfor"
+LOGGER: Final = logging.getLogger(__package__)
+VERSION: Final = "0.1.0"
+USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
+
+DEFAULT_SERVER: Final = "https://watchfor.io"
+SIGNUP_PATH: Final = "/auth/sign-up?ref=home-assistant"
+API_KEYS_PATH: Final = "/dashboard/organization/settings?tab=api-keys"
+PRIVACY_URL: Final = "https://watchfor.io/home-assistant-monitoring#privacy"
+PRICING_URL: Final = "https://watchfor.io/pricing"
+DOCS_URL: Final = "https://watchfor.io/docs/integrations/home-assistant"
+# Set by the config flow for the entry it just created: monitor and host
+# devices then appear only after the "Done" dialog (which would otherwise
+# list every monitor of the organization under "Name and assign").
+DATA_FRESH_SETUP: Final = "watchfor_fresh_setup"
+NEW_DEVICE_HOLD_SECONDS: Final = 120
+
+PLATFORMS: Final = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.CALENDAR,
+    Platform.EVENT,
+    Platform.IMAGE,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
+
+# ----------------------------------------------------------------- entry data
+CONF_AUTH_TYPE: Final = "auth_type"
+AUTH_API_KEY: Final = "api_key"
+AUTH_OAUTH: Final = "oauth"
+CONF_SERVER: Final = "server"
+CONF_ORGANIZATION_ID: Final = "organization_id"
+CONF_ORGANIZATION_NAME: Final = "organization_name"
+CONF_CLIENT_ID: Final = "client_id"
+CONF_HEARTBEATS: Final = "heartbeats"
+CONF_OUTSIDE_MONITORS: Final = "outside_monitors"
+
+# ------------------------------------------------------------------- options
+CONF_PRESETS: Final = "presets"
+PRESET_ALIVE: Final = "alive"
+PRESET_BACKUPS: Final = "backups"
+PRESET_DEVICE_HEALTH: Final = "device_health"
+PRESET_SYSTEM_HEALTH: Final = "system_health"
+ALL_PRESETS: Final = (
+    PRESET_ALIVE,
+    PRESET_BACKUPS,
+    PRESET_DEVICE_HEALTH,
+    PRESET_SYSTEM_HEALTH,
+)
+
+CONF_SHOW_MONITORS: Final = "show_monitors"
+CONF_MONITOR_SCOPE: Final = "monitor_scope"
+SCOPE_ALL: Final = "all"
+SCOPE_TAGS: Final = "tags"
+SCOPE_NONE: Final = "none"
+CONF_MONITOR_TAGS: Final = "monitor_tags"
+CONF_SHOW_HOSTS: Final = "show_hosts"
+
+CONF_WATCHES: Final = "watches"
+CONF_EXTRA_TAGS: Final = "extra_tags"
+CONF_POLL_INTERVAL: Final = "poll_interval"
+CONF_SILENCE_MINUTES: Final = "silence_minutes"
+CONF_RESTART_GRACE_MINUTES: Final = "restart_grace_minutes"
+CONF_UNAVAILABLE_MINUTES: Final = "unavailable_minutes"
+CONF_INCLUDE_UNKNOWN: Final = "include_unknown"
+CONF_BATTERY_THRESHOLD: Final = "battery_threshold"
+CONF_EXCLUDE_ENTITIES: Final = "exclude_entities"
+CONF_EXCLUDE_DEVICES: Final = "exclude_devices"
+CONF_UPDATE_DAYS: Final = "update_days"
+CONF_BACKUP_MAX_AGE_HOURS: Final = "backup_max_age_hours"
+CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
+CONF_VOICE_ACKNOWLEDGE: Final = "voice_acknowledge"
+
+DEFAULT_POLL_INTERVAL: Final = 60
+MIN_POLL_INTERVAL: Final = 30
+DEFAULT_SILENCE_MINUTES: Final = 5
+DEFAULT_RESTART_GRACE_MINUTES: Final = 15
+DEFAULT_UNAVAILABLE_MINUTES: Final = 15
+DEFAULT_BATTERY_THRESHOLD: Final = 20
+DEFAULT_UPDATE_DAYS: Final = 14
+DEFAULT_BACKUP_MAX_AGE_HOURS: Final = 72
+DEFAULT_INTEGRATION_GRACE_MINUTES: Final = 15
+
+# Organizations up to this size show every monitor and host by default.
+SMART_SCOPE_LIMIT: Final = 25
+# Hard caps on devices created in Home Assistant (bounded memory + registry).
+MAX_MONITOR_DEVICES: Final = 200
+MAX_HOST_DEVICES: Final = 50
+# The card payload lists at most this many monitors (problems first).
+MAX_CARD_MONITORS: Final = 200
+
+TAG_HOME_ASSISTANT: Final = "home-assistant"
+
+# Polling cadence (WatchFor → Home Assistant).
+FULL_REFRESH_INTERVAL: Final = timedelta(minutes=5)
+METRICS_REFRESH_INTERVAL: Final = timedelta(minutes=5)
+MAINTENANCE_REFRESH_INTERVAL: Final = timedelta(minutes=15)
+
+# Heartbeats (Home Assistant → WatchFor).
+ALIVE_PERIOD_SECONDS: Final = 60
+WATCH_KEEPALIVE_SECONDS: Final = 600
+WATCH_GRACE_SECONDS: Final = 3600
+MIN_PING_GAP_SECONDS: Final = 10.0
+EVALUATION_DEBOUNCE_SECONDS: Final = 3.0
+
+EVENT_INCIDENT: Final = "watchfor_incident"
+EVENT_TYPE_OPENED: Final = "incident_opened"
+EVENT_TYPE_ACKNOWLEDGED: Final = "incident_acknowledged"
+EVENT_TYPE_RESOLVED: Final = "incident_resolved"
+INCIDENT_EVENT_TYPES: Final = [
+    EVENT_TYPE_OPENED,
+    EVENT_TYPE_ACKNOWLEDGED,
+    EVENT_TYPE_RESOLVED,
+]
+
+CARD_URL_PATH: Final = "/watchfor_static"
+CARD_FILENAME: Final = "watchfor-card.js"
+
+SIGNAL_WATCHES_UPDATED: Final = "watchfor_watches_updated_{}"
+SIGNAL_STATUS_UPDATED: Final = "watchfor_status_updated"

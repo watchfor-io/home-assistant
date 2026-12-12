@@ -1,0 +1,37 @@
+// Accessibility check of the harness with axe-core (WCAG 2.2 A/AA), light + dark, shadow DOM included.
+import { chromium } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { serve } from "./serve.mjs";
+
+const require = createRequire(import.meta.url);
+const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const server = await serve(0);
+const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
+const browser = await chromium.launch();
+let total = 0;
+for (const view of ["overview", "layouts", "states", "tiles"]) {
+  for (const theme of ["light", "dark"]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}?view=${view}&theme=${theme}&push=0`);
+    await page.waitForFunction(() => window.__wf?.ready === true);
+    await page.waitForTimeout(900);
+    await page.addScriptTag({ content: axeSource });
+    const res = await page.evaluate(async () => {
+      // Only our cards (the harness chrome is not shipped).
+      const r = await window.axe.run(
+        { include: [["watchfor-status-card"], ["watchfor-monitor-card"]] },
+        { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } },
+      );
+      return r.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes.slice(0, 2).map((n) => n.failureSummary?.split("\n").slice(0, 2).join(" ") + " @ " + n.target.join(" ")) }));
+    });
+    total += res.reduce((a, v) => a + v.n, 0);
+    console.log(`${view}/${theme}: ${res.length ? res.map((v) => `${v.id}(${v.impact})×${v.n}`).join(", ") : "no violations"}`);
+    for (const v of res) for (const s of v.sample) console.log("   ", s.slice(0, 260));
+    await page.close();
+  }
+}
+await browser.close();
+server.close();
+console.log(`total violating nodes: ${total}`);
+process.exitCode = total ? 1 : 0;

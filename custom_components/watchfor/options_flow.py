@@ -1,0 +1,835 @@
+"""Options: add a watch, edit/remove watches, presets, monitors shown, advanced."""
+
+from __future__ import annotations
+
+from typing import Any
+import uuid
+
+from homeassistant.components.application_credentials import (
+    ClientCredential,
+    async_import_client_credential,
+)
+from homeassistant.config_entries import (
+    ConfigEntryState,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import section
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    DeviceSelector,
+    DeviceSelectorConfig,
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    StateSelector,
+    StateSelectorConfig,
+    TargetSelector,
+    TargetSelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
+    TimeSelector,
+    TimeSelectorConfig,
+    make_selector_config_schema,
+)
+import probatio
+
+from . import describe
+from .api import WatchForError, WatchForForbiddenError
+from .auth import OAuthUnavailableError, async_get_client_id
+from .const import (
+    ALL_PRESETS,
+    CONF_BACKUP_MAX_AGE_HOURS,
+    CONF_BATTERY_THRESHOLD,
+    CONF_EXCLUDE_DEVICES,
+    CONF_EXCLUDE_ENTITIES,
+    CONF_EXTRA_TAGS,
+    CONF_HEARTBEATS,
+    CONF_INCLUDE_UNKNOWN,
+    CONF_MONITOR_SCOPE,
+    CONF_MONITOR_TAGS,
+    CONF_POLL_INTERVAL,
+    CONF_PRESETS,
+    CONF_RESTART_GRACE_MINUTES,
+    CONF_SERVER,
+    CONF_SHOW_HOSTS,
+    CONF_SHOW_MONITORS,
+    CONF_SILENCE_MINUTES,
+    CONF_UNAVAILABLE_MINUTES,
+    CONF_UPDATE_DAYS,
+    CONF_VOICE_ACKNOWLEDGE,
+    CONF_WATCHES,
+    DEFAULT_BACKUP_MAX_AGE_HOURS,
+    DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_POLL_INTERVAL,
+    DEFAULT_RESTART_GRACE_MINUTES,
+    DEFAULT_SERVER,
+    DEFAULT_SILENCE_MINUTES,
+    DEFAULT_UNAVAILABLE_MINUTES,
+    DEFAULT_UPDATE_DAYS,
+    DOMAIN,
+    MIN_POLL_INTERVAL,
+    SCOPE_ALL,
+    SCOPE_NONE,
+    SCOPE_TAGS,
+    TAG_HOME_ASSISTANT,
+)
+from .heartbeats import (
+    async_create_heartbeat,
+    async_delete_entry_monitors,
+    async_update_heartbeat,
+)
+from .watches import (
+    CONDITION_ABOVE,
+    CONDITION_ATTRIBUTE_IS,
+    CONDITION_BELOW,
+    CONDITION_HAPPENS_BY,
+    CONDITION_STALE,
+    CONDITION_STATE_IS,
+    CONDITION_STATE_NOT,
+    CONDITION_UNAVAILABLE,
+    CONDITIONS,
+    LOCATION_ATTRIBUTES,
+    TRIGGER_AUTOMATION,
+    TRIGGER_EVENT,
+    TRIGGER_STATE,
+    WatchSpec,
+    describe_rule,
+    has_target,
+    resolve_entities,
+    watch_has_sensitive,
+)
+
+CONF_REMOVE_MODE = "remove_mode"
+# Per-condition field names, so the label says "Below" / "Above" / "State"
+# instead of a generic "Value"; stored as "value" either way.
+_VALUE_FIELDS = {
+    CONDITION_BELOW: "below_value",
+    CONDITION_ABOVE: "above_value",
+    CONDITION_STATE_IS: "state",
+    CONDITION_STATE_NOT: "state",
+}
+_DOOR_CLASSES = frozenset({"door", "window", "garage_door", "opening", "garage"})
+_DEFAULT_STATES = {
+    "binary_sensor": "on",
+    "cover": "open",
+    "lock": "unlocked",
+    "person": "not_home",
+    "device_tracker": "not_home",
+    "alarm_control_panel": "triggered",
+}
+COMMON_STATES = [
+    "on",
+    "off",
+    "open",
+    "closed",
+    "home",
+    "not_home",
+    "locked",
+    "unlocked",
+]
+
+
+class _TimeNoSecondsConfig(TimeSelectorConfig, total=False):
+    no_second: bool
+
+
+class _TimeSelectorNoSeconds(TimeSelector):
+    """HA's time selector without the seconds field.
+
+    The frontend's time selector supports ``no_second``; the backend schema
+    of 2026.12 doesn't list it yet, so this subclass only widens the schema.
+    """
+
+    CONFIG_SCHEMA = make_selector_config_schema({probatio.Optional("no_second"): bool})
+
+
+def _severity_selector() -> SelectSelector:
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=["warning", "critical"], translation_key="severity"
+        )
+    )
+
+
+def _default_state(ids: list[str]) -> str:
+    """A sensible state to alert on for the picked entity's domain."""
+    domain = ids[0].split(".", 1)[0] if ids else "binary_sensor"
+    return _DEFAULT_STATES.get(domain, "on")
+
+
+def _door_like(hass: HomeAssistant, ids: list[str]) -> bool:
+    """Whether every picked entity is a door, window or garage door."""
+    if not ids:
+        return False
+    registry = er.async_get(hass)
+    for entity_id in ids:
+        state = hass.states.get(entity_id)
+        device_class = state.attributes.get("device_class") if state else None
+        if device_class is None and (entry := registry.async_get(entity_id)):
+            device_class = entry.device_class or entry.original_device_class
+        if device_class not in _DOOR_CLASSES:
+            return False
+    return True
+
+
+def _number(
+    min_: float, max_: float, step: float = 1, unit: str | None = None
+) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=min_,
+            max=max_,
+            step=step,
+            mode=NumberSelectorMode.BOX,
+            **({"unit_of_measurement": unit} if unit else {}),
+        )
+    )
+
+
+class WatchForOptionsFlow(OptionsFlowWithReload):
+    """Options flow."""
+
+    def __init__(self) -> None:
+        """Initialize."""
+        self._draft: dict[str, Any] = {}
+        self._editing: str | None = None
+
+    def _loaded(self) -> bool:
+        return self.config_entry.state is ConfigEntryState.LOADED
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Main menu."""
+        if not self._loaded():
+            return self.async_abort(reason="not_loaded")
+        menu = ["add_watch"]
+        if self.config_entry.options.get(CONF_WATCHES):
+            menu.append("manage_watches")
+        menu += ["presets", "monitors", "ai", "advanced"]
+        return self.async_show_menu(step_id="init", menu_options=menu)
+
+    # ---------------------------------------------------------- add a watch
+
+    async def async_step_add_watch(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Who to watch and what kind of condition."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            target = user_input.get("target") or {}
+            integration = (user_input.get("integration") or "").strip()
+            if (
+                not has_target(target)
+                and not integration
+                and user_input["condition"] != CONDITION_HAPPENS_BY
+            ):
+                errors["target"] = "target_required"
+            else:
+                self._draft.update(user_input)
+                self._draft["target"] = target
+                self._draft["integration"] = integration
+                return await self.async_step_watch_details()
+        draft = self._draft
+        schema = probatio.Schema(
+            {
+                probatio.Required(
+                    "name", default=draft.get("name", "")
+                ): TextSelector(),
+                probatio.Optional(
+                    "target", default=draft.get("target") or {}
+                ): TargetSelector(TargetSelectorConfig()),
+                probatio.Optional(
+                    "integration", default=draft.get("integration", "")
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=self._integration_options(),
+                        custom_value=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                probatio.Required(
+                    "condition", default=draft.get("condition", CONDITION_UNAVAILABLE)
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(CONDITIONS),
+                        translation_key="condition",
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="add_watch", data_schema=schema, errors=errors
+        )
+
+    def _integration_options(self) -> list[SelectOptionDict]:
+        platforms = sorted(
+            {
+                entry.platform
+                for entry in er.async_get(self.hass).entities.values()
+                if entry.disabled_by is None and entry.platform != DOMAIN
+            }
+        )
+        return [SelectOptionDict(value="", label="—")] + [
+            SelectOptionDict(value=p, label=p) for p in platforms
+        ]
+
+    def _target_ids(self) -> list[str]:
+        """Entities the draft's target covers right now (sorted)."""
+        return sorted(
+            resolve_entities(
+                self.hass,
+                self._draft.get("target") or {},
+                self._draft.get("integration") or "",
+            )
+        )
+
+    def _state_selector(self, ids: list[str]) -> StateSelector | SelectSelector:
+        """The picked entity's real states, labelled as the UI shows them.
+
+        A door contact stores on/off but the UI says Open/Closed; HA's state
+        selector shows the labels and stores the real state.
+        """
+        if ids:
+            return StateSelector(StateSelectorConfig(entity_id=ids[0]))
+        return SelectSelector(
+            SelectSelectorConfig(options=COMMON_STATES, custom_value=True)
+        )
+
+    async def async_step_watch_details(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Thresholds and timing for the chosen condition."""
+        condition = self._draft["condition"]
+        if condition == CONDITION_HAPPENS_BY:
+            return await self.async_step_watch_schedule()
+        value_key = _VALUE_FIELDS.get(condition, "value")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if value_key in user_input:
+                user_input["value"] = str(user_input.pop(value_key))
+            if str(user_input.get("attribute", "")).casefold() in LOCATION_ATTRIBUTES:
+                errors["attribute"] = "attribute_private"
+            else:
+                self._draft.update(user_input)
+                return await self.async_step_watch_confirm()
+        d = self._draft
+        ids = self._target_ids()
+        fields: dict[Any, Any] = {}
+        if condition in (CONDITION_ABOVE, CONDITION_BELOW):
+            fields[probatio.Required(value_key, default=d.get("value", "20"))] = (
+                TextSelector()
+            )
+        elif condition in (CONDITION_STATE_IS, CONDITION_STATE_NOT):
+            default_state = d.get("value") or _default_state(ids)
+            fields[probatio.Required(value_key, default=default_state)] = (
+                self._state_selector(ids)
+            )
+        elif condition == CONDITION_ATTRIBUTE_IS:
+            fields[probatio.Required("attribute", default=d.get("attribute", ""))] = (
+                TextSelector()
+            )
+            fields[probatio.Required("value", default=d.get("value", ""))] = (
+                TextSelector()
+            )
+        elif condition == CONDITION_STALE:
+            fields[
+                probatio.Required(
+                    "stale_hours", default=float(d.get("stale_hours", 24))
+                )
+            ] = _number(0.25, 720, 0.25, "h")
+            fields[
+                probatio.Required(
+                    "stale_basis", default=d.get("stale_basis", "last_reported")
+                )
+            ] = SelectSelector(
+                SelectSelectorConfig(
+                    options=["last_reported", "last_updated", "last_changed"],
+                    translation_key="stale_basis",
+                )
+            )
+        if condition == CONDITION_UNAVAILABLE:
+            default_minutes = 15
+        elif condition == CONDITION_STATE_IS and _door_like(self.hass, ids):
+            # "Door left open" with 0 min would alert on every walk-through.
+            default_minutes = 10
+        else:
+            default_minutes = 0
+        if condition != CONDITION_STALE:
+            fields[
+                probatio.Required(
+                    "for_minutes", default=float(d.get("for_minutes", default_minutes))
+                )
+            ] = _number(0, 1440, 1, "min")
+        fields[probatio.Required("severity", default=d.get("severity", "warning"))] = (
+            _severity_selector()
+        )
+        return self.async_show_form(
+            step_id="watch_details",
+            data_schema=probatio.Schema(fields),
+            errors=errors,
+        )
+
+    async def async_step_watch_schedule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """'Must happen by': the time, what has to happen and the grace time."""
+        if user_input is not None:
+            user_input["deadline"] = str(user_input["deadline"])[:5]
+            self._draft.update(user_input)
+            if user_input["trigger"] == TRIGGER_EVENT:
+                return await self.async_step_watch_event()
+            if user_input["trigger"] == TRIGGER_STATE:
+                return await self.async_step_watch_state_to()
+            self._draft["value"] = ""
+            self._draft["event_type"] = ""
+            return await self.async_step_watch_confirm()
+        d = self._draft
+        ids = self._target_ids()
+        if ids and all(i.startswith("automation.") for i in ids):
+            default_trigger = TRIGGER_AUTOMATION
+        elif not ids:
+            default_trigger = TRIGGER_EVENT
+        else:
+            default_trigger = TRIGGER_STATE
+        deadline = str(d.get("deadline") or "07:00")[:5]
+        fields: dict[Any, Any] = {
+            probatio.Required("deadline", default=deadline): _TimeSelectorNoSeconds(
+                _TimeNoSecondsConfig(no_second=True)
+            ),
+            probatio.Required(
+                "trigger", default=d.get("trigger") or default_trigger
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[TRIGGER_AUTOMATION, TRIGGER_STATE, TRIGGER_EVENT],
+                    translation_key="trigger",
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
+            probatio.Required(
+                "for_minutes", default=float(d.get("for_minutes", 10))
+            ): _number(0, 1440, 1, "min"),
+            probatio.Required(
+                "severity", default=d.get("severity", "warning")
+            ): _severity_selector(),
+        }
+        return self.async_show_form(
+            step_id="watch_schedule", data_schema=probatio.Schema(fields)
+        )
+
+    async def async_step_watch_event(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Which custom event has to fire."""
+        if user_input is not None:
+            self._draft["event_type"] = str(user_input["event_type"]).strip()
+            self._draft["value"] = ""
+            return await self.async_step_watch_confirm()
+        return self.async_show_form(
+            step_id="watch_event",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(
+                        "event_type", default=self._draft.get("event_type") or ""
+                    ): TextSelector()
+                }
+            ),
+        )
+
+    async def async_step_watch_state_to(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Optionally: the state it has to reach (empty = any change)."""
+        if user_input is not None:
+            self._draft["value"] = str(user_input.get("state") or "")
+            self._draft["event_type"] = ""
+            return await self.async_step_watch_confirm()
+        ids = self._target_ids()
+        # A suggested value (not a default), so clearing it means "any change".
+        key = probatio.Optional(
+            "state", description={"suggested_value": self._draft.get("value") or None}
+        )
+        return self.async_show_form(
+            step_id="watch_state_to",
+            data_schema=probatio.Schema({key: self._state_selector(ids)}),
+        )
+
+    async def async_step_watch_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the plain-language rule; save creates the WatchFor monitor."""
+        draft = dict(self._draft)
+        draft.setdefault("id", self._editing or uuid.uuid4().hex[:12])
+        spec = WatchSpec.from_dict(draft)
+        ids = resolve_entities(self.hass, spec.target, spec.integration)
+        preview = describe_rule(self.hass, spec, ids)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            runtime = self.config_entry.runtime_data
+            heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
+            watches = [
+                w
+                for w in self.config_entry.options.get(CONF_WATCHES) or []
+                if w["id"] != spec.id
+            ]
+            stored = {
+                k: v for k, v in draft.items() if k in WatchSpec.__dataclass_fields__
+            }
+            old = heartbeats.get(spec.key)
+            if runtime.can_write:
+                try:
+                    if old:
+                        heartbeats[spec.key] = await async_update_heartbeat(
+                            self.hass,
+                            runtime.client,
+                            self.config_entry.options,
+                            key=spec.key,
+                            spec=spec,
+                            ref=old,
+                        )
+                    else:
+                        heartbeats[spec.key] = await async_create_heartbeat(
+                            self.hass,
+                            runtime.client,
+                            self.config_entry.options,
+                            key=spec.key,
+                            spec=spec,
+                        )
+                except WatchForForbiddenError as err:
+                    errors["base"] = "plan_limit" if err.is_plan_limit else "forbidden"
+                except WatchForError:
+                    errors["base"] = "cannot_connect"
+            if not errors:
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry,
+                    data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats},
+                )
+                return self.async_create_entry(
+                    data={**self.config_entry.options, CONF_WATCHES: [*watches, stored]}
+                )
+        # Same step, two texts: the private one adds the 🔒 note.
+        return self.async_show_form(
+            step_id="watch_confirm_private"
+            if watch_has_sensitive(self.hass, spec)
+            else "watch_confirm",
+            data_schema=probatio.Schema({}),
+            errors=errors,
+            description_placeholders={
+                "preview": preview,
+                "count": describe.plural(
+                    describe.language(self.hass), "entity", len(ids)
+                ),
+            },
+            last_step=True,
+        )
+
+    async def async_step_watch_confirm_private(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The confirmation for a watch that includes people or places."""
+        return await self.async_step_watch_confirm(user_input)
+
+    # ------------------------------------------------------ manage watches
+
+    async def async_step_manage_watches(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick a watch to edit or remove."""
+        watches = self.config_entry.options.get(CONF_WATCHES) or []
+        if user_input is not None:
+            watch = next(w for w in watches if w["id"] == user_input["watch"])
+            action = user_input["action"]
+            if action == "edit":
+                self._editing = watch["id"]
+                self._draft = dict(watch)
+                return await self.async_step_add_watch()
+            runtime = self.config_entry.runtime_data
+            heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
+            key = WatchSpec.from_dict(watch).key
+            ref = heartbeats.pop(key, None)
+            if ref and action in ("remove_delete", "remove_pause"):
+                await async_delete_entry_monitors(
+                    runtime.client, {key: ref}, pause_only=action == "remove_pause"
+                )
+            self.hass.config_entries.async_update_entry(
+                self.config_entry,
+                data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats},
+            )
+            return self.async_create_entry(
+                data={
+                    **self.config_entry.options,
+                    CONF_WATCHES: [w for w in watches if w["id"] != watch["id"]],
+                }
+            )
+        return self.async_show_form(
+            step_id="manage_watches",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required("watch"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                SelectOptionDict(
+                                    value=w["id"],
+                                    label=f"{w.get('name')} — {describe_rule(self.hass, WatchSpec.from_dict(w))}",
+                                )
+                                for w in watches
+                            ],
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                    probatio.Required("action", default="edit"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                "edit",
+                                "remove_delete",
+                                "remove_pause",
+                                "remove_keep",
+                            ],
+                            translation_key="watch_action",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                }
+            ),
+        )
+
+    # ------------------------------------------------------------- presets
+
+    async def async_step_presets(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Turn the built-in watches on or off."""
+        presets = dict(self.config_entry.options.get(CONF_PRESETS) or {})
+        if user_input is not None:
+            runtime = self.config_entry.runtime_data
+            heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
+            mode = user_input.pop(CONF_REMOVE_MODE, "remove_delete")
+            for key in ALL_PRESETS:
+                enabled = bool(user_input.get(key))
+                if presets.get(key) and not enabled and key in heartbeats:
+                    ref = heartbeats.pop(key)
+                    if mode != "remove_keep":
+                        await async_delete_entry_monitors(
+                            runtime.client,
+                            {key: ref},
+                            pause_only=mode == "remove_pause",
+                        )
+                presets[key] = enabled
+            self.hass.config_entries.async_update_entry(
+                self.config_entry,
+                data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats},
+            )
+            return self.async_create_entry(
+                data={**self.config_entry.options, CONF_PRESETS: presets}
+            )
+        fields: dict[Any, Any] = {
+            probatio.Required(key, default=bool(presets.get(key))): BooleanSelector()
+            for key in ALL_PRESETS
+        }
+        fields[probatio.Required(CONF_REMOVE_MODE, default="remove_delete")] = (
+            SelectSelector(
+                SelectSelectorConfig(
+                    options=["remove_delete", "remove_pause", "remove_keep"],
+                    translation_key="watch_action",
+                )
+            )
+        )
+        return self.async_show_form(
+            step_id="presets", data_schema=probatio.Schema(fields)
+        )
+
+    # ------------------------------------------------------------ monitors
+
+    async def async_step_monitors(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Which WatchFor monitors and hosts appear in Home Assistant."""
+        options = self.config_entry.options
+        if user_input is not None:
+            tags = [
+                t.strip().lower()
+                for t in user_input.get(CONF_MONITOR_TAGS) or []
+                if t.strip()
+            ]
+            return self.async_create_entry(
+                data={
+                    **options,
+                    CONF_SHOW_MONITORS: user_input[CONF_MONITOR_SCOPE] != SCOPE_NONE,
+                    CONF_MONITOR_SCOPE: user_input[CONF_MONITOR_SCOPE],
+                    CONF_MONITOR_TAGS: tags or [TAG_HOME_ASSISTANT],
+                    CONF_SHOW_HOSTS: user_input[CONF_SHOW_HOSTS],
+                }
+            )
+        scope = options.get(CONF_MONITOR_SCOPE, SCOPE_ALL)
+        if not options.get(CONF_SHOW_MONITORS, True):
+            scope = SCOPE_NONE
+        return self.async_show_form(
+            step_id="monitors",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(
+                        CONF_MONITOR_SCOPE, default=scope
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[SCOPE_ALL, SCOPE_TAGS, SCOPE_NONE],
+                            translation_key="monitor_scope",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                    probatio.Optional(
+                        CONF_MONITOR_TAGS,
+                        default=options.get(CONF_MONITOR_TAGS) or [TAG_HOME_ASSISTANT],
+                    ): TextSelector(TextSelectorConfig(multiple=True)),
+                    probatio.Required(
+                        CONF_SHOW_HOSTS, default=options.get(CONF_SHOW_HOSTS, True)
+                    ): BooleanSelector(),
+                }
+            ),
+        )
+
+    # ---------------------------------------------------------- AI / MCP
+
+    async def async_step_ai(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Connect AI assistants: Assist tools are built in; MCP client is optional."""
+        server = self.config_entry.data.get(CONF_SERVER, DEFAULT_SERVER)
+        agents = [
+            state.attributes.get("friendly_name") or state.entity_id
+            for state in self.hass.states.async_all("conversation")
+            if state.entity_id != "conversation.home_assistant"
+        ]
+        if user_input is not None:
+            if not (user_input.get("advanced") or {}).get("prepare_mcp"):
+                return self.async_abort(reason="ai_done")
+            try:
+                client_id = await async_get_client_id(self.hass, server)
+                await async_import_client_credential(
+                    self.hass,
+                    "mcp",
+                    ClientCredential(client_id, "", name="WatchFor"),
+                )
+            except (OAuthUnavailableError, ValueError, RuntimeError) as err:
+                return self.async_abort(
+                    reason="mcp_failed",
+                    description_placeholders={"error": str(err)[:200]},
+                )
+            return self.async_abort(
+                reason="mcp_ready",
+                description_placeholders={
+                    "mcp_url": f"{server}/api/mcp",
+                    "start_url": "https://my.home-assistant.io/redirect/config_flow_start/?domain=mcp",
+                },
+            )
+        # Two texts: with an AI conversation agent the tools already work;
+        # without one, say what to add first.
+        return self.async_show_form(
+            step_id="ai" if agents else "ai_no_agent",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Optional("advanced"): section(
+                        probatio.Schema(
+                            {
+                                probatio.Required(
+                                    "prepare_mcp", default=False
+                                ): BooleanSelector()
+                            }
+                        ),
+                        {"collapsed": True},
+                    )
+                }
+            ),
+            description_placeholders={
+                "agents": ", ".join(agents),
+                "mcp_url": f"{server}/api/mcp",
+            },
+        )
+
+    async def async_step_ai_no_agent(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The AI step when no AI conversation agent is set up yet."""
+        return await self.async_step_ai(user_input)
+
+    # ------------------------------------------------------------ advanced
+
+    async def async_step_advanced(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Intervals, thresholds and what happens on removal."""
+        options = self.config_entry.options
+        if user_input is not None:
+            user_input[CONF_EXTRA_TAGS] = [
+                t.strip().lower()
+                for t in user_input.get(CONF_EXTRA_TAGS) or []
+                if t.strip()
+            ]
+            return self.async_create_entry(data={**options, **user_input})
+        o = options.get
+        schema = probatio.Schema(
+            {
+                probatio.Required(
+                    CONF_POLL_INTERVAL,
+                    default=o(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL),
+                ): _number(MIN_POLL_INTERVAL, 3600, 1, "s"),
+                probatio.Required(
+                    CONF_SILENCE_MINUTES,
+                    default=o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES),
+                ): _number(2, 120, 1, "min"),
+                probatio.Required(
+                    CONF_RESTART_GRACE_MINUTES,
+                    default=o(
+                        CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES
+                    ),
+                ): _number(5, 120, 1, "min"),
+                probatio.Required(
+                    CONF_UNAVAILABLE_MINUTES,
+                    default=o(CONF_UNAVAILABLE_MINUTES, DEFAULT_UNAVAILABLE_MINUTES),
+                ): _number(1, 1440, 1, "min"),
+                probatio.Required(
+                    CONF_INCLUDE_UNKNOWN, default=o(CONF_INCLUDE_UNKNOWN, False)
+                ): BooleanSelector(),
+                probatio.Required(
+                    CONF_BATTERY_THRESHOLD,
+                    default=o(CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD),
+                ): _number(1, 99, 1, "%"),
+                probatio.Optional(
+                    CONF_EXCLUDE_ENTITIES, default=o(CONF_EXCLUDE_ENTITIES) or []
+                ): EntitySelector(EntitySelectorConfig(multiple=True)),
+                probatio.Optional(
+                    CONF_EXCLUDE_DEVICES, default=o(CONF_EXCLUDE_DEVICES) or []
+                ): DeviceSelector(DeviceSelectorConfig(multiple=True)),
+                probatio.Required(
+                    CONF_UPDATE_DAYS, default=o(CONF_UPDATE_DAYS, DEFAULT_UPDATE_DAYS)
+                ): _number(1, 365, 1, "d"),
+                probatio.Required(
+                    CONF_BACKUP_MAX_AGE_HOURS,
+                    default=o(CONF_BACKUP_MAX_AGE_HOURS, DEFAULT_BACKUP_MAX_AGE_HOURS),
+                ): _number(6, 2160, 1, "h"),
+                probatio.Optional(
+                    CONF_EXTRA_TAGS, default=o(CONF_EXTRA_TAGS) or []
+                ): TextSelector(TextSelectorConfig(multiple=True)),
+                probatio.Required(
+                    CONF_VOICE_ACKNOWLEDGE, default=o(CONF_VOICE_ACKNOWLEDGE, False)
+                ): BooleanSelector(),
+                probatio.Required(
+                    CONF_REMOVE_MODE, default=o(CONF_REMOVE_MODE, "delete")
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=["delete", "pause", "keep"],
+                        translation_key="remove_mode",
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id="advanced", data_schema=schema)

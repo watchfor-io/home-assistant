@@ -1,0 +1,44 @@
+name: Release
+
+# Builds watchfor.zip (the manual-install archive) from the tagged commit and
+# attaches it to the GitHub release. The Marketplace itself installs
+# custom_components/watchfor/ straight from the tag and does not use the zip.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to attach the archive to (e.g. v0.1.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    name: Attach watchfor.zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      - name: The tag equals the manifest version
+        run: |
+          version="$(jq -r .version custom_components/watchfor/manifest.json)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG does not match manifest version $version"
+            exit 1
+          fi
+      - name: Build the archive
+        run: python3 scripts/build_zip.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Attach it to the release (never replaces an existing asset)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/watchfor.zip --repo "$GITHUB_REPOSITORY"

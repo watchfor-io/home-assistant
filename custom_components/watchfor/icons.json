@@ -1,0 +1,120 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "monitor_problem": {
+        "default": "mdi:radar"
+      },
+      "organization_problem": {
+        "default": "mdi:shield-check",
+        "state": {
+          "on": "mdi:shield-alert"
+        }
+      },
+      "watch": {
+        "default": "mdi:home-heart",
+        "state": {
+          "on": "mdi:home-alert"
+        }
+      }
+    },
+    "sensor": {
+      "open_incidents": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "monitors_down": {
+        "default": "mdi:arrow-down-circle-outline"
+      },
+      "monitors_degraded": {
+        "default": "mdi:alert-outline"
+      },
+      "monitors_total": {
+        "default": "mdi:radar"
+      },
+      "health_score": {
+        "default": "mdi:heart-pulse"
+      },
+      "monitor_status": {
+        "default": "mdi:list-status"
+      },
+      "response_time": {
+        "default": "mdi:timer-outline"
+      },
+      "uptime_30d": {
+        "default": "mdi:chart-timeline-variant"
+      },
+      "last_check": {
+        "default": "mdi:clock-check-outline"
+      },
+      "ssl_days_left": {
+        "default": "mdi:certificate-outline"
+      },
+      "cpu": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "memory": {
+        "default": "mdi:memory"
+      },
+      "disk": {
+        "default": "mdi:harddisk"
+      },
+      "last_seen": {
+        "default": "mdi:clock-outline"
+      }
+    },
+    "switch": {
+      "monitoring": {
+        "default": "mdi:play-pause",
+        "state": {
+          "on": "mdi:play",
+          "off": "mdi:pause"
+        }
+      }
+    },
+    "button": {
+      "check_now": {
+        "default": "mdi:refresh"
+      }
+    },
+    "event": {
+      "incident": {
+        "default": "mdi:alert-decagram-outline"
+      },
+      "organization_incident": {
+        "default": "mdi:alert-decagram-outline"
+      }
+    },
+    "calendar": {
+      "maintenance": {
+        "default": "mdi:calendar-wrench"
+      }
+    },
+    "image": {
+      "screenshot": {
+        "default": "mdi:monitor-screenshot"
+      }
+    }
+  },
+  "services": {
+    "acknowledge_incident": {
+      "service": "mdi:check-circle-outline"
+    },
+    "resolve_incident": {
+      "service": "mdi:check-all"
+    },
+    "pause_monitor": {
+      "service": "mdi:pause"
+    },
+    "resume_monitor": {
+      "service": "mdi:play"
+    },
+    "check_now": {
+      "service": "mdi:refresh"
+    },
+    "start_maintenance": {
+      "service": "mdi:wrench-clock"
+    },
+    "complete_maintenance": {
+      "service": "mdi:wrench-check"
+    }
+  }
+}

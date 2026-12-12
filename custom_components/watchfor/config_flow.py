@@ -1,0 +1,736 @@
+"""Setup: sign in (or paste a key) → what should WatchFor watch? → done.
+
+1. Connect — "Sign in with WatchFor (or create a free account)" via OAuth,
+   or paste an API key (advanced: another server).
+2. We look around: the plan's free monitor slots, what the home has (leak
+   sensors, smoke alarms, a freezer…), and whether Home Assistant answers
+   from the internet (a real check from WatchFor's probes).
+3. One form with sensible, pre-ticked defaults and a "Start monitoring"
+   button; the monitors are created in WatchFor right there.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Mapping
+import logging
+from typing import Any, override
+from urllib.parse import urlsplit
+
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigFlowResult,
+)
+from homeassistant.const import CONF_API_KEY
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import FlowResultType, section
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.config_entry_oauth2_flow import AbstractOAuth2FlowHandler
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
+import probatio
+
+from . import describe
+from .api import (
+    Plan,
+    WatchForAuthenticationError,
+    WatchForClient,
+    WatchForError,
+    WatchForForbiddenError,
+    normalize_server,
+)
+from .auth import (
+    OAuthUnavailableError,
+    WatchForOAuth2Implementation,
+    async_forget_client_id,
+    async_get_client_id,
+)
+from .const import (
+    API_KEYS_PATH,
+    AUTH_API_KEY,
+    AUTH_OAUTH,
+    CONF_AUTH_TYPE,
+    CONF_CLIENT_ID,
+    CONF_EXTRA_TAGS,
+    CONF_HEARTBEATS,
+    CONF_MONITOR_SCOPE,
+    CONF_MONITOR_TAGS,
+    CONF_ORGANIZATION_ID,
+    CONF_ORGANIZATION_NAME,
+    CONF_OUTSIDE_MONITORS,
+    CONF_PRESETS,
+    CONF_SERVER,
+    CONF_SHOW_HOSTS,
+    CONF_SHOW_MONITORS,
+    CONF_WATCHES,
+    DATA_FRESH_SETUP,
+    DEFAULT_SERVER,
+    DOMAIN,
+    PRESET_ALIVE,
+    PRESET_BACKUPS,
+    PRESET_DEVICE_HEALTH,
+    PRESET_SYSTEM_HEALTH,
+    PRIVACY_URL,
+    SCOPE_ALL,
+    SCOPE_TAGS,
+    SIGNUP_PATH,
+    SMART_SCOPE_LIMIT,
+    TAG_HOME_ASSISTANT,
+    USER_AGENT,
+)
+from .discovery import Suggestion, async_discover, battery_count
+from .heartbeats import async_create_heartbeat, async_monitor_tags, monitor_name
+from .options_flow import WatchForOptionsFlow
+from .outside import Diagnosis, Region, async_diagnose, async_pick_region, public_url
+from .watches import BackupEvaluator, WatchSpec
+
+_LOGGER = logging.getLogger(__name__)
+
+CONF_OUTSIDE = "outside_checks"
+CONF_CHECK_REACHABLE = "check_reachable"
+CONF_SUGGESTIONS = "suggestions"
+OUTSIDE_INTERVAL = 300
+
+
+def valid_server(server: str) -> bool:
+    """Https only; plain http only for a server on this machine."""
+    parts = urlsplit(server.strip())
+    host = (parts.hostname or "").lower()
+    if parts.scheme == "https" and host:
+        return True
+    return parts.scheme == "http" and host in ("localhost", "127.0.0.1", "::1")
+
+
+class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
+    """Config flow for WatchFor."""
+
+    DOMAIN = DOMAIN
+    VERSION = 1
+    MINOR_VERSION = 1
+
+    def __init__(self) -> None:
+        """Initialize."""
+        super().__init__()
+        self._server = DEFAULT_SERVER
+        self._entry_data: dict[str, Any] = {}
+        self._client: WatchForClient | None = None
+        self._organizations: list[dict[str, Any]] = []
+        self._can_write = True
+        self._plan: Plan | None = None
+        self._monitor_count = 0
+        self._host_count = 0
+        self._suggestions: list[Suggestion] = []
+        self._diagnosis: Diagnosis | None = None
+        self._public_url: str | None = None
+        self._package_input: dict[str, Any] = {}
+        self._region: Region | None = None
+        self._analyze_task: asyncio.Task[None] | None = None
+        self._created: list[str] = []
+
+    @property
+    @override
+    def logger(self) -> logging.Logger:
+        return _LOGGER
+
+    @staticmethod
+    @callback
+    @override
+    def async_get_options_flow(config_entry: ConfigEntry) -> WatchForOptionsFlow:
+        return WatchForOptionsFlow()
+
+    # ------------------------------------------------------------ step 1
+
+    @override
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose how to connect."""
+        options = ["oauth", "api_key"]
+        return self.async_show_menu(
+            step_id="user",
+            menu_options=options,
+            description_placeholders={"signup_url": self._signup_url()},
+        )
+
+    def _signup_url(self) -> str:
+        return f"{self._server}{SIGNUP_PATH}"
+
+    async def async_step_oauth(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Sign in with WatchFor (OAuth 2.1 + PKCE, dynamic registration)."""
+        try:
+            client_id = await async_get_client_id(self.hass, self._server)
+        except OAuthUnavailableError, RuntimeError:
+            return self.async_abort(reason="oauth_unavailable")
+        self.flow_impl = WatchForOAuth2Implementation(
+            self.hass, self._server, client_id
+        )
+        self._entry_data = {
+            CONF_AUTH_TYPE: AUTH_OAUTH,
+            CONF_SERVER: self._server,
+            CONF_CLIENT_ID: client_id,
+        }
+        return await self.async_step_auth()
+
+    @override
+    async def async_step_creation(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Exchange the code; on failure, register a fresh client next time."""
+        result = await super().async_step_creation(user_input)
+        if result["type"] is FlowResultType.ABORT:
+            await async_forget_client_id(self.hass, self._server)
+        return result
+
+    @override
+    async def async_step_authorize_rejected(
+        self, data: None = None
+    ) -> ConfigFlowResult:
+        """WatchFor refused (e.g. invalid_client): start clean next time."""
+        await async_forget_client_id(self.hass, self._server)
+        return await super().async_step_authorize_rejected(data)
+
+    @override
+    async def async_oauth_create_entry(self, data: dict[str, Any]) -> ConfigFlowResult:
+        """Signed in: pick the organization, then continue the setup."""
+        self._entry_data.update(data)
+        token = str(data["token"]["access_token"])
+
+        async def provider() -> str:
+            return token
+
+        self._client = WatchForClient(
+            async_get_clientsession(self.hass),
+            provider,
+            server=self._server,
+            user_agent=USER_AGENT,
+        )
+        try:
+            self._organizations = await self._client.list_organizations()
+        except WatchForError:
+            return self.async_abort(reason="cannot_connect")
+        if not self._organizations:
+            return self.async_abort(reason="no_organization")
+        if len(self._organizations) == 1:
+            return await self._async_use_organization(self._organizations[0])
+        return await self.async_step_organization()
+
+    async def async_step_organization(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Several organizations: which one should this home use?"""
+        if user_input is not None:
+            org = next(
+                o
+                for o in self._organizations
+                if o.get("id") == user_input["organization"]
+            )
+            return await self._async_use_organization(org)
+        default = next(
+            (o["id"] for o in self._organizations if o.get("is_default")),
+            self._organizations[0]["id"],
+        )
+        return self.async_show_form(
+            step_id="organization",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required("organization", default=default): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                SelectOptionDict(
+                                    value=str(o["id"]),
+                                    label=f"{o.get('name')} ({o.get('plan')}, {o.get('role')})",
+                                )
+                                for o in self._organizations
+                            ],
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def _async_use_organization(self, org: Mapping[str, Any]) -> ConfigFlowResult:
+        assert self._client is not None
+        self._client.organization_id = str(org["id"])
+        self._can_write = org.get("role") in ("owner", "admin")
+        self._entry_data[CONF_ORGANIZATION_ID] = str(org["id"])
+        self._entry_data[CONF_ORGANIZATION_NAME] = str(org.get("name") or "WatchFor")
+        return await self._async_after_auth()
+
+    async def async_step_api_key(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Paste an API key (advanced: another WatchFor server)."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            key = user_input[CONF_API_KEY].strip()
+            server = (user_input.get("advanced") or {}).get(CONF_SERVER) or self._server
+            if not valid_server(server):
+                errors["base"] = "invalid_server"
+                return self._api_key_form(errors)
+            self._server = normalize_server(server)
+            client = WatchForClient(
+                async_get_clientsession(self.hass),
+                key,
+                server=self._server,
+                user_agent=USER_AGENT,
+            )
+            try:
+                identity = await client.get_me()
+            except WatchForAuthenticationError:
+                errors["base"] = "invalid_auth"
+            except WatchForError:
+                errors["base"] = "cannot_connect"
+            else:
+                if not identity.organization.id:
+                    errors["base"] = "invalid_auth"
+                else:
+                    client.organization_id = identity.organization.id
+                    self._client = client
+                    self._can_write = identity.can_write
+                    self._entry_data = {
+                        CONF_AUTH_TYPE: AUTH_API_KEY,
+                        CONF_SERVER: self._server,
+                        CONF_API_KEY: key,
+                        CONF_ORGANIZATION_ID: identity.organization.id,
+                        CONF_ORGANIZATION_NAME: identity.organization.name,
+                    }
+                    if not identity.can_write and self.source not in (
+                        SOURCE_REAUTH,
+                        SOURCE_RECONFIGURE,
+                    ):
+                        return await self.async_step_read_only()
+                    return await self._async_after_auth()
+        return self._api_key_form(errors)
+
+    def _api_key_form(self, errors: dict[str, str]) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id="api_key",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(probatio.Secret(CONF_API_KEY)): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                    probatio.Optional("advanced"): section(
+                        probatio.Schema(
+                            {
+                                probatio.Optional(
+                                    CONF_SERVER, default=self._server
+                                ): TextSelector(
+                                    TextSelectorConfig(type=TextSelectorType.URL)
+                                )
+                            }
+                        ),
+                        {"collapsed": True},
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "keys_url": f"{self._server}{API_KEYS_PATH}",
+                "signup_url": self._signup_url(),
+            },
+        )
+
+    async def async_step_read_only(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Explain what a read-only key can and cannot do."""
+        if user_input is not None:
+            return await self._async_after_auth()
+        return self.async_show_form(
+            step_id="read_only",
+            data_schema=probatio.Schema({}),
+            description_placeholders={"keys_url": f"{self._server}{API_KEYS_PATH}"},
+        )
+
+    async def _async_after_auth(self) -> ConfigFlowResult:
+        org_id = self._entry_data[CONF_ORGANIZATION_ID]
+        if self.source in (SOURCE_REAUTH, SOURCE_RECONFIGURE):
+            entry = (
+                self._get_reauth_entry()
+                if self.source == SOURCE_REAUTH
+                else self._get_reconfigure_entry()
+            )
+            if entry.unique_id != org_id:
+                return self.async_abort(reason="wrong_organization")
+            return self.async_update_reload_and_abort(
+                entry, data_updates=self._entry_data
+            )
+        await self.async_set_unique_id(org_id)
+        self._abort_if_unique_id_configured()
+        return await self.async_step_analyze()
+
+    # ------------------------------------------------------------ step 2
+
+    async def async_step_analyze(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Look at the plan, the home and the internet address."""
+        if self._analyze_task is not None and self._analyze_task.done():
+            self._analyze_task = None
+            return self.async_show_progress_done(next_step_id="package")
+        if self._analyze_task is None:
+            self._analyze_task = self.hass.async_create_task(
+                self._async_analyze(), "watchfor setup analysis"
+            )
+        return self.async_show_progress(
+            step_id="analyze",
+            progress_action="analyze",
+            progress_task=self._analyze_task,
+        )
+
+    async def _async_analyze(self) -> None:
+        client = self._client
+        assert client is not None
+        self._suggestions = async_discover(self.hass)
+        try:
+            self._plan = await client.get_plan()
+        except WatchForError:
+            self._plan = None
+        try:
+            summary = await client.get_summary()
+            self._monitor_count = summary.monitors_total
+            self._host_count = summary.hosts_total
+        except WatchForError:
+            self._monitor_count = self._plan.monitors_used if self._plan else 0
+        # Nothing about the home's address is sent here: the outside-in check
+        # runs only if the person ticks it on the next form.
+        self._public_url = public_url(self.hass)
+
+    # ------------------------------------------------------------ step 3
+
+    def _package_schema(self) -> probatio.Schema:
+        backups_ready = BackupEvaluator(self.hass, PRESET_BACKUPS, "", {}).scheduled
+        fields: dict[Any, Any] = {}
+        if self._can_write:
+            fields[probatio.Required(PRESET_ALIVE, default=True)] = BooleanSelector()
+            fields[probatio.Required(PRESET_BACKUPS, default=backups_ready)] = (
+                BooleanSelector()
+            )
+            fields[probatio.Required(PRESET_DEVICE_HEALTH, default=True)] = (
+                BooleanSelector()
+            )
+            fields[probatio.Required(PRESET_SYSTEM_HEALTH, default=True)] = (
+                BooleanSelector()
+            )
+            if self._suggestions:
+                fields[
+                    probatio.Optional(
+                        CONF_SUGGESTIONS,
+                        default=[s.key for s in self._suggestions],
+                    )
+                ] = SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(
+                                value=s.key, label=f"{s.label} — {s.preview}"
+                            )
+                            for s in self._suggestions
+                        ],
+                        multiple=True,
+                        mode=SelectSelectorMode.LIST,
+                    )
+                )
+            if self._public_url:
+                fields[probatio.Required(CONF_CHECK_REACHABLE, default=False)] = (
+                    BooleanSelector()
+                )
+        fields[probatio.Required(CONF_SHOW_MONITORS, default=True)] = BooleanSelector()
+        if self._can_write:
+            fields[probatio.Optional("advanced")] = section(
+                probatio.Schema(
+                    {
+                        probatio.Optional(CONF_EXTRA_TAGS, default=[]): TextSelector(
+                            TextSelectorConfig(multiple=True)
+                        )
+                    }
+                ),
+                {"collapsed": True},
+            )
+        if self._monitor_count + self._host_count > SMART_SCOPE_LIMIT:
+            fields[probatio.Required(CONF_MONITOR_SCOPE, default=SCOPE_TAGS)] = (
+                SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SCOPE_TAGS, SCOPE_ALL],
+                        translation_key="monitor_scope",
+                        mode=SelectSelectorMode.LIST,
+                    )
+                )
+            )
+        return probatio.Schema(fields)
+
+    def _package_placeholders(self) -> dict[str, str]:
+        plan = self._plan
+        if plan is None or plan.max_monitors is None or plan.max_monitors < 0:
+            slots = "∞"
+            limit = "∞"
+        else:
+            slots = str(plan.monitors_left)
+            limit = str(plan.max_monitors)
+        lang = describe.language(self.hass)
+        if self._public_url is None:
+            outside = describe.text(lang, "outside_not_public")
+        else:
+            outside = describe.text(lang, "outside_ask", url=self._public_url)
+        return {
+            "plan": plan.name if plan else "?",
+            "used": str(plan.monitors_used if plan else self._monitor_count),
+            "limit": limit,
+            "free_slots": slots,
+            "monitors": str(self._monitor_count),
+            "hosts": str(self._host_count),
+            "found": ", ".join(s.found for s in self._suggestions) or "—",
+            "batteries": describe.plural(
+                lang, "battery_device", battery_count(self.hass)
+            ),
+            "url": self._public_url or "—",
+            "outside": outside,
+            "home": self.hass.config.location_name or "Home",
+            "privacy_url": PRIVACY_URL,
+        }
+
+    async def async_step_package(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """What should WatchFor watch? (pre-ticked; one click to start)."""
+        errors: dict[str, str] = {}
+        placeholders = self._package_placeholders()
+        if user_input is not None:
+            needed = self._monitors_needed(user_input)
+            plan = self._plan
+            if (
+                plan is not None
+                and plan.monitors_left is not None
+                and needed > plan.monitors_left
+            ):
+                errors["base"] = "plan_limit"
+                placeholders["needed"] = str(needed)
+            elif user_input.get(CONF_CHECK_REACHABLE) and self._public_url:
+                self._package_input = dict(user_input)
+                return await self.async_step_outside()
+            else:
+                return await self._async_start_monitoring(user_input)
+        placeholders.setdefault("needed", "0")
+        return self.async_show_form(
+            step_id="package",
+            data_schema=self.add_suggested_values_to_schema(
+                self._package_schema(), user_input or {}
+            ),
+            errors=errors,
+            description_placeholders=placeholders,
+            last_step=True,
+        )
+
+    async def async_step_outside(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The person agreed: check the public address once from outside."""
+        client = self._client
+        assert client is not None
+        if user_input is not None:
+            merged = {**self._package_input, **user_input}
+            plan = self._plan
+            needed = self._monitors_needed(merged)
+            if (
+                plan is not None
+                and plan.monitors_left is not None
+                and needed > plan.monitors_left
+            ):
+                merged[CONF_OUTSIDE] = False
+            return await self._async_start_monitoring(merged)
+        if self._diagnosis is None:
+            self._diagnosis = await async_diagnose(client, self._public_url)
+            if self._diagnosis.reachable:
+                self._region = await async_pick_region(self.hass, client)
+        lang = describe.language(self.hass)
+        diagnosis = self._diagnosis
+        fields: dict[Any, Any] = {}
+        if diagnosis.reachable and self._region is not None:
+            result = describe.text(
+                lang,
+                "outside_reachable",
+                url=diagnosis.url,
+                region=self._region.name,
+            )
+            fields[probatio.Required(CONF_OUTSIDE, default=True)] = BooleanSelector()
+        else:
+            result = describe.text(
+                lang,
+                "outside_unreachable",
+                url=diagnosis.url,
+                detail=diagnosis.message,
+            )
+        return self.async_show_form(
+            step_id="outside",
+            data_schema=probatio.Schema(fields),
+            description_placeholders={
+                "result": result,
+                "region": self._region.name if self._region else "—",
+            },
+            last_step=True,
+        )
+
+    def _monitors_needed(self, user_input: Mapping[str, Any]) -> int:
+        count = sum(
+            1
+            for key in (
+                PRESET_ALIVE,
+                PRESET_BACKUPS,
+                PRESET_DEVICE_HEALTH,
+                PRESET_SYSTEM_HEALTH,
+            )
+            if user_input.get(key)
+        )
+        count += len(user_input.get(CONF_SUGGESTIONS) or [])
+        if user_input.get(CONF_OUTSIDE):
+            count += 2
+        return count
+
+    async def _async_start_monitoring(
+        self, user_input: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        client = self._client
+        assert client is not None
+        presets = {
+            key: bool(user_input.get(key))
+            for key in (
+                PRESET_ALIVE,
+                PRESET_BACKUPS,
+                PRESET_DEVICE_HEALTH,
+                PRESET_SYSTEM_HEALTH,
+            )
+        }
+        chosen = set(user_input.get(CONF_SUGGESTIONS) or [])
+        watches = [s.spec for s in self._suggestions if s.key in chosen]
+        options: dict[str, Any] = {
+            CONF_PRESETS: presets,
+            CONF_WATCHES: watches,
+            CONF_SHOW_MONITORS: bool(user_input.get(CONF_SHOW_MONITORS, True)),
+            CONF_SHOW_HOSTS: True,
+            CONF_MONITOR_SCOPE: user_input.get(CONF_MONITOR_SCOPE, SCOPE_ALL),
+            CONF_MONITOR_TAGS: [TAG_HOME_ASSISTANT],
+            CONF_EXTRA_TAGS: [
+                str(t).strip().lower()
+                for t in (user_input.get("advanced") or {}).get(CONF_EXTRA_TAGS) or []
+                if str(t).strip()
+            ],
+        }
+        heartbeats: dict[str, Any] = {}
+        failed: list[str] = []
+        if self._can_write:
+            keys: list[tuple[str, WatchSpec | None]] = [
+                (key, None) for key, enabled in presets.items() if enabled
+            ]
+            keys.extend(
+                (WatchSpec.from_dict(w).key, WatchSpec.from_dict(w)) for w in watches
+            )
+            for key, spec in keys:
+                try:
+                    heartbeats[key] = await async_create_heartbeat(
+                        self.hass, client, options, key=key, spec=spec
+                    )
+                    self._created.append(heartbeats[key]["name"])
+                except WatchForForbiddenError as err:
+                    failed.append(f"{key}: {err.message[:120]}")
+                    break
+                except WatchForError as err:
+                    failed.append(f"{key}: {err.message[:120]}")
+            if user_input.get(CONF_OUTSIDE) and self._diagnosis and self._region:
+                await self._async_create_outside(client, options)
+        self._entry_data[CONF_HEARTBEATS] = heartbeats
+        title = self._entry_data.get(CONF_ORGANIZATION_NAME) or "WatchFor"
+        created = "\n".join(f"• {name}" for name in self._created) or "—"
+        if self.unique_id:
+            self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
+        return self.async_create_entry(
+            title=title,
+            data=self._entry_data,
+            options=options,
+            description="created_partial" if failed else "created",
+            description_placeholders={
+                "created": created,
+                "failed": "\n".join(f"• {item}" for item in failed),
+                "privacy_url": PRIVACY_URL,
+                "dashboard_url": f"{self._server}/dashboard",
+            },
+        )
+
+    async def _async_create_outside(
+        self, client: WatchForClient, options: Mapping[str, Any]
+    ) -> None:
+        assert self._diagnosis is not None
+        assert self._region is not None
+        url = self._diagnosis.url or ""
+        tags = await async_monitor_tags(self.hass, options)
+        host = url.split("//", 1)[-1].split("/", 1)[0]
+        lang = describe.language(self.hass)
+        for monitor_type, target, label, interval in (
+            ("http", url, describe.text(lang, "outside_http_name"), OUTSIDE_INTERVAL),
+            ("ssl", host, describe.text(lang, "outside_ssl_name"), 3600),
+        ):
+            body: dict[str, Any] = {
+                "name": monitor_name(self.hass, label),
+                "type": monitor_type,
+                "target": target,
+                "interval": interval,
+                "tags": tags,
+                "description": "Created by Home Assistant (WatchFor integration).",
+            }
+            if self._region.location_ids:
+                body["locations"] = self._region.location_ids
+            try:
+                monitor = await client.create_monitor(body)
+                self._created.append(monitor.name)
+                self._entry_data.setdefault(CONF_OUTSIDE_MONITORS, []).append(
+                    monitor.id
+                )
+            except WatchForError as err:
+                _LOGGER.debug("Outside monitor %s not created: %s", monitor_type, err)
+
+    # ---------------------------------------------------- reauth/reconfigure
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """The key stopped working or the sign-in expired."""
+        self._server = entry_data.get(CONF_SERVER, DEFAULT_SERVER)
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask to sign in again (OAuth) or paste a new key."""
+        entry = self._get_reauth_entry()
+        if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
+            if user_input is None:
+                return self.async_show_form(
+                    step_id="reauth_confirm",
+                    description_placeholders={"organization": entry.title},
+                )
+            # A refresh that failed may mean WatchFor dropped the client.
+            await async_forget_client_id(self.hass, self._server)
+            return await self.async_step_oauth()
+        return await self.async_step_api_key()
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the key (or sign in again)."""
+        entry = self._get_reconfigure_entry()
+        self._server = entry.data.get(CONF_SERVER, DEFAULT_SERVER)
+        if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
+            return await self.async_step_oauth()
+        return await self.async_step_api_key()

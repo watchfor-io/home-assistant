@@ -1,0 +1,436 @@
+"""Plain-language texts: rule previews and fail reasons (English + Lithuanian).
+
+These strings are built at runtime from the user's own choices, so they
+cannot live in strings.json. They are short on purpose: a fail reason is
+the first thing a person reads in the alert.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from datetime import datetime
+from typing import Any, Final
+
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+    floor_registry as fr,
+    label_registry as lr,
+)
+from homeassistant.helpers.translation import async_translate_state
+from homeassistant.util import dt as dt_util
+
+from .api.models import Incident
+
+MAX_LISTED: Final = 5
+# A binary sensor only ever stores on/off. People naturally type or pick the
+# word the UI shows ("open", "wet", "detected"), so those words mean on/off.
+BINARY_STATE_WORDS: Final = {
+    "open": "on",
+    "opened": "on",
+    "opening": "on",
+    "closed": "off",
+    "wet": "on",
+    "dry": "off",
+    "detected": "on",
+    "clear": "off",
+    "occupied": "on",
+    "not_occupied": "off",
+    "unlocked": "on",
+    "locked": "off",
+    "home": "on",
+    "away": "off",
+    "not_home": "off",
+    "problem": "on",
+    "ok": "off",
+    "true": "on",
+    "false": "off",
+}
+
+
+def normalize_state_value(domain: str, value: str) -> str:
+    """Map a UI word to the stored state for binary sensors ("open" → "on")."""
+    value = value.strip()
+    if domain != "binary_sensor":
+        return value
+    return BINARY_STATE_WORDS.get(value.casefold(), value)
+
+
+_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "preview_prefix": "Alert me if {who} {what}",
+        "preview_for": " for {minutes} min",
+        "preview_happens_by": "Alert me if {who} has not {happened} by {time} every day",
+        "happened_state": "changed",
+        "happened_state_to": "become “{value}”",
+        "happened_automation": "run",
+        "happened_event": "fired",
+        "who_single": "{name}",
+        "who_any": "any of {count} entities{where}",
+        "who_any_where": " in {places}",
+        "who_any_kind": "any {kind}{where}",
+        "who_nothing": "the selected entities (none match yet)",
+        "cond_below": "drops below {value}{unit}",
+        "cond_above": "goes above {value}{unit}",
+        "cond_state_is": "is {value}",
+        "cond_state_not": "is not {value}",
+        "cond_unavailable": "is unavailable or unknown",
+        "cond_stale": "has not reported for {hours} h",
+        "cond_attribute_is": "has {attribute} = “{value}”",
+        "since": "since {time}",
+        "and_more": "and {count} more",
+        "reason_entities": "Problems ({count}): {items}",
+        "item_value": "{name} is {value}{unit}",
+        "item_state": "{name}: {value}",
+        "item_unavailable": "{name} unavailable ({since})",
+        "item_stale": "{name} silent since {time}",
+        "item_attribute": "{name}: {attribute} = “{value}”",
+        "item_matched": "{name}: matches the rule",
+        "ok_entities": "{count} watched, all OK",
+        "devices_unavailable": "Offline devices ({count}): {items}",
+        "batteries_low": "Low batteries ({count}): {items}",
+        "battery_item": "{name} {value} %",
+        "battery_item_low": "{name} battery low",
+        "devices_ok": "{devices} online, no low batteries",
+        "backup_failed": "Automatic backup failed: {reason}",
+        "backup_failed_noreason": "Automatic backup failed",
+        "backup_old": "No successful automatic backup since {time}",
+        "backup_never": "No successful automatic backup yet",
+        "backup_not_setup": "Automatic backups are not set up in Home Assistant",
+        "backup_ok": "Last successful backup {time}",
+        "updates_pending": "Updates waiting for more than {days} days: {items}",
+        "update_item": "{name} {version}",
+        "repairs_open": "Open repairs ({count}): {items}",
+        "integrations_failing": "Integrations not loading: {items}",
+        "integration_item": "{name} ({state})",
+        "state_setup_error": "failed to set up",
+        "state_setup_retry": "retrying",
+        "state_migration_error": "migration failed",
+        "system_ok": "No pending updates, repairs or failing integrations",
+        "outside_not_public": "Home Assistant isn't reachable from the internet — that's normal and safe. Home Assistant reports to WatchFor by itself: a heartbeat tells WatchFor within minutes if Home Assistant, the power or the internet stops.",
+        "rule_run_failed": "Problem reported",
+        "outside_http_name": "Remote access (HTTPS)",
+        "outside_ssl_name": "Remote access certificate",
+        "preset_alive": "Home Assistant online",
+        "preset_backups": "Backups",
+        "preset_device_health": "Device health",
+        "preset_system_health": "System health",
+        "logbook_opened": "incident opened",
+        "logbook_acknowledged": "incident acknowledged",
+        "logbook_resolved": "incident resolved",
+        "severity_critical": "critical",
+        "severity_warning": "warning",
+        "monitor": "monitor",
+        "outside_ask": "Home Assistant has an internet address ({url}). If you want, WatchFor's checking servers can test it once from outside — tick the box below.",
+        "outside_reachable": "{url} answers from the internet (checked just now by a WatchFor checking server). We can also check it from {region} every 5 minutes.",
+        "outside_unreachable": "{url} is set as the external address, but a WatchFor checking server couldn't reach it ({detail}). The heartbeat still covers outages.",
+    },
+    "lt": {
+        "preview_prefix": "Įspėti, jei {who} {what}",
+        "preview_for": " ilgiau nei {minutes} min.",
+        "preview_happens_by": "Įspėti, jei {who} kasdien iki {time} {happened}",
+        "happened_state": "nepasikeis",
+        "happened_state_to": "netaps „{value}“",
+        "happened_automation": "nebus paleista",
+        "happened_event": "neįvyks",
+        "who_single": "{name}",
+        "who_any": "bent vienas iš {count} subjektų{where}",
+        "who_any_where": " ({places})",
+        "who_any_kind": "{kind}{where}",
+        "who_nothing": "pasirinkti subjektai (kol kas nė vieno)",
+        "cond_below": "nukris žemiau {value}{unit}",
+        "cond_above": "pakils virš {value}{unit}",
+        "cond_state_is": "bus būsenos „{value}“",
+        "cond_state_not": "nebus būsenos „{value}“",
+        "cond_unavailable": "praras ryšį (būsena nepasiekiama ar nežinoma)",
+        "cond_stale": "nepraneš ilgiau nei {hours} val.",
+        "cond_attribute_is": "turės {attribute} = „{value}“",
+        "since": "nuo {time}",
+        "and_more": "ir dar {count}",
+        "reason_entities": "Problemos ({count}): {items}",
+        "item_value": "{name} yra {value}{unit}",
+        "item_state": "{name}: {value}",
+        "item_unavailable": "{name} – nėra ryšio ({since})",
+        "item_stale": "{name} tyli nuo {time}",
+        "item_attribute": "{name}: {attribute} = „{value}“",
+        "item_matched": "{name}: atitinka taisyklę",
+        "ok_entities": "Stebima: {count}, viskas tvarkoje",
+        "devices_unavailable": "Neprisijungę prietaisai ({count}): {items}",
+        "batteries_low": "Senka baterijos ({count}): {items}",
+        "battery_item": "{name} {value} %",
+        "battery_item_low": "{name} – senka baterija",
+        "devices_ok": "Prisijungę: {devices}, baterijos geros",
+        "backup_failed": "Automatinė atsarginė kopija nepavyko: {reason}",
+        "backup_failed_noreason": "Automatinė atsarginė kopija nepavyko",
+        "backup_old": "Nėra sėkmingos automatinės kopijos nuo {time}",
+        "backup_never": "Dar nėra nė vienos sėkmingos automatinės kopijos",
+        "backup_not_setup": "Home Assistant automatinės atsarginės kopijos neįjungtos",
+        "backup_ok": "Paskutinė sėkminga kopija {time}",
+        "updates_pending": "Atnaujinimai laukia ilgiau nei {days} d.: {items}",
+        "update_item": "{name} {version}",
+        "repairs_open": "Atviri remontai ({count}): {items}",
+        "integrations_failing": "Neįsikrauna integracijos: {items}",
+        "integration_item": "{name} ({state})",
+        "state_setup_error": "nepavyko paleisti",
+        "state_setup_retry": "bandoma iš naujo",
+        "state_migration_error": "nepavyko migruoti",
+        "system_ok": "Nėra laukiančių atnaujinimų, remontų ar neveikiančių integracijų",
+        "outside_not_public": "Home Assistant nepasiekiamas iš interneto – tai normalu ir saugu. Home Assistant pats praneša WatchFor: gyvybės signalas per kelias minutes praneš, jei sustos Home Assistant, dings elektra ar internetas.",
+        "outside_ask": "Home Assistant turi interneto adresą ({url}). Jei norite, WatchFor tikrinimo serveriai gali jį vieną kartą patikrinti iš išorės – pažymėkite langelį žemiau.",
+        "outside_reachable": "{url} atsako iš interneto (ką tik patikrino WatchFor tikrinimo serveris). Galime jį tikrinti iš regiono „{region}“ kas 5 minutes.",
+        "outside_unreachable": "{url} nurodytas kaip išorinis adresas, bet WatchFor tikrinimo serveris jo nepasiekė ({detail}). Gedimus vis tiek aprėpia gyvybės signalas.",
+        "rule_run_failed": "Pranešta apie problemą",
+        "outside_http_name": "Nuotolinė prieiga (HTTPS)",
+        "outside_ssl_name": "Nuotolinės prieigos sertifikatas",
+        "preset_alive": "Home Assistant veikia",
+        "preset_backups": "Atsarginės kopijos",
+        "preset_device_health": "Prietaisų būklė",
+        "preset_system_health": "Sistemos būklė",
+        "logbook_opened": "atidarytas incidentas",
+        "logbook_acknowledged": "incidentas perimtas",
+        "logbook_resolved": "incidentas išspręstas",
+        "severity_critical": "kritinis",
+        "severity_warning": "perspėjimas",
+        "monitor": "monitorius",
+    },
+}
+
+_KIND_NAMES: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "battery": "battery",
+        "temperature": "temperature sensor",
+        "moisture": "leak sensor",
+        "door": "door",
+        "window": "window",
+        "garage_door": "garage door",
+        "smoke": "smoke alarm",
+        "gas": "gas detector",
+        "carbon_monoxide": "CO detector",
+        "humidity": "humidity sensor",
+        "motion": "motion sensor",
+        "power": "power sensor",
+    },
+    "lt": {
+        # Lithuanian needs the gender of "any" to agree with the noun.
+        "battery": "bet kuri baterija",
+        "temperature": "bet kuris temperatūros jutiklis",
+        "moisture": "bet kuris nuotėkio jutiklis",
+        "door": "bet kurios durys",
+        "window": "bet kuris langas",
+        "garage_door": "bet kurie garažo vartai",
+        "smoke": "bet kuris dūmų detektorius",
+        "gas": "bet kuris dujų detektorius",
+        "carbon_monoxide": "bet kuris CO detektorius",
+        "humidity": "bet kuris drėgmės jutiklis",
+        "motion": "bet kuris judesio jutiklis",
+        "power": "bet kuris galios jutiklis",
+    },
+}
+
+
+def language(hass: HomeAssistant) -> str:
+    """Return the language used for runtime texts (lt or en)."""
+    lang = (hass.config.language or "en").lower()
+    return "lt" if lang.startswith("lt") else "en"
+
+
+def text(lang: str, key: str, **kwargs: Any) -> str:
+    """Return one formatted text in ``lang`` (English fallback)."""
+    template = _TEXTS.get(lang, _TEXTS["en"]).get(key) or _TEXTS["en"][key]
+    return template.format(**kwargs)
+
+
+_PLURALS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
+    # en: (one, other); lt: (one, few, other) — CLDR categories.
+    "en": {
+        "entity": ("{n} entity", "{n} entities"),
+        "device": ("{n} device", "{n} devices"),
+        "battery_device": ("{n} battery-powered device", "{n} battery-powered devices"),
+    },
+    "lt": {
+        "entity": ("{n} subjektas", "{n} subjektai", "{n} subjektų"),
+        "device": ("{n} prietaisas", "{n} prietaisai", "{n} prietaisų"),
+        "battery_device": (
+            "{n} prietaisas su baterija",
+            "{n} prietaisai su baterijomis",
+            "{n} prietaisų su baterijomis",
+        ),
+    },
+}
+
+
+def plural(lang: str, key: str, n: int) -> str:
+    """'1 entity' / '3 entities'; Lithuanian one/few/other forms."""
+    forms = _PLURALS.get(lang, _PLURALS["en"])[key]
+    if len(forms) == 2:
+        form = forms[0] if n == 1 else forms[1]
+    elif n % 10 == 1 and n % 100 != 11:
+        form = forms[0]
+    elif 2 <= n % 10 <= 9 and not 12 <= n % 100 <= 19:
+        form = forms[1]
+    else:
+        form = forms[2]
+    return form.format(n=n)
+
+
+RUN_FAILED_RULE: Final = "Run Failed"
+
+
+def incident_title(lang: str, incident: Incident) -> str:
+    """'<monitor>: <what>', with WatchFor's cron wording made human.
+
+    A heartbeat created by Home Assistant fails through ``/fail`` with the
+    reason in the ping body; WatchFor calls that rule "Run Failed", which
+    reads like a broken cron job. Home Assistant says "Problem reported".
+    """
+    what = incident.rule_name or incident.message or "Incident"
+    if incident.rule_name == RUN_FAILED_RULE:
+        what = text(lang, "rule_run_failed")
+    if incident.monitor_name:
+        return f"{incident.monitor_name}: {what}"
+    return what
+
+
+def kind_name(lang: str, device_class: str | None) -> str | None:
+    """Return a human name for a device class, if we have one."""
+    if device_class is None:
+        return None
+    return _KIND_NAMES.get(lang, _KIND_NAMES["en"]).get(device_class)
+
+
+def format_time(value: datetime | None, now: datetime | None = None) -> str:
+    """Format a timestamp in local time: ``14:02`` today, else ``Dec 9 14:02``."""
+    if value is None:
+        return "?"
+    local = dt_util.as_local(value)
+    today = dt_util.as_local(now or dt_util.utcnow()).date()
+    if local.date() == today:
+        return local.strftime("%H:%M")
+    return local.strftime("%Y-%m-%d %H:%M")
+
+
+def join_items(lang: str, items: list[str], limit: int = MAX_LISTED) -> str:
+    """Join up to ``limit`` items and say how many more there are."""
+    shown = items[:limit]
+    result = ", ".join(shown)
+    if len(items) > limit:
+        result = f"{result} {text(lang, 'and_more', count=len(items) - limit)}"
+    return result
+
+
+def format_number(value: float) -> str:
+    """Format a threshold without a trailing ``.0``."""
+    return str(int(value)) if float(value).is_integer() else f"{value:g}"
+
+
+def describe_target(
+    hass: HomeAssistant,
+    lang: str,
+    target: Mapping[str, Any],
+    entity_ids: Iterable[str],
+    *,
+    integration: str | None = None,
+) -> str:
+    """Describe who is watched: one entity by name, else 'any of N … in Garage'."""
+    ids = sorted(entity_ids)
+    if len(ids) == 1:
+        return text(lang, "who_single", name=entity_name(hass, ids[0]))
+    places = _place_names(hass, target)
+    if integration:
+        places.append(integration)
+    where = text(lang, "who_any_where", places=", ".join(places)) if places else ""
+    if not ids:
+        return text(lang, "who_nothing")
+    classes = {_device_class(hass, entity_id) for entity_id in ids}
+    if len(classes) == 1 and (kind := kind_name(lang, classes.pop())):
+        return text(lang, "who_any_kind", kind=kind, where=where)
+    return text(lang, "who_any", count=len(ids), where=where)
+
+
+def _place_names(hass: HomeAssistant, target: Mapping[str, Any]) -> list[str]:
+    names: list[str] = []
+    areas = ar.async_get(hass)
+    floors = fr.async_get(hass)
+    labels = lr.async_get(hass)
+    devices = dr.async_get(hass)
+    for area_id in _as_list(target.get("area_id")):
+        if area := areas.async_get_area(area_id):
+            names.append(area.name)
+    for floor_id in _as_list(target.get("floor_id")):
+        if floor := floors.async_get_floor(floor_id):
+            names.append(floor.name)
+    for label_id in _as_list(target.get("label_id")):
+        if label := labels.async_get_label(label_id):
+            names.append(label.name)
+    for device_id in _as_list(target.get("device_id")):
+        if device := devices.async_get(device_id):
+            names.append(device.name_by_user or device.name or device_id)
+    return names
+
+
+def _as_list(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    return [str(item) for item in value]
+
+
+def _device_class(hass: HomeAssistant, entity_id: str) -> str | None:
+    if state := hass.states.get(entity_id):
+        value = state.attributes.get("device_class")
+        return str(value) if value else None
+    if entry := er.async_get(hass).async_get(entity_id):
+        return entry.device_class or entry.original_device_class
+    return None
+
+
+def state_label(hass: HomeAssistant, state: State) -> str:
+    """Return the state as people see it in the UI (e.g. "Wet" for a leak)."""
+    entry = er.async_get(hass).async_get(state.entity_id)
+    device_class = state.attributes.get("device_class")
+    try:
+        return async_translate_state(
+            hass,
+            state.state,
+            state.domain,
+            entry.platform if entry else None,
+            entry.translation_key if entry else None,
+            str(device_class) if device_class else None,
+        )
+    except Exception:  # noqa: BLE001 - translations not loaded: raw state
+        return state.state
+
+
+def value_label(hass: HomeAssistant, entity_ids: Iterable[str], value: str) -> str:
+    """Translate a wanted state ("on") the way the UI shows it ("Wet")."""
+    ids = list(entity_ids)
+    if not ids:
+        return value
+    labels: list[str] = []
+    for raw in [v.strip() for v in value.split(",") if v.strip()]:
+        seen: set[str] = set()
+        for entity_id in ids[:20]:
+            state = hass.states.get(entity_id)
+            if state is None:
+                continue
+            stored = normalize_state_value(state.domain, raw)
+            fake = State(entity_id, stored, state.attributes)
+            seen.add(state_label(hass, fake))
+        label = seen.pop() if len(seen) == 1 else raw
+        if label not in labels:
+            labels.append(label)
+    return ", ".join(labels) or value
+
+
+def entity_name(hass: HomeAssistant, entity_id: str) -> str:
+    """Return the friendly name a person knows the entity by."""
+    if state := hass.states.get(entity_id):
+        name = state.attributes.get("friendly_name")
+        if name:
+            return str(name)
+    if entry := er.async_get(hass).async_get(entity_id):
+        return entry.name or entry.original_name or entity_id
+    return entity_id

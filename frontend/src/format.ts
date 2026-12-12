@@ -1,0 +1,185 @@
+import type { HassLocale } from "./types";
+import type { Strings } from "./i18n";
+
+/** Parse an ISO 8601 string or epoch (s or ms) into epoch milliseconds; null when unusable. */
+export function toMillis(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    return value < 1e12 ? value * 1000 : value;
+  }
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** Human relative time ("just now", "5 min ago", "3 h ago", "2 d ago"). */
+export function relativeTime(
+  value: string | number | null | undefined,
+  now: number,
+  t: Strings,
+): string | null {
+  const ms = toMillis(value);
+  if (ms === null) return null;
+  const diff = now - ms;
+  const abs = Math.abs(diff);
+  if (abs < 45_000) return t.justNow;
+  let n: number;
+  let unit: "m" | "h" | "d";
+  if (abs < 3_600_000) {
+    n = Math.max(1, Math.round(abs / 60_000));
+    unit = "m";
+    if (n === 60) {
+      n = 1;
+      unit = "h";
+    }
+  } else if (abs < 86_400_000) {
+    n = Math.round(abs / 3_600_000);
+    unit = "h";
+    if (n === 24) {
+      n = 1;
+      unit = "d";
+    }
+  } else {
+    n = Math.round(abs / 86_400_000);
+    unit = "d";
+  }
+  return diff >= 0 ? t.ago(n, unit) : t.inFuture(n, unit);
+}
+
+/** Duration since a timestamp in compact form: "12 min", "3 h", "2 d". */
+export function compactDuration(value: string | number | null | undefined, now: number): string | null {
+  const ms = toMillis(value);
+  if (ms === null) return null;
+  const diff = Math.max(0, now - ms);
+  if (diff < 60_000) return "<1 min";
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} min`;
+  if (diff < 86_400_000) {
+    const h = Math.floor(diff / 3_600_000);
+    const m = Math.floor((diff % 3_600_000) / 60_000);
+    return m && h < 10 ? `${h} h ${m} min` : `${h} h`;
+  }
+  return `${Math.floor(diff / 86_400_000)} d`;
+}
+
+/** Map HA's number_format setting to a BCP 47 locale for Intl. */
+export function numberLocale(locale: HassLocale | undefined, fallbackLanguage = "en"): string | undefined {
+  const language = locale?.language || fallbackLanguage;
+  switch (locale?.number_format) {
+    case "comma_decimal":
+      return "en-US";
+    case "decimal_comma":
+      return "de-DE";
+    case "space_comma":
+      return "fr-FR";
+    case "system":
+      return undefined;
+    case "none":
+      return language;
+    default:
+      return language;
+  }
+}
+
+const nfCache = new Map<string, Intl.NumberFormat>();
+function nf(locale: string | undefined, min: number, max: number, grouping = true): Intl.NumberFormat {
+  const key = `${locale ?? ""}|${min}|${max}|${grouping}`;
+  let f = nfCache.get(key);
+  if (!f) {
+    try {
+      f = new Intl.NumberFormat(locale, {
+        minimumFractionDigits: min,
+        maximumFractionDigits: max,
+        useGrouping: grouping,
+      });
+    } catch {
+      f = new Intl.NumberFormat("en", { minimumFractionDigits: min, maximumFractionDigits: max });
+    }
+    nfCache.set(key, f);
+  }
+  return f;
+}
+
+/** "182 ms", "1.8 s", "12 s". */
+export function formatResponseTime(ms: number | null | undefined, locale?: string): string | null {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return null;
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const s = ms / 1000;
+  return `${nf(locale, 0, s < 10 ? 1 : 0).format(s)} s`;
+}
+
+/** Languages that put a space before the percent sign (CLDR). */
+const SPACE_BEFORE_PERCENT = new Set(["lt", "de", "fr", "fi", "sv", "nb", "no", "da", "cs", "sk", "pl", "ru", "uk", "es", "lv", "et"]);
+
+export function percentSuffix(language: string | undefined): string {
+  const base = (language || "en").split("-")[0]!.toLowerCase();
+  return SPACE_BEFORE_PERCENT.has(base) ? " %" : "%";
+}
+
+/**
+ * Uptime percentage, floored (never rounds 99.996 up to "100") with 2 decimals.
+ * Exactly 100 prints as "100%".
+ */
+export function formatUptime(pct: number | null | undefined, locale?: string, language?: string): string | null {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return null;
+  const clamped = Math.min(100, Math.max(0, pct));
+  const suffix = percentSuffix(language ?? locale);
+  if (clamped >= 100) return `100${suffix}`;
+  const floored = Math.floor(clamped * 100) / 100;
+  return `${nf(locale, 2, 2).format(floored)}${suffix}`;
+}
+
+/** Whole percent for resource usage: "94%". */
+export function formatPercent(pct: number | null | undefined, locale?: string, language?: string): string | null {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return null;
+  return `${nf(locale, 0, 0).format(Math.round(Math.min(100, Math.max(0, pct))))}${percentSuffix(language ?? locale)}`;
+}
+
+/** Absolute date-time for tooltips, honouring HA's 12/24 h preference. */
+export function absoluteTime(
+  value: string | number | null | undefined,
+  locale: HassLocale | undefined,
+): string | null {
+  const ms = toMillis(value);
+  if (ms === null) return null;
+  const tf = locale?.time_format;
+  const opts: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+  if (tf === "12") opts.hour12 = true;
+  if (tf === "24") opts.hour12 = false;
+  try {
+    return new Intl.DateTimeFormat(locale?.language || undefined, opts).format(new Date(ms));
+  } catch {
+    return new Date(ms).toISOString();
+  }
+}
+
+/** A short date label ("Dec 11") for uptime-bar tooltips. */
+export function shortDate(isoDate: string, language: string | undefined): string {
+  const ms = Date.parse(`${isoDate}T12:00:00`);
+  if (Number.isNaN(ms)) return isoDate;
+  try {
+    return new Intl.DateTimeFormat(language || undefined, { month: "short", day: "numeric" }).format(new Date(ms));
+  } catch {
+    return isoDate;
+  }
+}
+
+/** Monitor types whose `target` is a ping URL/token — never shown. */
+const SECRET_TARGET_TYPES = new Set(["heartbeat", "cron", "push"]);
+
+/** Host-part of a URL target for a compact secondary line; leaves non-URLs untouched. */
+export function prettyTarget(target: string | null | undefined, type?: string | null): string | null {
+  if (!target) return null;
+  if (type && SECRET_TARGET_TYPES.has(type.toLowerCase())) return null;
+  if (/^\/p\//.test(target.trim())) return null;
+  const trimmed = target.trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      const path = u.pathname === "/" ? "" : u.pathname;
+      return `${u.host}${path}`.slice(0, 80);
+    } catch {
+      return trimmed.slice(0, 80);
+    }
+  }
+  return trimmed.slice(0, 80);
+}

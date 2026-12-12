@@ -1,0 +1,254 @@
+"""Tests for diagnostics, the logbook and the card registration (card.py)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import time
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from homeassistant.core import Event, HomeAssistant
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.components.diagnostics import (
+    get_diagnostics_for_config_entry,
+)
+from pytest_homeassistant.typing import ClientSessionGenerator
+
+from custom_components.watchfor import card as card_module
+from custom_components.watchfor.const import DOMAIN, EVENT_INCIDENT
+from custom_components.watchfor.logbook import async_describe_events
+
+from .conftest import (
+    API_KEY,
+    HEARTBEATS,
+    MockClient,
+    entry_data,
+    make_config_entry,
+    setup_entry,
+)
+
+# ------------------------------------------------------------- diagnostics
+
+
+async def test_diagnostics_api_key(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """Diagnostics carry counts and states, never keys or ping URLs."""
+    result = await get_diagnostics_for_config_entry(hass, hass_client, init_integration)
+    dumped = json.dumps(result)
+    assert API_KEY not in dumped
+    for ref in HEARTBEATS.values():
+        assert ref["ping_url"] not in dumped
+    assert "secret-token" not in dumped
+    assert "nightly-secret" not in dumped
+    assert "sensor.freezer_temperature" not in dumped
+
+    assert result["entry"]["data"]["api_key"] == "**REDACTED**"
+    assert result["entry"]["data"]["heartbeats"]["alive"] == {
+        "monitor_id": "hb_alive",
+        "ping_url": "**REDACTED**",
+        "name": "Home · alive",
+    }
+    assert result["entry"]["options"]["watches"][0]["target"] == "**REDACTED**"
+    assert result["can_write"] is True
+    assert result["plan"]["name"] == "Pro"
+    assert result["coordinator"]["last_update_success"] is True
+    assert result["coordinator"]["update_interval_s"] == 60
+    assert result["snapshot"]["monitors"] == 5
+    assert result["snapshot"]["hosts"] == 2
+    assert result["snapshot"]["open_incidents"] == 1
+    assert result["snapshot"]["maintenance_windows"] == 2
+    assert result["snapshot"]["summary"]["monitors_down"] == 1
+    assert result["pings_sent"] == 4
+    assert result["online_heartbeat"]["pings_sent"] == 1
+    assert result["online_heartbeat"]["last_error"] is None
+    watches = {w["key"]: w for w in result["watches"]}
+    assert watches["backups"]["state"] == "failing"
+    assert watches["backups"]["problems"] == 1
+    assert watches["alive"]["missing"] is False
+    assert result["online_heartbeat"]["last_ping"] is not None
+
+
+async def test_diagnostics_oauth_without_data(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """OAuth tokens are redacted; an empty snapshot is handled."""
+    mock_client.list_organizations.return_value = [{"id": "org_acme", "role": "member"}]
+    data = entry_data(
+        auth_type="oauth",
+        client_id="client-1",
+        auth_implementation=DOMAIN,
+        token={
+            "access_token": "access-secret",
+            "refresh_token": "refresh-secret",
+            "expires_at": time.time() + 3600,
+        },
+        heartbeats={},
+    )
+    data.pop("api_key")
+    entry = await setup_entry(hass, make_config_entry(data=data))
+    coordinator = entry.runtime_data.coordinator
+    coordinator.data = None
+    coordinator.plan = None
+    coordinator.update_interval = None
+    result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    dumped = json.dumps(result)
+    assert "access-secret" not in dumped
+    assert "refresh-secret" not in dumped
+    assert "client-1" not in dumped
+    assert result["plan"] is None
+    assert result["coordinator"]["update_interval_s"] is None
+    assert result["snapshot"] == {
+        "summary": None,
+        "monitors": 0,
+        "problem_monitors": 0,
+        "hosts": 0,
+        "open_incidents": 0,
+        "metrics": 0,
+        "maintenance_windows": 0,
+        "truncated": False,
+    }
+    assert result["watches"] == []
+
+
+# ----------------------------------------------------------------- logbook
+
+
+def _describer(hass: HomeAssistant) -> Any:
+    described: dict[str, Any] = {}
+
+    def register(domain: str, event_name: str, describe: Any) -> None:
+        described["domain"] = domain
+        described["event"] = event_name
+        described["describe"] = describe
+
+    async_describe_events(hass, register)
+    assert described["domain"] == DOMAIN
+    assert described["event"] == EVENT_INCIDENT
+    return described["describe"]
+
+
+async def test_logbook(hass: HomeAssistant) -> None:
+    """Incidents read nicely in the activity log."""
+    describe = _describer(hass)
+    opened = describe(
+        Event(
+            EVENT_INCIDENT,
+            {
+                "type": "incident_opened",
+                "monitor_name": "API",
+                "severity": "critical",
+                "detected": "HTTP 500",
+                "message": "ignored",
+            },
+        )
+    )
+    assert opened == {
+        "name": "WatchFor · API",
+        "message": "incident opened (critical): HTTP 500",
+    }
+    acknowledged = describe(
+        Event(
+            EVENT_INCIDENT,
+            {"type": "incident_acknowledged", "monitor_name": "API", "message": "down"},
+        )
+    )
+    assert acknowledged["message"] == "incident acknowledged (critical): down"
+    resolved = describe(
+        Event(EVENT_INCIDENT, {"type": "incident_resolved", "severity": "warning"})
+    )
+    assert resolved == {
+        "name": "WatchFor · monitor",
+        "message": "incident resolved (warning)",
+    }
+
+
+async def test_logbook_lithuanian(hass: HomeAssistant) -> None:
+    """The activity log follows the system language (no keys for it in HA)."""
+    hass.config.language = "lt"
+    describe = _describer(hass)
+    opened = describe(
+        Event(
+            EVENT_INCIDENT,
+            {"type": "incident_opened", "severity": "warning", "detected": "Šlapia"},
+        )
+    )
+    assert opened == {
+        "name": "WatchFor · monitorius",
+        "message": "atidarytas incidentas (perspėjimas): Šlapia",
+    }
+    taken = describe(
+        Event(
+            EVENT_INCIDENT,
+            {"type": "incident_acknowledged", "monitor_name": "API", "severity": "x"},
+        )
+    )
+    assert taken["message"] == "incidentas perimtas (x)"
+
+
+# ------------------------------------------------------------------- card
+
+
+async def test_card_registered(hass: HomeAssistant) -> None:
+    """The bundled card is served and loaded on every dashboard."""
+    assert await async_setup_component(hass, "http", {})
+    card = MagicMock(spec=Path)
+    card.is_file.return_value = True
+    card.read_bytes.return_value = b"console.log('card')"
+    card.__str__.return_value = (
+        "/config/custom_components/watchfor/frontend/watchfor-card.js"
+    )
+    with (
+        patch.object(card_module, "CARD_PATH", card),
+        patch.object(card_module, "add_extra_js_url") as add_js,
+        patch.object(hass.http, "async_register_static_paths", AsyncMock()) as register,
+    ):
+        await card_module.async_register_card(hass)
+        await card_module.async_register_card(hass)
+    register.assert_awaited_once()
+    config = register.await_args.args[0][0]
+    assert config.url_path == "/watchfor_static/watchfor-card.js"
+    assert config.path == "/config/custom_components/watchfor/frontend/watchfor-card.js"
+    assert config.cache_headers is True
+    add_js.assert_called_once()
+    url = add_js.call_args.args[1]
+    assert url.startswith("/watchfor_static/watchfor-card.js?v=0.1.0-")
+    assert len(url.rsplit("-", 1)[1]) == 10
+    assert hass.data[card_module.DATA_CARD_REGISTERED] is True
+
+
+async def test_card_without_frontend(hass: HomeAssistant) -> None:
+    """Without the frontend the card is served but not auto-loaded."""
+    assert await async_setup_component(hass, "http", {})
+    with (
+        patch.object(card_module, "_card_fingerprint", return_value="abcdef0123"),
+        patch.object(hass.http, "async_register_static_paths", AsyncMock()) as register,
+    ):
+        await card_module.async_register_card(hass)
+    register.assert_awaited_once()
+    assert hass.data[card_module.DATA_CARD_REGISTERED] is True
+
+
+async def test_card_missing(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A checkout without the built card skips registration."""
+    with patch.object(card_module, "CARD_PATH", tmp_path / "missing.js"):
+        assert card_module._card_fingerprint() is None
+        await card_module.async_register_card(hass)
+    assert card_module.DATA_CARD_REGISTERED not in hass.data
+
+
+def test_card_fingerprint(tmp_path: Path) -> None:
+    """The fingerprint changes with the bundle."""
+    card = tmp_path / "card.js"
+    card.write_text("a")
+    with patch.object(card_module, "CARD_PATH", card):
+        first = card_module._card_fingerprint()
+        card.write_text("b")
+        assert card_module._card_fingerprint() != first

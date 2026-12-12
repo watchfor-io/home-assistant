@@ -1,0 +1,183 @@
+blueprint:
+  name: Announce WatchFor incidents on a speaker
+  description: >-
+    When WatchFor opens an incident (a website is down, the freezer is too warm,
+    a backup failed…), say it out loud on your speakers or a voice assistant.
+    With a voice satellite (for example the Home Assistant Voice PE) it can also
+    ask "Acknowledge?" and acknowledge the incident when you say yes.
+  domain: automation
+  author: WatchFor
+  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/announce_incidents.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    when:
+      name: When
+      icon: mdi:alert-decagram-outline
+      input:
+        severity:
+          name: Which incidents
+          default: any
+          selector:
+            select:
+              options:
+                - label: Every incident
+                  value: any
+                - label: Critical incidents only
+                  value: critical
+        announce_resolved:
+          name: Also announce when an incident is resolved
+          default: false
+          selector:
+            boolean:
+        quiet_start:
+          name: Quiet hours start (no announcements)
+          default: "23:00:00"
+          selector:
+            time:
+        quiet_end:
+          name: Quiet hours end
+          default: "07:00:00"
+          selector:
+            time:
+    how:
+      name: How
+      icon: mdi:speaker
+      input:
+        method:
+          name: Announce with
+          description: >-
+            "Speaker announcement" plays on top of music on players that support
+            announcements (Sonos, ESPHome, Music Assistant, Voice PE…).
+            "Text-to-speech" works on every speaker, including Google Cast.
+            "Voice assistant" uses an Assist satellite and can ask to acknowledge.
+          default: tts
+          selector:
+            select:
+              options:
+                - label: Text-to-speech (works everywhere)
+                  value: tts
+                - label: Speaker announcement (ducks the music)
+                  value: announce
+                - label: Voice assistant (Assist satellite)
+                  value: satellite
+        speakers:
+          name: Speakers
+          default: []
+          selector:
+            entity:
+              domain: media_player
+              multiple: true
+        tts_engine:
+          name: Text-to-speech engine
+          default: ""
+          selector:
+            entity:
+              domain: tts
+        satellite:
+          name: Voice assistant
+          default: ""
+          selector:
+            entity:
+              domain: assist_satellite
+        ask_to_acknowledge:
+          name: Ask "Acknowledge?" (voice assistant only)
+          default: true
+          selector:
+            boolean:
+        message:
+          name: What to say
+          default: "WatchFor alert. {{ title }}."
+          selector:
+            text:
+              multiline: true
+
+mode: queued
+max: 5
+
+triggers:
+  - trigger: event
+    event_type: watchfor_incident
+
+variables:
+  event: "{{ trigger.event.data }}"
+  title: "{{ event.title }}"
+  incident_id: "{{ event.incident_id }}"
+  entry_id: "{{ event.config_entry_id }}"
+  severity_filter: !input severity
+  announce_resolved: !input announce_resolved
+  method: !input method
+  speakers: !input speakers
+  tts_engine: !input tts_engine
+  satellite: !input satellite
+  ask_to_acknowledge: !input ask_to_acknowledge
+  opened_message: !input message
+  message: >-
+    {% if event.type == 'incident_resolved' %}WatchFor: resolved. {{ title }}.{% else %}{{ opened_message }}{% endif %}
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ event.type == 'incident_opened'
+         or (announce_resolved and event.type == 'incident_resolved') }}
+  - condition: template
+    value_template: "{{ severity_filter == 'any' or event.severity == 'critical' }}"
+  - condition: not
+    conditions:
+      - condition: time
+        after: !input quiet_start
+        before: !input quiet_end
+
+actions:
+  - choose:
+      - conditions: "{{ method == 'satellite' and satellite != '' }}"
+        sequence:
+          - if: "{{ ask_to_acknowledge and event.type == 'incident_opened' }}"
+            then:
+              - action: assist_satellite.ask_question
+                data:
+                  entity_id: "{{ satellite }}"
+                  question: "{{ message }} Should I acknowledge it?"
+                  answers:
+                    - id: "yes"
+                      sentences: ["yes", "yes please", "acknowledge", "ok", "sure", "do it"]
+                    - id: "no"
+                      sentences: ["no", "not now", "later", "leave it"]
+                response_variable: answer
+              - if: "{{ answer.id == 'yes' }}"
+                then:
+                  - action: watchfor.acknowledge_incident
+                    data:
+                      incident_id: "{{ incident_id }}"
+                      config_entry_id: "{{ entry_id }}"
+                  - action: assist_satellite.announce
+                    target:
+                      entity_id: "{{ satellite }}"
+                    data:
+                      message: "Acknowledged."
+                      preannounce: false
+            else:
+              - action: assist_satellite.announce
+                target:
+                  entity_id: "{{ satellite }}"
+                data:
+                  message: "{{ message }}"
+      - conditions: "{{ method == 'announce' and speakers | count > 0 and tts_engine != '' }}"
+        sequence:
+          - action: media_player.play_media
+            target:
+              entity_id: "{{ speakers }}"
+            data:
+              media:
+                media_content_id: "{{ 'media-source://tts/' ~ tts_engine ~ '?message=' ~ (message | urlencode) }}"
+                media_content_type: music
+              announce: true
+    default:
+      - condition: template
+        value_template: "{{ speakers | count > 0 and tts_engine != '' }}"
+      - action: tts.speak
+        target:
+          entity_id: "{{ tts_engine }}"
+        data:
+          media_player_entity_id: "{{ speakers }}"
+          message: "{{ message }}"

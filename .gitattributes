@@ -1,0 +1,3 @@
+# Built from frontend/ by `npm run build`; CI checks it matches the source.
+custom_components/watchfor/frontend/watchfor-card.js linguist-generated=true -diff
+frontend/package-lock.json linguist-generated=true

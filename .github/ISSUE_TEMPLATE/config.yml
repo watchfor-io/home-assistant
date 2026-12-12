@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/watchfor-io/home-assistant/security/advisories/new
+    about: Report it privately, please, not in a public issue.
+  - name: WatchFor account, plan or billing
+    url: https://watchfor.io/contact
+    about: Questions about your WatchFor account rather than the Home Assistant integration.

@@ -1,0 +1,294 @@
+"""Websocket commands for the WatchFor card.
+
+``watchfor/status`` returns one snapshot; ``watchfor/subscribe_status``
+pushes the same payload whenever it changes (coordinator update or a watch
+changing state). Both are readable by any logged-in user — the data is
+already visible to them through the entities.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any, Final
+
+from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util import dt as dt_util
+import probatio
+
+from . import describe
+from .api import Monitor
+from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
+from .coordinator import WatchForConfigEntry
+from .history import async_get_history
+
+STATUS_ORDER: Final = {
+    "down": 0,
+    "degraded": 1,
+    "unknown": 2,
+    "pending": 3,
+    "paused": 4,
+    "up": 5,
+}
+
+
+@callback
+def async_setup_websocket(hass: HomeAssistant) -> None:
+    """Register the websocket commands."""
+    websocket_api.async_register_command(hass, ws_status)
+    websocket_api.async_register_command(hass, ws_subscribe_status)
+    websocket_api.async_register_command(hass, ws_history)
+
+
+def _loaded_entries(
+    hass: HomeAssistant, entry_id: str | None
+) -> list[WatchForConfigEntry]:
+    entries: list[WatchForConfigEntry] = [
+        entry
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+        if entry_id is None or entry.entry_id == entry_id
+    ]
+    return entries
+
+
+def _reloading(hass: HomeAssistant, entry_id: str | None) -> bool:
+    """Return True while a WatchFor entry is between unload and setup."""
+    return any(
+        entry.state
+        in (
+            ConfigEntryState.NOT_LOADED,
+            ConfigEntryState.SETUP_IN_PROGRESS,
+            ConfigEntryState.UNLOAD_IN_PROGRESS,
+        )
+        and entry.disabled_by is None
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry_id is None or entry.entry_id == entry_id
+    )
+
+
+def _card_status(monitor: Monitor) -> str:
+    if monitor.status == "unknown" and monitor.status_reason in ("no_data", "resuming"):
+        return "pending"
+    return monitor.status
+
+
+def build_entry_payload(
+    hass: HomeAssistant, entry: WatchForConfigEntry
+) -> dict[str, Any]:
+    """Return the card payload for one organization."""
+    runtime = entry.runtime_data
+    coordinator = runtime.coordinator
+    client = runtime.client
+    data = coordinator.data
+    registry = er.async_get(hass)
+    org_id = runtime.organization_id
+    lang = describe.language(hass)
+
+    def entity_for(kind: str, object_id: str, key: str) -> str | None:
+        return registry.async_get_entity_id(
+            "binary_sensor", DOMAIN, f"{org_id}_{kind}_{object_id}_{key}"
+        )
+
+    expiring = {
+        item.monitor_id: item.days_left
+        for item in (data.summary.expiring if data else ())
+        if item.kind == "certificate"
+    }
+    monitors: list[dict[str, Any]] = []
+    if data is not None:
+        all_monitors = list(data.monitors.values()) + list(
+            data.problem_monitors.values()
+        )
+        all_monitors.sort(
+            key=lambda m: (STATUS_ORDER.get(_card_status(m), 9), m.name.casefold())
+        )
+        now = dt_util.utcnow()
+        for monitor in all_monitors[:MAX_CARD_MONITORS]:
+            metrics = data.metrics.get(monitor.id)
+            ssl_days = expiring.get(monitor.id)
+            if metrics and metrics.ssl_expires_at is not None:
+                ssl_days = (metrics.ssl_expires_at - now).days
+            incident = None
+            if monitor.current_incident is not None:
+                current = monitor.current_incident
+                full = data.incidents.get(current.id)
+                incident = {
+                    "id": current.id,
+                    "title": describe.incident_title(lang, full)
+                    if full
+                    else (current.message or monitor.name),
+                    "started_at": current.started_at.isoformat()
+                    if current.started_at
+                    else None,
+                    "acknowledged": current.status == "acknowledged",
+                    "severity": current.severity,
+                }
+            monitors.append(
+                {
+                    "id": monitor.id,
+                    "name": monitor.name,
+                    "type": monitor.type,
+                    "target": monitor.target,
+                    "status": _card_status(monitor),
+                    "response_time_ms": metrics.last_check_duration_ms
+                    if metrics
+                    else None,
+                    "uptime_pct_30d": metrics.uptime_30d if metrics else None,
+                    "last_check_at": metrics.last_check_at.isoformat()
+                    if metrics and metrics.last_check_at
+                    else None,
+                    "ssl_days_left": ssl_days,
+                    "open_incident": incident,
+                    "entity_id": entity_for("monitor", monitor.id, "problem"),
+                    "tags": list(monitor.tags),
+                    "dashboard_url": client.dashboard_url(f"/monitors/{monitor.id}"),
+                    "maintenance": monitor.maintenance,
+                    "in_home_assistant": monitor.id in data.monitors,
+                }
+            )
+    hosts: list[dict[str, Any]] = []
+    if data is not None:
+        for host in sorted(data.hosts.values(), key=lambda h: h.name.casefold()):
+            hosts.append(
+                {
+                    "id": host.id,
+                    "name": host.name,
+                    "status": host.status,
+                    "cpu_pct": host.cpu_pct,
+                    "mem_pct": host.memory_pct,
+                    "disk_pct": host.disk_pct,
+                    "last_seen_at": host.last_seen_at.isoformat()
+                    if host.last_seen_at
+                    else None,
+                    "entity_id": entity_for("host", host.id, "online"),
+                    "dashboard_url": client.dashboard_url(f"/hosts/{host.id}"),
+                }
+            )
+    summary = data.summary if data else None
+    return {
+        "entry_id": entry.entry_id,
+        "organization": {
+            "id": org_id,
+            "name": runtime.organization_name,
+            "dashboard_url": client.dashboard_url(),
+        },
+        "updated_at": (data.updated_at if data else dt_util.utcnow()).isoformat(),
+        "open_incidents": summary.open_incidents if summary else 0,
+        "health_score": summary.health_score if summary else None,
+        "monitors_total": summary.monitors_total if summary else 0,
+        "monitors_truncated": bool(data and data.monitors_truncated),
+        "monitors": monitors,
+        "hosts": hosts,
+        "watches": runtime.heartbeats.watches_payload(),
+        "available": coordinator.last_update_success,
+    }
+
+
+def build_payload(hass: HomeAssistant, entry_id: str | None) -> dict[str, Any]:
+    """Return the payload for every loaded organization (or one)."""
+    return {
+        "entries": [
+            build_entry_payload(hass, entry)
+            for entry in _loaded_entries(hass, entry_id)
+        ]
+    }
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/status",
+        probatio.Optional("entry_id"): str,
+    }
+)
+@callback
+def ws_status(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the current status payload."""
+    connection.send_result(msg["id"], build_payload(hass, msg.get("entry_id")))
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/subscribe_status",
+        probatio.Optional("entry_id"): str,
+    }
+)
+@callback
+def ws_subscribe_status(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Push the status payload whenever it changes."""
+    entry_id: str | None = msg.get("entry_id")
+    last_hash: list[str] = [""]
+
+    @callback
+    def push() -> None:
+        payload = build_payload(hass, entry_id)
+        if not payload["entries"] and _reloading(hass, entry_id):
+            # An options change reloads the entry: keep the last payload on
+            # screen instead of flashing "not set up".
+            return
+        digest = hashlib.sha256(
+            json.dumps(
+                {
+                    **payload,
+                    "entries": [
+                        {k: v for k, v in e.items() if k != "updated_at"}
+                        for e in payload["entries"]
+                    ],
+                },
+                sort_keys=True,
+                default=str,
+            ).encode()
+        ).hexdigest()
+        if digest == last_hash[0]:
+            return
+        last_hash[0] = digest
+        connection.send_message(websocket_api.event_message(msg["id"], payload))
+
+    # One global signal: it outlives entry reloads and covers entries that
+    # load after the card subscribed.
+    unsubscribe = async_dispatcher_connect(hass, SIGNAL_STATUS_UPDATED, push)
+    connection.subscriptions[msg["id"]] = unsubscribe
+    connection.send_result(msg["id"])
+    push()
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/history",
+        probatio.Required("monitor_id"): str,
+        probatio.Optional("range", default="24h"): probatio.In(["24h", "7d", "30d"]),
+        probatio.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_history(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return downsampled response times and uptime bars for one monitor."""
+    entries = _loaded_entries(hass, msg.get("entry_id"))
+    for entry in entries:
+        data = entry.runtime_data.coordinator.data
+        known = data is not None and (
+            msg["monitor_id"] in data.monitors
+            or msg["monitor_id"] in data.problem_monitors
+        )
+        if known or len(entries) == 1:
+            result = await async_get_history(
+                hass, entry, msg["monitor_id"], msg["range"]
+            )
+            connection.send_result(msg["id"], result)
+            return
+    connection.send_error(msg["id"], "not_found", "Unknown monitor")

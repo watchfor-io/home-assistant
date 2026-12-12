@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WatchFor card harness</title>
+    <style>
+      /* Home Assistant 2026.12 default theme values (light), see frontend src/resources/theme */
+      :root {
+        --primary-color: #009ac7;
+        --text-primary-color: #ffffff;
+        --primary-background-color: #fafafa;
+        --secondary-background-color: #e5e5e5;
+        --card-background-color: #ffffff;
+        --primary-text-color: #141414;
+        --secondary-text-color: #5e5e5e;
+        --disabled-text-color: #bdbdbd;
+        --divider-color: rgba(0, 0, 0, 0.12);
+        --success-color: #43a047;
+        --error-color: #db4437;
+        --warning-color: #ffa600;
+        --info-color: #039be5;
+        --ha-card-border-radius: 12px;
+        --ha-font-size-xs: 10px;
+        --ha-font-size-s: 12px;
+        --ha-font-size-m: 14px;
+        --ha-font-size-l: 16px;
+        --ha-font-size-xl: 20px;
+        --ha-font-weight-medium: 500;
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        --primary-background-color: #111111;
+        --secondary-background-color: #282828;
+        --card-background-color: #1c1c1c;
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --disabled-text-color: #6f6f6f;
+        --divider-color: rgba(225, 225, 225, 0.12);
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--primary-background-color);
+        color: var(--primary-text-color);
+        font-family: Roboto, "Noto Sans", -apple-system, "Segoe UI", sans-serif;
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .toolbar {
+        height: 56px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 16px;
+        font-size: 20px;
+        background: var(--primary-background-color);
+        border-bottom: 1px solid var(--divider-color);
+      }
+      .toolbar small {
+        font-size: 12px;
+        color: var(--secondary-text-color);
+      }
+      .view {
+        box-sizing: border-box;
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 16px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        align-items: start;
+      }
+      .col {
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+      }
+      .col.span2 {
+        grid-column: span 2;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .tiles.three {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      h2.heading {
+        margin: 8px 4px 0;
+        font-size: 20px;
+        font-weight: 400;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        background: #323232;
+        color: #fff;
+        padding: 12px 18px;
+        border-radius: 8px;
+        font-size: 14px;
+        display: none;
+      }
+      @media (max-width: 900px) {
+        .view {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 8px;
+          gap: 8px;
+        }
+        .col.span2 {
+          grid-column: auto;
+        }
+        .tiles,
+        .tiles.three {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .toolbar small {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar"><span id="viewtitle">WatchFor</span><small id="sub"></small></div>
+    <main class="view" id="view"></main>
+    <div id="toast" role="status"></div>
+    <script type="module" src="./harness.js"></script>
+  </body>
+</html>

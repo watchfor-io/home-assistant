@@ -1,0 +1,21 @@
+name: Feature request
+description: An idea for a watch, an action, the card or anything else.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to watch or do?
+      description: The situation in your home or setup, and what you'd like WatchFor to tell you or do.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How you imagine it (optional)
+      description: A sketch of the setting, entity, action or card option you have in mind.
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version (optional)
+      placeholder: e.g. 2026.12.2

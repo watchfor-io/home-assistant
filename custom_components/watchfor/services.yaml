@@ -1,0 +1,102 @@
+acknowledge_incident:
+  fields:
+    incident_id:
+      example: 12345
+      selector:
+        number:
+          min: 1
+          mode: box
+    device_id:
+      selector:
+        device:
+          integration: watchfor
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: watchfor
+resolve_incident:
+  fields:
+    incident_id:
+      example: 12345
+      selector:
+        number:
+          min: 1
+          mode: box
+    device_id:
+      selector:
+        device:
+          integration: watchfor
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: watchfor
+pause_monitor:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: watchfor
+    monitor_id:
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: watchfor
+resume_monitor:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: watchfor
+    monitor_id:
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: watchfor
+check_now:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: watchfor
+    monitor_id:
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: watchfor
+start_maintenance:
+  fields:
+    duration:
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 43200
+          unit_of_measurement: min
+          mode: box
+    name:
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          integration: watchfor
+          multiple: true
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: watchfor
+complete_maintenance:
+  fields:
+    window_id:
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: watchfor

@@ -1,0 +1,677 @@
+"""Lithuanian strings (writes translations/lt.json; keys must mirror English)."""
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "watchfor"
+
+entry_fields = {
+    "config_entry_id": {
+        "name": "WatchFor organizacija",
+        "description": "Reikia tik tada, kai Home Assistant prijungtas prie kelių WatchFor organizacijų.",
+    }
+}
+device_field = {
+    "name": "Monitorius",
+    "description": "WatchFor monitorius (prietaisas), kuriam taikomas veiksmas.",
+}
+monitor_id_field = {
+    "name": "Monitoriaus ID",
+    "description": "WatchFor monitoriaus ID, jei nepasirenkate prietaiso.",
+}
+incident_field = {
+    "name": "Incidento ID",
+    "description": "Incidento numeris. Automatizacijos jį gauna iš įvykio `watchfor_incident` (`trigger.event.data.incident_id`).",
+}
+status_states = {
+    "up": "Veikia",
+    "degraded": "Sutrikęs",
+    "down": "Neveikia",
+    "paused": "Pristabdytas",
+    "unknown": "Nežinoma",
+}
+event_states = {
+    "incident_opened": "Atidarytas",
+    "incident_acknowledged": "Perimtas",
+    "incident_resolved": "Išspręstas",
+}
+
+S = {
+    "config": {
+        "flow_title": "WatchFor: {name}",
+        "step": {
+            "user": {
+                "title": "Prijunkite WatchFor",
+                "description": "WatchFor stebi jūsų namus iš išorės: jei sustoja Home Assistant, dingsta elektra ar internetas, įspėjimą vis tiek gausite. Be to, jūsų WatchFor monitoriai atsiras Home Assistant.\n\nDar neturite paskyros? Prisijungdami galėsite ją susikurti nemokamai.",
+                "menu_options": {
+                    "oauth": "Prisijungti per WatchFor (arba susikurti nemokamą paskyrą)",
+                    "api_key": "Naudoti API raktą",
+                },
+                "menu_option_descriptions": {
+                    "oauth": "Rekomenduojama. Atsidarys watchfor.io: prisijungsite arba užsiregistruosite, leisite prieigą ir iškart grįšite čia.",
+                    "api_key": "Įklijuokite raktą iš WatchFor → Settings → API keys.",
+                },
+            },
+            "auth": {
+                "title": "Prisijunkite prie WatchFor",
+                "description": "Atsidarys WatchFor langas. Prisijunkite arba susikurkite nemokamą paskyrą ir leiskite Home Assistant prieigą. Po to iškart grįšite čia.",
+            },
+            "api_key": {
+                "title": "Įklijuokite API raktą",
+                "description": "Sukurkite raktą WatchFor: [Settings → API keys]({keys_url}). Pasirinkite teises **Read + write**, kad Home Assistant galėtų kurti savo monitorius WatchFor ir perimti incidentus.\n\nNeturite WatchFor paskyros? [Susikurkite nemokamą]({signup_url}).",
+                "data": {"api_key": "API raktas"},
+                "data_description": {
+                    "api_key": "Prasideda wf_live_. Saugomas tik Home Assistant ir daugiau nerodomas."
+                },
+                "sections": {
+                    "advanced": {
+                        "name": "Išplėstiniai nustatymai",
+                        "data": {"server": "WatchFor serveris"},
+                        "data_description": {
+                            "server": "Palikite numatytąjį (watchfor.io), nebent naudojate kitą WatchFor serverį."
+                        },
+                    }
+                },
+            },
+            "read_only": {
+                "title": "Šis raktas gali tik skaityti",
+                "description": "Su tik skaitymo raktu matysite savo WatchFor monitorius Home Assistant, bet WatchFor negalės stebėti šių namų (tam reikia rakto su teisėmis **Read + write**), o veiksmai, pvz., incidentų perėmimas, neveiks.\n\nGalite [sukurti rašymo raktą]({keys_url}) ir vėliau jį pakeisti per integracijos ⋮ → Perkonfigūruoti. Tęsti tik su skaitymu?",
+            },
+            "organization": {
+                "title": "Kuri organizacija?",
+                "description": "Jūsų WatchFor paskyra priklauso kelioms organizacijoms. Pasirinkite, kurią naudos šie namai.",
+                "data": {"organization": "Organizacija"},
+            },
+            "package": {
+                "title": "Ką WatchFor turėtų stebėti?",
+                "description": "Viskas jau pažymėta – tiesiog spauskite **Pateikti**, ir stebėjimas prasidės. Bet kada galėsite pakeisti per „Konfigūruoti“.\n\n**Jūsų namai iš interneto:** {outside}\n**Rasta namuose:** {found}; {batteries}.\n**Planas:** {plan} – naudojama {used} iš {limit} monitorių, laisvų: {free_slots}. Kiekviena patikra žemiau naudoja vieną monitorių.\n\nIš namų išeina tik tai, ką pasirenkate, ir tik kaip trumpa priežastis, kai kas nors negerai ([kas išeina iš namų]({privacy_url})).",
+                "data": {
+                    "alive": "Šis Home Assistant veikia",
+                    "backups": "Atsarginės kopijos",
+                    "device_health": "Prietaisų būklė",
+                    "system_health": "Sistemos būklė",
+                    "suggestions": "Stebėti ir šiuos iš išorės",
+                    "check_reachable": "Patikrinti, ar mano Home Assistant pasiekiamas iš interneto",
+                    "show_monitors": "Rodyti mano WatchFor monitorius ir serverius Home Assistant",
+                    "monitor_scope": "Kuriuos monitorius",
+                },
+                "data_description": {
+                    "alive": "Per kelias minutes įspės iš išorės, jei sustos Home Assistant, dings elektra ar internetas. Planiniai paleidimai iš naujo įspėjimų nesukelia.",
+                    "backups": "Įspės, kai automatinė kopija nepavyks arba 3 dienas nebus nė vienos sėkmingos. Pažymėta tik tada, kai automatinės kopijos įjungtos (Nustatymai › Sistema › Atsarginės kopijos), – kitaip įspėtų iškart.",
+                    "device_health": "Įspės, kai prietaisai atsijungs (nepasiekiami 15 min.) arba baterija nukris žemiau 20 %.",
+                    "system_health": "Įspės, kai atnaujinimai lauks 2 savaites, bus atvirų remontų ar neįsikraus integracija.",
+                    "suggestions": "Paruoštos patikros rastiems jutikliams. Kiekviena – vienas WatchFor monitorius.",
+                    "check_reachable": "Vieną kartą nusiunčia jūsų interneto adresą WatchFor tikrinimo serveriams. Jei nenorite – palikite išjungtą.",
+                    "show_monitors": "Kiekvienas monitorius taps prietaisu su problemos jutikliu, incidentų įvykiu, pristabdymo jungikliu ir „Tikrinti dabar“ mygtuku.",
+                    "monitor_scope": "Jūsų organizacija turi {monitors} monitorių. Kad Home Assistant veiktų sparčiau, rodykite tik monitorius su žyma home-assistant (visų monitorių problemos vis tiek matysis WatchFor kortelėje ir jutikliuose).",
+                },
+                "sections": {
+                    "advanced": {
+                        "name": "Išplėstiniai nustatymai",
+                        "data": {"extra_tags": "Papildoma žyma"},
+                        "data_description": {
+                            "extra_tags": "Pridedama prie kiekvieno čia sukurto monitoriaus, pvz., kelių namų grupavimui."
+                        },
+                    }
+                },
+            },
+            "outside": {
+                "title": "Jūsų namai iš interneto",
+                "description": "{result}",
+                "data": {
+                    "outside_checks": "Tikrinti mano nuotolinės prieigos adresą iš išorės"
+                },
+                "data_description": {
+                    "outside_checks": "HTTPS patikra kas 5 minutes ir sertifikato galiojimo patikra iš artimiausio regiono ({region}). Naudoja 2 monitorius."
+                },
+            },
+            "reauth_confirm": {
+                "title": "Prisijunkite prie WatchFor iš naujo",
+                "description": "Baigėsi organizacijos {organization} prisijungimo prie WatchFor galiojimas. Prisijunkite iš naujo, kad monitoriai Home Assistant būtų atnaujinami. (Gyvybės signalai WatchFor tuo metu buvo siunčiami toliau.)",
+            },
+        },
+        "progress": {
+            "analyze": "Tikriname jūsų planą, prietaisus ir ar Home Assistant pasiekiamas iš interneto… (kelios sekundės)"
+        },
+        "error": {
+            "invalid_server": "Naudokite https:// adresą (paprastas http – tik šiame kompiuteryje veikiančiam serveriui).",
+            "invalid_auth": "Šis raktas neveikia. Patikrinkite, ar nukopijavote visą raktą ir ar jis neatšauktas.",
+            "cannot_connect": "Nepavyksta pasiekti WatchFor. Patikrinkite Home Assistant interneto ryšį ir bandykite dar kartą.",
+            "plan_limit": "Tam reikia {needed} monitorių, o jūsų plane laisvų yra {free_slots}. Atžymėkite kelias patikras arba pakeiskite planą.",
+            "unknown": "Įvyko netikėta klaida. Bandykite dar kartą.",
+        },
+        "abort": {
+            "already_configured": "Ši WatchFor organizacija jau prijungta.",
+            "reauth_successful": "Prisijungta iš naujo. Viskas vėl veikia.",
+            "reconfigure_successful": "Išsaugota.",
+            "wrong_organization": "Šis raktas ar paskyra priklauso kitai WatchFor organizacijai. Naudokite tos organizacijos, kurią prijungėte iš pradžių.",
+            "oauth_unavailable": "Prisijungimas per WatchFor dabar negalimas. Naudokite API raktą.",
+            "no_organization": "Jūsų WatchFor paskyra dar neturi organizacijos. Užbaikite registraciją watchfor.io ir pridėkite integraciją iš naujo.",
+            "cannot_connect": "Nepavyksta pasiekti WatchFor. Pabandykite po minutės.",
+            "user_rejected_authorize": "WatchFor prieiga nepatvirtinta. Bandykite dar kartą arba naudokite API raktą.",
+            "oauth_error": "Prisijungti per WatchFor nepavyko. Bandykite dar kartą arba naudokite API raktą.",
+            "oauth_failed": "Prisijungti per WatchFor nepavyko. Bandykite dar kartą arba naudokite API raktą.",
+            "oauth_unauthorized": "WatchFor nepriėmė prisijungimo. Bandykite dar kartą arba naudokite API raktą.",
+            "oauth_timeout": "WatchFor per ilgai neatsakė. Bandykite dar kartą arba naudokite API raktą.",
+            "authorize_url_timeout": "WatchFor per ilgai neatsakė. Bandykite dar kartą arba naudokite API raktą.",
+            "no_url_available": "Home Assistant nežino savo adreso, todėl prisijungimas negali čia grįžti. Naudokite API raktą.",
+            "missing_configuration": "Prisijungimas per WatchFor nenustatytas. Naudokite API raktą.",
+            "missing_credentials": "Prisijungimas per WatchFor nenustatytas. Naudokite API raktą.",
+            "oauth_implementation_unavailable": "Prisijungimas per WatchFor dabar negalimas. Naudokite API raktą.",
+        },
+        "create_entry": {
+            "created": "WatchFor jau stebi jūsų namus. WatchFor sukurti monitoriai:\n{created}\n\nĮspėjimai keliauja ten, kur jūsų WatchFor pranešimai (numatytai – el. paštu). [WatchFor skydelyje]({dashboard_url}) galite pridėti Slack, Telegram, Discord, ntfy ar kitą iš 16 kanalų tipų. [Kas išeina iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir priskirti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
+            "created_partial": "WatchFor jau stebi jūsų namus. WatchFor sukurti monitoriai:\n{created}\n\nNesukurta:\n{failed}\n\nĮspėjimai keliauja ten, kur jūsų WatchFor pranešimai (numatytai – el. paštu). [WatchFor skydelyje]({dashboard_url}) galite pridėti Slack, Telegram, Discord, ntfy ar kitą iš 16 kanalų tipų. [Kas išeina iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir priskirti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
+            "default": "WatchFor prijungtas.",
+        },
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "WatchFor",
+                "menu_options": {
+                    "add_watch": "Pridėti patikrą",
+                    "manage_watches": "Keisti ar šalinti patikras",
+                    "presets": "Pagrindinės patikros (veikimas, kopijos, prietaisai, sistema)",
+                    "monitors": "Home Assistant rodomi monitoriai",
+                    "ai": "Prijungti AI asistentus",
+                    "advanced": "Išplėstiniai nustatymai",
+                },
+                "menu_option_descriptions": {
+                    "add_watch": "Įspėjimas iš išorės, kai namuose kas nors negerai – nuotėkis, paliktos atviros durys, per šiltas šaldiklis.",
+                    "manage_watches": "Pakeisti patikros taisyklę arba ją pašalinti.",
+                    "presets": "Įjungti ar išjungti paruoštas patikras.",
+                    "monitors": "Kurie WatchFor monitoriai čia tampa prietaisais.",
+                    "ai": "Paklauskite AI asistento „Kas neveikia?“ arba leiskite jam perimti incidentus.",
+                    "advanced": "Laikai, ribos, ignoruojami prietaisai ir kas nutinka pašalinus integraciją.",
+                },
+            },
+            "add_watch": {
+                "title": "Pridėti patikrą",
+                "description": "Pasirinkite bet ką savo namuose – subjektus, prietaisus, sritis, aukštus ar etiketes – ir nurodykite, kada WatchFor turi įspėti. WatchFor įspėja iš išorės, todėl veikia net tada, kai telefonas nepasiekia namų. Asmenys, telefonai ir vietos jutikliai įtraukiami tik pasirinkus juos po vieną.",
+                "data": {
+                    "name": "Pavadinimas",
+                    "target": "Ką stebėti",
+                    "integration": "Tik šios integracijos subjektai",
+                    "condition": "Įspėti, kai",
+                },
+                "data_description": {
+                    "name": "Rodomas įspėjimuose, pvz., „Šaldiklis per šiltas“.",
+                    "target": "Sritys, aukštai, etiketės ir prietaisai apima savo subjektus – ir vėliau pridėtus.",
+                    "integration": "Nebūtina, pvz., mqtt Zigbee2MQTT prietaisams.",
+                    "condition": "Kas laikoma problema.",
+                },
+            },
+            "watch_details": {
+                "title": "Sąlygos nustatymai",
+                "data": {
+                    "below_value": "Mažiau nei",
+                    "above_value": "Daugiau nei",
+                    "state": "Būsena",
+                    "value": "Reikšmė",
+                    "attribute": "Atributas",
+                    "for_minutes": "Trunka bent",
+                    "stale_hours": "Tyli ilgiau nei",
+                    "stale_basis": "Gyvybės ženklu laikyti",
+                    "severity": "Skubumas",
+                },
+                "data_description": {
+                    "below_value": "Skaičius subjekto matavimo vienetais, pvz., 20, jei 20 %.",
+                    "above_value": "Skaičius subjekto matavimo vienetais, pvz., -12 šaldikliui.",
+                    "state": "Pasirinkite būseną taip, kaip ją rodo subjektas, – durims tai „Atidaryta“ arba „Uždaryta“.",
+                    "value": "Atributo reikšmė, dėl kurios įspėti.",
+                    "attribute": "Kaip rodoma subjekto informacijos skiltyje „Atributai“.",
+                    "for_minutes": "Neįspėti dėl trumpų šuolių: įspėti tik tada, kai trunka tiek laiko.",
+                    "stale_basis": "Kas rodo, kad subjektas vis dar gyvas.",
+                    "severity": "Kritiniai įspėjimai gali jus pažadinti; perspėjimai – tylesni.",
+                },
+            },
+            "watch_schedule": {
+                "title": "Turi įvykti iki",
+                "data": {
+                    "deadline": "Terminas (kasdien)",
+                    "trigger": "Kas turi įvykti",
+                    "for_minutes": "Papildomas laikas po termino",
+                    "severity": "Skubumas",
+                },
+                "data_description": {
+                    "deadline": "Home Assistant laiko juosta.",
+                    "trigger": "Paleidžiama viena iš pasirinktų automatizacijų, pasikeičia pasirinkto subjekto būsena arba įvyksta pasirinktinis įvykis.",
+                    "for_minutes": "WatchFor įspės praėjus tiek minučių po termino, jei to vis dar neįvyko.",
+                    "severity": "Kritiniai įspėjimai gali jus pažadinti; perspėjimai – tylesni.",
+                },
+            },
+            "watch_event": {
+                "title": "Koks įvykis?",
+                "data": {"event_type": "Įvykio tipas"},
+                "data_description": {
+                    "event_type": "event_type, kurį siunčia jūsų automatizacija ar scenarijus, pvz., backup_finished."
+                },
+            },
+            "watch_state_to": {
+                "title": "Kokia būsena?",
+                "data": {"state": "Būsena, kurią turi pasiekti"},
+                "data_description": {
+                    "state": "Palikite tuščią, jei tinka bet koks pasikeitimas."
+                },
+            },
+            "watch_confirm": {
+                "title": "Ar viskas teisingai?",
+                "description": "**{preview}**\n\nŠiuo metu tikrinama: {count}. Išsaugojus bus sukurtas vienas WatchFor monitorius.",
+            },
+            "watch_confirm_private": {
+                "title": "Ar viskas teisingai?",
+                "description": "**{preview}**\n\nŠiuo metu tikrinama: {count}. Išsaugojus bus sukurtas vienas WatchFor monitorius.\n\n🔒 Ši patikra apima asmenį, telefoną ar vietos jutiklį. WatchFor sužino tik tai, kad taisyklė suveikė, – niekada, kur kas nors yra.",
+            },
+            "manage_watches": {
+                "title": "Keisti ar šalinti patikrą",
+                "data": {"watch": "Patikra", "action": "Ką daryti"},
+            },
+            "presets": {
+                "title": "Pagrindinės patikros",
+                "data": {
+                    "alive": "Šis Home Assistant veikia",
+                    "backups": "Atsarginės kopijos",
+                    "device_health": "Prietaisų būklė",
+                    "system_health": "Sistemos būklė",
+                    "remove_mode": "Kai išjungiate",
+                },
+                "data_description": {
+                    "alive": "Per kelias minutes įspės iš išorės, jei sustos Home Assistant, dings elektra ar internetas. Planiniai paleidimai iš naujo įspėjimų nesukelia.",
+                    "backups": "Įspės, kai automatinė kopija nepavyks arba 3 dienas nebus nė vienos sėkmingos. Reikia įjungtų automatinių kopijų (Nustatymai › Sistema › Atsarginės kopijos).",
+                    "device_health": "Įspės, kai prietaisai atsijungs arba seks baterija (ribos – išplėstiniuose nustatymuose).",
+                    "system_health": "Įspės, kai atnaujinimai lauks 2 savaites, bus atvirų remontų ar neįsikraus integracija.",
+                    "remove_mode": "Kas nutinka išjungtos patikros WatchFor monitoriui.",
+                },
+            },
+            "monitors": {
+                "title": "Home Assistant rodomi monitoriai",
+                "description": "Rodant mažiau monitorių Home Assistant veikia sparčiau. Visų monitorių problemos vis tiek patenka į WatchFor kortelę ir organizacijos jutiklius.",
+                "data": {
+                    "monitor_scope": "Rodyti",
+                    "monitor_tags": "Žyma",
+                    "show_hosts": "Rodyti serverius",
+                },
+                "data_description": {
+                    "monitor_tags": "Naudojama, kai rodomi tik monitoriai su šiomis žymomis."
+                },
+            },
+            "ai": {
+                "title": "Prijungti AI asistentus",
+                "description": "**Jau veikia:** jūsų AI asistentas ({agents}) gali naudotis WatchFor – paklauskite „Kas neveikia?“ arba „Ar veikia mano svetainė?“. Perimti incidentus ar pradėti priežiūrą jam gali leisti tik Home Assistant administratoriai, o prieš ką nors keisdamas jis paklausia.",
+                "sections": {
+                    "advanced": {
+                        "name": "Išplėstiniai nustatymai: visi WatchFor įrankiai",
+                        "data": {
+                            "prepare_mcp": "Paruošti WatchFor prisijungimą MCP klientui"
+                        },
+                        "data_description": {
+                            "prepare_mcp": "Prijungia WatchFor MCP serverį ({mcp_url}) per Home Assistant „Model Context Protocol“ integraciją – tada pasiekiami visi WatchFor įrankiai. Home Assistant paruoš prisijungimą; tada pridėkite tą integraciją ir įklijuokite adresą."
+                        },
+                    }
+                },
+            },
+            "ai_no_agent": {
+                "title": "Prijungti AI asistentus",
+                "description": "AI pokalbių agento dar nėra. Pridėkite jį (OpenAI, Google Gemini, Anthropic, Ollama…) per Nustatymai › Prietaisai ir paslaugos, leiskite jam valdyti Home Assistant ir paklauskite „Kas neveikia?“. Įprastas Home Assistant Assist be AI šių klausimų nesupranta.",
+                "sections": {
+                    "advanced": {
+                        "name": "Išplėstiniai nustatymai: visi WatchFor įrankiai",
+                        "data": {
+                            "prepare_mcp": "Paruošti WatchFor prisijungimą MCP klientui"
+                        },
+                        "data_description": {
+                            "prepare_mcp": "Prijungia WatchFor MCP serverį ({mcp_url}) per Home Assistant „Model Context Protocol“ integraciją – tada pasiekiami visi WatchFor įrankiai. Home Assistant paruoš prisijungimą; tada pridėkite tą integraciją ir įklijuokite adresą."
+                        },
+                    }
+                },
+            },
+            "advanced": {
+                "title": "Išplėstiniai nustatymai",
+                "data": {
+                    "voice_acknowledge": "Balsu galima perimti incidentus",
+                    "poll_interval": "Tikrinti WatchFor kas",
+                    "silence_minutes": "Įspėti, kai Home Assistant tyli",
+                    "restart_grace_minutes": "Planinis paleidimas iš naujo gali trukti iki",
+                    "unavailable_minutes": "Prietaisas laikomas atsijungusiu po",
+                    "include_unknown": "Laikyti „nežinoma“ būseną atsijungimu",
+                    "battery_threshold": "Žemos baterijos riba",
+                    "exclude_entities": "Ignoruoti šiuos subjektus",
+                    "exclude_devices": "Ignoruoti šiuos prietaisus",
+                    "update_days": "Atnaujinimai gali laukti",
+                    "backup_max_age_hours": "Įspėti, kai paskutinė kopija senesnė nei",
+                    "extra_tags": "Papildoma žyma čia sukurtiems monitoriams",
+                    "remove_mode": "Pašalinus šią integraciją",
+                },
+                "data_description": {
+                    "voice_acknowledge": "Balso asistentai nežino, kas kalba, todėl numatytai gali tik skaityti WatchFor. Įjunkite, kad jie galėtų ir perimti incidentus – nieko daugiau.",
+                    "poll_interval": "Kaip dažnai Home Assistant klausia WatchFor naujienų (kas 60 s – apie 1–2 užklausos per minutę).",
+                    "silence_minutes": "Patikra „Home Assistant veikia“ įspėja, kai WatchFor tiek laiko nieko negirdi.",
+                    "restart_grace_minutes": "Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra.",
+                    "unavailable_minutes": "Prietaisų būklė laiko prietaisą dingusiu, kai jis tiek laiko nepasiekiamas.",
+                    "include_unknown": "Kai kurios integracijos dingusį prietaisą rodo kaip „nežinoma“, o ne „nepasiekiama“.",
+                    "battery_threshold": "Prietaisų būklė įspėja, kai baterija žemiau šios ribos.",
+                    "exclude_entities": "Niekada neskaičiuojami prietaisų ir sistemos būklės patikrose.",
+                    "exclude_devices": "Niekada neskaičiuojami prietaisų būklės patikroje – pvz., prietaisas, kurį atjungėte tyčia.",
+                    "update_days": "Sistemos būklė įspėja, kai atnaujinimas laukia ilgiau.",
+                    "backup_max_age_hours": "Atsarginių kopijų patikra įspėja, kai paskutinė sėkminga automatinė kopija senesnė.",
+                    "extra_tags": "Pridedama prie kiekvieno šio Home Assistant sukurto WatchFor monitoriaus, pvz., kelių namų grupavimui.",
+                    "remove_mode": "Kas nutinka šio Home Assistant sukurtiems WatchFor monitoriams.",
+                },
+            },
+        },
+        "error": {
+            "attribute_private": "Vietos atributų (platuma, adresas, …) stebėti negalima – jie išeitų iš namų.",
+            "target_required": "Pasirinkite bent vieną subjektą, prietaisą, sritį, aukštą, etiketę ar integraciją.",
+            "plan_limit": "Jūsų WatchFor plane nebėra laisvų monitorių. Pašalinkite kurią nors patikrą arba pakeiskite planą.",
+            "forbidden": "WatchFor atsisakė: šis raktas ar paskyra negali kurti monitorių (reikia teisių Read + write).",
+            "cannot_connect": "Nepavyksta pasiekti WatchFor. Bandykite dar kartą.",
+        },
+        "abort": {
+            "ai_done": "Nieko nepakeista. WatchFor įrankiai lieka pasiekiami jūsų AI asistentui.",
+            "mcp_ready": "Paruošta. Dabar pridėkite Model Context Protocol integraciją (Nustatymai › Prietaisai ir paslaugos › Pridėti integraciją arba [ši nuoroda]({start_url})), įklijuokite {mcp_url}, paklausus prisijungimo duomenų pasirinkite **WatchFor** ir leiskite prieigą. Tada įjunkite ją pokalbių agento nustatymuose.",
+            "mcp_failed": "Nepavyko paruošti prisijungimo: {error}",
+            "not_loaded": "WatchFor dabar neveikia (patikrinkite ryšį), todėl patikrų keisti negalima.",
+        },
+    },
+    "selector": {
+        "monitor_scope": {
+            "options": {
+                "all": "Visus monitorius",
+                "tags": "Tik su šiomis žymomis",
+                "none": "Jokių",
+            }
+        },
+        "condition": {
+            "options": {
+                "below": "skaičius nukrenta žemiau…",
+                "above": "skaičius pakyla virš…",
+                "state_is": "būsena yra…",
+                "state_not": "būsena nėra…",
+                "unavailable": "subjektas nepasiekiamas ar nežinomas",
+                "stale": "subjektas nebesiunčia duomenų",
+                "attribute_is": "atributas lygus…",
+                "happens_by": "kas nors neįvyksta iki tam tikro laiko kasdien",
+            }
+        },
+        "stale_basis": {
+            "options": {
+                "last_reported": "Bet kokį pranešimą (net tą pačią reikšmę)",
+                "last_updated": "Bet kokį atnaujinimą",
+                "last_changed": "Pasikeitusią reikšmę",
+            }
+        },
+        "trigger": {
+            "options": {
+                "state": "Pasikeičia pasirinkto subjekto būsena",
+                "automation": "Paleidžiama viena iš pasirinktų automatizacijų",
+                "event": "Įvyksta pasirinktinis įvykis",
+            }
+        },
+        "severity": {"options": {"warning": "Perspėjimas", "critical": "Kritinis"}},
+        "watch_action": {
+            "options": {
+                "edit": "Keisti",
+                "remove_delete": "Pašalinti ir ištrinti jos WatchFor monitorių",
+                "remove_pause": "Pašalinti ir pristabdyti jos WatchFor monitorių (išsaugoti istoriją)",
+                "remove_keep": "Pašalinti, WatchFor monitorių palikti",
+            }
+        },
+        "remove_mode": {
+            "options": {
+                "delete": "Ištrinti jos sukurtus monitorius",
+                "pause": "Pristabdyti juos (išsaugoti istoriją)",
+                "keep": "Palikti veikiančius",
+            }
+        },
+    },
+    "entity": {
+        "binary_sensor": {
+            "monitor_problem": {
+                "name": "Būsena",
+                "state_attributes": {
+                    "status": {"name": "WatchFor būsena", "state": status_states},
+                    "maintenance": {"name": "Priežiūros metu"},
+                },
+            },
+            "host_online": {
+                "name": "Prisijungęs",
+                "state_attributes": {
+                    "status": {
+                        "name": "WatchFor būsena",
+                        "state": {
+                            "online": "Prisijungęs",
+                            "stale": "Vėluoja",
+                            "offline": "Atsijungęs",
+                            "never": "Dar nepranešė",
+                        },
+                    }
+                },
+            },
+            "organization_problem": {"name": "Bendra būsena"},
+            "watch": {"state_attributes": {"reason": {"name": "Priežastis"}}},
+            "watch_alive": {
+                "name": "Home Assistant veikia",
+                "state_attributes": {"reason": {"name": "Priežastis"}},
+            },
+            "watch_backups": {
+                "name": "Atsarginės kopijos",
+                "state_attributes": {"reason": {"name": "Priežastis"}},
+            },
+            "watch_device_health": {
+                "name": "Prietaisų būklė",
+                "state_attributes": {"reason": {"name": "Priežastis"}},
+            },
+            "watch_system_health": {
+                "name": "Sistemos būklė",
+                "state_attributes": {"reason": {"name": "Priežastis"}},
+            },
+        },
+        "sensor": {
+            "open_incidents": {
+                "name": "Atviri incidentai",
+                "unit_of_measurement": "incidentai",
+            },
+            "monitors_down": {
+                "name": "Neveikiantys monitoriai",
+                "unit_of_measurement": "monitoriai",
+            },
+            "monitors_degraded": {
+                "name": "Sutrikę monitoriai",
+                "unit_of_measurement": "monitoriai",
+            },
+            "monitors_total": {
+                "name": "Monitoriai",
+                "unit_of_measurement": "monitoriai",
+            },
+            "health_score": {"name": "Būklės balas"},
+            "monitor_status": {"name": "WatchFor būsena", "state": status_states},
+            "response_time": {"name": "Atsako laikas"},
+            "uptime_30d": {"name": "Pasiekiamumas (30 d.)"},
+            "last_check": {"name": "Paskutinė patikra"},
+            "ssl_days_left": {"name": "Sertifikatas baigiasi po"},
+            "cpu": {"name": "CPU"},
+            "memory": {"name": "Atmintis"},
+            "disk": {"name": "Diskas"},
+            "last_seen": {"name": "Paskutinį kartą matytas"},
+        },
+        "switch": {"monitoring": {"name": "Stebėjimas"}},
+        "button": {"check_now": {"name": "Tikrinti dabar"}},
+        "event": {
+            "incident": {
+                "name": "Incidentas",
+                "state_attributes": {"event_type": {"state": event_states}},
+            },
+            "organization_incident": {
+                "name": "Incidentas",
+                "state_attributes": {"event_type": {"state": event_states}},
+            },
+        },
+        "image": {"screenshot": {"name": "Paskutinė ekrano nuotrauka"}},
+        "calendar": {"maintenance": {"name": "Priežiūra"}},
+    },
+    "exceptions": {
+        "admin_required": {
+            "message": "WatchFor monitorius keisti gali tik Home Assistant administratorius."
+        },
+        "auth_failed": {
+            "message": "WatchFor atmetė raktą arba baigėsi prisijungimo galiojimas."
+        },
+        "organization_gone": {
+            "message": "Jūsų WatchFor paskyra nebeturi prieigos prie šios organizacijos."
+        },
+        "rate_limited": {
+            "message": "WatchFor paprašė Home Assistant sulėtinti užklausas; bandysime vėliau."
+        },
+        "update_failed": {"message": "Nepavyko nuskaityti WatchFor: {error}"},
+        "cannot_connect": {"message": "Nepavyksta pasiekti WatchFor: {error}"},
+        "action_failed": {"message": "WatchFor nepavyko to atlikti: {error}"},
+        "forbidden": {
+            "message": "WatchFor neleidžia (raktui reikia rašymo prieigos arba pasiekta plano riba): {error}"
+        },
+        "conflict": {"message": "Dabar to padaryti negalima: {error}"},
+        "entry_not_found": {
+            "message": "Ši WatchFor organizacija Home Assistant nenustatyta."
+        },
+        "entry_not_loaded": {"message": "WatchFor šiuo metu neprijungtas."},
+        "entry_ambiguous": {
+            "message": "Prijungta daugiau nei viena WatchFor organizacija; pasirinkite vieną."
+        },
+        "not_a_monitor": {
+            "message": "Prietaisas {device_id} nėra WatchFor monitorius."
+        },
+        "monitor_required": {
+            "message": "Pasirinkite monitorių (prietaisą) arba nurodykite monitoriaus ID."
+        },
+        "incident_required": {
+            "message": "Nurodykite incidento ID arba pasirinkite monitorių, kurio incidentą turite omenyje."
+        },
+        "no_open_incident": {"message": "Šis monitorius neturi atviro incidento."},
+    },
+    "issues": {
+        "too_many_monitors": {
+            "title": "Rodoma {limit} iš {total} WatchFor monitorių",
+            "description": "{organization} turi {total} monitorių; Home Assistant rodo pirmus {limit}, kad veiktų sparčiau. Pasirinkite mažiau per WatchFor → Konfigūruoti → Home Assistant rodomi monitoriai (pvz., tik monitorius su žyma home-assistant).",
+        },
+        "plan_limit": {
+            "title": "WatchFor planas pilnas",
+            "description": "WatchFor nepavyko sukurti monitoriaus organizacijai {organization}: {error}\n\nPašalinkite kurią nors patikrą per „Konfigūruoti“ arba pakeiskite WatchFor planą; Home Assistant bandys vėl po paleidimo iš naujo.",
+        },
+        "heartbeat_failed": {
+            "title": "Nepavyko sukurti WatchFor monitoriaus",
+            "description": "Monitoriaus kūrimas organizacijai {organization} nepavyko: {error}\n\nĮkelkite integraciją iš naujo ir bandykite dar kartą.",
+        },
+        "heartbeat_missing": {
+            "title": "Patikros „{watch}“ WatchFor monitorius ištrintas",
+            "fix_flow": {
+                "step": {
+                    "confirm": {
+                        "title": "Sukurti iš naujo?",
+                        "description": "WatchFor monitoriaus, susieto su patikra „{watch}“, nebėra, todėl ši patikra negali įspėti. Sukurti naują?",
+                    }
+                },
+                "abort": {"failed": "Nepavyko sukurti: {error}"},
+            },
+        },
+    },
+    "services": {
+        "acknowledge_incident": {
+            "name": "Perimti incidentą",
+            "description": "Perima atvirą WatchFor incidentą, kad eskalavimas sustotų.",
+            "fields": {
+                "incident_id": incident_field,
+                "device_id": device_field,
+                **entry_fields,
+            },
+        },
+        "resolve_incident": {
+            "name": "Išspręsti incidentą",
+            "description": "Pažymi WatchFor incidentą išspręstu.",
+            "fields": {
+                "incident_id": incident_field,
+                "device_id": device_field,
+                **entry_fields,
+            },
+        },
+        "pause_monitor": {
+            "name": "Pristabdyti monitorių",
+            "description": "Pristabdo WatchFor monitorių (uždaro atvirus incidentus).",
+            "fields": {
+                "device_id": device_field,
+                "monitor_id": monitor_id_field,
+                **entry_fields,
+            },
+        },
+        "resume_monitor": {
+            "name": "Vėl paleisti monitorių",
+            "description": "Vėl paleidžia pristabdytą WatchFor monitorių ir iškart atlieka patikrą.",
+            "fields": {
+                "device_id": device_field,
+                "monitor_id": monitor_id_field,
+                **entry_fields,
+            },
+        },
+        "check_now": {
+            "name": "Tikrinti dabar",
+            "description": "Iškart atlieka vieną WatchFor monitoriaus patikrą.",
+            "fields": {
+                "device_id": device_field,
+                "monitor_id": monitor_id_field,
+                **entry_fields,
+            },
+        },
+        "start_maintenance": {
+            "name": "Pradėti priežiūrą",
+            "description": "Kuriam laikui nutildo WatchFor įspėjimus, pvz., kol tvarkote tinklą.",
+            "fields": {
+                "duration": {"name": "Trukmė", "description": "Minutės (5–43200)."},
+                "name": {"name": "Pavadinimas", "description": "Rodomas WatchFor."},
+                "device_id": {
+                    "name": "Monitoriai",
+                    "description": "Palikite tuščią – bus taikoma visiems Home Assistant rodomiems monitoriams.",
+                },
+                **entry_fields,
+            },
+        },
+        "complete_maintenance": {
+            "name": "Baigti priežiūrą",
+            "description": "Dabar pat baigia iš Home Assistant pradėtą priežiūrą.",
+            "fields": {
+                "window_id": {
+                    "name": "Priežiūros lango ID",
+                    "description": "Palikite tuščią – bus baigtos visos iš šio Home Assistant pradėtos priežiūros.",
+                },
+                **entry_fields,
+            },
+        },
+    },
+}
+
+
+def _check(en: object, lt: object, path: str = "") -> list[str]:
+    missing: list[str] = []
+    if isinstance(en, dict):
+        if not isinstance(lt, dict):
+            return [path]
+        for key, value in en.items():
+            if key not in lt:
+                missing.append(f"{path}/{key}")
+            else:
+                missing += _check(value, lt[key], f"{path}/{key}")
+        for key in lt:
+            if key not in en:
+                missing.append(f"EXTRA {path}/{key}")
+    return missing
+
+
+if __name__ == "__main__":
+    for _sensor in S["entity"]["sensor"].values():
+        _sensor.pop("unit_of_measurement", None)
+    en = json.loads((ROOT / "translations" / "en.json").read_text())
+    problems = _check(en, S)
+    if problems:
+        raise SystemExit("\n".join(problems))
+    (ROOT / "translations" / "lt.json").write_text(
+        json.dumps(S, indent=2, ensure_ascii=False) + "\n"
+    )
+    print("ok lt")

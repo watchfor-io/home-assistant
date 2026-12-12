@@ -1,0 +1,95 @@
+blueprint:
+  name: Flash lights when a WatchFor monitor goes down
+  description: >-
+    Flash lights red when WatchFor opens an incident — a quiet, visible alarm
+    when a website, a server or something at home (leak, freezer, door) needs
+    attention. The lights go back to how they were afterwards.
+  domain: automation
+  author: WatchFor
+  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/flash_lights.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    lights:
+      name: Lights
+      selector:
+        entity:
+          domain: light
+          multiple: true
+    severity:
+      name: Which incidents
+      default: critical
+      selector:
+        select:
+          options:
+            - label: Every incident
+              value: any
+            - label: Critical incidents only
+              value: critical
+    monitor_contains:
+      name: Only monitors whose name contains (optional)
+      description: e.g. "Freezer" or "shop.example.com". Leave empty for all.
+      default: ""
+      selector:
+        text:
+    color:
+      name: Colour
+      default: [255, 0, 0]
+      selector:
+        color_rgb:
+    flashes:
+      name: How many times
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: slider
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: watchfor_incident
+    event_data:
+      type: incident_opened
+
+variables:
+  severity_filter: !input severity
+  monitor_contains: !input monitor_contains
+  lights: !input lights
+
+conditions:
+  - condition: template
+    value_template: "{{ severity_filter == 'any' or trigger.event.data.severity == 'critical' }}"
+  - condition: template
+    value_template: >-
+      {{ monitor_contains == '' or
+         monitor_contains | lower in (trigger.event.data.monitor_name or '') | lower }}
+
+actions:
+  - action: scene.create
+    data:
+      scene_id: watchfor_flash_restore
+      snapshot_entities: "{{ lights }}"
+  - repeat:
+      count: !input flashes
+      sequence:
+        - action: light.turn_on
+          target:
+            entity_id: "{{ lights }}"
+          data:
+            rgb_color: !input color
+            brightness_pct: 100
+            transition: 0
+        - delay: 0.7
+        - action: light.turn_off
+          target:
+            entity_id: "{{ lights }}"
+          data:
+            transition: 0
+        - delay: 0.5
+  - action: scene.turn_on
+    target:
+      entity_id: scene.watchfor_flash_restore

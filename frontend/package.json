@@ -1,0 +1,28 @@
+{
+  "name": "watchfor-ha-card",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WatchFor status card for Home Assistant (built into custom_components/watchfor/frontend/watchfor-card.js)",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "harness": "node build.mjs && node harness/serve.mjs",
+    "soak": "node build.mjs && node harness/soak.mjs",
+    "a11y": "node build.mjs && node harness/a11y.mjs",
+    "check": "tsc --noEmit -p tsconfig.json && vitest run && node build.mjs",
+    "interactions": "node build.mjs && node harness/interactions.mjs"
+  },
+  "devDependencies": {
+    "@mdi/js": "7.4.47",
+    "@playwright/test": "1.64.0",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "lit": "3.3.3",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

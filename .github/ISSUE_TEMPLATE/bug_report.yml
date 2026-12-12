@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in WatchFor for Home Assistant doesn't work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thanks for reporting. Please leave API keys, sign-in tokens and ping
+        URLs out (diagnostics downloads already remove them). Security
+        problems: report them privately on the Security tab instead.
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      description: Settings › Devices & services › WatchFor (or the Marketplace page).
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version and install type
+      description: Settings › About.
+      placeholder: e.g. 2026.12.2, Home Assistant OS on a Raspberry Pi 5
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed from
+      options: [Marketplace, watchfor.zip by hand, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - Setup or sign-in
+        - Watches (Home Assistant online, backups, device or system health, my own watches)
+        - Monitors, incidents or actions from WatchFor
+        - Card or WatchFor dashboard
+        - Assist / AI agents
+        - Blueprints
+        - Something else
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Steps to reproduce, what you saw (error text, screenshots) and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or diagnostics (optional)
+      description: >-
+        Debug log with `logger: logs: custom_components.watchfor: debug`, or attach
+        Settings › Devices & services › WatchFor › ⋮ › Download diagnostics.
+      render: text

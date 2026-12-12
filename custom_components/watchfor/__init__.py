@@ -1,0 +1,238 @@
+"""WatchFor for Home Assistant.
+
+Two-way integration with WatchFor (https://watchfor.io):
+
+* WatchFor → Home Assistant: monitors, hosts and incidents become devices,
+  entities, events and actions.
+* Home Assistant → WatchFor: heartbeat monitors watch Home Assistant itself,
+  its backups, devices and anything the user picks — from outside, so an
+  alert still arrives when the power or the internet is gone.
+"""
+
+from __future__ import annotations
+
+from homeassistant.const import CONF_API_KEY
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    OAuth2TokenRequestBaseError,
+)
+from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.typing import ConfigType
+
+from .api import (
+    WatchForAuthenticationError,
+    WatchForClient,
+    WatchForConnectionError,
+    WatchForError,
+)
+from .auth import WatchForOAuth2Implementation
+from .card import async_register_card
+from .const import (
+    AUTH_OAUTH,
+    CONF_AUTH_TYPE,
+    CONF_CLIENT_ID,
+    CONF_HEARTBEATS,
+    CONF_ORGANIZATION_ID,
+    CONF_OUTSIDE_MONITORS,
+    CONF_SERVER,
+    DATA_FRESH_SETUP,
+    DEFAULT_SERVER,
+    DOMAIN,
+    LOGGER,
+    NEW_DEVICE_HOLD_SECONDS,
+    PLATFORMS,
+    SIGNAL_STATUS_UPDATED,
+    USER_AGENT,
+)
+from .coordinator import WatchForConfigEntry, WatchForCoordinator
+from .heartbeats import (
+    HeartbeatManager,
+    async_delete_entry_monitors,
+    async_ensure_alive_pinger,
+    async_stop_alive_pinger,
+)
+from .runtime import WatchForRuntime
+from .services import async_setup_services
+from .websocket import async_setup_websocket
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+CONF_REMOVE_MODE = "remove_mode"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register actions, websocket commands and the card."""
+    async_setup_services(hass)
+    async_setup_websocket(hass)
+    await async_register_card(hass)
+    return True
+
+
+def async_build_client(
+    hass: HomeAssistant, entry: WatchForConfigEntry
+) -> WatchForClient:
+    """Build the API client for an entry (API key or OAuth token)."""
+    server = entry.data.get(CONF_SERVER, DEFAULT_SERVER)
+    session = async_get_clientsession(hass)
+    if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
+        implementation = WatchForOAuth2Implementation(
+            hass, server, entry.data[CONF_CLIENT_ID]
+        )
+        oauth_session = OAuth2Session(hass, entry, implementation)
+
+        async def token() -> str:
+            try:
+                await oauth_session.async_ensure_token_valid()
+            except ConfigEntryAuthFailed as err:
+                raise WatchForAuthenticationError(
+                    "WatchFor sign-in expired", status=401
+                ) from err
+            except OAuth2TokenRequestBaseError as err:
+                raise WatchForConnectionError(
+                    f"Could not refresh the WatchFor sign-in: {err!r}"
+                ) from err
+            return str(oauth_session.token["access_token"])
+
+        return WatchForClient(
+            session,
+            token,
+            server=server,
+            organization_id=entry.data.get(CONF_ORGANIZATION_ID),
+            user_agent=USER_AGENT,
+        )
+    return WatchForClient(
+        session,
+        entry.data[CONF_API_KEY],
+        server=server,
+        organization_id=entry.data.get(CONF_ORGANIZATION_ID),
+        user_agent=USER_AGENT,
+    )
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
+    """Set up one WatchFor organization."""
+    # The dead-man switch first: it needs only the stored ping URL, so an API
+    # outage, a 429, a revoked key or an expired sign-in never stops it (and
+    # never looks like "Home Assistant offline"). It survives setup retries.
+    async_ensure_alive_pinger(hass, entry)
+    client = async_build_client(hass, entry)
+    try:
+        identity = await client.get_me()
+        can_write = identity.can_write
+        if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
+            orgs = await client.list_organizations()
+            current = next(
+                (
+                    o
+                    for o in orgs
+                    if o.get("id") == entry.data.get(CONF_ORGANIZATION_ID)
+                ),
+                None,
+            )
+            if current is None:
+                raise ConfigEntryAuthFailed(
+                    translation_domain=DOMAIN, translation_key="organization_gone"
+                )
+            can_write = current.get("role") in ("owner", "admin")
+    except WatchForAuthenticationError as err:
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="auth_failed"
+        ) from err
+    except WatchForError as err:
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            translation_placeholders={"error": err.message[:200]},
+        ) from err
+
+    coordinator = WatchForCoordinator(hass, entry, client)
+    coordinator.seed_known_devices()
+    fresh: set[str] = hass.data.get(DATA_FRESH_SETUP, set())
+    if entry.unique_id in fresh:
+        fresh.discard(entry.unique_id)
+        coordinator.async_hold_new_devices(NEW_DEVICE_HOLD_SECONDS)
+    await coordinator.async_config_entry_first_refresh()
+
+    heartbeats = HeartbeatManager(hass, entry, client, can_write=can_write)
+    entry.runtime_data = WatchForRuntime(
+        client=client,
+        coordinator=coordinator,
+        heartbeats=heartbeats,
+        organization_id=entry.data.get(CONF_ORGANIZATION_ID) or entry.unique_id or "",
+        organization_name=entry.title,
+        can_write=can_write,
+    )
+    org_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"org_{entry.runtime_data.organization_id}")},
+        name=f"WatchFor {entry.title}",
+        manufacturer="WatchFor",
+        model="Organization",
+        entry_type=dr.DeviceEntryType.SERVICE,
+        configuration_url=client.dashboard_url(),
+    )
+    entry.runtime_data.org_device_id = org_device.id
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await heartbeats.async_start()
+    entry.async_on_unload(heartbeats.async_stop)
+
+    @callback
+    def status_changed() -> None:
+        async_dispatcher_send(hass, SIGNAL_STATUS_UPDATED)
+
+    entry.async_on_unload(coordinator.async_add_listener(status_changed))
+    status_changed()
+    LOGGER.debug(
+        "WatchFor %s set up: %s heartbeats", entry.title, len(heartbeats.runners)
+    )
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
+    """Unload a config entry."""
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+    async_stop_alive_pinger(hass, entry.entry_id)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
+    """Delete (or pause) the heartbeat monitors this entry created."""
+    async_stop_alive_pinger(hass, entry.entry_id)
+    heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
+    for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:
+        heartbeats[f"outside_{monitor_id}"] = {"monitor_id": monitor_id}
+    if not heartbeats:
+        return
+    mode = entry.options.get(CONF_REMOVE_MODE, "delete")
+    if mode == "keep":
+        return
+    client = async_build_client(hass, entry)
+    try:
+        await async_delete_entry_monitors(
+            client, heartbeats, pause_only=mode == "pause"
+        )
+    except WatchForError as err:
+        LOGGER.warning("Could not remove WatchFor monitors: %s", err.message)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: WatchForConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow deleting devices of monitors/hosts Home Assistant no longer shows."""
+    runtime = getattr(entry, "runtime_data", None)
+    data = runtime.coordinator.data if runtime is not None else None
+    for domain, identifier in device.identifiers:
+        if domain != DOMAIN:
+            continue
+        if identifier.startswith("org_"):
+            return False
+        if data is None:
+            return True
+        if identifier.removeprefix("monitor_") in data.monitors:
+            return False
+        if identifier.removeprefix("host_") in data.hosts:
+            return False
+    return True

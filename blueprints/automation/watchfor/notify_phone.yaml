@@ -1,0 +1,96 @@
+blueprint:
+  name: WatchFor incidents on my phone (with Acknowledge)
+  description: >-
+    Sends a notification to the Home Assistant app on your phone when WatchFor
+    opens an incident, with an "Acknowledge" button (acknowledges it in
+    WatchFor) and an "Open" button. The notification is removed when the
+    incident resolves.
+  domain: automation
+  author: WatchFor
+  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/notify_phone.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    phone:
+      name: Phone
+      selector:
+        device:
+          integration: mobile_app
+    severity:
+      name: Which incidents
+      default: any
+      selector:
+        select:
+          options:
+            - label: Every incident
+              value: any
+            - label: Critical incidents only
+              value: critical
+    critical_alert:
+      name: Critical incidents break through Do Not Disturb
+      default: true
+      selector:
+        boolean:
+
+mode: parallel
+max: 20
+
+triggers:
+  - trigger: event
+    event_type: watchfor_incident
+
+variables:
+  phone: !input phone
+  severity_filter: !input severity
+  critical_alert: !input critical_alert
+  notify_action: "notify.mobile_app_{{ device_attr(phone, 'name') | slugify }}"
+  event: "{{ trigger.event.data }}"
+  tag: "watchfor-{{ event.incident_id }}"
+  ack_action: "WATCHFOR_ACK_{{ event.incident_id }}"
+  loud: "{{ critical_alert and event.severity == 'critical' }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ severity_filter == 'any' or event.severity == 'critical' }}"
+
+actions:
+  - choose:
+      - conditions: "{{ event.type == 'incident_resolved' }}"
+        sequence:
+          - action: "{{ notify_action }}"
+            data:
+              message: clear_notification
+              data:
+                tag: "{{ tag }}"
+      - conditions: "{{ event.type == 'incident_opened' }}"
+        sequence:
+          - action: "{{ notify_action }}"
+            data:
+              title: "WatchFor: {{ event.monitor_name or 'incident' }}"
+              message: "{{ event.detected or event.message or event.title }}"
+              data:
+                tag: "{{ tag }}"
+                url: "{{ event.url }}"
+                clickAction: "{{ event.url }}"
+                group: watchfor
+                push:
+                  interruption-level: "{{ 'critical' if loud else 'active' }}"
+                ttl: 0
+                priority: high
+                actions:
+                  - action: "{{ ack_action }}"
+                    title: Acknowledge
+                  - action: URI
+                    title: Open
+                    uri: "{{ event.url }}"
+          - wait_for_trigger:
+              - trigger: event
+                event_type: mobile_app_notification_action
+                event_data:
+                  action: "{{ ack_action }}"
+            timeout: "06:00:00"
+            continue_on_timeout: false
+          - action: watchfor.acknowledge_incident
+            data:
+              incident_id: "{{ event.incident_id }}"
+              config_entry_id: "{{ event.config_entry_id }}"

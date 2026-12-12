@@ -1,0 +1,211 @@
+/** Websocket contract served by the WatchFor integration (see FRONTEND-NOTES.md). */
+
+export type MonitorStatus = "up" | "down" | "degraded" | "paused" | "pending" | "unknown";
+export type WatchState = "ok" | "failing" | "unknown";
+
+export interface OpenIncident {
+  id: string | number;
+  title?: string | null;
+  started_at?: string | number | null;
+  acknowledged?: boolean | null;
+}
+
+export interface WfMonitor {
+  id: string;
+  name: string;
+  type?: string | null;
+  target?: string | null;
+  status: MonitorStatus | string;
+  response_time_ms?: number | null;
+  uptime_pct_30d?: number | null;
+  last_check_at?: string | number | null;
+  ssl_days_left?: number | null;
+  open_incident?: OpenIncident | null;
+  entity_id?: string | null;
+  tags?: string[] | null;
+  dashboard_url?: string | null;
+  /** In a WatchFor maintenance window (alerts held). */
+  maintenance?: boolean | null;
+  in_home_assistant?: boolean | null;
+}
+
+export interface WfHost {
+  id: string;
+  name: string;
+  status?: string | null;
+  cpu_pct?: number | null;
+  mem_pct?: number | null;
+  disk_pct?: number | null;
+  last_seen_at?: string | number | null;
+  entity_id?: string | null;
+  dashboard_url?: string | null;
+}
+
+export interface WfWatch {
+  id: string;
+  name: string;
+  kind?: "preset" | "custom" | string | null;
+  state?: WatchState | string | null;
+  reason?: string | null;
+  monitor_id?: string | null;
+}
+
+export interface WfOrganization {
+  id?: string | null;
+  name?: string | null;
+  dashboard_url?: string | null;
+}
+
+export interface WfEntry {
+  entry_id: string;
+  organization?: WfOrganization | null;
+  updated_at?: string | number | null;
+  open_incidents?: number | null;
+  /** All monitors in the organization; the payload may carry fewer (problems first). */
+  monitors_total?: number | null;
+  monitors_truncated?: boolean | null;
+  /** false while the integration can't reach WatchFor (data is the last known state). */
+  available?: boolean | null;
+  health_score?: number | null;
+  monitors?: WfMonitor[] | null;
+  hosts?: WfHost[] | null;
+  watches?: WfWatch[] | null;
+}
+
+export interface StatusPayload {
+  entries: WfEntry[];
+}
+
+/** `watchfor/history` response (proposal in FRONTEND-NOTES.md §3). */
+export interface HistoryPoint {
+  t: string | number;
+  avg_ms: number | null;
+}
+export interface HistoryDay {
+  date: string;
+  uptime_pct: number | null;
+  downtime_ms?: number | null;
+  incidents?: number | null;
+  /** up | degraded | down when the server classified the bar itself. */
+  status?: string | null;
+}
+/** Status-page bar from the integration (`bars[]`). */
+export interface HistoryBar {
+  start: string;
+  end?: string | null;
+  status?: string | null;
+  uptime_pct?: number | null;
+  downtime_s?: number | null;
+}
+export interface HistoryIncident {
+  id?: string | number | null;
+  started_at: string | number;
+  resolved_at?: string | number | null;
+  downtime_ms?: number | null;
+}
+export interface HistoryPayload {
+  monitor_id: string;
+  range?: string | null;
+  bucket_seconds?: number | null;
+  /** Integration contract (DECISIONS / websocket.py): `points` + `bars`, `uptime_pct` for the range. */
+  points?: HistoryPoint[] | null;
+  bars?: HistoryBar[] | null;
+  uptime_pct?: number | null;
+  error?: string | null;
+  retry_after?: number | null;
+  /** Earlier proposal (FRONTEND-NOTES §3), still accepted. */
+  response_time?: HistoryPoint[] | null;
+  uptime_30d?: number | null;
+  days?: HistoryDay[] | null;
+  incidents?: HistoryIncident[] | null;
+}
+
+export type HistoryRange = "24h" | "7d" | "30d";
+
+/* ------------------------------------------------------------------ */
+/* Minimal Home Assistant frontend surface we rely on (no HA imports). */
+
+export interface HassConnection {
+  subscribeMessage<T>(
+    callback: (msg: T) => void,
+    msg: Record<string, unknown>,
+    options?: { resubscribe?: boolean },
+  ): Promise<() => Promise<void> | void>;
+  /** home-assistant-js-websocket fires "ready" after every (re)connect. */
+  addEventListener?(event: string, cb: () => void): void;
+  removeEventListener?(event: string, cb: () => void): void;
+}
+
+export interface HassLocale {
+  language?: string;
+  number_format?: string;
+  time_format?: string;
+}
+
+export interface HassEntityLike {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, unknown>;
+}
+
+export interface HomeAssistant {
+  connection: HassConnection;
+  callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
+  user?: { is_admin?: boolean; name?: string } | null;
+  locale?: HassLocale;
+  language?: string;
+  states: Record<string, HassEntityLike>;
+  themes?: { darkMode?: boolean };
+  hassUrl?(path?: string): string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Card configuration. */
+
+export type ShowKind = "monitors" | "hosts" | "watches";
+export type Layout = "list" | "grid" | "compact";
+export type SortMode = "problems_first" | "name";
+export type StatusFilter = "all" | "problems" | "incidents";
+export type TapAction = "more-info" | "open-watchfor" | "none";
+
+export interface StatusCardConfig {
+  type: string;
+  title?: string;
+  entry_id?: string;
+  show?: ShowKind[];
+  tags?: string[];
+  status_filter?: StatusFilter;
+  layout?: Layout;
+  sort?: SortMode;
+  show_response_time?: boolean;
+  show_uptime?: boolean;
+  show_sparklines?: boolean;
+  show_header?: boolean;
+  tap_action?: TapAction | { action?: string };
+  max_rows?: number;
+  monitor_types?: string[];
+}
+
+export interface MonitorCardConfig {
+  type: string;
+  monitor_id?: string;
+  entity?: string;
+  entry_id?: string;
+  name?: string;
+  icon?: string;
+  image?: string;
+  image_entity?: string;
+  show_sparkline?: boolean;
+  show_uptime_bar?: boolean;
+  tap_action?: TapAction | { action?: string };
+}
+
+export interface StrategyConfig {
+  type: string;
+  tags?: string[];
+  entry_id?: string;
+  sections?: StrategySection[];
+}
+
+export type StrategySection = "problems" | "incidents" | "websites" | "servers" | "home";

@@ -1,0 +1,105 @@
+/* Entry point: defines the WatchFor cards, editors and dashboard strategy, and registers them with HA. */
+
+import { MONITOR_CARD_TYPE, STATUS_CARD_TYPE } from "./config";
+import { statusSource } from "./data";
+import { WatchforMonitorCardEditor, WatchforStatusCardEditor, WatchforStrategyEditor } from "./editors";
+import { resolveMonitor, WatchforMonitorCard } from "./monitor-card";
+import { WatchforSpark } from "./spark";
+import { WatchforStatusCard } from "./status-card";
+import { WatchforDashboardStrategy } from "./strategy";
+import type { HomeAssistant } from "./types";
+
+declare const __VERSION__: string;
+const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
+const DOCS = "https://watchfor.io/docs/integrations/home-assistant";
+
+function define(name: string, ctor: CustomElementConstructor): void {
+  if (!customElements.get(name)) customElements.define(name, ctor);
+}
+
+define(STATUS_CARD_TYPE, WatchforStatusCard);
+define(`${STATUS_CARD_TYPE}-editor`, WatchforStatusCardEditor);
+define(MONITOR_CARD_TYPE, WatchforMonitorCard);
+define(`${MONITOR_CARD_TYPE}-editor`, WatchforMonitorCardEditor);
+define("watchfor-strategy-editor", WatchforStrategyEditor);
+define("watchfor-spark", WatchforSpark);
+define("ll-strategy-dashboard-watchfor", WatchforDashboardStrategy as unknown as CustomElementConstructor);
+
+interface CustomCardEntry {
+  type: string;
+  name: string;
+  description: string;
+  preview?: boolean;
+  documentationURL?: string;
+  getEntitySuggestion?: (hass: HomeAssistant, entityId: string) => { label?: string; config: Record<string, unknown> } | null;
+}
+interface CustomStrategyEntry {
+  type: string;
+  strategyType: "dashboard" | "view" | "section";
+  name?: string;
+  description?: string;
+  documentationURL?: string;
+}
+
+const w = window as unknown as { customCards?: CustomCardEntry[]; customStrategies?: CustomStrategyEntry[] };
+w.customCards = w.customCards || [];
+w.customStrategies = w.customStrategies || [];
+
+function addCard(entry: CustomCardEntry): void {
+  if (!w.customCards!.some((c) => c.type === entry.type)) w.customCards!.push(entry);
+}
+
+addCard({
+  type: STATUS_CARD_TYPE,
+  name: "WatchFor status",
+  description: "Your WatchFor monitors, servers and Home Assistant watches at a glance — problems first, with incident acknowledge.",
+  preview: true,
+  documentationURL: DOCS,
+  getEntitySuggestion: (hass, entityId) => {
+    const h = hass as unknown as {
+      entities?: Record<string, { platform?: string; device_id?: string | null }>;
+      devices?: Record<string, { model?: string | null }>;
+    };
+    const ent = h.entities?.[entityId];
+    if (ent?.platform !== "watchfor" || !ent.device_id) return null;
+    // The organization's entities (open incidents, health score, …) suggest the overview card.
+    return h.devices?.[ent.device_id]?.model === "Organization"
+      ? { config: { type: `custom:${STATUS_CARD_TYPE}` } }
+      : null;
+  },
+});
+
+addCard({
+  type: MONITOR_CARD_TYPE,
+  name: "WatchFor monitor",
+  description: "One monitor as a tile: status, 24-hour response-time sparkline and a 30-day uptime bar. Optional background photo.",
+  preview: true,
+  documentationURL: DOCS,
+  getEntitySuggestion: (hass, entityId) => {
+    const h = hass as unknown as {
+      entities?: Record<string, { platform?: string; device_id?: string | null }>;
+      devices?: Record<string, { model?: string | null }>;
+    };
+    const ent = h.entities?.[entityId];
+    if (ent?.platform !== "watchfor") return null;
+    const hit = resolveMonitor(statusSource(hass).snapshot.data, { entity: entityId }, h.entities);
+    if (hit) return { config: { type: `custom:${MONITOR_CARD_TYPE}`, monitor_id: hit.monitor.id } };
+    // No status loaded yet (no WatchFor card on screen): monitor devices are the ones that are not the
+    // organization or a server; the tile resolves the monitor from the entity's device.
+    const model = ent.device_id ? h.devices?.[ent.device_id]?.model : null;
+    if (!ent.device_id || !model || model === "Organization" || model.startsWith("Server")) return null;
+    return { config: { type: `custom:${MONITOR_CARD_TYPE}`, entity: entityId } };
+  },
+});
+
+if (!w.customStrategies.some((s) => s.type === "watchfor" && s.strategyType === "dashboard")) {
+  w.customStrategies.push({
+    type: "watchfor",
+    strategyType: "dashboard",
+    name: "WatchFor",
+    description: "A ready-made dashboard: problems now, open incidents, websites & APIs, servers and home health. Updates itself.",
+    documentationURL: DOCS,
+  });
+}
+
+console.info(`%c WATCHFOR-CARD %c ${VERSION} `, "color:#fff;background:#0758fc;font-weight:600", "color:#0758fc;background:transparent");

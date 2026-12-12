@@ -1,0 +1,895 @@
+"""Home Assistant → WatchFor: heartbeat monitors, pings and planned restarts.
+
+One heartbeat monitor per watch. While a watch is fine Home Assistant sends
+a success ping; when it breaks it sends ``/fail`` with a short human reason,
+and a success ping again on recovery. Pings go out on change (debounced,
+at most one per monitor every 10 s) plus a keepalive every 10 minutes, so a
+quiet home sends a handful of requests an hour.
+
+The "Home Assistant online" monitor is the dead-man switch: a ping every
+minute, and WatchFor alerts when they stop. A clean stop (restart, update)
+opens a short maintenance window first, so planned restarts never alert;
+if Home Assistant does not come back before the window ends, the alert
+goes out as usual.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Coroutine, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+import hashlib
+from typing import TYPE_CHECKING, Any, Final
+
+import aiohttp
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    HassJob,
+    HomeAssistant,
+    callback,
+)
+from homeassistant.helpers import (
+    entity_registry as er,
+    instance_id,
+    issue_registry as ir,
+)
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
+from homeassistant.util import dt as dt_util
+
+from . import describe
+from .api import (
+    Monitor,
+    WatchForClient,
+    WatchForConnectionError,
+    WatchForError,
+    WatchForForbiddenError,
+    WatchForNotFoundError,
+    WatchForRateLimitError,
+    send_ping,
+)
+from .const import (
+    ALIVE_PERIOD_SECONDS,
+    CONF_EXTRA_TAGS,
+    CONF_HEARTBEATS,
+    CONF_OUTSIDE_MONITORS,
+    CONF_PRESETS,
+    CONF_RESTART_GRACE_MINUTES,
+    CONF_SILENCE_MINUTES,
+    CONF_WATCHES,
+    DEFAULT_RESTART_GRACE_MINUTES,
+    DEFAULT_SILENCE_MINUTES,
+    DOMAIN,
+    EVALUATION_DEBOUNCE_SECONDS,
+    LOGGER,
+    MIN_PING_GAP_SECONDS,
+    PRESET_ALIVE,
+    PRESET_BACKUPS,
+    PRESET_DEVICE_HEALTH,
+    PRESET_SYSTEM_HEALTH,
+    SIGNAL_STATUS_UPDATED,
+    SIGNAL_WATCHES_UPDATED,
+    TAG_HOME_ASSISTANT,
+    USER_AGENT,
+    WATCH_GRACE_SECONDS,
+    WATCH_KEEPALIVE_SECONDS,
+)
+from .watches import (
+    BackupEvaluator,
+    CustomEvaluator,
+    DeviceHealthEvaluator,
+    Evaluator,
+    SystemHealthEvaluator,
+    WatchResult,
+    WatchSpec,
+    describe_rule,
+)
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+
+PRESET_LABELS: Final = {
+    PRESET_ALIVE: "Home Assistant online",
+    PRESET_BACKUPS: "Backups",
+    PRESET_DEVICE_HEALTH: "Device health",
+    PRESET_SYSTEM_HEALTH: "System health",
+}
+RESTART_WINDOW_SUFFIX: Final = "Home Assistant restart"
+STOP_CALL_TIMEOUT: Final = 6.0
+RESTART_WINDOW_CLEANUP_DELAY: Final = 90.0
+OCCURRENCE_MIN_GAP: Final = 60.0
+
+
+async def async_instance_tag(hass: HomeAssistant) -> str:
+    """Return a short tag that identifies this Home Assistant instance."""
+    uuid = await instance_id.async_get(hass)
+    return "ha-" + hashlib.sha256(uuid.encode()).hexdigest()[:8]
+
+
+def preset_label(hass: HomeAssistant, key: str) -> str:
+    """Name of a built-in watch in the system language ("Device health")."""
+    return describe.text(describe.language(hass), f"preset_{key}")
+
+
+def monitor_name(hass: HomeAssistant, label: str) -> str:
+    """Return '<home name> · <label>'."""
+    home = (hass.config.location_name or "Home").strip() or "Home"
+    return f"{home} · {label}"[:120]
+
+
+async def async_monitor_tags(
+    hass: HomeAssistant, options: Mapping[str, Any]
+) -> list[str]:
+    """Tags for every monitor this integration creates."""
+    tags = [TAG_HOME_ASSISTANT, await async_instance_tag(hass)]
+    for tag in options.get(CONF_EXTRA_TAGS) or []:
+        clean = str(tag).strip().lower()
+        if clean and clean not in tags:
+            tags.append(clean)
+    return tags
+
+
+def _heartbeat_settings(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    key: str,
+    spec: WatchSpec | None,
+) -> tuple[str, str, dict[str, Any]]:
+    """Name, description and heartbeat schedule of one preset or watch."""
+    if spec is not None:
+        name = monitor_name(hass, spec.name)
+        description = (
+            "Created by Home Assistant (WatchFor integration). "
+            + describe_rule(hass, spec)
+        )
+    else:
+        name = monitor_name(hass, preset_label(hass, key))
+        description = (
+            "Created by Home Assistant (WatchFor integration): "
+            + PRESET_LABELS[key]
+            + "."
+        )
+    if key == PRESET_ALIVE:
+        silence = int(options.get(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES))
+        schedule: dict[str, Any] = {
+            "scheduleMode": "period",
+            "periodSeconds": ALIVE_PERIOD_SECONDS,
+            "graceSeconds": max(silence * 60 - ALIVE_PERIOD_SECONDS, 60),
+        }
+    elif spec is not None and spec.is_schedule:
+        schedule = {
+            "scheduleMode": "cron",
+            "cronExpression": spec.cron_expression(),
+            "timezone": str(hass.config.time_zone),
+            "graceSeconds": int(max(spec.for_minutes, 1) * 60),
+        }
+    else:
+        schedule = {
+            "scheduleMode": "period",
+            "periodSeconds": WATCH_KEEPALIVE_SECONDS,
+            "graceSeconds": WATCH_GRACE_SECONDS,
+        }
+    return name, description, schedule
+
+
+async def async_create_heartbeat(
+    hass: HomeAssistant,
+    client: WatchForClient,
+    options: Mapping[str, Any],
+    *,
+    key: str,
+    spec: WatchSpec | None = None,
+) -> dict[str, str]:
+    """Create the heartbeat monitor for one preset or watch.
+
+    Returns ``{"monitor_id", "ping_url", "name"}`` for the entry data.
+    Raises WatchForError (WatchForForbiddenError for plan limits and
+    read-only keys) when WatchFor refuses.
+    """
+    tags = await async_monitor_tags(hass, options)
+    name, description, schedule = _heartbeat_settings(hass, options, key, spec)
+    monitor = await client.create_heartbeat(
+        name,
+        period_seconds=schedule.get("periodSeconds"),
+        grace_seconds=schedule["graceSeconds"],
+        cron_expression=schedule.get("cronExpression"),
+        timezone=schedule.get("timezone"),
+        tags=tags,
+        description=description,
+    )
+    await _tune_rules(client, monitor, key=key, spec=spec, fresh=True)
+    if not monitor.ping_url:
+        refreshed = await client.get_monitor(monitor.id)
+        monitor = refreshed
+    return {"monitor_id": monitor.id, "ping_url": monitor.ping_url or "", "name": name}
+
+
+async def async_update_heartbeat(
+    hass: HomeAssistant,
+    client: WatchForClient,
+    options: Mapping[str, Any],
+    *,
+    key: str,
+    spec: WatchSpec | None,
+    ref: Mapping[str, Any],
+) -> dict[str, str]:
+    """Change an existing heartbeat monitor in place.
+
+    Keeps the monitor id, its history, notification routing and ping URL.
+    Only when the monitor no longer exists in WatchFor is a new one created.
+    """
+    monitor_id = str(ref.get("monitor_id") or "")
+    name, description, schedule = _heartbeat_settings(hass, options, key, spec)
+    try:
+        monitor = await client.update_monitor(
+            monitor_id,
+            {"name": name, "description": description, "config": schedule},
+        )
+    except WatchForNotFoundError:
+        return await async_create_heartbeat(hass, client, options, key=key, spec=spec)
+    await _tune_rules(client, monitor, key=key, spec=spec)
+    return {
+        "monitor_id": monitor_id,
+        "ping_url": str(monitor.ping_url or ref.get("ping_url") or ""),
+        "name": name,
+    }
+
+
+async def _tune_rules(
+    client: WatchForClient,
+    monitor: Monitor,
+    *,
+    key: str,
+    spec: WatchSpec | None,
+    fresh: bool = False,
+) -> None:
+    """Watches alert on /fail only; the online monitor covers silence.
+
+    Reconciles both ways, so editing a watch can also undo earlier tweaks.
+    A fresh monitor has WatchFor's defaults (Missed Schedule on, Run Failed
+    warning), so nothing is read when those are already right.
+    """
+    want_missed = key == PRESET_ALIVE or (spec is not None and spec.is_schedule)
+    critical = spec is not None and spec.severity == "critical"
+    severity = "critical" if critical else "warning"
+    if fresh and want_missed and not critical:
+        return
+    try:
+        rules = await client.list_alert_rules(monitor.id)
+        for rule in rules:
+            if "heartbeat.missed" in rule.metric and rule.enabled != want_missed:
+                await client.update_alert_rule(
+                    monitor.id, rule.id, {"enabled": want_missed}
+                )
+            elif "heartbeat.run_failed" in rule.metric and rule.severity != severity:
+                await client.update_alert_rule(
+                    monitor.id, rule.id, {"severity": severity}
+                )
+    except WatchForError as err:
+        LOGGER.debug("Could not tune alert rules of %s: %s", monitor.id, err)
+
+
+@dataclass(slots=True)
+class Runner:
+    """Ping state of one heartbeat monitor."""
+
+    key: str
+    name: str
+    kind: str
+    monitor_id: str
+    ping_url: str
+    evaluator: Evaluator | None = None
+    result: WatchResult | None = None
+    sent_ok: bool | None = None
+    sent_reason: str | None = None
+    last_ping: datetime | None = None
+    last_error: str | None = None
+    pending: bool = False
+    timer: CALLBACK_TYPE | None = None
+    missing: bool = False
+    last_occurrence: datetime | None = None
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def state(self) -> str:
+        """ok, failing or unknown (for the card and diagnostics)."""
+        if self.result is None or self.result.ok is None:
+            return "unknown"
+        return "ok" if self.result.ok else "failing"
+
+
+class HeartbeatManager:
+    """Runs every watch of one config entry."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry[Any],
+        client: WatchForClient,
+        *,
+        can_write: bool,
+    ) -> None:
+        """Prepare runners from the entry data; nothing starts yet."""
+        self.hass = hass
+        self.entry = entry
+        self.client = client
+        self.can_write = can_write
+        self.session: aiohttp.ClientSession = async_get_clientsession(hass)
+        self.runners: dict[str, Runner] = {}
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._stopping = False
+        self.pings_sent = 0
+
+    # ------------------------------------------------------------ lifecycle
+
+    def _enabled_keys(self) -> dict[str, WatchSpec | None]:
+        options = self.entry.options
+        presets = options.get(CONF_PRESETS) or {}
+        keys: dict[str, WatchSpec | None] = {
+            key: None
+            for key in (
+                PRESET_ALIVE,
+                PRESET_BACKUPS,
+                PRESET_DEVICE_HEALTH,
+                PRESET_SYSTEM_HEALTH,
+            )
+            if presets.get(key)
+        }
+        for raw in options.get(CONF_WATCHES) or []:
+            spec = WatchSpec.from_dict(raw)
+            keys[spec.key] = spec
+        return keys
+
+    def _evaluator(self, key: str, spec: WatchSpec | None) -> Evaluator | None:
+        options = self.entry.options
+        name = spec.name if spec else preset_label(self.hass, key)
+        if spec is not None:
+            return CustomEvaluator(self.hass, spec)
+        if key == PRESET_BACKUPS:
+            return BackupEvaluator(self.hass, key, name, options)
+        if key == PRESET_DEVICE_HEALTH:
+            return DeviceHealthEvaluator(self.hass, key, name, options)
+        if key == PRESET_SYSTEM_HEALTH:
+            return SystemHealthEvaluator(self.hass, key, name, options)
+        return None
+
+    async def async_provision_missing(self) -> list[str]:
+        """Create monitors for enabled watches that have none yet."""
+        if not self.can_write:
+            return []
+        stored: dict[str, Any] = dict(self.entry.data.get(CONF_HEARTBEATS) or {})
+        created: list[str] = []
+        failed: list[str] = []
+        for key, spec in self._enabled_keys().items():
+            if key in stored:
+                continue
+            try:
+                stored[key] = await async_create_heartbeat(
+                    self.hass, self.client, self.entry.options, key=key, spec=spec
+                )
+                created.append(key)
+            except WatchForForbiddenError as err:
+                failed.append(key)
+                self._issue_heartbeat_failed(err, plan_limit=err.is_plan_limit)
+                break
+            except WatchForError as err:
+                failed.append(key)
+                self._issue_heartbeat_failed(err, plan_limit=False)
+        if created:
+            self.hass.config_entries.async_update_entry(
+                self.entry, data={**self.entry.data, CONF_HEARTBEATS: stored}
+            )
+        if not failed:
+            ir.async_delete_issue(
+                self.hass, DOMAIN, f"heartbeat_failed_{self.entry.entry_id}"
+            )
+        return created
+
+    @callback
+    def _issue_heartbeat_failed(self, err: WatchForError, *, plan_limit: bool) -> None:
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"heartbeat_failed_{self.entry.entry_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="plan_limit" if plan_limit else "heartbeat_failed",
+            translation_placeholders={
+                "organization": self.entry.title,
+                "error": err.message[:200],
+            },
+            learn_more_url="https://watchfor.io/pricing" if plan_limit else None,
+        )
+
+    async def async_start(self) -> None:
+        """Create missing monitors, start evaluators, timers and listeners."""
+        await self.async_provision_missing()
+        stored: Mapping[str, Any] = self.entry.data.get(CONF_HEARTBEATS) or {}
+        for key, spec in self._enabled_keys().items():
+            ref = stored.get(key)
+            if not ref or not ref.get("ping_url"):
+                continue
+            evaluator = self._evaluator(key, spec)
+            runner = Runner(
+                key=key,
+                name=spec.name if spec else preset_label(self.hass, key),
+                kind="custom" if spec else "preset",
+                monitor_id=str(ref.get("monitor_id", "")),
+                ping_url=str(ref["ping_url"]),
+                evaluator=evaluator,
+            )
+            self.runners[key] = runner
+            if evaluator is not None:
+                await evaluator.async_start(
+                    self._make_on_change(runner), self._make_on_occurrence(runner)
+                )
+
+        if PRESET_ALIVE in self.runners:
+            # The pings themselves come from the AlivePinger, which runs even
+            # while the WatchFor API is unreachable. Here: show it as OK and
+            # remove a planned-restart window once Home Assistant is back.
+            self.runners[PRESET_ALIVE].result = WatchResult(True, "")
+            async_ensure_alive_pinger(self.hass, self.entry)
+            self._unsubs.append(
+                async_call_later(
+                    self.hass,
+                    RESTART_WINDOW_CLEANUP_DELAY,
+                    HassJob(
+                        self._schedule_restart_cleanup,
+                        "watchfor restart cleanup",
+                        cancel_on_shutdown=True,
+                    ),
+                )
+            )
+            # A plain listener: its remover stays valid after the event fired
+            # (a listen_once remover would log an error on a later unload).
+            self._unsubs.append(
+                self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._on_stop)
+            )
+        self._unsubs.append(
+            async_track_time_interval(
+                self.hass,
+                self._tick,
+                timedelta(seconds=60),
+                name="WatchFor watches",
+                cancel_on_shutdown=True,
+            )
+        )
+        self._remove_stale_watch_entities()
+        self._notify()
+        self._unsubs.append(async_at_started(self.hass, self._on_started))
+
+    @callback
+    def _remove_stale_watch_entities(self) -> None:
+        """Drop the problem sensors of watches that were removed."""
+        registry = er.async_get(self.hass)
+        prefix = f"{self.entry.runtime_data.organization_id}_watch_"
+        wanted = set(self._enabled_keys())
+        for entity in er.async_entries_for_config_entry(registry, self.entry.entry_id):
+            if not entity.unique_id.startswith(prefix):
+                continue
+            if entity.unique_id.removeprefix(prefix) not in wanted:
+                registry.async_remove(entity.entity_id)
+
+    @callback
+    def _on_started(self, _: HomeAssistant) -> None:
+        self._background(self._first_round(), "watchfor first heartbeat round")
+
+    @callback
+    def _background(self, coro: Coroutine[Any, Any, Any], name: str) -> None:
+        """Run a task that is cancelled when the entry unloads."""
+        if self._stopping:
+            coro.close()
+            return
+        self.entry.async_create_background_task(self.hass, coro, name)
+
+    async def _first_round(self) -> None:
+        for runner in self.runners.values():
+            if runner.evaluator is None:
+                continue
+            if runner.evaluator.sends_keepalive:
+                await self._evaluate_and_ping(runner, force=True)
+            else:
+                await self._arm(runner)
+
+    async def _arm(self, runner: Runner) -> None:
+        """Arm a "must happen by" schedule without counting as a check-in.
+
+        WatchFor only expects a heartbeat after its first ping. A /start ping
+        arms the schedule but is not a check-in, so a daily deadline alerts
+        even if the event never happened yet.
+        """
+        if runner.missing:
+            return
+        try:
+            await send_ping(
+                self.session, runner.ping_url, "start", None, user_agent=USER_AGENT
+            )
+        except WatchForError as err:
+            runner.last_error = err.code or str(err.status)
+            LOGGER.debug("Could not arm %s: %s", runner.key, err)
+
+    @callback
+    def async_stop(self) -> None:
+        """Stop evaluators and timers (entry unload)."""
+        self._stopping = True
+        while self._unsubs:
+            self._unsubs.pop()()
+        for runner in self.runners.values():
+            if runner.timer:
+                runner.timer()
+                runner.timer = None
+            if runner.evaluator is not None:
+                runner.evaluator.stop()
+
+    @callback
+    def _notify(self) -> None:
+        """Tell entities and the card that a watch changed."""
+        async_dispatcher_send(
+            self.hass, SIGNAL_WATCHES_UPDATED.format(self.entry.entry_id)
+        )
+        async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED)
+
+    # --------------------------------------------------------------- pinging
+
+    def _make_on_change(self, runner: Runner) -> Callable[[], None]:
+        @callback
+        def on_change() -> None:
+            if runner.timer is not None or self._stopping:
+                return
+
+            @callback
+            def fire(_: datetime) -> None:
+                runner.timer = None
+                self._background(
+                    self._evaluate_and_ping(runner), f"watchfor evaluate {runner.key}"
+                )
+
+            runner.timer = async_call_later(
+                self.hass, EVALUATION_DEBOUNCE_SECONDS, fire
+            )
+
+        return on_change
+
+    def _make_on_occurrence(self, runner: Runner) -> Callable[[str], None]:
+        @callback
+        def on_occurrence(what: str) -> None:
+            now = dt_util.utcnow()
+            if (
+                runner.last_occurrence is not None
+                and (now - runner.last_occurrence).total_seconds() < OCCURRENCE_MIN_GAP
+            ):
+                return
+            runner.last_occurrence = now
+            runner.result = WatchResult(True, what)
+            self._notify()
+            self._background(
+                self._ping(runner, ok=True, body=f"Happened: {what}"[:200]),
+                f"watchfor occurrence {runner.key}",
+            )
+
+        return on_occurrence
+
+    async def _tick(self, now: datetime) -> None:
+        for runner in list(self.runners.values()):
+            evaluator = runner.evaluator
+            if evaluator is None or not evaluator.sends_keepalive:
+                continue
+            await self._evaluate_and_ping(runner)
+
+    async def _evaluate_and_ping(self, runner: Runner, *, force: bool = False) -> None:
+        evaluator = runner.evaluator
+        if evaluator is None or self._stopping:
+            return
+        now = dt_util.utcnow()
+        result = evaluator.evaluate(now)
+        changed = runner.result != result
+        runner.result = result
+        if changed:
+            self._notify()
+        if result.ok is None:
+            return
+        since_last = (
+            (now - runner.last_ping).total_seconds() if runner.last_ping else None
+        )
+        state_changed = result.ok != runner.sent_ok
+        reason_changed = result.reason != runner.sent_reason
+        keepalive_due = since_last is None or since_last >= WATCH_KEEPALIVE_SECONDS
+        if not (
+            force
+            or state_changed
+            or keepalive_due
+            or (reason_changed and not result.ok and (since_last or 0) >= 60)
+        ):
+            return
+        if since_last is not None and since_last < MIN_PING_GAP_SECONDS:
+            delay = MIN_PING_GAP_SECONDS - since_last
+            if runner.timer is None:
+
+                @callback
+                def later(_: datetime) -> None:
+                    runner.timer = None
+                    self._background(
+                        self._evaluate_and_ping(runner),
+                        f"watchfor evaluate {runner.key}",
+                    )
+
+                runner.timer = async_call_later(self.hass, delay, later)
+            return
+        await self._ping(runner, ok=bool(result.ok), body=result.reason)
+
+    async def _ping(self, runner: Runner, *, ok: bool, body: str | None) -> bool:
+        if runner.missing:
+            return False
+        try:
+            await send_ping(
+                self.session,
+                runner.ping_url,
+                "success" if ok else "fail",
+                body,
+                user_agent=USER_AGENT,
+            )
+        except WatchForRateLimitError:
+            runner.last_error = "rate_limited"
+            return False
+        except WatchForConnectionError as err:
+            runner.last_error = "connection"
+            LOGGER.debug("Ping for %s not delivered: %s", runner.key, err)
+            return False
+        except WatchForError as err:
+            runner.last_error = err.code or str(err.status)
+            if err.status == 404:
+                runner.missing = True
+                self._issue_missing(runner)
+            return False
+        self.pings_sent += 1
+        runner.last_ping = dt_util.utcnow()
+        runner.sent_ok = ok
+        runner.sent_reason = (
+            body if not ok else (runner.result.reason if runner.result else None)
+        )
+        runner.last_error = None
+        return True
+
+    @callback
+    def _issue_missing(self, runner: Runner) -> None:
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"heartbeat_missing_{self.entry.entry_id}_{runner.key}",
+            is_fixable=True,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="heartbeat_missing",
+            translation_placeholders={"watch": runner.name},
+            data={
+                "entry_id": self.entry.entry_id,
+                "key": runner.key,
+                "watch": runner.name,
+            },
+        )
+
+    # ------------------------------------------------------- planned restarts
+
+    def _restart_window_name(self) -> str:
+        return monitor_name(self.hass, RESTART_WINDOW_SUFFIX)
+
+    async def _on_stop(self, _: Event[Any]) -> None:
+        """Open a short maintenance window so a restart does not alert."""
+        self._stopping = True
+        if not self.can_write:
+            return
+        monitor_ids = [r.monitor_id for r in self.runners.values() if r.monitor_id]
+        monitor_ids += list(self.entry.data.get(CONF_OUTSIDE_MONITORS) or [])
+        minutes = int(
+            self.entry.options.get(
+                CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES
+            )
+        )
+        try:
+            async with asyncio.timeout(STOP_CALL_TIMEOUT):
+                await self.client.create_maintenance_window(
+                    self._restart_window_name(),
+                    duration_minutes=minutes,
+                    monitor_ids=monitor_ids,
+                    description=(
+                        "Home Assistant is restarting. Alerts resume on their "
+                        f"own after {minutes} minutes if it does not come back."
+                    ),
+                    exclude_from_sla=True,
+                )
+        except (TimeoutError, WatchForError) as err:
+            LOGGER.debug("Could not open the restart window: %s", err)
+
+    @callback
+    def _schedule_restart_cleanup(self, _: datetime) -> None:
+        self._background(
+            self._cleanup_restart_windows(), "watchfor restart window cleanup"
+        )
+
+    async def _cleanup_restart_windows(self) -> None:
+        """Remove our restart window once pings flow again."""
+        if not self.can_write:
+            return
+        name = self._restart_window_name()
+        ours = {r.monitor_id for r in self.runners.values()}
+        ours |= set(self.entry.data.get(CONF_OUTSIDE_MONITORS) or [])
+        try:
+            windows = await self.client.list_maintenance_windows(
+                state="active", max_items=50
+            )
+            for window in windows:
+                if window.name == name and set(window.monitor_ids) <= ours:
+                    await self.client.delete_maintenance_window(window.id)
+        except WatchForError as err:
+            LOGGER.debug("Could not clean up the restart window: %s", err)
+
+    # ----------------------------------------------------------- inspection
+
+    def watches_payload(self) -> list[dict[str, Any]]:
+        """The ``watches`` list of the card payload."""
+        result: list[dict[str, Any]] = []
+        for runner in self.runners.values():
+            reason = runner.result.reason if runner.result else None
+            result.append(
+                {
+                    "id": runner.key,
+                    "name": runner.name,
+                    "kind": runner.kind,
+                    "state": runner.state,
+                    "reason": reason or None,
+                    "monitor_id": runner.monitor_id,
+                }
+            )
+        return result
+
+
+DATA_ALIVE: Final = f"{DOMAIN}_alive_pingers"
+
+
+class AlivePinger:
+    """The "Home Assistant online" dead-man switch.
+
+    Needs only the stored ping URL (no API key, no OAuth token), starts at the
+    very beginning of setup and keeps running while the WatchFor API is down,
+    rate-limited or the sign-in expired — those must never look like
+    "Home Assistant offline". Stops when the entry is unloaded, removed or
+    disabled.
+    """
+
+    def __init__(self, hass: HomeAssistant, entry_id: str, ping_url: str) -> None:
+        """Remember where to ping."""
+        self.hass = hass
+        self.entry_id = entry_id
+        self.ping_url = ping_url
+        self.session: aiohttp.ClientSession = async_get_clientsession(hass)
+        self.pings_sent = 0
+        self.last_ping: datetime | None = None
+        self.last_error: str | None = None
+        self.missing = False
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._task: asyncio.Task[None] | None = None
+
+    @callback
+    def start(self) -> None:
+        """Ping now and then every minute (until Home Assistant stops)."""
+        self._unsubs.append(
+            self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._on_stop)
+        )
+        self._unsubs.append(
+            async_track_time_interval(
+                self.hass,
+                self._tick,
+                timedelta(seconds=ALIVE_PERIOD_SECONDS),
+                name="WatchFor online heartbeat",
+                cancel_on_shutdown=True,
+            )
+        )
+        self._task = self.hass.async_create_background_task(
+            self._ping(), "watchfor online heartbeat"
+        )
+
+    @callback
+    def stop(self) -> None:
+        """Stop pinging."""
+        while self._unsubs:
+            self._unsubs.pop()()
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+
+    @callback
+    def _on_stop(self, _: Event[Any]) -> None:
+        self.stop()
+
+    async def _tick(self, _: datetime) -> None:
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is None or entry.disabled_by is not None:
+            async_stop_alive_pinger(self.hass, self.entry_id)
+            return
+        await self._ping()
+
+    async def _ping(self) -> None:
+        if self.missing:
+            return
+        try:
+            await send_ping(
+                self.session, self.ping_url, "success", None, user_agent=USER_AGENT
+            )
+        except WatchForError as err:
+            self.last_error = err.code or str(err.status)
+            if err.status == 404:
+                self.missing = True
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    f"heartbeat_missing_{self.entry_id}_{PRESET_ALIVE}",
+                    is_fixable=True,
+                    severity=ir.IssueSeverity.ERROR,
+                    translation_key="heartbeat_missing",
+                    translation_placeholders={
+                        "watch": preset_label(self.hass, PRESET_ALIVE)
+                    },
+                    data={
+                        "entry_id": self.entry_id,
+                        "key": PRESET_ALIVE,
+                        "watch": preset_label(self.hass, PRESET_ALIVE),
+                    },
+                )
+            LOGGER.debug("Online heartbeat not delivered: %s", self.last_error)
+            return
+        self.pings_sent += 1
+        self.last_ping = dt_util.utcnow()
+        self.last_error = None
+
+
+@callback
+def async_ensure_alive_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> None:
+    """Start (or keep) the online heartbeat of an entry from its stored URL."""
+    pingers: dict[str, AlivePinger] = hass.data.setdefault(DATA_ALIVE, {})
+    presets = entry.options.get(CONF_PRESETS) or {}
+    ref = (entry.data.get(CONF_HEARTBEATS) or {}).get(PRESET_ALIVE) or {}
+    ping_url = ref.get("ping_url") if presets.get(PRESET_ALIVE) else None
+    current = pingers.get(entry.entry_id)
+    if current is not None and current.ping_url == ping_url:
+        return
+    async_stop_alive_pinger(hass, entry.entry_id)
+    if ping_url:
+        pinger = AlivePinger(hass, entry.entry_id, str(ping_url))
+        pingers[entry.entry_id] = pinger
+        pinger.start()
+
+
+@callback
+def async_stop_alive_pinger(hass: HomeAssistant, entry_id: str) -> None:
+    """Stop the online heartbeat of an entry."""
+    pinger = hass.data.get(DATA_ALIVE, {}).pop(entry_id, None)
+    if pinger is not None:
+        pinger.stop()
+
+
+@callback
+def async_get_alive_pinger(hass: HomeAssistant, entry_id: str) -> AlivePinger | None:
+    """Return the running online heartbeat of an entry, if any."""
+    pinger: AlivePinger | None = hass.data.get(DATA_ALIVE, {}).get(entry_id)
+    return pinger
+
+
+async def async_delete_entry_monitors(
+    client: WatchForClient, heartbeats: Mapping[str, Any], *, pause_only: bool
+) -> None:
+    """Delete (or pause) every monitor this entry created."""
+    for ref in heartbeats.values():
+        monitor_id = ref.get("monitor_id") if isinstance(ref, Mapping) else None
+        if not monitor_id:
+            continue
+        try:
+            if pause_only:
+                await client.pause_monitor(str(monitor_id))
+            else:
+                await client.delete_monitor(str(monitor_id))
+        except WatchForError as err:
+            LOGGER.debug("Could not remove monitor %s: %s", monitor_id, err)

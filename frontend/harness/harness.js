@@ -1,0 +1,134 @@
+// Harness: mounts the WatchFor cards with a mock `hass`. Query: ?view=overview|layouts|states|big|tiles|strategy&theme=light|dark&lang=en|lt
+import "../watchfor-card.js";
+import { createHass } from "./mock.js";
+
+const q = new URLSearchParams(location.search);
+const view = q.get("view") || "overview";
+const dark = q.get("theme") === "dark";
+const lang = q.get("lang") || "en";
+const pushMs = Number(q.get("push") ?? 15000);
+document.documentElement.dataset.theme = dark ? "dark" : "light";
+document.getElementById("sub").textContent = `harness · ${view} · ${dark ? "dark" : "light"} · ${lang}`;
+
+const root = document.getElementById("view");
+const toastEl = document.getElementById("toast");
+let toastTimer;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toastEl.style.display = "none"), 2500);
+}
+document.addEventListener("hass-notification", (e) => showToast(e.detail.message));
+document.addEventListener("hass-more-info", (e) => showToast(`more-info → ${e.detail.entityId}`));
+
+const hassCache = new Map();
+function hassFor(scenario, opts = {}) {
+  const key = `${scenario}|${opts.language ?? lang}|${opts.admin ?? true}`;
+  if (!hassCache.has(key)) hassCache.set(key, createHass({ scenario, dark, language: opts.language ?? lang, admin: opts.admin ?? true, pushMs, count: Number(q.get("count") || 500), rateLimit: q.get("ratelimit") === "1" }));
+  return hassCache.get(key);
+}
+
+function card(type, config, scenario = "demo", opts) {
+  const el = document.createElement(type);
+  el.setConfig({ type: `custom:${type}`, ...config });
+  el.hass = hassFor(scenario, opts).hass;
+  return el;
+}
+const status = (config, scenario, opts) => card("watchfor-status-card", config, scenario, opts);
+const tile = (config, scenario, opts) => card("watchfor-monitor-card", config, scenario, opts);
+function col(children, cls = "") {
+  const c = document.createElement("div");
+  c.className = `col ${cls}`;
+  for (const ch of children) c.append(ch);
+  return c;
+}
+function heading(text) {
+  const h = document.createElement("h2");
+  h.className = "heading";
+  h.textContent = text;
+  return h;
+}
+function grid(children, cls = "") {
+  const g = document.createElement("div");
+  g.className = `tiles ${cls}`;
+  for (const ch of children) g.append(ch);
+  return g;
+}
+
+const views = {
+  overview() {
+    document.getElementById("viewtitle").textContent = "Home";
+    root.append(
+      col([status({ title: "WatchFor" })]),
+      col([
+        heading(lang === "lt" ? "Svetainės ir API" : "Websites & APIs"),
+        grid([
+          tile({ monitor_id: "website", image: "/local/house.svg" }),
+          tile({ monitor_id: "shop-api" }),
+          tile({ monitor_id: "booking" }),
+          tile({ monitor_id: "mail" }),
+        ]),
+        status({ title: lang === "lt" ? "Serveriai" : "Servers", show: ["hosts"], show_header: false }),
+      ]),
+      col([
+        status({ title: lang === "lt" ? "Namų sveikata" : "Home health", show: ["watches"], show_header: false }),
+        status({ title: lang === "lt" ? "Visi monitoriai" : "All monitors", show: ["monitors"], layout: "compact", show_header: false }),
+      ]),
+    );
+  },
+  layouts() {
+    document.getElementById("viewtitle").textContent = "Layouts";
+    root.append(
+      col([status({ title: "List + sparklines", show_sparklines: true }, "incident")]),
+      col([status({ title: "Grid", layout: "grid" }, "incident")]),
+      col([status({ title: "Compact", layout: "compact" }, "incident"), status({ title: "Problems only", status_filter: "problems" }, "incident")]),
+    );
+  },
+  states() {
+    document.getElementById("viewtitle").textContent = "States";
+    root.append(
+      col([status({ title: "WatchFor" }, "allgood"), status({ title: "Problems only", status_filter: "problems", show: ["monitors"] }, "allgood")]),
+      col([status({ title: "WatchFor" }, "notsetup"), status({ title: "Shop" }, "empty"), status({ title: "Tagged", show: ["monitors"], tags: ["nothing-has-this"] })]),
+      col([status({ title: "Loading" }, "loading"), status({ title: "Error" }, "error"), status({ title: "Not an admin" }, "incident", { admin: false })]),
+    );
+  },
+  big() {
+    document.getElementById("viewtitle").textContent = "Large organization";
+    root.append(
+      col([status({ title: "Fleet (500 monitors)" }, "big")]),
+      col([status({ title: "Grid", layout: "grid", show: ["monitors"] }, "big")]),
+      col([status({ title: "Compact", layout: "compact" }, "big")]),
+    );
+  },
+  tiles() {
+    document.getElementById("viewtitle").textContent = "Monitor tiles";
+    root.append(
+      col([tile({ monitor_id: "website", image: "/local/house.svg" }), tile({ monitor_id: "booking" }, "incident")]),
+      col([tile({ monitor_id: "shop-api" }), tile({ monitor_id: "router", name: "Office internet", icon: "mdi:router-wireless" })]),
+      col([tile({ monitor_id: "portal", tap_action: "open-watchfor" }), tile({ monitor_id: "does-not-exist" }), tile({})]),
+    );
+  },
+  async strategy() {
+    document.getElementById("viewtitle").textContent = "WatchFor dashboard (strategy)";
+    const Strategy = customElements.get("ll-strategy-dashboard-watchfor");
+    const { hass } = hassFor(q.get("scenario") || "demo");
+    const cfg = await Strategy.generate({ type: "custom:watchfor" }, hass);
+    root.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+    for (const section of cfg.views[0].sections) {
+      const c = col([], section.column_span === 2 ? "span2" : "");
+      const tilesBox = grid([], section.column_span === 2 ? "three" : "");
+      for (const cc of section.cards) {
+        if (cc.type === "heading") c.append(heading(cc.heading));
+        else if (cc.type === "custom:watchfor-monitor-card") tilesBox.append(tile(cc, q.get("scenario") || "demo"));
+        else c.append(status(cc, q.get("scenario") || "demo"));
+      }
+      if (tilesBox.children.length) c.append(tilesBox);
+      root.append(c);
+    }
+    window.__strategyConfig = cfg;
+  },
+};
+
+await views[view]?.();
+window.__wf = { hassCache, ready: true };

@@ -1,0 +1,62 @@
+[project]
+name = "watchfor-home-assistant"
+version = "0.1.0"
+description = "WatchFor for Home Assistant: outside-in monitoring of your home and your WatchFor monitors inside Home Assistant"
+requires-python = ">=3.14.2"
+license = "MIT"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]
+# Upstream only (Home Assistant core http server, the backoff library, aiohttp
+# app keys in HA core); the integration's own code emits no warnings.
+filterwarnings = [
+  "ignore::DeprecationWarning:pytest_homeassistant.*",
+  "ignore::DeprecationWarning:homeassistant.components.http.*",
+  "ignore::DeprecationWarning:backoff.*",
+  "ignore:It is recommended to use web:Warning",
+]
+
+[tool.coverage.run]
+source = ["custom_components.watchfor"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+extend-exclude = ["frontend", "custom_components/watchfor/frontend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "D", "N", "S", "C4", "PT", "RET", "TRY", "BLE", "LOG", "G"]
+ignore = ["D401", "D400", "D415", "S101", "RUF001", "RUF002", "RUF003", "B027", "N818", "PLR1704", "SIM102", "S110", "E501", "D203", "D213", "PLR0913", "PLR2004", "TRY003", "PLR0911", "PLR0912", "PLR0915", "D107", "RUF012", "TRY400", "TRY300"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D", "PLR", "S105", "S106", "SLF001", "ARG", "BLE", "PT011"]
+"scripts/**" = ["D", "S", "T", "BLE", "PLR", "ASYNC", "E402"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components", "tests"]
+combine-as-imports = true
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = false
+ignore_missing_imports = false
+exclude = ["frontend/", "custom_components/watchfor/frontend/"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_untyped_decorators = false
+disallow_incomplete_defs = false
+warn_return_any = false

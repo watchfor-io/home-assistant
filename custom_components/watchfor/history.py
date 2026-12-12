@@ -1,0 +1,184 @@
+"""On-demand monitor history for the card (sparklines + uptime bars).
+
+Nothing is stored in Home Assistant's database: the card asks, we fetch one
+``GET /monitors/{id}/uptime`` from WatchFor, downsample it to at most 120
+points, and keep the answer in memory for 2–10 minutes (bounded cache).
+"""
+
+from __future__ import annotations
+
+from collections import OrderedDict
+from datetime import datetime, timedelta
+import time
+from typing import TYPE_CHECKING, Any, Final
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .api import WatchForError, parse_datetime
+from .const import DOMAIN
+
+if TYPE_CHECKING:
+    from .coordinator import WatchForConfigEntry
+
+MAX_POINTS: Final = 120
+CACHE_TTL: Final = {"24h": 120.0, "7d": 300.0, "30d": 600.0}
+CACHE_SIZE: Final = 64
+FETCHES_PER_MINUTE: Final = 20
+BARS: Final = {
+    "24h": (24, timedelta(hours=1)),
+    "7d": (28, timedelta(hours=6)),
+    "30d": (30, timedelta(days=1)),
+}
+DATA_CACHE: Final = f"{DOMAIN}_history_cache"
+DATA_BUDGET: Final = f"{DOMAIN}_history_budget"
+
+
+class HistoryRateLimited(Exception):
+    """Too many history fetches this minute."""
+
+
+def downsample(
+    points: list[dict[str, Any]], limit: int = MAX_POINTS
+) -> list[dict[str, Any]]:
+    """Merge neighbouring buckets so at most ``limit`` points remain."""
+    if len(points) <= limit:
+        return points
+    size = -(-len(points) // limit)
+    merged: list[dict[str, Any]] = []
+    for start in range(0, len(points), size):
+        chunk = points[start : start + size]
+        checks = sum(int(p.get("checks") or 0) for p in chunk)
+        failed = sum(int(p.get("failed") or 0) for p in chunk)
+        weighted = [
+            (int(p["avg_ms"]), int(p.get("checks") or 1))
+            for p in chunk
+            if p.get("avg_ms") is not None
+        ]
+        total_weight = sum(w for _, w in weighted)
+        avg = (
+            round(sum(v * w for v, w in weighted) / total_weight)
+            if total_weight
+            else None
+        )
+        maxes = [int(p["max_ms"]) for p in chunk if p.get("max_ms") is not None]
+        merged.append(
+            {
+                "t": chunk[0]["t"],
+                "avg_ms": avg,
+                "max_ms": max(maxes) if maxes else None,
+                "checks": checks,
+                "failed": failed,
+            }
+        )
+    return merged
+
+
+def build_bars(
+    incidents: list[dict[str, Any]], range_key: str, now: datetime
+) -> list[dict[str, Any]]:
+    """Status-page style bars from the incidents that overlapped the period."""
+    count, width = BARS[range_key]
+    start = now - count * width
+    spans: list[tuple[datetime, datetime, str]] = []
+    for incident in incidents:
+        began = parse_datetime(incident.get("started_at"))
+        if began is None:
+            continue
+        ended = parse_datetime(incident.get("resolved_at")) or now
+        spans.append((began, ended, str(incident.get("severity") or "critical")))
+    bars: list[dict[str, Any]] = []
+    for index in range(count):
+        bar_start = start + index * width
+        bar_end = bar_start + width
+        down = timedelta()
+        degraded = False
+        for began, ended, severity in spans:
+            overlap = min(ended, bar_end) - max(began, bar_start)
+            if overlap.total_seconds() <= 0:
+                continue
+            if severity == "critical":
+                down += overlap
+            else:
+                degraded = True
+        pct = round(100 - 100 * down / width, 3)
+        status = (
+            "down" if down.total_seconds() > 0 else ("degraded" if degraded else "up")
+        )
+        bars.append(
+            {
+                "start": bar_start.isoformat(),
+                "end": bar_end.isoformat(),
+                "status": status,
+                "uptime_pct": pct,
+                "downtime_s": int(down.total_seconds()),
+            }
+        )
+    return bars
+
+
+async def async_get_history(
+    hass: HomeAssistant, entry: WatchForConfigEntry, monitor_id: str, range_key: str
+) -> dict[str, Any]:
+    """Return the history payload (cached for 60 s)."""
+    cache: OrderedDict[tuple[str, str, str], tuple[float, dict[str, Any]]] = (
+        hass.data.setdefault(DATA_CACHE, OrderedDict())
+    )
+    key = (entry.entry_id, monitor_id, range_key)
+    now_mono = time.monotonic()
+    if (hit := cache.get(key)) is not None and hit[0] > now_mono:
+        cache.move_to_end(key)
+        return hit[1]
+
+    budget: list[float] = hass.data.setdefault(DATA_BUDGET, [])
+    budget[:] = [t for t in budget if now_mono - t < 60]
+    if len(budget) >= FETCHES_PER_MINUTE:
+        return {
+            "monitor_id": monitor_id,
+            "range": range_key,
+            "error": "rate_limited",
+            "retry_after": round(60 - (now_mono - budget[0])),
+        }
+    budget.append(now_mono)
+
+    client = entry.runtime_data.client
+    params: dict[str, str | int] = {"period": range_key}
+    if range_key != "30d":
+        params["series"] = "true"
+    try:
+        raw = await client.get_monitor_uptime(monitor_id, params)
+    except WatchForError as err:
+        return {
+            "monitor_id": monitor_id,
+            "range": range_key,
+            "error": err.code or "unavailable",
+        }
+    now = dt_util.utcnow()
+    series = raw.get("response_time_series") or []
+    points = [
+        {
+            "t": item.get("at"),
+            "avg_ms": item.get("avg_ms"),
+            "max_ms": item.get("max_ms"),
+            "checks": item.get("checks") or 0,
+            "failed": item.get("failed") or 0,
+        }
+        for item in series
+        if isinstance(item, dict) and item.get("at")
+    ]
+    incidents = [i for i in raw.get("incidents") or [] if isinstance(i, dict)]
+    result = {
+        "monitor_id": monitor_id,
+        "range": range_key,
+        "generated_at": now.isoformat(),
+        "uptime_pct": raw.get("uptime_percent"),
+        "avg_response_ms": raw.get("avg_response_time_ms"),
+        "incident_count": raw.get("incident_count") or len(incidents),
+        "bucket_seconds": raw.get("series_bucket_seconds"),
+        "points": downsample(points),
+        "bars": build_bars(incidents, range_key, now),
+    }
+    cache[key] = (now_mono + CACHE_TTL[range_key], result)
+    while len(cache) > CACHE_SIZE:
+        cache.popitem(last=False)
+    return result

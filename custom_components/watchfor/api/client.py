@@ -1,0 +1,616 @@
+"""Asynchronous client for the WatchFor REST API (``/api/v1``).
+
+Pure asyncio + aiohttp. The caller owns the :class:`aiohttp.ClientSession`
+and injects it; the client never creates or closes sessions. No Home
+Assistant imports, so the package can be published as a stand-alone
+library later without changes.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from datetime import UTC, datetime
+import json
+import logging
+import random
+import socket
+from typing import Any, Final
+from urllib.parse import quote
+
+import aiohttp
+
+from .exceptions import (
+    WatchForAuthenticationError,
+    WatchForConflictError,
+    WatchForConnectionError,
+    WatchForError,
+    WatchForForbiddenError,
+    WatchForNotFoundError,
+    WatchForRateLimitError,
+    WatchForServerError,
+    WatchForValidationError,
+)
+from .models import (
+    AlertRule,
+    Host,
+    Incident,
+    JsonDict,
+    KeyIdentity,
+    MaintenanceWindow,
+    Monitor,
+    MonitorMetrics,
+    Plan,
+    Summary,
+)
+from .prometheus import parse_monitor_metrics
+
+_LOGGER = logging.getLogger(__name__)
+
+DEFAULT_SERVER: Final = "https://watchfor.io"
+API_PATH: Final = "/api/v1"
+DEFAULT_TIMEOUT: Final = 20.0
+MAX_PAGE_SIZE: Final = 100
+RETRY_STATUSES: Final = frozenset({429, 502, 503, 504})
+# Statuses where the server guarantees nothing was done, so even a
+# non-idempotent request may be retried.
+SAFE_RETRY_STATUSES: Final = frozenset({429, 503})
+IDEMPOTENT_METHODS: Final = frozenset({"GET", "HEAD", "PUT", "DELETE"})
+
+type TokenProvider = Callable[[], Awaitable[str]]
+
+
+def normalize_server(server: str | None) -> str:
+    """Return the server origin without a trailing slash or API path."""
+    value = (server or DEFAULT_SERVER).strip().rstrip("/")
+    value = value.removesuffix(API_PATH)
+    if not value.startswith(("https://", "http://")):
+        value = f"https://{value}"
+    return value
+
+
+class WatchForClient:
+    """Client for one WatchFor organization.
+
+    ``auth`` is either a static API key (``wf_live_…``) or an async callable
+    returning a fresh OAuth access token. OAuth tokens act for a user, so
+    ``organization_id`` selects the organization they act on.
+    """
+
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        auth: str | TokenProvider,
+        *,
+        server: str | None = None,
+        organization_id: str | None = None,
+        user_agent: str = "watchfor-python",
+        timeout: float = DEFAULT_TIMEOUT,
+        max_retries: int = 3,
+        max_retry_wait: float = 30.0,
+    ) -> None:
+        """Create the client; nothing is sent until a method is called."""
+        self._session = session
+        self._auth = auth
+        self.server = normalize_server(server)
+        self.organization_id = organization_id
+        self._user_agent = user_agent
+        self._timeout = aiohttp.ClientTimeout(total=timeout)
+        self._max_retries = max_retries
+        self._max_retry_wait = max_retry_wait
+        self.request_count = 0
+        self.rate_limit_remaining: int | None = None
+        self.rate_limit_limit: int | None = None
+
+    @property
+    def base_url(self) -> str:
+        """Return the API base URL."""
+        return f"{self.server}{API_PATH}"
+
+    def dashboard_url(self, path: str = "") -> str:
+        """Return a link into the WatchFor dashboard."""
+        return f"{self.server}/dashboard/organization{path}"
+
+    async def _authorization(self) -> str:
+        if isinstance(self._auth, str):
+            return f"Bearer {self._auth}"
+        return f"Bearer {await self._auth()}"
+
+    async def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, str | int] | None = None,
+        json_body: Any = None,
+        expect_json: bool = True,
+    ) -> Any:
+        """Send a request with retries and map errors to exceptions."""
+        method = method.upper()
+        url = f"{self.base_url}{path}"
+        attempt = 0
+        while True:
+            attempt += 1
+            headers = {
+                "Authorization": await self._authorization(),
+                "Accept": "application/json" if expect_json else "text/plain",
+                "User-Agent": self._user_agent,
+            }
+            if self.organization_id and not isinstance(self._auth, str):
+                headers["X-WatchFor-Organization"] = self.organization_id
+            try:
+                self.request_count += 1
+                async with self._session.request(
+                    method,
+                    url,
+                    params=params,
+                    json=json_body,
+                    headers=headers,
+                    timeout=self._timeout,
+                ) as resp:
+                    self._track_rate_limit(resp)
+                    if resp.status < 400:
+                        if resp.status == 204:
+                            return None
+                        if not expect_json:
+                            return await resp.text()
+                        text = await resp.text()
+                        return json.loads(text) if text else None
+                    body = await resp.text()
+                    retry_after = _retry_after(resp)
+                    status = resp.status
+            except (TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
+                if attempt <= self._max_retries and method in IDEMPOTENT_METHODS:
+                    await asyncio.sleep(self._backoff(attempt, None))
+                    continue
+                raise WatchForConnectionError(
+                    f"Could not reach WatchFor at {self.server} ({type(err).__name__})"
+                ) from err
+
+            may_retry = status in SAFE_RETRY_STATUSES or (
+                status in RETRY_STATUSES and method in IDEMPOTENT_METHODS
+            )
+            if may_retry and attempt <= self._max_retries:
+                wait = self._backoff(attempt, retry_after)
+                if wait <= self._max_retry_wait:
+                    _LOGGER.debug(
+                        "WatchFor answered %s for %s %s, retrying in %.1fs",
+                        status,
+                        method,
+                        path,
+                        wait,
+                    )
+                    await asyncio.sleep(wait)
+                    continue
+            raise _error_from_response(status, body, retry_after)
+
+    def _backoff(self, attempt: int, retry_after: float | None) -> float:
+        if retry_after is not None:
+            return retry_after
+        return float(min(2 ** (attempt - 1), 16)) + random.uniform(0, 0.5)  # noqa: S311
+
+    def _track_rate_limit(self, resp: aiohttp.ClientResponse) -> None:
+        remaining = resp.headers.get("RateLimit-Remaining") or resp.headers.get(
+            "X-RateLimit-Remaining"
+        )
+        limit = resp.headers.get("RateLimit-Limit") or resp.headers.get(
+            "X-RateLimit-Limit"
+        )
+        if remaining is not None and remaining.isdigit():
+            self.rate_limit_remaining = int(remaining)
+        if limit is not None and limit.isdigit():
+            self.rate_limit_limit = int(limit)
+
+    async def _paginate(
+        self,
+        path: str,
+        params: dict[str, str | int],
+        *,
+        max_items: int,
+    ) -> AsyncIterator[JsonDict]:
+        cursor: str | None = None
+        seen = 0
+        while True:
+            page_params = dict(params)
+            page_params.setdefault("limit", MAX_PAGE_SIZE)
+            if cursor:
+                page_params["cursor"] = cursor
+            data = await self.request("GET", path, params=page_params)
+            rows = data.get("data") if isinstance(data, dict) else None
+            if not isinstance(rows, list):
+                return
+            for row in rows:
+                if isinstance(row, dict):
+                    yield row
+                    seen += 1
+                    if seen >= max_items:
+                        return
+            cursor = data.get("next_cursor")
+            if not data.get("has_more") or not isinstance(cursor, str):
+                return
+
+    # ----------------------------------------------------------------- account
+
+    async def get_me(self) -> KeyIdentity:
+        """Identify the credential (``GET /me``)."""
+        return KeyIdentity.from_api(await self.request("GET", "/me"))
+
+    async def list_organizations(self) -> list[JsonDict]:
+        """Organizations this credential can act on (``GET /organizations``)."""
+        data = await self.request("GET", "/organizations")
+        rows = data.get("data") if isinstance(data, dict) else None
+        return [row for row in rows or [] if isinstance(row, dict)]
+
+    async def get_plan(self) -> Plan:
+        """Current plan, limits and usage (``GET /plan``)."""
+        return Plan.from_api(await self.request("GET", "/plan"))
+
+    async def get_summary(self) -> Summary:
+        """Cheap organization snapshot (``GET /summary``)."""
+        return Summary.from_api(await self.request("GET", "/summary"))
+
+    async def list_locations(self) -> JsonDict:
+        """Probe locations (``GET /locations``), raw payload."""
+        data = await self.request("GET", "/locations")
+        return data if isinstance(data, dict) else {}
+
+    # ---------------------------------------------------------------- monitors
+
+    async def list_monitors(
+        self,
+        *,
+        tag: str | None = None,
+        status: str | None = None,
+        monitor_type: str | None = None,
+        ids: list[str] | None = None,
+        max_items: int = 1000,
+    ) -> list[Monitor]:
+        """List monitors, following pagination up to ``max_items``."""
+        params: dict[str, str | int] = {}
+        if tag:
+            params["tag"] = tag
+        if status:
+            params["status"] = status
+        if monitor_type:
+            params["type"] = monitor_type
+        if ids:
+            params["ids"] = ",".join(ids[:MAX_PAGE_SIZE])
+        return [
+            Monitor.from_api(row)
+            async for row in self._paginate("/monitors", params, max_items=max_items)
+        ]
+
+    async def get_monitor(self, monitor_id: str) -> Monitor:
+        """Get one monitor."""
+        return Monitor.from_api(
+            await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
+        )
+
+    async def create_monitor(self, body: Mapping[str, Any]) -> Monitor:
+        """Create a monitor (``POST /monitors``)."""
+        return Monitor.from_api(await self.request("POST", "/monitors", json_body=body))
+
+    async def create_heartbeat(
+        self,
+        name: str,
+        *,
+        period_seconds: int | None = None,
+        grace_seconds: int,
+        cron_expression: str | None = None,
+        timezone: str | None = None,
+        tags: list[str] | None = None,
+        description: str | None = None,
+    ) -> Monitor:
+        """Create a heartbeat monitor (period or cron schedule)."""
+        config: dict[str, Any] = {"graceSeconds": int(grace_seconds)}
+        if cron_expression:
+            config["scheduleMode"] = "cron"
+            config["cronExpression"] = cron_expression
+            config["timezone"] = timezone or "UTC"
+        else:
+            config["scheduleMode"] = "period"
+            config["periodSeconds"] = int(period_seconds or 300)
+        body: dict[str, Any] = {
+            "name": name[:120],
+            "type": "heartbeat",
+            "target": "heartbeat",
+            "config": config,
+        }
+        if tags:
+            body["tags"] = tags
+        if description:
+            body["description"] = description
+        return await self.create_monitor(body)
+
+    async def update_monitor(self, monitor_id: str, body: Mapping[str, Any]) -> Monitor:
+        """Partially update a monitor (``PATCH /monitors/{id}``)."""
+        return Monitor.from_api(
+            await self.request(
+                "PATCH", f"/monitors/{quote(monitor_id, safe='')}", json_body=dict(body)
+            )
+        )
+
+    async def delete_monitor(self, monitor_id: str) -> None:
+        """Delete a monitor and everything it owns."""
+        await self.request("DELETE", f"/monitors/{quote(monitor_id, safe='')}")
+
+    async def pause_monitor(self, monitor_id: str) -> Monitor:
+        """Pause checks (idempotent)."""
+        return Monitor.from_api(
+            await self.request("POST", f"/monitors/{quote(monitor_id, safe='')}/pause")
+        )
+
+    async def resume_monitor(self, monitor_id: str) -> Monitor:
+        """Resume checks (idempotent)."""
+        return Monitor.from_api(
+            await self.request("POST", f"/monitors/{quote(monitor_id, safe='')}/resume")
+        )
+
+    async def check_now(self, monitor_id: str) -> str:
+        """Dispatch one immediate check; returns the server's message."""
+        data = await self.request(
+            "POST", f"/monitors/{quote(monitor_id, safe='')}/check-now"
+        )
+        if isinstance(data, dict) and isinstance(data.get("message"), str):
+            return str(data["message"])
+        return "dispatched"
+
+    async def list_alert_rules(self, monitor_id: str) -> list[AlertRule]:
+        """List a monitor's alert rules."""
+        data = await self.request(
+            "GET", f"/monitors/{quote(monitor_id, safe='')}/alert-rules"
+        )
+        rows = data.get("data") if isinstance(data, dict) else data
+        return [AlertRule.from_api(row) for row in rows or [] if isinstance(row, dict)]
+
+    async def update_alert_rule(
+        self, monitor_id: str, rule_id: str, body: Mapping[str, Any]
+    ) -> AlertRule:
+        """Update or enable/disable an alert rule."""
+        return AlertRule.from_api(
+            await self.request(
+                "PATCH",
+                f"/monitors/{quote(monitor_id, safe='')}/alert-rules/{quote(rule_id, safe='')}",
+                json_body=dict(body),
+            )
+        )
+
+    async def get_monitor_uptime(
+        self, monitor_id: str, params: Mapping[str, str | int] | None = None
+    ) -> JsonDict:
+        """Uptime + response-time stats of one monitor (raw payload)."""
+        data = await self.request(
+            "GET", f"/monitors/{quote(monitor_id, safe='')}/uptime", params=params
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def get_monitor_checks(
+        self, monitor_id: str, params: Mapping[str, str | int] | None = None
+    ) -> JsonDict:
+        """Raw check history page of one monitor (raw payload)."""
+        data = await self.request(
+            "GET", f"/monitors/{quote(monitor_id, safe='')}/checks", params=params
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def get_latest_browser_run(self, monitor_id: str) -> JsonDict | None:
+        """Newest browser-check run with presigned screenshot URLs (15 min)."""
+        data = await self.request(
+            "GET", f"/monitors/{quote(monitor_id, safe='')}/runs", params={"limit": 1}
+        )
+        rows = data.get("data") if isinstance(data, dict) else None
+        if not rows or not isinstance(rows[0], dict) or not rows[0].get("run_id"):
+            return None
+        run_id = str(rows[0]["run_id"])
+        run = await self.request(
+            "GET",
+            f"/monitors/{quote(monitor_id, safe='')}/runs/{quote(run_id, safe='')}",
+        )
+        if not isinstance(run, dict):
+            return None
+        run.setdefault("timestamp", rows[0].get("timestamp"))
+        return run
+
+    async def download(
+        self, url: str, *, max_bytes: int = 5 * 1024 * 1024
+    ) -> tuple[bytes, str]:
+        """Download a presigned image (https only, no redirects, no credentials)."""
+        if not url.startswith("https://"):
+            raise WatchForError("Refusing a non-https download")
+        try:
+            async with self._session.get(
+                url,
+                timeout=self._timeout,
+                headers={"User-Agent": self._user_agent},
+                allow_redirects=False,
+            ) as resp:
+                if resp.status >= 300:
+                    raise WatchForError(
+                        f"Download failed with HTTP {resp.status}", status=resp.status
+                    )
+                content_type = resp.headers.get("Content-Type", "")
+                if not content_type.lower().startswith("image/"):
+                    raise WatchForError("Download is not an image")
+                data = await resp.content.read(max_bytes + 1)
+                if len(data) > max_bytes:
+                    raise WatchForError("Download too large")
+                return data, content_type
+        except (TimeoutError, aiohttp.ClientError) as err:
+            raise WatchForConnectionError(
+                f"Could not download ({type(err).__name__})"
+            ) from err
+
+    async def get_monitor_metrics(
+        self, *, tags: list[str] | None = None, include_hosts: bool = False
+    ) -> dict[str, MonitorMetrics]:
+        """Per-monitor numbers from the Prometheus export (Pro plan and above)."""
+        params: dict[str, str | int] = {
+            "include_hosts": "true" if include_hosts else "false"
+        }
+        if tags:
+            params["tag"] = ",".join(tags)
+        text = await self.request("GET", "/metrics", params=params, expect_json=False)
+        return parse_monitor_metrics(text if isinstance(text, str) else "")
+
+    # ------------------------------------------------------------------- hosts
+
+    async def list_hosts(self, *, max_items: int = 500) -> list[Host]:
+        """List hosts with their latest CPU/memory/disk sample."""
+        return [
+            Host.from_api(row)
+            async for row in self._paginate("/hosts", {}, max_items=max_items)
+        ]
+
+    # --------------------------------------------------------------- incidents
+
+    async def list_incidents(
+        self,
+        *,
+        status: str | None = None,
+        monitor_id: str | None = None,
+        since: datetime | None = None,
+        max_items: int = 100,
+    ) -> list[Incident]:
+        """List incidents, newest first."""
+        params: dict[str, str | int] = {}
+        if status:
+            params["status"] = status
+        if monitor_id:
+            params["monitor_id"] = monitor_id
+        if since:
+            params["since"] = since.astimezone(UTC).isoformat().replace("+00:00", "Z")
+        return [
+            Incident.from_api(row)
+            async for row in self._paginate("/incidents", params, max_items=max_items)
+        ]
+
+    async def get_incident(self, incident_id: int) -> Incident:
+        """Get one incident."""
+        return Incident.from_api(await self.request("GET", f"/incidents/{incident_id}"))
+
+    async def acknowledge_incident(self, incident_id: int) -> Incident:
+        """Acknowledge an incident (idempotent; resolved → conflict)."""
+        return Incident.from_api(
+            await self.request("POST", f"/incidents/{incident_id}/acknowledge")
+        )
+
+    async def resolve_incident(self, incident_id: int) -> Incident:
+        """Resolve an incident (asynchronous on the server)."""
+        return Incident.from_api(
+            await self.request("POST", f"/incidents/{incident_id}/resolve")
+        )
+
+    # ------------------------------------------------------------- maintenance
+
+    async def list_maintenance_windows(
+        self, *, state: str | None = None, max_items: int = 200
+    ) -> list[MaintenanceWindow]:
+        """List maintenance windows (newest start first)."""
+        params: dict[str, str | int] = {}
+        if state:
+            params["state"] = state
+        return [
+            MaintenanceWindow.from_api(row)
+            async for row in self._paginate(
+                "/maintenance-windows", params, max_items=max_items
+            )
+        ]
+
+    async def create_maintenance_window(
+        self,
+        name: str,
+        *,
+        duration_minutes: int,
+        starts_at: datetime | None = None,
+        monitor_ids: list[str] | None = None,
+        monitor_tags: list[str] | None = None,
+        description: str | None = None,
+        exclude_from_sla: bool = True,
+    ) -> MaintenanceWindow:
+        """Schedule a one-off window that silences alerts."""
+        start = (starts_at or datetime.now(UTC)).astimezone(UTC)
+        body: dict[str, Any] = {
+            "name": name[:120],
+            "startsAt": start.isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "durationMinutes": max(5, min(int(duration_minutes), 30 * 24 * 60)),
+            "recurrence": "once",
+            "suppressAlerts": True,
+            "markMaintenance": True,
+            "excludeFromSla": exclude_from_sla,
+        }
+        if monitor_ids:
+            body["monitorIds"] = monitor_ids
+        if monitor_tags:
+            body["monitorTags"] = monitor_tags
+        if description:
+            body["description"] = description
+        return MaintenanceWindow.from_api(
+            await self.request("POST", "/maintenance-windows", json_body=body)
+        )
+
+    async def complete_maintenance_window(self, window_id: str) -> None:
+        """End a running window now."""
+        await self.request(
+            "POST", f"/maintenance-windows/{quote(window_id, safe='')}/complete"
+        )
+
+    async def delete_maintenance_window(self, window_id: str) -> None:
+        """Delete a window (lifts active silences)."""
+        await self.request(
+            "DELETE", f"/maintenance-windows/{quote(window_id, safe='')}"
+        )
+
+    # ------------------------------------------------------------- diagnostics
+
+    async def list_diagnostics(self) -> JsonDict:
+        """Catalog of live checks with this organization's remaining allowance."""
+        data = await self.request("GET", "/diagnostics")
+        return data if isinstance(data, dict) else {}
+
+    async def run_diagnostic(self, slug: str, body: Mapping[str, Any]) -> JsonDict:
+        """Run one live check against a public target."""
+        data = await self.request(
+            "POST", f"/diagnostics/{quote(slug, safe='')}", json_body=dict(body)
+        )
+        return data if isinstance(data, dict) else {}
+
+
+def _retry_after(resp: aiohttp.ClientResponse) -> float | None:
+    value = resp.headers.get("Retry-After")
+    if value is None:
+        return None
+    try:
+        return max(float(value), 0.0)
+    except ValueError:
+        return None
+
+
+def _error_from_response(
+    status: int, body: str, retry_after: float | None
+) -> WatchForError:
+    code: str | None = None
+    message = body[:300] if body else f"HTTP {status}"
+    try:
+        payload = json.loads(body) if body else None
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
+        err = payload["error"]
+        code = err.get("code") if isinstance(err.get("code"), str) else None
+        if isinstance(err.get("message"), str):
+            message = err["message"]
+    if status == 401:
+        return WatchForAuthenticationError(message, status=status, code=code)
+    if status == 403:
+        return WatchForForbiddenError(message, status=status, code=code)
+    if status == 404:
+        return WatchForNotFoundError(message, status=status, code=code)
+    if status == 409:
+        return WatchForConflictError(message, status=status, code=code)
+    if status in (400, 413, 422):
+        return WatchForValidationError(message, status=status, code=code)
+    if status == 429:
+        return WatchForRateLimitError(message, retry_after=retry_after)
+    if status >= 500:
+        return WatchForServerError(message, status=status, code=code)
+    return WatchForError(message, status=status, code=code)

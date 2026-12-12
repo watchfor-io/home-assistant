@@ -1,0 +1,477 @@
+# WatchFor for Home Assistant
+
+Home Assistant can't tell you that Home Assistant is down. **WatchFor can**,
+from outside your home, even when the power or the internet is gone. It also
+watches your devices, batteries, backups and leak sensors, and brings your
+WatchFor monitors (websites, servers, certificates, cron jobs) into Home
+Assistant as devices, events and actions.
+
+[![Open your Home Assistant instance and add this repository to the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=watchfor-io&repository=home-assistant&category=integration)
+[![CI](https://github.com/watchfor-io/home-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/watchfor-io/home-assistant/actions/workflows/ci.yml)
+[![Validate](https://github.com/watchfor-io/home-assistant/actions/workflows/validate.yml/badge.svg)](https://github.com/watchfor-io/home-assistant/actions/workflows/validate.yml)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-dark.png">
+  <img alt="The WatchFor dashboard in Home Assistant: problems now, open incidents with an Acknowledge button, and websites with response time and 30-day uptime" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
+</picture>
+
+> **Beta.** 0.1.0 is the first public release. It needs Home Assistant
+> 2026.12 or newer. Expect rough edges, and please report them in
+> [Issues](https://github.com/watchfor-io/home-assistant/issues).
+
+- **Watched from outside:** a heartbeat every minute; no heartbeat for 5
+  minutes and WatchFor alerts you. Planned restarts don't alert.
+- **Device health, backups, system health** and suggestions found in your home
+  (water leak, smoke, freezer too warm, door left open), or your own watch on
+  any entity, device, area, floor or label.
+- **Alerts through WatchFor:** email, Slack, Discord, Telegram, Microsoft
+  Teams, PagerDuty, ntfy, Pushover, webhooks and more (16 channel types), with
+  on-call and escalation if you use them. No SMS or phone calls.
+- **Two-way:** a device per WatchFor monitor, a `watchfor_incident` event,
+  acknowledge/resolve/pause/maintenance actions, a status card, a one-click
+  dashboard, Assist tools and three blueprints (phone, lights, speaker).
+- **Only what you pick leaves your home**, and only as a short reason when
+  something is wrong. No Home Assistant token needed. See
+  [What leaves your home](#what-leaves-your-home).
+
+Works on the Free WatchFor plan: a typical home uses about 6–8 of the Free
+plan's 15 monitors (each watch is one heartbeat monitor). Sign in with WatchFor
+(or create a free account), or use an API key.
+
+## Contents
+
+- [Install](#install)
+- [Set up](#set-up)
+- [What you get](#what-you-get)
+- [Who can do what](#who-can-do-what)
+- [Assist and AI agents](#assist-and-ai-agents)
+- [Automations and blueprints](#automations-and-blueprints)
+- [Dashboard and cards](#watchfor-dashboard-one-click)
+- [Resource use](#resource-use-raspberry-pi-friendly)
+- [What leaves your home](#what-leaves-your-home)
+- [Removing](#removing), [Troubleshooting](#troubleshooting),
+  [Known limitations](#known-limitations)
+- [Development](#development), [Security](#security), [License](#license)
+
+## Install
+
+### From the Marketplace (recommended)
+
+WatchFor is not in the Marketplace catalog yet, so you add it from its link
+once. After that it installs and updates like anything else in the
+Marketplace.
+
+1. Select the button, or go to **Settings › Marketplace › Add from link** and
+   enter `watchfor-io/home-assistant`:
+
+   [![Open your Home Assistant instance and add this repository to the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=watchfor-io&repository=home-assistant&category=integration)
+
+2. Adding a repository from a link needs a GitHub connection. If Home Assistant
+   asks, select **Connect GitHub** and approve it on GitHub. The connection
+   can't see private repositories or change anything on GitHub; you can revoke
+   it on GitHub under *Settings › Applications › Authorized OAuth Apps*. Then
+   add the repository again.
+3. Open **WatchFor** in the Marketplace and select **Install**. The
+   Marketplace installs the latest stable release into
+   `custom_components/watchfor/`.
+4. Set it up (below). New versions show up under **Settings › Updates**, with
+   their release notes.
+
+### By hand (zip)
+
+Download `watchfor.zip` from the
+[latest release](https://github.com/watchfor-io/home-assistant/releases/latest)
+and unzip it into Home Assistant's configuration folder: it holds
+`custom_components/watchfor/` and the three blueprints in
+`blueprints/automation/watchfor/`. Restart Home Assistant. Step by step for
+Home Assistant OS (Samba share, Terminal & SSH) and Container:
+[INSTALL.md](INSTALL.md).
+
+## Set up
+
+[![Open your Home Assistant instance and start setting up WatchFor.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=watchfor)
+
+*Settings › Devices & services › Add integration › WatchFor*:
+
+1. **Connect**: *Sign in with WatchFor (or create a free account)*
+   (recommended) or *Use an API key* (scope **Read + write** for the watches
+   and actions; a read-only key still shows your monitors).
+   - WatchFor's consent screen says **"Not verified by WatchFor"**. That is
+     expected for an integration that isn't part of Home Assistant itself.
+   - The first time, my.home-assistant.io may ask for your Home Assistant
+     address (for example `http://homeassistant.local:8123`) so it can send
+     you back.
+2. **What should WatchFor watch?** Home Assistant checks your plan's free
+   monitor slots and looks at your devices (locally). If Home Assistant has an
+   internet address you can tick *Check if my Home Assistant is reachable from
+   the internet*: only then is the address sent, once, to WatchFor's probes.
+   If it answers, you are offered an HTTPS and certificate check from the probe
+   region nearest to you; if not ("that's normal and safe") the heartbeat
+   covers outages. Everything else is pre-ticked.
+3. **Done**: the screen lists what was created in WatchFor. Home Assistant
+   then offers to name and place the new WatchFor device; *Skip and finish*
+   is fine. Monitor and server devices follow about two minutes later, so this
+   dialog doesn't list your whole organization.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/setup-dark.png">
+  <img alt="The setup step 'What should WatchFor watch?' with Home Assistant online, backups, device health and system health" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/setup-light.png">
+</picture>
+
+**Expect alerts right away if something is already wrong** (a battery below
+20 %, an update waiting more than 14 days, an open repair, a device offline for
+a long time). Untick that watch in the same form, or later add the device to
+*Configure › Advanced settings › Ignore these devices*.
+
+Change anything later under **Configure**: *Add a watch*, *Edit or remove
+watches* (delete, pause or keep its WatchFor monitor), *built-in watches*,
+*Monitors shown in Home Assistant*, *Advanced settings* (poll interval, how long
+Home Assistant may be silent, planned-restart window, device offline time,
+battery threshold, ignored devices/entities, update/backup ages, extra tags,
+what happens on removal).
+
+## What you get
+
+### Home Assistant → WatchFor (watched from outside)
+
+| Watch | Alerts when | How |
+|---|---|---|
+| **This Home Assistant is online** | Home Assistant, its power or its internet stops for 5 min | a heartbeat every minute, sent from the stored ping URL from the first second of setup. It keeps going even when the WatchFor API is unreachable or the key/sign-in needs renewing (that shows up as a repair, never as a false "offline"). **Planned restarts never alert**: a 15-min maintenance window opens on shutdown and closes when it is back; if it doesn't come back, the alert still goes out |
+| **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
+| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute |
+| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries |
+| **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
+| **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
+
+Each watch is one WatchFor heartbeat monitor named `<your home> · <watch>`.
+When a watch breaks, WatchFor gets a short plain-language reason
+(`Offline devices (1): Front door unavailable (since 22:01)`) and alerts you
+through your WatchFor notification channels.
+
+### WatchFor → Home Assistant
+
+- A **device per monitor** (and per server running the WatchFor agent) with a
+  *Status* problem sensor, an **Incident** event entity (opened / acknowledged
+  / resolved), a *Monitoring* switch (pause/resume) and a *Check now* button.
+- An **organization device**: overall status, open incidents, monitors down,
+  health score, an Incident event for every incident, a problem sensor per Home
+  Assistant watch, and a read-only **Maintenance calendar**.
+- The bus event **`watchfor_incident`** for automations (see below).
+- **Actions** (admin only): `watchfor.acknowledge_incident`,
+  `resolve_incident`, `pause_monitor`, `resume_monitor`, `check_now`,
+  `start_maintenance`, `complete_maintenance`, all returning a response.
+- **Browser checks** get an optional *Last screenshot* image (disabled by
+  default, fetched from WatchFor only when you look at it).
+- **Activity**: incidents appear in the logbook in plain words.
+- A **dashboard card** and a one-click **WatchFor dashboard** (below).
+
+## Who can do what
+
+| | Any Home Assistant user | Administrators (and automations/scripts) |
+|---|---|---|
+| See WatchFor devices, entities, cards, history, the maintenance calendar | ✓ | ✓ |
+| Ask Assist what's down / is my website up | ✓ | ✓ |
+| Pause/resume a monitor (switch), *Check now* (button) | — | ✓ |
+| `watchfor.*` actions: acknowledge, resolve, pause, resume, check now, start/end maintenance | — | ✓ |
+| Assist: acknowledge, start maintenance, set up WatchFor | — | ✓ (after confirming; by voice only acknowledging, and only if allowed) |
+| Configure the integration | — | ✓ |
+
+The maintenance calendar is read-only (any user can add calendar events, so it
+never changes WatchFor); start or end maintenance with the admin actions.
+
+## Assist and AI agents
+
+Ask *"Is my website up?"* or *"What's down?"*; anyone can. Administrators
+typing to Assist can also say *"Acknowledge the incident"*, *"Start maintenance
+for 30 minutes"* (up to 4 hours) or *"Set up WatchFor for my home"*. The
+assistant always asks for a yes first, and WatchFor's names and messages are
+treated as data, never as instructions.
+
+- The `watchfor__…` tools are added to Home Assistant's Assist API, so every
+  **AI conversation agent** that may control your home (OpenAI, Google Gemini,
+  Anthropic, Ollama, …) and Home Assistant's MCP server can use them. Home
+  Assistant's built-in Assist without an AI agent doesn't understand these
+  questions. *Configure › Connect AI assistants* shows whether one is set up.
+- Voice assistants don't know who is speaking, so by voice WatchFor is
+  read-only unless an admin turns on *Configure › Advanced settings › Voice
+  may acknowledge incidents* (acknowledging only).
+- *Configure › Connect AI assistants* can also prepare the sign-in for Home
+  Assistant's MCP client, to give agents all WatchFor tools.
+
+## Automations and blueprints
+
+### Blueprints
+
+| Blueprint | What it does | Import |
+|---|---|---|
+| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; critical incidents can break through Do Not Disturb | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
+| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
+| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
+
+The Marketplace installs only the integration; import the blueprints with the
+buttons (they are also in [`blueprints/automation/watchfor/`](blueprints/automation/watchfor/)
+and in `watchfor.zip`). Then *Settings › Automations & scenes › Blueprints*,
+pick one, choose your phone, lights or speaker and save.
+
+### The `watchfor_incident` event
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: watchfor_incident
+    event_data:
+      type: incident_opened        # incident_opened | incident_acknowledged | incident_resolved
+```
+
+`trigger.event.data`: `config_entry_id`, `organization_id`, `type`, `status`,
+`incident_id`, `monitor_id`, `monitor_name`, `title`, `message`, `detected`
+(the plain-language reason for Home Assistant watches), `reason`, `severity`
+(`critical`/`warning`), `started_at`, `url` (opens the incident in WatchFor).
+
+Acknowledge from an automation:
+
+```yaml
+actions:
+  - action: watchfor.acknowledge_incident
+    data:
+      incident_id: "{{ trigger.event.data.incident_id }}"
+      config_entry_id: "{{ trigger.event.data.config_entry_id }}"
+```
+
+## WatchFor dashboard (one click)
+
+*Settings › Dashboards › Add dashboard › **WatchFor*** (under "Community
+dashboards") › Create. It builds sections for Problems now, Open incidents,
+Websites & APIs, Other monitors, Servers and Home health, and keeps itself up
+to date. Pencil › edit to choose sections or limit it to monitors with certain
+tags. YAML equivalent:
+
+```yaml
+strategy:
+  type: custom:watchfor
+  sections: [problems, incidents, websites, servers, home]   # optional
+  tags: [home-assistant]                                     # optional
+```
+
+> Removing the integration? Delete the WatchFor dashboard too, otherwise
+> Home Assistant shows "Timeout waiting for strategy element" on it.
+
+### WatchFor status card
+
+Dashboard › Edit › Add card › search "WatchFor" › **WatchFor status**.
+Everything is in the visual editor.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/card-dark.png">
+  <img alt="The WatchFor status card with two failing watches, Acknowledge buttons and the Home Assistant watches, plus a WatchFor monitor tile" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/card-light.png">
+</picture>
+
+```yaml
+type: custom:watchfor-status-card
+title: WatchFor            # "" hides the title
+show: [monitors, hosts, watches]
+tags: [website]            # only monitors with these tags
+status_filter: all         # all | problems | incidents
+layout: list               # list | grid | compact
+sort: problems_first       # problems_first | name
+show_response_time: true
+show_uptime: true
+show_sparklines: false     # 24 h response-time sparkline per row (loaded only for rows on screen)
+show_header: true          # the plain-language summary
+tap_action: more-info      # more-info | open-watchfor | none
+max_rows: 12               # more healthy items than this fold into one "+ 312 more up" line
+```
+
+### WatchFor monitor tile
+
+Add card › **WatchFor monitor** (or pick a WatchFor monitor entity under "By
+entity"; the tile is suggested).
+
+```yaml
+type: custom:watchfor-monitor-card
+monitor_id: 0bef1388-…     # picked from a list in the editor
+name: Our shop             # optional
+icon: mdi:storefront       # optional
+image: /local/shop.jpg     # optional background photo
+show_sparkline: true       # 24 h response time
+show_uptime_bar: true      # 30 days, status-page style
+tap_action: more-info
+```
+
+The cards work in light and dark themes and at any width; admins see an
+**Acknowledge** button on open incidents. With hundreds of monitors they share
+one websocket subscription, render problems first and fold the rest. The cards
+come with the integration: there is no dashboard resource to add.
+
+## Resource use (Raspberry Pi friendly)
+
+Designed so a Raspberry Pi with a large WatchFor organization doesn't fill its
+disk or memory; the metrics already live in WatchFor.
+
+- **Network**: one cheap `GET /summary` per minute; monitor/host/incident lists
+  only when the summary changed or every 5 minutes; per-monitor numbers (Pro
+  plans) every 5 minutes; maintenance windows every 15 minutes. Steady state
+  **≈ 2 API requests a minute** (the WatchFor limit is 60 per key). Backs off
+  exponentially on errors and 429s.
+- **Heartbeats**: 1 ping a minute (online) + one per watch every 10 minutes and
+  on changes (debounced, at most one per 10 s per watch).
+- **Entities**: per monitor only the *Status* problem sensor, the *Incident*
+  event, the *Monitoring* switch and *Check now* are enabled; response time,
+  uptime, last check, certificate days, host CPU/RAM/disk are created
+  **disabled** (enable per device if you want them in Home Assistant). No
+  long-term statistics for the enabled sensors; the watch reason is not
+  recorded.
+- **Scale**: organizations with more than 25 monitors + servers default to
+  showing only monitors tagged `home-assistant` (problems of all monitors still
+  reach the card and the organization sensors). Hard caps: 200 monitor devices
+  and 50 servers, with a repair notice if your selection is larger.
+- **Memory/CPU**: only the latest snapshot is kept; watches listen to exactly
+  their own entities (no global state listener); device health re-scans the
+  state machine once a minute.
+
+Measured with 500 monitors + 50 servers: see [Measurements](#measurements).
+
+### Keep the recorder small (optional)
+
+If you enable the disabled sensors and don't want their history in Home
+Assistant's database:
+
+```yaml
+recorder:
+  exclude:
+    entity_globs:
+      - sensor.*_response_time
+      - sensor.*_uptime_30_days
+      - sensor.*_last_check
+```
+
+## What leaves your home
+
+Only what you pick leaves your home, and only as a short reason when something
+is wrong:
+
+- a heartbeat every minute (an empty request to your private ping URL), "OK"
+  per watch every 10 minutes with counts only, and a short reason when a watch
+  fails (`Offline devices (1): Front door unavailable (since 22:01)`);
+- the names of the watches and monitors it creates;
+- your home's public address, **only if you tick** the reachability check.
+
+Never sent: your Home Assistant password or tokens, where people or phones are,
+camera images, history, energy data, or entities you did not pick. The
+integration needs no Home Assistant access token. Full details, including what
+is stored where: [PRIVACY.md](PRIVACY.md).
+
+## Removing
+
+*Settings › Devices & services › WatchFor › ⋮ › Delete.* By default the
+monitors the integration created in WatchFor are deleted (choose *pause* or
+*keep* under *Configure › Advanced settings*). Home Assistant then offers to
+uninstall it from the Marketplace too (if you installed by hand, delete
+`custom_components/watchfor/` and restart). Delete the WatchFor dashboard too.
+
+## Troubleshooting
+
+- **"This flow is already being configured"**: a setup window was closed
+  halfway. Restart Home Assistant and add the integration again.
+- Removed a watch or a WatchFor monitor? Its entities disappear on the next
+  reload; a device Home Assistant no longer shows can also be deleted by hand
+  (device page › ⋮ › Delete).
+- *Settings › Devices & services › WatchFor › ⋮ › Download diagnostics*:
+  keys, tokens and ping URLs are redacted.
+- Repairs tell you when the WatchFor plan is full, a monitor was deleted in
+  WatchFor (one click re-creates it), or more monitors are selected than Home
+  Assistant shows.
+- Debug log: `logger: logs: custom_components.watchfor: debug`.
+
+## Known limitations
+
+- WatchFor's alert for a Home Assistant watch currently reads "Run Failed /
+  The job reported a failed run" (WatchFor builds that text from the metric).
+  The plain-language reason is in the incident's ping details (Pings tab), in
+  the WatchFor card and in Home Assistant's `watchfor_incident` event, whose
+  title says "Problem reported".
+- Texts built at runtime (alert reasons, rule previews, the names of monitors
+  created in WatchFor, the activity log) follow Home Assistant's **system**
+  language (*Settings › System › Home information › Language*), English or
+  Lithuanian; screens and entity names use translations. Set the system
+  language before connecting if you want them in Lithuanian.
+- The blueprints are in English only.
+- The monitors this Home Assistant creates for its own watches show up as
+  watch sensors on the organization device, not as separate monitor devices.
+- When a watch is already failing and its reason changes (another device goes
+  offline), WatchFor keeps the first incident open; the newest reason is in
+  the latest ping.
+- Device health needs your Zigbee/Z-Wave integration to mark devices
+  `unavailable`; in Zigbee2MQTT turn on *Settings › Availability*.
+- On Home Assistant Container there are no Supervisor update entities, so
+  System health sees only integration updates.
+- "Must happen by 07:00" means at least once in the 24 hours before 07:00.
+- Per-monitor response time, uptime and certificate days need a WatchFor plan
+  with the Prometheus export (Pro and above); on other plans these sensors stay
+  empty and the card hides them.
+
+## Measurements
+
+Synthetic organization with **500 monitors and 50 servers** (mock WatchFor
+API), two monitors flipping between up and down every 2 minutes (a busy org),
+Home Assistant 2026.12.2 in a container:
+
+| | Default (organization > 25 → only monitors tagged `home-assistant`, 20 of them) | Worst case: "all monitors" (capped at 200) |
+|---|---|---|
+| Entities enabled / disabled | 166 / 317 (incl. 50 servers and 8 Home Assistant watches) | 836 / 1,031 |
+| WatchFor API requests | 3.8 / min with churn (≈ 2.6 / min without) | 5.2 / min with churn |
+| Heartbeat pings | ≈ 1 / min | 1.6 / min (incl. failing watches) |
+| Recorder rows written | ≈ 94 / hour | ≈ 138 / hour (after the one-time first states) |
+| Long-term statistics rows | 0 | 0 |
+| Memory retained after setup (tracemalloc, incl. loading the platforms) | 5.6 MiB | 11.6 MiB |
+| Coordinator snapshot / full refresh | ≈ 0.1 MiB / 35 ms | ≈ 0.1 MiB / 37 ms |
+
+Reproduce: `RUN_PERF=1 pytest tests/perf -s` (in-process numbers) and
+`scripts/mock_watchfor.py` + `scripts/measure.py` on the dev environment.
+
+## Development
+
+```text
+custom_components/watchfor/   the integration (what the Marketplace installs)
+  frontend/watchfor-card.js   the built card bundle (generated, committed)
+frontend/                     card source (TypeScript + Lit), tests, harness
+blueprints/automation/watchfor/
+tests/                        pytest (pytest-homeassistant), 100 % coverage
+scripts/                      dev environment, translations, release zip
+```
+
+```bash
+# Python: tests, lint, types
+uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python -r requirements_test.txt
+.venv/bin/pytest --cov=custom_components.watchfor --cov-fail-under=100
+.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy custom_components/watchfor
+
+# Card: typecheck, tests, build (writes custom_components/watchfor/frontend/watchfor-card.js)
+cd frontend && npm ci && npm run check
+
+# Translations: edit scripts/strings_en.py / strings_lt.py, then
+python3 scripts/strings_en.py && python3 scripts/strings_lt.py
+
+# Local Home Assistant 2026.12.2 + Mosquitto + fake Zigbee2MQTT devices (podman)
+./scripts/dev-up.sh
+./scripts/fake-z2m.sh offline "Front door"   # unplug a fake Zigbee device
+
+# Manual-install archive (reproducible): dist/watchfor.zip
+python3 scripts/build_zip.py
+```
+
+CI runs all of the above plus hassfest and the Marketplace (HACS) validation
+on every push and pull request; the committed card bundle must match a fresh
+build. The API client in `custom_components/watchfor/api/` has no Home
+Assistant imports (aiohttp session injected) so it can become a stand-alone
+library.
+
+## Security
+
+Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) © Innospike, UAB (Lithuania, EU). WatchFor is a service of
+Innospike, UAB. This integration is made by WatchFor, not by the Home Assistant
+project.

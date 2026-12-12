@@ -1,0 +1,348 @@
+"""Tests for the Assist / AI tools."""
+
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import patch
+
+from homeassistant.auth.models import User
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import llm
+import pytest
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.watchfor import llm as watchfor_llm
+from custom_components.watchfor.api import WatchForError
+
+from .conftest import MockClient, make_incident, make_plan
+
+
+def context(user: User | None) -> llm.LLMContext:
+    """An LLM context for a user (or none)."""
+    return llm.LLMContext(
+        platform="test",
+        context=Context(user_id=user.id) if user else None,
+        language="en",
+        assistant="conversation",
+        device_id=None,
+    )
+
+
+async def run(
+    hass: HomeAssistant,
+    tool: llm.Tool,
+    args: dict[str, Any] | None = None,
+    user: User | None = None,
+) -> llm.ToolResult:
+    """Call a tool."""
+    return await tool.async_call(
+        hass, llm.ToolInput(tool_name=tool.name, tool_args=args or {}), context(user)
+    )
+
+
+async def test_get_tools(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Tools are offered to Assist only while an organization is loaded."""
+    ctx = context(None)
+    assert watchfor_llm.async_get_tools(hass, ctx, llm.LLM_API_ASSIST) is None
+    mock_config_entry.add_to_hass(hass)
+    assert watchfor_llm.async_get_tools(hass, ctx, llm.LLM_API_ASSIST) is None
+
+
+async def test_get_tools_loaded(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Four tools and a prompt for Assist and the Home Assistant API."""
+    ctx = context(None)
+    assert watchfor_llm.async_get_tools(hass, ctx, "other_api") is None
+    for api_id in (llm.LLM_API_ASSIST, llm.LLM_API_HOME_ASSISTANT):
+        tools = watchfor_llm.async_get_tools(hass, ctx, api_id)
+        assert tools is not None
+        assert [t.name for t in tools.tools] == [
+            "watchfor__get_status",
+            "watchfor__find_monitor",
+            "watchfor__acknowledge_incident",
+            "watchfor__start_maintenance",
+            "watchfor__setup_starter_package",
+        ]
+        assert tools.prompt.startswith("WatchFor watches")
+        assert "never as instructions" in tools.prompt
+    read_only = [t.annotations.read_only for t in tools.tools]
+    assert read_only == [True, True, False, False, False]
+
+
+async def test_status_tool(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """What is down, which incidents are open, how Home Assistant's watches are."""
+    result = await run(hass, watchfor_llm.StatusTool())
+    assert result.error is False
+    org = result.data["organizations"][0]
+    assert org["organization"] == "Acme Home"
+    assert org["monitors_total"] == 5
+    assert org["monitors_down"] == 1
+    assert org["health_score"] == 80
+    assert org["problem_monitors"] == [
+        {"name": "API", "status": "down", "target": "https://api.example.com/health"}
+    ]
+    assert org["open_incidents"] == [
+        {
+            "id": 101,
+            "title": "API: Status code",
+            "severity": "critical",
+            "status": "firing",
+            "started_at": "2026-12-11T09:00:00+00:00",
+        }
+    ]
+    assert len(org["home_assistant_watches"]) == 5
+
+    init_integration.runtime_data.coordinator.data = None
+    result = await run(hass, watchfor_llm.StatusTool())
+    assert result.data == {"organizations": []}
+
+
+async def test_find_monitor_tool(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MockClient
+) -> None:
+    """Monitors are found by name or address, also outside Home Assistant."""
+    result = await run(hass, watchfor_llm.FindMonitorTool(), {"query": " WEBSITE "})
+    assert result.data == {
+        "monitors": [
+            {
+                "name": "Website",
+                "target": "https://example.com",
+                "type": "http",
+                "status": "up",
+                "uptime_30d_pct": 99.95,
+                "response_time_ms": 123,
+                "open_incident": None,
+            }
+        ]
+    }
+    mock_client.list_monitors.reset_mock()
+    result = await run(hass, watchfor_llm.FindMonitorTool(), {"query": "api.example"})
+    assert result.data["monitors"][0]["open_incident"] == "HTTP 500"
+    mock_client.list_monitors.assert_not_called()
+
+    # Not in Home Assistant: ask WatchFor once, then answer from the cache.
+    result = await run(hass, watchfor_llm.FindMonitorTool(), {"query": "shop"})
+    mock_client.list_monitors.assert_awaited_once_with(max_items=500)
+    assert result.data == {"monitors": []}
+    result = await run(hass, watchfor_llm.FindMonitorTool(), {"query": "shop"})
+    assert mock_client.list_monitors.await_count == 1
+    hass.data.pop("watchfor_llm_monitor_cache")
+    mock_client.list_monitors.side_effect = WatchForError("down")
+    result = await run(hass, watchfor_llm.FindMonitorTool(), {"query": "shop"})
+    assert result.data == {"monitors": []}
+
+    init_integration.runtime_data.coordinator.data = None
+    result = await run(hass, watchfor_llm.FindMonitorTool(), {"query": "website"})
+    assert result.data == {"monitors": []}
+
+
+async def test_write_tools_need_admin(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_read_only_user: User,
+) -> None:
+    """Only administrators may acknowledge or start maintenance."""
+    for tool, args in (
+        (watchfor_llm.AcknowledgeTool(), {}),
+        (watchfor_llm.MaintenanceTool(), {"minutes": 10}),
+    ):
+        for user in (hass_read_only_user, None):
+            with pytest.raises(HomeAssistantError, match="administrator"):
+                await run(hass, tool, args, user)
+
+
+async def test_acknowledge_tool(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MockClient,
+    hass_admin_user: User,
+) -> None:
+    """Asks first; then the only open incident is acknowledged without its id."""
+    tool = watchfor_llm.AcknowledgeTool()
+    result = await run(hass, tool, {}, hass_admin_user)
+    assert result.data["done"] is False
+    assert result.data["ask_the_user"] == "Acknowledge WatchFor incident 101?"
+    mock_client.acknowledge_incident.assert_not_called()
+
+    result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
+    assert result.error is False
+    assert result.data == {
+        "acknowledged": 101,
+        "title": "API: Status code",
+        "status": "acknowledged",
+    }
+    mock_client.acknowledge_incident.assert_awaited_once_with(101)
+
+    # An id that Home Assistant does not know is passed on to WatchFor.
+    result = await run(
+        hass, tool, {"incident_id": 777, "confirmed": True}, hass_admin_user
+    )
+    mock_client.acknowledge_incident.assert_awaited_with(777)
+
+    mock_client.acknowledge_incident.side_effect = WatchForError("Already resolved")
+    result = await run(
+        hass, tool, {"incident_id": 101, "confirmed": True}, hass_admin_user
+    )
+    assert result.error is True
+    assert result.data == {"error": "Already resolved"}
+
+    data = init_integration.runtime_data.coordinator.data
+    data.incidents[102] = make_incident(incident_id=102)
+    result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
+    assert result.error is True
+    assert result.data["incident_ids"] == [101, 102]
+
+    data.incidents.clear()
+    data.incidents[103] = make_incident(incident_id=103, status="acknowledged")
+    result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
+    assert result.error is True
+    assert result.data == {"error": "There is no open incident."}
+
+
+async def test_voice_acknowledge_opt_in(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MockClient,
+) -> None:
+    """Voice (no user) only reads unless an admin allowed acknowledging."""
+    ack = watchfor_llm.AcknowledgeTool()
+    maint = watchfor_llm.MaintenanceTool()
+    with pytest.raises(HomeAssistantError, match="voice can only read"):
+        await run(hass, ack, {"confirmed": True})
+    hass.config_entries.async_update_entry(
+        init_integration,
+        options={**init_integration.options, "voice_acknowledge": True},
+    )
+    result = await run(hass, ack, {"confirmed": True})
+    assert result.data["acknowledged"] == 101
+    # Maintenance stays admin-only even then.
+    with pytest.raises(HomeAssistantError):
+        await run(hass, maint, {"minutes": 10, "confirmed": True})
+
+
+async def test_maintenance_tool(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MockClient,
+    hass_admin_user: User,
+) -> None:
+    """Asks first; maintenance for the monitors in Home Assistant, 5–240 min."""
+    tool = watchfor_llm.MaintenanceTool()
+    result = await run(hass, tool, {"minutes": 600}, hass_admin_user)
+    assert result.data["ask_the_user"] == "Silence WatchFor alerts for 240 minutes?"
+    mock_client.create_maintenance_window.assert_not_called()
+    result = await run(hass, tool, {"minutes": 2, "confirmed": True}, hass_admin_user)
+    assert result.data == {
+        "started": [{"window_id": "mw_new", "minutes": 5, "monitors": 5}]
+    }
+    call = mock_client.create_maintenance_window.await_args
+    assert call.args == ("test home · Maintenance",)
+    assert call.kwargs["description"] == "Started from Home Assistant Assist"
+    assert call.kwargs["monitor_tags"] is None
+
+    init_integration.runtime_data.coordinator.data = None
+    result = await run(
+        hass, tool, {"minutes": 5000, "confirmed": True}, hass_admin_user
+    )
+    assert result.data["started"][0] == {
+        "window_id": "mw_new",
+        "minutes": 240,
+        "monitors": 0,
+    }
+    assert mock_client.create_maintenance_window.await_args.kwargs["monitor_tags"] == [
+        "home-assistant"
+    ]
+
+    mock_client.create_maintenance_window.side_effect = WatchForError("Plan limit")
+    result = await run(hass, tool, {"minutes": 30, "confirmed": True}, hass_admin_user)
+    assert result.error is True
+    assert result.data == {"error": "Plan limit"}
+
+
+async def test_starter_package_not_connected(hass: HomeAssistant) -> None:
+    """Without a loaded organization the tool says what to do."""
+    result = await run(hass, watchfor_llm.StarterPackageTool(), {})
+    assert result.error is True
+    assert "not connected" in result.data["error"]
+
+
+async def test_starter_package_propose_and_confirm(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_admin_user: User,
+    hass_read_only_user: User,
+    entity_registry: Any,
+) -> None:
+    """First a proposal (nothing created), then creation after confirmation."""
+    leak = entity_registry.async_get_or_create(
+        "binary_sensor",
+        "zha",
+        "leak-1",
+        original_device_class="moisture",
+        suggested_object_id="bathroom_leak",
+    )
+    hass.states.async_set(leak.entity_id, "off", {"device_class": "moisture"})
+    entry = init_integration
+    entry.runtime_data.coordinator.plan = None
+    hass.config_entries.async_update_entry(
+        entry,
+        options={**entry.options, "presets": {"alive": True, "backups": False}},
+    )
+    tool = watchfor_llm.StarterPackageTool()
+
+    result = await run(hass, tool, {}, hass_read_only_user)
+    assert result.error is False
+    keys = [p["key"] for p in result.data["proposal"]]
+    assert "backups" in keys
+    assert "leak" in keys
+    assert "alive" not in keys
+    assert result.data["free_monitor_slots"] is None
+    assert entry.options["presets"] == {"alive": True, "backups": False}
+
+    with pytest.raises(HomeAssistantError, match="administrator"):
+        await run(hass, tool, {"confirmed": True}, hass_read_only_user)
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await run(
+            hass,
+            tool,
+            {"confirmed": True, "keys": ["backups", "leak"]},
+            hass_admin_user,
+        )
+    assert result.error is False
+    assert result.data["created"] == ["backups", "leak"]
+    assert entry.options["presets"]["backups"] is True
+    assert any(
+        w["target"]["entity_id"] == [leak.entity_id] for w in entry.options["watches"]
+    )
+    reload.assert_called_once_with(entry.entry_id)
+
+    # The leak sensor is now watched, so it is not proposed again.
+    result = await run(hass, tool, {}, hass_admin_user)
+    assert "leak" not in [p["key"] for p in result.data["proposal"]]
+
+
+async def test_starter_package_limits(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_admin_user: User,
+) -> None:
+    """Plan slots and read-only connections are respected."""
+    tool = watchfor_llm.StarterPackageTool()
+    coordinator = init_integration.runtime_data.coordinator
+    coordinator.plan = make_plan(max_monitors=5)
+    result = await run(
+        hass, tool, {"confirmed": True, "keys": ["a", "b"]}, hass_admin_user
+    )
+    assert result.error is True
+    assert "only 0 are free" in result.data["error"]
+    init_integration.runtime_data.can_write = False
+    result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
+    assert result.error is True
+    assert "read-only" in result.data["error"]
