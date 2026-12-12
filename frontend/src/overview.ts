@@ -113,9 +113,35 @@ export function visibleFor(base: Base, query: string, filter: KpiFilter | null):
   return v;
 }
 
+export interface HomeHealth {
+  ok: number;
+  failing: number;
+  total: number;
+  /** The first failing watch, preferring one that isn't "Home Assistant online". */
+  worst: Item | null;
+}
+
+/**
+ * The single source for "Home health" counts: the KPI tile and the Home health panel both use it, so they can't
+ * disagree. Every watch counts — "Home Assistant online" too: the panel shows it and the KPI filter selects it.
+ */
+export function homeHealth(items: readonly Item[]): HomeHealth {
+  const h: HomeHealth = { ok: 0, failing: 0, total: 0, worst: null };
+  for (const i of items) {
+    if (i.kind !== "watches") continue;
+    h.total++;
+    if (i.watchState === "failing") {
+      h.failing++;
+      const worst = h.worst as Extract<Item, { kind: "watches" }> | null;
+      if (!worst || (isAliveWatch(worst.w) && !isAliveWatch(i.w))) h.worst = i;
+    } else if (i.watchState === "ok") h.ok++;
+  }
+  return h;
+}
+
 export interface Kpis {
   ha: { state: "ok" | "failing" | "unknown" | "none"; item: Item | null };
-  health: { ok: number; failing: number; total: number; worst: Item | null };
+  health: HomeHealth;
   monitors: { up: number; down: number; warn: number; paused: number; total: number };
   hosts: { online: number; offline: number; total: number };
   incidents: { open: number; acked: number };
@@ -125,7 +151,7 @@ export interface Kpis {
 export function computeKpis(base: Base): Kpis {
   const k: Kpis = {
     ha: { state: "none", item: null },
-    health: { ok: 0, failing: 0, total: 0, worst: null },
+    health: homeHealth(base.items),
     monitors: { up: 0, down: 0, warn: 0, paused: 0, total: 0 },
     hosts: { online: 0, offline: 0, total: 0 },
     incidents: { open: base.summary.incidents, acked: base.summary.acked },
@@ -135,13 +161,7 @@ export function computeKpis(base: Base): Kpis {
     if (i.kind === "watches") {
       if (isAliveWatch(i.w)) {
         k.ha = { state: i.watchState === "ok" ? "ok" : i.watchState === "failing" ? "failing" : "unknown", item: i };
-        continue;
       }
-      k.health.total++;
-      if (i.watchState === "failing") {
-        k.health.failing++;
-        if (!k.health.worst) k.health.worst = i;
-      } else if (i.watchState === "ok") k.health.ok++;
     } else if (i.kind === "monitors") {
       k.monitors.total++;
       if (i.severity === "problem") k.monitors.down++;
