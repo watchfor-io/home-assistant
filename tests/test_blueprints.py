@@ -195,15 +195,90 @@ async def test_monitor_down_actions(
     await at(932, "up")
     assert await at(950) == ["down", "up"]
 
-    # Degraded, then down again: a new outage, the first one has no recovery.
+    # Degraded and briefly down again, then up: still this outage's recovery.
     calls.clear()
     await at(1000, "down")
+    assert await at(1001) == ["down"]
+    await at(1002)
+    for state in ("degraded", "down", "up"):
+        hass.states.async_set(status, state)
+        await settle()
+    assert [c.data["what"] for c in calls] == ["down", "up"]
+
+    # Degraded, then down again: a new outage, the first one has no recovery.
+    calls.clear()
+    await at(1100, "down")
     assert await at(1130) == ["down"]
     await at(1150, "degraded")
     await at(1160, "down")
     assert await at(1300) == ["down", "down"]
     await at(1320)
     assert await at(1400, "up") == ["down", "down", "up"]
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "all"}, blocking=True
+    )
+
+
+async def test_monitor_down_queued_run_after_recovery(
+    hass: HomeAssistant, init_integration: MockConfigEntry, calls: list[ServiceCall]
+) -> None:
+    """A run queued behind a long one does nothing once the monitor is back."""
+    devices = dr.async_get(hass).async_get_devices(
+        identifiers={(DOMAIN, "monitor_mon_web")}
+    )
+    gate = "sensor.test_gate"
+    hass.states.async_set(gate, "closed")
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": {
+                "use_blueprint": {
+                    "path": "watchfor/monitor_down_actions.yaml",
+                    "input": {
+                        "monitor": devices[0].id,
+                        "down_for": 2,
+                        "down_actions": [
+                            {"action": "test.automation", "data": {"what": "down"}},
+                            # Long down actions, e.g. a power cycle.
+                            {"wait_template": f"{{{{ is_state('{gate}', 'open') }}}}"},
+                        ],
+                        "recovered_actions": [
+                            {"action": "test.automation", "data": {"what": "up"}}
+                        ],
+                    },
+                }
+            }
+        },
+    )
+    await hass.async_block_till_done()
+    status = entity(hass, "sensor", f"{ORG_ID}_monitor_mon_web_status")
+    now = dt_util.utcnow()
+
+    async def settle() -> None:
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+    async def at(seconds: int, state: str | None = None) -> list[str]:
+        if state is not None:
+            hass.states.async_set(status, state)
+            await settle()
+        async_fire_time_changed(hass, now + timedelta(seconds=seconds))
+        await settle()
+        return [c.data["what"] for c in calls]
+
+    await at(10, "down")
+    assert await at(130) == ["down"]
+    # Down again for 2 minutes while the first run is still busy: queued.
+    await at(140, "degraded")
+    await at(150, "down")
+    await at(300)
+    await at(310, "up")
+    hass.states.async_set(gate, "open")
+    await settle()
+    await settle()
+    # The first run sees the recovery; the queued one finds the monitor up.
+    assert [c.data["what"] for c in calls] == ["down", "up"]
     await hass.services.async_call(
         "automation", "turn_off", {"entity_id": "all"}, blocking=True
     )

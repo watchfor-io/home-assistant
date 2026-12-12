@@ -60,10 +60,19 @@ triggers:
       minutes: !input down_for
 
 actions:
+  # A run queued behind the previous one may start after the monitor is
+  # already back: then there is nothing to do.
+  - condition: not
+    conditions:
+      - condition: device
+        domain: watchfor
+        device_id: !input monitor
+        type: is_up
   - sequence: !input down_actions
   # Already back (perhaps thanks to the down actions)? Otherwise wait for the
-  # recovery, or for the next outage, which ends this run without the
-  # recovered actions and starts its own.
+  # recovery, or for the next outage (down again for as long as the trigger
+  # asks), which ends this run without the recovered actions and starts its
+  # own.
   - if:
       - condition: not
         conditions:
@@ -81,6 +90,8 @@ actions:
             domain: watchfor
             device_id: !input monitor
             type: went_down
+            for:
+              minutes: !input down_for
   - condition: device
     domain: watchfor
     device_id: !input monitor
