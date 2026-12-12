@@ -73,6 +73,7 @@ from .const import (
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
+    CONF_SIDEBAR_DASHBOARD,
     CONF_SILENCE_MINUTES,
     CONF_WATCHES,
     DEFAULT_RESTART_GRACE_MINUTES,
@@ -323,6 +324,8 @@ class Runner:
     result: WatchResult | None = None
     sent_ok: bool | None = None
     sent_reason: str | None = None
+    # When WatchFor was last told "OK" after a problem (it closes the incident).
+    ok_reported_at: datetime | None = None
     last_ping: datetime | None = None
     last_error: str | None = None
     pending: bool = False
@@ -342,6 +345,11 @@ class Runner:
             return "unknown"
         return "ok" if self.result.ok else "failing"
 
+
+# Options whose change doesn't reload the entry (nothing that runs uses them).
+NO_RELOAD_OPTIONS: Final = frozenset({CONF_ABANDON_DISMISSED, CONF_SIDEBAR_DASHBOARD})
+# After an options change, how long reports wait for the reload at most.
+HOLD_MAX_SECONDS: Final = 30
 
 # Config entry states that are on their way somewhere else.
 TRANSITIONAL_STATES: Final = frozenset(
@@ -374,6 +382,10 @@ class HeartbeatManager:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._stopping = False
         self._abandoned_signature: object = None
+        # Options changed, reload pending: no report from the old evaluators.
+        self._held = False
+        self._hold_release: CALLBACK_TYPE | None = None
+        self._options_at_start: dict[str, Any] = {}
         self.pings_sent = 0
 
     # ------------------------------------------------------------ lifecycle
@@ -461,6 +473,12 @@ class HeartbeatManager:
 
     async def async_start(self) -> None:
         """Create missing monitors, start evaluators, timers and listeners."""
+        self._options_at_start = dict(self.entry.options)
+        self._unsubs.append(
+            async_dispatcher_connect(
+                self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._entry_updated
+            )
+        )
         await self.async_provision_missing()
         stored: Mapping[str, Any] = self.entry.data.get(CONF_HEARTBEATS) or {}
         for key, spec in self._enabled_keys().items():
@@ -571,11 +589,54 @@ class HeartbeatManager:
             LOGGER.debug("Could not arm %s: %s", runner.key, err)
 
     @callback
+    def _entry_updated(self, change: Any, entry: Any) -> None:
+        """New options are coming: report nothing evaluated with the old ones.
+
+        Options changes reload the entry (options flow, dashboard settings,
+        Repairs, Assist), and the reloaded entry reports at once with the new
+        options. Until then a report from the old evaluators (a tick, a
+        keepalive, a queued one) could open an incident that the next report
+        closes again. Should no reload come, reports resume after
+        HOLD_MAX_SECONDS.
+        """
+        if entry.entry_id != self.entry.entry_id:
+            return
+        changed = {
+            k
+            for k in {*entry.options, *self._options_at_start}
+            if entry.options.get(k) != self._options_at_start.get(k)
+        }
+        self._options_at_start = dict(entry.options)
+        if changed - NO_RELOAD_OPTIONS:
+            self._hold()
+
+    @callback
+    def _hold(self) -> None:
+        self._held = True
+        for runner in self.runners.values():
+            for name in ("timer", "soon_timer"):
+                if (cancel := getattr(runner, name)) is not None:
+                    cancel()
+                    setattr(runner, name, None)
+        if self._hold_release is not None:
+            self._hold_release()
+
+        @callback
+        def release(_: datetime) -> None:
+            self._held = False
+            self._hold_release = None
+
+        self._hold_release = async_call_later(self.hass, HOLD_MAX_SECONDS, release)
+
+    @callback
     def async_stop(self) -> None:
         """Stop evaluators and timers (entry unload)."""
         self._stopping = True
         while self._unsubs:
             self._unsubs.pop()()
+        if self._hold_release is not None:
+            self._hold_release()
+            self._hold_release = None
         for runner in self.runners.values():
             if runner.timer:
                 runner.timer()
@@ -701,7 +762,7 @@ class HeartbeatManager:
 
     async def _evaluate_and_ping(self, runner: Runner, *, force: bool = False) -> None:
         evaluator = runner.evaluator
-        if evaluator is None or self._stopping:
+        if evaluator is None or self._stopping or self._held:
             return
         now = dt_util.utcnow()
         result = evaluator.evaluate(now)
@@ -781,6 +842,10 @@ class HeartbeatManager:
             return False
         self.pings_sent += 1
         runner.last_ping = dt_util.utcnow()
+        if ok and runner.sent_ok is False:
+            runner.ok_reported_at = runner.last_ping
+        elif not ok:
+            runner.ok_reported_at = None
         runner.sent_ok = ok
         runner.sent_reason = (
             body if not ok else (runner.result.reason if runner.result else None)
@@ -929,6 +994,17 @@ class HeartbeatManager:
             "alert_after_s": alert_after,
         }
 
+    def _severity(self, runner: Runner) -> str:
+        """Critical for Home Assistant online and custom watches set so; warning otherwise."""
+        if runner.key == PRESET_ALIVE:
+            return "critical"
+        spec = self._enabled_keys().get(runner.key)
+        return (
+            "critical"
+            if spec is not None and spec.severity == "critical"
+            else "warning"
+        )
+
     def watches_payload(self) -> list[dict[str, Any]]:
         """The ``watches`` list of the card payload."""
         result: list[dict[str, Any]] = []
@@ -942,6 +1018,14 @@ class HeartbeatManager:
                     "state": runner.state,
                     "reason": reason or None,
                     "monitor_id": runner.monitor_id,
+                    # How WatchFor alerts on it: the card colours a failing
+                    # watch red (critical) or amber (warning) from this.
+                    "severity": self._severity(runner),
+                    # The card shows "recovering" while WatchFor closes the
+                    # incident that this OK report ends.
+                    "ok_reported_at": runner.ok_reported_at.isoformat()
+                    if runner.ok_reported_at
+                    else None,
                     "icon": ICON_HINTS_MDI.get(runner.icon, ICON_HINTS_MDI["custom"]),
                     "icon_hint": runner.icon,
                     "problems": runner.result.problems if runner.result else 0,

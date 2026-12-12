@@ -33,16 +33,29 @@ const CASES = {
   "two-incidents": ["view=v2&scenario=owner&variant=twoinc", /^Open incidents/],
   "resolve-confirm": ["view=v2&scenario=owner&variant=twoinc", /^Open incidents/, "@resolve"],
   "lithuanian": ["view=v2&scenario=owner&lang=lt", null],
+  // 0.3.1
+  "warning-amber": ["view=v2&scenario=warning", null],
+  recovering: ["view=v2&scenario=recovering", null],
+  "resolved-still": ["view=v2&scenario=resolvedstill", null, null, { watchfor_resolved: { "entry_demo:w:device_health": "@now" } }],
+  "resolved-still-lt": ["view=v2&scenario=resolvedstill&lang=lt", null, null, { watchfor_resolved: { "entry_demo:w:device_health": "@now" } }],
 };
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
-for (const [name, [query, tile, typed]] of Object.entries(CASES)) {
+for (const [name, [query, tile, typed, storage]] of Object.entries(CASES)) {
   if (only.length && !only.includes(name)) continue;
   for (const theme of ["light", "dark"]) {
     for (const width of [1440, 390]) {
       const page = await browser.newPage({ viewport: { width, height: width > 500 ? 1000 : 900 }, deviceScaleFactor: width > 500 ? 1 : 2 });
+      if (storage) {
+        await page.addInitScript((items) => {
+          for (const [k, v] of Object.entries(items)) {
+            const value = Object.fromEntries(Object.entries(v).map(([key, at]) => [key, at === "@now" ? Date.now() : at]));
+            localStorage.setItem(k, JSON.stringify(value));
+          }
+        }, storage);
+      }
       await page.goto(`${base}?${query}&theme=${theme}&push=0`);
       await page.waitForFunction(() => window.__wf?.ready === true);
       await page.waitForTimeout(700);

@@ -438,7 +438,7 @@ async def test_recent_incidents(
         ],
     )
     assert [r["id"] for r in rows] == [known.id, 7]
-    assert rows[0]["title"] == "API: Status code"
+    assert rows[0]["title"] == "Status code"
     assert rows[1]["title"] is None
 
 

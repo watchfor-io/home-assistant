@@ -3,7 +3,7 @@
 import { collectExpiries, isAliveWatch, watchDetails, type Expiry, type WatchDetails } from "./groups";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
-import { collectItems, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
+import { collectItems, isRecovering, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
 import type { StatusPayload } from "./types";
 import type { KpiFilter } from "./viewstate";
@@ -22,6 +22,8 @@ export interface IncidentRow {
   monitorName: string | null;
   /** The watch, monitor or server the incident belongs to (null when it isn't on the dashboard). */
   source: Item | null;
+  /** Its watch is OK again and reported so: WatchFor is closing it. */
+  recovering: boolean;
 }
 
 export interface Base {
@@ -108,6 +110,13 @@ export interface ItemIncidents {
   ackTarget: string | number | null;
   /** The single open incident's id (Resolve on a row is offered only when there is exactly one). */
   target: string | number | null;
+  /** An unacknowledged one is critical (red); otherwise warnings only (amber). */
+  critical: boolean;
+}
+
+/** Critical unless WatchFor says "warning" (older data has no severity: red, as before). */
+export function isCritical(severity: string | null | undefined): boolean {
+  return severity !== "warning";
 }
 
 export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncidents | null {
@@ -116,11 +125,19 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     const inc = itemIncident(i);
     if (!inc) return null;
     const acked = !!inc.acknowledged;
-    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, ackTarget: acked ? null : inc.id, target: inc.id };
+    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, ackTarget: acked ? null : inc.id, target: inc.id, critical: !acked && isCritical(inc.severity) };
   }
   const open = rows.find((r) => !r.acknowledged) ?? null;
   const ackedCount = rows.filter((r) => r.acknowledged).length;
-  return { count: rows.length, ackedCount, acked: !open, title: (open ?? rows[0]!).title, ackTarget: open?.id ?? null, target: rows.length === 1 ? rows[0]!.id : null };
+  return {
+    count: rows.length,
+    ackedCount,
+    acked: !open,
+    title: (open ?? rows[0]!).title,
+    ackTarget: open?.id ?? null,
+    target: rows.length === 1 ? rows[0]!.id : null,
+    critical: rows.some((r) => !r.acknowledged && isCritical(r.severity)),
+  };
 }
 
 export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
@@ -151,6 +168,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
         reason: x.reason ?? null,
         monitorName: x.monitor_name ?? null,
         source,
+        recovering: isRecovering(source),
       });
     }
   }
@@ -173,6 +191,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       reason: null,
       monitorName: i.name,
       source: i,
+      recovering: isRecovering(i),
     });
   }
   const started = (r: IncidentRow) => toMillis(r.startedAt) ?? 0;
@@ -237,14 +256,14 @@ export function pulseState(base: Base, available = true): { state: PulseState; p
     else warning = true;
   }
   for (const r of base.incidents) {
-    if (r.acknowledged) continue;
-    if (r.severity === "critical" || !r.severity) problem = true;
+    if (r.acknowledged || r.recovering) continue;
+    if (isCritical(r.severity)) problem = true;
     else warning = true;
   }
   if (problem) return { state: "problem", ping: true };
   if (warning) return { state: "warning", ping: true };
   if (base.expiries.some((e) => isExpiringSoon(e.days))) return { state: "warning", ping: false };
-  if (base.incidents.length) return { state: "acked", ping: false };
+  if (base.incidents.some((r) => !r.recovering)) return { state: "acked", ping: false };
   const running = base.items.some((i) => i.severity !== "paused");
   return running ? { state: "ok", ping: false } : { state: "none", ping: false };
 }
@@ -286,6 +305,8 @@ export interface HomeHealth {
   total: number;
   /** The first failing watch, preferring one that isn't "Home Assistant online". */
   worst: Item | null;
+  /** Failing watches WatchFor treats as critical (red); the rest are warnings (amber). */
+  critical: number;
 }
 
 /**
@@ -293,12 +314,13 @@ export interface HomeHealth {
  * disagree. Every watch counts — "Home Assistant online" too: the panel shows it and the KPI filter selects it.
  */
 export function homeHealth(items: readonly Item[]): HomeHealth {
-  const h: HomeHealth = { ok: 0, failing: 0, total: 0, worst: null };
+  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null };
   for (const i of items) {
     if (i.kind !== "watches") continue;
     h.total++;
     if (i.watchState === "failing") {
       h.failing++;
+      if (i.severity === "problem") h.critical++;
       const worst = h.worst as Extract<Item, { kind: "watches" }> | null;
       if (!worst || (isAliveWatch(worst.w) && !isAliveWatch(i.w))) h.worst = i;
     } else if (i.watchState === "ok") h.ok++;

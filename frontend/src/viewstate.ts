@@ -105,3 +105,50 @@ export function resetViewState(): void {
   pins = [];
   loaded = null;
 }
+
+/* ------------------------------------------------------------------ */
+/*
+ * Incidents resolved from this browser, by item: while Home Assistant still reports the problem the
+ * card says why nothing is open and what to change. A per-viewer convenience (localStorage, may be
+ * unavailable), kept for 12 hours.
+ */
+const RESOLVED_KEY = "watchfor_resolved";
+const RESOLVED_FOR_MS = 12 * 3600_000;
+
+function readResolved(): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RESOLVED_KEY) ?? "{}") as unknown;
+    return raw && typeof raw === "object" ? (raw as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+let resolvedMem: Record<string, number> | null = null;
+
+export function markResolved(itemKey: string, now = Date.now()): void {
+  const all = { ...(resolvedMem ?? readResolved()), [itemKey]: now };
+  for (const [k, at] of Object.entries(all)) if (now - at > RESOLVED_FOR_MS) delete all[k];
+  resolvedMem = all;
+  try {
+    localStorage.setItem(RESOLVED_KEY, JSON.stringify(all));
+  } catch {
+    /* kept for this session */
+  }
+}
+
+export function resolvedRecently(itemKey: string, now = Date.now()): boolean {
+  const at = (resolvedMem ??= readResolved())[itemKey];
+  return typeof at === "number" && now - at <= RESOLVED_FOR_MS;
+}
+
+/** For tests. */
+export function resetResolved(): void {
+  resolvedMem = {};
+  try {
+    localStorage.removeItem(RESOLVED_KEY);
+  } catch {
+    /* none */
+  }
+}
+

@@ -117,6 +117,46 @@ export function demoEntries(scenario) {
     watches[4].reason = null;
   }
   if (scenario === "empty") return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 20_000), open_incidents: 0, monitors: [], hosts: [], watches: [] }];
+  // 0.3.1: a warning-level problem (amber, not red), and one reported OK whose incident WatchFor is closing.
+  // 0.3.1: the incident was resolved from this browser, Home Assistant still reports one low battery.
+  if (scenario === "resolvedstill") {
+    for (const m of monitors) {
+      if (m.status !== "paused") m.status = "up";
+      m.open_incident = null;
+    }
+    hosts[0].cpu_pct = 23;
+    watches[4].state = "ok";
+    watches[4].reason = null;
+    Object.assign(watches[2], {
+      id: "device_health",
+      state: "failing",
+      severity: "warning",
+      reason: "Low batteries (1): Mi 10 1 %",
+      problems: 1,
+      items: [{ kind: "battery", ok: false, name: "Mi 10", value: 1, unit: "%", entity_id: "sensor.mi_10_battery", device_id: "dev-mi10" }],
+    });
+    return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: 0, incidents: [], monitors, hosts, watches }];
+  }
+  if (scenario === "warning" || scenario === "recovering") {
+    for (const m of monitors) {
+      if (m.status !== "paused") m.status = "up";
+      if (m.id !== "hb-garage") m.open_incident = null;
+    }
+    hosts[0].cpu_pct = 23;
+    const g = monitors.find((m) => m.id === "hb-garage");
+    g.status = "degraded";
+    g.open_incident = { ...g.open_incident, severity: "warning" };
+    watches[4].severity = "warning";
+    if (scenario === "recovering") {
+      watches[4].state = "ok";
+      watches[4].reason = "All batteries above 20 %";
+      watches[4].ok_reported_at = iso(t - 40_000);
+    }
+    const incidents = [
+      { id: 4823, monitor_id: "hb-garage", title: "Garage battery: run failed", acknowledged: false, severity: "warning", started_at: iso(t - 9 * MIN), reason: "Garage door sensor battery at 12 % (alert below 20 %)" },
+    ];
+    return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: 1, incidents, monitors, hosts, watches }];
+  }
   const open = monitors.filter((m) => m.open_incident).length;
   return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: open, monitors, hosts, watches }];
 }
@@ -372,7 +412,18 @@ export function demoHistory(monitorId, range = "24h") {
     const noData = monitorId === "portal" && range === "30d" && b < 5;
     bars.push({ start: iso(start), end: iso(start + width), status: noData ? "up" : status, uptime_pct: noData ? null : pct, downtime_s: Math.round(((100 - pct) / 100) * (width / 1000)) });
   }
-  return { monitor_id: monitorId, range, uptime_pct: range === "30d" ? 99.9 : 99.95, bucket_seconds: range === "30d" ? null : 720, points, bars };
+  // 0.3.1: recent incidents with what happened, why, how bad and a link (30 days).
+  const DASH = "https://watchfor.io/dashboard/organization/incidents/";
+  const t0 = now();
+  const recent_incidents =
+    range === "30d" && monitorId === "website"
+      ? [
+          { id: 4711, title: "Status code", reason: "HTTP 503 from 3 locations", severity: "critical", started_at: iso(t0 - 13 * 86_400_000), resolved_at: iso(t0 - 13 * 86_400_000 + 11 * 60_000), url: `${DASH}4711` },
+          { id: 4702, title: "Response time", reason: "Above 2 s for 5 minutes", severity: "warning", started_at: iso(t0 - 21 * 86_400_000), resolved_at: iso(t0 - 21 * 86_400_000 + 7 * 60_000), url: `${DASH}4702` },
+          { id: 4650, title: null, reason: null, severity: null, started_at: iso(t0 - 27 * 86_400_000), resolved_at: iso(t0 - 27 * 86_400_000 + 3 * 60_000), url: null },
+        ]
+      : undefined;
+  return { monitor_id: monitorId, range, uptime_pct: range === "30d" ? 99.9 : 99.95, bucket_seconds: range === "30d" ? null : 720, points, bars, recent_incidents };
 }
 
 /* ------------------------------------------------------------------ */

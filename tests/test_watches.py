@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import (
     area_registry as ar,
     device_registry as dr,
@@ -329,6 +329,51 @@ async def test_device_health_unknown_counts(
     assert evaluator.evaluate(NOW).ok is True
 
 
+async def test_device_health_after_a_restart(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+    config_entry: MockConfigEntry,
+    frozen: FrozenDateTimeFactory,
+) -> None:
+    """Devices still coming back after a restart: no OK that would close an incident."""
+    device = _device(device_registry, config_entry, "TV")
+    tv = entity_registry.async_get_or_create(
+        "media_player", "zha", "tv", device_id=device.id
+    ).entity_id
+    phone = _device(device_registry, config_entry, "Phone")
+    battery = entity_registry.async_get_or_create(
+        "sensor", "zha", "bat", device_id=phone.id, original_device_class="battery"
+    ).entity_id
+    hass.states.async_set(tv, "unavailable")
+    hass.states.async_set(battery, "unknown")
+    start = dt_util.utcnow()
+    hass.set_state(CoreState.starting)
+    try:
+        evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    finally:
+        hass.set_state(CoreState.running)
+
+    # Offline, not yet for 15 minutes; a battery not reported yet: nothing.
+    held = evaluator.evaluate(start + timedelta(minutes=5))
+    assert held.ok is None
+    assert held.reason == ""
+    # Back in time: OK, even within the grace.
+    hass.states.async_set(tv, "on")
+    hass.states.async_set(battery, "80")
+    assert evaluator.evaluate(start + timedelta(minutes=6)).ok is True
+    # Offline again: held within the grace, the problem once it has lasted.
+    hass.states.async_set(tv, "unavailable")
+    assert evaluator.evaluate(start + timedelta(minutes=10)).ok is None
+    result = evaluator.evaluate(start + timedelta(minutes=16))
+    assert result.ok is False
+    assert result.reason.startswith("Offline devices (1): TV unavailable")
+
+    # Set up while running (a reload): no hold, the usual OK meanwhile.
+    reloaded = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    assert reloaded.evaluate(start + timedelta(minutes=10)).ok is True
+
+
 async def test_device_health_many_items(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,
@@ -407,11 +452,34 @@ async def test_system_health(
         translation_key="x",
     )
     ir.async_ignore_issue(hass, "zha", "dismissed", True)
+    # "Restart required" after a Marketplace (or HACS) update is no problem.
+    for domain in ("marketplace", "hacs"):
+        ir.async_create_issue(
+            hass,
+            domain,
+            "restart_required_123_v0.3.1",
+            is_fixable=True,
+            issue_domain=DOMAIN,
+            severity="warning",
+            translation_key="restart_required",
+        )
+    ir.async_create_issue(
+        hass,
+        "x",
+        "restart_required",
+        is_fixable=False,
+        severity="warning",
+        translation_key="y",
+    )
     await hass.async_block_till_done()
     on_change.assert_called()
 
+    # New repairs wait 10 minutes (reloads raise and clear some in seconds).
+    assert evaluator.evaluate(NOW + timedelta(minutes=9)) == WatchResult(
+        True, "No pending updates, repairs or failing integrations"
+    )
     # Fresh updates and just-failed integrations are not reported yet.
-    result = evaluator.evaluate(NOW)
+    result = evaluator.evaluate(NOW + timedelta(minutes=10))
     assert result == WatchResult(False, "Open repairs (3): mqtt ×1, zha ×2", 3)
     later = NOW + timedelta(days=8)
     frozen.move_to(later)
@@ -447,6 +515,43 @@ async def test_system_health(
     )
     assert evaluator._failing_since == {}
     evaluator.stop()
+
+
+async def test_system_health_after_a_restart(
+    hass: HomeAssistant,
+    frozen: FrozenDateTimeFactory,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Start-up hiccups wait out the restart grace; older repairs count at once."""
+    ir.async_create_issue(
+        hass, "zha", "old", is_fixable=False, severity="error", translation_key="x"
+    )
+    frozen.move_to(NOW + timedelta(hours=1))
+    start = dt_util.utcnow()
+    hass.set_state(CoreState.starting)
+    try:
+        evaluator = SystemHealthEvaluator(hass, "system_health", "System", {})
+    finally:
+        hass.set_state(CoreState.running)
+    # A repair from before the restart counts right away.
+    assert evaluator.evaluate(start).reason == "Open repairs (1): zha ×1"
+    ir.async_delete_issue(hass, "zha", "old")
+    # Raised and failing during start-up: nothing is reported (no OK that
+    # would close an open incident) until the 15 minutes are over.
+    ir.async_create_issue(
+        hass, "mqtt", "new", is_fixable=False, severity="error", translation_key="x"
+    )
+    failing = MockConfigEntry(domain="hue")
+    failing.add_to_hass(hass)
+    failing.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    assert evaluator.evaluate(start + timedelta(minutes=14)) == WatchResult(None, "")
+    result = evaluator.evaluate(start + timedelta(minutes=15))
+    assert result.ok is False
+    assert result.reason.startswith("Open repairs (1): mqtt ×1")
+    # Cleared during the grace: OK once it is over.
+    ir.async_delete_issue(hass, "mqtt", "new")
+    failing.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    assert evaluator.evaluate(start + timedelta(minutes=16)).ok is True
 
 
 # -------------------------------------------------------------------- custom

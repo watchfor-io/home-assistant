@@ -250,6 +250,8 @@ async def test_status_payload(
         "state": "failing",
         "reason": "Automatic backups are not set up in Home Assistant",
         "monitor_id": "hb_backups",
+        "severity": "warning",
+        "ok_reported_at": None,
         "icon": "mdi:backup-restore",
         "icon_hint": "backup",
         "last_ping_at": ANY,
@@ -517,6 +519,104 @@ async def test_history(
         {"period": "30d"},
     )
     assert len(result["bars"]) == 30
+
+
+async def test_history_incident_titles(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    mock_client: MockClient,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Recent incidents say what happened and why, how bad, with a link."""
+    mock_client.get_monitor_uptime.return_value = {
+        "incidents": [
+            {"id": 101, "started_at": iso(NOW - timedelta(hours=3))},
+            {
+                "id": 900,
+                "started_at": iso(NOW - timedelta(days=2)),
+                "resolved_at": iso(NOW - timedelta(days=2) + timedelta(minutes=4)),
+                "severity": "warning",
+            },
+            {"id": 901, "started_at": iso(NOW - timedelta(days=3))},
+        ]
+    }
+    mock_client.list_incidents.reset_mock()
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = [
+        Incident.from_api(
+            {
+                "id": 900,
+                "status": "resolved",
+                "severity": "warning",
+                "message": "Game server latency exceeded 20 ms (Africa)",
+                "monitor": {"id": "mon_api", "name": "API"},
+                "rule": {"name": "Ping (Africa)"},
+                "root_cause": {
+                    "detected": "The server took 145 ms to answer its status query"
+                },
+            }
+        )
+    ]
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "watchfor/history", "monitor_id": "mon_api", "range": "30d"}
+    )
+    recent = (await client.receive_json())["result"]["recent_incidents"]
+    mock_client.list_incidents.assert_awaited_once_with(
+        monitor_id="mon_api", max_items=20
+    )
+    assert recent == [
+        {
+            "id": 101,
+            "title": "Status code",
+            "reason": "Internal Server Error",
+            "started_at": iso(NOW - timedelta(hours=3)),
+            "resolved_at": None,
+            "severity": "critical",
+            "downtime_ms": None,
+            "url": f"{DASH}/incidents/101",
+        },
+        {
+            "id": 900,
+            "title": "Ping (Africa)",
+            "reason": "The server took 145 ms to answer its status query",
+            "started_at": iso(NOW - timedelta(days=2)),
+            "resolved_at": iso(NOW - timedelta(days=2) + timedelta(minutes=4)),
+            "severity": "warning",
+            "downtime_ms": None,
+            "url": f"{DASH}/incidents/900",
+        },
+        {
+            "id": 901,
+            "title": None,
+            "reason": None,
+            "started_at": iso(NOW - timedelta(days=3)),
+            "resolved_at": None,
+            "severity": None,
+            "downtime_ms": None,
+            "url": f"{DASH}/incidents/901",
+        },
+    ]
+
+    # WatchFor can't list them: the times still show, without words.
+    mock_client.list_incidents.side_effect = WatchForError("down")
+    await client.send_json_auto_id(
+        {"type": "watchfor/history", "monitor_id": "mon_web", "range": "30d"}
+    )
+    recent = (await client.receive_json())["result"]["recent_incidents"]
+    assert [r["title"] for r in recent] == ["Status code", None, None]
+    mock_client.list_incidents.side_effect = None
+
+    # Only open (known) incidents: nothing more to ask.
+    mock_client.list_incidents.reset_mock()
+    mock_client.get_monitor_uptime.return_value = {
+        "incidents": [{"id": 101, "started_at": iso(NOW)}]
+    }
+    await client.send_json_auto_id(
+        {"type": "watchfor/history", "monitor_id": "mon_ssl", "range": "30d"}
+    )
+    assert (await client.receive_json())["result"]["recent_incidents"][0]["title"]
+    mock_client.list_incidents.assert_not_awaited()
 
 
 async def test_history_errors_and_budget(

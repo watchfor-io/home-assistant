@@ -464,3 +464,21 @@ describe("Automate… (device automations from the detail dialog)", () => {
     expect(automateOptions(by("Backups"), en).map((o) => o.type)).toEqual(["watch_problem", "watch_ok"]);
   });
 });
+
+describe("a failing watch is red only when WatchFor treats it as critical", () => {
+  it("colours by severity", async () => {
+    const { watchItem } = await import("../src/model");
+    const none = new Map();
+    const w = (severity: string | undefined, extra: Record<string, unknown> = {}) => watchItem("e", { id: "x", name: "X", state: "failing", severity, monitor_id: "hb", ...extra } as never, none);
+    expect(w("warning").severity).toBe("warning");
+    expect(w("critical").severity).toBe("problem");
+    // Older integrations send no severity: red, as before.
+    expect(w(undefined).severity).toBe("problem");
+    // Its WatchFor monitor is down, or an unacknowledged critical incident: red anyway.
+    const down = new Map([["hb", { id: "hb", name: "hb", status: "down" }]]);
+    expect(watchItem("e", { id: "x", name: "X", state: "failing", severity: "warning", monitor_id: "hb" } as never, down as never).severity).toBe("problem");
+    const crit = new Map([["hb", { id: "hb", name: "hb", status: "degraded", open_incident: { id: 1, acknowledged: false, severity: "critical" } }]]);
+    expect(watchItem("e", { id: "x", name: "X", state: "failing", severity: "warning", monitor_id: "hb" } as never, crit as never).severity).toBe("problem");
+    expect(watchItem("e", { id: "x", name: "X", state: "ok", severity: "warning" } as never, none).severity).toBe("ok");
+  });
+});

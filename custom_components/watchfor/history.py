@@ -16,8 +16,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import describe
-from .api import WatchForError, parse_datetime
-from .const import DOMAIN
+from .api import Incident, WatchForError, parse_datetime
+from .const import DOMAIN, LOGGER
 
 if TYPE_CHECKING:
     from .coordinator import WatchForConfigEntry
@@ -119,15 +119,25 @@ def build_bars(
 
 
 MAX_RECENT_INCIDENTS = 10
+# Incidents read for their titles: one page, newest first.
+LISTED_INCIDENTS: Final = 20
 
 
 def recent_incidents(
-    entry: WatchForConfigEntry, incidents: list[dict[str, Any]]
+    entry: WatchForConfigEntry,
+    incidents: list[dict[str, Any]],
+    listed: dict[int, Incident] | None = None,
 ) -> list[dict[str, Any]]:
-    """The newest incidents of the period, with a title when one is known."""
-    data = entry.runtime_data.coordinator.data
-    known = data.incidents if data else {}
-    lang = describe.language(entry.runtime_data.coordinator.hass)
+    """The newest incidents of the period: what happened, why, how bad, a link.
+
+    The uptime payload has times only; the words come from the open
+    incidents the integration already has, or from the monitor's incident
+    list fetched with the history.
+    """
+    runtime = entry.runtime_data
+    data = runtime.coordinator.data
+    known: dict[int, Incident] = {**(listed or {}), **(data.incidents if data else {})}
+    lang = describe.language(runtime.coordinator.hass)
     rows = sorted(
         incidents, key=lambda i: str(i.get("started_at") or ""), reverse=True
     )[:MAX_RECENT_INCIDENTS]
@@ -138,11 +148,19 @@ def recent_incidents(
         result.append(
             {
                 "id": incident_id,
-                "title": describe.incident_title(lang, full) if full else None,
+                # The dialog is the monitor's: the rule, without its name.
+                "title": describe.incident_title(lang, full, monitor=False)
+                if full
+                else None,
+                "reason": (full.reason or full.detected) if full else None,
                 "started_at": incident.get("started_at"),
                 "resolved_at": incident.get("resolved_at"),
-                "severity": incident.get("severity"),
+                "severity": incident.get("severity")
+                or (full.severity if full else None),
                 "downtime_ms": incident.get("downtime_ms"),
+                "url": runtime.client.dashboard_url(f"/incidents/{incident_id}")
+                if isinstance(incident_id, int)
+                else None,
             }
         )
     return result
@@ -198,6 +216,20 @@ async def async_get_history(
         if isinstance(item, dict) and item.get("at")
     ]
     incidents = [i for i in raw.get("incidents") or [] if isinstance(i, dict)]
+    listed: dict[int, Incident] = {}
+    data = entry.runtime_data.coordinator.data
+    open_ids = set(data.incidents) if data else set()
+    if any(isinstance(i.get("id"), int) and i["id"] not in open_ids for i in incidents):
+        # One page of the monitor's incidents gives their titles and reasons.
+        try:
+            listed = {
+                i.id: i
+                for i in await client.list_incidents(
+                    monitor_id=monitor_id, max_items=LISTED_INCIDENTS
+                )
+            }
+        except WatchForError as err:
+            LOGGER.debug("No incident titles for %s: %s", monitor_id, err)
     result = {
         "monitor_id": monitor_id,
         "range": range_key,
@@ -208,7 +240,7 @@ async def async_get_history(
         "bucket_seconds": raw.get("series_bucket_seconds"),
         "points": downsample(points),
         "bars": build_bars(incidents, range_key, now),
-        "recent_incidents": recent_incidents(entry, incidents),
+        "recent_incidents": recent_incidents(entry, incidents, listed),
     }
     cache[key] = (now_mono + CACHE_TTL[range_key], result)
     while len(cache) > CACHE_SIZE:

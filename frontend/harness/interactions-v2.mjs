@@ -605,6 +605,54 @@ check("certificates view lists every certificate and domain", rows === 5, String
 check("…with a summary", /3 certificates · 2 domains · 2 expire within 30 days/.test((await p2.locator("watchfor-panel-card").first().locator(".c-summary").textContent()) ?? ""));
 await p2.close();
 
+// 0.3.1: colours by severity, the note after Resolve, recovering.
+{
+  const open = async (scenario, resolved) => {
+    const pg = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+    if (resolved) {
+      await pg.addInitScript((key) => localStorage.setItem("watchfor_resolved", JSON.stringify({ [key]: Date.now() })), resolved);
+    }
+    await pg.goto(`${base}?view=v2&scenario=${scenario}&push=0`);
+    await pg.waitForFunction(() => window.__wf?.ready === true);
+    await pg.waitForTimeout(600);
+    return pg;
+  };
+  const pw = await open("warning");
+  check("a warning-level problem is amber, not red", (await pw.locator(".headline-block.tone-warning").count()) === 1 && (await pw.locator(".kpi.tone-error").count()) === 0, String(await pw.locator(".kpi.tone-error").count()));
+  check("…its incident row and chips too", (await pw.locator(".inc-row.tone-warning").count()) === 1 && (await pw.locator(".chip.inc.tone-error").count()) === 0);
+  await pw.close();
+
+  const pr = await open("recovering");
+  check("recovering: calm headline that says WatchFor is closing it", (await pr.locator(".headline-block.tone-success").count()) === 1 && /recovering — last report OK, WatchFor is closing the incident/.test((await pr.locator(".headline").textContent()) ?? ""));
+  check("…keeps the reason that opened the incident", /Garage door sensor battery at 12 %/.test((await pr.locator(".inc-row .inc-why").textContent()) ?? ""));
+  check("…green row, no Acknowledge, nothing needs attention", (await pr.locator(".inc-row.tone-success").count()) === 1 && (await pr.getByRole("button", { name: /^Acknowledge/ }).count()) === 0 && (await pr.locator(".att-row").count()) === 0);
+  await pr.close();
+
+  const pn = await open("resolvedstill");
+  check("no note unless the incident was resolved here", (await pn.locator(".still").count()) === 0);
+  await pn.close();
+  const ps = await open("resolvedstill", "entry_demo:w:device_health");
+  const note = ps.locator(".still");
+  check("after Resolve, the note says why it is still a problem", /Incident resolved · Home Assistant still reports this problem — WatchFor opens a new incident if it continues/.test((await note.textContent()) ?? ""));
+  check("…and the headline says it too", /Incident resolved/.test((await ps.locator(".headline-block").textContent()) ?? ""));
+  await note.getByRole("button", { name: "Stop checking Mi 10's battery" }).click();
+  await ps.waitForTimeout(400);
+  const changes = await ps.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
+  check("…one click leaves that phone out of device health", JSON.stringify(changes.at(-1)) === JSON.stringify({ exclude_device: "dev-mi10" }), JSON.stringify(changes));
+  await ps.close();
+
+  const pd = await open("allgood");
+  await pd.locator("watchfor-panel-card").first().getByRole("button", { name: /^Monitors/ }).first().click();
+  await pd.waitForTimeout(300);
+  await pd.locator(".mtile", { hasText: "Website" }).first().click();
+  await pd.waitForTimeout(1200);
+  const inc = pd.locator("watchfor-detail li.inc");
+  const first = ((await inc.first().textContent()) ?? "").replace(/\s+/g, " ");
+  check("recent incidents name what happened, why and how bad", (await inc.count()) === 3 && /Critical: Status code/.test(first) && /HTTP 503 from 3 locations/.test(first), first);
+  check("…with a link to each in WatchFor", (await inc.first().locator("a").getAttribute("href")) === "https://watchfor.io/dashboard/organization/incidents/4711");
+  await pd.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} check(s) failed` : "all checks passed");

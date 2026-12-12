@@ -164,6 +164,8 @@ async def test_first_round(
         "state": "ok",
         "reason": None,
         "monitor_id": "hb_alive",
+        "severity": "critical",
+        "ok_reported_at": None,
         "icon": "mdi:home-assistant",
         "icon_hint": "ha",
         "problems": 0,

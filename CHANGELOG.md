@@ -4,6 +4,54 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.3.1 — unreleased
+
+### Fixed
+
+- **Warnings are amber, not red.** A low battery, a door left open or a
+  backup problem turned the headline, the Home health tile and the incident
+  red, as if something were down. Colours now follow how WatchFor alerts: red
+  for a monitor that is down, Home Assistant offline, a watch set to critical
+  or a critical incident nobody acknowledged; amber for warnings.
+- **After Resolve, the dashboard says why the problem is still there.**
+  Resolving an incident while Home Assistant still reported the problem left
+  "1 problem" with no open incident and no explanation. The row and the
+  headline now say "Incident resolved · Home Assistant still reports this
+  problem — WatchFor opens a new incident if it continues", with the fix next
+  to it: "Stop checking Mi 10's battery" when one device is the cause,
+  otherwise "Change battery watch" or "Change device health".
+- **"Recovering" while WatchFor closes an incident.** Between Home Assistant
+  reporting OK and WatchFor closing the incident, the dashboard showed an
+  amber "needs attention" with the OK summary as the incident's reason. It now
+  shows "Recovering — last report OK, WatchFor is closing the incident" in
+  green and keeps the reason that opened the incident. If the incident is
+  still open five minutes later, it needs attention again.
+- **Incident reasons are one line.** For Home health incidents the
+  `watchfor_incident` event's `reason` and `detected`, and the dashboard,
+  carried the raw report (JSON); they now carry its summary, e.g. "Low
+  batteries (1): Mi 10 1 %".
+- **No false System health incident after an update.** Updating an
+  integration from the Marketplace (or HACS) raises a "Restart required"
+  repair, and System health reported it as an open repair: a
+  not-acknowledged incident after every update, WatchFor's own included.
+  Restart-required notices no longer count. Other repairs count once they
+  have been open for 10 minutes (reloads raise and clear some within
+  seconds). After a restart, repairs raised and integrations failing during
+  start-up count once the restart grace (15 minutes) is over; until then the
+  watch sends nothing, so an open incident is not closed and reopened.
+- **Recent incidents in a monitor's details say what happened.** Every row
+  read "Incident". Each now shows the alert rule (e.g. "Ping (Africa)"), why
+  it opened, critical or warning, and a link to it in WatchFor.
+- **A restart no longer closes and reopens an incident.** After Home
+  Assistant starts, devices come back one by one, and device health reported
+  OK before an offline device counted as offline again: the open incident
+  closed, and a new one opened 15 minutes later. While devices are still
+  coming back during the restart grace, device health now sends nothing.
+- **No report from old settings.** Between saving new settings and the
+  integration reloading, a queued or scheduled report could still go out
+  evaluated with the old ones. Nothing is sent until the reload (30 seconds
+  at most).
+
 ## 0.3.0 — 2026-12-12
 
 ### New
