@@ -4,7 +4,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
-## 0.3.1 — unreleased
+## 0.3.2 — unreleased
 
 ### New
 
@@ -17,8 +17,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   words and its words for watches, servers and devices. Any other language
   still shows English.
 - **A smaller card download.** `watchfor-card.js.gz` ships next to the card:
-  Home Assistant sends it to browsers that accept gzip, 101 KB instead of
-  363 KB.
+  Home Assistant sends it to browsers that accept gzip, about 114 KB instead
+  of 409 KB.
 
 ### Fixed
 
@@ -35,7 +35,15 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   room.
 - **Automate… names the new automation in your language** ("Wanneer Website
   offline gaat"), not "Website: offline gaat".
-- **Durations in your language** in the dashboard ("3 Std. 5 Min.", "2 j").
+- **Durations and numbers in your language** in the dashboard ("3 Std. 5
+  Min.", "2 j", "4,9 KB").
+- **Latest check shows LCP, CLS, INP and TBT as acronyms**, with the full name
+  as a tooltip; the long names took three lines in a cell.
+- **Long names on buttons wrap on phones** ("Stop checking …" after Resolve,
+  "Stop watching Zigbee Home Automation" in the abandoned-integration
+  suggestion) instead of making the page scroll sideways.
+- **Device trigger hints fit conditions too:** "When this many days or fewer
+  are left" instead of "Fires when…".
 - **Smaller wording fixes:** "Updates waiting for more than 1 day" (not "1
   days"); the abandoned-integration suggestion leaves out "(since …)" when the
   time is unknown instead of printing "offline , for"; a schedule preview with
@@ -45,7 +53,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Smart search:** typing "constructor" or "toString" no longer counts as a
   status filter.
 
-## 0.3.1 — unreleased
+## 0.3.1 — 2026-12-12
 
 ### Fixed
 

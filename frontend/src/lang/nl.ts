@@ -81,6 +81,9 @@ export const nl: Strings = {
   hide: "Verbergen",
   showMore: (n) => `Nog ${n} tonen`,
   incident: "Incident",
+  // HA nl Reparaties severities (config.repairs.critical / .warning).
+  severityCritical: "Kritiek",
+  severityWarning: "Waarschuwing",
   acknowledged: "Bevestigd",
   acknowledge: "Bevestigen",
   acknowledging: "Bevestigen…",
@@ -128,6 +131,13 @@ export const nl: Strings = {
   keepWatching: "Blijven bewaken",
   stoppedWatching: (name) => `${name} wordt niet meer bewaakt — WatchFor wordt herladen`,
   keptWatching: "OK — dit wordt niet meer voorgesteld",
+  resolvedStill: "Incident opgelost · Home Assistant meldt dit probleem nog steeds — WatchFor opent een nieuw incident als het aanhoudt.",
+  resolvedStillShort: "Incident opgelost · Home Assistant meldt dit probleem nog steeds",
+  stopCheckingBattery: (name) => `Batterij van ${name} niet meer controleren`,
+  stopCheckingDevice: (name) => `${name} niet meer controleren`,
+  changeBatteryWatch: "Batterijbewaking wijzigen",
+  changeDeviceHealth: "Apparaatstatus wijzigen",
+  stoppedChecking: (name) => `${name} wordt niet meer gecontroleerd — WatchFor wordt herladen`,
   stopWatchingTitle: (name) => `${name} niet meer bewaken?`,
   stopWatchingBody:
     "De apparaten ervan worden niet meer gecontroleerd op offline gaan of bijna lege batterijen. Je kunt het weer aanzetten in de instellingen.",
@@ -460,6 +470,12 @@ export const nl: Strings = {
   kpiHealthSub: (total) => `${total} ${watches(total)} · alles OK`,
   kpiHaPing: (rel) => `van buitenaf bewaakt · laatste ping ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "bevestigd" : "niet bevestigd"}`,
+  // Recovering: HA reports OK again, WatchFor is closing the incident. Verb "melden" (= report), as in resolvedStill
+  // ("Home Assistant meldt …"); the noun "melding" stays reserved for alerts. "Herstelt" = chip style of "Rapporteert niet".
+  kpiIncidentRecovering: (name) => `${name} · herstelt`,
+  recovering: "Herstelt",
+  recoveringNote: "Herstelt — weer OK gemeld, WatchFor sluit het incident",
+  headRecovering: (name) => `${name}: herstelt — weer OK gemeld, WatchFor sluit het incident`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "alle bevestigd" : acked ? `${open - acked} niet bevestigd` : "geen enkele bevestigd"),
   incidentsTitle: "Open incidenten",
   incidentOpen: "Open incident",

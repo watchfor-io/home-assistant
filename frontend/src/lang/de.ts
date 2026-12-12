@@ -82,6 +82,8 @@ export const de: Strings = {
   hide: "Ausblenden",
   showMore: (n) => `${n} weitere anzeigen`,
   incident: "Vorfall",
+  severityCritical: "Kritisch",
+  severityWarning: "Warnung",
   acknowledged: "Quittiert",
   acknowledge: "Quittieren",
   acknowledging: "Wird quittiert…",
@@ -127,6 +129,16 @@ export const de: Strings = {
   keepWatching: "Weiter überwachen",
   stoppedWatching: (name) => `${name} wird nicht mehr überwacht – WatchFor lädt neu`,
   keptWatching: "OK – wird nicht mehr vorgeschlagen",
+  // "als gelöst markiert" as in resolveTitle/resolveDone: a bare "gelöst" next to "still reports this problem" reads as "solved".
+  resolvedStill: "Vorfall als gelöst markiert · Home Assistant meldet dieses Problem weiterhin – WatchFor eröffnet einen neuen Vorfall, wenn es anhält.",
+  resolvedStillShort: "Vorfall als gelöst markiert · Home Assistant meldet dieses Problem weiterhin",
+  stopCheckingBattery: (name) => `Batterie von ${name} nicht mehr prüfen`,
+  stopCheckingDevice: (name) => `${name} nicht mehr prüfen`,
+  // "anpassen", not "ändern": "Gerätezustand ändern" would read as changing a device's state.
+  // "Batterieprüfung" as in the options flow: batteries are part of Gerätezustand, not a watch of their own.
+  changeBatteryWatch: "Batterieprüfung anpassen",
+  changeDeviceHealth: "Gerätezustand anpassen",
+  stoppedChecking: (name) => `${name} wird nicht mehr geprüft – WatchFor lädt neu`,
   stopWatchingTitle: (name) => `${name} nicht mehr überwachen?`,
   stopWatchingBody: "Die Geräte dieser Integration werden nicht mehr auf Ausfälle oder schwache Batterien geprüft. Du kannst das in den Einstellungen wieder einschalten.",
   stopWatchingOk: "Nicht mehr überwachen",
@@ -449,6 +461,11 @@ export const de: Strings = {
   kpiHealthSub: (total) => `${total} Wächter · alle OK`,
   kpiHaPing: (rel) => `von außen geprüft · letzter Ping ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "quittiert" : "nicht quittiert"}`,
+  kpiIncidentRecovering: (name) => `${name} · erholt sich`,
+  recovering: "Erholt sich",
+  // "zuletzt als OK gemeldet" echoes HA's "Zuletzt gemeldet"; "Meldung" alone could read as an alert message (HA "Warnmeldungen").
+  recoveringNote: "Erholt sich – zuletzt als OK gemeldet, WatchFor schließt den Vorfall",
+  headRecovering: (name) => `${name}: erholt sich – zuletzt als OK gemeldet, WatchFor schließt den Vorfall`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "alle quittiert" : acked ? `${open - acked} nicht quittiert` : "keiner quittiert"),
   incidentsTitle: "Offene Vorfälle",
   incidentOpen: "Vorfall offen",

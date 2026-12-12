@@ -193,6 +193,14 @@ export const panelStyles = css`
     flex: 1;
     min-width: 200px;
   }
+  /* A long device or integration name ("Stop watching Zigbee Home Automation", longer still in other languages)
+     wraps instead of sticking out on a phone. */
+  .still .btn,
+  .sg-actions .btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+  }
   .suggest {
     display: flex;
     gap: 12px;
@@ -206,6 +214,7 @@ export const panelStyles = css`
   }
   .sg-text {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     min-width: 0;
   }

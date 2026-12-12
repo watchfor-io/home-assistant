@@ -48,7 +48,8 @@ leave your home.
   dashboard, Assist tools, device triggers, conditions and actions in the
   automation editor, and five blueprints (phone, lights, speaker, expiring
   certificates and domains, monitor down → your actions).
-- **A dashboard that builds itself:** a status pulse, open incidents with
+- **A dashboard that builds itself:** a status pulse (red for critical, amber
+  for warnings, green while an incident is *Recovering*), open incidents with
   *Acknowledge* and *Resolve*, home health, every monitor by type, servers,
   certificates and domains with days left, smart search, settings for admins,
   and *Automate…* to start an automation from any monitor.
@@ -166,7 +167,7 @@ what happens on removal).
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
 | **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
-| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries |
+| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries. No false alarm after an update: "restart required" notices don't count, other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
