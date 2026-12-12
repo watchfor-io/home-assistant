@@ -20,6 +20,10 @@ export interface WfMonitor {
   uptime_pct_30d?: number | null;
   last_check_at?: string | number | null;
   ssl_days_left?: number | null;
+  /** Requested from the integration (FRONTEND-NOTES §9): RDAP monitors' domain expiry. Optional. */
+  domain_days_left?: number | null;
+  ssl_expires_at?: string | null;
+  domain_expires_at?: string | null;
   open_incident?: OpenIncident | null;
   entity_id?: string | null;
   tags?: string[] | null;
@@ -41,6 +45,17 @@ export interface WfHost {
   dashboard_url?: string | null;
 }
 
+/** One concrete problem behind a watch (requested, FRONTEND-NOTES §9; the card falls back to parsing `reason`). */
+export interface WfWatchItem {
+  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | string | null;
+  name: string;
+  since?: string | number | null;
+  value?: number | string | null;
+  unit?: string | null;
+  entity_id?: string | null;
+  device_id?: string | null;
+}
+
 export interface WfWatch {
   id: string;
   name: string;
@@ -48,6 +63,20 @@ export interface WfWatch {
   state?: WatchState | string | null;
   reason?: string | null;
   monitor_id?: string | null;
+  /** Optional, requested: number of problems, structured items, an mdi icon hint. */
+  problems?: number | null;
+  items?: WfWatchItem[] | null;
+  icon?: string | null;
+}
+
+/** Requested pass-through of the API summary's `expiring.soonest` (certificate + domain expiries). */
+export interface WfExpiry {
+  monitor_id?: string | null;
+  name?: string | null;
+  kind?: "certificate" | "domain" | string | null;
+  target?: string | null;
+  expires_at?: string | null;
+  days_left?: number | null;
 }
 
 export interface WfOrganization {
@@ -67,6 +96,7 @@ export interface WfEntry {
   /** false while the integration can't reach WatchFor (data is the last known state). */
   available?: boolean | null;
   health_score?: number | null;
+  expiring?: WfExpiry[] | null;
   monitors?: WfMonitor[] | null;
   hosts?: WfHost[] | null;
   watches?: WfWatch[] | null;
@@ -105,6 +135,8 @@ export interface HistoryIncident {
 }
 export interface HistoryPayload {
   monitor_id: string;
+  /** Requested for the detail dialog: incidents in the range (newest first). */
+  recent_incidents?: { id?: string | number | null; title?: string | null; started_at?: string | null; resolved_at?: string | null; severity?: string | null }[] | null;
   range?: string | null;
   bucket_seconds?: number | null;
   /** Integration contract (DECISIONS / websocket.py): `points` + `bars`, `uptime_pct` for the range. */
@@ -182,6 +214,7 @@ export interface StatusCardConfig {
   show_uptime?: boolean;
   show_sparklines?: boolean;
   show_header?: boolean;
+  show_search?: boolean;
   tap_action?: TapAction | { action?: string };
   max_rows?: number;
   monitor_types?: string[];
@@ -205,7 +238,9 @@ export interface StrategyConfig {
   type: string;
   tags?: string[];
   entry_id?: string;
-  sections?: StrategySection[];
+  sections?: (StrategySection | LegacyStrategySection)[];
 }
 
-export type StrategySection = "problems" | "incidents" | "websites" | "servers" | "home";
+export type StrategySection = "hero" | "attention" | "watches" | "monitors" | "hosts" | "certificates";
+/** v0.1 section names, still accepted in saved dashboards. */
+export type LegacyStrategySection = "problems" | "incidents" | "websites" | "servers" | "home";

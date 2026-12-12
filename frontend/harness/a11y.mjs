@@ -10,17 +10,21 @@ const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 let total = 0;
-for (const view of ["overview", "layouts", "states", "tiles"]) {
+for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog"]) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}?view=${view}&theme=${theme}&push=0`);
+    await page.goto(`${base}?view=${view === "v2dialog" ? "v2" : view}&theme=${theme}&push=0`);
     await page.waitForFunction(() => window.__wf?.ready === true);
     await page.waitForTimeout(900);
+    if (view === "v2dialog") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.mtile").first().click();
+      await page.waitForTimeout(500);
+    }
     await page.addScriptTag({ content: axeSource });
     const res = await page.evaluate(async () => {
       // Only our cards (the harness chrome is not shipped).
       const r = await window.axe.run(
-        { include: [["watchfor-status-card"], ["watchfor-monitor-card"]] },
+        { include: [["watchfor-status-card"], ["watchfor-monitor-card"], ["watchfor-panel-card"]] },
         { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } },
       );
       return r.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes.slice(0, 2).map((n) => n.failureSummary?.split("\n").slice(0, 2).join(" ") + " @ " + n.target.join(" ")) }));

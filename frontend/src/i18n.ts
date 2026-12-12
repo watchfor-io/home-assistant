@@ -99,6 +99,78 @@ export interface Strings {
   monitorNotFound: string;
   pickMonitor: string;
   editor: Record<string, string>;
+  /* ---- dashboard v2 ---- */
+  group: Record<string, string>;
+  detailCount(kind: string, n: number): string;
+  sinceToday(time: string): string;
+  sinceYesterday(time: string): string;
+  sinceDay(weekday: string, time: string): string;
+  sinceDate(date: string): string;
+  kpiHa: string;
+  kpiHaOk: string;
+  kpiHaDown: string;
+  kpiHaNone: string;
+  kpiHaSub: string;
+  kpiHealth: string;
+  kpiHealthOk(ok: number, total: number): string;
+  kpiMonitors: string;
+  kpiUp(n: number): string;
+  kpiDown(n: number): string;
+  kpiServers: string;
+  kpiOnline(n: number): string;
+  kpiIncidents: string;
+  kpiNone: string;
+  kpiExpiring: string;
+  kpiExpiringSub(name: string): string;
+  daysShort(n: number): string;
+  needsAttention: string;
+  homeHealth: string;
+  pinned: string;
+  showAll(n: number): string;
+  showLess: string;
+  groupAllUp(n: number): string;
+  groupIssues(n: number): string;
+  certsTitle: string;
+  certificate: string;
+  domain: string;
+  daysLeft(n: number): string;
+  expiredAgo(n: number): string;
+  expires: string;
+  noExpiries: string;
+  viewAll: string;
+  searchPlaceholder: string;
+  searchLabel: string;
+  searchHint: string;
+  noMatches: string;
+  matchesN(n: number): string;
+  clearFilter: string;
+  filterLabel: Record<string, string>;
+  device: string;
+  entity: string;
+  details: string;
+  whatsWrong: string;
+  moreItems(n: number): string;
+  close: string;
+  checkNow: string;
+  checkRequested: string;
+  pause: string;
+  resume: string;
+  pin: string;
+  unpin: string;
+  openInHa: string;
+  recentIncidents: string;
+  noRecentIncidents: string;
+  downtimeOn(date: string, dur: string): string;
+  lastCheck: string;
+  target: string;
+  type: string;
+  tags: string;
+  actionFailed(msg: string): string;
+  ago24h: string;
+  statusTitle: string;
+  overview: string;
+  lastPingTitle: string;
+  lastSeenTitle: string;
 }
 
 const en: Strings = {
@@ -203,6 +275,107 @@ const en: Strings = {
   incidentsN: (n) => `${n} ${plural("en", n, { one: "incident", other: "incidents" })}`,
   monitorNotFound: "This monitor isn't in WatchFor any more (or it's hidden by the integration's monitor filter).",
   pickMonitor: "Pick a monitor in the card settings.",
+  group: {
+    web: "Websites & APIs",
+    certs: "Certificates & domains",
+    dnsmail: "DNS & mail",
+    heartbeats: "Heartbeats & cron",
+    network: "Network, ping & ports",
+    other: "Games & other",
+  },
+  detailCount: (k, n) => {
+    const p = (one: string, other: string) => `${n} ${plural("en", n, { one, other })}`;
+    switch (k) {
+      case "offline":
+        return `${p("device", "devices")} offline`;
+      case "battery":
+        return p("low battery", "low batteries");
+      case "update":
+        return p("update waiting", "updates waiting");
+      case "repair":
+        return p("open repair", "open repairs");
+      case "integration":
+        return p("integration failing", "integrations failing");
+      default:
+        return p("problem", "problems");
+    }
+  },
+  sinceToday: (time) => `since ${time}`,
+  sinceYesterday: (time) => `since yesterday ${time}`,
+  sinceDay: (wd, time) => `since ${wd} ${time}`,
+  sinceDate: (date) => `since ${date}`,
+  kpiHa: "Home Assistant",
+  kpiHaOk: "Online",
+  kpiHaDown: "Not reachable",
+  kpiHaNone: "Not watched",
+  kpiHaSub: "watched from outside",
+  kpiHealth: "Home health",
+  kpiHealthOk: (ok, total) => `${ok} of ${total} OK`,
+  kpiMonitors: "Monitors",
+  kpiUp: (n) => `${n} up`,
+  kpiDown: (n) => `${n} down`,
+  kpiServers: "Servers",
+  kpiOnline: (n) => `${n} online`,
+  kpiIncidents: "Open incidents",
+  kpiNone: "None",
+  kpiExpiring: "Expiring soon",
+  kpiExpiringSub: (name) => `soonest: ${name}`,
+  daysShort: (n) => `${n} d`,
+  needsAttention: "Needs attention",
+  homeHealth: "Home health",
+  pinned: "Pinned",
+  showAll: (n) => `Show all ${n}`,
+  showLess: "Show less",
+  groupAllUp: (n) => (n === 1 ? "up" : `all ${n} up`),
+  groupIssues: (n) => `${n} need${n === 1 ? "s" : ""} attention`,
+  certsTitle: "Certificates & domains",
+  certificate: "SSL certificate",
+  domain: "Domain",
+  daysLeft: (n) => `${n} ${plural("en", n, { one: "day", other: "days" })} left`,
+  expiredAgo: (n) => (n === 0 ? "expires today" : `expired ${n} ${plural("en", n, { one: "day", other: "days" })} ago`),
+  expires: "Expires",
+  noExpiries: "No certificate or domain expiries known yet. SSL and domain (RDAP) monitors report them.",
+  viewAll: "All certificates & domains",
+  searchPlaceholder: "Search monitors, servers, watches, devices…",
+  searchLabel: "Search WatchFor",
+  searchHint: "Try: down · ssl<14 · tag:shop · garage",
+  noMatches: "Nothing matches",
+  matchesN: (n) => `${n} ${plural("en", n, { one: "match", other: "matches" })}`,
+  clearFilter: "Clear filter",
+  filterLabel: {
+    ha: "Home Assistant online",
+    health: "Home health",
+    monitors: "Monitors with problems",
+    hosts: "Servers",
+    incidents: "Open incidents",
+    expiring: "Expiring soon",
+  },
+  device: "Device",
+  entity: "Entity",
+  details: "Details",
+  whatsWrong: "What's wrong",
+  moreItems: (n) => `+${n} more not listed`,
+  close: "Close",
+  checkNow: "Check now",
+  checkRequested: "Check requested — results in a few seconds",
+  pause: "Pause",
+  resume: "Resume",
+  pin: "Pin to dashboard",
+  unpin: "Unpin",
+  openInHa: "Open in Home Assistant",
+  recentIncidents: "Recent incidents",
+  noRecentIncidents: "No downtime in the last 30 days.",
+  downtimeOn: (date, dur) => `${date} · down ${dur}`,
+  lastCheck: "Last check",
+  target: "Target",
+  type: "Type",
+  tags: "Tags",
+  actionFailed: (msg) => `Couldn't do that: ${msg}`,
+  ago24h: "24 h",
+  statusTitle: "Status",
+  overview: "Overview",
+  lastPingTitle: "Last ping",
+  lastSeenTitle: "Last seen",
   editor: {
     title: "Title",
     entry_id: "Organization",
@@ -243,11 +416,21 @@ const en: Strings = {
     show_sparkline: "Response-time sparkline (24 h)",
     show_uptime_bar: "Uptime bar (30 days)",
     sections: "Sections",
-    "sections.problems": "Problems now",
-    "sections.incidents": "Open incidents",
-    "sections.websites": "Websites & APIs",
-    "sections.servers": "Servers",
-    "sections.home": "Home health (watches)",
+    "sections.hero": "Status, search and key numbers",
+    "sections.attention": "Needs attention",
+    "sections.watches": "Home health (watches)",
+    "sections.monitors": "Monitors",
+    "sections.hosts": "Servers",
+    "sections.certificates": "Certificates & domains",
+    part: "Panel",
+    "part.hero": "Status, search and key numbers",
+    "part.attention": "Needs attention",
+    "part.watches": "Home health (watches)",
+    "part.monitors": "Monitors (grid by type)",
+    "part.hosts": "Servers",
+    "part.certificates": "Certificates & domains",
+    show_search: "Search box",
+    limit: "Rows before “view all” (0 = all)",
     strategy_tags: "Only monitors with these tags",
   },
 };
@@ -362,6 +545,107 @@ const lt: Strings = {
   incidentsN: (n) => `${n} ${plural("lt", n, { one: "incidentas", few: "incidentai", other: "incidentų" })}`,
   monitorNotFound: "Šio monitoriaus WatchFor nebėra (arba jį slepia integracijos monitorių filtras).",
   pickMonitor: "Kortelės nustatymuose pasirinkite monitorių.",
+  group: {
+    web: "Svetainės ir API",
+    certs: "Sertifikatai ir domenai",
+    dnsmail: "DNS ir paštas",
+    heartbeats: "Heartbeat ir cron",
+    network: "Tinklas, ping ir prievadai",
+    other: "Žaidimai ir kita",
+  },
+  detailCount: (k, n) => {
+    const p = (one: string, few: string, other: string) => `${n} ${plural("lt", n, { one, few, other })}`;
+    switch (k) {
+      case "offline":
+        return `${p("prietaisas", "prietaisai", "prietaisų")} be ryšio`;
+      case "battery":
+        return p("senkanti baterija", "senkančios baterijos", "senkančių baterijų");
+      case "update":
+        return p("laukiantis atnaujinimas", "laukiantys atnaujinimai", "laukiančių atnaujinimų");
+      case "repair":
+        return p("atviras remontas", "atviri remontai", "atvirų remontų");
+      case "integration":
+        return p("neveikianti integracija", "neveikiančios integracijos", "neveikiančių integracijų");
+      default:
+        return p("problema", "problemos", "problemų");
+    }
+  },
+  sinceToday: (time) => `nuo ${time}`,
+  sinceYesterday: (time) => `nuo vakar ${time}`,
+  sinceDay: (wd, time) => `nuo ${wd} ${time}`,
+  sinceDate: (date) => `nuo ${date}`,
+  kpiHa: "Home Assistant",
+  kpiHaOk: "Prisijungęs",
+  kpiHaDown: "Nepasiekiamas",
+  kpiHaNone: "Nestebimas",
+  kpiHaSub: "stebima iš išorės",
+  kpiHealth: "Namų sveikata",
+  kpiHealthOk: (ok, total) => `${ok} iš ${total} gerai`,
+  kpiMonitors: "Monitoriai",
+  kpiUp: (n) => `veikia ${n}`,
+  kpiDown: (n) => `neveikia ${n}`,
+  kpiServers: "Serveriai",
+  kpiOnline: (n) => `prisijungę ${n}`,
+  kpiIncidents: "Atviri incidentai",
+  kpiNone: "Nėra",
+  kpiExpiring: "Greitai baigsis",
+  kpiExpiringSub: (name) => `pirmiausia: ${name}`,
+  daysShort: (n) => `${n} d.`,
+  needsAttention: "Reikia dėmesio",
+  homeHealth: "Namų sveikata",
+  pinned: "Prisegti",
+  showAll: (n) => `Rodyti visus (${n})`,
+  showLess: "Rodyti mažiau",
+  groupAllUp: (n) => (n === 1 ? "veikia" : `visi ${n} veikia`),
+  groupIssues: (n) => `reikia dėmesio: ${n}`,
+  certsTitle: "Sertifikatai ir domenai",
+  certificate: "SSL sertifikatas",
+  domain: "Domenas",
+  daysLeft: (n) => `liko ${n} d.`,
+  expiredAgo: (n) => (n === 0 ? "baigiasi šiandien" : `baigėsi prieš ${n} d.`),
+  expires: "Galioja iki",
+  noExpiries: "Sertifikatų ir domenų galiojimo duomenų dar nėra. Juos praneša SSL ir domeno (RDAP) monitoriai.",
+  viewAll: "Visi sertifikatai ir domenai",
+  searchPlaceholder: "Ieškoti monitorių, serverių, patikrų, prietaisų…",
+  searchLabel: "Paieška WatchFor",
+  searchHint: "Pvz.: neveikia · ssl<14 · tag:shop · garažas",
+  noMatches: "Nieko nerasta",
+  matchesN: (n) => `rasta: ${n}`,
+  clearFilter: "Išvalyti filtrą",
+  filterLabel: {
+    ha: "Home Assistant prisijungęs",
+    health: "Namų sveikata",
+    monitors: "Monitoriai su problemomis",
+    hosts: "Serveriai",
+    incidents: "Atviri incidentai",
+    expiring: "Greitai baigsis",
+  },
+  device: "Prietaisas",
+  entity: "Subjektas",
+  details: "Išsamiau",
+  whatsWrong: "Kas negerai",
+  moreItems: (n) => `ir dar ${n} neišvardyti`,
+  close: "Uždaryti",
+  checkNow: "Tikrinti dabar",
+  checkRequested: "Patikra paprašyta — rezultatas po kelių sekundžių",
+  pause: "Pristabdyti",
+  resume: "Tęsti",
+  pin: "Prisegti prie skydelio",
+  unpin: "Atsegti",
+  openInHa: "Atidaryti Home Assistant",
+  recentIncidents: "Paskutiniai incidentai",
+  noRecentIncidents: "Per 30 dienų prastovų nebuvo.",
+  downtimeOn: (date, dur) => `${date} · neveikė ${dur}`,
+  lastCheck: "Paskutinė patikra",
+  target: "Tikslas",
+  type: "Tipas",
+  tags: "Žymos",
+  actionFailed: (msg) => `Nepavyko: ${msg}`,
+  ago24h: "24 val.",
+  statusTitle: "Būsena",
+  overview: "Apžvalga",
+  lastPingTitle: "Paskutinis signalas",
+  lastSeenTitle: "Paskutinį kartą matytas",
   editor: {
     title: "Pavadinimas",
     entry_id: "Organizacija",
@@ -393,20 +677,30 @@ const lt: Strings = {
     max_rows_helper: "Problemos rodomos visada. Didelėse organizacijose veikiantys elementai suskleidžiami į vieną eilutę.",
     display: "Rodymas",
     monitor_id: "Monitorius",
-    entity: "Monitoriaus esybė",
+    entity: "Monitoriaus subjektas",
     name: "Pavadinimas (nebūtina)",
     icon: "Piktograma (nebūtina)",
     image: "Fono nuotrauka (nebūtina)",
     image_helper: "Jūsų nuotraukos /local/… kelias arba https adresas, pvz., /local/namas.jpg",
-    image_entity: "…arba vaizdo esybė",
+    image_entity: "…arba vaizdo subjektas",
     show_sparkline: "Atsako laiko kreivė (24 val.)",
     show_uptime_bar: "Veikimo juosta (30 d.)",
     sections: "Skiltys",
-    "sections.problems": "Problemos dabar",
-    "sections.incidents": "Atviri incidentai",
-    "sections.websites": "Svetainės ir API",
-    "sections.servers": "Serveriai",
-    "sections.home": "Namų sveikata (patikros)",
+    "sections.hero": "Būsena, paieška ir pagrindiniai skaičiai",
+    "sections.attention": "Reikia dėmesio",
+    "sections.watches": "Namų sveikata (patikros)",
+    "sections.monitors": "Monitoriai",
+    "sections.hosts": "Serveriai",
+    "sections.certificates": "Sertifikatai ir domenai",
+    part: "Skydelis",
+    "part.hero": "Būsena, paieška ir pagrindiniai skaičiai",
+    "part.attention": "Reikia dėmesio",
+    "part.watches": "Namų sveikata (patikros)",
+    "part.monitors": "Monitoriai (tinklelis pagal tipą)",
+    "part.hosts": "Serveriai",
+    "part.certificates": "Sertifikatai ir domenai",
+    show_search: "Paieškos laukas",
+    limit: "Eilučių iki „rodyti visus“ (0 – visos)",
     strategy_tags: "Tik monitoriai su šiomis žymomis",
   },
 };

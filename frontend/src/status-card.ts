@@ -36,6 +36,8 @@ import {
   type Summary,
   type WatchItem,
 } from "./model";
+import { watchDetails, type WatchDetails } from "./groups";
+import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, type Query } from "./search";
 import { baseStyles, statusCardStyles } from "./styles";
 import type { HomeAssistant, ShowKind, StatusCardConfig } from "./types";
 
@@ -62,6 +64,7 @@ export class WatchforStatusCard extends LitElement {
     _snap: { state: true },
     _now: { state: true },
     _ui: { state: true },
+    _query: { state: true },
     _busy: { state: true },
     _sig: { state: true },
   };
@@ -70,6 +73,7 @@ export class WatchforStatusCard extends LitElement {
   declare _snap: SourceSnapshot;
   declare _now: number;
   declare _ui: Partial<Record<ShowKind, SectionUi>>;
+  declare _query: string;
   declare _busy: ReadonlySet<string>;
   declare _sig: string;
 
@@ -80,6 +84,7 @@ export class WatchforStatusCard extends LitElement {
   private _view: View | undefined;
   private _t: Strings = strings("en");
   private _ackedLocal = new Set<string>();
+  private _q: Query = parseQuery("");
   private readonly _onVisibility = () => this._syncTicker();
   /** HA sets this on the card-picker preview. */
   preview = false;
@@ -89,6 +94,7 @@ export class WatchforStatusCard extends LitElement {
     this._snap = { status: "loading", receivedAt: 0 };
     this._now = Date.now();
     this._ui = {};
+    this._query = "";
     this._busy = new Set();
     this._sig = "";
   }
@@ -190,7 +196,7 @@ export class WatchforStatusCard extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has("_config") || changed.has("_snap") || changed.has("_ui") || changed.has("_sig")) {
+    if (changed.has("_config") || changed.has("_snap") || changed.has("_ui") || changed.has("_sig") || changed.has("_query")) {
       this._view = this._computeView();
     }
   }
@@ -230,7 +236,15 @@ export class WatchforStatusCard extends LitElement {
       monitorTypes: c.monitorTypes,
       statusFilter: "all",
     });
-    const filtered = applyStatusFilter(scope, c.statusFilter);
+    let filtered = applyStatusFilter(scope, c.statusFilter);
+    this._q = parseQuery(this._query);
+    if (!this._q.empty) {
+      const now = Date.now();
+      const details = new Map<string, WatchDetails | null>();
+      for (const i of scope) if (i.kind === "watches") details.set(i.key, watchDetails(i.w, now));
+      const keys = matchingItemKeys(buildIndex(scope, details, (g) => this._t.group[g] ?? g), this._q);
+      if (keys) filtered = filtered.filter((i) => keys.has(i.key));
+    }
     const summary = summarize(
       scope,
       data,
@@ -349,7 +363,7 @@ export class WatchforStatusCard extends LitElement {
     const showTitleOnly = titleOnly && !!title;
     return html`<ha-card role="region" aria-label=${title || "WatchFor"}>
       ${showTitleOnly ? html`<div class="header"><div class="title-row"><h2 class="title">${title}</h2></div></div>` : nothing}
-      ${header}${body}
+      ${header}${c.showSearch && snap.data && snap.status !== "not_set_up" ? this._searchBox() : nothing}${body}
     </ha-card>`;
   }
 
@@ -408,6 +422,7 @@ export class WatchforStatusCard extends LitElement {
       }
       return this._renderStateBlock("neutral", ICONS.pulse, t.noItemsTitle, t.noItemsBody, v.orgUrl ? { label: t.openWatchfor, href: v.orgUrl } : undefined);
     }
+    if (v.filteredCount === 0 && !this._q.empty) return this._renderStateBlock("neutral", ICONS.search, t.noMatches, "", undefined, true);
     if (v.filteredCount === 0) {
       if (c.statusFilter === "incidents") return this._renderStateBlock("success", ICONS.ok, t.noIncidentsTitle, "", undefined, true);
       return this._renderStateBlock("success", ICONS.ok, t.allClearTitle, t.allClearBody, undefined, true);
@@ -423,6 +438,36 @@ export class WatchforStatusCard extends LitElement {
     return html`<div class="sections layout-${c.layout}">
       ${v.sections.map((s) => this._renderSection(s, multi))}
     </div>`;
+  }
+
+  private _searchBox(): TemplateResult {
+    const t = this._t;
+    return html`<div class="local-search">
+      ${icon(ICONS.search, "icon s-icon")}
+      <input type="search" aria-label=${t.searchLabel} placeholder=${t.searchPlaceholder} .value=${this._query} autocomplete="off" spellcheck="false"
+        @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === "Escape" && this._query) {
+            e.stopPropagation();
+            this._query = "";
+          }
+        }} />
+    </div>`;
+  }
+
+  private _hl(text: string): TemplateResult | string {
+    if (!this._q.words.length) return text;
+    const ranges = highlightRanges(text, this._q);
+    if (!ranges.length) return text;
+    const out: (TemplateResult | string)[] = [];
+    let at = 0;
+    for (const [a, b] of ranges) {
+      if (a > at) out.push(text.slice(at, a));
+      out.push(html`<mark>${text.slice(a, b)}</mark>`);
+      at = b;
+    }
+    if (at < text.length) out.push(text.slice(at));
+    return html`${out}`;
   }
 
   private _sectionTitle(kind: ShowKind): string {
@@ -593,7 +638,7 @@ export class WatchforStatusCard extends LitElement {
     const content = html`
       <span class="status-icon">${icon(this._itemIcon(i))}</span>
       <span class="row-text">
-        <span class="name" style="display:block">${i.name}<span class="visually-hidden">, ${this._statusLabel(i)}</span></span>
+        <span class="name" style="display:block">${this._hl(i.name)}<span class="visually-hidden">, ${this._statusLabel(i)}</span></span>
         <span class=${i.kind === "watches" && i.watchState === "failing" ? "secondary reason" : "secondary"} style="display:block">${this._secondary(i)}</span>
       </span>
       ${c.showSparklines && i.kind === "monitors" && i.status !== "paused" && hasResponseTime(i.m)
@@ -623,7 +668,7 @@ export class WatchforStatusCard extends LitElement {
     else if (i.kind === "hosts" && typeof i.h.cpu_pct === "number") right = `${t.cpu} ${formatPercent(i.h.cpu_pct, this._numLocale, this._lang)}`;
     const incident = itemIncident(i);
     const content = html`<span class="dot"></span>
-      <span class="row-text"><span class="name" style="display:block">${i.name}<span class="visually-hidden">, ${this._statusLabel(i)}</span></span></span>
+      <span class="row-text"><span class="name" style="display:block">${this._hl(i.name)}<span class="visually-hidden">, ${this._statusLabel(i)}</span></span></span>
       <span class="compact-right">
         ${incident ? html`<span class="chip tone-${incident.acknowledged ? "success" : "error"}" title=${t.incident}>${icon(ICONS.incident)}</span>` : nothing}
         ${right ? html`<span class="num">${right}</span>` : nothing}
@@ -654,7 +699,7 @@ export class WatchforStatusCard extends LitElement {
     const acked = !!inc && (!!inc.acknowledged || this._ackedLocal.has(String(inc.id)));
     const inner = html`<span class="tile-top">
         <span class="status-icon">${icon(this._itemIcon(i))}</span>
-        <span class="name">${i.name}</span>
+        <span class="name">${this._hl(i.name)}</span>
       </span>
       <span class="tile-state">
         <span class=${att ? "lead" : ""}>${this._statusLabel(i)}</span>

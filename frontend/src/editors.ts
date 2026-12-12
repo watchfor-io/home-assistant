@@ -2,6 +2,7 @@
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { ALL_KINDS, ALL_SECTIONS } from "./config";
+import { PANEL_PARTS, type PanelConfig } from "./panel-card";
 import { statusSource, type SourceSnapshot } from "./data";
 import { fire, languageOf } from "./ha";
 import { strings, type Strings } from "./i18n";
@@ -133,6 +134,7 @@ export class WatchforStatusCardEditor extends WfFormEditor<StatusCardConfig> {
       show_uptime: c.show_uptime !== false,
       show_sparklines: c.show_sparklines === true,
       show_header: c.show_header !== false,
+      show_search: c.show_search === true,
       max_rows: c.max_rows ?? 12,
     };
   }
@@ -177,6 +179,7 @@ export class WatchforStatusCardEditor extends WfFormEditor<StatusCardConfig> {
               { name: "show_uptime", selector: { boolean: {} } },
               { name: "show_sparklines", selector: { boolean: {} } },
               { name: "show_header", selector: { boolean: {} } },
+              { name: "show_search", selector: { boolean: {} } },
             ],
           },
           { name: "max_rows", selector: { number: { min: 0, max: 200, mode: "box" } } },
@@ -197,6 +200,7 @@ export class WatchforStatusCardEditor extends WfFormEditor<StatusCardConfig> {
     if (c.show_uptime === true) delete c.show_uptime;
     if (c.show_sparklines === false) delete c.show_sparklines;
     if (c.show_header === true) delete c.show_header;
+    if (c.show_search === false) delete c.show_search;
     if (c.max_rows === 12) delete c.max_rows;
     return c;
   }
@@ -290,6 +294,36 @@ export class WatchforStrategyEditor extends WfFormEditor<StrategyConfig> {
     }
     const c = super.toConfig(v) as StrategyConfig & Record<string, unknown>;
     if (Array.isArray(c.sections) && ALL_SECTIONS.every((s) => c.sections?.includes(s))) delete c.sections;
+    return c;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+
+export class WatchforPanelCardEditor extends WfFormEditor<PanelConfig> {
+  protected override formData(): Record<string, unknown> {
+    const c = (this._config ?? {}) as PanelConfig;
+    return { ...c, part: c.part ?? "hero", show_search: c.show_search !== false, limit: c.limit ?? 0 };
+  }
+
+  protected override schema(): Schema[] {
+    const t = this.t;
+    const part = (this._config as PanelConfig | undefined)?.part ?? "hero";
+    const entries = this.entryOptions();
+    return [
+      { name: "part", selector: { select: { mode: "dropdown", options: opts(t, "part", PANEL_PARTS) } } },
+      { name: "title", selector: { text: {} } },
+      { name: "tags", selector: { select: { multiple: true, custom_value: true, options: knownTags(this._snap?.data) } } },
+      ...(entries.length > 1 ? [{ name: "entry_id", selector: { select: { mode: "dropdown", options: entries } } }] : []),
+      ...(part === "hero" ? [{ name: "show_search", selector: { boolean: {} } }] : []),
+      ...(part === "certificates" ? [{ name: "limit", selector: { number: { min: 0, max: 100, mode: "box" } } }] : []),
+    ];
+  }
+
+  protected override toConfig(value: Record<string, unknown>): PanelConfig {
+    const c = super.toConfig(value) as PanelConfig & Record<string, unknown>;
+    if (c.show_search === true) delete c.show_search;
+    if (c.limit === 0) delete c.limit;
     return c;
   }
 }

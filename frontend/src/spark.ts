@@ -56,6 +56,10 @@ export class WatchforSpark extends LitElement {
       display: block;
       overflow: visible;
     }
+    :host([fluid]) .spark {
+      width: 100%;
+      height: 100%;
+    }
     .spark-line {
       fill: none;
       stroke: var(--spark-color, var(--primary-color, #009ac7));

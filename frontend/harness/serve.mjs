@@ -1,6 +1,7 @@
 // Minimal static server for the harness (ES modules don't load from file://).
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { extname, join, normalize, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,9 +10,32 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const bundle = join(root, "..", "custom_components", "watchfor", "frontend", "watchfor-card.js");
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg" };
 
+// HA draws mdi icons with <ha-icon>; the harness stands in for it with the icons the sources mention.
+async function mdiModule() {
+  const mdi = createRequire(import.meta.url)("@mdi/js");
+  const names = new Set(["mdi:help-circle"]);
+  for (const dir of ["src", "harness"]) {
+    for (const f of await readdir(join(root, dir))) {
+      if (!/\.(ts|js)$/.test(f)) continue;
+      for (const m of (await readFile(join(root, dir, f), "utf8")).matchAll(/mdi:[a-z0-9-]+/g)) names.add(m[0]);
+    }
+  }
+  const map = {};
+  for (const n of names) {
+    const key = "mdi" + n.slice(4).replace(/(^|-)([a-z0-9])/g, (_m, _d, c) => c.toUpperCase());
+    if (mdi[key]) map[n] = mdi[key];
+  }
+  return `export default ${JSON.stringify(map)};`;
+}
+
 export function serve(port = 0) {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
+    if (url.pathname === "/harness/mdi.js") {
+      res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
+      res.end(await mdiModule());
+      return;
+    }
     let path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
     if (path === "/" || path === "") path = "/harness/index.html";
     if (path.startsWith("/local/")) path = `/harness/assets/${path.slice(7)}`;

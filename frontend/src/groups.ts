@@ -1,0 +1,337 @@
+/* Pure helpers for the v2 dashboard: monitor families, watch icons + details, expiries, "since" labels. */
+
+import { toMillis } from "./format";
+import type { Strings } from "./i18n";
+import type { StatusPayload, WfMonitor, WfWatch, WfWatchItem } from "./types";
+
+/* ------------------------------------------------------------------ */
+/* Monitor families (dashboard grouping). */
+
+export type GroupId = "web" | "certs" | "dnsmail" | "heartbeats" | "network" | "other";
+export const GROUP_ORDER: readonly GroupId[] = ["web", "certs", "dnsmail", "heartbeats", "network", "other"];
+
+const TYPE_GROUP: Record<string, GroupId> = {};
+const add = (g: GroupId, types: string[]) => {
+  for (const t of types) TYPE_GROUP[t] = g;
+};
+add("web", ["http", "https", "keyword", "api", "browser", "playwright", "mcp", "grpc", "websocket", "cdn", "sitemap", "favicon", "brotli", "cms", "integrity", "seo", "safe_browsing"]);
+add("certs", ["ssl", "tls", "certificate", "rdap", "domain", "breach"]);
+add("dnsmail", ["dns", "smtp", "imap", "pop3", "email_policy", "email_roundtrip", "blacklist", "mail"]);
+add("heartbeats", ["heartbeat", "cron", "push"]);
+add("network", ["icmp", "ping", "mtr", "tcp", "udp", "port", "ports", "ntp", "ftp", "sftp"]);
+
+export function monitorGroup(type: string | null | undefined): GroupId {
+  return TYPE_GROUP[String(type ?? "").toLowerCase()] ?? "other";
+}
+
+/* ------------------------------------------------------------------ */
+/* Watch presentation. */
+
+export type WatchIconKey =
+  | "ha"
+  | "backup"
+  | "devices"
+  | "system"
+  | "water"
+  | "smoke"
+  | "door"
+  | "window"
+  | "fridge"
+  | "garage"
+  | "battery"
+  | "temperature"
+  | "appliance"
+  | "motion"
+  | "zigbee"
+  | "light"
+  | "lock"
+  | "generic";
+
+const PRESET_ICON: Record<string, WatchIconKey> = {
+  alive: "ha",
+  online: "ha",
+  backups: "backup",
+  device_health: "devices",
+  system_health: "system",
+};
+
+// Ordered: the first match wins. English + Lithuanian stems.
+const KEYWORDS: [RegExp, WatchIconKey][] = [
+  [/home assistant online|ha online|namai prisijung/i, "ha"],
+  [/backup|atsargin|kopij/i, "backup"],
+  [/water|leak|flood|vanden|vanduo|nutek|užliej|uzliej/i, "water"],
+  [/smoke|gas\b|\bco\b|carbon|fire|dūm|dum|duj|gaisr/i, "smoke"],
+  [/garage|garaž|garaz/i, "garage"],
+  [/window|lang/i, "window"],
+  [/door|dur[yi]/i, "door"],
+  [/freez|fridge|šaldy|saldy|šaldik|saldik/i, "fridge"],
+  [/batter|bater/i, "battery"],
+  [/temp|heat|šilum|silum|karšt|karst/i, "temperature"],
+  [/zigbee|zha|z2m/i, "zigbee"],
+  [/motion|judes/i, "motion"],
+  [/appliance|washer|dishwasher|dryer|skalb|indaplov|džiovykl|prietais/i, "appliance"],
+  [/light|šviest|sviest/i, "light"],
+  [/lock|spyn/i, "lock"],
+  [/device|įrengin|irengin/i, "devices"],
+  [/system|sistem/i, "system"],
+];
+
+export function watchIconKey(w: Pick<WfWatch, "id" | "name" | "icon">): WatchIconKey {
+  const preset = PRESET_ICON[String(w.id ?? "").toLowerCase()];
+  if (preset) return preset;
+  const hint = String(w.icon ?? "").toLowerCase();
+  const name = `${hint} ${w.name ?? ""}`;
+  for (const [re, key] of KEYWORDS) if (re.test(name)) return key;
+  return "generic";
+}
+
+/** Is this the "Home Assistant online" dead-man switch? */
+export function isAliveWatch(w: Pick<WfWatch, "id" | "name" | "icon">): boolean {
+  return watchIconKey(w) === "ha";
+}
+
+/* ------------------------------------------------------------------ */
+/* Watch details: structured `items` from the integration, or parsed from the human `reason`. */
+
+export type DetailKind = "offline" | "battery" | "update" | "repair" | "integration" | "backup" | "entity" | "stale" | "problem";
+
+export interface DetailItem {
+  kind: DetailKind;
+  name: string;
+  sinceMs: number | null;
+  value: string | null;
+  entityId: string | null;
+  deviceId: string | null;
+}
+
+export interface WatchDetails {
+  /** Problems per kind (true totals, even when only a few names are known). */
+  counts: Partial<Record<DetailKind, number>>;
+  items: DetailItem[];
+  total: number;
+  /** Names known for fewer problems than counted (the reason text lists at most a few). */
+  partial: boolean;
+}
+
+function kindOf(raw: string | null | undefined): DetailKind {
+  const k = String(raw ?? "").toLowerCase();
+  if (k === "offline" || k === "unavailable") return "offline";
+  if (k === "battery" || k === "batteries") return "battery";
+  if (k === "update" || k === "updates") return "update";
+  if (k === "repair" || k === "repairs") return "repair";
+  if (k === "integration" || k === "integrations") return "integration";
+  if (k === "backup") return "backup";
+  if (k === "stale") return "stale";
+  if (k === "entity") return "entity";
+  return "problem";
+}
+
+function kindFromLabel(label: string): DetailKind {
+  if (/offline|unavailable|ryšio|rysio|neprisijung|atsijung/i.test(label)) return "offline";
+  if (/batter|bater/i.test(label)) return "battery";
+  if (/update|atnaujin/i.test(label)) return "update";
+  if (/repair|taisym|remont/i.test(label)) return "repair";
+  if (/integration|integracij/i.test(label)) return "integration";
+  return "problem";
+}
+
+/** "20:49" (today) or "2026-12-11 20:49" (local time) → epoch ms. */
+export function parseLocalTime(text: string, now: number): number | null {
+  const full = /(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/.exec(text);
+  if (full) {
+    const [, y, mo, d, h, mi] = full;
+    return new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi)).getTime();
+  }
+  const hm = /(?:^|\D)(\d{1,2}):(\d{2})(?!\d)/.exec(text);
+  if (hm) {
+    const d = new Date(now);
+    d.setHours(Number(hm[1]), Number(hm[2]), 0, 0);
+    return d.getTime();
+  }
+  return null;
+}
+
+const ITEM_UNAVAILABLE = /^(.+?)\s+(?:unavailable|–\s*nėra ryšio|- nėra ryšio|nėra ryšio)\s*\((?:since|nuo)\s+(.+)\)$/i;
+const ITEM_BATTERY = /^(.+?)\s+(\d+(?:[.,]\d+)?)\s*%$/;
+const ITEM_BATTERY_LOW = /^(.+?)\s+(?:battery low|–\s*senka baterija)$/i;
+const MORE = /\s+(?:and|ir dar)\s+(\d+)(?:\s+more)?\s*$/i;
+
+/** Parse the integration's human reason ("Offline devices (23): A unavailable (since 20:49), … and 18 more. Low batteries (3): …"). */
+export function parseReason(reason: string, now: number): WatchDetails | null {
+  const parts = reason.split(/\.\s+(?=\p{Lu})/u);
+  const counts: Partial<Record<DetailKind, number>> = {};
+  const items: DetailItem[] = [];
+  let total = 0;
+  for (const part of parts) {
+    const m = /^(.+?)\s*\((\d+)\):\s*(.+?)\.?$/s.exec(part.trim());
+    if (!m) continue;
+    const kind = kindFromLabel(m[1]!);
+    const count = Number(m[2]);
+    counts[kind] = (counts[kind] ?? 0) + count;
+    total += count;
+    const list = m[3]!.replace(MORE, "");
+    for (const raw of list.split(/,\s+/)) {
+      const text = raw.trim();
+      if (!text) continue;
+      let name = text;
+      let sinceMs: number | null = null;
+      let value: string | null = null;
+      const u = ITEM_UNAVAILABLE.exec(text);
+      const b = ITEM_BATTERY.exec(text);
+      const bl = ITEM_BATTERY_LOW.exec(text);
+      if (u) {
+        name = u[1]!;
+        sinceMs = parseLocalTime(u[2]!, now);
+      } else if (b && kind === "battery") {
+        name = b[1]!;
+        value = `${b[2]} %`;
+      } else if (bl) {
+        name = bl[1]!;
+      }
+      items.push({ kind, name, sinceMs, value, entityId: null, deviceId: null });
+    }
+  }
+  if (!total) return null;
+  return { counts, items, total, partial: items.length < total };
+}
+
+export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
+  if (Array.isArray(w.items) && w.items.length) {
+    const counts: Partial<Record<DetailKind, number>> = {};
+    const items = w.items
+      .filter((x): x is WfWatchItem => !!x && typeof x.name === "string")
+      .map((x) => {
+        const kind = kindOf(x.kind);
+        counts[kind] = (counts[kind] ?? 0) + 1;
+        const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;
+        return { kind, name: x.name, sinceMs: toMillis(x.since ?? null), value, entityId: x.entity_id ?? null, deviceId: x.device_id ?? null };
+      });
+    const total = typeof w.problems === "number" && w.problems > items.length ? w.problems : items.length;
+    return { counts, items, total, partial: total > items.length };
+  }
+  if (w.reason && String(w.state).toLowerCase() === "failing") return parseReason(w.reason, now);
+  return null;
+}
+
+/** "23 devices offline · 3 low batteries". */
+export function detailSummary(d: WatchDetails, t: Strings): string {
+  const order: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "backup", "stale", "entity", "problem"];
+  return order
+    .filter((k) => d.counts[k])
+    .map((k) => t.detailCount(k, d.counts[k] ?? 0))
+    .join(" · ");
+}
+
+/* ------------------------------------------------------------------ */
+/* "since yesterday 20:49" */
+
+const timeFmtCache = new Map<string, Intl.DateTimeFormat>();
+function fmt(lang: string, opts: Intl.DateTimeFormatOptions, key: string): Intl.DateTimeFormat {
+  const k = `${lang}|${key}`;
+  let f = timeFmtCache.get(k);
+  if (!f) {
+    try {
+      f = new Intl.DateTimeFormat(lang, opts);
+    } catch {
+      f = new Intl.DateTimeFormat("en", opts);
+    }
+    timeFmtCache.set(k, f);
+  }
+  return f;
+}
+
+export function sinceLabel(ms: number | null, now: number, t: Strings, lang = "en", hour12?: boolean): string | null {
+  if (ms === null || !Number.isFinite(ms)) return null;
+  const d = new Date(ms);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const day = new Date(ms);
+  day.setHours(0, 0, 0, 0);
+  const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+  const h12 = hour12 === undefined ? {} : { hour12 };
+  const time = fmt(lang, { hour: "2-digit", minute: "2-digit", ...h12 }, `t${hour12}`).format(d);
+  if (days <= 0) return t.sinceToday(time);
+  if (days === 1) return t.sinceYesterday(time);
+  if (days < 7) return t.sinceDay(fmt(lang, { weekday: "short" }, "wd").format(d), time);
+  return t.sinceDate(fmt(lang, { month: "short", day: "numeric" }, "md").format(d));
+}
+
+/* ------------------------------------------------------------------ */
+/* Certificates & domains. */
+
+export interface Expiry {
+  key: string;
+  monitorId: string | null;
+  entryId: string;
+  name: string;
+  kind: "certificate" | "domain";
+  days: number;
+  expiresAt: string | null;
+  target: string | null;
+  url: string | null;
+  entityId: string | null;
+  /** From an SSL / RDAP monitor (preferred over an HTTP monitor's certificate). */
+  dedicated: boolean;
+}
+
+export function collectExpiries(payload: StatusPayload | undefined, opts: { entryId?: string | undefined; tags?: string[] }): Expiry[] {
+  const out = new Map<string, Expiry>();
+  const tags = (opts.tags ?? []).map((x) => x.toLowerCase());
+  for (const e of payload?.entries ?? []) {
+    if (opts.entryId && e.entry_id !== opts.entryId) continue;
+    const byId = new Map<string, WfMonitor>();
+    for (const m of e.monitors ?? []) {
+      if (!m?.id) continue;
+      byId.set(m.id, m);
+      if (tags.length && !(m.tags ?? []).some((x) => tags.includes(String(x).toLowerCase()))) continue;
+      const dedicated = ["ssl", "tls", "certificate", "rdap", "domain"].includes(String(m.type ?? "").toLowerCase());
+      const base = { monitorId: m.id, entryId: e.entry_id, name: m.name, target: m.target ?? null, url: m.dashboard_url ?? null, entityId: m.entity_id ?? null, dedicated };
+      if (typeof m.ssl_days_left === "number") {
+        out.set(`${m.id}|certificate`, { ...base, key: `${m.id}|certificate`, kind: "certificate", days: m.ssl_days_left, expiresAt: m.ssl_expires_at ?? null });
+      }
+      if (typeof m.domain_days_left === "number") {
+        out.set(`${m.id}|domain`, { ...base, key: `${m.id}|domain`, kind: "domain", days: m.domain_days_left, expiresAt: m.domain_expires_at ?? null });
+      }
+    }
+    for (const x of e.expiring ?? []) {
+      if (!x) continue;
+      const kind = x.kind === "domain" ? "domain" : "certificate";
+      const key = `${x.monitor_id ?? x.name}|${kind}`;
+      if (out.has(key)) continue;
+      const m = x.monitor_id ? byId.get(x.monitor_id) : undefined;
+      if (tags.length && m && !(m.tags ?? []).some((y) => tags.includes(String(y).toLowerCase()))) continue;
+      const at = toMillis(x.expires_at ?? null);
+      const days = typeof x.days_left === "number" ? x.days_left : at === null ? null : Math.floor((at - Date.now()) / 86_400_000);
+      if (days === null) continue;
+      out.set(key, {
+        key,
+        monitorId: x.monitor_id ?? null,
+        entryId: e.entry_id,
+        name: x.name || m?.name || x.target || "?",
+        kind,
+        days,
+        expiresAt: x.expires_at ?? null,
+        target: x.target ?? m?.target ?? null,
+        url: m?.dashboard_url ?? null,
+        entityId: m?.entity_id ?? null,
+        dedicated: true,
+      });
+    }
+  }
+  // An HTTP monitor and an SSL monitor of the same host report the same certificate: keep one (the SSL/RDAP one).
+  const host = (x: Expiry) => String(x.target ?? x.name).replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").toLowerCase();
+  const best = new Map<string, Expiry>();
+  for (const x of out.values()) {
+    const k = `${x.kind}|${host(x)}`;
+    const cur = best.get(k);
+    if (!cur || (x.dedicated && !cur.dedicated)) best.set(k, x);
+  }
+  return [...best.values()].sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
+}
+
+export type ExpiryTone = "error" | "warning" | "success";
+export function expiryTone(days: number): ExpiryTone {
+  if (days < 7) return "error";
+  if (days < 30) return "warning";
+  return "success";
+}

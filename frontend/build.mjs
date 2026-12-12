@@ -28,7 +28,11 @@ const cssPlugin = {
   setup(b) {
     b.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, async (args) => {
       const src = readFileSync(args.path, "utf8");
-      const out = src.replace(/css`([^`$]*)`/g, (_m, body) => `css\`${minifyCss(body)}\``);
+      // CSS blocks: full minify. Everything else: drop line indentation — esbuild already strips code whitespace, so this
+      // only shrinks Lit html`` templates (HTML collapses whitespace runs anyway; the newline stays as the separator).
+      const out = src
+        .replace(/css`([^`$]*)`/g, (_m, body) => `css\`${minifyCss(body)}\``)
+        .replace(/\n[ \t]+/g, "\n");
       return { contents: out, loader: "ts" };
     });
   },

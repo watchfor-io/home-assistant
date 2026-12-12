@@ -2,7 +2,9 @@
 
 import { MONITOR_CARD_TYPE, STATUS_CARD_TYPE } from "./config";
 import { statusSource } from "./data";
-import { WatchforMonitorCardEditor, WatchforStatusCardEditor, WatchforStrategyEditor } from "./editors";
+import { WatchforDetail } from "./detail";
+import { WatchforMonitorCardEditor, WatchforPanelCardEditor, WatchforStatusCardEditor, WatchforStrategyEditor } from "./editors";
+import { WatchforPanelCard } from "./panel-card";
 import { resolveMonitor, WatchforMonitorCard } from "./monitor-card";
 import { WatchforSpark } from "./spark";
 import { WatchforStatusCard } from "./status-card";
@@ -23,6 +25,9 @@ define(MONITOR_CARD_TYPE, WatchforMonitorCard);
 define(`${MONITOR_CARD_TYPE}-editor`, WatchforMonitorCardEditor);
 define("watchfor-strategy-editor", WatchforStrategyEditor);
 define("watchfor-spark", WatchforSpark);
+define("watchfor-panel-card", WatchforPanelCard);
+define("watchfor-panel-card-editor", WatchforPanelCardEditor);
+define("watchfor-detail", WatchforDetail);
 define("ll-strategy-dashboard-watchfor", WatchforDashboardStrategy as unknown as CustomElementConstructor);
 
 interface CustomCardEntry {
@@ -92,12 +97,22 @@ addCard({
   },
 });
 
+addCard({
+  type: "watchfor-panel-card",
+  name: "WatchFor panels",
+  description:
+    "The building blocks of the WatchFor dashboard: status with smart search and key numbers, needs attention, home health, all monitors by type, servers, certificates & domains.",
+  preview: true,
+  documentationURL: DOCS,
+});
+
 if (!w.customStrategies.some((s) => s.type === "watchfor" && s.strategyType === "dashboard")) {
   w.customStrategies.push({
     type: "watchfor",
     strategyType: "dashboard",
     name: "WatchFor",
-    description: "A ready-made dashboard: problems now, open incidents, websites & APIs, servers and home health. Updates itself.",
+    description:
+      "A ready-made dashboard: status with smart search, what needs attention, home health, every monitor by type, servers and certificate/domain expiry. Updates itself.",
     documentationURL: DOCS,
   });
 }

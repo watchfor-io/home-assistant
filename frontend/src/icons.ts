@@ -2,30 +2,27 @@ import {
   mdiAlert,
   mdiAlertCircle,
   mdiBellAlert,
-  mdiCertificate,
   mdiCheck,
   mdiCheckCircle,
   mdiChevronDown,
+  mdiChevronRight,
   mdiChevronUp,
   mdiClockOutline,
-  mdiDns,
-  mdiEmailOutline,
-  mdiHeartPulse,
+  mdiClose,
   mdiHelpCircle,
-  mdiHomeHeart,
-  mdiLanConnect,
+  mdiMagnify,
   mdiOpenInNew,
   mdiPauseCircle,
-  mdiPuzzleOutline,
   mdiPulse,
-  mdiRadar,
-  mdiRefresh,
-  mdiServer,
-  mdiWeb,
 } from "@mdi/js";
 import { html, svg, type SVGTemplateResult, type TemplateResult } from "lit";
+import type { GroupId, WatchIconKey } from "./groups";
 import type { Severity } from "./model";
 
+/*
+ * Status/UI glyphs are bundled as SVG paths (tiny, needed everywhere). Domain icons (monitor types, watches,
+ * groups) are mdi *names* rendered with Home Assistant's own <ha-icon>, so they cost nothing in the bundle.
+ */
 export const ICONS = {
   ok: mdiCheckCircle,
   problem: mdiAlertCircle,
@@ -33,27 +30,76 @@ export const ICONS = {
   paused: mdiPauseCircle,
   pending: mdiClockOutline,
   unknown: mdiHelpCircle,
-  web: mdiWeb,
-  server: mdiServer,
-  home: mdiHomeHeart,
-  dns: mdiDns,
-  ssl: mdiCertificate,
-  mail: mdiEmailOutline,
-  tcp: mdiLanConnect,
-  heartbeat: mdiHeartPulse,
-  ping: mdiRadar,
   pulse: mdiPulse,
   chevronDown: mdiChevronDown,
   chevronUp: mdiChevronUp,
+  chevronRight: mdiChevronRight,
   open: mdiOpenInNew,
   incident: mdiBellAlert,
   check: mdiCheck,
-  puzzle: mdiPuzzleOutline,
-  refresh: mdiRefresh,
+  search: mdiMagnify,
+  close: mdiClose,
+  web: "mdi:web",
+  server: "mdi:server",
+  home: "mdi:home-heart",
+  dns: "mdi:dns",
+  ssl: "mdi:certificate",
+  mail: "mdi:email-outline",
+  tcp: "mdi:lan-connect",
+  heartbeat: "mdi:heart-pulse",
+  cron: "mdi:timer-outline",
+  ping: "mdi:radar",
+  game: "mdi:gamepad-variant",
+  puzzle: "mdi:puzzle-outline",
+  refresh: "mdi:refresh",
+  pin: "mdi:pin",
+  unpin: "mdi:pin-off",
+  pause: "mdi:pause",
+  play: "mdi:play",
+  domain: "mdi:domain",
+  cert: "mdi:certificate-outline",
+  ha: "mdi:home-assistant",
+  devices: "mdi:devices",
+  battery: "mdi:battery-alert-variant-outline",
 } as const;
 
-export function icon(path: string, cls = "icon"): TemplateResult {
-  return html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path}></path></svg>`;
+export const WATCH_ICONS: Record<WatchIconKey, string> = {
+  ha: "mdi:home-assistant",
+  backup: "mdi:backup-restore",
+  devices: "mdi:devices",
+  system: "mdi:heart-pulse",
+  water: "mdi:water",
+  smoke: "mdi:smoke-detector",
+  door: "mdi:door-open",
+  window: "mdi:window-open-variant",
+  fridge: "mdi:fridge",
+  garage: "mdi:garage",
+  battery: "mdi:battery-alert-variant-outline",
+  temperature: "mdi:thermometer",
+  appliance: "mdi:washing-machine",
+  motion: "mdi:motion-sensor",
+  zigbee: "mdi:zigbee",
+  light: "mdi:lightbulb",
+  lock: "mdi:lock",
+  generic: "mdi:home-heart",
+};
+
+export const GROUP_ICONS: Record<GroupId, string> = {
+  web: "mdi:web",
+  certs: "mdi:certificate",
+  dnsmail: "mdi:email-outline",
+  heartbeats: "mdi:heart-pulse",
+  network: "mdi:lan-connect",
+  other: "mdi:gamepad-variant",
+};
+
+/** An SVG path ("M…") or an mdi name ("mdi:water", drawn by HA's <ha-icon>; a neutral glyph without HA). */
+export function icon(ref: string, cls = "icon"): TemplateResult {
+  if (ref.startsWith("mdi:")) {
+    if (customElements.get("ha-icon")) return html`<ha-icon class=${cls} .icon=${ref} aria-hidden="true"></ha-icon>`;
+    ref = mdiPulse;
+  }
+  return html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${ref}></path></svg>`;
 }
 
 export function severityIcon(s: Severity, status?: string): string {
@@ -69,9 +115,13 @@ export function monitorTypeIcon(type: string | null | undefined): string {
   if (t.startsWith("http") || t === "keyword" || t === "api" || t === "browser" || t === "website") return ICONS.web;
   if (t === "dns") return ICONS.dns;
   if (t === "ssl" || t === "tls" || t === "certificate") return ICONS.ssl;
-  if (t === "smtp" || t === "imap" || t === "pop3" || t === "email_policy" || t === "mail") return ICONS.mail;
-  if (t === "tcp" || t === "udp" || t === "port" || t === "grpc") return ICONS.tcp;
-  if (t === "heartbeat" || t === "cron") return ICONS.heartbeat;
+  if (["smtp", "imap", "pop3", "email_policy", "email_roundtrip", "blacklist", "mail"].includes(t)) return ICONS.mail;
+  if (["tcp", "udp", "port", "ports", "grpc", "ftp", "sftp", "ntp"].includes(t)) return ICONS.tcp;
+  if (["playwright", "mcp", "websocket", "cdn", "sitemap", "favicon", "brotli", "cms", "integrity", "seo", "safe_browsing"].includes(t)) return ICONS.web;
+  if (t === "heartbeat") return ICONS.heartbeat;
+  if (t === "cron") return ICONS.cron;
+  if (t === "rdap" || t === "domain") return ICONS.domain;
+  if (t === "game") return ICONS.game;
   if (t === "icmp" || t === "ping" || t === "mtr") return ICONS.ping;
   return ICONS.pulse;
 }

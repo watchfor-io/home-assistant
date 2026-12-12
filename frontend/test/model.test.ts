@@ -376,7 +376,9 @@ describe("config normalisation", () => {
       showSparkline: false,
       showUptimeBar: true,
     });
-    expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["servers", "problems"] }).sections).toEqual(["problems", "servers"]);
-    expect(normalizeStrategyConfig(undefined).sections).toHaveLength(5);
+    // v0.1 names map to v2 panels; the new hero is added for old configs.
+    expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["servers", "problems"] }).sections).toEqual(["hero", "attention", "hosts"]);
+    expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["monitors"] }).sections).toEqual(["monitors"]);
+    expect(normalizeStrategyConfig(undefined).sections).toHaveLength(6);
   });
 });

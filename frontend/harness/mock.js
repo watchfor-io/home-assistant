@@ -153,6 +153,97 @@ export function bigEntries(count = 500) {
 }
 
 /* ------------------------------------------------------------------ */
+/* "Owner shape" (dashboard v2): 37 monitors of mixed types, 2 servers, 8 watches, Device health failing with
+   23 offline devices + 3 low batteries (acknowledged incident), one certificate 9 days from expiry. Invented names. */
+const OFFLINE = [
+  "Hallway motion sensor", "Stairs motion sensor", "Water leak detector #1", "Water leak detector #2", "Garage LED strip",
+  "Porch light", "Living room plug", "Office plug", "Kitchen plug 2", "Bedroom TH sensor", "Attic TH sensor",
+  "Front door contact", "Back door contact", "Window contact (kids)", "Window contact (office)", "Smoke detector hall",
+  "Vibration sensor washer", "Zigbee repeater 1", "Zigbee repeater 2", "IKEA remote", "Hue dimmer", "TS0601 radiator valve", "TS0044 scene switch",
+];
+const LOW_BATTERY = [["Bathroom TH sensor", 0], ["Mi T&H sensor", 1], ["Kitchen motion sensor", 4]];
+
+export function ownerEntries() {
+  const t = now();
+  const since = (h) => t - h * 3_600_000;
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmt = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const offSince = since(15.3);
+  const list = (arr) => arr.slice(0, 5).join(", ") + (arr.length > 5 ? ` and ${arr.length - 5} more` : "");
+  const reason =
+    `Offline devices (${OFFLINE.length}): ${list(OFFLINE.map((n) => `${n} unavailable (since ${fmt(offSince)})`))}. ` +
+    `Low batteries (${LOW_BATTERY.length}): ${list(LOW_BATTERY.map(([n, v]) => `${n} ${v} %`))}`;
+  const items = [
+    ...OFFLINE.map((name, i) => ({ kind: "offline", name, since: iso(offSince - i * 60_000), entity_id: `binary_sensor.${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}` })),
+    ...LOW_BATTERY.map(([name, v]) => ({ kind: "battery", name, value: v, unit: "%", entity_id: `sensor.${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "_")}_battery` })),
+  ];
+  const M = (id, name, type, target, extra = {}) =>
+    mon({ id, name, type, target, status: "up", response_time_ms: 40 + Math.round(hash(id) * 380), uptime_pct_30d: 99.9 + hash(id + "u") * 0.1, tags: ["ha-demo"], ...extra });
+  const monitors = [
+    M("site", "Website", "http", "https://maplestreet.studio", { ssl_days_left: 64 }),
+    M("shop", "Shop", "http", "https://shop.maplestreet.studio", { ssl_days_left: 9, response_time_ms: 412 }),
+    M("shop-api", "Shop API", "api", "https://api.maplestreet.studio/v1/health", { ssl_days_left: 41 }),
+    M("portal", "Customer portal", "http", "https://portal.maplestreet.studio"),
+    M("booking", "Booking calendar", "http", "https://book.maplestreet.studio"),
+    M("blog", "Blog", "http", "https://blog.maplestreet.studio"),
+    M("docs", "Docs", "http", "https://docs.maplestreet.studio"),
+    M("checkout", "Checkout flow", "playwright", "https://shop.maplestreet.studio/checkout", { response_time_ms: 3120 }),
+    M("search", "Search API", "api", "https://api.maplestreet.studio/v1/search"),
+    M("cdn", "CDN assets", "cdn", "https://cdn.maplestreet.studio"),
+    M("admin", "Admin panel", "http", "https://admin.maplestreet.studio"),
+    M("webhook", "Payments webhook", "api", "https://api.maplestreet.studio/hooks/pay"),
+    M("lt", "Landing page (LT)", "http", "https://maplestreet.lt"),
+    M("status", "Status page", "http", "https://status.maplestreet.studio", { status: "paused", response_time_ms: null }),
+    M("mcp", "Assistant MCP endpoint", "mcp", "https://mcp.maplestreet.studio"),
+    M("cert-site", "maplestreet.studio certificate", "ssl", "maplestreet.studio:443", { ssl_days_left: 64, response_time_ms: 88 }),
+    M("cert-shop", "shop.maplestreet.studio certificate", "ssl", "shop.maplestreet.studio:443", { ssl_days_left: 9, response_time_ms: 91 }),
+    M("cert-api", "api.maplestreet.studio certificate", "ssl", "api.maplestreet.studio:443", { ssl_days_left: 41, response_time_ms: 79 }),
+    M("dom-studio", "maplestreet.studio domain", "rdap", "maplestreet.studio", { domain_days_left: 23, response_time_ms: 210 }),
+    M("dom-lt", "maplestreet.lt domain", "rdap", "maplestreet.lt", { domain_days_left: 212, response_time_ms: 190 }),
+    M("dns", "DNS", "dns", "maplestreet.studio", { response_time_ms: 21 }),
+    M("spf", "Email security (SPF/DKIM)", "email_policy", "maplestreet.studio", { response_time_ms: 31 }),
+    M("smtp", "Mail server", "smtp", "mail.maplestreet.studio:587", { response_time_ms: 48 }),
+    M("imap", "IMAP", "imap", "mail.maplestreet.studio:993", { response_time_ms: 52 }),
+    M("rbl", "Blacklist check", "blacklist", "203.0.113.25", { response_time_ms: 640 }),
+    M("backup-job", "Nightly backup job", "heartbeat", null, { response_time_ms: null, last_check_at: iso(since(6.5)) }),
+    M("invoices", "Invoice export", "cron", null, { response_time_ms: null, last_check_at: iso(since(2)) }),
+    M("worker", "Sync worker", "heartbeat", null, { response_time_ms: null, last_check_at: iso(t - 40_000) }),
+    M("router", "Office router", "icmp", "203.0.113.10", { response_time_ms: 12 }),
+    M("edge", "Route to EU edge", "mtr", "198.51.100.7", { response_time_ms: 327 }),
+    M("vpn", "VPN gateway", "tcp", "vpn.maplestreet.studio:1194", { response_time_ms: 33 }),
+    M("ntp", "Time server", "ntp", "ntp.maplestreet.studio", { response_time_ms: 18 }),
+    M("sftp", "SFTP backups", "sftp", "files.maplestreet.studio:22", { response_time_ms: 140 }),
+    M("ports", "Firewall ports", "ports", "203.0.113.10", { response_time_ms: 3010 }),
+    M("game", "Minecraft server", "game", "play.maplestreet.studio:25565", { response_time_ms: 49 }),
+    M("canary-af", "Canary · region confirmation (Africa)", "http", "https://maplestreet.studio/ping", { response_time_ms: 1 }),
+    M("cs", "CS test", "game", "203.0.113.40:27015", { uptime_pct_30d: 96.91, response_time_ms: 49 }),
+    // The heartbeat behind the Device health watch (folds into the watch row).
+    mon({ id: "hb-devices", name: "Home · Device health", type: "heartbeat", target: "/p/demo", status: "down", response_time_ms: 0, uptime_pct_30d: 99.1, tags: ["home-assistant"],
+      open_incident: { id: 5101, title: "Home · Device health: problem reported", started_at: iso(t - 7 * 60_000), acknowledged: true } }),
+  ];
+  const hosts = [
+    { id: "edge-1", name: "edge-eu-1", status: "online", cpu_pct: 7, mem_pct: 27, disk_pct: 33, last_seen_at: iso(t - 40_000), entity_id: "binary_sensor.watchfor_edge_eu_1_online", dashboard_url: "https://watchfor.io/dashboard/organization/hosts/edge-1" },
+    { id: "nas", name: "home-nas", status: "online", cpu_pct: 3, mem_pct: 41, disk_pct: 72, last_seen_at: iso(t - 25_000), entity_id: "binary_sensor.watchfor_home_nas_online", dashboard_url: "https://watchfor.io/dashboard/organization/hosts/nas" },
+  ];
+  const W = (id, name, kind, extra = {}) => ({ id, name, kind, state: "ok", reason: null, monitor_id: null, ...extra });
+  const watches = [
+    W("alive", "Home Assistant online", "preset"),
+    W("backups", "Backups", "preset", { reason: "Last successful backup 03:12" }),
+    W("device_health", "Device health", "preset", { state: "failing", reason, monitor_id: "hb-devices", problems: items.length, items }),
+    W("system_health", "System health", "preset"),
+    W("water", "Water leak", "custom"),
+    W("smoke", "Smoke, gas or CO alarm", "custom"),
+    W("door", "Door or window left open", "custom"),
+    W("appliance", "Appliance reports a problem", "custom"),
+  ];
+  const expiring = [
+    { monitor_id: "cert-shop", name: "shop.maplestreet.studio certificate", kind: "certificate", target: "shop.maplestreet.studio", expires_at: iso(t + 9 * 86_400_000), days_left: 9 },
+    { monitor_id: "dom-studio", name: "maplestreet.studio domain", kind: "domain", target: "maplestreet.studio", expires_at: iso(t + 23 * 86_400_000), days_left: 23 },
+  ];
+  return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), open_incidents: 1, monitors_total: monitors.length, expiring, monitors, hosts, watches }];
+}
+
+/* ------------------------------------------------------------------ */
 /* History mock in the integration's contract (websocket.py / history.py):
    {monitor_id, range, uptime_pct, bucket_seconds, points:[{t,avg_ms,max_ms,checks,failed}], bars:[{start,end,status,uptime_pct,downtime_s}]} */
 export function demoHistory(monitorId, range = "24h") {
@@ -201,8 +292,9 @@ export function demoHistory(monitorId, range = "24h") {
 /* Fake hass */
 export function createHass({ scenario = "demo", dark = false, language = "en", admin = true, pushMs = 15000, count = 500, rateLimit = false } = {}) {
   let budget = [];
+  const userData = {};
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
-  let entries = scenario === "big" ? bigEntries(count) : demoEntries(scenario);
+  let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries() : demoEntries(scenario);
   const payload = () => ({ entries });
   const listeners = new Set();
 
@@ -257,6 +349,12 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (notSetUp) return unknown();
       if (failing) return failure();
       if (msg.type === "watchfor/status") return Promise.resolve(payload());
+      if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: userData[msg.key] ?? null });
+      if (msg.type === "frontend/set_user_data") {
+        userData[msg.key] = msg.value;
+        state.userData = { ...userData };
+        return Promise.resolve(null);
+      }
       if (msg.type === "watchfor/history") {
         state.history++;
         if (rateLimit) {

@@ -1,0 +1,517 @@
+/* <watchfor-detail>: the detail dialog (native <dialog>, so focus trap, Esc and focus return come from the browser). */
+
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
+import { fetchHistory, historySupported } from "./data";
+import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
+import { detailSummary, expiryTone, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
+import { languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
+import { strings, type Strings } from "./i18n";
+import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
+import { hasResponseTime, itemIncident, severityTone, type Item } from "./model";
+import { baseStyles } from "./styles";
+import type { HistoryPayload, HomeAssistant, WfWatch } from "./types";
+import { pinned, togglePin } from "./viewstate";
+
+export class WatchforDetail extends LitElement {
+  static override properties = {
+    _item: { state: true },
+    _h24: { state: true },
+    _h30: { state: true },
+    _busy: { state: true },
+    _pins: { state: true },
+  };
+  declare _item: Item | null;
+  declare _h24: HistoryPayload | null;
+  declare _h30: HistoryPayload | null;
+  declare _busy: string;
+  declare _pins: string[];
+  hass: HomeAssistant | undefined;
+
+  constructor() {
+    super();
+    this._item = null;
+    this._h24 = null;
+    this._h30 = null;
+    this._busy = "";
+    this._pins = [];
+  }
+
+  private get t(): Strings {
+    return strings(languageOf(this.hass));
+  }
+
+  /** Open for an item; history (24 h + 30 d) is fetched now, only for this monitor. */
+  show(item: Item, hass: HomeAssistant): void {
+    this.hass = hass;
+    this._item = item;
+    this._h24 = null;
+    this._h30 = null;
+    this._pins = pinned();
+    const monitorId = item.kind === "monitors" ? item.id : item.kind === "watches" ? (item.w.monitor_id ?? null) : null;
+    if (monitorId && historySupported()) {
+      if (item.kind === "monitors" && hasResponseTime(item.m)) {
+        void fetchHistory(hass, monitorId, item.entryId, "24h").then((p) => {
+          if (this._item === item) this._h24 = p ?? { monitor_id: monitorId };
+        });
+      }
+      void fetchHistory(hass, monitorId, item.entryId, "30d").then((p) => {
+        if (this._item === item) this._h30 = p ?? { monitor_id: monitorId };
+      });
+    }
+    void this.updateComplete.then(() => {
+      const d = this.renderRoot.querySelector("dialog");
+      if (d && !d.open) d.showModal();
+    });
+  }
+
+  close(): void {
+    this.renderRoot.querySelector("dialog")?.close();
+  }
+
+  private _closed = (): void => {
+    this._item = null;
+  };
+
+  private _backdrop = (ev: MouseEvent): void => {
+    if (ev.target === ev.currentTarget) this.close();
+  };
+
+  private async _call(service: string, data: Record<string, unknown>, done?: string): Promise<void> {
+    if (!this.hass || this._busy) return;
+    this._busy = service;
+    try {
+      await this.hass.callService("watchfor", service, data);
+      if (done) toast(this, done);
+    } catch (err) {
+      const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err);
+      toast(this, this.t.actionFailed(msg));
+    } finally {
+      this._busy = "";
+    }
+  }
+
+  static override styles = [
+    baseStyles,
+    css`
+      dialog {
+        width: min(640px, calc(100vw - 24px));
+        max-height: min(86vh, 900px);
+        padding: 0;
+        border: 0;
+        border-radius: var(--ha-dialog-border-radius, 24px);
+        background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
+        color: var(--wf-text);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+      }
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.45);
+      }
+      .wrap {
+        display: flex;
+        flex-direction: column;
+        max-height: inherit;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 20px 16px 12px 24px;
+      }
+      header .status-icon {
+        width: 44px;
+        height: 44px;
+      }
+      header .status-icon .icon {
+        width: 26px;
+        height: 26px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 500;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+      }
+      .sub {
+        margin-top: 2px;
+        font-size: var(--wf-fs-s);
+        color: var(--wf-text2);
+        overflow-wrap: anywhere;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .body {
+        overflow: auto;
+        padding: 4px 24px 8px;
+        display: grid;
+        gap: 18px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+        gap: 8px;
+      }
+      .stat {
+        border-radius: var(--wf-radius-sm);
+        background: color-mix(in srgb, var(--wf-text) 5%, transparent);
+        padding: 10px 12px;
+        min-width: 0;
+      }
+      .stat .k {
+        font-size: var(--wf-fs-xs);
+        color: var(--wf-text2);
+      }
+      .stat .v {
+        margin-top: 2px;
+        font-size: var(--wf-fs-l);
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .stat.tone-error .v,
+      .stat.tone-warning .v {
+        color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
+      }
+      h3 {
+        margin: 0 0 6px;
+        font-size: var(--wf-fs-s);
+        font-weight: 500;
+        color: var(--wf-text2);
+      }
+      .chart {
+        --spark-color: var(--wf-primary);
+      }
+      .chart svg.spark {
+        width: 100%;
+        height: 64px;
+      }
+      .axis {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--wf-fs-xs);
+        color: var(--wf-text2);
+        margin-top: 4px;
+      }
+      .ph {
+        height: 64px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--wf-text) 6%, transparent);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .items li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 0;
+        border-bottom: 1px solid var(--wf-divider);
+        font-size: var(--wf-fs-m);
+      }
+      .items li:last-child {
+        border-bottom: 0;
+      }
+      .items .icon {
+        width: 18px;
+        height: 18px;
+        color: var(--wf-text2);
+      }
+      .items .n {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .items .s {
+        color: var(--wf-text2);
+        font-size: var(--wf-fs-s);
+        white-space: nowrap;
+      }
+      .items button.n {
+        background: none;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+        text-align: start;
+        cursor: pointer;
+      }
+      .note {
+        font-size: var(--wf-fs-s);
+        color: var(--wf-text2);
+      }
+      .incident {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: var(--wf-radius-sm);
+        background: color-mix(in srgb, var(--tone) 12%, transparent);
+        font-size: var(--wf-fs-m);
+      }
+      .incident .grow {
+        min-width: 160px;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+        padding: 12px 24px 20px;
+        border-top: 1px solid var(--wf-divider);
+      }
+      footer .spacer {
+        flex: 1;
+      }
+      .bars {
+        display: grid;
+        gap: 10px;
+      }
+      .bar-row {
+        display: grid;
+        grid-template-columns: 52px 1fr 48px;
+        align-items: center;
+        gap: 10px;
+        font-size: var(--wf-fs-s);
+      }
+      .track {
+        height: 8px;
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--wf-text) 10%, transparent);
+        overflow: hidden;
+      }
+      .fill {
+        height: 100%;
+        border-radius: 4px;
+        background: var(--tone, var(--wf-ok));
+      }
+      @media (max-width: 480px) {
+        dialog {
+          width: 100vw;
+          max-width: 100vw;
+          max-height: 92vh;
+          margin: auto 0 0;
+          border-radius: 20px 20px 0 0;
+        }
+        header {
+          padding: 16px 8px 8px 16px;
+        }
+        .body {
+          padding: 4px 16px 8px;
+        }
+        footer {
+          padding: 12px 16px 16px;
+        }
+      }
+    `,
+  ];
+
+  protected override render(): TemplateResult {
+    return html`<dialog @close=${this._closed} @click=${this._backdrop} aria-labelledby="wf-d-title">
+      ${this._item ? this._content(this._item) : nothing}
+    </dialog>`;
+  }
+
+  private _content(i: Item): TemplateResult {
+    const t = this.t;
+    const hass = this.hass;
+    const lang = languageOf(hass);
+    const numLoc = numberLocale(hass?.locale, lang);
+    const now = Date.now();
+    const tone = severityTone(i.severity);
+    const admin = !!hass?.user?.is_admin;
+    const url = safeUrl(i.url);
+    const inc = itemIncident(i);
+    let iconPath: string;
+    let subtitle = "";
+    if (i.kind === "monitors") {
+      iconPath = i.severity === "ok" ? monitorTypeIcon(i.m.type) : severityIcon(i.severity, i.status);
+      subtitle = [String(i.m.type ?? "").toUpperCase(), prettyTarget(i.m.target, i.m.type)].filter(Boolean).join(" · ");
+    } else if (i.kind === "hosts") {
+      iconPath = i.severity === "ok" ? ICONS.server : severityIcon(i.severity, i.status);
+      subtitle = t.kpiServers;
+    } else {
+      iconPath = WATCH_ICONS[watchIconKey(i.w)];
+      subtitle = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
+    }
+    const statusText =
+      i.kind === "watches" ? (t.watchState[i.watchState] ?? i.watchState) : i.kind === "hosts" ? (t.hostStatus[i.status] ?? i.status) : (t.status[i.status] ?? i.status);
+    const monitorId = i.kind === "monitors" ? i.id : null;
+    const isPinned = !!monitorId && this._pins.includes(monitorId);
+    return html`<div class="wrap tone-${tone}">
+      <header>
+        <span class="status-icon">${icon(iconPath)}</span>
+        <div class="grow">
+          <h2 id="wf-d-title">${i.name}</h2>
+          <div class="sub">${subtitle}</div>
+        </div>
+        <button class="icon-btn" @click=${() => this.close()} aria-label=${t.close} title=${t.close}>${icon(ICONS.close)}</button>
+      </header>
+      <div class="body">
+        ${this._stats(i, statusText, numLoc, lang, now)}
+        ${inc
+          ? html`<div class="incident tone-${inc.acknowledged ? "success" : tone === "success" ? "warning" : tone}">
+              ${icon(ICONS.incident)}
+              <span class="grow">${inc.title || t.incident}${inc.started_at ? html` · <span class="note">${compactDuration(inc.started_at, now)}</span>` : nothing}</span>
+              ${inc.acknowledged
+                ? html`<span class="chip tone-success">${icon(ICONS.check)}${t.acknowledged}</span>`
+                : admin
+                  ? html`<button class="btn" ?disabled=${!!this._busy}
+                      @click=${() => this._call("acknowledge_incident", { incident_id: inc.id, config_entry_id: i.entryId }, t.ackDone)}>${t.acknowledge}</button>`
+                  : nothing}
+            </div>`
+          : nothing}
+        ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
+        ${i.kind === "hosts" ? this._hostBars(i, numLoc, lang) : nothing}
+        ${i.kind === "monitors" && hasResponseTime(i.m) ? this._spark() : nothing}
+        ${i.kind !== "hosts" ? this._uptime(numLoc, lang) : nothing}
+        ${i.kind !== "hosts" ? this._incidents(lang) : nothing}
+      </div>
+      <footer>
+        ${monitorId
+          ? html`<button class="btn outline" @click=${async () => {
+              if (hass) await togglePin(hass, monitorId);
+              this._pins = pinned();
+            }}>${icon(isPinned ? ICONS.unpin : ICONS.pin)}${isPinned ? t.unpin : t.pin}</button>`
+          : nothing}
+        <span class="spacer"></span>
+        ${monitorId && admin
+          ? html`<button class="btn outline" ?disabled=${!!this._busy}
+                @click=${() => this._call("check_now", { monitor_id: monitorId, config_entry_id: i.entryId }, t.checkRequested)}>${icon(ICONS.refresh)}${t.checkNow}</button>
+              ${i.status === "paused"
+                ? html`<button class="btn outline" ?disabled=${!!this._busy} @click=${() => this._call("resume_monitor", { monitor_id: monitorId, config_entry_id: i.entryId })}>${icon(ICONS.play)}${t.resume}</button>`
+                : html`<button class="btn outline" ?disabled=${!!this._busy} @click=${() => this._call("pause_monitor", { monitor_id: monitorId, config_entry_id: i.entryId })}>${icon(ICONS.pause)}${t.pause}</button>`}`
+          : nothing}
+        ${i.entityId
+          ? html`<button class="btn outline" @click=${() => {
+              const id = i.entityId!;
+              this.close();
+              moreInfo(this, id);
+            }}>${icon(ICONS.ha)}${t.openInHa}</button>`
+          : nothing}
+        ${url ? html`<a class="btn" href=${url} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.openInWatchfor}</a>` : nothing}
+      </footer>
+    </div>`;
+  }
+
+  private _stats(i: Item, statusText: string, numLoc: string | undefined, lang: string, now: number): TemplateResult {
+    const t = this.t;
+    const stats: [string, string, string][] = [[severityTone(i.severity), t.statusTitle, statusText]];
+    if (i.kind === "monitors") {
+      const m = i.m;
+      const rt = hasResponseTime(m) ? formatResponseTime(m.response_time_ms, numLoc) : null;
+      if (rt) stats.push(["neutral", t.responseTime, rt]);
+      const up = formatUptime(m.uptime_pct_30d, numLoc, lang);
+      if (up) stats.push([typeof m.uptime_pct_30d === "number" && m.uptime_pct_30d < 99.9 ? "warning" : "neutral", t.uptime30d, up]);
+      if (typeof m.ssl_days_left === "number") stats.push([expiryTone(m.ssl_days_left), t.certificate, m.ssl_days_left < 0 ? t.expiredAgo(-m.ssl_days_left) : t.daysLeft(m.ssl_days_left)]);
+      if (typeof m.domain_days_left === "number") stats.push([expiryTone(m.domain_days_left), t.domain, t.daysLeft(m.domain_days_left)]);
+      const last = relativeTime(m.last_check_at, now, t);
+      if (last) stats.push(["neutral", hasResponseTime(m) ? t.lastCheck : t.lastPingTitle, last]);
+    } else if (i.kind === "hosts") {
+      const seen = relativeTime(i.h.last_seen_at, now, t);
+      if (seen) stats.push(["neutral", t.lastSeenTitle, seen]);
+    } else {
+      const d = watchDetails(i.w, now);
+      if (d) stats.push([severityTone(i.severity), t.whatsWrong, detailSummary(d, t)]);
+    }
+    return html`<div class="stats">${stats.map(
+      ([tone, k, v]) => html`<div class="stat tone-${tone}" title=${v}><div class="k">${k}</div><div class="v">${v}</div></div>`,
+    )}</div>`;
+  }
+
+  private _watchItems(w: WfWatch, now: number, lang: string): TemplateResult | typeof nothing {
+    const t = this.t;
+    const d = watchDetails(w, now);
+    if (!d) return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div></div>` : nothing;
+    const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
+    const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
+    return html`<div>
+      <h3>${t.whatsWrong} · ${detailSummary(d, t)}</h3>
+      <ul class="items">
+        ${d.items.map(
+          (x) => html`<li>
+            ${icon(kindIcon(x.kind))}
+            ${x.entityId
+              ? html`<button class="n" @click=${() => {
+                  this.close();
+                  moreInfo(this, x.entityId!);
+                }}>${x.name}</button>`
+              : html`<span class="n">${x.name}</span>`}
+            <span class="s">${x.value ?? sinceLabel(x.sinceMs, now, t, lang, h12) ?? ""}</span>
+          </li>`,
+        )}
+      </ul>
+      ${d.partial ? html`<div class="note">${t.moreItems(d.total - d.items.length)}</div>` : nothing}
+    </div>`;
+  }
+
+  private _hostBars(i: Extract<Item, { kind: "hosts" }>, numLoc: string | undefined, lang: string): TemplateResult {
+    const t = this.t;
+    const rows: [string, number | null | undefined][] = [
+      [t.cpu, i.h.cpu_pct],
+      [t.ram, i.h.mem_pct],
+      [t.disk, i.h.disk_pct],
+    ];
+    return html`<div class="bars">
+      ${rows
+        .filter(([, v]) => typeof v === "number")
+        .map(([k, v]) => {
+          const pct = Math.min(100, Math.max(0, v as number));
+          const tone = pct >= 95 ? "error" : pct >= 90 ? "warning" : "success";
+          return html`<div class="bar-row tone-${tone}" role="meter" aria-label=${k} aria-valuenow=${Math.round(pct)} aria-valuemin="0" aria-valuemax="100">
+            <span>${k}</span><span class="track"><span class="fill" style="display:block;width:${pct}%"></span></span><span class="num">${formatPercent(pct, numLoc, lang)}</span>
+          </div>`;
+        })}
+    </div>`;
+  }
+
+  private _spark(): TemplateResult {
+    const t = this.t;
+    const pts = historySeries(this._h24);
+    const chart = pts ? sparkline(downsample(pts, 120), 600, 64, `${t.responseTime} (24 h)`) : null;
+    if (!chart && this._h24) return html``;
+    return html`<div class="chart">
+      <h3>${t.responseTime} · ${t.ago24h}</h3>
+      ${chart ?? html`<div class="ph"></div>`}
+    </div>`;
+  }
+
+  private _uptime(numLoc: string | undefined, lang: string): TemplateResult | typeof nothing {
+    const t = this.t;
+    const days = historyDays(this._h30, Date.now());
+    if (!days) return this._h30 || !historySupported() ? nothing : html`<div class="ph" style="height:24px"></div>`;
+    const value = formatUptime(this._h30?.uptime_pct ?? null, numLoc, lang);
+    return html`<div>
+      <h3>${t.uptime30d}${value ? ` · ${value}` : ""}</h3>
+      ${uptimeBar(days, t, numLoc, lang, `${t.uptime30d}: ${value ?? t.noData}`)}
+      <div class="axis"><span>${t.daysAgoShort(days.length)}</span><span>${t.today}</span></div>
+    </div>`;
+  }
+
+  private _incidents(lang: string): TemplateResult | typeof nothing {
+    const t = this.t;
+    const h = this._h30;
+    if (!h) return nothing;
+    const list = (h.recent_incidents ?? []).slice(0, 5);
+    if (list.length) {
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => {
+        const start = toMillis(x.started_at ?? null);
+        const end = toMillis(x.resolved_at ?? null);
+        const dur = start !== null ? compactDuration(start, end ?? Date.now()) : null;
+        return html`<li>${icon(ICONS.incident)}<span class="n">${x.title || t.incident}</span><span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${dur ?? ""}</span></li>`;
+      })}</ul></div>`;
+    }
+    const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
+    return html`<div><h3>${t.recentIncidents}</h3>${days.length
+      ? html`<ul class="items">${days.map((d) => html`<li>${icon(ICONS.incident)}<span class="n">${t.downtimeOn(shortDate(d.date, lang), compactDuration(0, d.downtime_ms ?? 0) ?? "")}</span></li>`)}</ul>`
+      : html`<div class="note">${t.noRecentIncidents}</div>`}</div>`;
+  }
+}
