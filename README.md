@@ -45,7 +45,9 @@ leave your home.
   on-call and escalation if you use them. No SMS or phone calls.
 - **Two-way:** a device per WatchFor monitor, a `watchfor_incident` event,
   acknowledge/resolve/pause/maintenance actions, a status card, a one-click
-  dashboard, Assist tools and three blueprints (phone, lights, speaker).
+  dashboard, Assist tools, device triggers, conditions and actions in the
+  automation editor, and five blueprints (phone, lights, speaker, expiring
+  certificates and domains, monitor down → your actions).
 - **Only what you pick leaves your home**, and only as a short reason when
   something is wrong. No Home Assistant token needed. See
   [What leaves your home](#what-leaves-your-home).
@@ -98,7 +100,7 @@ Marketplace.
 Download `watchfor.zip` from the
 [latest release](https://github.com/watchfor-io/home-assistant/releases/latest)
 and unzip it into Home Assistant's configuration folder: it holds
-`custom_components/watchfor/` and the three blueprints in
+`custom_components/watchfor/` and the blueprints in
 `blueprints/automation/watchfor/`. Restart Home Assistant. Step by step for
 Home Assistant OS (Samba share, Terminal & SSH) and Container:
 [INSTALL.md](INSTALL.md).
@@ -244,6 +246,8 @@ treated as data, never as instructions.
 |---|---|---|
 | **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb. On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
 | **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
+| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
+| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
 | **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
 
 The Marketplace installs only the integration; import the blueprints with the
@@ -254,6 +258,33 @@ pick one, choose your phone, lights or speaker and save.
 Imported blueprints don't update by themselves: to get a fix, import the
 blueprint again with its button and overwrite it (automations made from it
 keep their settings).
+
+### Device triggers, conditions and actions
+
+In the automation editor, pick a WatchFor monitor, server or the WatchFor
+organization as the device (or use **Automate…** in the dashboard's detail
+dialog, which opens the editor with the trigger filled in):
+
+| Device | Triggers | Conditions | Actions |
+|---|---|---|---|
+| Monitor | went down · recovered · certificate expires within N days · domain expires within N days · incident opened / acknowledged / resolved | is down · is up · certificate < N days · domain < N days · has an open incident | check now · pause · resume · acknowledge the open incident · start maintenance (N minutes) |
+| Server | went offline · came back online · disk above N % | offline · online · disk above N % | — |
+| WatchFor (organization) | a Home health watch reports a problem · is OK again | watch reports a problem · watch is OK | — |
+
+"Went down", "recovered", "offline" and the watch triggers take an optional
+*for at least* duration. They read Home Assistant's own entities and the
+`watchfor_incident` event, so they cost no extra requests to WatchFor; the
+"certificate" and "domain" items need the monitor's *Certificate expires in* /
+*Domain expires in* sensor enabled (on by default).
+
+"Went down" and "a watch reports a problem" fire once per outage: a failed
+update, a restart or a reload of the integration while the monitor is still
+down (the entity turns unavailable and back) doesn't fire them again. The
+number triggers ("certificate expires within", "domain expires within",
+"disk above") follow Home Assistant's own rule for numeric triggers: they fire
+when the value crosses the line, and again if the entity was unavailable in
+between (after a restart, a reload or a failed update) and the value is still
+past it.
 
 ### The `watchfor_incident` event
 
@@ -309,7 +340,10 @@ itself and keeps itself up to date.
   certificate and domain with its expiry date and days left (≤ 7 days red,
   ≤ 30 amber).
 - Click anything for a detail dialog (response time, 30-day uptime,
-  certificate/domain days, recent incidents, Check now / Pause for admins);
+  certificate/domain days, the latest check's headline numbers for that
+  monitor type — e.g. LCP/CLS/TBT for browser monitors, issuer and TLS grade
+  for SSL, players for game servers — read from WatchFor only when you open
+  it, recent incidents, Check now / Pause and **Automate…** for admins);
   press `/` for smart search (`down`, `ssl<14`, `tag:prod`, Lithuanian words
   too).
 

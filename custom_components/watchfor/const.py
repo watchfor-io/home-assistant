@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.2.3"
+VERSION: Final = "0.3.0"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -170,3 +170,6 @@ CARD_FILENAME: Final = "watchfor-card.js"
 
 SIGNAL_WATCHES_UPDATED: Final = "watchfor_watches_updated_{}"
 SIGNAL_STATUS_UPDATED: Final = "watchfor_status_updated"
+
+# Options of the monitor status sensor.
+MONITOR_STATUSES: Final = ["up", "degraded", "down", "paused", "unknown"]

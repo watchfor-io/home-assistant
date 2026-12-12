@@ -437,6 +437,7 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "list_alert_rules": AsyncMock(return_value=make_rules()),
         "update_alert_rule": AsyncMock(),
         "get_monitor_uptime": AsyncMock(return_value={}),
+        "get_monitor_detail": AsyncMock(return_value={}),
         "get_monitor_checks": AsyncMock(return_value={}),
         "get_latest_browser_run": AsyncMock(return_value=None),
         "download": AsyncMock(return_value=(b"", "image/png")),

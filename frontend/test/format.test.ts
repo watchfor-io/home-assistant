@@ -3,6 +3,7 @@ import {
   absoluteTime,
   compactDuration,
   formatPercent,
+  checkTime,
   longDate,
   formatResponseTime,
   formatUptime,
@@ -118,5 +119,14 @@ describe("longDate", () => {
     expect(longDate("2027-07-12", "lt")).toMatch(/2027/);
     expect(longDate("not a date", "en")).toBe("not a date");
     expect(longDate("2027-07-12", "xx-invalid-@@")).toBe("2027-07-12");
+  });
+});
+
+describe("checkTime", () => {
+  const t = { runFor: (d: string) => `run ${d}` };
+  it("words a browser or Playwright time as a run", () => {
+    expect(checkTime({ type: "http", response_time_ms: 182 }, t)).toBe("182 ms");
+    expect(checkTime({ type: "browser", response_time_ms: 19_000 }, t)).toMatch(/^run 19/);
+    expect(checkTime({ type: "playwright", response_time_ms: null }, t)).toBeNull();
   });
 });

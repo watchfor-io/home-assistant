@@ -4,7 +4,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { MONITOR_CARD_TYPE, normalizeMonitorConfig, type NormalizedMonitorConfig } from "./config";
 import { fetchHistory, historyRefreshIn, historySupported, statusSource, type SourceSnapshot } from "./data";
-import { compactDuration, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, toMillis } from "./format";
+import { checkTime, compactDuration, formatUptime, numberLocale, prettyTarget, relativeTime, toMillis } from "./format";
 import { ensureHaForm, hassSignature, languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon } from "./icons";
@@ -515,7 +515,7 @@ export class WatchforMonitorCard extends LitElement {
     const numLoc = numberLocale(this._hass?.locale, languageOf(this._hass));
     const lang = languageOf(this._hass);
     const statusLabel = t.status[item.status] ?? item.status;
-    const rt = (item.status === "up" || item.status === "degraded") && hasResponseTime(m) ? formatResponseTime(m.response_time_ms, numLoc) : null;
+    const rt = (item.status === "up" || item.status === "degraded") && hasResponseTime(m) ? checkTime(m, t, numLoc) : null;
     const checked = relativeTime(m.last_check_at, this._now, t);
     const stateBits = [rt ?? (checked ? (hasResponseTime(m) ? t.checked(checked) : t.lastPing(checked)) : null)].filter(Boolean).join(" · ");
     const name = c.name ?? item.name;

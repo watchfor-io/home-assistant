@@ -388,3 +388,79 @@ describe("config normalisation", () => {
     expect(normalizeStrategyConfig({ type: "custom:watchfor", sections: ["incidents", "monitors"] }).sections).toEqual(["incidents", "monitors"]);
   });
 });
+
+describe("Automate… (device automations from the detail dialog)", () => {
+  it("offers what fits each kind and fills the device trigger", async () => {
+    const { automateOptions, automateTarget, automationDraft } = await import("../src/automate");
+    const { strings } = await import("../src/i18n");
+    const { collectItems } = await import("../src/model");
+    const en = strings("en");
+    const items = collectItems(
+      {
+        entries: [
+          {
+            entry_id: "e",
+            monitors: [
+              { id: "w", name: "Website", status: "up", type: "http", ssl_days_left: 40, device_id: "dev-w" },
+              { id: "d", name: "Domain", status: "up", type: "rdap", domain_days_left: 200, device_id: "dev-d" },
+              { id: "x", name: "Old", status: "up", type: "http" },
+            ],
+            hosts: [{ id: "h", name: "nas", status: "online", device_id: "dev-h" }],
+            watches: [{ id: "backups", name: "Backups", state: "ok", entity_id: "binary_sensor.backups", device_id: "dev-org" }],
+          },
+        ],
+      },
+      ALL,
+    );
+    const by = (name: string) => items.find((i) => i.name === name)!;
+    expect(automateOptions(by("Website"), en).map((o) => o.type)).toEqual(["went_down", "recovered", "certificate_expires", "incident_opened"]);
+    expect(automateOptions(by("Domain"), en).map((o) => o.type)).toEqual(["went_down", "recovered", "domain_expires", "incident_opened"]);
+    expect(automateOptions(by("nas"), en).map((o) => o.type)).toEqual(["went_offline", "came_online", "disk_above"]);
+    expect(automateOptions(by("Backups"), en).map((o) => o.type)).toEqual(["watch_problem", "watch_ok"]);
+    // Older integrations send no device id: no menu.
+    expect(automateTarget(by("Old"))).toBeNull();
+    const web = by("Website");
+    const target = automateTarget(web)!;
+    const cert = automateOptions(web, en).find((o) => o.type === "certificate_expires")!;
+    expect(automationDraft(web, target, cert, en)).toEqual({
+      alias: "Website: certificate has 14 days or fewer left",
+      description: "Started from the WatchFor dashboard.",
+      triggers: [{ trigger: "device", domain: "watchfor", device_id: "dev-w", type: "certificate_expires", days: 14 }],
+      conditions: [],
+      actions: [],
+    });
+    const watch = by("Backups");
+    const wt = automateTarget(watch)!;
+    expect(automationDraft(watch, wt, automateOptions(watch, en)[0]!, en).triggers).toEqual([
+      { trigger: "device", domain: "watchfor", device_id: "dev-org", type: "watch_problem", entity_id: "binary_sensor.backups" },
+    ]);
+    expect(automateTarget({ ...watch, w: { ...(watch as { w: object }).w, entity_id: null } } as typeof watch)).toBeNull();
+  });
+
+  it("offers only the triggers Home Assistant has (a disabled entity has none)", async () => {
+    const { automateOptions } = await import("../src/automate");
+    const { strings } = await import("../src/i18n");
+    const { collectItems } = await import("../src/model");
+    const en = strings("en");
+    const items = collectItems(
+      {
+        entries: [
+          {
+            entry_id: "e",
+            monitors: [
+              { id: "w", name: "Website", status: "up", type: "http", ssl_days_left: 40, device_id: "dev-w", triggers: ["went_down", "recovered", "incident_opened", "incident_resolved"] },
+            ],
+            hosts: [{ id: "h", name: "nas", status: "online", device_id: "dev-h", triggers: [] }],
+            watches: [{ id: "backups", name: "Backups", state: "ok", entity_id: "binary_sensor.backups", device_id: "dev-org", triggers: ["watch_problem", "watch_ok"] }],
+          },
+        ],
+      },
+      ALL,
+    );
+    const by = (name: string) => items.find((i) => i.name === name)!;
+    // The certificate sensor is disabled: no "certificate expires" item.
+    expect(automateOptions(by("Website"), en).map((o) => o.type)).toEqual(["went_down", "recovered", "incident_opened"]);
+    expect(automateOptions(by("nas"), en)).toEqual([]);
+    expect(automateOptions(by("Backups"), en).map((o) => o.type)).toEqual(["watch_problem", "watch_ok"]);
+  });
+});

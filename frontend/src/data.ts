@@ -337,3 +337,60 @@ export function fetchHistory(
   }
   return pending;
 }
+
+/* ------------------------------------------------------------------ */
+/* Latest-check headline numbers (detail dialog): on demand, one per monitor at a time, 60 s fresh. */
+
+export interface LatestMetric {
+  key: string;
+  value: number | string | boolean | string[];
+  unit: string;
+  of?: number;
+}
+
+export interface LatestPayload {
+  monitor_id: string;
+  type?: string;
+  checked_at?: string | null;
+  metrics?: LatestMetric[];
+  error?: string;
+}
+
+const LATEST_TTL_MS = 60_000;
+const latestCache = new Map<string, { until: number; value: LatestPayload | null; pending?: Promise<LatestPayload | null> }>();
+let latestUnsupported = false;
+
+/** For tests. */
+export function resetLatestCache(): void {
+  latestCache.clear();
+  latestUnsupported = false;
+}
+
+export function fetchLatest(hass: HomeAssistant, monitorId: string, entryId?: string, now = Date.now()): Promise<LatestPayload | null> {
+  if (latestUnsupported) return Promise.resolve(null);
+  const hit = latestCache.get(monitorId);
+  if (hit?.pending) return hit.pending;
+  if (hit && now < hit.until) return Promise.resolve(hit.value);
+  const msg: Record<string, unknown> = { type: "watchfor/latest", monitor_id: monitorId };
+  if (entryId) msg.entry_id = entryId;
+  const pending = hass.callWS<LatestPayload>(msg).then(
+    (value) => {
+      const ok = value && !value.error ? value : null;
+      latestCache.set(monitorId, { until: Date.now() + (ok ? LATEST_TTL_MS : 15_000), value: ok });
+      return ok;
+    },
+    (err: unknown) => {
+      // An integration older than 0.3.0 doesn't know the command: no section, no retries.
+      if (errorCode(err) === "unknown_command") latestUnsupported = true;
+      latestCache.set(monitorId, { until: Date.now() + LATEST_TTL_MS, value: null });
+      return null;
+    },
+  );
+  latestCache.set(monitorId, { until: 0, value: null, pending });
+  while (latestCache.size > 64) {
+    const oldest = latestCache.keys().next().value;
+    if (oldest === undefined) break;
+    latestCache.delete(oldest);
+  }
+  return pending;
+}

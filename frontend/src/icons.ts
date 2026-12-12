@@ -56,6 +56,7 @@ export const ICONS = {
   add: "mdi:plus",
   hide: "mdi:eye-off-outline",
   settings: "mdi:cog-outline",
+  automation: "mdi:robot-outline",
   pin: "mdi:pin",
   unpin: "mdi:pin-off",
   pause: "mdi:pause",

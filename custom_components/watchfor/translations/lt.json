@@ -641,7 +641,60 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "went_down": "Neveikia",
+      "recovered": "Vėl veikia",
+      "certificate_expires": "Sertifikatas baigs galioti per nurodytas dienas",
+      "domain_expires": "Domenas baigs galioti per nurodytas dienas",
+      "incident_opened": "Atidarytas incidentas",
+      "incident_acknowledged": "Incidentas perimtas",
+      "incident_resolved": "Incidentas išspręstas",
+      "went_offline": "Serveris atsijungė",
+      "came_online": "Serveris vėl prisijungė",
+      "disk_above": "Disko užimtumas viršijo nurodytą procentą",
+      "watch_problem": "{entity_name} praneša apie problemą",
+      "watch_ok": "{entity_name} vėl tvarkoje"
+    },
+    "condition_type": {
+      "is_down": "Neveikia",
+      "is_up": "Veikia",
+      "certificate_within": "Sertifikatas baigs galioti per nurodytas dienas",
+      "domain_within": "Domenas baigs galioti per nurodytas dienas",
+      "has_open_incident": "Turi atvirą incidentą",
+      "is_offline": "Serveris atsijungęs",
+      "is_online": "Serveris prisijungęs",
+      "disk_above": "Disko užimtumas viršija nurodytą procentą",
+      "watch_is_problem": "{entity_name} praneša apie problemą",
+      "watch_is_ok": "{entity_name} tvarkoje"
+    },
+    "action_type": {
+      "check_now": "Patikrinti dabar",
+      "pause": "Pristabdyti stebėjimą",
+      "resume": "Tęsti stebėjimą",
+      "acknowledge": "Perimti atvirą incidentą",
+      "start_maintenance": "Pradėti priežiūrą"
+    },
+    "extra_fields": {
+      "days": "Dienos",
+      "percent": "Procentai",
+      "duration": "Trukmė",
+      "for": "Bent"
+    },
+    "extra_fields_descriptions": {
+      "days": "Suveikia, kai liko ne daugiau nei tiek dienų (14 = dvi savaitės ar mažiau).",
+      "percent": "Suveikia, kai serverio disko užimtumas viršija šią reikšmę.",
+      "duration": "Kiek trunka priežiūros langas, minutėmis. Tuo metu įspėjimai sulaikomi.",
+      "for": "Suveikti tik tada, kai būsena truko bent tiek."
+    }
+  },
   "exceptions": {
+    "automation_device_missing": {
+      "message": "WatchFor įrenginio {device_id} nebėra arba jis dar neįkeltas."
+    },
+    "automation_entity_missing": {
+      "message": "WatchFor įrenginys {device_id} neturi įjungto {key} objekto; įjunkite jį įrenginio objektų sąraše."
+    },
     "admin_required": {
       "message": "WatchFor monitorius keisti gali tik Home Assistant administratorius."
     },

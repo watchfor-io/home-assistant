@@ -641,7 +641,60 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "went_down": "Went down",
+      "recovered": "Recovered (up again)",
+      "certificate_expires": "Certificate expires within the given days",
+      "domain_expires": "Domain expires within the given days",
+      "incident_opened": "Incident opened",
+      "incident_acknowledged": "Incident acknowledged",
+      "incident_resolved": "Incident resolved",
+      "went_offline": "Server went offline",
+      "came_online": "Server came back online",
+      "disk_above": "Disk use rose above the given percent",
+      "watch_problem": "{entity_name} reports a problem",
+      "watch_ok": "{entity_name} is OK again"
+    },
+    "condition_type": {
+      "is_down": "Is down",
+      "is_up": "Is up",
+      "certificate_within": "Certificate expires within the given days",
+      "domain_within": "Domain expires within the given days",
+      "has_open_incident": "Has an open incident",
+      "is_offline": "Server is offline",
+      "is_online": "Server is online",
+      "disk_above": "Disk use is above the given percent",
+      "watch_is_problem": "{entity_name} reports a problem",
+      "watch_is_ok": "{entity_name} is OK"
+    },
+    "action_type": {
+      "check_now": "Check now",
+      "pause": "Pause monitoring",
+      "resume": "Resume monitoring",
+      "acknowledge": "Acknowledge the open incident",
+      "start_maintenance": "Start maintenance"
+    },
+    "extra_fields": {
+      "days": "Days",
+      "percent": "Percent",
+      "duration": "Duration",
+      "for": "For at least"
+    },
+    "extra_fields_descriptions": {
+      "days": "Fires when this many days or fewer are left (14 = two weeks or less).",
+      "percent": "Fires when the server's disk use goes above this.",
+      "duration": "How long the maintenance window lasts, in minutes. Alerts are held during it.",
+      "for": "Fire only once the state has lasted this long."
+    }
+  },
   "exceptions": {
+    "automation_device_missing": {
+      "message": "The WatchFor device {device_id} is gone or not loaded yet."
+    },
+    "automation_entity_missing": {
+      "message": "The WatchFor device {device_id} has no enabled {key} entity; enable it under the device's entities."
+    },
     "admin_required": {
       "message": "Only a Home Assistant administrator can change WatchFor monitors."
     },

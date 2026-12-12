@@ -22,6 +22,7 @@ function showToast(msg) {
 }
 document.addEventListener("hass-notification", (e) => showToast(e.detail.message));
 document.addEventListener("hass-more-info", (e) => showToast(`more-info → ${e.detail.entityId}`));
+if (new URLSearchParams(location.search).get("noeditor") !== "1") document.addEventListener("hass-automation-editor", (e) => { window.__automations = [...(window.__automations ?? []), e.detail]; history.pushState(null, "", "/config/automation/edit/new"); showToast(`automation editor ← ${e.detail.data.alias}`); });
 
 const hassCache = new Map();
 function hassFor(scenario, opts = {}) {

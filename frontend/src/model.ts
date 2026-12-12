@@ -290,6 +290,13 @@ export function hasResponseTime(m: WfMonitor): boolean {
   return !NO_RESPONSE_TIME.has(String(m.type ?? "").toLowerCase());
 }
 
+/** For these the "response time" is how long a whole scripted run took, not a page load. */
+const RUN_TIME_TYPES = new Set(["browser", "playwright"]);
+
+export function isRunTime(m: WfMonitor): boolean {
+  return RUN_TIME_TYPES.has(String(m.type ?? "").toLowerCase());
+}
+
 export function needsAttention(i: Item): boolean {
   return i.severity === "problem" || i.severity === "warning";
 }

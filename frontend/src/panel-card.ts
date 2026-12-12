@@ -10,7 +10,7 @@ import { statusSource, type SourceSnapshot } from "./data";
 import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, type SettingsSection, type WatchforSettings } from "./settings";
 import type { WatchforDetail } from "./detail";
-import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
+import { absoluteTime, checkTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
 import { detailSummary, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type Expiry, type GroupId } from "./groups";
 import { ensureHaForm, fire, hassSignature, languageOf, navigate, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
@@ -1177,7 +1177,7 @@ export class WatchforPanelCard extends LitElement {
     } else if (i.status === "paused" || m.maintenance) meta = m.maintenance ? t.maintenance : t.status.paused!;
     else if (i.status === "pending" || i.status === "unknown") meta = t.status[i.status] ?? "";
     else
-      meta = [hasResponseTime(m) ? formatResponseTime(m.response_time_ms, this._numLoc) : null, formatUptime(m.uptime_pct_30d, this._numLoc, this._lang)]
+      meta = [hasResponseTime(m) ? checkTime(m, this._t, this._numLoc) : null, formatUptime(m.uptime_pct_30d, this._numLoc, this._lang)]
         .filter(Boolean)
         .join(" · ");
     const badges: TemplateResult[] = [];

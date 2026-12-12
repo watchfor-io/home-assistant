@@ -1,0 +1,99 @@
+blueprint:
+  name: WatchFor – monitor down → run actions
+  description: >-
+    Runs your actions when a WatchFor monitor goes down (optionally only after
+    it has stayed down a while), and other actions when it recovers — flash a
+    light, play an announcement, turn something off and on again. The monitor
+    is picked as a device; WatchFor confirms the outage from several places
+    before it reports "down".
+  domain: automation
+  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/monitor_down_actions.yaml
+  author: WatchFor
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    monitor:
+      name: Monitor
+      description: The WatchFor monitor to follow.
+      selector:
+        device:
+          filter:
+            - integration: watchfor
+          entity:
+            - integration: watchfor
+              domain: sensor
+              device_class: enum
+    down_for:
+      name: Down for at least
+      description: Wait this long before acting (0 = at once).
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 120
+          unit_of_measurement: minutes
+    down_actions:
+      name: When it goes down
+      selector:
+        action: {}
+    recovered_actions:
+      name: When it recovers
+      description: >-
+        Optional. Runs only after the down actions ran for this outage.
+      default: []
+      selector:
+        action: {}
+
+# One run per outage: the down actions, then the wait for the recovery. The
+# recovered actions run only after the down actions did, so a short blip
+# (back up before "Down for at least") runs neither. A restart of Home
+# Assistant during the wait ends it without the recovered actions.
+mode: queued
+max: 5
+
+triggers:
+  - trigger: device
+    domain: watchfor
+    device_id: !input monitor
+    type: went_down
+    for:
+      minutes: !input down_for
+
+actions:
+  # A run queued behind the previous one may start after the monitor is
+  # already back: then there is nothing to do.
+  - condition: not
+    conditions:
+      - condition: device
+        domain: watchfor
+        device_id: !input monitor
+        type: is_up
+  - sequence: !input down_actions
+  # Already back (perhaps thanks to the down actions)? Otherwise wait for the
+  # recovery, or for the next outage (down again for as long as the trigger
+  # asks), which ends this run without the recovered actions and starts its
+  # own.
+  - if:
+      - condition: not
+        conditions:
+          - condition: device
+            domain: watchfor
+            device_id: !input monitor
+            type: is_up
+    then:
+      - wait_for_trigger:
+          - trigger: device
+            domain: watchfor
+            device_id: !input monitor
+            type: recovered
+          - trigger: device
+            domain: watchfor
+            device_id: !input monitor
+            type: went_down
+            for:
+              minutes: !input down_for
+  - condition: device
+    domain: watchfor
+    device_id: !input monitor
+    type: is_up
+  - sequence: !input recovered_actions

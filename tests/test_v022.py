@@ -255,3 +255,49 @@ async def test_reports_soon_after_registry_changes(
     await hass.config_entries.async_unload(entry.entry_id)
     await advance(300)
     assert health_pings() == before + 2
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        ConfigEntryState.SETUP_IN_PROGRESS,
+        ConfigEntryState.SETUP_RETRY,
+        ConfigEntryState.UNLOAD_IN_PROGRESS,
+    ],
+)
+async def test_transitional_entry_states_are_no_news(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: Any,
+    state: ConfigEntryState,
+) -> None:
+    """An integration stuck retrying its setup doesn't trigger extra reports."""
+    from homeassistant.config_entries import (  # noqa: PLC0415
+        SIGNAL_CONFIG_ENTRY_CHANGED,
+        ConfigEntryChange,
+    )
+    from homeassistant.helpers.dispatcher import async_dispatcher_send  # noqa: PLC0415
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
+
+    from .conftest import NOW  # noqa: PLC0415
+
+    freezer.move_to(NOW)
+    entry = await setup_entry(hass, make_config_entry(options=entry_options()))
+    runner = entry.runtime_data.heartbeats.runners["device_health"]
+    other = MockConfigEntry(domain="zha")
+    other.add_to_hass(hass)
+    other.mock_state(hass, state)
+    async_dispatcher_send(
+        hass, SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange.UPDATED, other
+    )
+    assert runner.soon_timer is None
+    # The same entry once it settles (loaded, failed, not loaded) is news.
+    other.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    async_dispatcher_send(
+        hass, SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange.UPDATED, other
+    )
+    assert runner.soon_timer is not None
+    freezer.tick(60)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)

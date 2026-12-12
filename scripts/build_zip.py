@@ -4,7 +4,7 @@ Unzip it into Home Assistant's configuration folder (``/config``). It holds
 
 - ``custom_components/watchfor/``: the integration, exactly the files the
   Marketplace installs (the card ships as the built bundle only), and
-- ``blueprints/automation/watchfor/``: the three blueprints.
+- ``blueprints/automation/watchfor/``: the blueprints.
 
 The archive is reproducible: files are taken from git (tracked files only),
 sorted, and stored with one timestamp (``SOURCE_DATE_EPOCH``, else the time of

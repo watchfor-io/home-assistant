@@ -28,7 +28,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .api import Host, Monitor, MonitorMetrics, Summary
-from .const import UPTIME_SENSOR_INTERVAL
+from .const import MONITOR_STATUSES, UPTIME_SENSOR_INTERVAL
 from .coordinator import (
     WatchForConfigEntry,
     WatchForCoordinator,
@@ -40,8 +40,6 @@ from .coordinator import (
 from .entity import HostEntity, MonitorEntity, OrgEntity, async_add_dynamic
 
 PARALLEL_UPDATES = 0
-
-MONITOR_STATUSES = ["up", "degraded", "down", "paused", "unknown"]
 
 
 @dataclass(frozen=True, kw_only=True)

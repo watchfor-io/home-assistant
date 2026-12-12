@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .api import Host, Monitor
 from .const import SIGNAL_WATCHES_UPDATED
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
+from .device_automation import ATTR_DISK_USED
 from .entity import (
     HostEntity,
     MonitorEntity,
@@ -117,6 +118,10 @@ class MonitorProblemBinarySensor(MonitorEntity, BinarySensorEntity):
 class HostOnlineBinarySensor(HostEntity, BinarySensorEntity):
     """On while the host's agent reports."""
 
+    # Whole-percent disk use, for the "disk above N %" device trigger and
+    # condition; kept out of the recorder.
+    _unrecorded_attributes = frozenset({ATTR_DISK_USED})
+
     @property
     @override
     def is_on(self) -> bool | None:
@@ -129,7 +134,12 @@ class HostOnlineBinarySensor(HostEntity, BinarySensorEntity):
     @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         host = self.host
-        return {"status": host.status} if host else None
+        if host is None:
+            return None
+        attributes: dict[str, Any] = {"status": host.status}
+        if host.disk_pct is not None:
+            attributes[ATTR_DISK_USED] = round(host.disk_pct)
+        return attributes
 
 
 class OrgProblemBinarySensor(OrgEntity, BinarySensorEntity):
