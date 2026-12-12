@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import time
 from typing import Any
-from unittest.mock import ANY
+from unittest.mock import ANY, patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
@@ -268,6 +269,7 @@ async def test_status_payload(
                 "name": "Backups",
                 "state": "not_set_up",
                 "icon": "mdi:backup-restore",
+                "integration": "backup",
             }
         ],
     }
@@ -607,6 +609,29 @@ async def test_history_incident_titles(
     assert [r["title"] for r in recent] == ["Status code", None, None]
     mock_client.list_incidents.side_effect = None
 
+    # The other ranges share the monitor's list (one request a minute).
+    mock_client.list_incidents.reset_mock()
+    mock_client.list_incidents.side_effect = None
+    mock_client.get_monitor_uptime.return_value = {
+        "incidents": [{"id": 900, "started_at": iso(NOW - timedelta(hours=1))}]
+    }
+    await client.send_json_auto_id(
+        {"type": "watchfor/history", "monitor_id": "mon_api", "range": "24h"}
+    )
+    recent = (await client.receive_json())["result"]["recent_incidents"]
+    assert recent[0]["title"] == "Ping (Africa)"
+    mock_client.list_incidents.assert_not_awaited()
+    # A minute later it is asked again.
+    with patch(
+        "custom_components.watchfor.history.time.monotonic",
+        return_value=time.monotonic() + 61,
+    ):
+        await client.send_json_auto_id(
+            {"type": "watchfor/history", "monitor_id": "mon_api", "range": "7d"}
+        )
+        await client.receive_json()
+    mock_client.list_incidents.assert_awaited_once()
+
     # Only open (known) incidents: nothing more to ask.
     mock_client.list_incidents.reset_mock()
     mock_client.get_monitor_uptime.return_value = {
@@ -616,6 +641,25 @@ async def test_history_incident_titles(
         {"type": "watchfor/history", "monitor_id": "mon_ssl", "range": "30d"}
     )
     assert (await client.receive_json())["result"]["recent_incidents"][0]["title"]
+    mock_client.list_incidents.assert_not_awaited()
+
+
+async def test_history_titles_count_against_the_budget(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    mock_client: MockClient,
+) -> None:
+    """With the minute's budget spent, rows keep their times, without words."""
+    from custom_components.watchfor.history import (  # noqa: PLC0415
+        DATA_BUDGET,
+        FETCHES_PER_MINUTE,
+        _listed_incidents,
+    )
+
+    budget = [time.monotonic()] * FETCHES_PER_MINUTE
+    hass.data[DATA_BUDGET] = budget
+    mock_client.list_incidents.reset_mock()
+    assert await _listed_incidents(hass, loaded, "mon_api", budget) == {}
     mock_client.list_incidents.assert_not_awaited()
 
 

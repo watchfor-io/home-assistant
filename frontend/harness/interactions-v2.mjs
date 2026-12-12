@@ -423,7 +423,7 @@ await p3.close();
   await dlg(pg).getByRole("button", { name: "Only MQTT" }).click();
   await dlg(pg).getByRole("button", { name: "Save" }).click();
   await pg.waitForTimeout(500);
-  check("…Only MQTT + Save sends both lists and the threshold", JSON.stringify((await sent(pg))[0]) === JSON.stringify({ device_integrations: ["mqtt"], battery_integrations: ["mqtt"], battery_threshold: 20 }), JSON.stringify(await sent(pg)));
+  check("…Only MQTT + Save sends both lists and the threshold", JSON.stringify((await sent(pg))[0]) === JSON.stringify({ device_integrations: ["mqtt"], battery_integrations: ["mqtt"], battery_threshold: 20, unavailable_minutes: 15, ignore_media_devices: false }), JSON.stringify(await sent(pg)));
   check("…and closes", !(await dlg(pg).evaluate((d) => d.open)));
 
   // Home health footer: scope + Change → device health section; Add a watch → Home Assistant's page for this entry.
@@ -437,9 +437,16 @@ await p3.close();
   check("…a kept integration can be suggested again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unkeep: "shelly" }));
   await hh.locator(".pfoot").getByRole("button", { name: "Change" }).click();
   await pg.waitForTimeout(300);
-  await dlg(pg, 2).getByRole("button", { name: "Include again" }).click();
+  await dlg(pg, 2).getByRole("button", { name: "Include again" }).first().click();
   await pg.waitForTimeout(400);
   check("…an excluded device can be included again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ include_device: "dev-old" }));
+  await hh.locator(".pfoot").getByRole("button", { name: "Change" }).click();
+  await pg.waitForTimeout(300);
+  check("…snoozed ones are listed with what ends them", /Garage door sensor · until back online/.test((await dlg(pg, 2).textContent()) ?? ""));
+  check("…with Count as offline after and TVs and speakers", (await dlg(pg, 2).locator("select").count()) === 1 && /Don't count TVs, speakers and consoles as offline/.test((await dlg(pg, 2).textContent()) ?? ""));
+  await dlg(pg, 2).getByRole("button", { name: "Include again" }).nth(1).click();
+  await pg.waitForTimeout(400);
+  check("…and can be checked again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unsnooze_device: "dev-garage" }));
   await hh.locator(".pfoot").getByRole("link", { name: "Add a watch" }).click();
   await pg.waitForTimeout(200);
   check("…Add a watch goes to Home Assistant's page for this entry", (await pg.evaluate(() => location.pathname + location.hash)) === "/config/integrations/integration/watchfor#config_entry=entry_owner", await pg.evaluate(() => location.pathname + location.hash));
@@ -463,9 +470,14 @@ await p3.close();
   await row.locator("button.wtile", { hasText: "Device health" }).first().click();
   await pg.waitForTimeout(500);
   const det = row.locator("watchfor-detail");
-  await det.getByRole("button", { name: /^Exclude from device health: / }).first().click();
+  const dline = det.locator("li.line").filter({ has: pg.locator("watchfor-ignore") }).first();
+  await dline.hover();
+  await dline.locator("watchfor-ignore button.ign").click();
+  await pg.waitForTimeout(200);
+  await dline.locator("watchfor-ignore .mi[data-choice=device]").click();
   await pg.waitForTimeout(400);
-  check("detail: exclude a device from device health", Object.keys((await sent(pg)).at(-1) ?? {})[0] === "exclude_device", JSON.stringify((await sent(pg)).at(-1)));
+  check("detail: Ignore → stop checking a device", Object.keys((await sent(pg)).at(-1) ?? {})[0] === "exclude_device", JSON.stringify((await sent(pg)).at(-1)));
+  check("detail: …the line offers Undo in place", (await det.locator("li.ghost").getByRole("button", { name: "Undo" }).count()) === 1);
   check("detail: each device opens in Home Assistant", (await det.getByRole("link", { name: /^Open in Home Assistant: / }).count()) > 0);
   await det.getByRole("link", { name: "Edit this watch" }).click();
   await pg.waitForTimeout(300);
@@ -638,7 +650,7 @@ await p2.close();
   await note.getByRole("button", { name: "Stop checking Mi 10's battery" }).click();
   await ps.waitForTimeout(400);
   const changes = await ps.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
-  check("…one click leaves that phone out of device health", JSON.stringify(changes.at(-1)) === JSON.stringify({ exclude_device: "dev-mi10" }), JSON.stringify(changes));
+  check("…one click leaves only that battery out of device health", JSON.stringify(changes.at(-1)) === JSON.stringify({ exclude_entity: "sensor.mi_10_battery" }), JSON.stringify(changes));
   await ps.close();
 
   const pd = await open("allgood");
@@ -651,6 +663,83 @@ await p2.close();
   check("recent incidents name what happened, why and how bad", (await inc.count()) === 3 && /Critical: Status code/.test(first) && /HTTP 503 from 3 locations/.test(first), first);
   check("…with a link to each in WatchFor", (await inc.first().locator("a").getAttribute("href")) === "https://watchfor.io/dashboard/organization/incidents/4711");
   await pd.close();
+}
+
+// 0.3.2: "Ignore" on a device health line - menu, apply, inline Undo, last one gone → green.
+{
+  const sets = (pg) => pg.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await pg.goto(`${base}?view=v2&scenario=ignore&push=0`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(600);
+  const att = pg.locator(".att-row", { hasText: "Device health" }).first();
+  const line = (name) => att.locator(".dev-list li", { hasText: name });
+  check("a TV that's off says so", /TV — probably switched off/.test((await line("Samsung").textContent()) ?? ""));
+  check("Ignore waits for hover on a desktop", Number(await line("Kitchen").locator("watchfor-ignore").evaluate((e) => getComputedStyle(e).opacity)) === 0);
+  await line("Kitchen").hover();
+  await pg.waitForTimeout(200);
+  check("…and shows on hover", Number(await line("Kitchen").locator("watchfor-ignore").evaluate((e) => getComputedStyle(e).opacity)) === 1);
+  // Keyboard: the button opens the menu, arrows move, Esc closes and returns focus.
+  await line("Kitchen").locator("watchfor-ignore button.ign").focus();
+  await pg.keyboard.press("Enter");
+  await pg.waitForTimeout(200);
+  const menuOpen = () => line("Kitchen").locator("watchfor-ignore").evaluate((e) => e.shadowRoot.querySelector(".menu").matches(":popover-open"));
+  check("Enter opens the menu", await menuOpen());
+  const focused = () => line("Kitchen").locator("watchfor-ignore").evaluate((e) => e.shadowRoot.activeElement?.textContent?.trim() ?? "");
+  check("…on its first choice", (await focused()) === "Stop checking this device", await focused());
+  await pg.keyboard.press("ArrowDown");
+  check("…arrows move", (await focused()) === "Ignore until it's back online", await focused());
+  await pg.keyboard.press("Escape");
+  await pg.waitForTimeout(150);
+  check("Esc closes it and focus goes back to the button", !(await menuOpen()) && /Ignore/.test(await focused()));
+  // TV: TVs and speakers, applied at once.
+  await line("Samsung").hover();
+  await line("Samsung").locator("watchfor-ignore button.ign").click();
+  await pg.waitForTimeout(200);
+  const tvChoices = (await line("Samsung").locator("watchfor-ignore .mi").allTextContents()).map((x) => x.trim());
+  check("the TV menu leads with TVs and speakers", JSON.stringify(tvChoices) === JSON.stringify(["Stop checking TVs, speakers and consoles", "Only this TV", "Ignore until it's back online"]), JSON.stringify(tvChoices));
+  await line("Samsung").locator("watchfor-ignore .mi[data-choice=media]").click();
+  await pg.waitForTimeout(300);
+  check("…no confirmation: the change is sent", JSON.stringify((await sets(pg)).at(-1)) === JSON.stringify({ ignore_media_devices: true }));
+  const ghost = att.locator(".dev-list li.ghost");
+  check("…and the line says so, with Undo", (await ghost.count()) === 1 && /TVs, speakers and consoles — not checked any more/.test((await ghost.textContent()) ?? "") && (await ghost.getByRole("button", { name: "Undo" }).count()) === 1);
+  await pg.waitForTimeout(800);
+  check("…in place after the reload", /TVs, speakers and consoles/.test((await att.locator(".dev-list li").first().textContent()) ?? ""));
+  await ghost.getByRole("button", { name: "Undo" }).click();
+  await pg.waitForTimeout(900);
+  check("Undo puts it back", (await att.locator(".dev-list li.ghost").count()) === 0 && (await line("Samsung").count()) === 1 && "restore_token" in ((await sets(pg)).at(-1) ?? {}));
+  // All three ignored: the last one gone, the card goes green.
+  for (const [name, choice] of [["Samsung", "only"], ["Kitchen", "snooze"], ["Mi 10", "replaced"]]) {
+    await line(name).hover();
+    await line(name).locator("watchfor-ignore button.ign").click();
+    await pg.waitForTimeout(150);
+    await line(name).locator(`watchfor-ignore .mi[data-choice=${choice}]`).click();
+    await pg.waitForTimeout(800);
+  }
+  check("snooze and battery choices send their changes", JSON.stringify((await sets(pg)).slice(-3)) === JSON.stringify([{ exclude_device: "dev-tv" }, { snooze_device: "dev-plug" }, { snooze_battery: "sensor.mi_10_battery" }]), JSON.stringify((await sets(pg)).slice(-3)));
+  check("the last problem gone: recovering, in green", (await pg.locator(".headline-block.tone-success").count()) === 1);
+  await pg.waitForTimeout(3300);
+  check("…then all good", /s-ok/.test((await pg.locator(".pulse").first().getAttribute("class")) ?? "") && (await pg.locator(".att .count").count()) === 0);
+  await pg.waitForTimeout(8000);
+  check("the Undo lines slide away", (await pg.locator(".att-row").count()) === 0);
+  await pg.close();
+
+  // Touch: always there. Not an admin: never there.
+  const touch = await browser.newPage({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
+  await touch.goto(`${base}?view=v2&scenario=ignore&push=0`);
+  await touch.waitForFunction(() => window.__wf?.ready === true);
+  await touch.waitForTimeout(600);
+  const tl = touch.locator(".att-row .dev-list li", { hasText: "Kitchen" });
+  check("on touch Ignore is always visible", Number(await tl.locator("watchfor-ignore").evaluate((e) => getComputedStyle(e).opacity)) === 1);
+  const box = await tl.locator("watchfor-ignore button.ign").evaluate((b) => { const r = b.getBoundingClientRect(); const s = getComputedStyle(b, "::before"); return { h: r.height + parseFloat(s.top === "auto" ? "0" : String(-parseFloat(s.top) * 2)) }; });
+  check("…with a 44 px target", box.h >= 44, JSON.stringify(box));
+  await touch.close();
+  const viewer = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await viewer.goto(`${base}?view=v2&scenario=ignore&push=0&admin=0`);
+  await viewer.waitForFunction(() => window.__wf?.ready === true);
+  await viewer.waitForTimeout(600);
+  check("not an admin: no Ignore", (await viewer.locator("watchfor-ignore button.ign").count()) === 0);
+  await viewer.close();
 }
 
 await browser.close();

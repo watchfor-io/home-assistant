@@ -27,19 +27,27 @@ from .const import (
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
+    CONF_IGNORE_MEDIA,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
+    CONF_SNOOZED_BATTERIES,
+    CONF_SNOOZED_DEVICES,
+    CONF_UNAVAILABLE_MINUTES,
     DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_UNAVAILABLE_MINUTES,
     DOMAIN,
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
     SIGNAL_STATUS_UPDATED,
+    SNOOZE_UNTIL_ONLINE,
+    SNOOZE_UNTIL_REPLACED,
     TAG_HOME_ASSISTANT,
 )
 from .coordinator import WatchForConfigEntry
+from .describe import entity_name
 from .options_flow import (
     QUICK_ALL,
     QUICK_KEEP,
@@ -52,6 +60,9 @@ from .options_flow import (
 from .watches import integration_name
 
 LOGGER = logging.getLogger(__name__)
+
+_THRESHOLD = probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=99))
+_MINUTES = probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=1440))
 
 CHANGES_SCHEMA: Final = probatio.Schema(
     {
@@ -77,7 +88,46 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         probatio.Optional("keep_watching"): cv.string,
         # Undo a "keep watching" (suggest it again if it stays offline).
         probatio.Optional("unkeep"): cv.string,
+        # "Ignore" on a device health line (0.3.2).
+        probatio.Optional("snooze_device"): cv.string,
+        probatio.Optional("unsnooze_device"): cv.string,
+        probatio.Optional("snooze_battery"): cv.entity_id,
+        probatio.Optional("unsnooze_battery"): cv.entity_id,
+        probatio.Optional("exclude_device_integration"): cv.string,
+        probatio.Optional(CONF_IGNORE_MEDIA): cv.boolean,
+        probatio.Optional(CONF_UNAVAILABLE_MINUTES): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=1440)
+        ),
+        # Undo of "stop checking all <integration> devices".
+        probatio.Optional("include_device_integration"): cv.string,
+        probatio.Optional("include_battery_integration"): cv.string,
+        # Undo of a scalar Ignore (threshold, TVs and speakers, offline
+        # after): put the old value back only if it is still what that
+        # Ignore set (None: not set).
+        probatio.Optional("restore_if"): probatio.Schema(
+            {
+                probatio.Optional(CONF_BATTERY_THRESHOLD): {
+                    probatio.Required("expect"): probatio.Any(None, _THRESHOLD),
+                    probatio.Required("value"): probatio.Any(None, _THRESHOLD),
+                },
+                probatio.Optional(CONF_IGNORE_MEDIA): {
+                    probatio.Required("expect"): probatio.Any(None, cv.boolean),
+                    probatio.Required("value"): probatio.Any(None, cv.boolean),
+                },
+                probatio.Optional(CONF_UNAVAILABLE_MINUTES): {
+                    probatio.Required("expect"): probatio.Any(None, _MINUTES),
+                    probatio.Required("value"): probatio.Any(None, _MINUTES),
+                },
+            }
+        ),
     }
+)
+
+# Scalars an Ignore can set; their Undo is compare-and-swap.
+UNDO_SCALARS: Final = (
+    CONF_BATTERY_THRESHOLD,
+    CONF_IGNORE_MEDIA,
+    CONF_UNAVAILABLE_MINUTES,
 )
 
 
@@ -95,6 +145,11 @@ def _entry(hass: HomeAssistant, entry_id: str | None) -> WatchForConfigEntry | N
         ):
             return entry
     return None
+
+
+def _device_name(devices: dr.DeviceRegistry, device_id: str) -> str | None:
+    device = devices.async_get(device_id)
+    return (device.name_by_user or device.name) if device else None
 
 
 def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[str, Any]:
@@ -131,6 +186,33 @@ def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[st
             ),
             "excluded_devices": excluded_devices,
             "excluded_entities": list(options.get(CONF_EXCLUDE_ENTITIES) or []),
+            # "Ignore until…": back online / battery replaced (0.3.2).
+            "snoozed": [
+                {
+                    "kind": "device",
+                    "id": device_id,
+                    "name": _device_name(devices, device_id),
+                    "until": until,
+                }
+                for device_id, until in (
+                    options.get(CONF_SNOOZED_DEVICES) or {}
+                ).items()
+            ]
+            + [
+                {
+                    "kind": "battery",
+                    "id": entity_id,
+                    "name": entity_name(hass, entity_id),
+                    "until": until,
+                }
+                for entity_id, until in (
+                    options.get(CONF_SNOOZED_BATTERIES) or {}
+                ).items()
+            ],
+            "ignore_media": bool(options.get(CONF_IGNORE_MEDIA, False)),
+            "unavailable_minutes": int(
+                options.get(CONF_UNAVAILABLE_MINUTES, DEFAULT_UNAVAILABLE_MINUTES)
+            ),
             # Kept although their devices all went offline ("keep watching").
             "kept": [
                 {"domain": d, "name": integration_name(hass, d)}
@@ -197,7 +279,17 @@ def ws_settings_set(
     asked = (
         set(changes.get("device_integrations") or [])
         | set(changes.get("battery_integrations") or [])
-        | {changes[k] for k in ("stop_watching", "keep_watching") if k in changes}
+        | {
+            changes[k]
+            for k in (
+                "stop_watching",
+                "keep_watching",
+                "exclude_device_integration",
+                "include_device_integration",
+                "include_battery_integration",
+            )
+            if k in changes
+        }
     )
     if unknown := sorted(asked - set(listed)):
         connection.send_error(
@@ -252,13 +344,86 @@ def ws_settings_set(
             return
         current_list = [x for x in options.get(field) or [] if x != changes[key]]
         options[field] = sorted([*current_list, changes[key]] if add else current_list)
+    devices = dr.async_get(hass)
+    for key, field, until in (
+        ("snooze_device", CONF_SNOOZED_DEVICES, SNOOZE_UNTIL_ONLINE),
+        ("snooze_battery", CONF_SNOOZED_BATTERIES, SNOOZE_UNTIL_REPLACED),
+    ):
+        if key not in changes:
+            continue
+        if field == CONF_SNOOZED_DEVICES and devices.async_get(changes[key]) is None:
+            connection.send_error(msg["id"], "not_found", "Unknown device")
+            return
+        options[field] = {**(options.get(field) or {}), changes[key]: until}
+    for key, field in (
+        ("unsnooze_device", CONF_SNOOZED_DEVICES),
+        ("unsnooze_battery", CONF_SNOOZED_BATTERIES),
+    ):
+        if key in changes:
+            left = {
+                k: v for k, v in (options.get(field) or {}).items() if k != changes[key]
+            }
+            if left:
+                options[field] = left
+            else:
+                options.pop(field, None)
+    if "exclude_device_integration" in changes:
+        # "Stop checking all <integration> devices": as unticking it in the
+        # scope (its batteries go with it, as in the settings dialog).
+        domain = changes["exclude_device_integration"]
+        battery_excluded = options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
+        options.update(
+            device_scope_options(
+                listed,
+                [d for d in ticked if d != domain],
+                [d for d in ticked if d != domain and d not in battery_excluded],
+                QUICK_KEEP,
+                options,
+            )
+        )
+    if (
+        "include_device_integration" in changes
+        or "include_battery_integration" in changes
+    ):
+        # Undo of "stop checking all <integration> devices", on today's scope.
+        battery_excluded = options.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []
+        devices_on = list(ticked)
+        batteries_on = [d for d in ticked if d not in battery_excluded]
+        if (domain := changes.get("include_device_integration")) and (
+            domain not in devices_on
+        ):
+            devices_on.append(domain)
+        if (
+            (domain := changes.get("include_battery_integration"))
+            and domain in devices_on
+            and domain not in batteries_on
+        ):
+            batteries_on.append(domain)
+        options.update(
+            device_scope_options(listed, devices_on, batteries_on, QUICK_KEEP, options)
+        )
+    for key in (CONF_IGNORE_MEDIA, CONF_UNAVAILABLE_MINUTES):
+        if key in changes:
+            options[key] = changes[key]
+    # A scalar's Undo only if nothing changed it since ("changed since").
+    skipped: list[str] = []
+    for key, swap in (changes.get("restore_if") or {}).items():
+        if entry.options.get(key) != swap["expect"]:
+            skipped.append(key)
+        elif swap["value"] is None:
+            options.pop(key, None)
+        else:
+            options[key] = swap["value"]
     if "stop_watching" in changes:
         options = stop_watching(options, changes["stop_watching"])
     if "keep_watching" in changes:
         options = keep_watching(options, changes["keep_watching"])
     if "unkeep" in changes:
         options = unkeep(options, changes["unkeep"])
-    changed = sorted(k for k in options if options.get(k) != entry.options.get(k))
+    changed = sorted(
+        k for k in {*options, *entry.options} if options.get(k) != entry.options.get(k)
+    )
+    undo = _undo(entry.options, options, changes, ticked)
     if changed:
         LOGGER.info(
             "Options changed from the WatchFor dashboard by %s: %s",
@@ -272,4 +437,43 @@ def ws_settings_set(
             hass.config_entries.async_schedule_reload(entry.entry_id)
         else:
             async_dispatcher_send(hass, SIGNAL_STATUS_UPDATED)
-    connection.send_result(msg["id"], {"changed": changed})
+    connection.send_result(
+        msg["id"], {"changed": changed, "undo": undo or None, "skipped": skipped}
+    )
+
+
+def _undo(
+    before: Any, after: dict[str, Any], changes: dict[str, Any], ticked: list[str]
+) -> dict[str, Any]:
+    """The way back from what this change did - a delta, never a snapshot.
+
+    An older Undo must not wipe a later Ignore: each exclusion or snooze is
+    taken back on its own, on the options as they are then; a scalar only if
+    it still holds what this change set.
+    """
+    undo: dict[str, Any] = {}
+
+    def added(field: str, value: str) -> bool:
+        return value not in (before.get(field) or []) and value in (
+            after.get(field) or []
+        )
+
+    for key, field, back in (
+        ("exclude_device", CONF_EXCLUDE_DEVICES, "include_device"),
+        ("exclude_entity", CONF_EXCLUDE_ENTITIES, "include_entity"),
+        ("snooze_device", CONF_SNOOZED_DEVICES, "unsnooze_device"),
+        ("snooze_battery", CONF_SNOOZED_BATTERIES, "unsnooze_battery"),
+    ):
+        if key in changes and added(field, changes[key]):
+            undo[back] = changes[key]
+    if (domain := changes.get("exclude_device_integration")) and domain in ticked:
+        undo["include_device_integration"] = domain
+        if domain not in (before.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []):
+            undo["include_battery_integration"] = domain
+    for key in UNDO_SCALARS:
+        if key in changes and after.get(key) != before.get(key):
+            undo.setdefault("restore_if", {})[key] = {
+                "expect": after.get(key),
+                "value": before.get(key),
+            }
+    return undo

@@ -33,6 +33,9 @@ BARS: Final = {
 }
 DATA_CACHE: Final = f"{DOMAIN}_history_cache"
 DATA_BUDGET: Final = f"{DOMAIN}_history_budget"
+# The monitor's incident list (for titles), shared by every range.
+DATA_TITLES: Final = f"{DOMAIN}_history_titles"
+TITLES_TTL: Final = 60.0
 
 
 class HistoryRateLimited(Exception):
@@ -166,6 +169,44 @@ def recent_incidents(
     return result
 
 
+async def _listed_incidents(
+    hass: HomeAssistant,
+    entry: WatchForConfigEntry,
+    monitor_id: str,
+    budget: list[float],
+) -> dict[int, Incident]:
+    """One page of the monitor's incidents, for titles and reasons.
+
+    Cached for a minute and shared by the 24 h, 7 d and 30 d ranges; it
+    counts against the same per-minute budget. Without budget or on an
+    error the rows keep their times, without words.
+    """
+    cache: dict[tuple[str, str], tuple[float, dict[int, Incident]]] = (
+        hass.data.setdefault(DATA_TITLES, {})
+    )
+    key = (entry.entry_id, monitor_id)
+    now_mono = time.monotonic()
+    for stale in [k for k, (until, _) in cache.items() if until <= now_mono]:
+        del cache[stale]
+    if (hit := cache.get(key)) is not None:
+        return hit[1]
+    if len(budget) >= FETCHES_PER_MINUTE:
+        return {}
+    budget.append(now_mono)
+    try:
+        listed = {
+            i.id: i
+            for i in await entry.runtime_data.client.list_incidents(
+                monitor_id=monitor_id, max_items=LISTED_INCIDENTS
+            )
+        }
+    except WatchForError as err:
+        LOGGER.debug("No incident titles for %s: %s", monitor_id, err)
+        return {}
+    cache[key] = (now_mono + TITLES_TTL, listed)
+    return listed
+
+
 async def async_get_history(
     hass: HomeAssistant, entry: WatchForConfigEntry, monitor_id: str, range_key: str
 ) -> dict[str, Any]:
@@ -220,16 +261,7 @@ async def async_get_history(
     data = entry.runtime_data.coordinator.data
     open_ids = set(data.incidents) if data else set()
     if any(isinstance(i.get("id"), int) and i["id"] not in open_ids for i in incidents):
-        # One page of the monitor's incidents gives their titles and reasons.
-        try:
-            listed = {
-                i.id: i
-                for i in await client.list_incidents(
-                    monitor_id=monitor_id, max_items=LISTED_INCIDENTS
-                )
-            }
-        except WatchForError as err:
-            LOGGER.debug("No incident titles for %s: %s", monitor_id, err)
+        listed = await _listed_incidents(hass, entry, monitor_id, budget)
     result = {
         "monitor_id": monitor_id,
         "range": range_key,

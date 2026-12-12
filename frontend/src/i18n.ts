@@ -106,6 +106,37 @@ export interface Strings {
   changeBatteryWatch: string;
   changeDeviceHealth: string;
   stoppedChecking(name: string): string;
+  /** Toast after "Stop checking" on a low-battery line: only the battery leaves Device health. */
+  stoppedCheckingBattery(name: string): string;
+  ignore: string;
+  ignoreTitle: string;
+  ignoreStopDevice: string;
+  ignoreUntilOnline: string;
+  ignoreAllOf(integration: string): string;
+  ignoreMedia: string;
+  ignoreOnlyThis(kind: "tv" | "speaker" | "console"): string;
+  ignoreBelow(percent: number): string;
+  ignoreBelowSub: string;
+  ignoreUntilReplaced: string;
+  ignoreStopBattery: string;
+  ghostStopped(name: string): string;
+  ghostBatteryStopped(name: string): string;
+  ghostUntilOnline(name: string): string;
+  ghostUntilReplaced(name: string): string;
+  ghostMedia: string;
+  ghostIntegration(integration: string): string;
+  ghostBelow(percent: number): string;
+  undo: string;
+  undoSkipped: string;
+  probablyOff(kind: "tv" | "speaker" | "console"): string;
+  ignoredChip(n: number): string;
+  settingsOfflineAfter: string;
+  settingsMedia: string;
+  settingsSnoozed: string;
+  untilOnline: string;
+  untilReplaced: string;
+  ackHint: string;
+  resolveHint: string;
   stopWatchingTitle(name: string): string;
   stopWatchingBody: string;
   stopWatchingOk: string;
@@ -453,8 +484,38 @@ const en: Strings = {
   stopCheckingBattery: (name) => `Stop checking ${name}'s battery`,
   stopCheckingDevice: (name) => `Stop checking ${name}`,
   changeBatteryWatch: "Change battery watch",
-  changeDeviceHealth: "Change device health",
+  changeDeviceHealth: "Device health settings",
   stoppedChecking: (name) => `${name} is no longer checked — WatchFor reloads`,
+  stoppedCheckingBattery: (name) => `${name}'s battery is no longer checked — WatchFor reloads`,
+  ignore: "Ignore",
+  ignoreTitle: "Ignore this: choose how",
+  ignoreStopDevice: "Stop checking this device",
+  ignoreUntilOnline: "Ignore until it's back online",
+  ignoreAllOf: (integration) => `Stop checking all ${integration} devices`,
+  ignoreMedia: "Stop checking TVs, speakers and consoles",
+  ignoreOnlyThis: (kind) => ({ tv: "Only this TV", speaker: "Only this speaker", console: "Only this console" })[kind] ?? "Only this TV",
+  ignoreBelow: (percent) => `Alert only below ${percent} %`,
+  ignoreBelowSub: "Applies to all batteries",
+  ignoreUntilReplaced: "Ignore until the battery is replaced",
+  ignoreStopBattery: "Stop checking this battery",
+  ghostStopped: (name) => `${name} — not checked any more`,
+  ghostBatteryStopped: (name) => `${name}'s battery — not checked any more`,
+  ghostUntilOnline: (name) => `${name} — ignored until it's back online`,
+  ghostUntilReplaced: (name) => `${name} — ignored until the battery is replaced`,
+  ghostMedia: "TVs, speakers and consoles — not checked any more",
+  ghostIntegration: (integration) => `${integration} devices — not checked any more`,
+  ghostBelow: (percent) => `Batteries alert below ${percent} % now`,
+  undo: "Undo",
+  undoSkipped: "Not undone: that setting was changed since",
+  probablyOff: (kind) => ({ tv: "TV — probably switched off", speaker: "Speaker — probably switched off", console: "Console — probably switched off" })[kind] ?? "TV — probably switched off",
+  ignoredChip: (n) => `Ignored: ${n}`,
+  settingsOfflineAfter: "Count as offline after",
+  settingsMedia: "Don't count TVs, speakers and consoles as offline (they are often switched off)",
+  settingsSnoozed: "Ignored until…",
+  untilOnline: "until back online",
+  untilReplaced: "until replaced",
+  ackHint: "I'm on it: stops repeat notifications, the incident stays open",
+  resolveHint: "Close the incident now; if the problem continues, WatchFor opens a new one",
   stopWatchingTitle: (name) => `Stop watching ${name}?`,
   stopWatchingBody: "Its devices will no longer be checked for going offline or low batteries. You can turn it back on in Settings.",
   stopWatchingOk: "Stop watching",
@@ -919,11 +980,11 @@ const lt: Strings = {
   updated: (rel) => `Atnaujinta ${rel}`,
   andMore: (n) => `ir dar ${n}`,
   issueDown: (name) => `${name} neveikia`,
-  issueDegraded: (name) => `${name} sutrikęs`,
-  issueOffline: (name) => `${name} atsijungęs`,
+  issueDegraded: (name) => `${name}: veikia su sutrikimais`,
+  issueOffline: (name) => `${name}: nėra ryšio`,
   issueFailing: (name) => `${name}: problema`,
-  issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
-  issueSsl: (name, days) => (days <= 0 ? `${name} SSL baigė galioti` : `${name} SSL galioja dar ${days} d.`),
+  issueResource: (name, what, pct) => `${name}: ${what} ${pct}`,
+  issueSsl: (name, days) => (days <= 0 ? `${name}: SSL baigė galioti` : `${name}: SSL galioja dar ${days} d.`),
   issueIncident: (name) => `${name}: atviras incidentas`,
   sectionMonitors: "Monitoriai",
   sectionHosts: "Serveriai",
@@ -932,7 +993,7 @@ const lt: Strings = {
     kind === "monitors"
       ? `dar ${n} veikia`
       : kind === "hosts"
-        ? `dar ${n} prisijungę`
+        ? `dar ${n} ${plural("lt", n, { one: "prisijungęs", other: "prisijungę" })}`
         : `dar ${n} gerai`,
   show: "Rodyti",
   hide: "Slėpti",
@@ -967,7 +1028,7 @@ const lt: Strings = {
   settingsScope: { all: "Visus monitorius", tags: "Tik su šiomis žymomis", none: "Jokių monitorių" },
   settingsTags: "Žymos",
   addTag: "Įveskite žymą ir spauskite Enter",
-  removeTag: (tag) => `Pašalinti ${tag}`,
+  removeTag: (tag) => `Pašalinti žymą ${tag}`,
   settingsHosts: "Rodyti serverius",
   save: "Išsaugoti",
   saving: "Saugoma…",
@@ -977,21 +1038,51 @@ const lt: Strings = {
   settingsOpen: "WatchFor nustatymai",
   watchingN: (w, n) => `Stebima integracijų: ${w} iš ${n}`,
   groupOffline: (n) => `atsijungę prietaisai: ${n}`,
-  abandonedTitle: (name, count, since) => `Jei nebenaudojate ${name}: jos prietaisai (${count}) atsijungę${since ? ` ${since}` : ""}.`,
-  abandonedHelp: "Pašalinus ar išjungus ją Home Assistant, tai irgi išsivalo. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
-  stopWatching: (name) => `Nebestebėti ${name}`,
-  openIntegration: (name) => `Atidaryti ${name}`,
+  abandonedTitle: (name, count, since) => `Jei nebenaudojate integracijos ${name}: jos prietaisai (${count}) atsijungę${since ? ` ${since}` : ""}.`,
+  abandonedHelp: "Šis pasiūlymas dings ir tada, jei integraciją pašalinsite ar išjungsite Home Assistant nustatymuose. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
+  stopWatching: (name) => `Nebestebėti integracijos ${name}`,
+  openIntegration: (name) => `Atidaryti integraciją ${name}`,
   keepWatching: "Toliau stebėti",
-  stoppedWatching: (name) => `${name} nebestebima – WatchFor persikrauna`,
+  stoppedWatching: (name) => `Integracija ${name} nebestebima – WatchFor persikrauna`,
   keptWatching: "Gerai – daugiau nesiūlysime",
   resolvedStill: "Incidentas išspręstas · Home Assistant vis dar praneša apie šią problemą – jei tęsis, WatchFor atidarys naują incidentą.",
   resolvedStillShort: "Incidentas išspręstas · Home Assistant vis dar praneša apie šią problemą",
-  stopCheckingBattery: (name) => `Nebetikrinti ${name} baterijos`,
-  stopCheckingDevice: (name) => `Nebetikrinti ${name}`,
+  stopCheckingBattery: (name) => `Nebetikrinti baterijos: ${name}`,
+  stopCheckingDevice: (name) => `Nebetikrinti: ${name}`,
   changeBatteryWatch: "Keisti baterijų patikrą",
-  changeDeviceHealth: "Keisti prietaisų būklę",
-  stoppedChecking: (name) => `${name} nebetikrinamas – WatchFor persikrauna`,
-  stopWatchingTitle: (name) => `Nebestebėti ${name}?`,
+  changeDeviceHealth: "Prietaisų būklės nustatymai",
+  stoppedChecking: (name) => `${name}: nebetikrinama – WatchFor persikrauna`,
+  stoppedCheckingBattery: (name) => `${name}: baterija nebetikrinama – WatchFor persikrauna`,
+  ignore: "Ignoruoti",
+  ignoreTitle: "Pasirinkite, kaip tai ignoruoti",
+  ignoreStopDevice: "Nebetikrinti šio prietaiso",
+  ignoreUntilOnline: "Ignoruoti, kol vėl prisijungs",
+  ignoreAllOf: (integration) => `Nebetikrinti jokių ${integration} prietaisų`,
+  ignoreMedia: "Nebetikrinti televizorių, garsiakalbių ir konsolių",
+  ignoreOnlyThis: (kind) => ({ tv: "Nebetikrinti tik šio televizoriaus", speaker: "Nebetikrinti tik šio garsiakalbio", console: "Nebetikrinti tik šios konsolės" })[kind] ?? "Nebetikrinti tik šio televizoriaus",
+  ignoreBelow: (percent) => `Įspėti tik tada, kai liks mažiau nei ${percent} %`,
+  ignoreBelowSub: "Galioja visoms baterijoms",
+  ignoreUntilReplaced: "Ignoruoti, kol bus pakeista baterija",
+  ignoreStopBattery: "Nebetikrinti šios baterijos",
+  ghostStopped: (name) => `${name}: nebetikrinama`,
+  ghostBatteryStopped: (name) => `${name}: baterija nebetikrinama`,
+  ghostUntilOnline: (name) => `${name}: ignoruojama, kol vėl prisijungs`,
+  ghostUntilReplaced: (name) => `${name}: baterija ignoruojama, kol bus pakeista`,
+  ghostMedia: "Televizoriai, garsiakalbiai ir konsolės – nebetikrinami",
+  ghostIntegration: (integration) => `${integration} prietaisai – nebetikrinami`,
+  ghostBelow: (percent) => `Dabar įspėjama, kai baterijos lieka mažiau nei ${percent} %`,
+  undo: "Atšaukti",
+  undoSkipped: "Neatšaukta: nustatymas per tą laiką buvo pakeistas",
+  probablyOff: (kind) => ({ tv: "Televizorius – tikriausiai išjungtas", speaker: "Garsiakalbis – tikriausiai išjungtas", console: "Konsolė – tikriausiai išjungta" })[kind] ?? "Televizorius – tikriausiai išjungtas",
+  ignoredChip: (n) => `Ignoruojama: ${n}`,
+  settingsOfflineAfter: "Prietaisas laikomas atsijungusiu po",
+  settingsMedia: "Nelaikyti televizorių, garsiakalbių ir konsolių atsijungusiais (jie dažnai išjungiami)",
+  settingsSnoozed: "Ignoruojama, kol…",
+  untilOnline: "kol vėl prisijungs",
+  untilReplaced: "kol bus pakeista",
+  ackHint: "Imuosi: nebesiunčiami pakartotiniai pranešimai, incidentas lieka atviras",
+  resolveHint: "Uždaryti incidentą dabar; jei problema išliks, WatchFor atidarys naują",
+  stopWatchingTitle: (name) => `Nebestebėti integracijos ${name}?`,
   stopWatchingBody: "Jos prietaisai nebebus tikrinami (atsijungimai ir senkančios baterijos). Vėl įjungti galite nustatymuose.",
   stopWatchingOk: "Nebestebėti",
   settingsKept: "Stebimos, nors jų prietaisai atsijungę",
@@ -1123,7 +1214,7 @@ const lt: Strings = {
   yes: "Taip",
   no: "Ne",
   automate: "Automatizuoti…",
-  automateHeading: (name) => `Nauja automatizacija, kai ${name}…`,
+  automateHeading: (name) => `${name}: nauja automatizacija, kai…`,
   automationName: (name, label) => `${name}: ${label}`,
   autoWentDown: "nustoja veikti",
   autoRecovered: "vėl veikia",
@@ -1142,7 +1233,7 @@ const lt: Strings = {
   resolveDone: "Prašymas išspręsti išsiųstas",
   resolveFailed: (msg) => `Nepavyko išspręsti: ${msg}`,
   resolveTitle: "Išspręsti šį incidentą?",
-  resolveBody: (title) => `„${title}“ bus uždarytas WatchFor sistemoje.`,
+  resolveBody: (title) => `Incidentas „${title}“ bus uždarytas WatchFor sistemoje.`,
   resolveStillFailing: "Patikra vis dar nepavyksta, todėl WatchFor atidarys naują incidentą, kai įspėjimo taisyklė vėl suveiks – nesėkmės skaičiuojamos iš naujo.",
   resolveMaybeFailing: "Jei patikra vis dar nepavyksta, WatchFor atidarys naują incidentą, kai įspėjimo taisyklė vėl suveiks.",
   cancel: "Atšaukti",
@@ -1156,7 +1247,7 @@ const lt: Strings = {
   uptime30d: "Veikimas (30 d.)",
   responseTime: "Atsako laikas",
   openInWatchfor: "Atidaryti WatchFor",
-  openNamedInWatchfor: (name) => `Atidaryti ${name} WatchFor`,
+  openNamedInWatchfor: (name) => `Atidaryti WatchFor: ${name}`,
   watchPreset: "Home Assistant patikra",
   watchCustom: "Jūsų patikra",
   notSetUpTitle: "WatchFor dar neprijungtas",
@@ -1227,7 +1318,7 @@ const lt: Strings = {
   kpiUp: (n) => `${n} veikia`,
   kpiDown: (n) => `${n} neveikia`,
   kpiServers: "Serveriai",
-  kpiOnline: (n) => `${n} prisijungę`,
+  kpiOnline: (n) => `${n} ${plural("lt", n, { one: "prisijungęs", other: "prisijungę" })}`,
   kpiIncidents: "Atviri incidentai",
   kpiNone: "Nėra",
   kpiExpiring: "Greitai baigsis",
@@ -1305,7 +1396,7 @@ const lt: Strings = {
   kpiHostsSub: (offline, online, total) => (offline ? `atsijungę: ${offline} · prisijungę: ${online}` : total === 1 ? "serveris prisijungęs" : `visi ${total} serveriai prisijungę`),
   kpiHealthSub: (total) => `${total} ${plural("lt", total, { one: "patikra", few: "patikros", other: "patikrų" })} · viskas gerai`,
   kpiHaPing: (rel) => `tikrinama iš išorės · signalas ${rel}`,
-  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "perimtas" : "neperimtas"}`,
+  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "perimta" : "neperimta"}`,
   kpiIncidentRecovering: (name) => `${name} · atsistato`,
   recovering: "Atsistato",
   recoveringNote: "Atsistato – paskutinė ataskaita gera, WatchFor uždaro incidentą",
@@ -1316,7 +1407,7 @@ const lt: Strings = {
   incidentAcked: "Perimtas",
   incidentNotAcked: "Neperimtas",
   incidentFrom: (area, name) => `${area} › ${name}`,
-  watchWord: "patikra",
+  watchWord: "(patikra)",
   fromHa: "tikrina Home Assistant",
   fromWatchfor: "iš WatchFor",
   headOne: (name, what) => (what ? `1 problema: ${name} — ${what}` : `1 problema: ${name}`),

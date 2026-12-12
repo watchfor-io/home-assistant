@@ -8,6 +8,34 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ### New
 
+- **Ignore, right on the problem line.** Every Device health line (in *Needs
+  attention* and in the details) has an *Ignore* button for admins, with
+  choices that fit it, applied at once — no confirmation, because each one
+  can be undone:
+  - an offline device: *Stop checking this device*, *Ignore until it's back
+    online* (it is checked again by itself once it has been back for 5
+    minutes), or *Stop checking all <integration> devices* when there are
+    more;
+  - a low battery: *Alert only below N %* (for all batteries, when a lower
+    step would help), *Ignore until the battery is replaced* (checked again
+    once it is well above the threshold), or *Stop checking this battery*.
+
+  The line then reads "Kitchen plug — not checked any more · Undo" for a few
+  seconds and slides away; when it was the last problem, the card turns
+  green. Undo takes back only that one change: it never undoes a later
+  Ignore, and a setting changed since stays as it is (it says so).
+- **TVs and speakers that are switched off.** A device whose entities are a
+  media player or remote and whose model, maker, name or integration says TV,
+  speaker or console reads "TV — probably switched off", and *Ignore* leads
+  with *Stop checking TVs, speakers and consoles* (one switch in the settings)
+  or *Only this TV*. Nothing changes unless you choose it.
+- **Device health settings in the dashboard** also have *Count as offline
+  after* (5–60 minutes), the TVs, speakers and consoles switch, and the list of what is
+  ignored until back online or replaced, each with *Include again*. The
+  details show "Ignored: N", which opens them.
+- **Acknowledge and Resolve explain themselves** in a tooltip: "I'm on it:
+  stops repeat notifications, the incident stays open" and "Close the
+  incident now; if the problem continues, WatchFor opens a new one".
 - **German, Dutch, French, Polish, Spanish and Portuguese.** Set-up, options,
   Repairs, entity names, device triggers, the dashboard and cards, rule
   previews and the alert reasons sent to WatchFor now follow Home Assistant's
@@ -22,6 +50,33 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ### Fixed
 
+- **"Stop checking Mi 10's battery" left out the whole phone.** The one-click
+  after Resolve excluded the device, so its offline check went too. It now
+  leaves out only the battery, as it says.
+- **Batteries keep their last known level across a restart.** A sleepy
+  sensor that hadn't reported yet after a restart dropped out of the low
+  battery list (closing and reopening its incident); its last level, up to a
+  week old, now stands in.
+- **Pending updates keep their age across a restart.** System health counted
+  "waiting for more than 14 days" from Home Assistant's last restart; when an
+  update first showed up is now remembered.
+- **Names fit in a narrow Needs attention panel.** With an incident's chip
+  and buttons the name shrank to "Dev…"; the chip and buttons now go on their
+  own line when the panel is narrow.
+- **"Device health settings"** instead of "Change device health", which read
+  like changing the devices' health.
+- **A restart never silences a watch for long.** With long thresholds (devices
+  offline for an hour or more before they count, or a long restart grace) and
+  one battery not reported yet, device health and System health could send
+  nothing for over an hour after a restart, and WatchFor marked the watch as
+  no longer reporting. The quiet period after a restart now ends after 45
+  minutes at most, and meanwhile the watch repeats its last report every 10
+  minutes.
+- **Incident reasons never show raw JSON.** A structured report without a
+  summary now shows no reason instead of the raw report.
+- **Fewer requests for incident titles.** The details of a monitor read its
+  incident list once a minute for all ranges (24 h, 7 d, 30 d), within the
+  same per-minute budget as the history.
 - **Daily deadlines with several targets say what the rule does.** "Alert me
   if none of the 3 entities has changed by 07:00 every day" — any one of them
   is enough. Before, the preview read "if any of 3 entities has not changed",

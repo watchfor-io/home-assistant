@@ -449,9 +449,12 @@ def _incident_reason(reported: object, body: object) -> str | None:
             parsed = json.loads(text)
         except ValueError:
             parsed = None
-        summary = parsed.get("summary") if isinstance(parsed, dict) else None
-        if isinstance(summary, str) and summary.strip():
-            return summary.strip()[:500]
+        if isinstance(parsed, dict):
+            # A structured report: its summary, never the raw JSON.
+            summary = parsed.get("summary")
+            if isinstance(summary, str) and summary.strip():
+                return summary.strip()[:500]
+            return None
     return text[:500]
 
 

@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.3.1"
+VERSION: Final = "0.3.2"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -103,6 +103,15 @@ DEFAULT_BATTERY_INTEGRATIONS_EXCLUDED: Final = ("mobile_app",)
 CONF_IGNORE_ORPHANED: Final = "ignore_orphaned"
 # Zigbee coordinator watch: coordinators left out (keys from coordinators.py).
 CONF_COORDINATORS_EXCLUDED: Final = "coordinators_excluded"
+# Device health "Ignore until…" (0.3.2): device id → "until_online", battery
+# entity id → "until_replaced". Device health clears them itself once the
+# device has been back for a while or the battery was replaced.
+CONF_SNOOZED_DEVICES: Final = "snoozed_devices"
+CONF_SNOOZED_BATTERIES: Final = "snoozed_batteries"
+SNOOZE_UNTIL_ONLINE: Final = "until_online"
+SNOOZE_UNTIL_REPLACED: Final = "until_replaced"
+# Device health: TVs, speakers and consoles switched off are not offline.
+CONF_IGNORE_MEDIA: Final = "ignore_media_devices"
 
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30

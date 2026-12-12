@@ -3,6 +3,8 @@
  * acknowledge = reconhecer (HA alert state "Reconhecido"),
  * uptime % = tempo de atividade (HA Uptime Kuma "Tempo de atividade (30 dias)"; owner decision 2026-12-12),
  * Up/Down = No ar / Fora do ar (HA Uptime Kuma), Online/Offline kept as HA does.
+ * TV / speaker / console = TV / alto-falante / console (HA media player device classes "TV", "Alto-falante").
+ * Alert (verb) = alertar ("aviso" is the Warning severity).
  * Latest-check metrics: Lighthouse pt-BR names for LCP/CLS/TBT; HA "Compatível"/"Sem suporte", "Desempenho". */
 
 import type { Strings } from "../i18n";
@@ -140,9 +142,40 @@ export const ptBR: Strings = {
   stopCheckingBattery: (name) => `Parar de verificar a bateria de ${name}`,
   stopCheckingDevice: (name) => `Parar de verificar ${name}`,
   changeBatteryWatch: "Alterar verificação de baterias",
-  changeDeviceHealth: "Alterar Saúde dos dispositivos",
+  changeDeviceHealth: "Configurações da Saúde dos dispositivos",
   // Gender-free: a device name can be masculine or feminine ("Mi 10", "Lâmpada da sala").
   stoppedChecking: (name) => `A Saúde dos dispositivos não verifica mais ${name} — recarregando o WatchFor`,
+  stoppedCheckingBattery: (name) => `A Saúde dos dispositivos não verifica mais a bateria de ${name} — recarregando o WatchFor`,
+  ignore: "Ignorar",
+  ignoreTitle: "Escolha como ignorar",
+  ignoreStopDevice: "Parar de verificar este dispositivo",
+  ignoreUntilOnline: "Ignorar até voltar a ficar online",
+  ignoreAllOf: (integration) => `Parar de verificar todos os dispositivos de ${integration}`,
+  ignoreMedia: "Parar de verificar TVs, alto-falantes e consoles",
+  ignoreOnlyThis: (kind) => ({ tv: "Só esta TV", speaker: "Só este alto-falante", console: "Só este console" })[kind] ?? "Só esta TV",
+  ignoreBelow: (percent) => `Alertar só abaixo de ${percent}%`,
+  ignoreBelowSub: "Vale para todas as baterias",
+  ignoreUntilReplaced: "Ignorar até trocar a bateria",
+  ignoreStopBattery: "Parar de verificar esta bateria",
+  // Gender-free around a device name ("TV da sala", "Mi 10"): an active verb, a gerund, or the head noun "Bateria de".
+  ghostStopped: (name) => `A Saúde dos dispositivos não verifica mais ${name}`,
+  ghostBatteryStopped: (name) => `Bateria de ${name} — não é mais verificada`,
+  ghostUntilOnline: (name) => `Ignorando ${name} até voltar a ficar online`,
+  ghostUntilReplaced: (name) => `Bateria de ${name} — ignorada até ser trocada`,
+  ghostMedia: "TVs, alto-falantes e consoles — não são mais verificados",
+  ghostIntegration: (integration) => `Dispositivos de ${integration} — não são mais verificados`,
+  ghostBelow: (percent) => `Agora o alerta de bateria só dispara abaixo de ${percent}%`,
+  undo: "Desfazer",
+  undoSkipped: "Nada foi desfeito: essa configuração mudou desde então",
+  probablyOff: (kind) => ({ tv: "TV — provavelmente desligada", speaker: "Alto-falante — provavelmente desligado", console: "Console — provavelmente desligado" })[kind] ?? "TV — provavelmente desligada",
+  ignoredChip: (n) => `Ignorados: ${n}`,
+  settingsOfflineAfter: "Considerar offline após",
+  settingsMedia: "Não considerar TVs, alto-falantes e consoles offline (costumam ficar desligados)",
+  settingsSnoozed: "Ignorados até…",
+  untilOnline: "até voltar a ficar online",
+  untilReplaced: "até a troca da bateria",
+  ackHint: "Estou cuidando disso: as notificações repetidas param, o incidente continua aberto",
+  resolveHint: "Fechar o incidente agora; se o problema persistir, o WatchFor abrirá um novo",
   stopWatchingTitle: (name) => `Parar de monitorar ${name}?`,
   stopWatchingBody:
     "Os dispositivos dessa integração deixarão de ser verificados quanto a ficar offline ou com bateria fraca. Você pode reativar isso nas configurações do WatchFor.",

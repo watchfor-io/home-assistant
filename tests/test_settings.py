@@ -123,7 +123,7 @@ async def test_set_scope_threshold_monitors(
             client,
             {"type": "watchfor/settings/set", "changes": {"battery_threshold": 15}},
         )
-    assert response["result"] == {"changed": []}
+    assert response["result"] == {"changed": [], "undo": None, "skipped": []}
     reload.assert_not_called()
 
     # The quick choice, and monitors hidden.

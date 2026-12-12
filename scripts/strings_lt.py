@@ -107,7 +107,7 @@ S = {
                     "check_reachable": "Vieną kartą nusiunčia jūsų interneto adresą WatchFor tikrinimo serveriams. Jei nenorite – palikite išjungtą.",
                     "show_monitors": "Kiekvienas monitorius taps prietaisu su problemos jutikliu, incidentų įvykiu, pristabdymo jungikliu ir „Tikrinti dabar“ mygtuku.",
                     "sidebar_dashboard": "Prideda WatchFor prietaisų skydelį į šoninę juostą. Jis susikuria pats; galite jį keisti ar paslėpti kaip bet kurį skydelį.",
-                    "monitor_scope": "Jūsų organizacija turi {monitors} monitorių. Kad Home Assistant veiktų sparčiau, rodykite tik monitorius su žyma home-assistant (visų monitorių problemos vis tiek matysis WatchFor kortelėje ir jutikliuose).",
+                    "monitor_scope": "Jūsų organizacijoje yra monitorių: {monitors}. Kad Home Assistant veiktų sparčiau, rodykite tik monitorius su žyma home-assistant (visų monitorių problemos vis tiek matysis WatchFor kortelėje ir jutikliuose).",
                 },
                 "sections": {
                     "advanced": {
@@ -655,7 +655,7 @@ S = {
     "issues": {
         "too_many_monitors": {
             "title": "Rodoma {limit} iš {total} WatchFor monitorių",
-            "description": "{organization} turi {total} monitorių; Home Assistant rodo pirmus {limit}, kad veiktų sparčiau. Pasirinkite mažiau per WatchFor → Konfigūruoti → Home Assistant rodomi monitoriai (pvz., tik monitorius su žyma home-assistant).",
+            "description": "Organizacijoje {organization} yra monitorių: {total}; Home Assistant rodo pirmus {limit}, kad veiktų sparčiau. Pasirinkite mažiau per WatchFor → Konfigūruoti → Home Assistant rodomi monitoriai (pvz., tik monitorius su žyma home-assistant).",
         },
         "plan_limit": {
             "title": "WatchFor planas pilnas",
@@ -678,15 +678,15 @@ S = {
             },
         },
         "abandoned_integration": {
-            "title": "Jei nebenaudojate {name}, nebestebėkite jos",
+            "title": "Jei nebenaudojate integracijos {name}, nebestebėkite jos",
             "fix_flow": {
                 "step": {
                     "init": {
-                        "title": "Jei nebenaudojate {name}…",
-                        "description": "Neprisijungę {name} prietaisai: {count}. Ryšio su jais nėra jau ilgiau nei 6 valandas{since}. Jei {name} nebenaudojate (pvz., perėjote nuo ZHA prie Zigbee2MQTT), WatchFor gali nebestebėti šios integracijos. Jei tai laikinas sutrikimas, stebėkite toliau.\n\nŠis pranešimas išnyks ir tada, jei {name} integraciją pašalinsite ar išjungsite Home Assistant nustatymuose ([atidaryti](/config/integrations/integration/{domain})). WatchFor niekada nešalina ir neišjungia kitų integracijų.",
+                        "title": "Jei nebenaudojate integracijos {name}…",
+                        "description": "Neprisijungę {name} prietaisai: {count}. Ryšio su jais nėra jau ilgiau nei 6 valandas{since}. Jei integracijos {name} nebenaudojate (pvz., perėjote nuo ZHA prie Zigbee2MQTT), WatchFor gali nebestebėti šios integracijos. Jei tai laikinas sutrikimas, stebėkite toliau.\n\nŠis pranešimas išnyks ir tada, jei {name} integraciją pašalinsite ar išjungsite Home Assistant nustatymuose ([atidaryti](/config/integrations/integration/{domain})). WatchFor niekada nešalina ir neišjungia kitų integracijų.",
                         "menu_options": {
-                            "stop_watching": "Nebestebėti {name} (prietaisų ir baterijų)",
-                            "keep_watching": "Toliau stebėti {name} (daugiau neklausti)",
+                            "stop_watching": "Nebestebėti integracijos {name} (prietaisų ir baterijų)",
+                            "keep_watching": "Toliau stebėti integraciją {name} (daugiau neklausti)",
                         },
                     }
                 },

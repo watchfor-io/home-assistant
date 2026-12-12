@@ -38,6 +38,7 @@ import { highlightRanges, search, type Query, type SearchResult } from "./search
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
+import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, stopCheckingChanges, stoppedCheckingText, withGhosts, type Ghost } from "./ignore";
 import { heroAttached, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 export type PanelPart = "hero" | "incidents" | "attention" | "watches" | "monitors" | "hosts" | "certificates" | "row";
@@ -245,6 +246,8 @@ export class WatchforPanelCard extends LitElement {
       viewState.subscribe((s) => {
         this._vs = s;
       }),
+      // Lines just ignored (with Undo) come and go.
+      onGhosts(() => this.requestUpdate()),
     );
     if (this._has("monitors")) {
       this._pins = pinned();
@@ -942,10 +945,10 @@ export class WatchforPanelCard extends LitElement {
                 ${since ? html`<span class="since" title=${absoluteTime(toMillis(r.startedAt), this._hass?.locale) ?? ""}>${since}</span>` : nothing}
                 <span class="chip tone-${rowTone}">${closing ? t.recovering : r.acknowledged ? t.incidentAcked : t.incidentNotAcked}</span>
                 ${!r.acknowledged && !closing && admin
-                  ? html`<button class="btn sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, r.id, r.entryId)} aria-label=${`${t.acknowledge}: ${r.title}`}>${this._busy === `ack:${r.id}` ? t.acknowledging : t.acknowledge}</button>`
+                  ? html`<button class="btn sm" title=${t.ackHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, r.id, r.entryId)} aria-label=${`${t.acknowledge}: ${r.title}`}>${this._busy === `ack:${r.id}` ? t.acknowledging : t.acknowledge}</button>`
                   : nothing}
                 ${admin
-                  ? html`<button class="btn text sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, r.id, r.entryId, r.title, r.source)} aria-label=${`${t.resolve}: ${r.title}`}>${this._busy === `res:${r.id}` ? t.resolving : t.resolve}</button>`
+                  ? html`<button class="btn text sm" title=${t.resolveHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, r.id, r.entryId, r.title, r.source)} aria-label=${`${t.resolve}: ${r.title}`}>${this._busy === `res:${r.id}` ? t.resolving : t.resolve}</button>`
                   : nothing}
                 ${r.source ? html`<button class="icon-btn" @click=${() => this._detail(r.source!)} title=${t.details} aria-label=${`${t.details}: ${r.title}`}>${icon(ICONS.chevronRight)}</button>` : nothing}
                 ${url ? html`<a class="btn outline sm" href=${url} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.openInWatchfor}</a>` : nothing}
@@ -961,25 +964,30 @@ export class WatchforPanelCard extends LitElement {
   private _attention(b: Base): TemplateResult {
     const t = this._t;
     const rows = b.items
-      .filter((i) => (needsAttention(i) || (!!itemIncident(i) && !isRecovering(i))) && this._visible(i))
+      // A line just ignored keeps its row for the Undo, even once the watch is OK.
+      .filter((i) => (needsAttention(i) || (!!itemIncident(i) && !isRecovering(i)) || ghostsOf(i.key).length > 0) && this._visible(i))
       .sort((a, c) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[c.severity] || a.name.localeCompare(c.name));
-    const count = rows.length;
+    // Rows kept only for an Undo don't count: nothing there needs attention any more.
+    const settled = (i: Item) => !needsAttention(i) && (!itemIncident(i) || isRecovering(i));
+    const count = rows.filter((i) => !settled(i)).length;
     if (!panelInFilter("attention", this._vs.filter)) return html``;
     // Under a tile filter or a search the panel shows only what matched — or steps aside.
-    if (!count && (this._vs.filter || this._vis?.active)) return html``;
+    if (!rows.length && (this._vs.filter || this._vis?.active)) return html``;
     // The first problem with a device list opens by itself when only a few things need attention.
     const firstExpandable = rows.find((r) => r.kind === "watches" && (this._base?.details.get(r.key)?.items.length ?? 0) > 0);
     return html`<section class="panel" aria-labelledby="wf-att">
       ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${rows.some((r) => r.severity === "problem") ? "error" : "warning"}">${count}</span>` : nothing, count ? "error" : "success")}
-      ${count
-        ? html`<ul class="att">${rows.map((i) => this._attRow(i, count <= 4 && i === firstExpandable))}</ul>`
+      ${rows.length
+        ? html`<ul class="att">${rows.map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}</ul>`
         : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>`}
     </section>`;
   }
 
   private _attRow(i: Item, autoOpen = false): TemplateResult {
     const t = this._t;
-    const tone = severityTone(i.severity === "ok" || i.severity === "neutral" ? "warning" : i.severity);
+    // OK again (an Undo still on offer, or WatchFor closing its incident): calm.
+    const healed = (i.severity === "ok" || i.severity === "neutral") && (!itemIncident(i) || isRecovering(i)) && (ghostsOf(i.key).length > 0 || isRecovering(i));
+    const tone = healed ? "success" : severityTone(i.severity === "ok" || i.severity === "neutral" ? "warning" : i.severity);
     const inc = this._base ? itemIncidents(this._base, i) : null;
     const d = i.kind === "watches" ? this._base?.details.get(i.key) : null;
     const open = autoOpen ? !this._shut.has(i.key) : this._open.has(i.key);
@@ -1004,7 +1012,8 @@ export class WatchforPanelCard extends LitElement {
     const admin = !!this._hass?.user?.is_admin;
     const url = safeUrl(i.url);
     const expandable = !!d && d.items.length > 0;
-    return html`<li class="att-row tone-${tone}">
+    // With an incident's chip and buttons the row is wide: in a narrow panel they go on a line of their own.
+    return html`<li class="att-row tone-${tone} ${inc ? "heavy" : ""}">
       <div class="att-main">
         <button class="att-hit" @click=${() => (expandable ? this._toggle(autoOpen ? "_shut" : "_open", i.key) : this._detail(i))} aria-expanded=${expandable ? (open ? "true" : "false") : nothing}>
           <span class="status-icon">${icon(path)}</span>
@@ -1016,36 +1025,23 @@ export class WatchforPanelCard extends LitElement {
           ${expandable ? icon(open ? ICONS.chevronUp : ICONS.chevronDown, "icon chev") : nothing}
         </button>
         <div class="att-actions">
-          ${inc ? this._incidentChip(inc.acked, inc.title, false, inc.critical) : nothing}
-          ${inc && inc.ackTarget !== null && admin
-            ? html`<button class="btn sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, inc.ackTarget!, i.entryId)} aria-label=${`${t.acknowledge}: ${inc.title ?? i.name}`}>${this._busy === `ack:${inc.ackTarget}` ? t.acknowledging : t.acknowledge}</button>`
+          ${inc && isRecovering(i) && !inc.acked
+            ? html`<span class="chip inc tone-success" title=${t.recoveringNote}>${icon(ICONS.ok)}<span class="ct">${t.recovering}</span></span>`
+            : inc
+              ? this._incidentChip(inc.acked, inc.title, false, inc.critical)
+              : nothing}
+          ${inc && inc.ackTarget !== null && admin && !isRecovering(i)
+            ? html`<button class="btn sm" title=${t.ackHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, inc.ackTarget!, i.entryId)} aria-label=${`${t.acknowledge}: ${inc.title ?? i.name}`}>${this._busy === `ack:${inc.ackTarget}` ? t.acknowledging : t.acknowledge}</button>`
             : nothing}
           ${inc && inc.count === 1 && inc.target !== null && admin
-            ? html`<button class="btn text sm" ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, inc.target!, i.entryId, inc.title ?? i.name, i)} aria-label=${`${t.resolve}: ${inc.title ?? i.name}`}>${this._busy === `res:${inc.target}` ? t.resolving : t.resolve}</button>`
+            ? html`<button class="btn text sm" title=${t.resolveHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, inc.target!, i.entryId, inc.title ?? i.name, i)} aria-label=${`${t.resolve}: ${inc.title ?? i.name}`}>${this._busy === `res:${inc.target}` ? t.resolving : t.resolve}</button>`
             : nothing}
           <button class="icon-btn" @click=${() => this._detail(i)} title=${t.details} aria-label=${`${t.details}: ${i.name}`}>${icon(ICONS.chevronRight)}</button>
           ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}: ${i.name}`}>${icon(ICONS.open)}</a>` : nothing}
         </div>
       </div>
       ${this._stillReported(i, !!inc) ? this._resolvedNote(i, d) : nothing}
-      ${open && d
-        ? html`<ul class="dev-list">${this._devices(d.items).map(
-            (x) => x.members
-              ? html`<li class="grp"><details>
-                  <summary>${icon(ICONS.devices)}<span class="dn">${x.name}</span><span class="ds">${t.groupOffline(x.members.length)}${x.sinceMs ? ` · ${sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12)}` : ""}</span>${icon(ICONS.chevronDown, "icon chev")}</summary>
-                  <ul>${x.members.map((m) => html`<li>${m.entityId
-                    ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: m.entityId })}>${m.name}</button>`
-                    : html`<span class="dn">${m.name}</span>`}</li>`)}</ul>
-                </details></li>`
-              : html`<li>
-              ${icon(x.kind === "battery" ? ICONS.battery : ICONS.devices)}
-              ${x.entityId
-                ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: x.entityId })}>${this._name(x.name, this._vis?.q)}</button>`
-                : html`<span class="dn">${this._name(x.name, this._vis?.q)}</span>`}
-              <span class="ds">${x.value ?? sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12) ?? ""}</span>
-            </li>`,
-          )}${d.partial ? html`<li class="more-note">${t.moreItems(d.total - d.items.length)}</li>` : nothing}</ul>`
-        : nothing}
+      ${this._devList(i, d, open)}
     </li>`;
   }
 
@@ -1247,6 +1243,39 @@ export class WatchforPanelCard extends LitElement {
     </li>`;
   }
 
+  /** A watch's problem lines, each with "Ignore" (admins, device health), and the lines just ignored (with Undo). */
+  private _devList(i: Item, d: WatchDetails | null | undefined, open: boolean): TemplateResult | typeof nothing {
+    const t = this._t;
+    const ghosts = ghostsOf(i.key);
+    if (!(open && d) && !ghosts.length) return nothing;
+    const items = open && d ? this._devices(d.items) : [];
+    const ctx = i.kind === "watches" ? ignoreContext(i.w, this._admin) : null;
+    const ghostRow = (g: Ghost) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${ghostLine(this, this._hass, g, t)}</li>`;
+    return html`<ul class="dev-list">${withGhosts(items, ghosts, lineKey).map((x, index) => {
+      if (isGhost(x)) return ghostRow(x);
+      const g = ghostFor(i.key, lineKey(x));
+      if (g) return ghostRow(g);
+      if (x.members) {
+        return html`<li class="grp"><details>
+          <summary>${icon(ICONS.devices)}<span class="dn">${x.name}</span><span class="ds">${t.groupOffline(x.members.length)}${x.sinceMs ? ` · ${sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12)}` : ""}</span>${icon(ICONS.chevronDown, "icon chev")}</summary>
+          <ul>${x.members.map((m) => html`<li>${m.entityId
+            ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: m.entityId })}>${m.name}</button>`
+            : html`<span class="dn">${m.name}</span>`}</li>`)}</ul>
+        </details></li>`;
+      }
+      const kind = mediaKind(x.hint);
+      const when = sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12);
+      return html`<li>
+        ${icon(x.kind === "battery" ? ICONS.battery : ICONS.devices)}
+        ${x.entityId
+          ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: x.entityId })}>${this._name(x.name, this._vis?.q)}</button>`
+          : html`<span class="dn">${this._name(x.name, this._vis?.q)}</span>`}
+        <span class="ds" title=${kind && when ? when : ""}>${x.value ?? (kind ? t.probablyOff(kind) : when) ?? ""}</span>
+        ${ctx ? html`<watchfor-ignore .hass=${this._hass} .entryId=${i.entryId} .watchKey=${i.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>` : nothing}
+      </li>`;
+    })}${open && d?.partial ? html`<li class="more-note">${t.moreItems(d.total - d.items.length)}</li>` : nothing}</ul>`;
+  }
+
   /** Resolved from here, but Home Assistant still reports the problem (and nothing is open in WatchFor). */
   private _stillReported(i: Item, hasIncident: boolean): boolean {
     if (hasIncident || !resolvedRecently(i.key, this._now)) return false;
@@ -1262,14 +1291,16 @@ export class WatchforPanelCard extends LitElement {
     if (admin && i.kind === "watches" && i.w.id === "device_health") {
       const items = d?.items ?? [];
       const only = items.length === 1 ? items[0]! : null;
-      if (only && !only.members && (only.deviceId || only.entityId)) {
+      const changes = only && !only.members ? stopCheckingChanges(only) : null;
+      if (only && changes) {
         const label = only.kind === "battery" ? t.stopCheckingBattery(only.name) : t.stopCheckingDevice(only.name);
         action = html`<button class="btn sm" ?disabled=${!!this._busy} @click=${async () => {
           if (!this._hass || this._busy) return;
           this._busy = "exclude";
           try {
-            await setSettings(this._hass, i.entryId, only.deviceId ? { exclude_device: only.deviceId } : { exclude_entity: only.entityId });
-            toast(this, t.stoppedChecking(only.name));
+            // A battery leaves only its battery entity, as the label says.
+            await setSettings(this._hass, i.entryId, changes);
+            toast(this, stoppedCheckingText(only, t));
           } catch (err) {
             toast(this, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
           } finally {

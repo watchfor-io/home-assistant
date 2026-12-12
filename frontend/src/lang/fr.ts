@@ -12,6 +12,9 @@ const problems = (n: number) => plural("fr", n, { one: "problème", other: "prob
 const acked = (n: number) => plural("fr", n, { one: "acquitté", other: "acquittés" });
 const openIncidents = (n: number) => plural("fr", n, { one: "incident ouvert", other: "incidents ouverts" });
 const results = (n: number) => `${n} ${plural("fr", n, { one: "résultat", other: "résultats" })}`;
+/** "de" + a device name, elided before a vowel sound: "de Mi 10", "de Hue", "d'iPhone", "d'Écran salon", "d'Hygromètre cave".
+ * A leading h or y counts as a consonant (mostly brands: Hue, HomePod, Yale), except the French h-muet stems hygro- and humid-. */
+const deName = (name: string): string => `${/^(?:[aeiouàâäéèêëîïôöùûüœ]|h(?:ygro|umid))/i.test(name) ? "d'" : "de "}${name}`;
 
 function certsSummaryFr(certs: number, domains: number, soon: number): string {
   return [
@@ -130,11 +133,41 @@ export const fr: Strings = {
   keptWatching: "OK — ce ne sera plus proposé",
   resolvedStill: "Incident résolu · Home Assistant signale toujours ce problème — WatchFor ouvrira un nouvel incident s'il persiste.",
   resolvedStillShort: "Incident résolu · Home Assistant signale toujours ce problème",
-  stopCheckingBattery: (name) => `Ne plus vérifier la batterie ${/^[aeiouàâäéèêëîïôöùûüœ]/i.test(name) ? "d'" : "de "}${name}`,
+  stopCheckingBattery: (name) => `Ne plus vérifier la batterie ${deName(name)}`,
   stopCheckingDevice: (name) => `Ne plus vérifier ${name}`,
   changeBatteryWatch: "Modifier la surveillance des batteries",
-  changeDeviceHealth: "Configurer la santé des appareils",
+  changeDeviceHealth: "Paramètres de la santé des appareils",
   stoppedChecking: (name) => `${name} : vérification arrêtée — WatchFor se recharge`,
+  stoppedCheckingBattery: (name) => `Batterie ${deName(name)} : vérification arrêtée — WatchFor se recharge`,
+  ignore: "Ignorer",
+  ignoreTitle: "Choisir comment ignorer ce problème",
+  ignoreStopDevice: "Ne plus vérifier cet appareil",
+  ignoreUntilOnline: "Ignorer jusqu'à son retour en ligne",
+  ignoreAllOf: (integration) => `Ne plus vérifier aucun appareil ${integration}`,
+  ignoreMedia: "Ne plus vérifier les téléviseurs, enceintes et consoles",
+  ignoreOnlyThis: (kind) => ({ tv: "Uniquement ce téléviseur", speaker: "Uniquement cette enceinte", console: "Uniquement cette console" })[kind] ?? "Uniquement ce téléviseur",
+  ignoreBelow: (percent) => `Alerter seulement sous ${percent} %`,
+  ignoreBelowSub: "S'applique à toutes les batteries",
+  ignoreUntilReplaced: "Ignorer jusqu'au remplacement de la batterie",
+  ignoreStopBattery: "Ne plus vérifier cette batterie",
+  ghostStopped: (name) => `${name} : vérification arrêtée`,
+  ghostBatteryStopped: (name) => `Batterie ${deName(name)} : vérification arrêtée`,
+  ghostUntilOnline: (name) => `${name} : ignoré jusqu'à son retour en ligne`,
+  ghostUntilReplaced: (name) => `${name} : ignoré jusqu'au remplacement de la batterie`,
+  ghostMedia: "Téléviseurs, enceintes et consoles : vérification arrêtée",
+  ghostIntegration: (integration) => `Appareils ${integration} : vérification arrêtée`,
+  ghostBelow: (percent) => `Batteries : alerte désormais sous ${percent} %`,
+  undo: "Annuler",
+  undoSkipped: "Impossible d'annuler : ce paramètre a été modifié entre-temps",
+  probablyOff: (kind) => ({ tv: "Téléviseur — probablement éteint", speaker: "Enceinte — probablement éteinte", console: "Console — probablement éteinte" })[kind] ?? "Téléviseur — probablement éteint",
+  ignoredChip: (n) => `${n} ${plural("fr", n, { one: "ignoré", other: "ignorés" })}`,
+  settingsOfflineAfter: "Un appareil est considéré comme hors ligne après",
+  settingsMedia: "Ne pas considérer les téléviseurs, enceintes et consoles comme hors ligne (ils sont souvent éteints)",
+  settingsSnoozed: "Ignorés jusqu'à…",
+  untilOnline: "jusqu'au retour en ligne",
+  untilReplaced: "jusqu'au remplacement",
+  ackHint: "Je m'en occupe : les notifications ne sont plus répétées, l'incident reste ouvert",
+  resolveHint: "Fermer l'incident maintenant ; si le problème persiste, WatchFor en ouvrira un nouveau",
   stopWatchingTitle: (name) => `Ne plus surveiller ${name} ?`,
   stopWatchingBody: "Ses appareils ne seront plus vérifiés (passage hors ligne, batteries faibles). Vous pourrez réactiver la surveillance dans les paramètres.",
   stopWatchingOk: "Ne plus surveiller",
