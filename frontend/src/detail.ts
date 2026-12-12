@@ -8,7 +8,7 @@ import { detailSummary, expiryTone, sinceLabel, watchDetails, watchIconKey, type
 import { languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
-import { confirmIn } from "./confirm";
+import { confirmIn, type WatchforConfirm } from "./confirm";
 import { hasResponseTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
@@ -31,6 +31,7 @@ export class WatchforDetail extends LitElement {
   declare _busy: string;
   declare _pins: string[];
   hass: HomeAssistant | undefined;
+  private _confirming = "";
 
   constructor() {
     super();
@@ -76,6 +77,9 @@ export class WatchforDetail extends LitElement {
     if (!this._item || this._item.key !== item.key) return;
     this._item = item;
     this._openIncidents = incidents;
+    // The incident a Resolve confirmation asks about is gone (resolved elsewhere): stop asking.
+    const still = incidents.some((r) => String(r.id) === this._confirming) || String(itemIncident(item)?.id ?? "") === this._confirming;
+    if (this._confirming && !still) this.renderRoot.querySelector<WatchforConfirm>("watchfor-confirm")?.cancel();
   }
 
   get openKey(): string | null {
@@ -102,13 +106,14 @@ export class WatchforDetail extends LitElement {
   private async _resolve(id: number | string, title: string, item: Item): Promise<void> {
     const t = this.t;
     if (!this.hass || this._busy) return;
+    this._confirming = String(id);
     const ok = await confirmIn(this.renderRoot, {
       title: t.resolveTitle,
       body: t.resolveBody(title),
       note: stillFailing(item) ? t.resolveStillFailing : null,
       confirm: t.resolve,
       cancel: t.cancel,
-    });
+    }).finally(() => (this._confirming = ""));
     if (ok) await this._call("resolve_incident", { incident_id: id, config_entry_id: item.entryId }, t.resolveDone, `res:${id}`);
   }
 
@@ -399,11 +404,11 @@ export class WatchforDetail extends LitElement {
       <div class="body">
         ${this._stats(i, statusText, numLoc, lang, now)}
         ${open.map(
-          (x) => html`<div class="incident tone-${x.acknowledged ? "success" : tone === "success" ? "warning" : tone}">
+          (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
             ${icon(ICONS.incident)}
             <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now)}</span>` : nothing}</span>
             ${x.acknowledged
-              ? html`<span class="chip tone-success">${icon(ICONS.check)}${t.acknowledged}</span>`
+              ? html`<span class="chip tone-work">${icon(ICONS.check)}${t.acknowledged}</span>`
               : admin
                 ? html`<button class="btn" ?disabled=${!!this._busy} aria-label=${`${t.acknowledge}: ${x.title}`}
                     @click=${() => this._call("acknowledge_incident", { incident_id: x.id, config_entry_id: i.entryId }, t.ackDone, `ack:${x.id}`)}>${this._busy === `ack:${x.id}` ? t.acknowledging : t.acknowledge}</button>`

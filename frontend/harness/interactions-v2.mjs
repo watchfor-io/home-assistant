@@ -250,6 +250,49 @@ await p3.close();
   await p5.close();
 }
 
+// A Resolve confirmation never leaves an invisible modal behind.
+{
+  const p8 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p8.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
+  await p8.waitForFunction(() => window.__wf?.ready === true);
+  await p8.waitForTimeout(600);
+  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => (c._config.parts ?? []).includes("attention")));
+  const row = p8.locator("watchfor-panel-card").nth(idx);
+  await row.locator(".att-actions button", { hasText: /^Resolve$/ }).first().click();
+  await p8.waitForTimeout(300);
+  check("(setup) confirm open in the attention row", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
+  // Data/filter change empties the row card while asking.
+  await p8.evaluate((i) => { const c = [...document.querySelectorAll("watchfor-panel-card")][i]; c._vs = { query: "", filter: "incidents" }; }, idx);
+  await p8.waitForTimeout(300);
+  check("a card with an open confirmation stays visible", await row.evaluate((c) => !c.hasAttribute("hidden")));
+  await row.locator("watchfor-confirm dialog").getByRole("button", { name: "Cancel" }).click();
+  await p8.waitForTimeout(300);
+  check("…and hides once it is answered", await row.evaluate((c) => c.hasAttribute("hidden")));
+  let clickable = true;
+  try { await p8.locator("watchfor-panel-card").first().locator("button.kpi").first().click({ timeout: 1500 }); } catch { clickable = false; }
+  check("…and the page is never left inert", clickable);
+  await p8.close();
+
+  // The incident is resolved elsewhere while asking: the confirmation goes away.
+  const p9 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+  await p9.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
+  await p9.waitForFunction(() => window.__wf?.ready === true);
+  await p9.waitForTimeout(600);
+  const inc9 = p9.locator("watchfor-panel-card").nth(1);
+  await inc9.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await p9.waitForTimeout(300);
+  await p9.evaluate(() => [...window.__wf.hassCache.values()][0].hass.callService("watchfor", "resolve_incident", { incident_id: 5301 }));
+  await p9.waitForTimeout(900);
+  check("a confirmation about an incident that went away closes itself", !(await inc9.locator("watchfor-confirm dialog").evaluate((d) => d.open)));
+  // Removed while asking (e.g. Lit re-render): settles as a cancel.
+  await inc9.getByRole("button", { name: /^Resolve: / }).first().click();
+  await p9.waitForTimeout(300);
+  await inc9.locator("watchfor-confirm").evaluate((el) => el.remove());
+  await p9.waitForTimeout(100);
+  check("…and one removed while asking settles as a cancel", await p9.evaluate(() => document.querySelectorAll("watchfor-panel-card")[1]._confirming === ""));
+  await p9.close();
+}
+
 // A tile clicked on the WatchFor dashboard never filters panels elsewhere: leaving clears it.
 {
   const p6 = await browser.newPage({ viewport: { width: 1300, height: 1000 } });

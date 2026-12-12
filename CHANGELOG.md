@@ -25,14 +25,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   links to it.
 - The response-time preview on a monitor tile disappears when the pointer
   leaves, on blur, when a dialog opens or a filter changes, and never on touch.
-- **Acknowledge acts on the incident you clicked.** A monitor can have several
-  open incidents (one per alert rule); every button now sends its own
-  incident's number, and a monitor counts as acknowledged only when all of
-  them are.
 - A tile clicked on the WatchFor dashboard no longer hides panels you placed
   on your own dashboards: leaving the page clears it. Esc clears it only while
   you are in the dashboard, never inside a dialog.
-- A v0.1 dashboard set to show only incidents keeps its headline.
 - Lithuanian: "acknowledge" is "perimti" everywhere, as in WatchFor.
 
 ### New
@@ -40,7 +35,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Open incidents** panel: WatchFor's title, where it comes from ("Home
   health › Device health watch"), what is wrong, since when, acknowledged or
   not, Acknowledge (admins) and *Open in WatchFor*. Every item with an open
-  incident carries an *Incident open* badge.
+  incident carries an *Incident open* badge. A monitor can have several open
+  incidents (one per alert rule): each button acts on its own incident, and a
+  monitor counts as acknowledged only when all of them are.
 - **Resolve** (admins) next to Acknowledge — in Open incidents, Needs
   attention and the detail dialog, which now lists every open incident of the
   item. It asks first and says what happens next: resolving resets the alert

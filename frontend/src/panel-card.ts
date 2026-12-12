@@ -7,6 +7,7 @@
 
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { statusSource, type SourceSnapshot } from "./data";
+import type { WatchforConfirm } from "./confirm";
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
 import { detailSummary, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type Expiry, type GroupId } from "./groups";
@@ -113,6 +114,8 @@ export class WatchforPanelCard extends LitElement {
   private _tick: ReturnType<typeof setInterval> | undefined;
   private _hoverTimer: ReturnType<typeof setTimeout> | undefined;
   private _heroCounted = false;
+  /** The incident a Resolve confirmation is asking about (cancelled if it goes away meanwhile). */
+  private _confirming = "";
   private _base: Base | null = null;
   private _vis: Visible | null = null;
   private readonly _onVisibility = () => this._syncTicker();
@@ -127,6 +130,7 @@ export class WatchforPanelCard extends LitElement {
   constructor() {
     super();
     this.addEventListener("watchfor-detail-closed", () => this._syncHidden());
+    this.addEventListener("watchfor-confirm-closed", () => this._syncHidden());
     this._snap = { status: "loading", receivedAt: 0 };
     this._vs = viewState.state;
     this._now = Date.now();
@@ -277,6 +281,9 @@ export class WatchforPanelCard extends LitElement {
   protected override updated(): void {
     if (this._has("monitors")) this._syncPins();
     this._refreshDetail();
+    if (this._confirming && this._base && !this._base.incidents.some((r) => String(r.id) === this._confirming)) {
+      this.renderRoot.querySelector<WatchforConfirm>("watchfor-confirm")?.cancel();
+    }
     this._syncHidden();
   }
 
@@ -298,7 +305,9 @@ export class WatchforPanelCard extends LitElement {
    * HA's own cards do, so the section collapses instead of leaving a gap. Never while its dialog is open.
    */
   private _syncHidden = (): void => {
-    const dialogOpen = [...this.renderRoot.querySelectorAll<WatchforDetail>("watchfor-detail")].some((d) => d.isOpen);
+    const dialogOpen =
+      [...this.renderRoot.querySelectorAll<WatchforDetail>("watchfor-detail")].some((d) => d.isOpen) ||
+      [...this.renderRoot.querySelectorAll<WatchforConfirm>("watchfor-confirm")].some((d) => d.isOpen);
     const empty = !dialogOpen && !this.renderRoot.querySelector(".panel");
     if (empty === this.hasAttribute("hidden")) return;
     this.style.display = empty ? "none" : "";
@@ -373,13 +382,14 @@ export class WatchforPanelCard extends LitElement {
     if (!this._hass || this._busy) return;
     const t = this._t;
     const failing = source ? stillFailing(source) : null;
+    this._confirming = String(id);
     const ok = await confirmIn(this.renderRoot, {
       title: t.resolveTitle,
       body: t.resolveBody(title),
       note: failing === true ? t.resolveStillFailing : failing === null ? t.resolveMaybeFailing : null,
       confirm: t.resolve,
       cancel: t.cancel,
-    });
+    }).finally(() => (this._confirming = ""));
     if (!ok || !this._hass || this._busy) return;
     this._busy = `res:${id}`;
     try {

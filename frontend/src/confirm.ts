@@ -38,11 +38,27 @@ export class WatchforConfirm extends LitElement {
     });
   }
 
+  get isOpen(): boolean {
+    return !!this.renderRoot?.querySelector("dialog")?.open;
+  }
+
+  /** Close as a cancel (e.g. the incident it asked about is gone). */
+  cancel(): void {
+    if (this._resolve) this._done(false);
+  }
+
   private _done(ok: boolean): void {
     const r = this._resolve;
     this._resolve = null;
     this.renderRoot.querySelector("dialog")?.close();
     r?.(ok);
+    this.dispatchEvent(new CustomEvent("watchfor-confirm-closed", { bubbles: true, composed: true }));
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // Removed while asking: that is a cancel, never a promise left hanging.
+    this.cancel();
   }
 
   private _closed = (): void => {
