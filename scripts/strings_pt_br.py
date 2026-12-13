@@ -222,6 +222,7 @@ S = {
                 "menu_options": {
                     "add_watch": "Adicionar uma verificação",
                     "manage_watches": "Editar ou remover verificações",
+                    "sensor_groups": "Grupos de sensores: avaliados pelo WatchFor",
                     "presets": "Verificações integradas (online, backups, dispositivos, sistema, Zigbee)",
                     "devices": "Saúde dos dispositivos e Zigbee",
                     "monitors": "Monitores exibidos no Home Assistant",
@@ -231,6 +232,7 @@ S = {
                 "menu_option_descriptions": {
                     "add_watch": "Alerta de fora quando algo na sua casa dá errado — um vazamento, uma porta que ficou aberta, um freezer quente demais.",
                     "manage_watches": "Alterar a regra de uma verificação ou removê-la.",
+                    "sensor_groups": "As verificações que o WatchFor avalia pelos valores dos seus sensores e quais sensores o Home Assistant envia.",
                     "presets": "Ativar ou desativar as verificações prontas.",
                     "devices": "Quais integrações a Saúde dos dispositivos monitora, restos a ignorar, coordenadores Zigbee.",
                     "monitors": "Quais monitores do WatchFor viram dispositivos aqui, e o dashboard da barra lateral.",
@@ -315,6 +317,10 @@ S = {
                 "title": "Está tudo certo?",
                 "description": "**{preview}**\n\nEntidades abrangidas agora: {count}. Ao salvar, um monitor é criado no WatchFor.\n\n🔒 Esta verificação inclui uma pessoa, um celular ou um sensor de localização. O WatchFor só fica sabendo que a regra foi atendida — nunca onde alguém está.",
             },
+            "sensor_groups": {
+                "title": "Grupos de sensores: avaliados pelo WatchFor",
+                "description": "O WatchFor avalia estas verificações com os grupos de sensores configurados no WatchFor (vazamento de água, fumaça, baterias, dispositivos offline…). O Home Assistant envia os valores dos sensores listados — a cada poucos minutos, e as mudanças de vazamento, fumaça, gás e CO na hora — e não avalia mais essas verificações por conta própria. Cada nome abre as regras dessa verificação no WatchFor.\n\n{watches}\n\nEnviado de cada sensor: nome, ID de entidade (a menos que desativado nas configurações avançadas), área, tipo, valor ou estado, unidade e quando mudou. Sensores de movimento, ocupação, presença e outros sem um valor que valha enviar: só se estão online. Nunca enviado: atributos, pessoas, celulares, lugares. [O que sai da sua casa]({privacy_url})",
+            },
             "manage_watches": {
                 "title": "Editar ou remover uma verificação",
                 "data": {"watch": "Verificação", "action": "O que fazer"},
@@ -387,6 +393,7 @@ S = {
                 "data": {
                     "voice_acknowledge": "Permitir reconhecer incidentes por voz",
                     "report_ok_items": "Incluir sensores sem problemas nos relatórios",
+                    "send_entity_ids": "Enviar os IDs de entidade com os valores dos sensores",
                     "poll_interval": "Consultar o WatchFor a cada",
                     "silence_minutes": "Alertar quando o Home Assistant ficar em silêncio por",
                     "restart_grace_minutes": "Uma reinicialização planejada pode levar até",
@@ -403,6 +410,7 @@ S = {
                 "data_description": {
                     "voice_acknowledge": "Assistentes de voz não sabem quem está falando, então, por padrão, só podem ler o WatchFor. Ative para permitir que também reconheçam incidentes — nada além disso.",
                     "report_ok_items": "Cada relatório enviado ao WatchFor lista os sensores monitorados com problema; com esta opção ativada, lista também os que estão bem (nome, área, estado), até 10 KB. Desativada: apenas problemas e contagens.",
+                    "send_entity_ids": "Somente para as verificações que o WatchFor avalia (grupos de sensores): os relatórios incluem o ID de entidade de cada sensor (ex.: binary_sensor.kitchen_leak), o que ajuda o suporte. Desativado: apenas uma chave que não pode ser rastreada (os nomes continuam sendo enviados).",
                     "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 requisições por minuto).",
                     "silence_minutes": "A verificação “Home Assistant online” alerta quando o WatchFor não recebe nada por esse tempo.",
                     "restart_grace_minutes": "Uma reinicialização planejada abre uma janela de manutenção com essa duração, para não gerar alerta.",

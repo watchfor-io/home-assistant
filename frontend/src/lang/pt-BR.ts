@@ -353,6 +353,19 @@ export const ptBR: Strings = {
   openNamedInWatchfor: (name) => `Abrir ${name} no WatchFor`,
   watchPreset: "Verificação do Home Assistant",
   watchCustom: "Sua verificação",
+  sgTitle: "Grupos de sensores: avaliados pelo WatchFor",
+  sgJudged: "Avaliada pelo WatchFor",
+  sgActive: (n, minutes) =>
+    `O Home Assistant envia os valores de ${n} ${plural("pt-BR", n, { one: "sensor", other: "sensores" })} a cada ${minutes} min; os grupos de sensores do WatchFor decidem quando alertar.`,
+  sgIdle: {
+    no_sensors: "O WatchFor ativou os grupos de sensores para esta verificação, mas ela não tem nenhum sensor que o Home Assistant possa enviar. O Home Assistant continua avaliando.",
+    refused: "O WatchFor recusou os valores por enquanto. O Home Assistant avalia esta verificação até a próxima tentativa.",
+    waiting: "Aguardando o WatchFor confirmar os grupos de sensores. Até lá, o Home Assistant avalia esta verificação.",
+  },
+  sgSensors: (n) => `${n} ${plural("pt-BR", n, { one: "sensor enviado", other: "sensores enviados" })}`,
+  sgOnlineOnly: "apenas online/offline",
+  sgRules: "Regras no WatchFor",
+  sgNotEligible: (entities) => `Não elegível para os grupos de sensores do WatchFor: contém ${entities} (não pode ser enviado). O Home Assistant continua avaliando esta verificação.`,
   notSetUpTitle: "O WatchFor ainda não está conectado",
   notSetUpBody:
     "Adicione a integração WatchFor para ver seus monitores aqui: Configurações › Dispositivos e serviços › Adicionar integração › WatchFor.",

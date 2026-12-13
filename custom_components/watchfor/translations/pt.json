@@ -150,6 +150,7 @@
         "menu_options": {
           "add_watch": "Adicionar uma monitorização",
           "manage_watches": "Editar ou remover monitorizações",
+          "sensor_groups": "Grupos de sensores: avaliados pelo WatchFor",
           "presets": "Monitorizações predefinidas (online, cópias de segurança, dispositivos, sistema, Zigbee)",
           "devices": "Saúde dos dispositivos e Zigbee",
           "monitors": "Monitores mostrados no Home Assistant",
@@ -159,6 +160,7 @@
         "menu_option_descriptions": {
           "add_watch": "Alertas a partir do exterior quando algo em casa está mal — uma fuga de água, uma porta esquecida aberta, um congelador demasiado quente.",
           "manage_watches": "Alterar a regra de uma monitorização ou removê-la.",
+          "sensor_groups": "As monitorizações que o WatchFor avalia pelos valores dos seus sensores e os sensores que o Home Assistant envia.",
           "presets": "Ativar ou desativar as monitorizações prontas a usar.",
           "devices": "Que integrações a Saúde dos dispositivos monitoriza, restos a ignorar, coordenadores Zigbee.",
           "monitors": "Que monitores do WatchFor passam a ser dispositivos aqui, e o painel da barra lateral.",
@@ -246,6 +248,10 @@
       "watch_confirm_private": {
         "title": "Está correto?",
         "description": "**{preview}**\n\nNeste momento, esta monitorização abrange {count}. Ao guardar, é criado um monitor no WatchFor.\n\n🔒 Esta monitorização inclui uma pessoa, um telemóvel ou um sensor de localização. O WatchFor só fica a saber que a regra se verificou — nunca onde alguém está."
+      },
+      "sensor_groups": {
+        "title": "Grupos de sensores: avaliados pelo WatchFor",
+        "description": "O WatchFor avalia estas monitorizações com os grupos de sensores configurados no WatchFor (fuga de água, fumo, baterias, dispositivos offline…). O Home Assistant envia os valores dos sensores indicados — de poucos em poucos minutos, e as alterações de fuga, fumo, gás e CO de imediato — e deixa de avaliar estas monitorizações por si. Cada nome abre as regras dessa monitorização no WatchFor.\n\n{watches}\n\nEnviado por sensor: nome, ID de entidade (exceto se desativado nas definições avançadas), área, tipo, valor ou estado, unidade e quando mudou. Sensores de movimento, ocupação, presença e outros sem um valor que valha a pena enviar: apenas se estão online. Nunca enviado: atributos, pessoas, telemóveis, locais. [O que sai da sua casa]({privacy_url})"
       },
       "manage_watches": {
         "title": "Editar ou remover uma monitorização",
@@ -342,6 +348,7 @@
         "data": {
           "voice_acknowledge": "A voz pode assumir incidentes",
           "report_ok_items": "Incluir sensores sem problemas nos relatórios",
+          "send_entity_ids": "Enviar os IDs de entidade com os valores dos sensores",
           "poll_interval": "Consultar o WatchFor a cada",
           "silence_minutes": "Alertar quando o Home Assistant estiver em silêncio durante",
           "restart_grace_minutes": "Um reinício planeado pode demorar até",
@@ -358,6 +365,7 @@
         "data_description": {
           "voice_acknowledge": "Os assistentes de voz não sabem quem está a falar, por isso, por predefinição, só podem ler o WatchFor. Ative isto para os deixar também assumir incidentes — e mais nada.",
           "report_ok_items": "Cada relatório enviado ao WatchFor lista os sensores monitorizados com problemas; com isto ativo, lista também os que estão bem (nome, área, estado), até 10 KB. Desativado: só problemas e contagens.",
+          "send_entity_ids": "Apenas para as monitorizações que o WatchFor avalia (grupos de sensores): os relatórios incluem o ID de entidade de cada sensor (p. ex. binary_sensor.kitchen_leak), útil para o suporte. Desativado: apenas uma chave que não pode ser rastreada (os nomes continuam a ser enviados).",
           "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 pedidos por minuto).",
           "silence_minutes": "A monitorização «Home Assistant online» alerta quando o WatchFor não recebe nada durante este tempo.",
           "restart_grace_minutes": "Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas.",

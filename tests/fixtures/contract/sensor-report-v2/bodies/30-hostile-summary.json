@@ -1,0 +1,1 @@
+{"summary":"Leak‮ at https://ping.watchfor.io/p/AbCdEfGhIjKlMnOp1234 see https://example.com/x?token=sekret123\u0000!","schema":"watchfor.report/v2","mode":"delta","source":{"kind":"home-assistant","name":"Test Home","version":"0.3.0","instance":"1a2b3c4d"},"sent_at":1765533600123,"interval":300,"units_system":"metric","dropped":0,"items":[]}

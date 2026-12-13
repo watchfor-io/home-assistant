@@ -407,6 +407,48 @@ export function ownerEntries(variant = "") {
       abandoned: [{ domain: "zha", name: "Zigbee Home Automation", count: 23, since: iso(t - 70 * MIN) }],
     });
   }
+  // 0.4.0: WatchFor judges the water leak watch from the values Home Assistant sends (sensor groups);
+  // the smoke watch's values were refused for a while, so Home Assistant judges it.
+  if (variant === "sensorgroups") {
+    const water = watchList.find((w) => w.id === "water");
+    if (water) {
+      water.monitor_id = "hb-water";
+      water.sensor_groups = {
+        state: "active",
+        count: 6,
+        interval_s: 300,
+        rule_set: "WatchFor defaults",
+        last_values_at: iso(t - 70_000),
+        dropped: 0,
+        more: 0,
+        url: "https://watchfor.io/dashboard/organization/monitors/hb-water?tab=alerting",
+        sensors: [
+          { entity_id: "binary_sensor.kitchen_leak", name: "Kitchen leak", online_only: false },
+          { entity_id: "binary_sensor.bathroom_leak", name: "Bathroom leak", online_only: false },
+          { entity_id: "binary_sensor.boiler_room_leak", name: "Boiler room leak", online_only: false },
+          { entity_id: "sensor.kitchen_leak_battery", name: "Kitchen leak battery", online_only: false },
+          { entity_id: "sensor.bathroom_leak_battery", name: "Bathroom leak battery", online_only: false },
+          { entity_id: "binary_sensor.hall_motion", name: "Hall motion", online_only: true },
+        ],
+      };
+    }
+    const smoke = watchList.find((w) => w.id === "smoke");
+    if (smoke) smoke.sensor_groups = { state: "refused", count: 3, sensors: [], url: "https://watchfor.io/dashboard/organization/monitors/hb-smoke?tab=alerting" };
+    // A watch that also covers a lock and a cover: not eligible, Home Assistant keeps judging it.
+    const door = watchList.find((w) => w.id === "door");
+    if (door)
+      door.sensor_groups = {
+        state: "not_eligible",
+        count: 2,
+        sensors: [
+          { entity_id: "binary_sensor.front_door", name: "Front door", online_only: false },
+          { entity_id: "binary_sensor.patio_door", name: "Patio door", online_only: false },
+        ],
+        blockers: ["cover.garage_door", "lock.front_door"],
+        blockers_more: 0,
+        url: "https://watchfor.io/dashboard/organization/monitors/hb-door?tab=alerting",
+      };
+  }
   if (variant === "nohosts") hostList = [];
   if (variant === "nomonitors") {
     mlist = mlist.filter((m) => m.id === "hb-devices");

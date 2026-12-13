@@ -42,6 +42,7 @@ from .models import (
     Monitor,
     MonitorMetrics,
     Plan,
+    SensorGroups,
     Summary,
 )
 from .prometheus import parse_monitor_metrics
@@ -291,6 +292,10 @@ class WatchForClient:
         """The monitor's full page (with its ``latest`` and ``last_check`` blocks)."""
         body = await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
         return body if isinstance(body, dict) else {}
+
+    async def get_sensor_groups(self, monitor_id: str) -> SensorGroups | None:
+        """``sensor_groups`` of a monitor (None: this server doesn't offer them)."""
+        return SensorGroups.from_api(await self.get_monitor_detail(monitor_id))
 
     async def get_monitor_expiry(self, monitor_id: str) -> ExpiryInfo:
         """Certificate/domain expiry from the monitor's latest check."""

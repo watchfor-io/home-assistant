@@ -5,7 +5,7 @@ import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
-import { detailSummary, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
+import { detailSummary, expiryTone, quietItems, sensorGroupsView, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -459,6 +459,37 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
       }
+      .sg .sg-list {
+        margin-top: 6px;
+      }
+      .sg .sg-list summary {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        font-size: var(--wf-fs-s);
+        color: var(--wf-text2);
+        list-style: none;
+      }
+      .sg .sg-list summary::-webkit-details-marker {
+        display: none;
+      }
+      .sg .sg-list summary .chev {
+        width: 16px;
+        height: 16px;
+        transition: transform 0.15s;
+      }
+      .sg .sg-list[open] summary .chev {
+        transform: rotate(180deg);
+      }
+      .sg .sg-list summary:focus-visible {
+        outline: 2px solid var(--wf-primary);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+      .sg .sg-rules {
+        margin-top: 8px;
+      }
       .scope {
         margin-top: 8px;
       }
@@ -694,7 +725,7 @@ export class WatchforDetail extends LitElement {
       subtitle = t.kpiServers;
     } else {
       iconPath = WATCH_ICONS[watchIconKey(i.w)];
-      subtitle = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
+      subtitle = sensorGroupsView(i.w)?.state === "active" ? t.sgJudged : i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     }
     const statusText =
       i.kind === "watches" ? (t.watchState[i.watchState] ?? i.watchState) : i.kind === "hosts" ? (t.hostStatus[i.status] ?? i.status) : (t.status[i.status] ?? i.status);
@@ -729,6 +760,7 @@ export class WatchforDetail extends LitElement {
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
+        ${i.kind === "watches" ? this._sensorGroups(i.w) : nothing}
         ${i.kind === "hosts" ? this._hostBars(i, numLoc, lang) : nothing}
         ${i.kind === "monitors" && hasResponseTime(i.m) ? this._spark() : nothing}
         ${i.kind !== "hosts" ? this._uptime(numLoc, lang) : nothing}
@@ -796,6 +828,45 @@ export class WatchforDetail extends LitElement {
     return html`<div class="stats">${stats.map(
       ([tone, k, v]) => html`<div class="stat tone-${tone}" title=${v}><div class="k">${k}</div><div class="v">${v}</div></div>`,
     )}</div>`;
+  }
+
+  /** Sensor groups (0.4.0): WatchFor judges this watch from the values Home Assistant sends; which sensors, and its rules. */
+  private _sensorGroups(w: WfWatch): TemplateResult | typeof nothing {
+    const sg = sensorGroupsView(w);
+    if (!sg) return nothing;
+    const t = this.t;
+    const url = safeUrl(sg.url);
+    return html`<div class="sg">
+      <h3>${t.sgTitle}</h3>
+      <div class="note">${sg.state === "active"
+        ? t.sgActive(sg.count, sg.minutes)
+        : sg.state === "not_eligible"
+          ? t.sgNotEligible(
+              sg.blockers.slice(0, 5).join(", ") +
+                (sg.blockers.length + sg.blockersMore > 5 ? ` ${t.andMore(sg.blockers.length + sg.blockersMore - Math.min(sg.blockers.length, 5))}` : ""),
+            )
+          : t.sgIdle[sg.state]}</div>
+      ${sg.sensors.length
+        ? html`<details class="sg-list">
+            <summary>${t.sgSensors(sg.count)}${icon(ICONS.chevronDown, "icon chev")}</summary>
+            <ul class="items">
+              ${sg.sensors.map(
+                (s) => html`<li>
+                  ${s.entityId
+                    ? html`<button class="n" @click=${() => {
+                        this.close();
+                        moreInfo(this, s.entityId!);
+                      }}>${s.name}</button>`
+                    : html`<span class="n">${s.name}</span>`}
+                  ${s.onlineOnly ? html`<span class="s">${t.sgOnlineOnly}</span>` : nothing}
+                </li>`,
+              )}
+              ${sg.more > 0 ? html`<li><span class="n note">${t.andMore(sg.more)}</span></li>` : nothing}
+            </ul>
+          </details>`
+        : nothing}
+      ${url ? html`<a class="btn outline sg-rules" href=${url} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.sgRules}</a>` : nothing}
+    </div>`;
   }
 
   /** "Watching 3 of 7 integrations … · Change": what device health covers, and where to change it. */

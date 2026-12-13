@@ -348,6 +348,19 @@ export const nl: Strings = {
   openNamedInWatchfor: (name) => `${name} openen in WatchFor`,
   watchPreset: "Home Assistant-bewaking",
   watchCustom: "Eigen bewaking",
+  sgTitle: "Sensorgroepen: WatchFor beoordeelt",
+  sgJudged: "Beoordeeld door WatchFor",
+  sgActive: (n, minutes) =>
+    `Home Assistant verstuurt elke ${minutes} min de waarden van ${n} ${plural("nl", n, { one: "sensor", other: "sensoren" })}; de sensorgroepen in WatchFor bepalen wanneer er een melding komt.`,
+  sgIdle: {
+    no_sensors: "WatchFor heeft sensorgroepen aangezet voor deze bewaking, maar er is geen sensor die Home Assistant kan versturen. Home Assistant blijft haar zelf beoordelen.",
+    refused: "WatchFor heeft de waarden voorlopig geweigerd. Tot de volgende poging beoordeelt Home Assistant deze bewaking.",
+    waiting: "Wacht tot WatchFor de sensorgroepen bevestigt. Tot dan beoordeelt Home Assistant deze bewaking.",
+  },
+  sgSensors: (n) => `${n} ${plural("nl", n, { one: "sensor", other: "sensoren" })} verstuurd`,
+  sgOnlineOnly: "alleen online/offline",
+  sgRules: "Regels in WatchFor",
+  sgNotEligible: (entities) => `Niet geschikt voor WatchFor-sensorgroepen: bevat ${entities} (kan niet worden verstuurd). Home Assistant blijft deze bewaking zelf beoordelen.`,
   notSetUpTitle: "WatchFor is nog niet verbonden",
   notSetUpBody:
     "Voeg de WatchFor-integratie toe om je monitors hier te zien: Instellingen › Apparaten en diensten › Integratie toevoegen › WatchFor.",

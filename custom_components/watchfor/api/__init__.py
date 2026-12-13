@@ -26,6 +26,7 @@ from .models import (
     MonitorMetrics,
     Organization,
     Plan,
+    SensorGroups,
     Summary,
     parse_datetime,
 )
@@ -45,6 +46,7 @@ __all__ = [
     "MonitorMetrics",
     "Organization",
     "Plan",
+    "SensorGroups",
     "Summary",
     "WatchForAuthenticationError",
     "WatchForClient",

@@ -9,11 +9,14 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_SENSOR_KEY_SALT
 from .coordinator import WatchForConfigEntry
-from .heartbeats import async_get_alive_pinger
+from .heartbeats import HeartbeatManager, Runner, async_get_alive_pinger
+from .sensor_groups import timestamp
 
 TO_REDACT = {
     CONF_API_KEY,
+    CONF_SENSOR_KEY_SALT,
     "token",
     "access_token",
     "refresh_token",
@@ -34,6 +37,17 @@ def _online(hass: HomeAssistant, entry_id: str) -> dict[str, Any] | None:
         "last_ping": pinger.last_ping.isoformat() if pinger.last_ping else None,
         "last_error": pinger.last_error,
         "missing": pinger.missing,
+    }
+
+
+def _sensor_groups(heartbeats: HeartbeatManager, runner: Runner) -> dict[str, Any]:
+    """Sensor groups of one watch: what WatchFor said, what is sent (counts)."""
+    groups = heartbeats.capabilities.advertised(runner.monitor_id)
+    return {
+        "values_capable": heartbeats.values_capable(runner),
+        "advertised": groups.as_dict() if groups else None,
+        "values": runner.values.diagnostics() if runner.values else None,
+        "refused_for_s": max(round(runner.values_blocked_until - timestamp()), 0),
     }
 
 
@@ -79,6 +93,7 @@ async def async_get_config_entry_diagnostics(
                 "last_ping": runner.last_ping.isoformat() if runner.last_ping else None,
                 "last_error": runner.last_error,
                 "missing": runner.missing,
+                "sensor_groups": _sensor_groups(runtime.heartbeats, runner),
             }
             for runner in runtime.heartbeats.runners.values()
         ],

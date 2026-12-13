@@ -28,7 +28,14 @@ from custom_components.watchfor.api import (
     send_ping,
     truncate_body,
 )
-from custom_components.watchfor.api.models import Host, Incident, Monitor, Plan, Summary
+from custom_components.watchfor.api.models import (
+    Host,
+    Incident,
+    Monitor,
+    Plan,
+    SensorGroups,
+    Summary,
+)
 
 from .fake_http import CallbackResult, FakeSession
 
@@ -815,3 +822,51 @@ async def test_download() -> None:
     with pytest.raises(WatchForConnectionError) as info:
         await make_client(broken).download("https://cdn/x")  # type: ignore[arg-type]
     assert "secret" not in str(info.value)
+
+
+async def test_sensor_groups(session: Any, mock_api: FakeSession) -> None:
+    """GET /monitors/{id} → sensor_groups (absent on older servers)."""
+    mock_api.get(
+        f"{BASE}/monitors/hb1",
+        payload={
+            "id": "hb1",
+            "sensor_groups": {
+                "enabled": True,
+                "report_schema": "watchfor.report/v2",
+                "min_interval_seconds": 600,
+                "max_sensors": 25,
+                "rule_set": {"id": "builtin", "name": "WatchFor defaults"},
+            },
+        },
+    )
+    mock_api.get(f"{BASE}/monitors/hb2", payload={"id": "hb2"})
+    client = make_client(session)
+    groups = await client.get_sensor_groups("hb1")
+    assert groups == SensorGroups(
+        enabled=True,
+        report_schema="watchfor.report/v2",
+        min_interval_seconds=600,
+        max_sensors=25,
+        rule_set_id="builtin",
+        rule_set_name="WatchFor defaults",
+    )
+    assert SensorGroups.from_api({"sensor_groups": groups.as_dict()}) == groups
+    assert await client.get_sensor_groups("hb2") is None
+
+
+def test_sensor_groups_parsing_is_tolerant() -> None:
+    assert SensorGroups.from_api(None) is None
+    assert SensorGroups.from_api({"sensor_groups": "yes"}) is None
+    loose = SensorGroups.from_api(
+        {
+            "sensor_groups": {
+                "enabled": "true",
+                "min_interval_seconds": 0,
+                "max_sensors": -1,
+                "rule_set": None,
+            }
+        }
+    )
+    assert loose == SensorGroups(enabled=False)
+    assert loose is not None
+    assert loose.as_dict()["max_sensors"] == -1

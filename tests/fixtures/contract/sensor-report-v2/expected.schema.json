@@ -1,0 +1,195 @@
+{
+ "max_chunk_bytes": 9800,
+ "cases": {
+  "01-minimal-values.json": {
+   "schema_valid": true,
+   "bytes": 594,
+   "sender_ok": true
+  },
+  "02-design-example.json": {
+   "schema_valid": true,
+   "bytes": 1350,
+   "sender_ok": true
+  },
+  "03-fahrenheit-home.json": {
+   "schema_valid": true,
+   "bytes": 862,
+   "sender_ok": true
+  },
+  "04-kelvin-and-power-units.json": {
+   "schema_valid": true,
+   "bytes": 1218,
+   "sender_ok": true
+  },
+  "05-chunked-1of3.json": {
+   "schema_valid": true,
+   "bytes": 758,
+   "sender_ok": true
+  },
+  "06-chunked-2of3.json": {
+   "schema_valid": true,
+   "bytes": 754,
+   "sender_ok": true
+  },
+  "07-chunked-3of3.json": {
+   "schema_valid": true,
+   "bytes": 835,
+   "sender_ok": true
+  },
+  "08-delta-leak-wet.json": {
+   "schema_valid": false,
+   "bytes": 563,
+   "sender_ok": false
+  },
+  "09-availability-only.json": {
+   "schema_valid": false,
+   "bytes": 793,
+   "sender_ok": false
+  },
+  "10-unknown-class.json": {
+   "schema_valid": false,
+   "bytes": 1167,
+   "sender_ok": false
+  },
+  "11-hostile-strings.json": {
+   "schema_valid": false,
+   "bytes": 1329,
+   "sender_ok": false
+  },
+  "12-bad-items.json": {
+   "schema_valid": false,
+   "bytes": 1285,
+   "sender_ok": false
+  },
+  "13-wrong-schema-v3.json": {
+   "schema_valid": false,
+   "bytes": 562,
+   "sender_ok": false
+  },
+  "14-v1-report.json": {
+   "schema_valid": false,
+   "bytes": 281,
+   "sender_ok": false
+  },
+  "15-malformed.txt": {
+   "schema_valid": false,
+   "bytes": 25,
+   "sender_ok": false
+  },
+  "16-oversize.json": {
+   "schema_valid": true,
+   "bytes": 123225,
+   "sender_ok": false
+  },
+  "17-bad-mode.json": {
+   "schema_valid": false,
+   "bytes": 570,
+   "sender_ok": false
+  },
+  "18-items-not-array.json": {
+   "schema_valid": false,
+   "bytes": 522,
+   "sender_ok": false
+  },
+  "19-unit-not-understood.json": {
+   "schema_valid": true,
+   "bytes": 1251,
+   "sender_ok": true
+  },
+  "20-battery-binary-and-percent.json": {
+   "schema_valid": true,
+   "bytes": 929,
+   "sender_ok": true
+  },
+  "21-smoke-gas-co.json": {
+   "schema_valid": true,
+   "bytes": 1071,
+   "sender_ok": true
+  },
+  "22-door-window.json": {
+   "schema_valid": true,
+   "bytes": 897,
+   "sender_ok": true
+  },
+  "23-values-no-batch.json": {
+   "schema_valid": false,
+   "bytes": 521,
+   "sender_ok": false
+  },
+  "24-too-many-items.json": {
+   "schema_valid": false,
+   "bytes": 53644,
+   "sender_ok": false
+  },
+  "25-plain-text.txt": {
+   "schema_valid": false,
+   "bytes": 39,
+   "sender_ok": false
+  },
+  "26-slim-header.json": {
+   "schema_valid": false,
+   "bytes": 267,
+   "sender_ok": false
+  },
+  "27-truncated-v2.txt": {
+   "schema_valid": false,
+   "bytes": 10240,
+   "sender_ok": false
+  },
+  "28-clock-skew.json": {
+   "schema_valid": true,
+   "bytes": 579,
+   "sender_ok": true
+  },
+  "29-v1-invalid-status.json": {
+   "schema_valid": false,
+   "bytes": 81,
+   "sender_ok": false
+  },
+  "30-hostile-summary.json": {
+   "schema_valid": true,
+   "bytes": 346,
+   "sender_ok": true
+  },
+  "31-envelope-invalid-fields.json": {
+   "schema_valid": false,
+   "bytes": 606,
+   "sender_ok": false
+  },
+  "32-summary-missing.json": {
+   "schema_valid": false,
+   "bytes": 485,
+   "sender_ok": false
+  },
+  "33-huge-number.json": {
+   "schema_valid": false,
+   "bytes": 186,
+   "sender_ok": false
+  },
+  "34-unavailable-state.json": {
+   "schema_valid": true,
+   "bytes": 721,
+   "sender_ok": true
+  },
+  "35-bom-prefixed.json": {
+   "schema_valid": false,
+   "bytes": 580,
+   "sender_ok": false
+  },
+  "36-offset-invalid.json": {
+   "schema_valid": false,
+   "bytes": 585,
+   "sender_ok": false
+  },
+  "37-truncated-late-schema.txt": {
+   "schema_valid": false,
+   "bytes": 1642,
+   "sender_ok": false
+  },
+  "38-multiline-credentials.json": {
+   "schema_valid": true,
+   "bytes": 769,
+   "sender_ok": true
+  }
+ }
+}

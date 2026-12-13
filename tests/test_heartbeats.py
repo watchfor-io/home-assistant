@@ -173,6 +173,7 @@ async def test_first_round(
         "last_ping_at": ANY,
         "ping_every_s": 60,
         "alert_after_s": 300,
+        "sensor_groups": None,
     }
     assert heartbeats.watches_payload()[0]["last_ping_at"] is not None
     # Other watches report every 10 minutes and alert on problems, not silence.

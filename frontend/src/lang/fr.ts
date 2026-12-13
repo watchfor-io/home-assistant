@@ -337,6 +337,19 @@ export const fr: Strings = {
   openNamedInWatchfor: (name) => `Ouvrir ${name} dans WatchFor`,
   watchPreset: "Surveillance Home Assistant",
   watchCustom: "Votre surveillance",
+  sgTitle: "Groupes de capteurs : jugés par WatchFor",
+  sgJudged: "Jugé par WatchFor",
+  sgActive: (n, minutes) =>
+    `Home Assistant envoie les valeurs de ${n} ${plural("fr", n, { one: "capteur", other: "capteurs" })} toutes les ${minutes} min ; les groupes de capteurs de WatchFor décident quand alerter.`,
+  sgIdle: {
+    no_sensors: "WatchFor a activé les groupes de capteurs pour cette surveillance, mais elle n’a aucun capteur que Home Assistant puisse envoyer. Home Assistant continue de la juger.",
+    refused: "WatchFor a refusé les valeurs pour l’instant. Home Assistant juge cette surveillance jusqu’au prochain essai.",
+    waiting: "En attente de la confirmation des groupes de capteurs par WatchFor. D’ici là, Home Assistant juge cette surveillance.",
+  },
+  sgSensors: (n) => `${n} ${plural("fr", n, { one: "capteur envoyé", other: "capteurs envoyés" })}`,
+  sgOnlineOnly: "en ligne / hors ligne seulement",
+  sgRules: "Règles dans WatchFor",
+  sgNotEligible: (entities) => `Non éligible aux groupes de capteurs WatchFor : contient ${entities} (impossible à envoyer). Home Assistant continue de juger cette surveillance.`,
   notSetUpTitle: "WatchFor n'est pas encore connecté",
   notSetUpBody:
     "Ajoutez l'intégration WatchFor pour voir vos moniteurs ici : Paramètres › Appareils et services › Ajouter une intégration › WatchFor.",

@@ -179,6 +179,30 @@ row per watched sensor or device — problems first, then (optional) the ones
 that are fine — so WatchFor can show a table of what is wrong. When a watch
 breaks, WatchFor alerts you through your WatchFor notification channels.
 
+### Sensor groups: WatchFor judges your sensors (0.4.0, beta)
+
+A custom watch over sensors can let WatchFor judge it instead. When sensor
+groups are switched on in WatchFor for the watch's monitor (organizations
+with the beta), Home Assistant stops judging that watch and sends its
+sensors' values (`watchfor.report/v2`); WatchFor's groups (water leak, smoke,
+gas and CO, batteries, offline devices, temperature …) decide when to alert.
+Every other watch keeps working as described above.
+
+- Only a watch whose entities are **all** sensors or binary sensors
+  qualifies. A watch that also covers a lock, a switch, a climate, a person
+  or a place stays judged in Home Assistant and shows as *Not eligible for
+  WatchFor sensor groups*, with what keeps it out.
+- Sent: a full snapshot every 5 minutes (reports of at most 9,800 bytes) and
+  changes in between — leak, smoke, gas and CO within 2 seconds; doors,
+  windows and devices going offline or coming back within 30 seconds; numbers
+  wait for the snapshot. Per sensor: name, entity ID (*Configure › Advanced
+  settings › Send entity IDs with sensor values*, on by default), area, type,
+  value or state, unit and when it changed. Motion, occupancy, presence and
+  similar sensors only say whether they are online. People, phones, zones,
+  location sensors and attributes are never sent.
+- *Configure › Sensor groups: judged by WatchFor* and the watch's details in
+  the dashboard list the sensors sent and link to the rules in WatchFor.
+
 ### WatchFor → Home Assistant
 
 - A **device per monitor** (and per server running the WatchFor agent) with a
@@ -613,6 +637,11 @@ yourself by hand.
 - Per-monitor response time, uptime and certificate days need a WatchFor plan
   with the Prometheus export (Pro and above); on other plans these sensors stay
   empty and the card hides them.
+- Sensor groups: when Home Assistant can't reach the WatchFor API for 30
+  minutes (even while its pings still arrive), it stops sending values and
+  judges the watch itself again. If WatchFor already has a group incident open
+  for those sensors, a "Run Failed" incident for the same problem can open
+  next to it. Values resume after the next successful read.
 
 ## Measurements
 

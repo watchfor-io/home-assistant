@@ -11,6 +11,11 @@ minute, and WatchFor alerts when they stop. A clean stop (restart, update)
 opens a short maintenance window first, so planned restarts never alert;
 if Home Assistant does not come back before the window ends, the alert
 goes out as usual.
+
+Sensor groups (0.4.0): when WatchFor switches sensor groups on for a watch's
+monitor, that watch stops judging and sends its sensors' values instead
+(``watchfor.report/v2``, ``sensor_groups.py``); WatchFor judges them. When
+WatchFor stops offering it, the watch judges and reports as before.
 """
 
 from __future__ import annotations
@@ -20,8 +25,10 @@ from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import hashlib
+import secrets
 import time
 from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import quote
 
 import aiohttp
 from homeassistant.config_entries import (
@@ -31,9 +38,11 @@ from homeassistant.config_entries import (
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import (
     CALLBACK_TYPE,
+    CoreState,
     Event,
     HassJob,
     HomeAssistant,
+    State,
     callback,
 )
 from homeassistant.helpers import (
@@ -75,6 +84,9 @@ from .const import (
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
+    CONF_SEND_ENTITY_IDS,
+    CONF_SENSOR_GROUPS,
+    CONF_SENSOR_KEY_SALT,
     CONF_SIDEBAR_DASHBOARD,
     CONF_SILENCE_MINUTES,
     CONF_SNOOZED_BATTERIES,
@@ -97,11 +109,15 @@ from .const import (
     SIGNAL_WATCHES_UPDATED,
     TAG_HOME_ASSISTANT,
     USER_AGENT,
+    VALUES_REFUSED_BACKOFF,
+    VALUES_REFUSED_BACKOFF_MAX,
     VERSION,
     WATCH_GRACE_SECONDS,
     WATCH_KEEPALIVE_SECONDS,
 )
 from .report import build_report, card_items
+from .sensor_groups import Capabilities, ValuesSender, refused_backoff, timestamp
+from .values import Envelope, home_name, sendable, units_system
 from .watches import (
     BackupEvaluator,
     CustomEvaluator,
@@ -147,6 +163,12 @@ RESTART_WINDOW_SUFFIX: Final = "Home Assistant restart"
 STOP_CALL_TIMEOUT: Final = 6.0
 RESTART_WINDOW_CLEANUP_DELAY: Final = 90.0
 OCCURRENCE_MIN_GAP: Final = 60.0
+# At start-up the first reports wait this long at most for WatchFor's answer.
+SENSOR_GROUPS_FIRST_READ_SECONDS: Final = 15.0
+# The card lists at most this many of the sensors a watch sends.
+MAX_LISTED_SENSORS: Final = 100
+# … and at most this many entities that keep a watch from sensor groups.
+MAX_LISTED_BLOCKERS: Final = 10
 
 
 async def async_instance_tag(hass: HomeAssistant) -> str:
@@ -344,6 +366,12 @@ class Runner:
     last_occurrence: datetime | None = None
     icon: str = "custom"
     extra: dict[str, Any] = field(default_factory=dict)
+    # Sensor groups: the values sender while WatchFor judges this watch, and
+    # after a refusal (4xx) until when Home Assistant judges it again.
+    values: ValuesSender | None = None
+    values_blocked_until: float = 0.0
+    values_backoff: float = 0.0
+    values_warned: bool = False
 
     @property
     def state(self) -> str:
@@ -402,6 +430,16 @@ class HeartbeatManager:
         self._hold_release: CALLBACK_TYPE | None = None
         self._options_at_start: dict[str, Any] = {}
         self.pings_sent = 0
+        # Sensor groups: what WatchFor wants per monitor, the install's salt
+        # for opaque sensor keys, this instance's hash, and (set up while Home
+        # Assistant starts, not a reload) when it booted.
+        self.capabilities = Capabilities(
+            entry.data.get(CONF_SENSOR_GROUPS) or {}, timestamp()
+        )
+        self.sensor_salt = str(entry.data.get(CONF_SENSOR_KEY_SALT) or "")
+        self.instance = ""
+        self.booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
+        self._reading_groups = False
 
     # ------------------------------------------------------------ lifecycle
 
@@ -500,6 +538,15 @@ class HeartbeatManager:
                 self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._entry_updated
             )
         )
+        self.instance = (await async_instance_tag(self.hass)).removeprefix("ha-")
+        if not self.sensor_salt:
+            # Once per entry, kept for good: WatchFor's per-sensor rules are
+            # keyed by it.
+            self.sensor_salt = secrets.token_hex(16)
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={**self.entry.data, CONF_SENSOR_KEY_SALT: self.sensor_salt},
+            )
         await self.async_provision_missing()
         stored: Mapping[str, Any] = self.entry.data.get(CONF_HEARTBEATS) or {}
         for key, spec in self._enabled_keys().items():
@@ -517,6 +564,8 @@ class HeartbeatManager:
                 icon=watch_icon(self.hass, key, spec),
             )
             self.runners[key] = runner
+            if isinstance(evaluator, CustomEvaluator):
+                evaluator.on_entity_change = self._make_on_entity_change(runner)
             if evaluator is not None:
                 await evaluator.async_start(
                     self._make_on_change(runner), self._make_on_occurrence(runner)
@@ -583,9 +632,25 @@ class HeartbeatManager:
             return
         self.entry.async_create_background_task(self.hass, coro, name)
 
+    background = _background
+
+    @property
+    def paused(self) -> bool:
+        """Stopping, or holding reports while new options load."""
+        return self._stopping or self._held
+
     async def _first_round(self) -> None:
+        # Ask WatchFor first, so a watch it judges never starts with a v1
+        # report (a failing one would open a "Run Failed" incident for nothing).
+        # A slow answer doesn't hold the reports up: the last one stands.
+        try:
+            async with asyncio.timeout(SENSOR_GROUPS_FIRST_READ_SECONDS):
+                await self._refresh_sensor_groups()
+        except TimeoutError:
+            LOGGER.debug("Sensor groups not read in time; the last answer stands")
+            self._sync_all_values()
         for runner in self.runners.values():
-            if runner.evaluator is None:
+            if runner.evaluator is None or runner.values is not None:
                 continue
             if runner.evaluator.sends_keepalive:
                 await self._evaluate_and_ping(runner, force=True)
@@ -665,6 +730,9 @@ class HeartbeatManager:
             if runner.soon_timer:
                 runner.soon_timer()
                 runner.soon_timer = None
+            if runner.values is not None:
+                runner.values.stop()
+                runner.values = None
             if runner.evaluator is not None:
                 runner.evaluator.stop()
 
@@ -775,6 +843,7 @@ class HeartbeatManager:
         return on_occurrence
 
     async def _tick(self, now: datetime) -> None:
+        self._background(self._refresh_sensor_groups(), "watchfor sensor groups")
         for runner in list(self.runners.values()):
             evaluator = runner.evaluator
             if evaluator is None or not evaluator.sends_keepalive:
@@ -794,6 +863,9 @@ class HeartbeatManager:
             self._rearm(evaluator)
         if changed:
             self._notify()
+        if runner.values is not None:
+            # WatchFor judges this watch from the values; no v1 report.
+            return
         since_last = (
             (now - runner.last_ping).total_seconds() if runner.last_ping else None
         )
@@ -845,6 +917,8 @@ class HeartbeatManager:
             # not what it said.
             items=runner.result.items if runner.result and not again else (),
             include_ok=bool(self.entry.options.get(CONF_REPORT_OK_ITEMS, True)),
+            instance=self.instance or None,
+            values_capable=self.values_capable(runner),
         )
 
     async def _ping(
@@ -909,6 +983,246 @@ class HeartbeatManager:
                 "watch": runner.name,
             },
         )
+
+    # ---------------------------------------------------------- sensor groups
+
+    @property
+    def restart_grace(self) -> timedelta:
+        """How long devices may take to come back after a restart."""
+        return timedelta(
+            minutes=float(
+                self.entry.options.get(
+                    CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES
+                )
+            )
+        )
+
+    @staticmethod
+    def _custom_watch(runner: Runner) -> CustomEvaluator | None:
+        """A custom watch over entities (not "must happen by", not built in)."""
+        evaluator = runner.evaluator
+        if isinstance(evaluator, CustomEvaluator) and not evaluator.spec.is_schedule:
+            return evaluator
+        return None
+
+    @property
+    def send_entity_ids(self) -> bool:
+        """Send entity ids with sensor values (on unless switched off)."""
+        return bool(self.entry.options.get(CONF_SEND_ENTITY_IDS, True))
+
+    def values_entities(self, runner: Runner) -> list[str]:
+        """The sensors a watch would send for sensor groups (sorted ids).
+
+        Sensors and binary sensors that are not a person, a phone or a place.
+        """
+        evaluator = self._custom_watch(runner)
+        if evaluator is None:
+            return []
+        return sorted(e for e in evaluator.entity_ids if sendable(self.hass, e))
+
+    def values_blockers(self, runner: Runner) -> list[str]:
+        """Entities that keep a custom watch from sensor groups (sorted ids).
+
+        What it watches that can't be sent: a lock, a switch, a person …
+        """
+        evaluator = self._custom_watch(runner)
+        if evaluator is None:
+            return []
+        return sorted(e for e in evaluator.entity_ids if not sendable(self.hass, e))
+
+    def values_capable(self, runner: Runner) -> bool:
+        """Could WatchFor judge this whole watch from values (told in v1)?
+
+        Only when every entity it watches can be sent: a watch that also
+        covers a lock or a switch stays judged in Home Assistant, or that
+        part would be judged by nobody.
+        """
+        evaluator = self._custom_watch(runner)
+        if evaluator is None or not evaluator.entity_ids:
+            return False
+        return all(sendable(self.hass, e) for e in evaluator.entity_ids)
+
+    def values_envelope(self, interval: int) -> Envelope:
+        """Who sends: this home, this version, this instance."""
+        return Envelope(
+            home=home_name(self.hass),
+            version=VERSION,
+            instance=self.instance,
+            interval=interval,
+            units_system=units_system(self.hass),
+        )
+
+    def _make_on_entity_change(
+        self, runner: Runner
+    ) -> Callable[[str, State | None, State | None], None]:
+        @callback
+        def on_entity_change(
+            entity_id: str, new: State | None, old: State | None
+        ) -> None:
+            if runner.values is not None:
+                runner.values.entity_changed(entity_id, new, old)
+
+        return on_entity_change
+
+    async def _refresh_sensor_groups(self) -> None:
+        """Ask WatchFor about a few watches' monitors, then switch modes.
+
+        One read at a time; the watches' own reports never wait for it (the
+        tick starts it in the background).
+        """
+        if self._stopping or self._reading_groups:
+            return
+        self._reading_groups = True
+        try:
+            now = timestamp()
+            remaining = self.client.rate_limit_remaining
+            capable = [
+                r.monitor_id
+                for r in self.runners.values()
+                # Every custom watch: one that isn't eligible is shown so.
+                if r.monitor_id and not r.missing and self._custom_watch(r) is not None
+            ]
+            due = self.capabilities.due(capable, now)
+            if due and (remaining is None or remaining >= 10):
+                await self.capabilities.async_refresh(self.client, due, now)
+                stored = self.capabilities.stored()
+                if stored != (self.entry.data.get(CONF_SENSOR_GROUPS) or {}):
+                    self.hass.config_entries.async_update_entry(
+                        self.entry, data={**self.entry.data, CONF_SENSOR_GROUPS: stored}
+                    )
+        finally:
+            self._reading_groups = False
+        self._sync_all_values()
+
+    @callback
+    def _sync_all_values(self) -> None:
+        now = timestamp()
+        for runner in list(self.runners.values()):
+            self._sync_values(runner, now)
+
+    @callback
+    def _sync_values(self, runner: Runner, now: float) -> None:
+        """Values while WatchFor wants them, else Home Assistant judges (v1)."""
+        if self._stopping:
+            return
+        groups = None
+        if (
+            not runner.missing
+            and now >= runner.values_blocked_until
+            and self.values_capable(runner)
+        ):
+            groups = self.capabilities.enabled(runner.monitor_id, now)
+        if groups is not None:
+            if runner.values is None:
+                LOGGER.debug("WatchFor judges %s now (sensor groups)", runner.key)
+                runner.values = ValuesSender(self, runner, groups)
+                runner.values.start()
+                self._notify()
+            elif groups != runner.values.groups:
+                runner.values.update(groups)
+            return
+        if runner.values is None:
+            return
+        LOGGER.debug("Home Assistant judges %s again", runner.key)
+        runner.values.stop()
+        runner.values = None
+        # WatchFor has heard no v1 report for a while: the next evaluation
+        # reports whatever it finds (also when the 10 s gap defers it).
+        runner.sent_ok = None
+        runner.sent_reason = None
+        self._notify()
+        # Tell WatchFor at once what the watch says (state as of now).
+        self._background(
+            self._evaluate_and_ping(runner, force=True),
+            f"watchfor evaluate {runner.key}",
+        )
+
+    @callback
+    def values_delivered(self, runner: Runner) -> None:
+        """A values ping arrived (it is a success ping for WatchFor too)."""
+        self.pings_sent += 1
+        runner.last_ping = dt_util.utcnow()
+        runner.last_error = None
+        runner.sent_ok = True
+        runner.sent_reason = None
+        runner.values_backoff = 0.0
+        runner.values_warned = False
+
+    @callback
+    def values_refused(self, runner: Runner, status: int) -> None:
+        """WatchFor refused a values ping: judge in Home Assistant for a while."""
+        if status == 404:
+            runner.missing = True
+            self._issue_missing(runner)
+        else:
+            runner.values_backoff = refused_backoff(
+                runner.values_backoff,
+                VALUES_REFUSED_BACKOFF,
+                VALUES_REFUSED_BACKOFF_MAX,
+            )
+            runner.values_blocked_until = timestamp() + runner.values_backoff
+            if not runner.values_warned:
+                runner.values_warned = True
+                LOGGER.warning(
+                    "WatchFor refused the sensor values of %s (HTTP %s); "
+                    "Home Assistant judges this watch again and retries in "
+                    "%d minutes",
+                    runner.name,
+                    status,
+                    runner.values_backoff // 60,
+                )
+        self._sync_values(runner, timestamp())
+
+    def sensor_groups_facts(self, runner: Runner) -> dict[str, Any] | None:
+        """For the card: is this watch judged by WatchFor, with what sensors."""
+        groups = self.capabilities.advertised(runner.monitor_id)
+        if groups is None or not groups.enabled or runner.evaluator is None:
+            return None
+        sender = runner.values
+        now = timestamp()
+        blockers = self.values_blockers(runner)
+        if sender is not None:
+            state = "active"
+        elif now < runner.values_blocked_until:
+            state = "refused"
+        elif blockers:
+            state = "not_eligible"
+        elif not self.values_capable(runner):
+            state = "no_sensors"
+        else:
+            state = "waiting"
+        if sender is not None and sender.sensors:
+            sensors = sender.sensors
+        else:
+            sensors = [
+                (entity_id, describe.entity_name(self.hass, entity_id), "")
+                for entity_id in self.values_entities(runner)
+            ]
+        return {
+            "state": state,
+            "count": len(sensors),
+            "sensors": [
+                {
+                    "entity_id": entity_id,
+                    "name": name,
+                    "online_only": scope == "availability",
+                }
+                for entity_id, name, scope in sensors[:MAX_LISTED_SENSORS]
+            ],
+            "more": max(len(sensors) - MAX_LISTED_SENSORS, 0),
+            # Entities that keep the watch from sensor groups (not eligible).
+            "blockers": blockers[:MAX_LISTED_BLOCKERS],
+            "blockers_more": max(len(blockers) - MAX_LISTED_BLOCKERS, 0),
+            "dropped": sender.dropped if sender else 0,
+            "interval_s": sender.interval if sender else None,
+            "last_values_at": sender.last_values_at.isoformat()
+            if sender and sender.last_values_at
+            else None,
+            "rule_set": groups.rule_set_name,
+            "url": self.client.dashboard_url(
+                f"/monitors/{quote(runner.monitor_id, safe='')}?tab=alerting"
+            ),
+        }
 
     # ------------------------------------------------------- planned restarts
 
@@ -1127,6 +1441,7 @@ class HeartbeatManager:
                     "items": card_items(runner.result.items) if runner.result else [],
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
+                    "sensor_groups": self.sensor_groups_facts(runner),
                 }
             )
         return result

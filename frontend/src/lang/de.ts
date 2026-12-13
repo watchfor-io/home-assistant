@@ -346,6 +346,19 @@ export const de: Strings = {
   openNamedInWatchfor: (name) => `${name} in WatchFor öffnen`,
   watchPreset: "Home-Assistant-Wächter",
   watchCustom: "Dein Wächter",
+  sgTitle: "Sensorgruppen: WatchFor bewertet",
+  sgJudged: "Bewertet von WatchFor",
+  sgActive: (n, minutes) =>
+    `Home Assistant sendet alle ${minutes} Min. die Werte von ${n} ${plural("de", n, { one: "Sensor", other: "Sensoren" })}; wann alarmiert wird, entscheiden die Sensorgruppen in WatchFor.`,
+  sgIdle: {
+    no_sensors: "WatchFor hat für diesen Wächter Sensorgruppen eingeschaltet, aber er hat keinen Sensor, den Home Assistant senden kann. Home Assistant bewertet ihn weiter selbst.",
+    refused: "WatchFor hat die Werte vorerst abgelehnt. Bis zum nächsten Versuch bewertet Home Assistant diesen Wächter.",
+    waiting: "Wartet auf die Bestätigung der Sensorgruppen durch WatchFor. Bis dahin bewertet Home Assistant diesen Wächter.",
+  },
+  sgSensors: (n) => `${n} ${plural("de", n, { one: "Sensor", other: "Sensoren" })} gesendet`,
+  sgOnlineOnly: "nur online/offline",
+  sgRules: "Regeln in WatchFor",
+  sgNotEligible: (entities) => `Nicht für WatchFor-Sensorgruppen geeignet: enthält ${entities} (kann nicht gesendet werden). Home Assistant bewertet diesen Wächter weiter selbst.`,
   notSetUpTitle: "WatchFor ist noch nicht verbunden",
   notSetUpBody:
     "Füge die WatchFor-Integration hinzu, um deine Monitore hier zu sehen: Einstellungen › Geräte & Dienste › Integration hinzufügen › WatchFor.",
