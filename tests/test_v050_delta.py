@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import (
@@ -780,6 +781,111 @@ async def test_guessed_class_is_wording_only(
     assert run.result is not None
     removed = [i for i in run.result.items if i.kind == "sensor_removed"]
     assert [i.device_class for i in removed] == [None]
+
+
+# ------------------------------- 4b. an integration turned off under an area
+
+
+async def _zha_off(hass: HomeAssistant, entity_id: str) -> None:
+    entry = er.async_get(hass).async_get(entity_id)
+    assert entry is not None
+    assert entry.config_entry_id is not None
+    await hass.config_entries.async_set_disabled_by(
+        entry.config_entry_id, ConfigEntryDisabler.USER
+    )
+    hass.states.async_remove(entity_id)
+    await hass.async_block_till_done()
+
+
+async def test_area_watch_integration_turned_off_never_ok(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Probe M: an area's leak sensor can't report, then ZHA is turned off.
+
+    Home Assistant leaves the disabled sensor out of the area, yet it can't
+    report: the watch keeps failing ("… is turned off"), never "Nothing to
+    check", and the open incident stays open.
+    """
+    area_id, leak, _ = await _bathroom(hass, "unavailable")
+    entry = await start(hass, watch(target={"area_id": [area_id]}))
+    await tick(hass, freezer, 20)
+    assert pings(mock_send_ping)[-1][0] == "fail"
+    mock_send_ping.reset_mock()
+    await _zha_off(hass, leak)
+    await tick(hass, freezer, 30)
+    sent = pings(mock_send_ping)
+    assert {s for s, _ in sent} == {"fail"}
+    assert not any("Nothing to check" in (b or {}).get("summary", "") for _, b in sent)
+    assert payload(entry)["state"] == "failing"
+    assert payload(entry)["cant_report"][0]["entity_id"] == leak
+    assert payload(entry)["cant_report"][0]["turned_off"] is True
+    assert "is turned off" in payload(entry)["reason"]
+    assert manager(entry).gone.memory.covered == {WATCH_KEY: [leak]}
+    # Kept across a reload too.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await tick(hass, freezer, 1)
+    assert payload(entry)["state"] == "failing"
+
+
+async def test_integration_watch_turned_off_never_ok(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Probe M2: a watch over the ZHA integration, then ZHA is turned off."""
+    leak = zha_leak(hass)
+    hass.states.async_set(leak, "unavailable", {"friendly_name": "Leak"})
+    entry = await start(hass, watch(target={}, integration="zha"))
+    await tick(hass, freezer, 20)
+    assert pings(mock_send_ping)[-1][0] == "fail"
+    mock_send_ping.reset_mock()
+    await _zha_off(hass, leak)
+    await tick(hass, freezer, 30)
+    assert {s for s, _ in pings(mock_send_ping)} == {"fail"}
+    assert payload(entry)["state"] == "failing"
+    assert [x["entity_id"] for x in payload(entry)["cant_report"]] == [leak]
+
+
+async def test_area_with_another_sensor_keeps_the_switched_off_one(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A ZHA sensor next to a Zigbee2MQTT one: ZHA off never drops it quietly.
+
+    One you turn off yourself does leave quietly, as before.
+    """
+    area_id, leak, _ = await _bathroom(hass, "off")
+    other = z2m_leak(hass, suggested_area="Bathroom")
+    entry = await start(hass, watch(target={"area_id": [area_id]}))
+    await tick(hass, freezer, 2)
+    assert payload(entry)["reason"] == "2 watched, all OK"
+    await _zha_off(hass, leak)
+    await tick(hass, freezer, 5)
+    # Not long enough yet: undecided for it, told on the card only.
+    assert "Can't report right now (1): Leak" in payload(entry)["reason"]
+    await tick(hass, freezer, 12)
+    assert payload(entry)["state"] == "failing"
+    assert [x["entity_id"] for x in payload(entry)["cant_report"]] == [leak]
+    assert sorted(manager(entry).gone.memory.covered[WATCH_KEY]) == sorted(
+        [leak, other]
+    )
+    # Turned off by you: leaves the watch quietly.
+    er.async_get(hass).async_update_entity(
+        other, disabled_by=er.RegistryEntryDisabler.USER
+    )
+    er.async_get(hass).async_update_entity(
+        leak, disabled_by=er.RegistryEntryDisabler.USER
+    )
+    await tick(hass, freezer, 2)
+    assert payload(entry)["cant_report"] == []
+    assert payload(entry)["state"] != "failing"
 
 
 # ------------------------------------------- 9. removing a waiting watch

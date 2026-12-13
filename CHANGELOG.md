@@ -21,8 +21,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   offline members.
 - **Turning an integration off doesn't silence a watch.** A sensor whose
   integration (or its device) is switched off can't report; that stays a
-  problem ("ZHA is turned off") and never reports "OK". Only a sensor you
-  turned off yourself is left out quietly.
+  problem ("ZHA is turned off") and never reports "OK", also in a watch over
+  an area, device, label or integration (Home Assistant leaves such sensors
+  out of those, so the watch remembers them). Only a sensor you turned off
+  yourself is left out quietly.
 - **A watch never says "OK" about a sensor that can't report.** While a
   sensor is unavailable for less than 15 minutes the watch waits; it
   reports neither a problem nor "OK" for it. That note ("Can't report right

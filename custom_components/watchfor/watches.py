@@ -105,6 +105,7 @@ from .sensors import (
     UNAVAILABLE as STATUS_UNAVAILABLE,
     UNAVAILABLE_GRACE,
     display_name,
+    off_with_integration,
     safety_kind,
     sensor_status,
     why_cant_report,
@@ -1908,10 +1909,12 @@ class CustomEvaluator(Evaluator):
         # Unavailable, not for long enough yet to count (for the card).
         self.quiet: list[str] = []
         # What the area, floor, device, label or integration covered (the
-        # manager keeps it); once it covers nothing, the deleted ones of
-        # these count as gone, never "nothing to check".
+        # manager keeps it). Sensors turned off with their integration stay
+        # (they can't report); once it covers nothing else, the deleted ones
+        # count as gone. Never "nothing to check" about either.
         self.covered: set[str] = set()
         self.covered_gone: set[str] = set()
+        self.covered_off: set[str] = set()
         # Sensor groups: told about every state change of a watched entity
         # (the values sender decides whether it is worth a delta).
         self.on_entity_change: (
@@ -2065,26 +2068,34 @@ class CustomEvaluator(Evaluator):
             set(self.entity_ids)
             | explicit_entities(self.spec.target)
             | self.covered_gone
+            | self.covered_off
         )
 
     def _update_covered(self) -> None:
-        """What the target covers; deleted sensors stay while it covers nothing.
+        """What the target covers, with the sensors it can't see any more.
 
         A sensor moved to another area (still in Home Assistant) simply
-        leaves; one deleted from Home Assistant while nothing else is left
-        stays, so the watch tells "removed from Home Assistant" instead of
-        "nothing to check".
+        leaves. One turned off with its integration (ZHA switched off) drops
+        out of Home Assistant's area, device and integration lookups, yet it
+        can't report: it stays, so the watch keeps telling "ZHA is turned
+        off". One deleted from Home Assistant while nothing else is left
+        stays too, so the watch tells "removed from Home Assistant" instead
+        of "nothing to check".
         """
         spec = self.spec
         if not covers_more(spec.target, spec.integration):
-            self.covered, self.covered_gone = set(), set()
+            self.covered, self.covered_gone, self.covered_off = set(), set(), set()
             return
         resolved = set(self.entity_ids) - explicit_entities(spec.target)
-        if resolved:
-            self.covered, self.covered_gone = resolved, set()
-            return
-        self.covered = {e for e in self.covered if sensor_status(self.hass, e) == GONE}
-        self.covered_gone = set(self.covered)
+        self.covered_off = {
+            e for e in self.covered - resolved if off_with_integration(self.hass, e)
+        }
+        self.covered_gone = (
+            set()
+            if resolved
+            else {e for e in self.covered if sensor_status(self.hass, e) == GONE}
+        )
+        self.covered = resolved | self.covered_off | self.covered_gone
 
     def places_left_empty(self) -> list[str]:
         """The areas, devices, … whose sensors were all deleted (else empty)."""
@@ -2106,7 +2117,7 @@ class CustomEvaluator(Evaluator):
                 [],
             )
             self.quiet = []
-            self.covered_gone = set()
+            self.covered_gone, self.covered_off = set(), set()
             return WatchResult(
                 None, describe.text(lang, "waiting_for_sensor"), waiting=True
             )

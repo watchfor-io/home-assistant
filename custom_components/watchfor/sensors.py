@@ -152,6 +152,20 @@ def turned_off_by_you(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
     return False
 
 
+def off_with_integration(hass: HomeAssistant, entity_id: str) -> bool:
+    """Disabled with its integration or device, not by you: it can't report.
+
+    Home Assistant leaves such entities out of area, device, label and
+    integration lookups, so a watch over those has to remember them.
+    """
+    entry = er.async_get(hass).async_get(entity_id)
+    return (
+        entry is not None
+        and entry.disabled_by is not None
+        and not turned_off_by_you(hass, entry)
+    )
+
+
 @callback
 def sensor_status(hass: HomeAssistant, entity_id: str) -> str:
     """present, unavailable, disabled or gone (see the module docstring)."""
