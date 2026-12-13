@@ -127,9 +127,7 @@ class MonitorProblemBinarySensor(MonitorEntity, BinarySensorEntity):
             "status": monitor.status,
             "maintenance": monitor.maintenance,
             # A check failed, but no incident (not confirmed): still OK.
-            "last_check_failed": monitor.incident_known
-            and current is None
-            and monitor.status in ("down", "degraded"),
+            "last_check_failed": monitor.unconfirmed_failure,
         }
         coordinator = self.coordinator
         client = coordinator.client

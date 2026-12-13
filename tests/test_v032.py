@@ -115,7 +115,7 @@ async def test_snoozes_and_media(
     default = DeviceHealthEvaluator(hass, "device_health", "x", {})
     result = default.evaluate(later)
     assert result.problems == 2
-    assert default.media_hidden == 1
+    assert [k for _, _, k in default.media_left_out] == ["tv"]
     quiet = next(i for i in result.items if i.name == "Samsung Q77AA 75 TV")
     assert (quiet.ok, quiet.quiet, quiet.hint) == (True, True, "tv")
     plain = DeviceHealthEvaluator(
@@ -415,8 +415,9 @@ async def test_ignore_facts_in_the_payload(
     assert runner.evaluator is not None
     runner.result = runner.evaluator.evaluate(dt_util.utcnow() + timedelta(hours=1))
     watch = next(w for w in manager.watches_payload() if w["id"] == "device_health")
-    # The switch counts only for what it leaves out now (nothing here).
+    # Left out by hand; the switch leaves nothing out here (0.4.5: apart).
     assert watch["ignored"] == 3
+    assert watch["not_counted"] == 0
     assert watch["battery_threshold"] == 20
     assert watch["integrations"] == {"zha": {"name": "zha", "devices": 2}}
     item = watch["items"][0]

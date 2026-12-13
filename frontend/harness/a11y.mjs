@@ -10,10 +10,10 @@ const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 let total = 0;
-for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate"]) {
+for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout"]) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}?view=${["v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate"].includes(view) ? "v2" : view}${view === "v2unack" ? "&scenario=owner&variant=unack" : view === "v2resolve" ? "&scenario=owner&variant=twoinc" : view === "v2abandoned" ? "&scenario=owner&variant=abandoned" : view === "v2settings" || view === "v2automate" ? "&scenario=owner" : ""}&theme=${theme}&push=0`);
+    await page.goto(`${base}?view=${["v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout"].includes(view) ? "v2" : view}${view === "v2allclear" ? "&scenario=owner&variant=allclear-tip" : view === "v2leftout" ? "&scenario=mediaquiet" : ""}${view === "v2unack" ? "&scenario=owner&variant=unack" : view === "v2resolve" ? "&scenario=owner&variant=twoinc" : view === "v2abandoned" ? "&scenario=owner&variant=abandoned" : view === "v2settings" || view === "v2automate" ? "&scenario=owner" : ""}&theme=${theme}&push=0`);
     await page.waitForFunction(() => window.__wf?.ready === true);
     await page.waitForTimeout(900);
     if (view === "v2dialog") {
@@ -31,6 +31,15 @@ for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "
       await page.waitForTimeout(600);
       await page.locator("watchfor-panel-card").nth(3).locator("watchfor-detail").getByRole("button", { name: "Automate…" }).click();
       await page.waitForTimeout(300);
+    }
+    if (view === "v2leftout") {
+      // 0.4.5: "Ignored: 1 · Not counted: 1" opens the list, one line counted anyway (inline Undo).
+      await page.locator("button.wtile", { hasText: "Device health" }).first().click();
+      await page.waitForTimeout(500);
+      await page.locator("a.chip.ignored").first().click();
+      await page.waitForTimeout(500);
+      await page.locator("div.ex", { hasText: "Samsung" }).getByRole("button").click();
+      await page.waitForTimeout(400);
     }
     if (view === "v2resolve") {
       await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: / }).first().click();

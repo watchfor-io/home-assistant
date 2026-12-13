@@ -1,0 +1,321 @@
+"""The all-clear card's extras: coming up, recently, one tip (dismissed for good)."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.automation.const import DATA_COMPONENT
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    MockUser,
+    async_fire_time_changed,
+)
+from pytest_homeassistant.typing import WebSocketGenerator
+
+from custom_components.watchfor.api import MaintenanceWindow, Monitor, SensorGroups
+from custom_components.watchfor.extras import (
+    DashboardExtras,
+    automation_usage,
+    extras_key,
+    upcoming_maintenance,
+)
+from custom_components.watchfor.sensor_groups import _Answer
+from custom_components.watchfor.websocket import build_entry_payload
+
+from .conftest import (
+    NOW,
+    WATCH_KEY,
+    MockClient,
+    entry_options,
+    iso,
+    make_config_entry,
+    make_incident,
+    make_summary,
+    setup_entry,
+)
+
+
+def _window(**over: Any) -> MaintenanceWindow:
+    raw = {
+        "id": "mw",
+        "name": "Router firmware",
+        "state": "upcoming",
+        "starts_at": iso(NOW + timedelta(days=2)),
+        "duration_minutes": 60,
+        "recurrence": "once",
+        "monitor_ids": ["mon_web"],
+        **over,
+    }
+    return MaintenanceWindow.from_api(raw)
+
+
+def test_upcoming_maintenance() -> None:
+    """Soonest first, only for monitors shown, within two weeks, at most five."""
+    windows = [
+        _window(id="later", starts_at=iso(NOW + timedelta(days=5))),
+        _window(id="soon"),
+        _window(id="other", monitor_ids=["mon_x"]),
+        _window(id="tagged", monitor_ids=[], monitor_tags=["home-assistant"]),
+        _window(id="far", starts_at=iso(NOW + timedelta(days=30))),
+        _window(id="now", state="active"),
+        _window(
+            id="weekly",
+            recurrence="weekly",
+            starts_at=iso(NOW - timedelta(days=6)),
+        ),
+    ]
+    out = upcoming_maintenance(
+        windows, {"mon_web"}, {"home-assistant"}, NOW, "https://x/maintenance"
+    )
+    assert [w["id"] for w in out] == ["weekly", "soon", "tagged", "later"]
+    assert out[1] == {
+        "id": "soon",
+        "name": "Router firmware",
+        "starts_at": (NOW + timedelta(days=2)).isoformat(),
+        "duration_minutes": 60,
+        "monitor_ids": ["mon_web"],
+        "url": "https://x/maintenance",
+    }
+    assert out[2]["monitor_ids"] == []
+    many = [_window(id=f"w{i}") for i in range(8)]
+    assert len(upcoming_maintenance(many, {"mon_web"}, set(), NOW, None)) == 5
+
+
+def _automation(
+    blueprint: str | None = None,
+    devices: set[str] | None = None,
+    config: dict[str, Any] | None = None,
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        referenced_blueprint=blueprint,
+        referenced_devices=devices or set(),
+        raw_config=config,
+    )
+
+
+def test_automation_usage(hass: HomeAssistant) -> None:
+    """WatchFor automations: any, one that flashes lights, one that speaks."""
+    assert automation_usage(hass, set()) == {
+        "automations": False,
+        "flash": False,
+        "announce": False,
+    }
+    hass.data[DATA_COMPONENT] = SimpleNamespace(
+        entities=[
+            _automation(config={"triggers": [{"trigger": "sun"}], "actions": []}),
+            _automation(devices={"dev1"}, config={"actions": [{"action": "notify.x"}]}),
+        ]
+    )
+    assert automation_usage(hass, {"dev1"}) == {
+        "automations": True,
+        "flash": False,
+        "announce": False,
+    }
+    hass.data[DATA_COMPONENT] = SimpleNamespace(
+        entities=[
+            _automation(blueprint="watchfor/flash_lights.yaml"),
+            _automation(
+                config={
+                    "triggers": [
+                        {"trigger": "event", "event_type": "watchfor_incident"}
+                    ],
+                    "actions": [{"action": "tts.speak"}],
+                }
+            ),
+        ]
+    )
+    assert automation_usage(hass, set()) == {
+        "automations": True,
+        "flash": True,
+        "announce": True,
+    }
+
+
+async def test_memory_dismiss_resolved_usage(hass: HomeAssistant) -> None:
+    """Tips stay dismissed and the last resolved incident is kept; usage is cached."""
+    extras = DashboardExtras(hass, "e1")
+    await extras.async_load()
+    assert extras.dismissed == []
+    assert extras.last_resolved is None
+    assert extras.dismiss("flash_lights") is True
+    assert extras.dismiss("flash_lights") is False
+    extras.data["dismissed_tips"].append("made_up")
+    assert extras.dismissed == ["flash_lights"]
+    incident = make_incident()
+    extras.resolved(incident, "https://x/incidents/101")
+    last = extras.last_resolved
+    assert last is not None
+    assert last["id"] == 101
+    assert last["title"] == incident.title
+    assert last["url"] == "https://x/incidents/101"
+    assert last["resolved_at"] is not None
+    assert extras.usage(set())["automations"] is False
+    hass.data[DATA_COMPONENT] = SimpleNamespace(
+        entities=[_automation(blueprint="watchfor/notify_phone.yaml")]
+    )
+    # Cached for a minute.
+    assert extras.usage(set())["automations"] is False
+    extras._usage_at -= 61
+    assert extras.usage(set())["automations"] is True
+    # A damaged file reads as nothing.
+    await extras._store.async_save([])  # type: ignore[arg-type]
+    again = DashboardExtras(hass, "e1")
+    await again.async_load()
+    assert again.data == {}
+    assert extras_key("e1") == "watchfor.e1.dashboard"
+
+
+async def test_payload_extras_and_dismiss(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """The payload carries the extras; ✕ closes a tip for everyone (admins)."""
+    client = await hass_ws_client(hass)
+    watch = {
+        "id": WATCH_KEY.removeprefix("watch_"),
+        "name": "Water leak",
+        "target": {"entity_id": ["binary_sensor.leak"]},
+        "condition": "state_is",
+        "value": "on",
+    }
+    hass.states.async_set("binary_sensor.leak", "off")
+    entry = await setup_entry(
+        hass, make_config_entry(options=entry_options(watches=[watch]))
+    )
+    runtime = entry.runtime_data
+    payload = build_entry_payload(hass, entry)
+    extras = payload["extras"]
+    assert extras["last_resolved"] is None
+    assert extras["tips_dismissed"] == []
+    assert extras["usage"] == {"automations": False, "flash": False, "announce": False}
+    assert extras["sensor_groups_offer"] is None
+    assert isinstance(extras["maintenance"], list)
+
+    # WatchFor offers sensor groups for the watch's monitor, none on yet.
+    runner = runtime.heartbeats.runners[WATCH_KEY]
+    caps = runtime.heartbeats.capabilities
+    caps._answers[runner.monitor_id] = _Answer(SensorGroups(enabled=False))
+    assert build_entry_payload(hass, entry)["extras"]["sensor_groups_offer"].endswith(
+        f"/monitors/{runner.monitor_id}"
+    )
+    caps._answers[runner.monitor_id] = _Answer(SensorGroups(enabled=True))
+    assert build_entry_payload(hass, entry)["extras"]["sensor_groups_offer"] is None
+
+    # An incident resolves: remembered (and kept across restarts).
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = []
+    mock_client.list_monitors.side_effect = None
+    mock_client.list_monitors.return_value = [
+        Monitor.from_api({"id": "mon_web", "name": "Website", "status": "up"})
+    ]
+    mock_client.get_summary.return_value = make_summary(
+        monitors={"total": 1, "up": 1}, incidents={}
+    )
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    last = build_entry_payload(hass, entry)["extras"]["last_resolved"]
+    assert last is not None
+    assert last["id"] == 101
+    assert last["url"].endswith("/incidents/101")
+
+    await client.send_json_auto_id(
+        {"type": "watchfor/tips/dismiss", "tip": "battery_watch"}
+    )
+    response = await client.receive_json()
+    assert response["success"] is True
+    assert build_entry_payload(hass, entry)["extras"]["tips_dismissed"] == [
+        "battery_watch"
+    ]
+    # Again: nothing changes.
+    await client.send_json_auto_id(
+        {"type": "watchfor/tips/dismiss", "tip": "battery_watch"}
+    )
+    assert (await client.receive_json())["success"] is True
+    await client.send_json_auto_id({"type": "watchfor/tips/dismiss", "tip": "nope"})
+    assert (await client.receive_json())["success"] is False
+    await client.send_json_auto_id(
+        {"type": "watchfor/tips/dismiss", "tip": "announce", "entry_id": "nope"}
+    )
+    response = await client.receive_json()
+    assert response["error"]["code"] == "not_found"
+    # Not for people who aren't administrators.
+    hass_admin_user.groups = []
+    await client.send_json_auto_id({"type": "watchfor/tips/dismiss", "tip": "announce"})
+    response = await client.receive_json()
+    assert response["error"]["code"] == "unauthorized"
+
+    # The entry goes: so does what it remembered.
+    runtime.extras._store.async_delay_save(lambda: {"x": 1}, 0)  # type: ignore[union-attr]
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    fresh = DashboardExtras(hass, entry.entry_id)
+    await fresh.async_load()
+    assert fresh.data == {}
+
+
+async def test_backups_last_success(
+    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
+) -> None:
+    """Backups OK: the card can say when the last backup was."""
+    entry: MockConfigEntry = await setup_entry(hass, make_config_entry())
+    manager = entry.runtime_data.heartbeats
+    runner = manager.runners["backups"]
+    from custom_components.watchfor.watches import (  # noqa: PLC0415
+        KIND_BACKUP,
+        ReportItem,
+        WatchResult,
+    )
+
+    runner.result = WatchResult(
+        True,
+        "Last successful backup 4 h ago",
+        0,
+        (ReportItem(kind=KIND_BACKUP, ok=True, name="Backups", since=NOW),),
+    )
+    backups = next(w for w in manager.watches_payload() if w["id"] == "backups")
+    assert backups["last_success_at"] == NOW.isoformat()
+
+
+async def test_card_follows_the_incident(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """A failed check nobody confirmed isn't "down" on the dashboard either."""
+    entry = await setup_entry(hass, make_config_entry())
+    mock_client.list_monitors.side_effect = None
+    mock_client.list_monitors.return_value = [
+        Monitor.from_api(
+            {
+                "id": "mon_web",
+                "name": "Website",
+                "status": "down",
+                "current_incident": None,
+            }
+        ),
+        Monitor.from_api({"id": "mon_old", "name": "Old server", "status": "down"}),
+    ]
+    mock_client.get_summary.return_value = make_summary(
+        monitors={"total": 2, "down": 2}, incidents={}
+    )
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    monitors = {m["id"]: m for m in build_entry_payload(hass, entry)["monitors"]}
+    assert monitors["mon_web"]["status"] == "up"
+    assert monitors["mon_web"]["last_check_failed"] is True
+    # A server that doesn't say: the last check, as before.
+    assert monitors["mon_old"]["status"] == "down"
+    assert monitors["mon_old"]["last_check_failed"] is False

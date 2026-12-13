@@ -28,6 +28,7 @@ from .const import (
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_IGNORE_MEDIA,
+    CONF_MEDIA_COUNTED,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
     CONF_SHOW_HOSTS,
@@ -39,6 +40,7 @@ from .const import (
     DEFAULT_IGNORE_MEDIA,
     DEFAULT_UNAVAILABLE_MINUTES,
     DOMAIN,
+    PRESET_DEVICE_HEALTH,
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
@@ -58,7 +60,7 @@ from .options_flow import (
     device_scope_options,
     monitors_options,
 )
-from .watches import integration_name
+from .watches import DeviceHealthEvaluator, integration_name
 
 LOGGER = logging.getLogger(__name__)
 
@@ -96,6 +98,10 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         probatio.Optional("unsnooze_battery"): cv.entity_id,
         probatio.Optional("exclude_device_integration"): cv.string,
         probatio.Optional(CONF_IGNORE_MEDIA): cv.boolean,
+        # "Count it anyway": a TV, speaker or console counted although the
+        # switch above is on (0.4.5), and its way back.
+        probatio.Optional("count_media_device"): cv.string,
+        probatio.Optional("uncount_media_device"): cv.string,
         probatio.Optional(CONF_UNAVAILABLE_MINUTES): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=1440)
         ),
@@ -151,6 +157,16 @@ def _entry(hass: HomeAssistant, entry_id: str | None) -> WatchForConfigEntry | N
 def _device_name(devices: dr.DeviceRegistry, device_id: str) -> str | None:
     device = devices.async_get(device_id)
     return (device.name_by_user or device.name) if device else None
+
+
+def _media_left_out(entry: WatchForConfigEntry) -> list[tuple[str, str, str]]:
+    runner = entry.runtime_data.heartbeats.runners.get(PRESET_DEVICE_HEALTH)
+    evaluator = runner.evaluator if runner else None
+    return (
+        list(evaluator.media_left_out)
+        if isinstance(evaluator, DeviceHealthEvaluator)
+        else []
+    )
 
 
 def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[str, Any]:
@@ -211,6 +227,16 @@ def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[st
                 ).items()
             ],
             "ignore_media": bool(options.get(CONF_IGNORE_MEDIA, DEFAULT_IGNORE_MEDIA)),
+            # Offline TVs, speakers and consoles that switch leaves out now,
+            # and those counted anyway (0.4.5).
+            "not_counted": [
+                {"id": device_id, "name": name, "kind": kind}
+                for device_id, name, kind in _media_left_out(entry)
+            ],
+            "counted_media": [
+                {"id": device_id, "name": _device_name(devices, device_id)}
+                for device_id in options.get(CONF_MEDIA_COUNTED) or []
+            ],
             "unavailable_minutes": int(
                 options.get(CONF_UNAVAILABLE_MINUTES, DEFAULT_UNAVAILABLE_MINUTES)
             ),
@@ -403,6 +429,21 @@ def ws_settings_set(
         options.update(
             device_scope_options(listed, devices_on, batteries_on, QUICK_KEEP, options)
         )
+    for key, add in (("count_media_device", True), ("uncount_media_device", False)):
+        if key not in changes:
+            continue
+        if add and devices.async_get(changes[key]) is None:
+            connection.send_error(msg["id"], "not_found", "Unknown device")
+            return
+        counted = [
+            d for d in options.get(CONF_MEDIA_COUNTED) or [] if d != changes[key]
+        ]
+        if add:
+            counted.append(changes[key])
+        if counted:
+            options[CONF_MEDIA_COUNTED] = sorted(counted)
+        else:
+            options.pop(CONF_MEDIA_COUNTED, None)
     for key in (CONF_IGNORE_MEDIA, CONF_UNAVAILABLE_MINUTES):
         if key in changes:
             options[key] = changes[key]
@@ -459,13 +500,29 @@ def _undo(
             after.get(field) or []
         )
 
+    def removed(field: str, value: str) -> bool:
+        return value in (before.get(field) or []) and value not in (
+            after.get(field) or []
+        )
+
     for key, field, back in (
         ("exclude_device", CONF_EXCLUDE_DEVICES, "include_device"),
         ("exclude_entity", CONF_EXCLUDE_ENTITIES, "include_entity"),
         ("snooze_device", CONF_SNOOZED_DEVICES, "unsnooze_device"),
         ("snooze_battery", CONF_SNOOZED_BATTERIES, "unsnooze_battery"),
+        ("count_media_device", CONF_MEDIA_COUNTED, "uncount_media_device"),
     ):
         if key in changes and added(field, changes[key]):
+            undo[back] = changes[key]
+    # The way back from "Include again" / "Don't count it" (inline Undo).
+    for key, field, back in (
+        ("include_device", CONF_EXCLUDE_DEVICES, "exclude_device"),
+        ("include_entity", CONF_EXCLUDE_ENTITIES, "exclude_entity"),
+        ("unsnooze_device", CONF_SNOOZED_DEVICES, "snooze_device"),
+        ("unsnooze_battery", CONF_SNOOZED_BATTERIES, "snooze_battery"),
+        ("uncount_media_device", CONF_MEDIA_COUNTED, "count_media_device"),
+    ):
+        if key in changes and removed(field, changes[key]):
             undo[back] = changes[key]
     if (domain := changes.get("exclude_device_integration")) and domain in ticked:
         undo["include_device_integration"] = domain

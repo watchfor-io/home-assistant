@@ -16,7 +16,10 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import (
+    async_dispatcher_connect,
+    async_dispatcher_send,
+)
 from homeassistant.util import dt as dt_util
 import probatio
 
@@ -26,6 +29,7 @@ from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
+from .extras import TIP_IDS, upcoming_maintenance
 from .history import async_get_history
 from .latest import async_get_latest
 
@@ -86,6 +90,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe_status)
     websocket_api.async_register_command(hass, ws_history)
     websocket_api.async_register_command(hass, ws_latest)
+    websocket_api.async_register_command(hass, ws_dismiss_tip)
 
 
 def _loaded_entries(
@@ -117,6 +122,9 @@ def _reloading(hass: HomeAssistant, entry_id: str | None) -> bool:
 def _card_status(monitor: Monitor) -> str:
     if monitor.status == "unknown" and monitor.status_reason in ("no_data", "resuming"):
         return "pending"
+    if monitor.unconfirmed_failure:
+        # As the Status entity, uptime and notifications: no incident, not down.
+        return "up"
     return monitor.status
 
 
@@ -233,6 +241,7 @@ def build_entry_payload(
                     "tags": list(monitor.tags),
                     "dashboard_url": client.dashboard_url(f"/monitors/{monitor.id}"),
                     "maintenance": monitor.maintenance,
+                    "last_check_failed": monitor.unconfirmed_failure,
                     "in_home_assistant": monitor.id in data.monitors,
                 }
             )
@@ -307,7 +316,41 @@ def build_entry_payload(
         ],
         "hosts": hosts,
         "watches": watches,
+        "extras": _extras(hass, entry, monitors),
         "available": coordinator.last_update_success,
+    }
+
+
+def _extras(
+    hass: HomeAssistant, entry: WatchForConfigEntry, monitors: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """For "Needs attention" when all is clear: coming up, recently, one tip."""
+    runtime = entry.runtime_data
+    data = runtime.coordinator.data
+    client = runtime.client
+    extras = runtime.extras
+    shown = [m for m in monitors if m.get("in_home_assistant")]
+    offer = runtime.heartbeats.sensor_groups_offer()
+    devices = {
+        device.id
+        for device in dr.async_entries_for_config_entry(
+            dr.async_get(hass), entry.entry_id
+        )
+    }
+    return {
+        "maintenance": upcoming_maintenance(
+            data.maintenance if data else (),
+            {str(m["id"]) for m in shown},
+            {str(t).casefold() for m in shown for t in m.get("tags") or []},
+            dt_util.utcnow(),
+            client.dashboard_url("/maintenance"),
+        ),
+        "last_resolved": extras.last_resolved if extras else None,
+        "usage": extras.usage(devices) if extras else {},
+        "tips_dismissed": extras.dismissed if extras else [],
+        "sensor_groups_offer": client.dashboard_url(f"/monitors/{offer}")
+        if offer
+        else None,
     }
 
 
@@ -319,6 +362,34 @@ def build_payload(hass: HomeAssistant, entry_id: str | None) -> dict[str, Any]:
             for entry in _loaded_entries(hass, entry_id)
         ]
     }
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/tips/dismiss",
+        probatio.Optional("entry_id"): str,
+        probatio.Required("tip"): probatio.In(TIP_IDS),
+    }
+)
+@callback
+def ws_dismiss_tip(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Close a dashboard tip for good (every user, every device)."""
+    entries = _loaded_entries(hass, msg.get("entry_id"))
+    if not entries:
+        connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
+        return
+    changed = False
+    for entry in entries:
+        if (extras := entry.runtime_data.extras) is not None:
+            changed = extras.dismiss(msg["tip"]) or changed
+    if changed:
+        async_dispatcher_send(hass, SIGNAL_STATUS_UPDATED)
+    connection.send_result(msg["id"], {"dismissed": msg["tip"]})
 
 
 @websocket_api.websocket_command(

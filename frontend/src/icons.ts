@@ -66,6 +66,12 @@ export const ICONS = {
   ha: "mdi:home-assistant",
   devices: "mdi:devices",
   battery: "mdi:battery-alert-variant-outline",
+  maintenance: "mdi:wrench-clock",
+  speaker: "mdi:speaker",
+  light: "mdi:lightbulb-on-outline",
+  tip: "mdi:lightbulb-outline",
+  sensors: "mdi:access-point",
+  backup: "mdi:backup-restore",
 } as const;
 
 export const WATCH_ICONS: Record<WatchIconKey, string> = {

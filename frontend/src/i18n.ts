@@ -76,7 +76,6 @@ export interface Strings {
   settingsOffline: string;
   settingsBatteries: string;
   settingsThreshold: string;
-  settingsExcluded: string;
   includeAgain: string;
   settingsShow: string;
   settingsScope: Record<"all" | "tags" | "none", string>;
@@ -134,9 +133,18 @@ export interface Strings {
   missingNote: string;
   notInHaCount(n: number): string;
   ignoredChip(n: number): string;
+  notCountedChip(n: number): string;
+  settingsLeftOut: string;
+  excludedByYou: string;
+  mediaNotCounted(kind: "tv" | "speaker" | "console"): string;
+  countAnyway: string;
+  countedAnyway: string;
+  stopCounting: string;
+  rowIncluded: string;
+  rowCounted: string;
+  rowUncounted: string;
   settingsOfflineAfter: string;
   settingsMedia: string;
-  settingsSnoozed: string;
   untilOnline: string;
   untilReplaced: string;
   ackHint: string;
@@ -225,6 +233,22 @@ export interface Strings {
   filteredEmptyBody: string;
   allClearTitle: string;
   allClearBody: string;
+  comingUp: string;
+  recently: string;
+  tryThis: string;
+  recentDown(name: string, lasted: string): string;
+  recentProblem(name: string, lasted: string): string;
+  recentResolved(name: string): string;
+  resolvedAgo(ago: string): string;
+  recentBackup: string;
+  lastBackup(ago: string): string;
+  tipFlash: string;
+  tipAnnounce: string;
+  tipBattery: string;
+  tipSensorGroups: string;
+  tipBatteryAction: string;
+  tipDismiss: string;
+  lastCheckFailed: string;
   noIncidentsTitle: string;
   loading: string;
   loadError: string;
@@ -468,7 +492,6 @@ const en: Strings = {
   settingsOffline: "Offline devices",
   settingsBatteries: "Low batteries",
   settingsThreshold: "A battery is low below",
-  settingsExcluded: "Excluded from device health",
   includeAgain: "Include again",
   settingsShow: "Show in Home Assistant",
   settingsScope: { all: "All monitors", tags: "Only monitors with these tags", none: "No monitors" },
@@ -526,9 +549,18 @@ const en: Strings = {
   missingNote: "Removed or renamed in Home Assistant: nothing checks these until you pick them again in the watch.",
   notInHaCount: (n) => `no longer in Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignored: ${n}`,
+  notCountedChip: (n) => `Not counted: ${n}`,
+  settingsLeftOut: "Ignored or not counted",
+  excludedByYou: "excluded by you",
+  mediaNotCounted: (kind) => ({ tv: "TV, not counted", speaker: "speaker, not counted", console: "console, not counted" })[kind] ?? "TV, not counted",
+  countAnyway: "Count it anyway",
+  countedAnyway: "Counted although it's a TV, speaker or console",
+  stopCounting: "Don't count it",
+  rowIncluded: "checked again",
+  rowCounted: "counted from now on",
+  rowUncounted: "not counted from now on",
   settingsOfflineAfter: "Count as offline after",
   settingsMedia: "Don't count TVs, speakers and consoles as offline (they are often switched off)",
-  settingsSnoozed: "Ignored until…",
   untilOnline: "until back online",
   untilReplaced: "until replaced",
   ackHint: "I'm on it: stops repeat notifications, the incident stays open",
@@ -726,6 +758,22 @@ const en: Strings = {
   filteredEmptyBody: "Check the tag filter in this card's settings.",
   allClearTitle: "All clear",
   allClearBody: "Nothing needs your attention right now.",
+  comingUp: "Coming up",
+  recently: "Recently",
+  tryThis: "Try",
+  recentDown: (name, d) => `${name} was down ${d}`,
+  recentProblem: (name, d) => `${name} had a problem for ${d}`,
+  recentResolved: (name) => `${name}: incident resolved`,
+  resolvedAgo: (ago) => `resolved ${ago}`,
+  recentBackup: "Backups OK",
+  lastBackup: (ago) => `last backup ${ago}`,
+  tipFlash: "Flash your lights when a website goes down",
+  tipAnnounce: "Say it on your speaker when a monitor goes down",
+  tipBattery: "Get warned before a battery runs flat",
+  tipSensorGroups: "Let WatchFor judge your sensors (sensor groups)",
+  tipBatteryAction: "Choose batteries",
+  tipDismiss: "Don't show this tip again",
+  lastCheckFailed: "Last check failed, not confirmed from other locations: no incident",
   noIncidentsTitle: "No open incidents",
   loading: "Loading WatchFor status…",
   loadError: "Couldn't load WatchFor status",
@@ -1052,7 +1100,6 @@ const lt: Strings = {
   settingsOffline: "Atsijungę prietaisai",
   settingsBatteries: "Senkančios baterijos",
   settingsThreshold: "Baterija senka žemiau",
-  settingsExcluded: "Neįtraukta į prietaisų būklę",
   includeAgain: "Vėl įtraukti",
   settingsShow: "Rodyti Home Assistant",
   settingsScope: { all: "Visus monitorius", tags: "Tik su šiomis žymomis", none: "Jokių monitorių" },
@@ -1109,9 +1156,18 @@ const lt: Strings = {
   missingNote: "Pašalinti arba pervadinti Home Assistant: jų niekas netikrina, kol iš naujo jų nepasirinksite patikroje.",
   notInHaCount: (n) => `nebėra Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignoruojama: ${n}`,
+  notCountedChip: (n) => `Neskaičiuojama: ${n}`,
+  settingsLeftOut: "Ignoruojama arba neskaičiuojama",
+  excludedByYou: "neįtraukėte jūs",
+  mediaNotCounted: (kind) => ({ tv: "televizorius, neskaičiuojama", speaker: "garsiakalbis, neskaičiuojama", console: "konsolė, neskaičiuojama" })[kind] ?? "televizorius, neskaičiuojama",
+  countAnyway: "Vis tiek skaičiuoti",
+  countedAnyway: "Skaičiuojama, nors tai televizorius, garsiakalbis ar konsolė",
+  stopCounting: "Neskaičiuoti",
+  rowIncluded: "vėl tikrinama",
+  rowCounted: "nuo šiol skaičiuojama",
+  rowUncounted: "nuo šiol neskaičiuojama",
   settingsOfflineAfter: "Prietaisas laikomas atsijungusiu po",
   settingsMedia: "Nelaikyti televizorių, garsiakalbių ir konsolių atsijungusiais (jie dažnai išjungiami)",
-  settingsSnoozed: "Ignoruojama, kol…",
   untilOnline: "kol vėl prisijungs",
   untilReplaced: "kol bus pakeista",
   ackHint: "Imuosi: nebesiunčiami pakartotiniai pranešimai, incidentas lieka atviras",
@@ -1308,6 +1364,22 @@ const lt: Strings = {
   filteredEmptyBody: "Patikrinkite žymų filtrą šios kortelės nustatymuose.",
   allClearTitle: "Viskas tvarkoje",
   allClearBody: "Šiuo metu niekas nereikalauja jūsų dėmesio.",
+  comingUp: "Artėja",
+  recently: "Neseniai",
+  tryThis: "Išbandykite",
+  recentDown: (name, d) => `${name} neveikė ${d}`,
+  recentProblem: (name, d) => `${name}: problema truko ${d}`,
+  recentResolved: (name) => `${name}: incidentas išspręstas`,
+  resolvedAgo: (ago) => `išspręsta ${ago}`,
+  recentBackup: "Atsarginės kopijos tvarkoje",
+  lastBackup: (ago) => `paskutinė kopija ${ago}`,
+  tipFlash: "Sumirksėkite šviesomis, kai svetainė nustoja veikti",
+  tipAnnounce: "Tegul garsiakalbis praneša, kai monitorius nustoja veikti",
+  tipBattery: "Gaukite įspėjimą, kol baterija neišsikrovė",
+  tipSensorGroups: "Leiskite WatchFor vertinti jutiklius (jutiklių grupės)",
+  tipBatteryAction: "Pasirinkti baterijas",
+  tipDismiss: "Daugiau nerodyti šio patarimo",
+  lastCheckFailed: "Paskutinė patikra nepavyko, kitos vietos to nepatvirtino: incidento nėra",
   noIncidentsTitle: "Atvirų incidentų nėra",
   loading: "Įkeliama WatchFor būsena…",
   loadError: "Nepavyko įkelti WatchFor būsenos",

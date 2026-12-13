@@ -50,6 +50,8 @@ export interface WfMonitor {
   dashboard_url?: string | null;
   /** In a WatchFor maintenance window (alerts held). */
   maintenance?: boolean | null;
+  /** 0.4.5+: the last check failed but WatchFor opened no incident (not confirmed); the status stays up. */
+  last_check_failed?: boolean | null;
   in_home_assistant?: boolean | null;
 }
 
@@ -118,6 +120,8 @@ export interface WfWatch {
   integrations?: Record<string, { name: string; devices: number }> | null;
   battery_threshold?: number | null;
   ignored?: number | null;
+  /** 0.4.5+: offline TVs, speakers and consoles the switch doesn't count now ("Not counted: N"; before, part of ignored). */
+  not_counted?: number | null;
   /** 0.3.1+: when WatchFor was told "OK" after a problem; it closes the incident on that report. */
   ok_reported_at?: string | null;
   /** 0.3.1+: how WatchFor alerts on this watch; a failing "warning" watch is amber, "critical" red. */
@@ -132,6 +136,30 @@ export interface WfWatch {
   sensor_groups?: WfSensorGroups | null;
   /** 0.4.3+: entities the watch names that Home Assistant no longer has (removed or renamed). */
   missing?: string[] | null;
+  /** Backups (0.4.5+): when the last successful backup was. */
+  last_success_at?: string | null;
+}
+
+/** What "Needs attention" adds when all is clear (integration 0.4.5+): only data the integration already has. */
+export interface WfExtras {
+  /** Maintenance windows starting within two weeks for monitors shown in Home Assistant (soonest first). */
+  maintenance?: { id: string; name: string; starts_at: string; duration_minutes?: number | null; monitor_ids?: string[] | null; url?: string | null }[] | null;
+  /** The incident seen resolving last (any monitor of the organization). */
+  last_resolved?: {
+    id: string | number;
+    title?: string | null;
+    monitor_id?: string | null;
+    monitor_name?: string | null;
+    started_at?: string | null;
+    resolved_at?: string | null;
+    url?: string | null;
+  } | null;
+  /** What automations already do with WatchFor. */
+  usage?: { automations?: boolean; flash?: boolean; announce?: boolean } | null;
+  /** Tips someone closed for good (every user and device). */
+  tips_dismissed?: string[] | null;
+  /** WatchFor offers sensor groups for a watch's monitor and none is on: that monitor in WatchFor. */
+  sensor_groups_offer?: string | null;
 }
 
 /**
@@ -188,6 +216,7 @@ export interface WfEntry {
   monitors?: WfMonitor[] | null;
   hosts?: WfHost[] | null;
   watches?: WfWatch[] | null;
+  extras?: WfExtras | null;
 }
 
 export interface StatusPayload {

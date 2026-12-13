@@ -12,7 +12,7 @@ import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
-import { integrationPath, openSettings, setSettings } from "./settings";
+import { integrationPath, openSettings, setSettings, leftOutChip } from "./settings";
 import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
@@ -459,6 +459,15 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
       }
+      .note.blip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .note.blip .icon {
+        width: 16px;
+        height: 16px;
+      }
       .sg .sg-list {
         margin-top: 6px;
       }
@@ -742,6 +751,9 @@ export class WatchforDetail extends LitElement {
       </header>
       <div class="body" tabindex="0" role="region" aria-labelledby="wf-d-title">
         ${this._stats(i, statusText, numLoc, lang, now)}
+        ${i.kind === "monitors" && i.m.last_check_failed && !open.length
+          ? html`<div class="note blip">${icon(ICONS.unknown, "icon sm")}<span>${t.lastCheckFailed}</span></div>`
+          : nothing}
         ${i.kind === "monitors" ? this._latestSection(now, lang, numLoc) : nothing}
         ${open.map(
           (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
@@ -874,19 +886,22 @@ export class WatchforDetail extends LitElement {
     const s = w.scope && typeof w.scope.integrations === "number" ? w.scope : null;
     const t = this.t;
     const admin = !!this.hass?.user?.is_admin;
-    if (!s && !(admin && typeof w.ignored === "number" && w.ignored > 0)) return nothing;
+    const ignored = typeof w.ignored === "number" ? w.ignored : 0;
+    const notCounted = typeof w.not_counted === "number" ? w.not_counted : 0;
+    if (!s && !(admin && ignored + notCounted > 0)) return nothing;
     const settings = (ev: Event) => {
       ev.preventDefault();
       this.close();
       if (this.hass) openSettings(this.renderRoot, this.hass, this._item?.entryId, "device_health");
     };
-    const ignored = typeof w.ignored === "number" ? w.ignored : 0;
+    // "Ignored: 1 · Not counted: 1": left out by hand, and TVs the switch doesn't count (the list says which).
+    const chip = leftOutChip(ignored, notCounted, t);
     return html`<div class="scope note">
       ${s ? t.watchScope(s.watched, s.integrations, s.batteries) : nothing}${s && admin
         ? html` · <a href=${integrationPath(this._item?.entryId)} @click=${settings}>${t.change}</a>`
         : nothing}
-      ${admin && ignored > 0
-        ? html`<a class="chip tone-neutral ignored" href=${integrationPath(this._item?.entryId)} @click=${settings}>${icon(ICONS.hide)}${t.ignoredChip(ignored)}</a>`
+      ${admin && chip
+        ? html`<a class="chip tone-neutral ignored" href=${integrationPath(this._item?.entryId)} @click=${settings}>${icon(ICONS.hide)}${chip}</a>`
         : nothing}
     </div>`;
   }

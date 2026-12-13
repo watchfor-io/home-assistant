@@ -49,9 +49,10 @@ async def async_setup_entry(
     )
 
 
-def _occurrences(
+def occurrences(
     window: MaintenanceWindow, start: datetime, end: datetime
 ) -> list[CalendarEvent]:
+    """A window's occurrences that overlap [start, end)."""
     if window.starts_at is None or window.state == "disabled":
         return []
     length = timedelta(minutes=max(window.duration_minutes, 1))
@@ -103,7 +104,7 @@ class MaintenanceCalendar(OrgEntity, CalendarEntity):
         now = dt_util.utcnow()
         upcoming: list[CalendarEvent] = []
         for window in self._windows():
-            upcoming.extend(_occurrences(window, now, now + timedelta(days=60)))
+            upcoming.extend(occurrences(window, now, now + timedelta(days=60)))
         upcoming.sort(key=lambda e: e.start_datetime_local)
         return upcoming[0] if upcoming else None
 
@@ -113,6 +114,6 @@ class MaintenanceCalendar(OrgEntity, CalendarEntity):
     ) -> list[CalendarEvent]:
         events: list[CalendarEvent] = []
         for window in self._windows():
-            events.extend(_occurrences(window, start_date, end_date))
+            events.extend(occurrences(window, start_date, end_date))
         events.sort(key=lambda e: e.start_datetime_local)
         return events

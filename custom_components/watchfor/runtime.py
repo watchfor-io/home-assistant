@@ -9,6 +9,7 @@ from .api import WatchForClient
 
 if TYPE_CHECKING:
     from .coordinator import WatchForCoordinator
+    from .extras import DashboardExtras
     from .heartbeats import HeartbeatManager
 
 
@@ -23,3 +24,5 @@ class WatchForRuntime:
     organization_name: str
     can_write: bool
     org_device_id: str | None = None
+    # Dismissed tips and the last resolved incident (the dashboard's extras).
+    extras: DashboardExtras | None = None

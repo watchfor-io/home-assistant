@@ -9,7 +9,7 @@ minutes. Steady state is about two requests a minute.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, override
@@ -164,6 +164,8 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self.client = client
         # The latest incident seen resolving, per monitor (since start).
         self.last_resolved: dict[str, Incident] = {}
+        # Told about every incident that resolves (the dashboard remembers it).
+        self.on_resolved: Callable[[Incident], None] | None = None
         self._base_interval = timedelta(seconds=interval)
         self._want_metrics = want_metrics
         self._want_maintenance = want_maintenance
@@ -506,9 +508,12 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
     def _fire_events(self, events: tuple[IncidentEvent, ...]) -> None:
         for event in events:
             incident = event.incident
-            if event.event_type == EVENT_TYPE_RESOLVED and incident.monitor_id:
-                # For the status entity's last_incident_* (memory only).
-                self.last_resolved[incident.monitor_id] = incident
+            if event.event_type == EVENT_TYPE_RESOLVED:
+                if incident.monitor_id:
+                    # For the status entity's last_incident_* (memory only).
+                    self.last_resolved[incident.monitor_id] = incident
+                if self.on_resolved is not None:
+                    self.on_resolved(incident)
             self.hass.bus.async_fire(
                 EVENT_INCIDENT,
                 incident_event_data(self.hass, self.config_entry, self.client, event),

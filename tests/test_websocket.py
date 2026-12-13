@@ -38,6 +38,7 @@ from .conftest import (
 )
 
 MONITOR_KEYS = {
+    "last_check_failed",
     "id",
     "name",
     "type",
@@ -134,6 +135,7 @@ async def test_status_payload(
         "incidents",
         "hosts",
         "watches",
+        "extras",
         "available",
     }
     assert entry["entry_id"] == loaded.entry_id
@@ -196,6 +198,7 @@ async def test_status_payload(
         "tags": ["prod"],
         "dashboard_url": f"{DASH}/monitors/mon_api",
         "maintenance": False,
+        "last_check_failed": False,
         "in_home_assistant": True,
     }
     website = monitors[4]
@@ -262,6 +265,7 @@ async def test_status_payload(
         "entity_id": "binary_sensor.watchfor_acme_home_backups",
         "device_id": loaded.runtime_data.org_device_id,
         "triggers": ["watch_problem", "watch_ok"],
+        "last_success_at": None,
         "sensor_groups": None,
         "problems": 1,
         "items": [

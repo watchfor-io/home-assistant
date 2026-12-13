@@ -5,7 +5,7 @@ import type { Strings } from "./i18n";
 import { toMillis } from "./format";
 import { collectItems, isRecovering, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
-import type { StatusPayload } from "./types";
+import type { StatusPayload, WfEntry } from "./types";
 import type { KpiFilter } from "./viewstate";
 
 /** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
@@ -28,6 +28,8 @@ export interface IncidentRow {
 
 export interface Base {
   items: Item[];
+  /** The organizations in scope (their extras feed the all-clear card). */
+  entries: WfEntry[];
   details: Map<string, WatchDetails | null>;
   expiries: Expiry[];
   incidents: IncidentRow[];
@@ -69,6 +71,7 @@ export function baseFor(
   let docs: SearchDoc[] | null = null;
   const base: Base = {
     items,
+    entries,
     details,
     expiries: collectExpiries(payload, scope),
     incidents: collectIncidents(payload, items, scope.entryId),

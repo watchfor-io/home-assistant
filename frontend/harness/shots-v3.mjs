@@ -41,7 +41,18 @@ const CASES = {
   // 0.4.0: sensor groups (the water leak watch's detail dialog)
   "sensor-groups": ["view=v2&scenario=owner&variant=sensorgroups", null, "@open:Water leak"],
   "sensor-groups-lt": ["view=v2&scenario=owner&variant=sensorgroups&lang=lt", null, "@open:Water leak"],
+  // 0.4.5: all clear — coming up, recently, one tip; Needs attention and Home health the same height
+  "allclear-items": ["view=v2&scenario=owner&variant=allclear-items", null],
+  "allclear-tip": ["view=v2&scenario=owner&variant=allclear-tip", null],
+  "allclear-empty": ["view=v2&scenario=owner&variant=allclear-empty", null],
+  "allclear-many-watches": ["view=v2&scenario=owner&variant=allclear-many", null],
+  "allclear-tip-lt": ["view=v2&scenario=owner&variant=allclear-tip&lang=lt", null],
+  "allclear-items-lt": ["view=v2&scenario=owner&variant=allclear-items&lang=lt", null],
+  problems: ["view=v2&scenario=owner", null],
+  "problems-lt": ["view=v2&scenario=owner&lang=lt", null],
 };
+// WIDTHS=1440,2560,390 for more sizes (default desktop and phone).
+const WIDTHS = (process.env.WIDTHS ?? "1440,390").split(",").map(Number);
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -49,7 +60,7 @@ const browser = await chromium.launch();
 for (const [name, [query, tile, typed, storage]] of Object.entries(CASES)) {
   if (only.length && !only.includes(name)) continue;
   for (const theme of ["light", "dark"]) {
-    for (const width of [1440, 390]) {
+    for (const width of WIDTHS) {
       const page = await browser.newPage({ viewport: { width, height: width > 500 ? 1000 : 900 }, deviceScaleFactor: width > 500 ? 1 : 2 });
       if (storage) {
         await page.addInitScript((items) => {
