@@ -4,6 +4,22 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.4.1 — 2026-12-13
+
+### Fixed
+
+- **"This Home Assistant is online" works on the Free plan** (reported in
+  #17). The online watch asked WatchFor for a heartbeat every minute, which
+  the Free plan doesn't allow ("Check interval must be at least 3 min"), so
+  the watch was never created and a repair stayed open. It now uses the
+  plan's shortest heartbeat period (a minute on paid plans, 3 minutes on
+  Free) and keeps the silence you chose: on Free it still alerts after about
+  5 minutes without contact (3 min + 2 min grace). If WatchFor refuses a
+  period anyway, the integration retries once with the minimum WatchFor
+  names, and the repair clears once the watch exists. After an upgrade or a
+  downgrade the period follows the plan (one change, only when it differs).
+  *Configure › Advanced settings* shows after how long WatchFor alerts.
+
 ## 0.4.0 — unreleased
 
 ### New

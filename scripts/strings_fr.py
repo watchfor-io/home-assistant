@@ -402,7 +402,7 @@ S = {
                     "report_ok_items": "Chaque rapport envoyé à WatchFor liste les capteurs surveillés qui ont un problème ; avec cette option, il liste aussi ceux qui vont bien (nom, pièce, état), jusqu'à 10 Ko. Désactivé : uniquement les problèmes et les totaux.",
                     "send_entity_ids": "Uniquement pour les surveillances que WatchFor juge (groupes de capteurs) : les rapports contiennent l’ID d’entité de chaque capteur (p. ex. binary_sensor.kitchen_leak), utile pour l’assistance. Désactivé : seulement une clé impossible à relier (les noms sont toujours envoyés).",
                     "poll_interval": "Fréquence à laquelle Home Assistant demande les nouveautés à WatchFor (toutes les 60 s ≈ 1 à 2 requêtes par minute).",
-                    "silence_minutes": "La surveillance « Home Assistant en ligne » alerte quand WatchFor ne reçoit rien pendant ce temps.",
+                    "silence_minutes": "La surveillance « Home Assistant en ligne » alerte quand WatchFor ne reçoit rien pendant ce temps. Avec ces réglages et votre forfait, WatchFor alerte après environ {alive_detect} min sans contact.",
                     "restart_grace_minutes": "Un redémarrage planifié ouvre une fenêtre de maintenance de cette durée, pour qu'il ne déclenche pas d'alerte.",
                     "unavailable_minutes": "La santé des appareils considère un appareil comme disparu quand il reste indisponible pendant ce temps.",
                     "include_unknown": "Certaines intégrations affichent « Inconnu » au lieu d'« Indisponible » quand un appareil a disparu.",

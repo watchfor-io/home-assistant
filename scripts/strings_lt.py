@@ -392,7 +392,7 @@ S = {
                     "report_ok_items": "Kiekviena ataskaita WatchFor išvardija stebimus jutiklius su problema; įjungus – ir tvarkingus (pavadinimas, sritis, būsena), iki 10 KB. Išjungus – tik problemos ir skaičiai.",
                     "send_entity_ids": "Tik patikroms, kurias vertina WatchFor (jutiklių grupės): ataskaitose yra kiekvieno jutiklio subjekto ID (pvz., binary_sensor.kitchen_leak) – tai padeda pagalbai. Išjungus – tik neatsekamas raktas (pavadinimai vis tiek siunčiami).",
                     "poll_interval": "Kaip dažnai Home Assistant klausia WatchFor naujienų (kas 60 s – apie 1–2 užklausos per minutę).",
-                    "silence_minutes": "Patikra „Home Assistant veikia“ įspėja, kai WatchFor tiek laiko nieko negirdi.",
+                    "silence_minutes": "Patikra „Home Assistant veikia“ įspėja, kai WatchFor tiek laiko nieko negirdi. Su šiais nustatymais ir jūsų planu WatchFor įspėja maždaug po {alive_detect} min be ryšio.",
                     "restart_grace_minutes": "Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra.",
                     "unavailable_minutes": "Prietaisų būklė laiko prietaisą dingusiu, kai jis tiek laiko nepasiekiamas.",
                     "include_unknown": "Kai kurios integracijos dingusį prietaisą rodo kaip „nežinoma“, o ne „nepasiekiama“.",

@@ -61,6 +61,7 @@ from .const import (
     MAX_HOST_DEVICES,
     MAX_MONITOR_DEVICES,
     METRICS_REFRESH_INTERVAL,
+    PLAN_REFRESH,
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
@@ -163,6 +164,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._want_metrics = want_metrics
         self._want_maintenance = want_maintenance
         self.plan: Plan | None = None
+        self._plan_read_at: datetime | None = None
         self._last_full: datetime | None = None
         self._last_metrics: datetime | None = None
         self._last_maintenance: datetime | None = None
@@ -286,11 +288,15 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         now = dt_util.utcnow()
         previous = self.data
         summary = await self.client.get_summary()
-        if self.plan is None:
+        if self._plan_read_at is None or now - self._plan_read_at >= PLAN_REFRESH:
+            # Read now and then (plans change); never a reason to fail.
+            self._plan_read_at = now
             try:
                 self.plan = await self.client.get_plan()
             except WatchForForbiddenError:
                 self.plan = None
+            except WatchForError as err:
+                LOGGER.debug("Plan not read, keeping the last one: %s", err)
 
         fingerprint = summary.fingerprint
         need_full = (

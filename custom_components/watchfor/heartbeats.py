@@ -25,6 +25,7 @@ from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import hashlib
+import re
 import secrets
 import time
 from typing import TYPE_CHECKING, Any, Final
@@ -160,6 +161,54 @@ ICON_HINTS_MDI: Final = {
     "custom": "mdi:eye-check-outline",
 }
 RESTART_WINDOW_SUFFIX: Final = "Home Assistant restart"
+# A heartbeat period WatchFor refused, with no minimum in its message: try this.
+INTERVAL_FALLBACK_SECONDS: Final = 300
+# "Check interval must be at least 3 min for heartbeat monitors on your plan."
+_AT_LEAST = re.compile(r"at least\s+((?:\d+\s*(?:h|min|s)\b\s*)+)", re.IGNORECASE)
+_UNITS: Final = {"h": 3600, "min": 60, "s": 1}
+# After a failed attempt to fit the online monitor to the plan, wait this long.
+RECONCILE_RETRY: Final = timedelta(hours=1)
+
+
+def alive_period(plan_min_seconds: int | None) -> int:
+    """The online monitor's period: a minute, or the plan's heartbeat minimum."""
+    return max(ALIVE_PERIOD_SECONDS, plan_min_seconds or 0)
+
+
+def alive_grace(silence_minutes: int, period: int) -> int:
+    """Grace after the period, so WatchFor alerts after the chosen silence.
+
+    WatchFor alerts when no ping came for period + grace; at least a minute
+    of grace stays (a longer plan minimum then lengthens the silence).
+    """
+    return max(silence_minutes * 60 - period, 60)
+
+
+def alive_detect_seconds(silence_minutes: int, period: int) -> int:
+    """How long Home Assistant can be silent before WatchFor alerts."""
+    return period + alive_grace(silence_minutes, period)
+
+
+def interval_floor(err: WatchForError) -> int | None:
+    """The shortest period WatchFor would take, from its refusal (else None).
+
+    "... at least 3 min ..." gives 180; a refusal about the interval without
+    a number gives INTERVAL_FALLBACK_SECONDS.
+    """
+    if err.status is None or not 400 <= err.status < 500:
+        return None
+    if match := _AT_LEAST.search(err.message):
+        total = sum(
+            int(n) * _UNITS[unit.lower()]
+            for n, unit in re.findall(r"(\d+)\s*(h|min|s)\b", match.group(1), re.I)
+        )
+        if total > 0:
+            return total
+    if "interval" in err.message.lower():
+        return INTERVAL_FALLBACK_SECONDS
+    return None
+
+
 STOP_CALL_TIMEOUT: Final = 6.0
 RESTART_WINDOW_CLEANUP_DELAY: Final = 90.0
 OCCURRENCE_MIN_GAP: Final = 60.0
@@ -205,6 +254,7 @@ def _heartbeat_settings(
     options: Mapping[str, Any],
     key: str,
     spec: WatchSpec | None,
+    period: int = ALIVE_PERIOD_SECONDS,
 ) -> tuple[str, str, dict[str, Any]]:
     """Name, description and heartbeat schedule of one preset or watch."""
     if spec is not None:
@@ -224,8 +274,8 @@ def _heartbeat_settings(
         silence = int(options.get(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES))
         schedule: dict[str, Any] = {
             "scheduleMode": "period",
-            "periodSeconds": ALIVE_PERIOD_SECONDS,
-            "graceSeconds": max(silence * 60 - ALIVE_PERIOD_SECONDS, 60),
+            "periodSeconds": period,
+            "graceSeconds": alive_grace(silence, period),
         }
     elif spec is not None and spec.is_schedule:
         schedule = {
@@ -250,29 +300,52 @@ async def async_create_heartbeat(
     *,
     key: str,
     spec: WatchSpec | None = None,
+    min_period: int | None = None,
 ) -> dict[str, str]:
     """Create the heartbeat monitor for one preset or watch.
+
+    ``min_period`` is the plan's heartbeat minimum (for the online monitor's
+    period); a refusal that names a longer one is retried once with it.
 
     Returns ``{"monitor_id", "ping_url", "name"}`` for the entry data.
     Raises WatchForError (WatchForForbiddenError for plan limits and
     read-only keys) when WatchFor refuses.
     """
     tags = await async_monitor_tags(hass, options)
-    name, description, schedule = _heartbeat_settings(hass, options, key, spec)
-    monitor = await client.create_heartbeat(
-        name,
-        period_seconds=schedule.get("periodSeconds"),
-        grace_seconds=schedule["graceSeconds"],
-        cron_expression=schedule.get("cronExpression"),
-        timezone=schedule.get("timezone"),
-        tags=tags,
-        description=description,
-    )
+    period = alive_period(min_period)
+
+    async def create(period: int) -> tuple[Monitor, str]:
+        name, description, schedule = _heartbeat_settings(
+            hass, options, key, spec, period
+        )
+        monitor = await client.create_heartbeat(
+            name,
+            period_seconds=schedule.get("periodSeconds"),
+            grace_seconds=schedule["graceSeconds"],
+            cron_expression=schedule.get("cronExpression"),
+            timezone=schedule.get("timezone"),
+            tags=tags,
+            description=description,
+        )
+        return monitor, name
+
+    try:
+        monitor, name = await create(period)
+    except WatchForError as err:
+        # The plan wants a longer period than we knew: once, with its minimum.
+        floor = interval_floor(err) if key == PRESET_ALIVE else None
+        if floor is None or floor <= period:
+            raise
+        period = floor
+        monitor, name = await create(period)
     await _tune_rules(client, monitor, key=key, spec=spec, fresh=True)
     if not monitor.ping_url:
         refreshed = await client.get_monitor(monitor.id)
         monitor = refreshed
-    return {"monitor_id": monitor.id, "ping_url": monitor.ping_url or "", "name": name}
+    ref = {"monitor_id": monitor.id, "ping_url": monitor.ping_url or "", "name": name}
+    if key == PRESET_ALIVE:
+        ref["period"] = str(period)
+    return ref
 
 
 async def async_update_heartbeat(
@@ -283,6 +356,7 @@ async def async_update_heartbeat(
     key: str,
     spec: WatchSpec | None,
     ref: Mapping[str, Any],
+    min_period: int | None = None,
 ) -> dict[str, str]:
     """Change an existing heartbeat monitor in place.
 
@@ -290,20 +364,42 @@ async def async_update_heartbeat(
     Only when the monitor no longer exists in WatchFor is a new one created.
     """
     monitor_id = str(ref.get("monitor_id") or "")
-    name, description, schedule = _heartbeat_settings(hass, options, key, spec)
-    try:
+    period = alive_period(min_period)
+
+    async def update(period: int) -> tuple[Monitor, str]:
+        name, description, schedule = _heartbeat_settings(
+            hass, options, key, spec, period
+        )
         monitor = await client.update_monitor(
             monitor_id,
             {"name": name, "description": description, "config": schedule},
         )
+        return monitor, name
+
+    try:
+        try:
+            monitor, name = await update(period)
+        except WatchForNotFoundError:
+            raise
+        except WatchForError as err:
+            floor = interval_floor(err) if key == PRESET_ALIVE else None
+            if floor is None or floor <= period:
+                raise
+            period = floor
+            monitor, name = await update(period)
     except WatchForNotFoundError:
-        return await async_create_heartbeat(hass, client, options, key=key, spec=spec)
+        return await async_create_heartbeat(
+            hass, client, options, key=key, spec=spec, min_period=min_period
+        )
     await _tune_rules(client, monitor, key=key, spec=spec)
-    return {
+    result = {
         "monitor_id": monitor_id,
         "ping_url": str(monitor.ping_url or ref.get("ping_url") or ""),
         "name": name,
     }
+    if key == PRESET_ALIVE:
+        result["period"] = str(period)
+    return result
 
 
 async def _tune_rules(
@@ -438,6 +534,9 @@ class HeartbeatManager:
         )
         self.sensor_salt = str(entry.data.get(CONF_SENSOR_KEY_SALT) or "")
         self.instance = ""
+        # Fitting the online monitor's period to the plan (a task at a time).
+        self._reconcile_task: asyncio.Task[None] | None = None
+        self._reconcile_failed: datetime | None = None
         self.booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
         self._reading_groups = False
 
@@ -494,7 +593,12 @@ class HeartbeatManager:
                 continue
             try:
                 stored[key] = await async_create_heartbeat(
-                    self.hass, self.client, self.entry.options, key=key, spec=spec
+                    self.hass,
+                    self.client,
+                    self.entry.options,
+                    key=key,
+                    spec=spec,
+                    min_period=self.plan_heartbeat_min(),
                 )
                 created.append(key)
             except WatchForForbiddenError as err:
@@ -513,6 +617,73 @@ class HeartbeatManager:
                 self.hass, DOMAIN, f"heartbeat_failed_{self.entry.entry_id}"
             )
         return created
+
+    def plan_heartbeat_min(self) -> int | None:
+        """The plan's heartbeat minimum, from the plan the coordinator read."""
+        runtime = getattr(self.entry, "runtime_data", None)
+        coordinator = getattr(runtime, "coordinator", None)
+        plan = getattr(coordinator, "plan", None)
+        return plan.heartbeat_min_seconds if plan is not None else None
+
+    def alive_period_now(self) -> int:
+        """The online monitor's period as set in WatchFor (60 s before 0.4.1)."""
+        ref = (self.entry.data.get(CONF_HEARTBEATS) or {}).get(PRESET_ALIVE) or {}
+        period = str(ref.get("period") or "")
+        return int(period) if period.isdigit() else ALIVE_PERIOD_SECONDS
+
+    @callback
+    def _plan_changed(self) -> None:
+        """A plan (re)read: fit the online monitor's period if it differs."""
+        runtime = getattr(self.entry, "runtime_data", None)
+        plan = getattr(getattr(runtime, "coordinator", None), "plan", None)
+        stored = self.entry.data.get(CONF_HEARTBEATS) or {}
+        if (
+            plan is None
+            or not self.can_write
+            or self._stopping
+            or PRESET_ALIVE not in stored
+            or PRESET_ALIVE not in self._enabled_keys()
+            or alive_period(plan.heartbeat_min_seconds) == self.alive_period_now()
+            or (self._reconcile_task is not None and not self._reconcile_task.done())
+        ):
+            return
+        if (
+            self._reconcile_failed is not None
+            and dt_util.utcnow() - self._reconcile_failed < RECONCILE_RETRY
+        ):
+            return
+        self._reconcile_task = self.entry.async_create_background_task(
+            self.hass, self._async_fit_alive(), "watchfor online heartbeat period"
+        )
+
+    async def _async_fit_alive(self) -> None:
+        """One write: the online monitor's period and grace for the plan now."""
+        stored = dict(self.entry.data.get(CONF_HEARTBEATS) or {})
+        try:
+            ref = await async_update_heartbeat(
+                self.hass,
+                self.client,
+                self.entry.options,
+                key=PRESET_ALIVE,
+                spec=None,
+                ref=stored[PRESET_ALIVE],
+                min_period=self.plan_heartbeat_min(),
+            )
+        except WatchForError as err:
+            self._reconcile_failed = dt_util.utcnow()
+            LOGGER.debug("Could not fit the online monitor to the plan: %s", err)
+            return
+        # WatchFor wanted longer than the plan said: keep that, and don't ask
+        # again on every poll.
+        wanted = alive_period(self.plan_heartbeat_min())
+        self._reconcile_failed = (
+            None if int(ref.get("period") or wanted) == wanted else dt_util.utcnow()
+        )
+        stored[PRESET_ALIVE] = {**stored[PRESET_ALIVE], **ref}
+        self.hass.config_entries.async_update_entry(
+            self.entry, data={**self.entry.data, CONF_HEARTBEATS: stored}
+        )
+        self._notify()
 
     @callback
     def _issue_heartbeat_failed(self, err: WatchForError, *, plan_limit: bool) -> None:
@@ -548,6 +719,12 @@ class HeartbeatManager:
                 data={**self.entry.data, CONF_SENSOR_KEY_SALT: self.sensor_salt},
             )
         await self.async_provision_missing()
+        # The plan may have changed (an upgrade, a downgrade): fit the online
+        # monitor's period now and whenever the plan is read again.
+        self._plan_changed()
+        runtime = getattr(self.entry, "runtime_data", None)
+        if (coordinator := getattr(runtime, "coordinator", None)) is not None:
+            self._unsubs.append(coordinator.async_add_listener(self._plan_changed))
         stored: Mapping[str, Any] = self.entry.data.get(CONF_HEARTBEATS) or {}
         for key, spec in self._enabled_keys().items():
             ref = stored.get(key)
@@ -1391,8 +1568,11 @@ class HeartbeatManager:
             silence = int(
                 self.entry.options.get(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES)
             )
+            # Pinged every minute; WatchFor alerts after period + grace.
             every: int | None = ALIVE_PERIOD_SECONDS
-            alert_after: int | None = silence * 60
+            alert_after: int | None = alive_detect_seconds(
+                silence, self.alive_period_now()
+            )
         elif runner.evaluator is not None and not runner.evaluator.sends_keepalive:
             every, alert_after = None, None
         else:

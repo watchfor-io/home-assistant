@@ -403,7 +403,7 @@ S = {
                     "report_ok_items": "Jeder Bericht an WatchFor listet die überwachten Sensoren mit Problem auf; ist das an, auch die fehlerfreien (Name, Bereich, Zustand), bis 10 KB. Aus: nur Probleme und Anzahlen.",
                     "send_entity_ids": "Nur für Wächter, die WatchFor bewertet (Sensorgruppen): Die Berichte enthalten die Entitäts-ID jedes Sensors (z. B. binary_sensor.kitchen_leak), das hilft dem Support. Aus: nur ein nicht rückverfolgbarer Schlüssel (Namen werden weiter gesendet).",
                     "poll_interval": "Wie oft Home Assistant WatchFor nach Neuigkeiten fragt (alle 60 s ≈ 1–2 Anfragen pro Minute).",
-                    "silence_minutes": "Der Wächter „Home Assistant online“ alarmiert, wenn WatchFor so lange nichts hört.",
+                    "silence_minutes": "Der Wächter „Home Assistant online“ alarmiert, wenn WatchFor so lange nichts hört. Mit diesen Einstellungen und Ihrem Tarif alarmiert WatchFor nach etwa {alive_detect} Min. ohne Kontakt.",
                     "restart_grace_minutes": "Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst.",
                     "unavailable_minutes": "Der Gerätezustand zählt ein Gerät als ausgefallen, wenn es so lange nicht verfügbar ist.",
                     "include_unknown": "Manche Integrationen zeigen „Unbekannt“ statt „Nicht verfügbar“, wenn ein Gerät ausgefallen ist.",

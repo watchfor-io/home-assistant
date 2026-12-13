@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.4.0"
+VERSION: Final = "0.4.1"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -153,6 +153,8 @@ DASHBOARD_STRATEGY: Final = "custom:watchfor"
 
 # Polling cadence (WatchFor → Home Assistant).
 FULL_REFRESH_INTERVAL: Final = timedelta(minutes=5)
+# The plan is read again this often (an upgrade or downgrade shows up).
+PLAN_REFRESH: Final = timedelta(hours=1)
 METRICS_REFRESH_INTERVAL: Final = timedelta(minutes=5)
 MAINTENANCE_REFRESH_INTERVAL: Final = timedelta(minutes=15)
 # Certificate and domain expiry from a monitor's own page (all plans): each

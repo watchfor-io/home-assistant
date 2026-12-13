@@ -65,6 +65,7 @@ class RecreateHeartbeatFlow(RepairsFlow):
                 entry.options,
                 key=self.key,
                 spec=spec,
+                min_period=entry.runtime_data.heartbeats.plan_heartbeat_min(),
             )
         except WatchForError as err:
             return self.async_abort(
