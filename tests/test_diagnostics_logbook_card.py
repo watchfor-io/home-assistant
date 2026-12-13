@@ -52,6 +52,9 @@ async def test_diagnostics_api_key(
         "monitor_id": "hb_alive",
         "ping_url": "**REDACTED**",
         "name": "Home · alive",
+        "period": "60",
+        "grace": "240",
+        "plan_min": "0",
     }
     assert result["entry"]["options"]["watches"][0]["target"] == "**REDACTED**"
     assert result["can_write"] is True
@@ -219,7 +222,7 @@ async def test_card_registered(hass: HomeAssistant) -> None:
     assert config.cache_headers is True
     add_js.assert_called_once()
     url = add_js.call_args.args[1]
-    assert url.startswith("/watchfor_static/watchfor-card.js?v=0.4.1-")
+    assert url.startswith("/watchfor_static/watchfor-card.js?v=0.4.2-")
     assert len(url.rsplit("-", 1)[1]) == 10
     assert hass.data[card_module.DATA_CARD_REGISTERED] is True
 

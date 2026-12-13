@@ -4,6 +4,19 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.4.2 — 2026-12-13
+
+### Fixed
+
+- **The online monitor is fitted once per plan, not again and again.** When
+  WatchFor wanted a longer heartbeat period than the plan advertised, the
+  integration set it back every hour and on every reload. It now remembers
+  the plan minimum it fitted for and changes the period only when that
+  changes. A new plan is noticed when it is read, even if no monitor changed.
+- **Changing "Alert when Home Assistant is silent for" reaches WatchFor.**
+  The online monitor's grace followed the setting only when the monitor was
+  created; now a change is written at once (one change, the period kept).
+
 ## 0.4.1 — 2026-12-13
 
 ### Fixed
