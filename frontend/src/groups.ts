@@ -222,10 +222,11 @@ export function quietItems(w: WfWatch): DetailItem[] {
 
 export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
   // Quiet (not counted) lines are no problem: see quietItems().
-  if (Array.isArray(w.items) && w.items.some((x) => !!x && !x.quiet)) {
+  if (Array.isArray(w.items) && w.items.some((x) => !!x && !x.quiet && x.kind !== "removed")) {
     const counts: Partial<Record<DetailKind, number>> = {};
     const all = w.items
-      .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !x.quiet)
+      // 0.5.0: removed sensors have their own block (watchfor-gone) with the fixes.
+      .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !x.quiet && x.kind !== "removed")
       .map((x) => {
         const kind = kindOf(x.kind);
         const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;

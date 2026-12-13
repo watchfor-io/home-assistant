@@ -60,6 +60,7 @@ from .options_flow import (
     device_scope_options,
     monitors_options,
 )
+from .silenced import SilencedMemo
 from .watches import DeviceHealthEvaluator, integration_name
 
 LOGGER = logging.getLogger(__name__)
@@ -473,6 +474,16 @@ def ws_settings_set(
             ", ".join(changed),
         )
         hass.config_entries.async_update_entry(entry, options=options)
+        # Ignored & paused (0.5.0): who left it out, for the card.
+        memo = SilencedMemo(entry.runtime_data.extras)
+        for key, prefix in (
+            ("exclude_device", "exd"),
+            ("exclude_entity", "exe"),
+            ("snooze_device", "dev"),
+            ("snooze_battery", "bat"),
+        ):
+            if key in changes and connection.user is not None:
+                memo.note_by(f"{prefix}:{changes[key]}", connection.user.name or "?")
         # Remembering "keep watching" changes nothing that runs: no reload,
         # but the dashboard's suggestion card must update now.
         if changed != [CONF_ABANDON_DISMISSED]:

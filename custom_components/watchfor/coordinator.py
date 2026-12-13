@@ -166,6 +166,13 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self.last_resolved: dict[str, Incident] = {}
         # Told about every incident that resolves (the dashboard remembers it).
         self.on_resolved: Callable[[Incident], None] | None = None
+        # 0.5.0: a monitor whose open incident is only about sensors gone from
+        # Home Assistant at warning severity (set by the heartbeat manager).
+        # Its incident fires no event: no speaker or light reacts to it.
+        self.quiet_monitor: Callable[[str], bool] | None = None
+        self.quiet_incidents: set[int] = set()
+        # (incident id, event type) of the last poll's events kept quiet.
+        self.quiet_events: set[tuple[int, str]] = set()
         self._base_interval = timedelta(seconds=interval)
         self._want_metrics = want_metrics
         self._want_maintenance = want_maintenance
@@ -506,14 +513,32 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
     @callback
     def _fire_events(self, events: tuple[IncidentEvent, ...]) -> None:
+        self.quiet_events = set()
         for event in events:
             incident = event.incident
+            if (
+                event.event_type == EVENT_TYPE_OPENED
+                and incident.monitor_id
+                and self.quiet_monitor is not None
+                and self.quiet_monitor(incident.monitor_id)
+            ):
+                self.quiet_incidents.add(incident.id)
+            quiet = incident.id in self.quiet_incidents
             if event.event_type == EVENT_TYPE_RESOLVED:
+                self.quiet_incidents.discard(incident.id)
                 if incident.monitor_id:
                     # For the status entity's last_incident_* (memory only).
                     self.last_resolved[incident.monitor_id] = incident
                 if self.on_resolved is not None:
                     self.on_resolved(incident)
+            if quiet:
+                self.quiet_events.add((incident.id, event.event_type))
+                LOGGER.debug(
+                    "Incident %s (%s) is about removed sensors: no event",
+                    incident.id,
+                    event.event_type,
+                )
+                continue
             self.hass.bus.async_fire(
                 EVENT_INCIDENT,
                 incident_event_data(self.hass, self.config_entry, self.client, event),

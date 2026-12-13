@@ -74,7 +74,8 @@ async def test_get(
     assert set(health["devices"]) >= {"zha", "mqtt", "mobile_app"}
     assert health["batteries"] == health["devices"]
     assert health["battery_threshold"] == 20
-    assert health["excluded_devices"] == [{"id": "gone-device", "name": None}]
+    # 0.5.0: a device deleted from Home Assistant leaves the list by itself.
+    assert health["excluded_devices"] == []
     assert result["monitors"] == {
         "scope": "all",
         "tags": ["home-assistant"],
@@ -157,7 +158,7 @@ async def test_exclude_and_include(
             {"exclude_device": device.id},
         ):
             await _ws(client, {"type": "watchfor/settings/set", "changes": changes})
-        assert loaded.options["exclude_devices"] == sorted(["gone-device", device.id])
+        assert loaded.options["exclude_devices"] == [device.id]
         assert loaded.options["exclude_entities"] == ["sensor.leak"]
         await _ws(
             client,
@@ -169,7 +170,7 @@ async def test_exclude_and_include(
                 },
             },
         )
-    assert loaded.options["exclude_devices"] == ["gone-device"]
+    assert loaded.options["exclude_devices"] == []
     assert loaded.options["exclude_entities"] == []
 
 

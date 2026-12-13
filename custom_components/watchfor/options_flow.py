@@ -57,6 +57,9 @@ from .const import (
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
+    CONF_GONE_ALL,
+    CONF_GONE_NEW_SENSOR,
+    CONF_GONE_SOME,
     CONF_HEARTBEATS,
     CONF_IGNORE_MEDIA,
     CONF_IGNORE_ORPHANED,
@@ -79,6 +82,9 @@ from .const import (
     CONF_WATCHES,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
     DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_GONE_ALL,
+    DEFAULT_GONE_NEW_SENSOR,
+    DEFAULT_GONE_SOME,
     DEFAULT_IGNORE_MEDIA,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_RESTART_GRACE_MINUTES,
@@ -87,7 +93,11 @@ from .const import (
     DEFAULT_UNAVAILABLE_MINUTES,
     DEFAULT_UPDATE_DAYS,
     DOMAIN,
+    GONE_ALL_MODES,
+    GONE_SOME_MODES,
     MIN_POLL_INTERVAL,
+    NEW_SENSOR_ASK,
+    NEW_SENSOR_AUTO,
     PRESET_ZIGBEE,
     PRIVACY_URL,
     SCOPE_ALL,
@@ -95,12 +105,14 @@ from .const import (
     SCOPE_TAGS,
     TAG_HOME_ASSISTANT,
 )
+from .fixes import Fix, apply_fixes
 from .heartbeats import (
     alive_detect_seconds,
     async_create_heartbeat,
     async_delete_entry_monitors,
     async_update_heartbeat,
 )
+from .repairs import SensorSteps
 from .watches import (
     CONDITION_ABOVE,
     CONDITION_ATTRIBUTE_IS,
@@ -115,6 +127,7 @@ from .watches import (
     TRIGGER_AUTOMATION,
     TRIGGER_EVENT,
     TRIGGER_STATE,
+    CustomEvaluator,
     WatchSpec,
     describe_rule,
     has_target,
@@ -323,13 +336,25 @@ def coordinator_label(coordinator: ZigbeeCoordinator) -> str:
     return coordinator.name
 
 
-class WatchForOptionsFlow(OptionsFlowWithReload):
+class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
     """Options flow."""
 
     def __init__(self) -> None:
         """Initialize."""
         self._draft: dict[str, Any] = {}
         self._editing: str | None = None
+        # Fixing gone sensors (0.5.0): what is left to go through, and the fixes.
+        self.queue: list[tuple[str, str]] = []
+        self.fixes: list[Fix] = []
+
+    @property
+    def entry_id(self) -> str:  # type: ignore[override]
+        """The entry being configured (for the sensor steps)."""
+        return self.config_entry.entry_id
+
+    async def _async_done(self) -> ConfigFlowResult:
+        options, _ = apply_fixes(self.config_entry.options, self.fixes)
+        return self.async_create_entry(data=options)
 
     def _loaded(self) -> bool:
         return self.config_entry.state is ConfigEntryState.LOADED
@@ -345,7 +370,7 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
             menu.append("manage_watches")
         if self._sensor_groups():
             menu.append("sensor_groups")
-        menu += ["presets", "devices", "monitors", "ai", "advanced"]
+        menu += ["presets", "devices", "monitors", "gone", "ai", "advanced"]
         return self.async_show_menu(step_id="init", menu_options=menu)
 
     # -------------------------------------------------------- sensor groups
@@ -506,6 +531,8 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             if value_key in user_input:
                 user_input["value"] = str(user_input.pop(value_key))
+            if user_input.get("gone_action") == "default":
+                user_input["gone_action"] = ""
             if str(user_input.get("attribute", "")).casefold() in LOCATION_ATTRIBUTES:
                 errors["attribute"] = "attribute_private"
             else:
@@ -561,6 +588,14 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
             ] = _number(0, 1440, 1, "min")
         fields[probatio.Required("severity", default=d.get("severity", "warning"))] = (
             _severity_selector()
+        )
+        fields[
+            probatio.Required("gone_action", default=d.get("gone_action") or "default")
+        ] = SelectSelector(
+            SelectSelectorConfig(
+                options=["default", *GONE_ALL_MODES],
+                translation_key="gone_action",
+            )
         )
         return self.async_show_form(
             step_id="watch_details",
@@ -658,6 +693,11 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         """Show the plain-language rule; save creates the WatchFor monitor."""
         draft = dict(self._draft)
         draft.setdefault("id", self._editing or uuid.uuid4().hex[:12])
+        if has_target(draft.get("target") or {}) or draft.get("integration"):
+            # Something to watch again: no longer waiting for a sensor.
+            draft["waiting"] = False
+            draft.pop("waiting_for", None)
+            draft.pop("waiting_since", None)
         spec = WatchSpec.from_dict(draft)
         ids = resolve_entities(self.hass, spec.target, spec.integration)
         preview = describe_rule(self.hass, spec, ids)
@@ -737,6 +777,18 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             watch = next(w for w in watches if w["id"] == user_input["watch"])
             action = user_input["action"]
+            if action == "fix_sensors":
+                key = WatchSpec.from_dict(watch).key
+                runner = self.config_entry.runtime_data.heartbeats.runners.get(key)
+                evaluator = runner.evaluator if runner else None
+                missing = (
+                    evaluator.missing if isinstance(evaluator, CustomEvaluator) else []
+                )
+                if not missing:
+                    return self.async_abort(reason="nothing_gone")
+                self.queue = [(key, e) for e in missing]
+                result: ConfigFlowResult = await self.async_step_sensor()
+                return result
             if action == "edit":
                 self._editing = watch["id"]
                 self._draft = dict(watch)
@@ -779,6 +831,7 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                         SelectSelectorConfig(
                             options=[
                                 "edit",
+                                "fix_sensors",
                                 "remove_delete",
                                 "remove_pause",
                                 "remove_keep",
@@ -792,13 +845,31 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
         )
 
     def _watch_label(self, watch: Mapping[str, Any]) -> str:
-        """The rule of a watch, or that WatchFor judges it (sensor groups)."""
+        """The rule of a watch, or that WatchFor judges it (sensor groups).
+
+        0.5.0: a watch that waits for a sensor, or names gone ones, says so.
+        """
         spec = WatchSpec.from_dict(watch)
+        lang = describe.language(self.hass)
         heartbeats = self.config_entry.runtime_data.heartbeats
         runner = heartbeats.runners.get(spec.key)
+        evaluator = runner.evaluator if runner is not None else None
+        if spec.waiting:
+            return describe.text(lang, "waiting_for_sensor")
         if runner is not None and runner.values is not None:
-            return describe.text(describe.language(self.hass), "judged_by_watchfor")
-        return describe_rule(self.hass, spec)
+            label = describe.text(lang, "judged_by_watchfor")
+        else:
+            label = describe_rule(self.hass, spec)
+        if isinstance(evaluator, CustomEvaluator) and evaluator.missing:
+            label += " · ⚠ " + describe.text(
+                lang,
+                "reason_missing",
+                count=len(evaluator.missing),
+                items=describe.join_items(
+                    lang, [evaluator.name_of(e) for e in evaluator.missing]
+                ),
+            )
+        return label
 
     # ------------------------------------------------------------- presets
 
@@ -1042,6 +1113,52 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """The AI step when no AI conversation agent is set up yet."""
         return await self.async_step_ai(user_input)
+
+    # ---------------------------------------------------- sensors disappear
+
+    async def async_step_gone(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """What a watch does when its sensors leave Home Assistant."""
+        options = self.config_entry.options
+        if user_input is not None:
+            return self.async_create_entry(data={**options, **user_input})
+        o = options.get
+        return self.async_show_form(
+            step_id="gone",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(
+                        CONF_GONE_ALL, default=o(CONF_GONE_ALL, DEFAULT_GONE_ALL)
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(GONE_ALL_MODES),
+                            translation_key="gone_all",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                    probatio.Required(
+                        CONF_GONE_SOME, default=o(CONF_GONE_SOME, DEFAULT_GONE_SOME)
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(GONE_SOME_MODES),
+                            translation_key="gone_some",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                    probatio.Required(
+                        CONF_GONE_NEW_SENSOR,
+                        default=o(CONF_GONE_NEW_SENSOR, DEFAULT_GONE_NEW_SENSOR),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[NEW_SENSOR_ASK, NEW_SENSOR_AUTO],
+                            translation_key="gone_new_sensor",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                }
+            ),
+        )
 
     # ------------------------------------------------------------ advanced
 

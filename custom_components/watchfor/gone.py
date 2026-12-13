@@ -1,0 +1,887 @@
+"""What the watches do when sensors leave Home Assistant (0.5.0).
+
+The heartbeat manager owns one ``GoneSensors``. It keeps the sensor memory
+(snapshots and "gone since" clocks across reloads and restarts), follows
+renamed entities, raises one Repairs issue per watch with gone sensors (or
+one for a whole move from one integration to another), sends one combined
+notification in "notification only" mode, pauses the WatchFor monitor of a
+watch that waits for a sensor (and resumes only what it paused), sets the
+severity of a watch's "Run Failed" rule for a gone-sensors problem, and
+drops deleted devices and entities from the ignore lists.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+import time
+from typing import TYPE_CHECKING, Any, Final
+
+from homeassistant.components import persistent_notification
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
+from homeassistant.helpers.event import async_call_later
+
+from . import describe
+from .api import WatchForError, WatchForNotFoundError
+from .const import (
+    CONF_EXCLUDE_DEVICES,
+    CONF_EXCLUDE_ENTITIES,
+    CONF_GONE_ALL,
+    CONF_GONE_NEW_SENSOR,
+    CONF_GONE_SOME,
+    CONF_HEARTBEATS,
+    CONF_MEDIA_COUNTED,
+    CONF_SNOOZED_BATTERIES,
+    CONF_SNOOZED_DEVICES,
+    DEFAULT_GONE_ALL,
+    DEFAULT_GONE_NEW_SENSOR,
+    DEFAULT_GONE_SOME,
+    DOMAIN,
+    GONE_ALL_MODES,
+    GONE_CRITICAL,
+    GONE_NOTIFY,
+    GONE_SOME_MODES,
+    GONE_WARNING,
+    LOGGER,
+    NEW_SENSOR_AUTO,
+    REPAIRS_URL,
+)
+from .fixes import REPLACE, Fix, apply_fixes, async_save, follow_renames
+from .sensors import (
+    Candidate,
+    candidates,
+    display_name,
+    integration_down,
+    renamed_to,
+    safety_kind,
+    shared_memory,
+)
+from .watches import CustomEvaluator, WatchResult, WatchSpec, integration_name
+
+if TYPE_CHECKING:
+    from .heartbeats import HeartbeatManager, Runner
+
+# Repairs issue ids (entry id and watch key or platform follow).
+MISSING_ISSUE_PREFIX: Final = "watch_missing"
+MOVED_ISSUE_PREFIX: Final = "sensors_moved"
+NEW_SENSOR_ISSUE_PREFIX: Final = "new_sensor"
+NOTIFICATION_PREFIX: Final = "watchfor_sensors_gone"
+# A move: this many sensors of one integration gone within this window.
+MOVE_MIN_SENSORS: Final = 3
+MOVE_WINDOW: Final = timedelta(hours=2)
+# After a rule's severity changes, WatchFor takes a moment to use it.
+RULE_SETTLE_SECONDS: Final = 60.0
+# Candidates are looked up at most this often per sensor (the card asks a lot).
+SUGGEST_TTL_SECONDS: Final = 60.0
+# A new entity: look for waiting watches this long after the last one.
+OFFER_DEBOUNCE_SECONDS: Final = 5.0
+# Watches counted gone together share one notification.
+NOTIFY_DEBOUNCE_SECONDS: Final = 5.0
+PAUSED_WAITING: Final = "waiting"
+# The monitor status is read from WatchFor at most this often (a watch whose
+# monitor isn't among the ones the coordinator reads).
+STATUS_TTL_SECONDS: Final = 300.0
+
+
+class GoneSensors:
+    """Gone sensors of one entry's watches."""
+
+    def __init__(self, manager: HeartbeatManager) -> None:
+        """Nothing runs until ``async_start``."""
+        self.manager = manager
+        self.hass: HomeAssistant = manager.hass
+        self.entry = manager.entry
+        self.memory = shared_memory(self.hass, self.entry.entry_id)
+        self._issues_seen: dict[str, tuple[str, ...]] = {}
+        self._moved_seen: dict[str, tuple[str, ...]] = {}
+        self._notified_seen: tuple[str, ...] | None = None
+        self._offers_seen: dict[str, str] = {}
+        self._suggested: dict[str, tuple[float, Candidate | None]] = {}
+        self._renaming: set[str] = set()
+        # watch key → (monotonic time, monitor status) read from WatchFor.
+        self._status: dict[str, tuple[float, str]] = {}
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._offer_timer: CALLBACK_TYPE | None = None
+        self._notify_timer: CALLBACK_TYPE | None = None
+        # Incidents HA keeps quiet about (gone sensors at warning severity).
+        self.quiet_incidents: set[int] = set()
+
+    # ------------------------------------------------------------ lifecycle
+
+    async def async_load(self) -> None:
+        """Read the memory (before any evaluator is made)."""
+        await self.memory.async_load()
+
+    @callback
+    def async_start(self) -> None:
+        """Listen for renames, removals and new sensors; tidy the ignore lists."""
+        self._drop_deleted_from_lists()
+        keys = set(self.manager.runners)
+        kept: set[str] = set()
+        for runner in self.manager.runners.values():
+            if isinstance(runner.evaluator, CustomEvaluator):
+                kept |= runner.evaluator.watched()
+                kept |= {w["entity_id"] for w in runner.evaluator.spec.waiting_for}
+        self.memory.forget(kept, keys)
+        self._unsubs += [
+            self.hass.bus.async_listen(
+                er.EVENT_ENTITY_REGISTRY_UPDATED, self._entity_registry_changed
+            ),
+            self.hass.bus.async_listen(
+                dr.EVENT_DEVICE_REGISTRY_UPDATED, self._device_registry_changed
+            ),
+        ]
+        self._schedule_offers()
+
+    @callback
+    def async_stop(self) -> None:
+        """Stop listening (entry unload)."""
+        while self._unsubs:
+            self._unsubs.pop()()
+        if self._offer_timer is not None:
+            self._offer_timer()
+            self._offer_timer = None
+        if self._notify_timer is not None:
+            self._notify_timer()
+            self._notify_timer = None
+
+    # --------------------------------------------------------------- set-up
+
+    def modes(self, spec: WatchSpec) -> tuple[str, str]:
+        """(all gone, some gone) for a watch: its own choice, else the options."""
+        options = self.entry.options
+        every = spec.gone_action
+        if every not in GONE_ALL_MODES:
+            every = str(options.get(CONF_GONE_ALL) or DEFAULT_GONE_ALL)
+        if every not in GONE_ALL_MODES:
+            every = DEFAULT_GONE_ALL
+        some = str(options.get(CONF_GONE_SOME) or DEFAULT_GONE_SOME)
+        if some not in GONE_SOME_MODES:
+            some = DEFAULT_GONE_SOME
+        return every, some
+
+    @callback
+    def configure(self, evaluator: CustomEvaluator) -> None:
+        """Give a custom watch its modes, the snapshots and its gone clock."""
+        evaluator.gone_all_mode, evaluator.gone_some_mode = self.modes(evaluator.spec)
+        for item in evaluator.spec.waiting_for:
+            entity_id = str(item["entity_id"])
+            if entity_id not in self.memory.snapshots:
+                self.memory.snapshots[entity_id] = {
+                    k: v for k, v in item.items() if k != "entity_id"
+                }
+        evaluator.snapshots = self.memory.snapshots
+        evaluator.gone_since = self.memory.gone_clock(evaluator.spec.key)
+
+    # ----------------------------------------------------- after evaluation
+
+    @callback
+    def after_evaluate(self, runner: Runner, evaluator: CustomEvaluator) -> None:
+        """Keep the memory, follow renames, keep Repairs and the notification in step."""
+        self.memory.set_gone_clock(runner.key, evaluator.gone_since)
+        self.memory.remember(
+            self.hass,
+            (e for e in evaluator.watched() if e not in evaluator.gone_since),
+        )
+        self._follow_renames(evaluator)
+        self._sync_moved()
+        self._sync_issue(runner, evaluator)
+        self._schedule_notification()
+
+    @callback
+    def _schedule_notification(self) -> None:
+        """One notification per burst (a move takes many watches at once)."""
+        if self._notify_timer is not None:
+            return
+
+        @callback
+        def fire(_: datetime) -> None:
+            self._notify_timer = None
+            self._sync_notification()
+
+        self._notify_timer = async_call_later(self.hass, NOTIFY_DEBOUNCE_SECONDS, fire)
+
+    @callback
+    def _follow_renames(self, evaluator: CustomEvaluator) -> None:
+        """A gone entity the registry knows under a new id: the watch follows it."""
+        renames: dict[str, str] = {}
+        for entity_id in evaluator.gone_since:
+            new = renamed_to(self.hass, self.memory.snapshots.get(entity_id))
+            if new and new != entity_id and new not in self._renaming:
+                renames[entity_id] = new
+        if renames:
+            self._apply_renames(renames)
+
+    @callback
+    def _apply_renames(self, renames: Mapping[str, str]) -> None:
+        options, done = follow_renames(self.entry.options, renames)
+        if not done:
+            return
+        self._renaming |= set(renames.values())
+        for old, new in renames.items():
+            if old in self.memory.snapshots:
+                self.memory.snapshots[new] = self.memory.snapshots[old]
+        self.memory.save()
+        async_save(
+            self.hass, self.entry, options, done, who="renamed in Home Assistant"
+        )
+
+    # ---------------------------------------------------------------- Repairs
+
+    def gone_watches(self) -> list[tuple[Runner, CustomEvaluator]]:
+        """Watches with gone sensors (counted), in the manager's order."""
+        found: list[tuple[Runner, CustomEvaluator]] = []
+        for runner in self.manager.runners.values():
+            evaluator = runner.evaluator
+            if isinstance(evaluator, CustomEvaluator) and evaluator.missing:
+                found.append((runner, evaluator))
+        return found
+
+    def moves(self) -> dict[str, list[tuple[str, str]]]:
+        """Platform → [(watch key, entity id)] for sensors that moved away together.
+
+        At least three sensors of one integration gone within two hours of
+        each other: someone moved them (ZHA → Zigbee2MQTT), one issue for all.
+        """
+        rows: dict[str, list[tuple[str, str, datetime | None]]] = {}
+        for runner, evaluator in self.gone_watches():
+            for entity_id in evaluator.missing:
+                platform = (self.memory.snapshots.get(entity_id) or {}).get("platform")
+                if platform:
+                    rows.setdefault(str(platform), []).append(
+                        (runner.key, entity_id, evaluator.gone_since.get(entity_id))
+                    )
+        found: dict[str, list[tuple[str, str]]] = {}
+        for platform, items in rows.items():
+            if len({e for _, e, _ in items}) < MOVE_MIN_SENSORS:
+                continue
+            times = [t for _, _, t in items if t is not None]
+            if times and max(times) - min(times) > MOVE_WINDOW:
+                continue
+            found[platform] = [(k, e) for k, e, _ in items]
+        return found
+
+    def _moved_entities(self) -> set[tuple[str, str]]:
+        return {pair for pairs in self.moves().values() for pair in pairs}
+
+    @callback
+    def _sync_moved(self) -> None:
+        """One issue per integration the sensors moved away from."""
+        prefix = f"{MOVED_ISSUE_PREFIX}_{self.entry.entry_id}_"
+        moves = self.moves()
+        settling = any(
+            isinstance(r.evaluator, CustomEvaluator) and r.evaluator.pending
+            for r in self.manager.runners.values()
+        )
+        if not settling:
+            # Not while sensors are still being counted again after a start.
+            for domain, issue_id in list(ir.async_get(self.hass).issues):
+                platform = issue_id.removeprefix(prefix)
+                if (
+                    domain == DOMAIN
+                    and issue_id.startswith(prefix)
+                    and platform not in moves
+                ):
+                    self._moved_seen.pop(platform, None)
+                    ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        for platform, pairs in moves.items():
+            signature = tuple(sorted(f"{k}|{e}" for k, e in pairs))
+            if self._moved_seen.get(platform) == signature:
+                continue
+            self._moved_seen[platform] = signature
+            matched = 0
+            targets: dict[str, int] = {}
+            for key, entity_id in pairs:
+                best = self.suggestion(key, entity_id)
+                if best is not None and best.strong:
+                    matched += 1
+                    targets[best.integration] = targets.get(best.integration, 0) + 1
+            lang = describe.language(self.hass)
+            to = max(targets, key=lambda p: targets[p]) if targets else ""
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                prefix + platform,
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="sensors_moved",
+                translation_placeholders={
+                    "count": str(len({e for _, e in pairs})),
+                    "from": integration_name(self.hass, platform),
+                    "to": self._integration_label(to)
+                    if to
+                    else describe.text(lang, "another_integration"),
+                    "matched": str(matched),
+                },
+                data={"entry_id": self.entry.entry_id, "platform": platform},
+            )
+
+    def _integration_label(self, platform: str) -> str:
+        """Zigbee2MQTT for MQTT entities of a Zigbee2MQTT install, else the name."""
+        if platform == "mqtt":
+            for device in dr.async_get(self.hass).devices:
+                if device.manufacturer == "Zigbee2MQTT":
+                    return "Zigbee2MQTT"
+        return integration_name(self.hass, platform)
+
+    @callback
+    def _sync_issue(self, runner: Runner, evaluator: CustomEvaluator) -> None:
+        """A Repairs issue (with Fix) while a watch names gone sensors."""
+        moved = self._moved_entities()
+        shown = tuple(e for e in evaluator.missing if (runner.key, e) not in moved)
+        if runner.key in self._issues_seen and self._issues_seen[runner.key] == shown:
+            return
+        issue_id = f"{MISSING_ISSUE_PREFIX}_{self.entry.entry_id}_{runner.key}"
+        if not shown:
+            if evaluator.pending and not moved:
+                # Still gone, only not counted again yet (just started): the
+                # issue stays as it is (and so does an "Ignore" on it).
+                return
+            self._issues_seen[runner.key] = shown
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        self._issues_seen[runner.key] = shown
+        lang = describe.language(self.hass)
+        names = [evaluator.name_of(e) for e in shown]
+        hint = ""
+        if len(shown) == 1 and (best := self.suggestion(runner.key, shown[0])):
+            hint = describe.text(
+                lang,
+                "suggest_same" if best.strong else "suggest_maybe",
+                name=names[0],
+                candidate=best.name,
+                entity_id=best.entity_id,
+            )
+        every = not (evaluator.watched() - set(evaluator.missing))
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=True,
+            # Nothing protected at all is more than a note.
+            severity=ir.IssueSeverity.ERROR if every else ir.IssueSeverity.WARNING,
+            translation_key="watch_sensors_gone",
+            translation_placeholders={
+                "watch": runner.name,
+                "count": str(len(shown)),
+                "entities": describe.join_items(lang, names[:5])
+                + (
+                    f" {describe.text(lang, 'and_more', count=len(names) - 5)}"
+                    if len(names) > 5
+                    else ""
+                ),
+                "hint": hint,
+            },
+            data={"entry_id": self.entry.entry_id, "key": runner.key},
+        )
+
+    @callback
+    def drop_stale_issues(self) -> None:
+        """At start: issues of watches removed since, or whose sensors are back."""
+        keys = self.manager.enabled_specs()
+        for prefix in (MISSING_ISSUE_PREFIX, NEW_SENSOR_ISSUE_PREFIX):
+            start = f"{prefix}_{self.entry.entry_id}_"
+            for domain, issue_id in list(ir.async_get(self.hass).issues):
+                if domain != DOMAIN or not issue_id.startswith(start):
+                    continue
+                spec = keys.get(issue_id.removeprefix(start))
+                if spec is None or (
+                    prefix == MISSING_ISSUE_PREFIX
+                    and not self.memory.gone.get(spec.key)
+                ):
+                    ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
+    # ----------------------------------------------------------- suggestions
+
+    def suggestion(self, key: str, entity_id: str) -> Candidate | None:
+        """The best replacement for a gone sensor (cached for a minute)."""
+        cache_key = f"{key}|{entity_id}"
+        now = time.monotonic()
+        cached = self._suggested.get(cache_key)
+        if cached is not None and now - cached[0] < SUGGEST_TTL_SECONDS:
+            return cached[1]
+        found = self.candidates(key, entity_id, limit=1)
+        best = found[0] if found and found[0].score > 0 else None
+        self._suggested[cache_key] = (now, best)
+        return best
+
+    def candidates(
+        self, key: str, entity_id: str, *, limit: int = 6
+    ) -> list[Candidate]:
+        """Replacements for a gone sensor, best first (not what the watch has)."""
+        runner = self.manager.runners.get(key)
+        evaluator = runner.evaluator if runner else None
+        exclude = (
+            evaluator.watched() if isinstance(evaluator, CustomEvaluator) else set()
+        )
+        return candidates(
+            self.hass,
+            self.memory.snapshots.get(entity_id),
+            entity_id,
+            exclude=exclude,
+            limit=limit,
+        )
+
+    # ---------------------------------------------------------- notification
+
+    @callback
+    def _sync_notification(self) -> None:
+        """One notification for every watch whose sensors are all gone (notification mode)."""
+        lang = describe.language(self.hass)
+        lines: list[str] = []
+        pairs: set[str] = set()
+        for runner, evaluator in self.gone_watches():
+            result = runner.result
+            if (
+                result is None
+                or result.gone != "all"
+                or evaluator.gone_all_mode != GONE_NOTIFY
+            ):
+                continue
+            pairs |= {f"{runner.key}|{e}" for e in evaluator.missing}
+            lines.append(
+                f"**{runner.name}**: {evaluator.gone_reason(lang, every=True)}"
+            )
+        signature = tuple(sorted(pairs))
+        if signature == self._notified_seen:
+            return
+        self._notified_seen = signature
+        notification_id = f"{NOTIFICATION_PREFIX}_{self.entry.entry_id}"
+        if not pairs:
+            persistent_notification.async_dismiss(self.hass, notification_id)
+            if self.memory.notified:
+                self.memory.notified = set()
+                self.memory.save()
+            return
+        if pairs <= self.memory.notified:
+            # Told already (maybe dismissed): not again for the same sensors.
+            return
+        self.memory.notified |= pairs
+        self.memory.save()
+        persistent_notification.async_create(
+            self.hass,
+            "\n\n".join(lines),
+            title=describe.text(lang, "gone_notification_title"),
+            notification_id=notification_id,
+        )
+
+    # --------------------------------------------------------- before a report
+
+    def _ref(self, key: str) -> dict[str, Any]:
+        return dict((self.entry.data.get(CONF_HEARTBEATS) or {}).get(key) or {})
+
+    @callback
+    def _set_ref(self, key: str, **changes: Any) -> None:
+        heartbeats = dict(self.entry.data.get(CONF_HEARTBEATS) or {})
+        ref = dict(heartbeats.get(key) or {})
+        for name, value in changes.items():
+            if value is None:
+                ref.pop(name, None)
+            else:
+                ref[name] = value
+        heartbeats[key] = ref
+        self.hass.config_entries.async_update_entry(
+            self.entry, data={**self.entry.data, CONF_HEARTBEATS: heartbeats}
+        )
+
+    def _coordinator_status(self, runner: Runner) -> str | None:
+        """The monitor's status as the coordinator last read it (None: not read)."""
+        coordinator = getattr(
+            getattr(self.entry, "runtime_data", None), "coordinator", None
+        )
+        data = getattr(coordinator, "data", None)
+        monitor = data.monitors.get(runner.monitor_id) if data is not None else None
+        return monitor.status if monitor is not None else None
+
+    def paused_in_watchfor(self, runner: Runner) -> bool:
+        """Paused in WatchFor by a person (not by Home Assistant for waiting)."""
+        if self._ref(runner.key).get("paused") == PAUSED_WAITING:
+            return False
+        status = self._coordinator_status(runner)
+        if status is None and (cached := self._status.get(runner.key)) is not None:
+            status = cached[1]
+        return status == "paused"
+
+    async def async_paused(self, runner: Runner) -> bool:
+        """The monitor is paused in WatchFor (by anyone): report nothing at all.
+
+        From the coordinator's data when it has the monitor, else read from
+        WatchFor at most every 5 minutes. Reports start again once it is
+        resumed.
+        """
+        if self._ref(runner.key).get("paused") == PAUSED_WAITING:
+            return True
+        status = self._coordinator_status(runner)
+        if status is not None:
+            return status == "paused"
+        now = time.monotonic()
+        cached = self._status.get(runner.key)
+        if cached is None or now - cached[0] >= STATUS_TTL_SECONDS:
+            try:
+                monitor = await self.manager.client.get_monitor(runner.monitor_id)
+            except WatchForError as err:
+                # Not known: as before (a 404 shows on the report itself).
+                LOGGER.debug("Status of %s not read: %s", runner.monitor_id, err)
+                return cached is not None and cached[1] == "paused"
+            cached = (now, monitor.status)
+            self._status[runner.key] = cached
+        return cached[1] == "paused"
+
+    def spec_severity(self, runner: Runner) -> str:
+        """The severity the watch itself has (its "Run Failed" rule)."""
+        return self.manager.severity_of(runner)
+
+    async def async_before_report(self, runner: Runner, result: WatchResult) -> bool:
+        """Get WatchFor ready for this result; False: send nothing now."""
+        ref = self._ref(runner.key)
+        if result.waiting:
+            await self._async_wait(runner, ref)
+            return False
+        if ref.get("paused") == PAUSED_WAITING and not await self._async_resume(runner):
+            return False
+        if result.silent:
+            if runner.sent_ok is False:
+                # An incident is open: close it with the reason (sensor removed).
+                await self.manager.ping(runner, ok=True, body=result.reason)
+            return False
+        if result.ok is not False:
+            return True
+        own = self.spec_severity(runner)
+        wanted = (
+            result.severity
+            if result.gone_only and result.severity in (GONE_CRITICAL, GONE_WARNING)
+            else own
+        )
+        current = self.memory.rules.get(runner.key, own)
+        if not result.gone_only and runner.gone_fail_open and current != own:
+            # A real problem while a gone-sensors incident is open at another
+            # severity: close that one, so the real one opens as it should.
+            if await self.manager.ping(runner, ok=True, body=runner.sent_reason):
+                runner.gone_fail_open = False
+        if wanted != current:
+            if not await self._async_set_rule(runner, wanted, own):
+                # Never a gone-sensors incident at the wrong severity.
+                return not result.gone_only
+            runner.settle_until = time.monotonic() + RULE_SETTLE_SECONDS
+        if runner.settle_until is not None:
+            wait = runner.settle_until - time.monotonic()
+            if wait > 0:
+                self.manager.evaluate_later(runner, wait)
+                return False
+            runner.settle_until = None
+        return True
+
+    @callback
+    def after_report(
+        self, runner: Runner, *, ok: bool, result: WatchResult | None
+    ) -> None:
+        """A report went out: remember a gone-only incident; put the rule back."""
+        if not ok:
+            runner.gone_fail_open = bool(result is not None and result.gone_only)
+            return
+        runner.gone_fail_open = False
+        own = self.spec_severity(runner)
+        if self.memory.rules.get(runner.key, own) != own:
+            self.manager.background(
+                self._async_set_rule(runner, own, own),
+                f"watchfor rule severity {runner.key}",
+            )
+
+    async def _async_set_rule(self, runner: Runner, severity: str, own: str) -> bool:
+        """Set the severity of the watch's "Run Failed" rule in WatchFor."""
+        client = self.manager.client
+        try:
+            for rule in await client.list_alert_rules(runner.monitor_id):
+                if "heartbeat.run_failed" in rule.metric and rule.severity != severity:
+                    await client.update_alert_rule(
+                        runner.monitor_id, rule.id, {"severity": severity}
+                    )
+        except WatchForError as err:
+            LOGGER.debug("Could not set the severity of %s: %s", runner.key, err)
+            return False
+        if severity == own:
+            self.memory.rules.pop(runner.key, None)
+        else:
+            self.memory.rules[runner.key] = severity
+        self.memory.save()
+        return True
+
+    async def _async_wait(self, runner: Runner, ref: Mapping[str, Any]) -> None:
+        """Waiting for a sensor: resolve what is open, then pause the monitor.
+
+        No report at all (a waiting watch never tells WatchFor "OK" or
+        "problem"): an open incident is resolved through the API, then the
+        monitor is paused with its history kept.
+        """
+        if ref.get("paused") == PAUSED_WAITING or runner.missing:
+            return
+        client = self.manager.client
+        try:
+            monitor = await client.get_monitor(runner.monitor_id)
+        except WatchForNotFoundError:
+            runner.missing = True
+            self.manager.issue_missing(runner)
+            return
+        except WatchForError as err:
+            LOGGER.debug("Could not read %s: %s", runner.monitor_id, err)
+            return
+        self._status[runner.key] = (time.monotonic(), monitor.status)
+        if monitor.status == "paused":
+            # Someone paused it in WatchFor: leave it so (never resumed by us).
+            return
+        try:
+            for incident in await client.list_incidents(
+                monitor_id=runner.monitor_id, max_items=10
+            ):
+                if incident.status != "resolved":
+                    await client.resolve_incident(incident.id)
+            await client.pause_monitor(runner.monitor_id)
+        except WatchForError as err:
+            LOGGER.debug("Could not pause %s: %s", runner.monitor_id, err)
+            return
+        self._status[runner.key] = (time.monotonic(), "paused")
+        self._set_ref(runner.key, paused=PAUSED_WAITING)
+        runner.gone_fail_open = False
+        runner.sent_ok = None
+        LOGGER.info(
+            "%s waits for a sensor: its WatchFor monitor is paused (history kept)",
+            runner.name,
+        )
+
+    async def _async_resume(self, runner: Runner) -> bool:
+        """A sensor again: resume the monitor Home Assistant paused."""
+        try:
+            await self.manager.client.resume_monitor(runner.monitor_id)
+        except WatchForNotFoundError:
+            runner.missing = True
+            self.manager.issue_missing(runner)
+            return False
+        except WatchForError as err:
+            LOGGER.debug("Could not resume %s: %s", runner.monitor_id, err)
+            return False
+        self._set_ref(runner.key, paused=None)
+        self._status[runner.key] = (time.monotonic(), "active")
+        runner.sent_ok = None
+        LOGGER.info(
+            "%s has a sensor again: its WatchFor monitor is resumed", runner.name
+        )
+        return True
+
+    def quiet_monitor(self, monitor_id: str) -> bool:
+        """An incident of this monitor is only about gone sensors, at warning.
+
+        Home Assistant fires no ``watchfor_incident`` event for it, so no
+        speaker or light automation reacts to a removed sensor.
+        """
+        for runner in self.manager.runners.values():
+            if runner.monitor_id != monitor_id or not runner.gone_fail_open:
+                continue
+            return (
+                self.memory.rules.get(runner.key, self.spec_severity(runner))
+                != GONE_CRITICAL
+            )
+        return False
+
+    # -------------------------------------------------- waiting: a new sensor
+
+    @callback
+    def _schedule_offers(self) -> None:
+        if self._offer_timer is not None:
+            self._offer_timer()
+
+        @callback
+        def fire(_: datetime) -> None:
+            self._offer_timer = None
+            self.offer_new_sensors()
+
+        self._offer_timer = async_call_later(self.hass, OFFER_DEBOUNCE_SECONDS, fire)
+
+    @callback
+    def offer_new_sensors(self) -> None:
+        """A waiting watch and the same sensor is back (same hardware): ask or take it."""
+        auto = (
+            self.entry.options.get(CONF_GONE_NEW_SENSOR, DEFAULT_GONE_NEW_SENSOR)
+            == NEW_SENSOR_AUTO
+        )
+        fixes: list[Fix] = []
+        lang = describe.language(self.hass)
+        for runner in self.manager.runners.values():
+            evaluator = runner.evaluator
+            if not isinstance(evaluator, CustomEvaluator) or not evaluator.spec.waiting:
+                continue
+            issue_id = f"{NEW_SENSOR_ISSUE_PREFIX}_{self.entry.entry_id}_{runner.key}"
+            offer: tuple[str, Candidate] | None = None
+            for item in evaluator.spec.waiting_for:
+                old = str(item["entity_id"])
+                found = self.candidates(runner.key, old, limit=1)
+                if found and found[0].strong:
+                    offer = (old, found[0])
+                    break
+            if offer is None:
+                if self._offers_seen.pop(runner.key, None) is not None:
+                    ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+                continue
+            old, best = offer
+            if auto:
+                fixes.append(Fix(runner.key, old, REPLACE, best.entity_id))
+                continue
+            if self._offers_seen.get(runner.key) == best.entity_id:
+                continue
+            self._offers_seen[runner.key] = best.entity_id
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="new_sensor",
+                translation_placeholders={
+                    "watch": runner.name,
+                    "old": display_name(self.hass, old, self.memory.snapshots.get(old)),
+                    "new": best.name,
+                    "entity_id": best.entity_id,
+                },
+                data={
+                    "entry_id": self.entry.entry_id,
+                    "key": runner.key,
+                    "old": old,
+                    "new": best.entity_id,
+                },
+            )
+        if fixes:
+            options, done = apply_fixes(self.entry.options, fixes)
+            if async_save(
+                self.hass, self.entry, options, done, who="matching sensor found"
+            ):
+                persistent_notification.async_create(
+                    self.hass,
+                    describe.text(lang, "new_sensor_taken", items="; ".join(done)),
+                    title=describe.text(lang, "gone_notification_title"),
+                    notification_id=f"{NOTIFICATION_PREFIX}_{self.entry.entry_id}_new",
+                )
+
+    # --------------------------------------------------------------- registry
+
+    @callback
+    def _entity_registry_changed(self, event: Event[Any]) -> None:
+        data = event.data
+        action = data.get("action")
+        if action == "update" and (old := data.get("old_entity_id")):
+            new = str(data["entity_id"])
+            if any(
+                old
+                in (
+                    r.evaluator.watched()
+                    if isinstance(r.evaluator, CustomEvaluator)
+                    else ()
+                )
+                for r in self.manager.runners.values()
+            ):
+                self._apply_renames({str(old): new})
+        elif action == "remove":
+            self._drop_deleted_from_lists()
+        elif action == "create":
+            self._schedule_offers()
+
+    @callback
+    def _device_registry_changed(self, event: Event[Any]) -> None:
+        if event.data.get("action") == "remove":
+            self._drop_deleted_from_lists()
+
+    @callback
+    def _drop_deleted_from_lists(self) -> None:
+        """Deleted devices and entities leave the Ignored / Count anyway lists, silently.
+
+        Only what is certainly deleted: a device id the device registry no
+        longer has, an entity id the entity registry lists as deleted.
+        """
+        options = dict(self.entry.options)
+        devices = dr.async_get(self.hass)
+        entities = er.async_get(self.hass)
+        deleted = {e.entity_id for e in entities.deleted_entities.values()}
+
+        def entity_gone(entity_id: str) -> bool:
+            return entity_id in deleted and entities.async_get(entity_id) is None
+
+        changed = False
+        for key in (CONF_EXCLUDE_DEVICES, CONF_MEDIA_COUNTED):
+            values = list(options.get(key) or [])
+            kept = [d for d in values if devices.async_get(d) is not None]
+            if kept != values:
+                options[key] = kept
+                changed = True
+        values = list(options.get(CONF_EXCLUDE_ENTITIES) or [])
+        kept = [e for e in values if not entity_gone(e)]
+        if kept != values:
+            options[CONF_EXCLUDE_ENTITIES] = kept
+            changed = True
+        snoozed = dict(options.get(CONF_SNOOZED_DEVICES) or {})
+        left = {d: v for d, v in snoozed.items() if devices.async_get(d) is not None}
+        if left != snoozed:
+            options[CONF_SNOOZED_DEVICES] = left
+            changed = True
+        batteries = dict(options.get(CONF_SNOOZED_BATTERIES) or {})
+        left = {e: v for e, v in batteries.items() if not entity_gone(e)}
+        if left != batteries:
+            options[CONF_SNOOZED_BATTERIES] = left
+            changed = True
+        if changed:
+            LOGGER.debug("Deleted devices or entities left the ignore lists")
+            self.manager.update_options_quietly(options)
+
+    # ------------------------------------------------------------------ card
+
+    def facts(self, runner: Runner) -> dict[str, Any]:
+        """For the card: the gone, turned-off and can't-report sensors, waiting."""
+        evaluator = runner.evaluator
+        if not isinstance(evaluator, CustomEvaluator):
+            return {}
+        gone = []
+        for entity_id in evaluator.missing:
+            snap = self.memory.snapshots.get(entity_id)
+            best = self.suggestion(runner.key, entity_id)
+            since = evaluator.gone_since.get(entity_id)
+            gone.append(
+                {
+                    "entity_id": entity_id,
+                    "name": evaluator.name_of(entity_id),
+                    "since": since.isoformat() if since else None,
+                    "safety": safety_kind(snap),
+                    "suggestion": best.as_dict() if best else None,
+                }
+            )
+        return {
+            "sensors_gone": gone,
+            "sensors_off": [
+                {"entity_id": e, "name": evaluator.name_of(e)}
+                for e in evaluator.disabled
+            ],
+            "cant_report": [
+                {
+                    "entity_id": e,
+                    "name": evaluator.name_of(e),
+                    "integration": integration_down(self.hass, e),
+                }
+                for e in evaluator.cant_report
+            ],
+            "waiting": evaluator.spec.waiting,
+            "waiting_for": [
+                {
+                    "entity_id": str(item["entity_id"]),
+                    "name": display_name(
+                        self.hass,
+                        str(item["entity_id"]),
+                        self.memory.snapshots.get(str(item["entity_id"])),
+                    ),
+                }
+                for item in evaluator.spec.waiting_for
+            ],
+            "paused_in_watchfor": self.paused_in_watchfor(runner),
+            "gone_mode": evaluator.gone_all_mode,
+            "fix_url": REPAIRS_URL,
+        }

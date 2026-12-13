@@ -318,8 +318,12 @@ class ValuesSender:
         if was_online != online:
             if online:
                 self._back_at[entity_id] = int(new.last_changed_timestamp)
-            # Devices coming back after a restart ride on the next snapshot.
-            if timestamp() < self._grace_until:
+            # Devices coming back after a restart (or a planned Zigbee2MQTT
+            # restart started from here) ride on the next snapshot.
+            quiet = self._manager.quiet_until
+            if timestamp() < self._grace_until or (
+                quiet is not None and timestamp() < quiet.timestamp()
+            ):
                 return URGENCY_NONE
             return URGENCY_NORMAL
         if (
@@ -532,6 +536,10 @@ class ValuesSender:
     async def _send(self, body: str, now: float) -> bool:
         """One values ping; False when it was not delivered."""
         runner = self._runner
+        if await self._manager.gone.async_paused(runner):
+            # Paused in WatchFor: nothing goes until it is resumed.
+            self._wait_until = now + VALUES_RETRY_SECONDS
+            return False
         # Counted when tried: WatchFor may have got it even if we didn't hear.
         self._sent_times.append(now)
         try:

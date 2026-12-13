@@ -155,7 +155,8 @@
           "devices": "Gerätezustand und Zigbee",
           "monitors": "In Home Assistant angezeigte Monitore",
           "ai": "KI-Assistenten verbinden",
-          "advanced": "Erweiterte Einstellungen"
+          "advanced": "Erweiterte Einstellungen",
+          "gone": "Wenn Sensoren verschwinden"
         },
         "menu_option_descriptions": {
           "add_watch": "Alarm von außen, wenn zu Hause etwas nicht stimmt – ein Wasserleck, eine offen gelassene Tür, ein zu warmer Gefrierschrank.",
@@ -165,7 +166,8 @@
           "devices": "Welche Integrationen der Gerätezustand überwacht, welche Überbleibsel ignoriert werden, Zigbee-Koordinatoren.",
           "monitors": "Welche WatchFor-Monitore hier zu Geräten werden, und das Dashboard in der Seitenleiste.",
           "ai": "Frag einen KI-Assistenten „Was ist ausgefallen?“ oder lass ihn Vorfälle quittieren.",
-          "advanced": "Zeiten, Schwellenwerte, ignorierte Geräte und was beim Entfernen passiert."
+          "advanced": "Zeiten, Schwellenwerte, ignorierte Geräte und was beim Entfernen passiert.",
+          "gone": "Was ein Wächter tut, wenn ein Sensor gelöscht, umbenannt oder neu gekoppelt wird."
         }
       },
       "add_watch": {
@@ -195,7 +197,8 @@
           "for_minutes": "Dauert mindestens",
           "stale_hours": "Keine Meldung seit mehr als",
           "stale_basis": "Als Lebenszeichen gilt",
-          "severity": "Dringlichkeit"
+          "severity": "Dringlichkeit",
+          "gone_action": "Wenn alle Sensoren dieses Wächters weg sind"
         },
         "data_description": {
           "below_value": "Eine Zahl in der Einheit der Entität, z. B. 20 für 20 %.",
@@ -205,7 +208,8 @@
           "attribute": "So, wie es in den Details der Entität unter „Attribute“ steht.",
           "for_minutes": "Kurze Aussetzer ignorieren: Nur alarmieren, wenn es so lange anhält.",
           "stale_basis": "Woran zu erkennen ist, dass die Entität noch lebt.",
-          "severity": "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser."
+          "severity": "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser.",
+          "gone_action": "Zum Beispiel „Kritischer Vorfall“ für deinen einzigen Rauchmelder."
         }
       },
       "watch_schedule": {
@@ -379,6 +383,43 @@
           "extra_tags": "Werden jedem WatchFor-Monitor hinzugefügt, den diese Home-Assistant-Instanz anlegt, z. B. um mehrere Zuhause zu gruppieren.",
           "remove_mode": "Was mit den WatchFor-Monitoren passiert, die diese Home-Assistant-Instanz angelegt hat."
         }
+      },
+      "gone": {
+        "title": "Wenn Sensoren verschwinden",
+        "description": "Ein Sensor kann aus Home Assistant verschwinden: ein Gerät entfernt, eine Integration ersetzt (ZHA → Zigbee2MQTT), eine Entität umbenannt. Einem umbenannten Sensor folgt der Wächter von selbst; für die anderen Fälle entscheidest du hier. Deine Wahl gilt nur, bis du den Sensor ersetzt, ihn aus dem Wächter entfernst oder den Wächter auf einen Sensor warten lässt.",
+        "data": {
+          "gone_all": "Alle Sensoren eines Wächters sind weg",
+          "gone_some": "Einige Sensoren eines Wächters sind weg",
+          "gone_new_sensor": "Ein wartender Wächter findet denselben Sensor wieder"
+        },
+        "data_description": {
+          "gone_all": "Der Wächter schützt nichts, bis du handelst. Ein Vorfall der Stufe Warnung ist in WatchFor sichtbar, zählt aber nicht gegen die Verfügbarkeit und löst keine Durchsagen aus.",
+          "gone_some": "Der Wächter prüft die übrigen weiter.",
+          "gone_new_sensor": "Dasselbe Gerät neu gekoppelt (gleiche Zigbee- oder Netzwerkadresse)."
+        }
+      },
+      "sensor": {
+        "title": "{name} ist nicht mehr in Home Assistant",
+        "description": "„{watch}“ hat **{name}** (`{entity_id}`) überwacht. Der Sensor wurde gelöscht, umbenannt oder neu gekoppelt, daher prüft WatchFor ihn nicht mehr.\n\nWas soll der Wächter tun?",
+        "menu_options": {
+          "use_suggestion": "Stattdessen {suggestion} verwenden",
+          "replace": "Durch einen anderen Sensor ersetzen…",
+          "remove": "Aus diesem Wächter entfernen",
+          "wait": "Auf einen Sensor warten"
+        },
+        "menu_option_descriptions": {
+          "use_suggestion": "{suggestion_id} scheint derselbe Sensor zu sein, neu gekoppelt oder kürzlich hinzugefügt.",
+          "replace": "Wähle den Sensor, der seinen Platz einnimmt.",
+          "remove": "Der Wächter prüft seine anderen Sensoren weiter. Bleibt keiner übrig, wartet er auf einen.",
+          "wait": "Der Wächter bleibt still, bis ein neuer Sensor gewählt wird oder derselbe zurückkommt. Sein WatchFor-Monitor wird pausiert, der Verlauf bleibt erhalten."
+        }
+      },
+      "replace": {
+        "title": "{name} ersetzen",
+        "description": "Wähle den Sensor, den „{watch}“ statt {name} überwachen soll. Angeboten werden Sensoren derselben Art; der beste Treffer ist schon eingetragen.",
+        "data": {
+          "replacement": "Neuer Sensor"
+        }
       }
     },
     "error": {
@@ -392,7 +433,9 @@
       "ai_done": "Nichts geändert. Die WatchFor-Tools bleiben für deinen KI-Assistenten verfügbar.",
       "mcp_ready": "Bereit. Füge jetzt die Integration „Model Context Protocol“ hinzu (Einstellungen › Geräte & Dienste › Integration hinzufügen oder über [diesen Link]({start_url})), trage {mcp_url} ein, wähle **WatchFor**, wenn nach Zugangsdaten gefragt wird, und erlaube den Zugriff. Aktiviere sie dann in den Einstellungen deines Konversationsagenten.",
       "mcp_failed": "Die Anmeldung konnte nicht vorbereitet werden: {error}",
-      "not_loaded": "WatchFor läuft gerade nicht (prüfe die Verbindung), daher können Wächter nicht geändert werden."
+      "not_loaded": "WatchFor läuft gerade nicht (prüfe die Verbindung), daher können Wächter nicht geändert werden.",
+      "nothing_gone": "Nichts zu beheben: Die Sensoren sind zurück, oder der Wächter wurde geändert.",
+      "failed": "Der Wächter konnte nicht geändert werden: {error}"
     }
   },
   "selector": {
@@ -448,7 +491,8 @@
         "edit": "Bearbeiten",
         "remove_delete": "Entfernen und seinen WatchFor-Monitor löschen",
         "remove_pause": "Entfernen und seinen WatchFor-Monitor pausieren (Verlauf bleibt)",
-        "remove_keep": "Entfernen, WatchFor-Monitor behalten"
+        "remove_keep": "Entfernen, WatchFor-Monitor behalten",
+        "fix_sensors": "Fehlende Sensoren beheben"
       }
     },
     "remove_mode": {
@@ -456,6 +500,33 @@
         "delete": "Die angelegten Monitore löschen",
         "pause": "Sie pausieren (Verlauf bleibt)",
         "keep": "Weiterlaufen lassen"
+      }
+    },
+    "gone_all": {
+      "options": {
+        "critical": "Kritischer Vorfall",
+        "warning": "Vorfall als Warnung",
+        "notify": "Nur Benachrichtigung in Home Assistant"
+      }
+    },
+    "gone_some": {
+      "options": {
+        "notice": "Ein Hinweis am Wächter und unter Reparaturen",
+        "warning": "Vorfall als Warnung"
+      }
+    },
+    "gone_new_sensor": {
+      "options": {
+        "ask": "Mich fragen",
+        "auto": "Automatisch verwenden"
+      }
+    },
+    "gone_action": {
+      "options": {
+        "default": "Wie unter „Wenn Sensoren verschwinden“ eingestellt",
+        "critical": "Kritischer Vorfall",
+        "warning": "Vorfall als Warnung",
+        "notify": "Nur Benachrichtigung in Home Assistant"
       }
     }
   },
@@ -815,6 +886,14 @@
           "confirm": {
             "title": "Neu anlegen?",
             "description": "Der WatchFor-Monitor hinter „{watch}“ existiert nicht mehr, daher kann dieser Wächter nicht alarmieren. Einen neuen anlegen?"
+          },
+          "init": {
+            "title": "Der WatchFor-Monitor von „{watch}“ wurde gelöscht",
+            "description": "Der WatchFor-Monitor hinter „{watch}“ existiert nicht mehr, daher kann dieser Wächter nicht alarmieren.",
+            "menu_options": {
+              "confirm": "Monitor neu anlegen",
+              "remove_watch": "Wächter entfernen"
+            }
           }
         },
         "abort": {
@@ -837,6 +916,168 @@
         },
         "abort": {
           "failed": "Konnte nicht geändert werden: {error}"
+        }
+      }
+    },
+    "watch_sensors_gone": {
+      "title": "„{watch}“: {entities} nicht mehr in Home Assistant",
+      "fix_flow": {
+        "step": {
+          "sensor": {
+            "title": "{name} ist nicht mehr in Home Assistant",
+            "description": "„{watch}“ hat **{name}** (`{entity_id}`) überwacht. Der Sensor wurde gelöscht, umbenannt oder neu gekoppelt, daher prüft WatchFor ihn nicht mehr.\n\nWas soll der Wächter tun?",
+            "menu_options": {
+              "use_suggestion": "Stattdessen {suggestion} verwenden",
+              "replace": "Durch einen anderen Sensor ersetzen…",
+              "remove": "Aus diesem Wächter entfernen",
+              "wait": "Auf einen Sensor warten"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} scheint derselbe Sensor zu sein, neu gekoppelt oder kürzlich hinzugefügt.",
+              "replace": "Wähle den Sensor, der seinen Platz einnimmt.",
+              "remove": "Der Wächter prüft seine anderen Sensoren weiter. Bleibt keiner übrig, wartet er auf einen.",
+              "wait": "Der Wächter bleibt still, bis ein neuer Sensor gewählt wird oder derselbe zurückkommt. Sein WatchFor-Monitor wird pausiert, der Verlauf bleibt erhalten."
+            }
+          },
+          "replace": {
+            "title": "{name} ersetzen",
+            "description": "Wähle den Sensor, den „{watch}“ statt {name} überwachen soll. Angeboten werden Sensoren derselben Art; der beste Treffer ist schon eingetragen.",
+            "data": {
+              "replacement": "Neuer Sensor"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nichts zu beheben: Die Sensoren sind zurück, oder der Wächter wurde geändert.",
+          "failed": "Der Wächter konnte nicht geändert werden: {error}"
+        }
+      }
+    },
+    "sensors_moved": {
+      "title": "{count} Sensoren von {from} sind weg. Zu {to} umgezogen?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{count} Sensoren von {from} sind weg",
+            "description": "Sieht so aus, als hättest du sie zu {to} umgezogen. Für {matched} davon hat WatchFor dasselbe Gerät gefunden:\n\n{rows}\n\nÜbernimm diese Treffer, geh sie einzeln durch oder lass die Wächter auf Sensoren warten.",
+            "menu_options": {
+              "use_matches": "Treffer übernehmen (die anderen warten)",
+              "one_by_one": "Einzeln…",
+              "wait_all": "Auf Sensoren warten"
+            }
+          },
+          "sensor": {
+            "title": "{name} ist nicht mehr in Home Assistant",
+            "description": "„{watch}“ hat **{name}** (`{entity_id}`) überwacht. Der Sensor wurde gelöscht, umbenannt oder neu gekoppelt, daher prüft WatchFor ihn nicht mehr.\n\nWas soll der Wächter tun?",
+            "menu_options": {
+              "use_suggestion": "Stattdessen {suggestion} verwenden",
+              "replace": "Durch einen anderen Sensor ersetzen…",
+              "remove": "Aus diesem Wächter entfernen",
+              "wait": "Auf einen Sensor warten"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} scheint derselbe Sensor zu sein, neu gekoppelt oder kürzlich hinzugefügt.",
+              "replace": "Wähle den Sensor, der seinen Platz einnimmt.",
+              "remove": "Der Wächter prüft seine anderen Sensoren weiter. Bleibt keiner übrig, wartet er auf einen.",
+              "wait": "Der Wächter bleibt still, bis ein neuer Sensor gewählt wird oder derselbe zurückkommt. Sein WatchFor-Monitor wird pausiert, der Verlauf bleibt erhalten."
+            }
+          },
+          "replace": {
+            "title": "{name} ersetzen",
+            "description": "Wähle den Sensor, den „{watch}“ statt {name} überwachen soll. Angeboten werden Sensoren derselben Art; der beste Treffer ist schon eingetragen.",
+            "data": {
+              "replacement": "Neuer Sensor"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nichts zu beheben: Die Sensoren sind zurück, oder der Wächter wurde geändert.",
+          "failed": "Der Wächter konnte nicht geändert werden: {error}"
+        }
+      }
+    },
+    "new_sensor": {
+      "title": "„{watch}“ kann {new} statt {old} verwenden",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Neuen Sensor verwenden?",
+            "description": "`{entity_id}` scheint dasselbe Gerät zu sein, auf das der Wächter wartet. Verwenden? Der Wächter prüft es dann, und sein WatchFor-Monitor läuft wieder."
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nichts zu beheben: Die Sensoren sind zurück, oder der Wächter wurde geändert.",
+          "failed": "Der Wächter konnte nicht geändert werden: {error}"
+        }
+      }
+    },
+    "z2m_availability": {
+      "title": "Zigbee2MQTT meldet nicht, wenn ein Batteriesensor verstummt",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Verfügbarkeit in Zigbee2MQTT einschalten?",
+            "description": "Zigbee2MQTT meldet nicht, wenn ein Batteriesensor verstummt – ein ausgefallener Wassermelder sähe also weiter in Ordnung aus. {count} deiner Sensoren hängen davon ab.\n\nVerfügbarkeit einschalten?",
+            "menu_options": {
+              "turn_on": "Einschalten",
+              "in_z2m": "Ich mache das in Zigbee2MQTT",
+              "not_now": "Nicht jetzt"
+            }
+          },
+          "turn_on": {
+            "title": "Verfügbarkeit einschalten",
+            "description": "WatchFor bittet Zigbee2MQTT, die Verfügbarkeit einzuschalten. Dann wird ein Gerät, das sich nicht mehr meldet, als nicht verfügbar angezeigt, und deine Wächter bemerken es.\n\n- Batteriegeräte, die sich selten melden, können nach etwa {hours} Stunden als offline erscheinen. Diese Zeit kannst du in Zigbee2MQTT ändern (Einstellungen › Verfügbarkeit).\n- Damit das wirkt, muss Zigbee2MQTT neu starten."
+          },
+          "restart": {
+            "title": "Zigbee2MQTT neu starten?",
+            "description": "Damit die Verfügbarkeit wirkt, muss Zigbee2MQTT neu starten (etwa 30 s ohne Zigbee). WatchFor behandelt das als geplant: keine Alarme, keine Durchsagen.",
+            "menu_options": {
+              "restart_now": "Jetzt neu starten",
+              "later": "Später"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT ist von Home Assistant aus gerade nicht erreichbar. Versuch es noch einmal, sobald es läuft.",
+          "z2m_failed": "Zigbee2MQTT hat es nicht angenommen: {error}",
+          "z2m_restart_later": "Die Verfügbarkeit ist eingeschaltet und wirkt, sobald Zigbee2MQTT neu startet.",
+          "z2m_in_z2m": "Öffne Zigbee2MQTT ([{url}]({url})) › Einstellungen › Verfügbarkeit und schalte sie ein. Dieser Hinweis verschwindet, sobald sie eingeschaltet ist.",
+          "z2m_not_now": "OK, nicht jetzt. WatchFor fragt nicht noch einmal danach."
+        }
+      }
+    },
+    "z2m_restart": {
+      "title": "Zigbee2MQTT muss neu starten, damit die Verfügbarkeit wirkt",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Verfügbarkeit in Zigbee2MQTT einschalten?",
+            "description": "Zigbee2MQTT meldet nicht, wenn ein Batteriesensor verstummt – ein ausgefallener Wassermelder sähe also weiter in Ordnung aus. {count} deiner Sensoren hängen davon ab.\n\nVerfügbarkeit einschalten?",
+            "menu_options": {
+              "turn_on": "Einschalten",
+              "in_z2m": "Ich mache das in Zigbee2MQTT",
+              "not_now": "Nicht jetzt"
+            }
+          },
+          "turn_on": {
+            "title": "Verfügbarkeit einschalten",
+            "description": "WatchFor bittet Zigbee2MQTT, die Verfügbarkeit einzuschalten. Dann wird ein Gerät, das sich nicht mehr meldet, als nicht verfügbar angezeigt, und deine Wächter bemerken es.\n\n- Batteriegeräte, die sich selten melden, können nach etwa {hours} Stunden als offline erscheinen. Diese Zeit kannst du in Zigbee2MQTT ändern (Einstellungen › Verfügbarkeit).\n- Damit das wirkt, muss Zigbee2MQTT neu starten."
+          },
+          "restart": {
+            "title": "Zigbee2MQTT neu starten?",
+            "description": "Damit die Verfügbarkeit wirkt, muss Zigbee2MQTT neu starten (etwa 30 s ohne Zigbee). WatchFor behandelt das als geplant: keine Alarme, keine Durchsagen.",
+            "menu_options": {
+              "restart_now": "Jetzt neu starten",
+              "later": "Später"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT ist von Home Assistant aus gerade nicht erreichbar. Versuch es noch einmal, sobald es läuft.",
+          "z2m_failed": "Zigbee2MQTT hat es nicht angenommen: {error}",
+          "z2m_restart_later": "Die Verfügbarkeit ist eingeschaltet und wirkt, sobald Zigbee2MQTT neu startet.",
+          "z2m_in_z2m": "Öffne Zigbee2MQTT ([{url}]({url})) › Einstellungen › Verfügbarkeit und schalte sie ein. Dieser Hinweis verschwindet, sobald sie eingeschaltet ist.",
+          "z2m_not_now": "OK, nicht jetzt. WatchFor fragt nicht noch einmal danach."
         }
       }
     }

@@ -75,6 +75,10 @@ from .const import (
     DEFAULT_UNAVAILABLE_MINUTES,
     DEFAULT_UPDATE_DAYS,
     DOMAIN,
+    GONE_NOTICE,
+    GONE_NOTIFY,
+    GONE_WARNING,
+    REPAIRS_URL,
 )
 from .report import (
     KIND_ATTRIBUTE,
@@ -83,6 +87,7 @@ from .report import (
     KIND_COORDINATOR,
     KIND_DEVICE,
     KIND_INTEGRATION,
+    KIND_REMOVED,
     KIND_REPAIR,
     KIND_STALE,
     KIND_STATE,
@@ -91,6 +96,18 @@ from .report import (
     ReportItem,
     entity_item,
     private_item,
+)
+from .sensors import (
+    DISABLED,
+    GONE,
+    GONE_GRACE,
+    PRESENT,
+    UNAVAILABLE as STATUS_UNAVAILABLE,
+    UNAVAILABLE_GRACE,
+    display_name,
+    integration_down,
+    safety_kind,
+    sensor_status,
 )
 from .zigbee import (
     KIND_Z2M,
@@ -316,6 +333,16 @@ class WatchResult:
     reason: str
     problems: int = 0
     items: tuple[ReportItem, ...] = field(default=(), compare=False)
+    # Sensors gone from Home Assistant (0.5.0): "all" or "some" of what the
+    # watch names; a failure that is only that has the severity asked for.
+    gone: str = ""
+    gone_only: bool = False
+    severity: str | None = None
+    # Nothing to tell WatchFor (all gone with "notification only", or all
+    # turned off): no report at all, not even the last one again.
+    silent: bool = False
+    # Waiting for a sensor: quiet, its monitor paused in WatchFor.
+    waiting: bool = False
 
 
 class Evaluator(ABC):
@@ -1587,6 +1614,16 @@ class WatchSpec:
     event_type: str = ""
     integration: str = ""
     severity: str = "warning"
+    # 0.5.0: when every sensor is gone: "" (the integration's setting),
+    # critical, warning or notify.
+    gone_action: str = ""
+    # Waiting for a sensor: nothing to check, the monitor paused (history
+    # kept); ``waiting_for`` remembers the sensors it waits to replace
+    # ({"entity_id", "name", "domain", "device_class", "hardware", ...}).
+    waiting: bool = False
+    waiting_for: tuple[Mapping[str, Any], ...] = ()
+    # When it started waiting (ISO), for "Ignored & paused".
+    waiting_since: str = ""
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WatchSpec:
@@ -1606,6 +1643,14 @@ class WatchSpec:
             event_type=str(data.get("event_type") or ""),
             integration=str(data.get("integration") or ""),
             severity=str(data.get("severity") or "warning"),
+            gone_action=str(data.get("gone_action") or ""),
+            waiting=bool(data.get("waiting")),
+            waiting_since=str(data.get("waiting_since") or ""),
+            waiting_for=tuple(
+                dict(item)
+                for item in data.get("waiting_for") or []
+                if isinstance(item, Mapping) and item.get("entity_id")
+            ),
         )
 
     @property
@@ -1766,26 +1811,8 @@ def watch_icon(hass: HomeAssistant, key: str, spec: WatchSpec | None) -> str:
     return "custom"
 
 
-# An entity a watch names but Home Assistant doesn't have: counted once it has
-# been gone this long without a break (or the watch's "for", if longer), and
-# not before this long after start or reload (entities can appear late while
-# integrations start; a re-paired device or a reloaded YAML entity is back
-# within moments).
-MISSING_GRACE: Final = timedelta(minutes=15)
-
-
-def missing_entities(hass: HomeAssistant, spec: WatchSpec) -> list[str]:
-    """Entities picked for a watch that Home Assistant no longer has at all.
-
-    Neither in the entity registry nor in the state machine: removed, or
-    renamed (the watch still has the old id).
-    """
-    registry = er.async_get(hass)
-    return sorted(
-        entity_id
-        for entity_id in explicit_entities(spec.target)
-        if registry.async_get(entity_id) is None and hass.states.get(entity_id) is None
-    )
+# 0.4.3's name of the grace before a gone sensor counts (sensors.GONE_GRACE).
+MISSING_GRACE: Final = GONE_GRACE
 
 
 class CustomEvaluator(Evaluator):
@@ -1799,13 +1826,26 @@ class CustomEvaluator(Evaluator):
         self.spec = spec
         self.entity_ids: set[str] = set()
         self._since: dict[str, datetime] = {}
-        # Missing entities count once this is past (start or reload + 15 min,
-        # plus the restart grace while Home Assistant starts; the manager
-        # sets the latter) and they have been gone long enough on end.
-        self.missing_after = dt_util.utcnow() + MISSING_GRACE
-        self._missing_since: dict[str, datetime] = {}
-        # The missing ones, as last counted (for Repairs and the card).
-        self.missing: list[str] = []
+        # Nothing counts as gone or "can't report" before this (the restart
+        # grace while Home Assistant starts; the manager adds it). A reload
+        # adds nothing: the gone clock below survives it.
+        self.missing_after = dt_util.utcnow()
+        # When each named entity was first seen gone (the manager keeps it
+        # across reloads and restarts in the entry's sensor memory).
+        self.gone_since: dict[str, datetime] = {}
+        # As last counted (for Repairs, the card and the report):
+        self.missing: list[str] = []  # gone long enough on end
+        self.pending: list[str] = []  # gone, not long enough yet
+        self.disabled: list[str] = []  # turned off by the person
+        self.cant_report: list[str] = []  # unavailable long enough on end
+        # What a gone sensor does (the manager sets them from the options).
+        self.gone_all_mode = GONE_WARNING
+        self.gone_some_mode = GONE_NOTICE
+        # What Home Assistant knew about each entity (names after they're gone).
+        self.snapshots: Mapping[str, Mapping[str, Any]] = {}
+        # A planned outage (a Zigbee2MQTT restart started from here): until
+        # then "can't report" doesn't count.
+        self.quiet_until: datetime | None = None
         # Sensor groups: told about every state change of a watched entity
         # (the values sender decides whether it is worth a delta).
         self.on_entity_change: (
@@ -1949,20 +1989,76 @@ class CustomEvaluator(Evaluator):
         """Plain-language description of the rule."""
         return describe_rule(self.hass, self.spec, self.entity_ids or None)
 
+    def name_of(self, entity_id: str) -> str:
+        """The name a person knows, also once the entity is gone."""
+        return display_name(self.hass, entity_id, self.snapshots.get(entity_id))
+
+    def watched(self) -> set[str]:
+        """Every entity the watch names or covers now (gone ones included)."""
+        return set(self.entity_ids) | explicit_entities(self.spec.target)
+
     @override
     def evaluate(self, now: datetime) -> WatchResult:
         spec = self.spec
         if spec.is_schedule:
             return WatchResult(None, "")
+        lang = self.lang
+        if spec.waiting:
+            self.missing, self.pending, self.disabled, self.cant_report = (
+                [],
+                [],
+                [],
+                [],
+            )
+            return WatchResult(
+                None, describe.text(lang, "waiting_for_sensor"), waiting=True
+            )
+        status = {e: sensor_status(self.hass, e) for e in self.watched()}
+        absent = {e for e, s in status.items() if s == GONE}
+        self.missing = self._count_missing(absent, now)
+        self.pending = sorted(absent - set(self.missing))
+        self.disabled = sorted(e for e, s in status.items() if s == DISABLED)
+        checked = {e for e, s in status.items() if s in (PRESENT, STATUS_UNAVAILABLE)}
         items: list[str] = []
         report: list[ReportItem] = []
         current: set[str] = set()
-        # Named in the watch but gone from Home Assistant: never a silent OK.
-        self.missing = self._count_missing(now)
-        checked = self.entity_ids - set(self.missing)
+        cant: list[str] = []
         for entity_id in sorted(checked):
             state = self.hass.states.get(entity_id)
             item = self._check(entity_id, state, now)
+            if (
+                item is None
+                and status[entity_id] == STATUS_UNAVAILABLE
+                and spec.condition != CONDITION_UNAVAILABLE
+            ):
+                # In Home Assistant but can't report: a real problem once it
+                # lasts (a leak sensor that can't report protects nothing).
+                since = state.last_changed if state is not None else self.missing_after
+                if self._cant_report_counts(since, now):
+                    cant.append(entity_id)
+                    items.append(
+                        describe.text(
+                            lang,
+                            "item_cant_report",
+                            name=self.name_of(entity_id),
+                            since=describe.text(
+                                lang, "since", time=describe.format_time(since, now)
+                            ),
+                        )
+                    )
+                    report.append(
+                        entity_item(
+                            self.hass,
+                            entity_id,
+                            kind=KIND_DEVICE,
+                            ok=False,
+                            name=self.name_of(entity_id),
+                            ha_state=state,
+                            state=STATE_UNAVAILABLE,
+                            since=since,
+                        )
+                    )
+                    continue
             if item is None:
                 self._since.pop(entity_id, None)
                 report.append(self._report_item(entity_id, state, ok=True))
@@ -1976,60 +2072,183 @@ class CustomEvaluator(Evaluator):
             report.append(self._report_item(entity_id, state, ok=False, since=since))
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
-        note = (
-            describe.text(
-                self.lang,
-                "reason_missing",
-                count=len(self.missing),
-                items=describe.join_items(self.lang, self.missing),
+        self.cant_report = cant
+        removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
+        notes = self._notes(lang, cant)
+        if self.missing and not checked and not self.pending and not self.disabled:
+            # Every sensor it names is gone: nothing is protected here.
+            reason = self.gone_reason(lang, every=True)
+            if self.gone_all_mode == GONE_NOTIFY:
+                return WatchResult(
+                    None, reason, len(self.missing), removed, gone="all", silent=True
+                )
+            return WatchResult(
+                False,
+                reason,
+                len(self.missing),
+                removed,
+                gone="all",
+                gone_only=True,
+                severity=self.gone_all_mode,
             )
-            if self.missing
-            else ""
-        )
-        if self.missing and not checked:
-            # Everything it watches is gone: the watch is blind, a problem.
-            report.extend(
-                ReportItem(kind=KIND_STATE, ok=False, name=entity_id, state="missing")
-                for entity_id in self.missing
+        if not checked:
+            if self.pending:
+                # Not seen yet (just started, being re-added): undecided,
+                # never "all OK" about sensors that aren't there.
+                return WatchResult(
+                    None,
+                    describe.text(
+                        lang,
+                        "not_seen_yet",
+                        count=len(self.pending),
+                        items=describe.join_items(
+                            lang, [self.name_of(e) for e in self.pending]
+                        ),
+                    ),
+                )
+            # Everything left is turned off (or nothing is picked): quiet.
+            return WatchResult(
+                None,
+                ". ".join(filter(None, notes))
+                or describe.text(lang, "nothing_to_check"),
+                0,
+                removed,
+                gone="some" if self.missing else "",
+                silent=True,
             )
-            return WatchResult(False, note, len(self.missing), tuple(report))
-        # Some gone: judged on the rest; the note goes with it (and Repairs).
+        gone = "some" if self.missing else ""
         if items:
             reason = describe.text(
-                self.lang,
+                lang,
                 "reason_entities",
                 count=len(items),
-                items=describe.join_items(self.lang, items),
+                items=describe.join_items(lang, items),
             )
             return WatchResult(
                 False,
-                ". ".join(filter(None, (reason, note))),
+                ". ".join(filter(None, (reason, *notes))),
                 len(items),
-                tuple(report),
+                tuple(report) + removed,
+                gone=gone,
             )
-        reason = describe.text(self.lang, "ok_entities", count=len(checked))
+        if self.missing and self.gone_some_mode == GONE_WARNING:
+            return WatchResult(
+                False,
+                self.gone_reason(lang, every=False),
+                len(self.missing),
+                tuple(report) + removed,
+                gone=gone,
+                gone_only=True,
+                severity=GONE_WARNING,
+            )
+        reason = describe.text(lang, "ok_entities", count=len(checked))
         return WatchResult(
-            True, ". ".join(filter(None, (reason, note))), 0, tuple(report)
+            True,
+            ". ".join(filter(None, (reason, *notes))),
+            0,
+            tuple(report) + removed,
+            gone=gone,
         )
 
-    def _count_missing(self, now: datetime) -> list[str]:
-        """The picked entities gone long enough on end to count."""
-        if self.hass.state is not CoreState.running:
-            # Starting or stopping: integrations are still adding entities.
-            return []
-        gone = set(missing_entities(self.hass, self.spec))
-        for entity_id in set(self._missing_since) - gone:
-            del self._missing_since[entity_id]
-        if now < self.missing_after:
-            for entity_id in gone:
-                self._missing_since.setdefault(entity_id, now)
-            return []
-        wait = max(MISSING_GRACE, timedelta(minutes=self.spec.for_minutes))
-        return sorted(
-            entity_id
-            for entity_id in gone
-            if now - self._missing_since.setdefault(entity_id, now) >= wait
+    def _cant_report_counts(self, since: datetime, now: datetime) -> bool:
+        """Unavailable long enough on end, outside a start or planned outage."""
+        if self.hass.state is not CoreState.running or now < self.missing_after:
+            return False
+        if self.quiet_until is not None and now < self.quiet_until:
+            return False
+        wait = max(UNAVAILABLE_GRACE, timedelta(minutes=self.spec.for_minutes))
+        return now - since >= wait
+
+    def _notes(self, lang: str, cant: list[str]) -> list[str]:
+        """The side notes of a result: gone, turned off, an integration down."""
+        notes: list[str] = []
+        if self.missing:
+            notes.append(
+                describe.text(
+                    lang,
+                    "reason_missing",
+                    count=len(self.missing),
+                    items=describe.join_items(
+                        lang, [self.name_of(e) for e in self.missing]
+                    ),
+                )
+            )
+        if self.disabled:
+            notes.append(
+                describe.text(
+                    lang,
+                    "note_turned_off",
+                    count=len(self.disabled),
+                    items=describe.join_items(
+                        lang, [self.name_of(e) for e in self.disabled]
+                    ),
+                )
+            )
+        down: dict[str, int] = {}
+        for entity_id in cant:
+            if (name := integration_down(self.hass, entity_id)) is not None:
+                down[name] = down.get(name, 0) + 1
+        notes.extend(
+            describe.text(lang, "note_integration_down", integration=name, count=count)
+            for name, count in sorted(down.items())
         )
+        return notes
+
+    def gone_reason(self, lang: str, *, every: bool) -> str:
+        """The plain words for WatchFor and the notification (with the fix link)."""
+        names = [self.name_of(e) for e in self.missing]
+        if len(names) == 1:
+            head = describe.text(lang, "gone_one", name=names[0])
+        else:
+            head = describe.text(
+                lang,
+                "gone_many",
+                count=len(names),
+                items=describe.join_items(lang, names),
+            )
+        parts = [head]
+        if every:
+            kinds = {
+                kind
+                for e in self.missing
+                if (kind := safety_kind(self.snapshots.get(e))) is not None
+            }
+            parts += [describe.text(lang, f"unprotected_{k}") for k in sorted(kinds)]
+            if not kinds:
+                parts.append(describe.text(lang, "nothing_checked"))
+        parts.append(describe.text(lang, "fix_in_repairs", url=REPAIRS_URL))
+        return " ".join(parts)
+
+    def _removed_item(self, entity_id: str) -> ReportItem:
+        snap = self.snapshots.get(entity_id) or {}
+        return ReportItem(
+            kind=KIND_REMOVED,
+            ok=False,
+            name=self.name_of(entity_id),
+            id=entity_id,
+            area=snap.get("area"),
+            state="removed",
+            since=self.gone_since.get(entity_id),
+            device_class=snap.get("device_class"),
+            integration=snap.get("platform"),
+        )
+
+    def _count_missing(self, absent: set[str], now: datetime) -> list[str]:
+        """The absent entities gone long enough on end to count.
+
+        The clock starts when one is first seen gone and survives reloads and
+        restarts (the manager keeps it), so a reload never hides a gone
+        sensor again. Nothing counts while Home Assistant starts or stops, nor
+        before ``missing_after`` (the restart grace after a start).
+        """
+        for entity_id in set(self.gone_since) - absent:
+            del self.gone_since[entity_id]
+        for entity_id in absent:
+            self.gone_since.setdefault(entity_id, now)
+        if self.hass.state is not CoreState.running or now < self.missing_after:
+            return []
+        wait = max(GONE_GRACE, timedelta(minutes=self.spec.for_minutes))
+        return sorted(e for e in absent if now - self.gone_since[e] >= wait)
 
     def _report_item(
         self,

@@ -213,6 +213,8 @@ export function watchItem(entryId: string, w: WfWatch, monitors: Map<string, WfM
     watchState === "ok" && !!linked?.open_incident && okAt !== null && now - okAt < RECOVERING_FOR_MS && (started === null || okAt >= started);
   // Recovered at home but the WatchFor incident is still open → needs attention (acknowledge/resolve).
   if (severity !== "problem" && linked?.open_incident && !recovering) severity = "warning";
+  // 0.5.0: a sensor gone from Home Assistant always needs someone to decide (also with "notification only").
+  if ((severity === "ok" || severity === "neutral") && (w.sensors_gone?.length ?? 0) > 0) severity = "warning";
   return {
     kind: "watches",
     key: `${entryId}:w:${str(w.id)}`,

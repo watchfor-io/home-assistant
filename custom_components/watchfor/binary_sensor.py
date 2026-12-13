@@ -26,6 +26,7 @@ from .entity import (
     org_device_info,
 )
 from .heartbeats import Runner
+from .watches import CustomEvaluator
 
 PARALLEL_UPDATES = 0
 
@@ -221,7 +222,7 @@ class WatchBinarySensor(WatchForEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_translation_key = "watch"
-    _unrecorded_attributes = frozenset({"reason"})
+    _unrecorded_attributes = frozenset({"reason", "sensors_gone"})
 
     def __init__(self, coordinator: WatchForCoordinator, runner: Runner) -> None:
         """Initialize."""
@@ -261,6 +262,10 @@ class WatchBinarySensor(WatchForEntity, BinarySensorEntity):
     @override
     def is_on(self) -> bool | None:
         result = self._runner.result
+        if result is not None and (result.waiting or result.silent):
+            # Waiting for a sensor, or nothing to tell WatchFor: no problem
+            # reported, so off (never unavailable: automations keep working).
+            return False
         if result is None or result.ok is None:
             return None
         return not result.ok
@@ -269,4 +274,11 @@ class WatchBinarySensor(WatchForEntity, BinarySensorEntity):
     @override
     def extra_state_attributes(self) -> dict[str, Any]:
         result = self._runner.result
-        return {"reason": result.reason if result else None}
+        evaluator = self._runner.evaluator
+        attributes: dict[str, Any] = {"reason": result.reason if result else None}
+        if isinstance(evaluator, CustomEvaluator):
+            attributes["waiting"] = evaluator.spec.waiting
+            attributes["sensors_gone"] = [
+                evaluator.name_of(e) for e in evaluator.missing
+            ]
+        return attributes

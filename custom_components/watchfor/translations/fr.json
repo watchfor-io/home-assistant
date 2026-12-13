@@ -155,7 +155,8 @@
           "devices": "Santé des appareils et Zigbee",
           "monitors": "Moniteurs affichés dans Home Assistant",
           "ai": "Connecter des assistants IA",
-          "advanced": "Paramètres avancés"
+          "advanced": "Paramètres avancés",
+          "gone": "Quand des capteurs disparaissent"
         },
         "menu_option_descriptions": {
           "add_watch": "Une alerte depuis l'extérieur quand quelque chose ne va pas chez vous — une fuite, une porte restée ouverte, un congélateur trop chaud.",
@@ -165,7 +166,8 @@
           "devices": "Les intégrations que surveille la santé des appareils, les appareils orphelins à ignorer, les coordinateurs Zigbee.",
           "monitors": "Les moniteurs WatchFor qui deviennent des appareils ici, et le tableau de bord de la barre latérale.",
           "ai": "Demandez à un assistant IA « Qu'est-ce qui est en panne ? » ou laissez-le acquitter des incidents.",
-          "advanced": "Délais, seuils, appareils ignorés et ce qui se passe à la suppression."
+          "advanced": "Délais, seuils, appareils ignorés et ce qui se passe à la suppression.",
+          "gone": "Ce que fait une surveillance quand un capteur est supprimé, renommé ou réappairé."
         }
       },
       "add_watch": {
@@ -195,7 +197,8 @@
           "for_minutes": "Dure au moins",
           "stale_hours": "Sans nouvelles depuis plus de",
           "stale_basis": "Compte comme signe de vie",
-          "severity": "Niveau d'urgence"
+          "severity": "Niveau d'urgence",
+          "gone_action": "Si tous les capteurs de cette surveillance ont disparu"
         },
         "data_description": {
           "below_value": "Un nombre dans l'unité de l'entité, par exemple 20 pour 20 %.",
@@ -205,7 +208,8 @@
           "attribute": "Tel qu'affiché sous Attributs dans les détails de l'entité.",
           "for_minutes": "Ignorer les écarts brefs : n'alerter que si cela dure au moins ce temps.",
           "stale_basis": "Ce qui montre que l'entité est toujours en vie.",
-          "severity": "Les alertes critiques peuvent vous prévenir en urgence ; les avertissements sont plus discrets."
+          "severity": "Les alertes critiques peuvent vous prévenir en urgence ; les avertissements sont plus discrets.",
+          "gone_action": "Par exemple « Incident critique » pour votre unique détecteur de fumée."
         }
       },
       "watch_schedule": {
@@ -379,6 +383,43 @@
           "extra_tags": "Ajoutés à chaque moniteur WatchFor créé par ce Home Assistant, par exemple pour regrouper plusieurs maisons.",
           "remove_mode": "Ce qu'il advient des moniteurs WatchFor créés par ce Home Assistant."
         }
+      },
+      "gone": {
+        "title": "Quand des capteurs disparaissent",
+        "description": "Un capteur peut quitter Home Assistant : un appareil retiré, une intégration remplacée (ZHA → Zigbee2MQTT), une entité renommée. Un capteur renommé est suivi automatiquement ; pour les autres cas, choisissez ici. Votre choix ne s'applique que jusqu'à ce que vous remplaciez le capteur, le retiriez de la surveillance ou laissiez la surveillance attendre un capteur.",
+        "data": {
+          "gone_all": "Tous les capteurs d'une surveillance ont disparu",
+          "gone_some": "Certains capteurs d'une surveillance ont disparu",
+          "gone_new_sensor": "Une surveillance en attente retrouve le même capteur"
+        },
+        "data_description": {
+          "gone_all": "La surveillance ne protège plus rien tant que vous n'agissez pas. Un incident de niveau avertissement est visible dans WatchFor, sans compter dans la disponibilité ni déclencher d'annonces.",
+          "gone_some": "La surveillance continue de vérifier les autres.",
+          "gone_new_sensor": "Le même appareil réappairé (même adresse Zigbee ou réseau)."
+        }
+      },
+      "sensor": {
+        "title": "{name} n'est plus dans Home Assistant",
+        "description": "« {watch} » surveillait **{name}** (`{entity_id}`). Ce capteur a été supprimé, renommé ou réappairé, WatchFor a donc cessé de le vérifier.\n\nQue doit faire la surveillance ?",
+        "menu_options": {
+          "use_suggestion": "Utiliser {suggestion} à la place",
+          "replace": "Le remplacer par un autre capteur…",
+          "remove": "Le retirer de cette surveillance",
+          "wait": "Attendre un capteur"
+        },
+        "menu_option_descriptions": {
+          "use_suggestion": "{suggestion_id} semble être le même capteur, réappairé ou ajouté récemment.",
+          "replace": "Choisissez le capteur qui prend sa place.",
+          "remove": "La surveillance continue de vérifier ses autres capteurs. S'il n'en reste aucun, elle en attend un.",
+          "wait": "La surveillance reste silencieuse jusqu'à ce qu'un nouveau capteur soit choisi ou que le même revienne. Son moniteur WatchFor est mis en pause, son historique conservé."
+        }
+      },
+      "replace": {
+        "title": "Remplacer {name}",
+        "description": "Choisissez le capteur que « {watch} » surveillera à la place de {name}. Les capteurs du même type sont proposés ; le plus proche est déjà sélectionné.",
+        "data": {
+          "replacement": "Nouveau capteur"
+        }
       }
     },
     "error": {
@@ -392,7 +433,9 @@
       "ai_done": "Rien n'a changé. Les outils WatchFor restent disponibles pour votre assistant IA.",
       "mcp_ready": "C'est prêt. Ajoutez maintenant l'intégration Model Context Protocol (Paramètres › Appareils et services › Ajouter une intégration, ou [ce lien]({start_url})), collez {mcp_url}, choisissez **WatchFor** quand des identifiants vous sont demandés et autorisez l'accès. Activez-la ensuite dans les paramètres de votre agent de conversation.",
       "mcp_failed": "Impossible de préparer la connexion : {error}",
-      "not_loaded": "WatchFor ne fonctionne pas pour le moment (vérifiez la connexion), les surveillances ne peuvent donc pas être modifiées."
+      "not_loaded": "WatchFor ne fonctionne pas pour le moment (vérifiez la connexion), les surveillances ne peuvent donc pas être modifiées.",
+      "nothing_gone": "Rien à corriger : les capteurs sont revenus, ou la surveillance a changé.",
+      "failed": "Impossible de modifier la surveillance : {error}"
     }
   },
   "selector": {
@@ -448,7 +491,8 @@
         "edit": "Modifier",
         "remove_delete": "Retirer et supprimer son moniteur WatchFor",
         "remove_pause": "Retirer et mettre en pause son moniteur WatchFor (historique conservé)",
-        "remove_keep": "Retirer, mais garder le moniteur WatchFor"
+        "remove_keep": "Retirer, mais garder le moniteur WatchFor",
+        "fix_sensors": "Corriger les capteurs manquants"
       }
     },
     "remove_mode": {
@@ -456,6 +500,33 @@
         "delete": "Supprimer les moniteurs qu'elle a créés",
         "pause": "Les mettre en pause (historique conservé)",
         "keep": "Les laisser actifs"
+      }
+    },
+    "gone_all": {
+      "options": {
+        "critical": "Incident critique",
+        "warning": "Incident d'avertissement",
+        "notify": "Notification Home Assistant uniquement"
+      }
+    },
+    "gone_some": {
+      "options": {
+        "notice": "Un message sur la surveillance et dans Corrections",
+        "warning": "Incident d'avertissement"
+      }
+    },
+    "gone_new_sensor": {
+      "options": {
+        "ask": "Me demander",
+        "auto": "L'utiliser automatiquement"
+      }
+    },
+    "gone_action": {
+      "options": {
+        "default": "Comme réglé dans « Quand des capteurs disparaissent »",
+        "critical": "Incident critique",
+        "warning": "Incident d'avertissement",
+        "notify": "Notification Home Assistant uniquement"
       }
     }
   },
@@ -815,6 +886,14 @@
           "confirm": {
             "title": "Le recréer ?",
             "description": "Le moniteur WatchFor associé à « {watch} » n'existe plus, cette surveillance ne peut donc plus alerter. En créer un nouveau ?"
+          },
+          "init": {
+            "title": "Le moniteur WatchFor de « {watch} » a été supprimé",
+            "description": "Le moniteur WatchFor associé à « {watch} » n'existe plus, cette surveillance ne peut donc plus alerter.",
+            "menu_options": {
+              "confirm": "Recréer le moniteur",
+              "remove_watch": "Supprimer la surveillance"
+            }
           }
         },
         "abort": {
@@ -837,6 +916,168 @@
         },
         "abort": {
           "failed": "Impossible d'appliquer ce choix : {error}"
+        }
+      }
+    },
+    "watch_sensors_gone": {
+      "title": "« {watch} » : {entities} plus dans Home Assistant",
+      "fix_flow": {
+        "step": {
+          "sensor": {
+            "title": "{name} n'est plus dans Home Assistant",
+            "description": "« {watch} » surveillait **{name}** (`{entity_id}`). Ce capteur a été supprimé, renommé ou réappairé, WatchFor a donc cessé de le vérifier.\n\nQue doit faire la surveillance ?",
+            "menu_options": {
+              "use_suggestion": "Utiliser {suggestion} à la place",
+              "replace": "Le remplacer par un autre capteur…",
+              "remove": "Le retirer de cette surveillance",
+              "wait": "Attendre un capteur"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} semble être le même capteur, réappairé ou ajouté récemment.",
+              "replace": "Choisissez le capteur qui prend sa place.",
+              "remove": "La surveillance continue de vérifier ses autres capteurs. S'il n'en reste aucun, elle en attend un.",
+              "wait": "La surveillance reste silencieuse jusqu'à ce qu'un nouveau capteur soit choisi ou que le même revienne. Son moniteur WatchFor est mis en pause, son historique conservé."
+            }
+          },
+          "replace": {
+            "title": "Remplacer {name}",
+            "description": "Choisissez le capteur que « {watch} » surveillera à la place de {name}. Les capteurs du même type sont proposés ; le plus proche est déjà sélectionné.",
+            "data": {
+              "replacement": "Nouveau capteur"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Rien à corriger : les capteurs sont revenus, ou la surveillance a changé.",
+          "failed": "Impossible de modifier la surveillance : {error}"
+        }
+      }
+    },
+    "sensors_moved": {
+      "title": "{count} capteurs de {from} ont disparu. Déplacés vers {to} ?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{count} capteurs de {from} ont disparu",
+            "description": "Il semble que vous les ayez déplacés vers {to}. WatchFor a trouvé le même appareil pour {matched} d'entre eux :\n\n{rows}\n\nUtilisez ces correspondances, passez-les en revue un par un, ou laissez les surveillances attendre des capteurs.",
+            "menu_options": {
+              "use_matches": "Utiliser les correspondances (les autres attendent)",
+              "one_by_one": "Un par un…",
+              "wait_all": "Attendre des capteurs"
+            }
+          },
+          "sensor": {
+            "title": "{name} n'est plus dans Home Assistant",
+            "description": "« {watch} » surveillait **{name}** (`{entity_id}`). Ce capteur a été supprimé, renommé ou réappairé, WatchFor a donc cessé de le vérifier.\n\nQue doit faire la surveillance ?",
+            "menu_options": {
+              "use_suggestion": "Utiliser {suggestion} à la place",
+              "replace": "Le remplacer par un autre capteur…",
+              "remove": "Le retirer de cette surveillance",
+              "wait": "Attendre un capteur"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} semble être le même capteur, réappairé ou ajouté récemment.",
+              "replace": "Choisissez le capteur qui prend sa place.",
+              "remove": "La surveillance continue de vérifier ses autres capteurs. S'il n'en reste aucun, elle en attend un.",
+              "wait": "La surveillance reste silencieuse jusqu'à ce qu'un nouveau capteur soit choisi ou que le même revienne. Son moniteur WatchFor est mis en pause, son historique conservé."
+            }
+          },
+          "replace": {
+            "title": "Remplacer {name}",
+            "description": "Choisissez le capteur que « {watch} » surveillera à la place de {name}. Les capteurs du même type sont proposés ; le plus proche est déjà sélectionné.",
+            "data": {
+              "replacement": "Nouveau capteur"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Rien à corriger : les capteurs sont revenus, ou la surveillance a changé.",
+          "failed": "Impossible de modifier la surveillance : {error}"
+        }
+      }
+    },
+    "new_sensor": {
+      "title": "« {watch} » peut utiliser {new} au lieu de {old}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Utiliser le nouveau capteur ?",
+            "description": "`{entity_id}` semble être le même appareil que celui qu'attend la surveillance. L'utiliser ? La surveillance commence à le vérifier et son moniteur WatchFor reprend."
+          }
+        },
+        "abort": {
+          "nothing_gone": "Rien à corriger : les capteurs sont revenus, ou la surveillance a changé.",
+          "failed": "Impossible de modifier la surveillance : {error}"
+        }
+      }
+    },
+    "z2m_availability": {
+      "title": "Zigbee2MQTT ne signale pas quand un capteur sur pile se tait",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Activer la disponibilité dans Zigbee2MQTT ?",
+            "description": "Zigbee2MQTT ne signale pas quand un capteur sur pile se tait : un détecteur de fuite à plat semblerait donc toujours OK. {count} de vos capteurs en dépendent.\n\nActiver la disponibilité ?",
+            "menu_options": {
+              "turn_on": "Activer",
+              "in_z2m": "Je le ferai dans Zigbee2MQTT",
+              "not_now": "Pas maintenant"
+            }
+          },
+          "turn_on": {
+            "title": "Activer la disponibilité",
+            "description": "WatchFor demande à Zigbee2MQTT d'activer la disponibilité. Un appareil qui ne donne plus de nouvelles apparaît alors comme indisponible, et vos surveillances le remarquent.\n\n- Les appareils sur pile qui se manifestent rarement peuvent apparaître hors ligne au bout d'environ {hours} heures. Vous pouvez changer ce délai dans Zigbee2MQTT (Paramètres › Disponibilité).\n- Zigbee2MQTT doit redémarrer pour que cela prenne effet."
+          },
+          "restart": {
+            "title": "Redémarrer Zigbee2MQTT ?",
+            "description": "Zigbee2MQTT doit redémarrer pour que la disponibilité prenne effet (environ 30 s sans Zigbee). WatchFor considère ce redémarrage comme planifié : ni alerte, ni annonce.",
+            "menu_options": {
+              "restart_now": "Redémarrer maintenant",
+              "later": "Plus tard"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT n'est pas joignable depuis Home Assistant pour le moment. Réessayez une fois qu'il fonctionne.",
+          "z2m_failed": "Zigbee2MQTT ne l'a pas accepté : {error}",
+          "z2m_restart_later": "La disponibilité est activée et prendra effet au redémarrage de Zigbee2MQTT.",
+          "z2m_in_z2m": "Ouvrez Zigbee2MQTT ([{url}]({url})) › Paramètres › Disponibilité, et activez-la. Ce message disparaît une fois l'option activée.",
+          "z2m_not_now": "D'accord, pas maintenant. WatchFor ne vous le proposera plus."
+        }
+      }
+    },
+    "z2m_restart": {
+      "title": "Zigbee2MQTT doit redémarrer pour que la disponibilité prenne effet",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Activer la disponibilité dans Zigbee2MQTT ?",
+            "description": "Zigbee2MQTT ne signale pas quand un capteur sur pile se tait : un détecteur de fuite à plat semblerait donc toujours OK. {count} de vos capteurs en dépendent.\n\nActiver la disponibilité ?",
+            "menu_options": {
+              "turn_on": "Activer",
+              "in_z2m": "Je le ferai dans Zigbee2MQTT",
+              "not_now": "Pas maintenant"
+            }
+          },
+          "turn_on": {
+            "title": "Activer la disponibilité",
+            "description": "WatchFor demande à Zigbee2MQTT d'activer la disponibilité. Un appareil qui ne donne plus de nouvelles apparaît alors comme indisponible, et vos surveillances le remarquent.\n\n- Les appareils sur pile qui se manifestent rarement peuvent apparaître hors ligne au bout d'environ {hours} heures. Vous pouvez changer ce délai dans Zigbee2MQTT (Paramètres › Disponibilité).\n- Zigbee2MQTT doit redémarrer pour que cela prenne effet."
+          },
+          "restart": {
+            "title": "Redémarrer Zigbee2MQTT ?",
+            "description": "Zigbee2MQTT doit redémarrer pour que la disponibilité prenne effet (environ 30 s sans Zigbee). WatchFor considère ce redémarrage comme planifié : ni alerte, ni annonce.",
+            "menu_options": {
+              "restart_now": "Redémarrer maintenant",
+              "later": "Plus tard"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT n'est pas joignable depuis Home Assistant pour le moment. Réessayez une fois qu'il fonctionne.",
+          "z2m_failed": "Zigbee2MQTT ne l'a pas accepté : {error}",
+          "z2m_restart_later": "La disponibilité est activée et prendra effet au redémarrage de Zigbee2MQTT.",
+          "z2m_in_z2m": "Ouvrez Zigbee2MQTT ([{url}]({url})) › Paramètres › Disponibilité, et activez-la. Ce message disparaît une fois l'option activée.",
+          "z2m_not_now": "D'accord, pas maintenant. WatchFor ne vous le proposera plus."
         }
       }
     }

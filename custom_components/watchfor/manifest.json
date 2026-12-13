@@ -7,7 +7,8 @@
     "cloud",
     "frontend",
     "llm",
-    "lovelace"
+    "lovelace",
+    "mqtt"
   ],
   "categories": [
     "computers_network.monitoring"
@@ -28,5 +29,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/watchfor-io/home-assistant/issues",
   "requirements": [],
-  "version": "0.4.6"
+  "version": "0.5.0"
 }

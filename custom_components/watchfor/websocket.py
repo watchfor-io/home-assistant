@@ -32,6 +32,7 @@ from .device_trigger import available_triggers
 from .extras import TIP_IDS, upcoming_maintenance
 from .history import async_get_history
 from .latest import async_get_latest
+from .silenced import silenced_payload
 
 # Open incidents listed for the card (unacknowledged first, newest first).
 MAX_CARD_INCIDENTS: Final = 50
@@ -316,6 +317,11 @@ def build_entry_payload(
         ],
         "hosts": hosts,
         "watches": watches,
+        # 0.5.0: Zigbee2MQTT's Availability is off and a sensor here would
+        # miss it (the card's calm tip); None when there's nothing to offer.
+        "z2m_availability": runtime.heartbeats.z2m.facts(),
+        # 0.5.0: Ignored & paused (muted, ignored, waiting, paused) and its reminder.
+        "silenced": silenced_payload(hass, entry),
         "extras": _extras(hass, entry, monitors),
         "available": coordinator.last_update_success,
     }

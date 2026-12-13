@@ -42,6 +42,10 @@ KIND_UPDATE: Final = "update_pending"
 KIND_REPAIR: Final = "repair"
 KIND_INTEGRATION: Final = "integration_failed"
 KIND_COORDINATOR: Final = "coordinator"
+# 0.5.0: a sensor the watch names was removed from Home Assistant.
+KIND_REMOVED: Final = "sensor_removed"
+# Why a report is a problem, for WatchFor (0.5.0): only gone sensors.
+CAUSE_SENSORS_GONE: Final = "sensors_gone"
 
 _CLASS_ICONS: Final = {
     "battery": "mdi:battery",
@@ -256,6 +260,7 @@ CARD_KINDS: Final = {
     KIND_BACKUP: "backup",
     KIND_STALE: "stale",
     KIND_COORDINATOR: "coordinator",
+    KIND_REMOVED: "removed",
 }
 MAX_CARD_ITEMS: Final = 100
 
@@ -309,6 +314,9 @@ def build_report(
     limit: int = MAX_REPORT_BYTES,
     instance: str | None = None,
     values_capable: bool | None = None,
+    cause: str | None = None,
+    severity: str | None = None,
+    fix_url: str | None = None,
 ) -> str:
     """The JSON body of a ping, problems first and within the size budget.
 
@@ -316,6 +324,11 @@ def build_report(
     ``values_capable`` (0.4.0+: this watch could send sensor values for
     WatchFor's sensor groups) are told to WatchFor in ``source``; older
     readers ignore them.
+
+    0.5.0: ``cause`` (``sensors_gone`` when the problem is only that sensors
+    left Home Assistant), the ``severity`` Home Assistant asks for that
+    problem and ``fix_url`` (where to fix it) go at the top; readers that
+    don't know them ignore them.
     """
     # Members of a group travel as their one summary row (the 10 KB budget).
     # Not counted (quiet) rows are the card's; WatchFor gets what counts.
@@ -339,6 +352,9 @@ def build_report(
         "counts": {"problem": len(problems), "ok": len(fine)},
         "items": [],
         "truncated": False,
+        **({"cause": cause} if cause else {}),
+        **({"severity": severity} if severity else {}),
+        **({"fix_url": fix_url} if fix_url else {}),
     }
     # Worst case for the frame: truncated true and an empty items list.
     used = len(_dumps({**report, "truncated": True}).encode())

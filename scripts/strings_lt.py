@@ -816,6 +816,172 @@ def _check(en: object, lt: object, path: str = "") -> list[str]:
     return missing
 
 
+# ---------------------------------------------------------------- 0.5.0
+# Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
+sensor_steps = {
+    "sensor": {
+        "title": "{name} nebėra Home Assistant",
+        "description": "Patikra „{watch}“ stebėjo **{name}** (`{entity_id}`). Jutiklis buvo ištrintas, pervadintas arba iš naujo susietas, todėl WatchFor jo nebetikrina.\n\nKą turėtų daryti patikra?",
+        "menu_options": {
+            "use_suggestion": "Vietoj jo naudoti {suggestion}",
+            "replace": "Pakeisti kitu jutikliu…",
+            "remove": "Pašalinti jį iš šios patikros",
+            "wait": "Laukti jutiklio",
+        },
+        "menu_option_descriptions": {
+            "use_suggestion": "{suggestion_id} atrodo kaip tas pats jutiklis, iš naujo susietas arba neseniai pridėtas.",
+            "replace": "Pasirinkite jutiklį, kuris užims jo vietą.",
+            "remove": "Patikra toliau tikrins kitus savo jutiklius. Jei neliks nė vieno, ji lauks naujo.",
+            "wait": "Patikra tylės, kol bus pasirinktas naujas jutiklis arba sugrįš tas pats. Jos WatchFor monitorius pristabdomas, istorija išsaugoma.",
+        },
+    },
+    "replace": {
+        "title": "Pakeisti {name}",
+        "description": "Pasirinkite jutiklį, kurį patikra „{watch}“ stebės vietoj {name}. Siūlomi tos pačios rūšies jutikliai; tinkamiausias jau parinktas.",
+        "data": {"replacement": "Naujas jutiklis"},
+    },
+}
+sensor_aborts = {
+    "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+    "failed": "Nepavyko pakeisti patikros: {error}",
+}
+z2m_flow = {
+    "step": {
+        "init": {
+            "title": "Įjungti Zigbee2MQTT funkciją „Availability“?",
+            "description": "Zigbee2MQTT nepraneša, kai jutiklis su baterija nutyla, todėl išsikrovęs nuotėkio jutiklis vis tiek atrodytų tvarkingas. Nuo to priklauso jūsų jutiklių: {count}.\n\nĮjungti „Availability“?",
+            "menu_options": {
+                "turn_on": "Įjungti",
+                "in_z2m": "Padarysiu tai Zigbee2MQTT",
+                "not_now": "Ne dabar",
+            },
+        },
+        "turn_on": {
+            "title": "Įjungti „Availability“",
+            "description": "WatchFor paprašys Zigbee2MQTT įjungti „Availability“. Tada nebepranešantis prietaisas bus rodomas kaip nepasiekiamas, ir jūsų patikros tai pastebės.\n\n- Retai prisijungiantys prietaisai su baterijomis gali būti rodomi kaip atsijungę maždaug po {hours} val. Šį laiką galite pakeisti Zigbee2MQTT (Settings › Availability).\n- Kad tai įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo.",
+        },
+        "restart": {
+            "title": "Paleisti Zigbee2MQTT iš naujo?",
+            "description": "Kad „Availability“ įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo (apie 30 s be Zigbee). WatchFor tai laiko planiniu darbu: jokių įspėjimų, jokių garsinių pranešimų.",
+            "menu_options": {
+                "restart_now": "Paleisti iš naujo dabar",
+                "later": "Vėliau",
+            },
+        },
+    },
+    "abort": {
+        "z2m_unknown": "Zigbee2MQTT šiuo metu nepasiekiamas iš Home Assistant. Bandykite dar kartą, kai jis veiks.",
+        "z2m_failed": "Zigbee2MQTT to nepriėmė: {error}",
+        "z2m_restart_later": "„Availability“ įjungta ir įsigalios, kai Zigbee2MQTT bus paleistas iš naujo.",
+        "z2m_in_z2m": "Atidarykite Zigbee2MQTT ([{url}]({url})) › Settings › Availability ir įjunkite. Šis pranešimas dings, kai tai bus įjungta.",
+        "z2m_not_now": "Gerai, ne dabar. WatchFor apie tai daugiau neprimins.",
+    },
+}
+
+S["options"]["step"]["init"]["menu_options"]["gone"] = "Kai dingsta jutikliai"
+S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
+    "Ką daro patikra, kai jutiklis ištrinamas, pervadinamas ar iš naujo susiejamas."
+)
+S["options"]["step"]["gone"] = {
+    "title": "Kai dingsta jutikliai",
+    "description": "Jutiklis gali dingti iš Home Assistant: pašalinus prietaisą, pakeitus integraciją (ZHA → Zigbee2MQTT), pervadinus subjektą. Pervadintą jutiklį patikra seka savaime; kitais atvejais pasirinkite čia. Kad ir ką pasirinktumėte, tai galioja tik tol, kol jutiklio nepakeisite, nepašalinsite iš patikros ar neleisite patikrai laukti jutiklio.",
+    "data": {
+        "gone_all": "Dingo visi patikros jutikliai",
+        "gone_some": "Dingo dalis patikros jutiklių",
+        "gone_new_sensor": "Laukianti patikra vėl randa tą patį jutiklį",
+    },
+    "data_description": {
+        "gone_all": "Kol nieko nepadarysite, patikra nieko nesaugo. Perspėjimo lygio incidentas matomas WatchFor, bet neįskaičiuojamas į pasiekiamumą ir nesukelia garsinių pranešimų.",
+        "gone_some": "Patikra toliau tikrina kitus.",
+        "gone_new_sensor": "Tas pats prietaisas susietas iš naujo (tas pats Zigbee ar tinklo adresas).",
+    },
+}
+S["options"]["step"]["watch_details"]["data"]["gone_action"] = (
+    "Jei dingo visi šios patikros jutikliai"
+)
+S["options"]["step"]["watch_details"]["data_description"]["gone_action"] = (
+    "Pavyzdžiui, „Kritinis incidentas“, jei tai vienintelis dūmų detektorius."
+)
+S["options"]["step"].update(sensor_steps)
+S["options"]["abort"].update(sensor_aborts)
+S["selector"]["watch_action"]["options"]["fix_sensors"] = (
+    "Sutvarkyti dingusius jutiklius"
+)
+S["selector"]["gone_all"] = {
+    "options": {
+        "critical": "Kritinis incidentas",
+        "warning": "Perspėjimo lygio incidentas",
+        "notify": "Tik Home Assistant pranešimas",
+    }
+}
+S["selector"]["gone_some"] = {
+    "options": {
+        "notice": "Pranešimas patikroje ir skiltyje „Remontai“",
+        "warning": "Perspėjimo lygio incidentas",
+    }
+}
+S["selector"]["gone_new_sensor"] = {
+    "options": {"ask": "Klausti manęs", "auto": "Naudoti automatiškai"}
+}
+S["selector"]["gone_action"] = {
+    "options": {
+        "default": "Kaip nustatyta skiltyje „Kai dingsta jutikliai“",
+        "critical": "Kritinis incidentas",
+        "warning": "Perspėjimo lygio incidentas",
+        "notify": "Tik Home Assistant pranešimas",
+    }
+}
+S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
+    "title": "Patikros „{watch}“ WatchFor monitorius ištrintas",
+    "description": "WatchFor monitoriaus, susieto su patikra „{watch}“, nebėra, todėl ši patikra negali įspėti.",
+    "menu_options": {
+        "confirm": "Sukurti monitorių iš naujo",
+        "remove_watch": "Pašalinti patikrą",
+    },
+}
+S["issues"]["watch_sensors_gone"] = {
+    "title": "„{watch}“: {entities} nebėra Home Assistant",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["sensors_moved"] = {
+    "title": "Dingo {from} jutiklių: {count}. Perkėlėte į {to}?",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Dingo {from} jutiklių: {count}",
+                "description": "Atrodo, perkėlėte juos į {to}. Tą patį prietaisą WatchFor rado {matched} iš jų:\n\n{rows}\n\nNaudokite atitikmenis, peržiūrėkite juos po vieną arba leiskite patikroms laukti jutiklių.",
+                "menu_options": {
+                    "use_matches": "Naudoti atitikmenis (kiti lauks)",
+                    "one_by_one": "Po vieną…",
+                    "wait_all": "Laukti jutiklių",
+                },
+            },
+            **sensor_steps,
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["new_sensor"] = {
+    "title": "„{watch}“ gali naudoti {new} vietoj {old}",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Naudoti naują jutiklį?",
+                "description": "`{entity_id}` atrodo kaip tas pats prietaisas, kurio laukia patikra. Naudoti jį? Patikra pradės jį tikrinti, o jos WatchFor monitorius vėl veiks.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["z2m_availability"] = {
+    "title": "Zigbee2MQTT nepraneša, kai jutiklis su baterija nutyla",
+    "fix_flow": z2m_flow,
+}
+S["issues"]["z2m_restart"] = {
+    "title": "Kad „Availability“ įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo",
+    "fix_flow": z2m_flow,
+}
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

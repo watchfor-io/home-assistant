@@ -39,11 +39,16 @@ import { highlightRanges, search, type Query, type SearchResult } from "./search
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
+import { hasGoneFacts } from "./gone";
+import { goneStrings } from "./gone-i18n";
+import { daysSince, SILENCED_SHOWN, silencedGroups, silencedReminder, type SilencedRowView } from "./silenced";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, stopCheckingChanges, stoppedCheckingText, withGhosts, type Ghost } from "./ignore";
 import { heroAttached, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
-export type PanelPart = "hero" | "incidents" | "attention" | "watches" | "monitors" | "hosts" | "certificates" | "row";
+export type PanelPart = "hero" | "incidents" | "attention" | "watches" | "silenced" | "monitors" | "hosts" | "certificates" | "row";
 export const PANEL_PARTS: PanelPart[] = ["hero", "incidents", "attention", "watches", "monitors", "hosts", "certificates"];
+/** Parts the dashboard places by itself (not offered in the card editor). */
+const AUTO_PARTS: PanelPart[] = ["silenced"];
 type SinglePart = Exclude<PanelPart, "row">;
 
 export interface PanelConfig {
@@ -92,6 +97,9 @@ export class WatchforPanelCard extends LitElement {
     _pins: { state: true },
     _busy: { state: true },
     _tipsClosed: { state: true },
+    _z2mClosed: { state: true },
+    _silClosed: { state: true },
+    _silAll: { state: true },
     _still: { state: true },
   };
   declare _config: PanelConfig | undefined;
@@ -109,6 +117,12 @@ export class WatchforPanelCard extends LitElement {
   declare _pins: string[];
   declare _busy: string;
   declare _tipsClosed: TipId[];
+  /** The Zigbee2MQTT tip closed on this page (Later / Not now). */
+  declare _z2mClosed: boolean;
+  /** Reminder signatures closed on this page while the integration saves it. */
+  declare _silClosed: string[];
+  /** Ignored & paused groups shown in full (\"Show all N\"). */
+  declare _silAll: string[];
   /** The status pulse rests while the page is hidden or the hero is scrolled away. */
   declare _still: boolean;
 
@@ -150,6 +164,9 @@ export class WatchforPanelCard extends LitElement {
     this._pins = [];
     this._busy = "";
     this._tipsClosed = [];
+    this._z2mClosed = false;
+    this._silClosed = [];
+    this._silAll = [];
     this._still = false;
   }
 
@@ -166,7 +183,7 @@ export class WatchforPanelCard extends LitElement {
 
   setConfig(config: PanelConfig): void {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
-    const part = config.part === "row" || (PANEL_PARTS as string[]).includes(String(config.part)) ? config.part : "hero";
+    const part = config.part === "row" || ([...PANEL_PARTS, ...AUTO_PARTS] as string[]).includes(String(config.part)) ? config.part : "hero";
     const parts = (Array.isArray(config.parts) ? config.parts : []).filter((p): p is SinglePart => (PANEL_PARTS as string[]).includes(p));
     this._config = { ...config, part, parts };
   }
@@ -208,6 +225,7 @@ export class WatchforPanelCard extends LitElement {
     super.connectedCallback();
     if (this._hass) this._attach();
     document.addEventListener("visibilitychange", this._onVisibility);
+    window.addEventListener("watchfor-show-silenced", this._showSilenced);
     if (this._has("hero")) {
       heroAttached();
       this._heroCounted = true;
@@ -229,6 +247,7 @@ export class WatchforPanelCard extends LitElement {
     for (const u of this._unsubs) u();
     this._unsubs = [];
     document.removeEventListener("visibilitychange", this._onVisibility);
+    window.removeEventListener("watchfor-show-silenced", this._showSilenced);
     window.removeEventListener("keydown", this._onKey);
     if (this._heroCounted) {
       this._heroCounted = false;
@@ -537,6 +556,8 @@ export class WatchforPanelCard extends LitElement {
         return this._monitors(b);
       case "hosts":
         return this._hosts(b);
+      case "silenced":
+        return this._silenced(b);
       default:
         return this._certificates(b);
     }
@@ -987,7 +1008,165 @@ export class WatchforPanelCard extends LitElement {
         ? html`<ul class="att">${rows.map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}</ul>`
         : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>
             ${this._extras(b)}`}
+      ${this._silencedReminder(b)}
+      ${this._z2mTip(b)}
     </section>`;
+  }
+
+  /* ----- Ignored & paused (0.5.0): nothing silenced gets forgotten ----- */
+
+  private _silenced(b: Base): TemplateResult {
+    const groups = silencedGroups(b.entries);
+    if (!groups.length) return html``;
+    const g = goneStrings(this._lang);
+    const total = groups.reduce((n, x) => n + x.rows.length, 0);
+    const titles: Record<string, string> = { muted: g.groupMuted, ignored: g.groupIgnored, waiting: g.groupWaiting, paused: g.groupPaused };
+    return html`<section class="panel sil-panel" id="wf-silenced" aria-labelledby="wf-sil">
+      <div class="ph tone-neutral">
+        <span class="ph-icon" title=${g.silencedTip}>${icon(ICONS.hide)}</span>
+        <h2 id="wf-sil">${g.silencedTitle}</h2>
+        <span class="ph-meta">${total}</span>
+      </div>
+      ${groups.map(({ group, rows }) => {
+        const all = this._silAll.includes(group);
+        const shown = all ? rows : rows.slice(0, SILENCED_SHOWN);
+        return html`<div class="sil-group">
+          <h3 class="xh">${titles[group] ?? group}</h3>
+          <ul class="sil-list">${shown.map((r) => this._silRow(r, b))}</ul>
+          ${rows.length > SILENCED_SHOWN
+            ? html`<button class="btn text sm" @click=${() => (this._silAll = all ? this._silAll.filter((x) => x !== group) : [...this._silAll, group])}>${all ? g.showLess : g.showAllN(rows.length)}</button>`
+            : nothing}
+        </div>`;
+      })}
+    </section>`;
+  }
+
+  private _silRow(r: SilencedRowView, b: Base): TemplateResult {
+    const g = goneStrings(this._lang);
+    const t = this._t;
+    const ago = relativeTime(r.since ?? null, this._now, t);
+    const path =
+      r.kind === "battery" ? ICONS.battery : r.kind === "watch" ? ICONS.pending : r.kind === "monitor" ? ICONS.paused : ICONS.devices;
+    let side = r.kind === "monitor" ? (r.since ? g.pausedFor(compactDuration(r.since, this._now, t.durUnits) ?? "") : "") : ago ? g.since(ago) : "";
+    if (r.kind === "media") side = [g.notCountedMedia, side].filter(Boolean).join(" · ");
+    if (r.by) side = [side, g.by(r.by)].filter(Boolean).join(" · ");
+    const label = { unsnooze_device: g.stopIgnoring, unsnooze_battery: g.stopIgnoring, include_device: g.countAgain, include_entity: g.countAgain, count_media_device: g.countAgain, pick: g.pickSensor, resume: g.resume }[r.action];
+    const busy = this._busy === `sil:${r.key}`;
+    return html`<li class="sil-row ${r.stale ? "stale" : ""}">
+      <span class="xi tone-${r.stale ? "warning" : "neutral"}">${icon(path)}</span>
+      <span class="sil-text">
+        <span class="sil-name">${r.name}</span>
+        <span class="sil-side" title=${absoluteTime(r.since ?? null, this._hass?.locale) ?? ""}>${side}</span>
+        ${r.still_offline ? html`<span class="sil-stale">${g.stillOffline(daysSince(r.offline_since, this._now))}</span>` : nothing}
+      </span>
+      ${this._admin && label
+        ? html`<button class="btn outline sm" ?disabled=${!!this._busy} @click=${() => this._silAct(r, b)}>${busy ? "…" : label}</button>`
+        : nothing}
+    </li>`;
+  }
+
+  private async _silAct(r: SilencedRowView, b: Base): Promise<void> {
+    const g = goneStrings(this._lang);
+    if (r.action === "pick") {
+      const item = b.items.find((i) => i.kind === "watches" && i.entryId === r.entryId && i.w.id === r.watch);
+      if (item) this._detail(item);
+      return;
+    }
+    if (!this._hass) return;
+    if (r.action === "resume") {
+      const ok = await confirmIn(this.renderRoot, { title: g.resumeTitle(r.name), body: g.resumeBody, confirm: g.resume, cancel: this._t.cancel });
+      if (!ok) return;
+    }
+    this._busy = `sil:${r.key}`;
+    try {
+      if (r.action === "resume") await this._hass.callService("watchfor", "resume_monitor", { monitor_id: r.monitor_id, config_entry_id: r.entryId });
+      else await setSettings(this._hass, r.entryId, { [r.action]: r.id });
+      toast(this, g.saved);
+    } catch (err) {
+      toast(this, `${g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
+    } finally {
+      this._busy = "";
+    }
+  }
+
+  private _silencedReminder(b: Base): TemplateResult | typeof nothing {
+    const rem = silencedReminder(b.entries, this._silClosed);
+    if (!rem) return nothing;
+    const g = goneStrings(this._lang);
+    return html`<div class="xtip sil-rem" role="note">
+      <span class="xi tone-neutral">${icon(ICONS.hide)}</span>
+      <span class="xt"><span class="xtt">${g.reminder(rem.count)}</span></span>
+      <span class="xa">
+        <button class="btn outline sm" @click=${() => window.dispatchEvent(new CustomEvent("watchfor-show-silenced"))}>${g.review}</button>
+        ${this._admin
+          ? html`<button class="icon-btn" title=${g.reminderDismiss} aria-label=${g.reminderDismiss} @click=${() => this._silDismiss(rem.entryId, rem.signature)}>${icon(ICONS.close)}</button>`
+          : nothing}
+      </span>
+    </div>`;
+  }
+
+  private async _silDismiss(entryId: string, signature: string): Promise<void> {
+    this._silClosed = [...this._silClosed, signature];
+    try {
+      await this._hass?.callWS({ type: "watchfor/silenced/dismiss", entry_id: entryId, signature });
+    } catch {
+      // Closed for this page view only.
+    }
+  }
+
+  private _showSilenced = (): void => {
+    if (this._part !== "silenced") return;
+    const el = this.renderRoot.querySelector("#wf-silenced") as HTMLElement | null;
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  /* ----- Zigbee2MQTT Availability (0.5.0): a calm tip, for administrators ----- */
+
+  private _z2mTip(b: Base): TemplateResult | typeof nothing {
+    if (!this._admin) return nothing;
+    const entry = b.entries.find((e) => e.z2m_availability && !e.z2m_availability.dismissed && e.z2m_availability.state !== "on");
+    const z = entry?.z2m_availability;
+    if (!entry || !z || this._z2mClosed) return nothing;
+    const g = goneStrings(this._lang);
+    const url = safeUrl(z.url ?? null);
+    const busy = this._busy.startsWith("z2m");
+    const restart = z.state === "restart";
+    return html`<div class="xtip z2m" role="note">
+      <span class="xi tone-work">${icon(WATCH_ICONS.zigbee)}</span>
+      <span class="xt"><span class="xh">${restart ? g.z2mRestartTitle : g.z2mTitle}</span><span class="xtt">${restart ? g.z2mRestartBody : g.z2mBody(z.sensors ?? 1)}</span></span>
+      <span class="xa">
+        ${restart
+          ? html`<button class="btn outline sm" ?disabled=${busy} @click=${() => this._z2m(entry.entry_id, "restart")}>${g.z2mRestartNow}</button>
+              <button class="btn text sm" ?disabled=${busy} @click=${() => (this._z2mClosed = true)}>${g.z2mLater}</button>`
+          : html`<button class="btn outline sm" ?disabled=${busy} @click=${() => this._z2m(entry.entry_id, "enable", z.hours ?? 25)}>${g.z2mTurnOn}</button>
+              ${url ? html`<a class="btn text sm" href=${url} target="_blank" rel="noopener noreferrer">${g.z2mInZ2m}</a>` : nothing}
+              <button class="btn text sm" ?disabled=${busy} @click=${() => this._z2m(entry.entry_id, "dismiss")}>${g.z2mNotNow}</button>`}
+      </span>
+    </div>`;
+  }
+
+  private async _z2m(entryId: string, action: "enable" | "restart" | "dismiss", hours = 25): Promise<void> {
+    const g = goneStrings(this._lang);
+    if (action === "enable") {
+      const ok = await confirmIn(this.renderRoot, {
+        title: g.z2mConfirmTitle,
+        body: g.z2mConfirmBody(hours),
+        confirm: g.z2mTurnOn,
+        cancel: this._t.cancel,
+      });
+      if (!ok) return;
+    }
+    if (action === "dismiss") this._z2mClosed = true;
+    this._busy = `z2m:${action}`;
+    try {
+      const res = await this._hass?.callWS<{ restart_required?: boolean }>({ type: "watchfor/z2m/availability", action, entry_id: entryId });
+      if (action === "enable") toast(this, res?.restart_required ? g.z2mTurnedOn : g.saved);
+      if (action === "restart") toast(this, g.z2mRestarting);
+    } catch (err) {
+      toast(this, g.z2mFailed((err as { message?: string })?.message ?? "?"));
+    } finally {
+      this._busy = "";
+    }
   }
 
   /* ----- all clear: coming up, recently, one tip ----- */
@@ -1103,7 +1282,12 @@ export class WatchforPanelCard extends LitElement {
     let path: string;
     if (i.kind === "watches") {
       path = WATCH_ICONS[watchIconKey(i.w)];
-      summary = d ? detailSummary(d, t) : (i.w.reason ?? t.watchState[i.watchState] ?? "");
+      const goneCount = i.w.sensors_gone?.length ?? 0;
+      summary = d
+        ? detailSummary(d, t)
+        : goneCount
+          ? goneStrings(this._lang).goneSummary(goneCount)
+          : (i.w.reason ?? t.watchState[i.watchState] ?? "");
       sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
     } else if (i.kind === "hosts") {
       path = ICONS.server;
@@ -1118,7 +1302,7 @@ export class WatchforPanelCard extends LitElement {
     const since = sinceLabel(sinceMs, this._now, t, this._lang, this._h12);
     const admin = !!this._hass?.user?.is_admin;
     const url = safeUrl(i.url);
-    const expandable = !!d && d.items.length > 0;
+    const expandable = (!!d && d.items.length > 0) || (i.kind === "watches" && hasGoneFacts(i.w));
     // With an incident's chip and buttons the row is wide: in a narrow panel they go on a line of their own.
     return html`<li class="att-row tone-${tone} ${inc ? "heavy" : ""}">
       <div class="att-main">
@@ -1185,6 +1369,9 @@ export class WatchforPanelCard extends LitElement {
             // Judged on the rest; some of what it names is gone from Home Assistant (0.4.3+).
             const gone = i.w.missing?.length ?? 0;
             if (gone && !d?.items.some((x) => x.missing)) state = `${state} · ${t.notInHaCount(gone)}`;
+            // 0.5.0: waiting for a sensor, or paused in WatchFor by someone: say that instead.
+            if (i.w.waiting) state = goneStrings(this._lang).stateWaiting;
+            else if (i.w.paused_in_watchfor) state = goneStrings(this._lang).statePaused;
             if (isAliveWatch(i.w)) {
               const ping = relativeTime(i.w.last_ping_at ?? null, this._now, t);
               state = [state, ping ? t.lastPing(ping) : null, only && i.w.alert_after_s ? t.alertsAfter(Math.round(i.w.alert_after_s / 60)) : null].filter(Boolean).join(" · ");
@@ -1360,7 +1547,12 @@ export class WatchforPanelCard extends LitElement {
   private _devList(i: Item, d: WatchDetails | null | undefined, open: boolean): TemplateResult | typeof nothing {
     const t = this._t;
     const ghosts = ghostsOf(i.key);
-    if (!(open && d) && !ghosts.length) return nothing;
+    // 0.5.0: sensors gone from Home Assistant (and waiting, turned off…): what happened and the fixes.
+    const facts =
+      open && i.kind === "watches" && hasGoneFacts(i.w)
+        ? html`<watchfor-gone compact .hass=${this._hass} .entryId=${i.entryId} .watch=${i.w}></watchfor-gone>`
+        : nothing;
+    if (!(open && d) && !ghosts.length) return facts === nothing ? nothing : html`<div class="dev-gone">${facts}</div>`;
     const items = open && d ? this._devices(d.items) : [];
     const ctx = i.kind === "watches" ? ignoreContext(i.w, this._admin) : null;
     const ghostRow = (g: Ghost) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${ghostLine(this, this._hass, g, t)}</li>`;
@@ -1386,7 +1578,7 @@ export class WatchforPanelCard extends LitElement {
         <span class="ds" title=${kind && when ? when : ""}>${x.value ?? (kind ? t.probablyOff(kind) : when) ?? ""}</span>
         ${ctx ? html`<watchfor-ignore .hass=${this._hass} .entryId=${i.entryId} .watchKey=${i.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>` : nothing}
       </li>`;
-    })}${open && d?.partial ? html`<li class="more-note">${t.moreItems(d.total - d.items.length)}</li>` : nothing}</ul>`;
+    })}${open && d?.partial ? html`<li class="more-note">${t.moreItems(d.total - d.items.length)}</li>` : nothing}</ul>${facts === nothing ? nothing : html`<div class="dev-gone">${facts}</div>`}`;
   }
 
   /** Resolved from here, but Home Assistant still reports the problem (and nothing is open in WatchFor). */

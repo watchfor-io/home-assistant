@@ -811,6 +811,167 @@ S = {
     },
 }
 
+# ---------------------------------------------------------------- 0.5.0
+# Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
+sensor_steps = {
+    "sensor": {
+        "title": "{name} is no longer in Home Assistant",
+        "description": "“{watch}” watched **{name}** (`{entity_id}`). It was deleted, renamed or re-paired, so WatchFor stopped checking it.\n\nWhat should the watch do?",
+        "menu_options": {
+            "use_suggestion": "Use {suggestion} instead",
+            "replace": "Replace it with another sensor…",
+            "remove": "Remove it from this watch",
+            "wait": "Wait for a sensor",
+        },
+        "menu_option_descriptions": {
+            "use_suggestion": "{suggestion_id} looks like the same sensor, re-paired or added recently.",
+            "replace": "Pick the sensor that takes its place.",
+            "remove": "The watch keeps checking its other sensors. If none is left, it waits for one.",
+            "wait": "Keep the watch quiet until a new sensor is picked or the same one comes back. Its WatchFor monitor is paused, its history kept.",
+        },
+    },
+    "replace": {
+        "title": "Replace {name}",
+        "description": "Pick the sensor “{watch}” watches instead of {name}. Sensors of the same kind are offered; the best match is filled in.",
+        "data": {"replacement": "New sensor"},
+    },
+}
+sensor_aborts = {
+    "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+    "failed": "Couldn't change the watch: {error}",
+}
+z2m_flow = {
+    "step": {
+        "init": {
+            "title": "Turn on Availability in Zigbee2MQTT?",
+            "description": "Zigbee2MQTT doesn't report when a battery sensor goes silent, so a dead leak sensor would still look OK. {count} of your sensors depend on this.\n\nTurn on Availability?",
+            "menu_options": {
+                "turn_on": "Turn on",
+                "in_z2m": "I'll do it in Zigbee2MQTT",
+                "not_now": "Not now",
+            },
+        },
+        "turn_on": {
+            "title": "Turn on Availability",
+            "description": "WatchFor asks Zigbee2MQTT to turn on Availability. Then a device that stops reporting shows as unavailable, and your watches notice it.\n\n- Battery devices that check in rarely may show as offline after about {hours} hours. You can change that time in Zigbee2MQTT (Settings › Availability).\n- Zigbee2MQTT needs a restart for this to take effect.",
+        },
+        "restart": {
+            "title": "Restart Zigbee2MQTT?",
+            "description": "Zigbee2MQTT needs a restart for Availability to take effect (about 30 s without Zigbee). WatchFor treats it as planned: no alerts, no announcements.",
+            "menu_options": {"restart_now": "Restart now", "later": "Later"},
+        },
+    },
+    "abort": {
+        "z2m_unknown": "Zigbee2MQTT isn't reachable from Home Assistant right now. Try again once it runs.",
+        "z2m_failed": "Zigbee2MQTT didn't accept it: {error}",
+        "z2m_restart_later": "Availability is turned on and takes effect when Zigbee2MQTT restarts.",
+        "z2m_in_z2m": "Open Zigbee2MQTT ([{url}]({url})) › Settings › Availability, and turn it on. This notice goes away once it is on.",
+        "z2m_not_now": "OK, not now. WatchFor won't bring it up again.",
+    },
+}
+
+S["options"]["step"]["init"]["menu_options"]["gone"] = "When sensors disappear"
+S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
+    "What a watch does when a sensor is deleted, renamed or re-paired."
+)
+S["options"]["step"]["gone"] = {
+    "title": "When sensors disappear",
+    "description": "A sensor can leave Home Assistant: a device removed, an integration replaced (ZHA → Zigbee2MQTT), an entity renamed. A renamed one is followed by itself; for the others you choose here. Whatever you choose, it ends the moment you replace the sensor, remove it from the watch or let the watch wait for a sensor.",
+    "data": {
+        "gone_all": "Every sensor of a watch is gone",
+        "gone_some": "Some sensors of a watch are gone",
+        "gone_new_sensor": "A waiting watch finds the same sensor again",
+    },
+    "data_description": {
+        "gone_all": "The watch protects nothing until you act. A warning incident is visible in WatchFor and doesn't count against uptime or trigger announcements.",
+        "gone_some": "The watch keeps checking the others.",
+        "gone_new_sensor": "The same device re-paired (same Zigbee or network address).",
+    },
+}
+S["options"]["step"]["watch_details"]["data"]["gone_action"] = (
+    "If every sensor of this watch is gone"
+)
+S["options"]["step"]["watch_details"]["data_description"]["gone_action"] = (
+    "For example Critical for your only smoke detector."
+)
+S["options"]["step"].update(sensor_steps)
+S["options"]["abort"].update(sensor_aborts)
+S["selector"]["watch_action"]["options"]["fix_sensors"] = "Fix missing sensors"
+S["selector"]["gone_all"] = {
+    "options": {
+        "critical": "Critical incident",
+        "warning": "Warning incident",
+        "notify": "Home Assistant notification only",
+    }
+}
+S["selector"]["gone_some"] = {
+    "options": {
+        "notice": "A notice on the watch and in Repairs",
+        "warning": "Warning incident",
+    }
+}
+S["selector"]["gone_new_sensor"] = {
+    "options": {"ask": "Ask me", "auto": "Use it automatically"}
+}
+S["selector"]["gone_action"] = {
+    "options": {
+        "default": "As set in “When sensors disappear”",
+        "critical": "Critical incident",
+        "warning": "Warning incident",
+        "notify": "Home Assistant notification only",
+    }
+}
+S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
+    "title": "The WatchFor monitor of “{watch}” was deleted",
+    "description": "The WatchFor monitor behind “{watch}” no longer exists, so this watch can't alert.",
+    "menu_options": {
+        "confirm": "Create the monitor again",
+        "remove_watch": "Remove the watch",
+    },
+}
+S["issues"]["watch_sensors_gone"] = {
+    "title": "“{watch}”: {entities} no longer in Home Assistant",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["sensors_moved"] = {
+    "title": "{count} sensors from {from} are gone. Moved to {to}?",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{count} sensors from {from} are gone",
+                "description": "Looks like you moved them to {to}. WatchFor found the same device for {matched} of them:\n\n{rows}\n\nUse these, go through them one by one, or let the watches wait for sensors.",
+                "menu_options": {
+                    "use_matches": "Use the matches (the others wait)",
+                    "one_by_one": "One by one…",
+                    "wait_all": "Wait for sensors",
+                },
+            },
+            **sensor_steps,
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["new_sensor"] = {
+    "title": "“{watch}” can use {new} instead of {old}",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Use the new sensor?",
+                "description": "`{entity_id}` looks like the same device the watch waits for. Use it? The watch starts checking it and its WatchFor monitor is resumed.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["z2m_availability"] = {
+    "title": "Zigbee2MQTT won't tell when a battery sensor goes silent",
+    "fix_flow": z2m_flow,
+}
+S["issues"]["z2m_restart"] = {
+    "title": "Zigbee2MQTT needs a restart for Availability to take effect",
+    "fix_flow": z2m_flow,
+}
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

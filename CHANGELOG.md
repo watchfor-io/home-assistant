@@ -4,6 +4,71 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.5.0 — 2026-12-13
+
+### Fixed
+
+- **A watch said "all OK" about sensors that were gone.** After a move from
+  ZHA to Zigbee2MQTT, watches over the old sensors reported "1 watched, all
+  OK" for hours, and sent that to WatchFor. The 15 minutes a sensor had to
+  be gone before it counted started over at every reload (any change from
+  the dashboard, any options change) and every restart, and meanwhile a
+  sensor that wasn't there counted as checked. Now the clock is kept across
+  reloads and restarts, and a sensor Home Assistant doesn't have is never
+  counted as OK: the watch says "Not in Home Assistant right now" and sends
+  nothing until it is back or counted as gone. The same for watches judged
+  by WatchFor's sensor groups, which also no longer send gone sensors as
+  offline members.
+- **Nothing is sent to a paused monitor.** A watch whose WatchFor monitor is
+  paused (by you, or by Home Assistant while the watch waits for a sensor)
+  sends no report of any kind until the monitor is resumed. The monitor's
+  status is read from WatchFor.
+- **Deleted devices leave the ignore lists.** A device or entity deleted
+  from Home Assistant drops out of *Ignored*, *until back online* and *Count
+  it anyway* by itself.
+
+### Added
+
+- **When a sensor disappears, you're told what happened and what to do.**
+  "Water leak detector is no longer in Home Assistant (deleted, renamed or
+  re-paired). WatchFor stopped checking it." A renamed entity is followed by
+  itself. A sensor that is still there but unavailable for 15 minutes is a
+  problem, with the integration that isn't running ("Zigbee2MQTT isn't
+  running"); a sensor you turned off is not an alarm.
+- **The same three fixes everywhere a gone sensor shows**: on the watch in
+  the dashboard, in *Needs attention*, in *Repairs* (a **Fix** button, one
+  issue per watch) and in *Configure › Edit or remove watches*.
+  **Replace…** offers sensors of the same kind, the best match first: the
+  same Zigbee device re-paired under another integration, or a Wi-Fi device
+  re-added, is one click. **Remove from this watch.** **Wait for a sensor**
+  keeps the watch quiet with its WatchFor monitor paused and its history
+  kept, and resumes when a sensor is picked; an empty watch can exist this
+  way.
+- **A move is one issue.** Three or more sensors of one integration gone
+  together give a single Repairs issue ("12 sensors from ZHA are gone.
+  Moved to Zigbee2MQTT?") that matches them by their Zigbee address and
+  fixes them in one step.
+- **When sensors disappear** (*Configure*): every sensor of a watch gone →
+  warning incident (default; doesn't count against uptime and fires no
+  `watchfor_incident` event, so no speaker or light reacts), critical
+  incident, or a Home Assistant notification only (one for all watches);
+  some gone → a notice (default) or a warning incident; a waiting watch that
+  sees the same device again → ask (default) or use it. A watch can set its
+  own choice. Whatever you choose ends the moment you act. Reports carry
+  `cause: sensors_gone`, the requested severity and the Repairs link.
+- **Ignored & paused**: a card below *Needs attention* lists everything
+  silenced (muted until back online, ignored for good, waiting for a sensor,
+  paused in WatchFor) with since when and one action each, and *Needs
+  attention* reminds you once when something has been silenced for 30 days,
+  or a muted device is still offline after 7.
+- **Zigbee2MQTT Availability tip.** With Availability off, a dead battery
+  sensor never turns unavailable and looks OK for good. When it's off and
+  you have such a sensor from Zigbee2MQTT, a calm tip (and a Repairs issue)
+  offers to turn it on, only when you click it; Zigbee2MQTT then needs a
+  restart, which WatchFor treats as planned (no alert, no announcement).
+- **A deleted monitor's repair can remove the watch** instead of creating
+  the monitor again.
+
 ## 0.4.6 — 2026-12-13
 
 ### Fixed
