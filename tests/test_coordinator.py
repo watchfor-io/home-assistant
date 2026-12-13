@@ -24,6 +24,7 @@ from pytest_homeassistant.common import (
 from custom_components.watchfor.api import (
     Monitor,
     WatchForAuthenticationError,
+    WatchForError,
     WatchForForbiddenError,
     WatchForRateLimitError,
     WatchForServerError,
@@ -328,11 +329,20 @@ async def test_plan_and_extras_forbidden(
     assert coordinator._want_metrics is False
     assert coordinator._want_maintenance is False
 
-    # The plan is retried each poll until it is known; forbidden stays None.
-    coordinator.plan = None
-    mock_client.get_plan.side_effect = WatchForForbiddenError("no")
+    # The plan is read again hourly (an upgrade shows up); forbidden stays
+    # None, any other failure keeps the plan read last.
+    known = coordinator.plan
+    assert known is not None
+    mock_client.get_plan.side_effect = WatchForError("busy", status=503)
     _reset(mock_client)
     await poll(hass, freezer, 6 * 60)
+    mock_client.get_plan.assert_not_awaited()
+    await poll(hass, freezer, 60 * 60)
+    mock_client.get_plan.assert_awaited_once()
+    assert coordinator.plan is known
+    mock_client.get_plan.side_effect = WatchForForbiddenError("no")
+    _reset(mock_client)
+    await poll(hass, freezer, 61 * 60)
     assert coordinator.plan is None
     mock_client.get_plan.assert_awaited_once()
     mock_client.get_monitor_metrics.assert_not_called()

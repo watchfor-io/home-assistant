@@ -378,7 +378,7 @@ S = {
                     "report_ok_items": "Each report to WatchFor lists the watched sensors with a problem; with this on it also lists the ones that are fine (name, area, state), up to 10 KB. Off: problems and counts only.",
                     "send_entity_ids": "Only for watches WatchFor judges (sensor groups): their reports include each sensor's entity ID (e.g. binary_sensor.kitchen_leak), which helps support. Off: only a key that can't be traced back (names are still sent).",
                     "poll_interval": "How often Home Assistant asks WatchFor for news (every 60 s ≈ 1–2 requests a minute).",
-                    "silence_minutes": "The “Home Assistant online” watch alerts when WatchFor hears nothing for this long.",
+                    "silence_minutes": "The “Home Assistant online” watch alerts when WatchFor hears nothing for this long. With these settings and your plan, WatchFor alerts after about {alive_detect} min without contact.",
                     "restart_grace_minutes": "A planned restart opens a maintenance window this long, so it doesn't alert.",
                     "unavailable_minutes": "Device health counts a device as gone when it stays unavailable this long.",
                     "include_unknown": "Some integrations show “unknown” instead of “unavailable” when a device is gone.",

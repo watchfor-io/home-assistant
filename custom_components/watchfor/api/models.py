@@ -104,6 +104,18 @@ class KeyIdentity:
         )
 
 
+def _heartbeat_min(limits: Mapping[str, Any]) -> int | None:
+    """The heartbeat minimum: its own when the plan says, else the plan's."""
+    by_type = limits.get("min_interval_seconds_by_type")
+    for value in (
+        by_type.get("heartbeat") if isinstance(by_type, Mapping) else None,
+        limits.get("min_interval_seconds"),
+    ):
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class Plan:
     """Result of ``GET /plan`` (only the fields the integration needs)."""
@@ -117,6 +129,8 @@ class Plan:
     hosts_used: int
     api_requests_per_minute: int
     allow_prometheus_metrics: bool
+    # Shortest heartbeat period the plan allows (seconds; None: not said).
+    heartbeat_min_seconds: int | None = None
 
     @property
     def monitors_left(self) -> int | None:
@@ -148,6 +162,7 @@ class Plan:
             hosts_used=_int(usage.get("hosts")),
             api_requests_per_minute=_int(limits.get("api_requests_per_minute"), 60),
             allow_prometheus_metrics=bool(limits.get("allow_prometheus_metrics")),
+            heartbeat_min_seconds=_heartbeat_min(limits),
         )
 
 

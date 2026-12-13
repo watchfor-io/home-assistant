@@ -685,7 +685,14 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             for key, spec in keys:
                 try:
                     heartbeats[key] = await async_create_heartbeat(
-                        self.hass, client, options, key=key, spec=spec
+                        self.hass,
+                        client,
+                        options,
+                        key=key,
+                        spec=spec,
+                        min_period=self._plan.heartbeat_min_seconds
+                        if self._plan
+                        else None,
                     )
                     self._created.append(heartbeats[key]["name"])
                 except WatchForForbiddenError as err:

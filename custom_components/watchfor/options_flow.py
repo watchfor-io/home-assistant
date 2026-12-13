@@ -47,6 +47,7 @@ from . import describe
 from .api import WatchForError, WatchForForbiddenError
 from .auth import OAuthUnavailableError, async_get_client_id
 from .const import (
+    ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
     CONF_BACKUP_MAX_AGE_HOURS,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
@@ -95,6 +96,7 @@ from .const import (
     TAG_HOME_ASSISTANT,
 )
 from .heartbeats import (
+    alive_detect_seconds,
     async_create_heartbeat,
     async_delete_entry_monitors,
     async_update_heartbeat,
@@ -1118,4 +1120,18 @@ class WatchForOptionsFlow(OptionsFlowWithReload):
                 ),
             }
         )
-        return self.async_show_form(step_id="advanced", data_schema=schema)
+        # What the online watch's silence means with the plan's period now.
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        period = (
+            runtime.heartbeats.alive_period_now()
+            if runtime is not None
+            else ALIVE_PERIOD_SECONDS
+        )
+        silence = int(o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES))
+        return self.async_show_form(
+            step_id="advanced",
+            data_schema=schema,
+            description_placeholders={
+                "alive_detect": str(round(alive_detect_seconds(silence, period) / 60))
+            },
+        )

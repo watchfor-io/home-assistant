@@ -405,7 +405,7 @@ S = {
                     "report_ok_items": "Cada relatório enviado ao WatchFor lista os sensores monitorizados com problemas; com isto ativo, lista também os que estão bem (nome, área, estado), até 10 KB. Desativado: só problemas e contagens.",
                     "send_entity_ids": "Apenas para as monitorizações que o WatchFor avalia (grupos de sensores): os relatórios incluem o ID de entidade de cada sensor (p. ex. binary_sensor.kitchen_leak), útil para o suporte. Desativado: apenas uma chave que não pode ser rastreada (os nomes continuam a ser enviados).",
                     "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 pedidos por minuto).",
-                    "silence_minutes": "A monitorização «Home Assistant online» alerta quando o WatchFor não recebe nada durante este tempo.",
+                    "silence_minutes": "A monitorização «Home Assistant online» alerta quando o WatchFor não recebe nada durante este tempo. Com estas definições e o seu plano, o WatchFor alerta após cerca de {alive_detect} min sem contacto.",
                     "restart_grace_minutes": "Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas.",
                     "unavailable_minutes": "A Saúde dos dispositivos considera um dispositivo desaparecido quando fica indisponível durante este tempo.",
                     "include_unknown": "Algumas integrações mostram «desconhecido» em vez de «indisponível» quando um dispositivo desaparece.",
