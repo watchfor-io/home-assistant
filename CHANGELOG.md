@@ -4,6 +4,16 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.4.6 — 2026-12-13
+
+### Fixed
+
+- **Home health's footer no longer breaks off one link.** On a two-column
+  dashboard "Edit watches" wrapped alone onto a second line below "Watching
+  5 of 7 integrations · Change · Add a watch". The scope stays on the left
+  and the two links stay together on the right: one line where it fits,
+  otherwise the pair moves below as a group.
+
 ## 0.4.5 — 2026-12-13
 
 ### Added

@@ -412,6 +412,25 @@ export const panelStyles = css`
   .pfoot .spacer {
     flex: 1;
   }
+  .pf-left {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+  .pf-links {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+  .pf-links > a {
+    white-space: nowrap;
+  }
   .ph .choose {
     margin-left: 4px;
   }
