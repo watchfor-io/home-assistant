@@ -34,6 +34,7 @@ import {
 } from "./overview";
 import { hasResponseTime, isRecovering, itemIncident, needsAttention, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, type Item, type MonitorItem } from "./model";
 import { panelStyles } from "./panel-styles";
+import { blueprintImportPath, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
 import { highlightRanges, search, type Query, type SearchResult } from "./search";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
@@ -90,6 +91,7 @@ export class WatchforPanelCard extends LitElement {
     _focused: { state: true },
     _pins: { state: true },
     _busy: { state: true },
+    _tipsClosed: { state: true },
     _still: { state: true },
   };
   declare _config: PanelConfig | undefined;
@@ -106,6 +108,7 @@ export class WatchforPanelCard extends LitElement {
   declare _focused: boolean;
   declare _pins: string[];
   declare _busy: string;
+  declare _tipsClosed: TipId[];
   /** The status pulse rests while the page is hidden or the hero is scrolled away. */
   declare _still: boolean;
 
@@ -146,6 +149,7 @@ export class WatchforPanelCard extends LitElement {
     this._focused = false;
     this._pins = [];
     this._busy = "";
+    this._tipsClosed = [];
     this._still = false;
   }
 
@@ -512,7 +516,9 @@ export class WatchforPanelCard extends LitElement {
     if (this._part === "row") {
       const parts = (this._config.parts ?? []) as SinglePart[];
       const rendered = parts.map((p) => this._renderPart(p, this._base!)).filter((x) => x.strings.join("").trim() !== "");
-      return html`<div class="row n${rendered.length}">${rendered}</div>`;
+      // Needs attention and Home health side by side: always the same height.
+      const eq = rendered.length === 2 && parts.includes("attention") && parts.includes("watches");
+      return html`<div class="row n${rendered.length} ${eq ? "eq" : ""}">${rendered}</div>`;
     }
     return this._renderPart(this._part, this._base);
   }
@@ -975,12 +981,113 @@ export class WatchforPanelCard extends LitElement {
     if (!rows.length && (this._vs.filter || this._vis?.active)) return html``;
     // The first problem with a device list opens by itself when only a few things need attention.
     const firstExpandable = rows.find((r) => r.kind === "watches" && (this._base?.details.get(r.key)?.items.length ?? 0) > 0);
-    return html`<section class="panel" aria-labelledby="wf-att">
+    return html`<section class="panel att-panel" aria-labelledby="wf-att">
       ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${rows.some((r) => r.severity === "problem") ? "error" : "warning"}">${count}</span>` : nothing, count ? "error" : "success")}
       ${rows.length
         ? html`<ul class="att">${rows.map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}</ul>`
-        : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>`}
+        : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>
+            ${this._extras(b)}`}
     </section>`;
+  }
+
+  /* ----- all clear: coming up, recently, one tip ----- */
+
+  private _extras(b: Base): TemplateResult | typeof nothing {
+    const t = this._t;
+    const coming = comingUp(b.expiries, b.entries, this._now);
+    const recent = recently(b.entries, b.items, this._now);
+    const tip = this._tipShown(b);
+    if (!coming.length && !recent.length && !tip) return nothing;
+    return html`<div class="xtra">
+      ${coming.length
+        ? html`<div class="xsec"><h3 class="xh">${t.comingUp}</h3><ul class="xlist">${coming.map((r) => this._comingRow(r, b))}</ul></div>`
+        : nothing}
+      ${recent.length
+        ? html`<div class="xsec"><h3 class="xh">${t.recently}</h3><ul class="xlist">${recent.map((r) => this._recentRow(r, b))}</ul></div>`
+        : nothing}
+      ${tip ? this._tip(tip, b) : nothing}
+    </div>`;
+  }
+
+  /** A row that opens the item's detail when Home Assistant shows it, else the page in WatchFor. */
+  private _xrow(path: string, tone: string, text: string, side: string, open: (() => void) | null, url: string | null, title = ""): TemplateResult {
+    const body = html`<span class="xi tone-${tone}">${icon(path)}</span><span class="xt">${text}</span><span class="xs" title=${title}>${side}</span>`;
+    if (open) return html`<li><button class="xrow" @click=${open}>${body}</button></li>`;
+    const href = safeUrl(url);
+    return href
+      ? html`<li><a class="xrow" href=${href} target="_blank" rel="noopener noreferrer">${body}${icon(ICONS.open, "icon xo")}</a></li>`
+      : html`<li><span class="xrow">${body}</span></li>`;
+  }
+
+  private _monitorItem(b: Base, id: string | null): Item | null {
+    return id ? (b.items.find((i) => i.kind === "monitors" && i.id === id) ?? null) : null;
+  }
+
+  private _comingRow(r: ComingRow, b: Base): TemplateResult {
+    const t = this._t;
+    const item = this._monitorItem(b, r.monitorId);
+    const open = item ? () => this._detail(item) : null;
+    if (r.kind === "maintenance") {
+      return this._xrow(ICONS.maintenance, "neutral", `${t.maintenance} · ${r.name}`, relativeTime(r.at, this._now, t) ?? "", open, r.url, absoluteTime(r.at, this._hass?.locale) ?? "");
+    }
+    const days = r.days ?? 0;
+    const label = r.kind === "domain" ? t.domain : t.certificate;
+    return this._xrow(r.kind === "domain" ? ICONS.domain : ICONS.cert, expiryTone(days), `${label} · ${r.name}`, days < 0 ? t.expiredAgo(-days) : t.daysLeft(days), open, r.url, absoluteTime(r.at, this._hass?.locale) ?? "");
+  }
+
+  private _recentRow(r: RecentRow, b: Base): TemplateResult {
+    const t = this._t;
+    const ago = relativeTime(r.at, this._now, t) ?? "";
+    const when = absoluteTime(r.at, this._hass?.locale) ?? "";
+    if (r.kind === "backup") {
+      const item = b.items.find((i) => i.key === r.itemKey) ?? null;
+      return this._xrow(ICONS.backup, "success", t.recentBackup, t.lastBackup(ago), item ? () => this._detail(item) : null, null, when);
+    }
+    const item = this._monitorItem(b, r.monitorId);
+    // A Home health watch's own monitor: "had a problem", not "was down".
+    const ours = b.items.some((i) => i.kind === "watches" && !!r.monitorId && i.w.monitor_id === r.monitorId);
+    const lasted = r.lastedMs !== null ? compactDuration(this._now - r.lastedMs, this._now, t.durUnits) : null;
+    const text = lasted ? (ours ? t.recentProblem(r.name, lasted) : t.recentDown(r.name, lasted)) : t.recentResolved(r.name);
+    return this._xrow(ICONS.ok, "success", text, t.resolvedAgo(ago), item ? () => this._detail(item) : null, r.url, when);
+  }
+
+  /** The one tip (admins), unless closed just now on this device while the integration saves it. */
+  private _tipShown(b: Base): TipId | null {
+    const ctx = tipContext(this._hass, b.entries, b.items);
+    ctx.dismissed = [...ctx.dismissed, ...this._tipsClosed];
+    return pickTip(ctx);
+  }
+
+  private _tip(tip: TipId, b: Base): TemplateResult {
+    const t = this._t;
+    const text = { flash_lights: t.tipFlash, announce: t.tipAnnounce, battery_watch: t.tipBattery, sensor_groups: t.tipSensorGroups }[tip];
+    const path = { flash_lights: ICONS.light, announce: ICONS.speaker, battery_watch: ICONS.battery, sensor_groups: ICONS.sensors }[tip];
+    const sgUrl = safeUrl(tipContext(this._hass, b.entries, b.items).sensorGroupsUrl);
+    const hasHealth = b.items.some((i) => i.kind === "watches" && i.w.id === "device_health");
+    const action =
+      tip === "sensor_groups"
+        ? sgUrl
+          ? html`<a class="btn outline sm" href=${sgUrl} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.openInWatchfor}</a>`
+          : nothing
+        : tip === "battery_watch"
+          ? html`<button class="btn outline sm" @click=${() => (hasHealth ? this._settings("device_health") : this._toIntegration())}>${icon(ICONS.battery)}${t.tipBatteryAction}</button>`
+          : html`<button class="btn outline sm" @click=${() => navigate(blueprintImportPath(tip === "announce" ? "announce_incidents" : "flash_lights"))}>${icon(ICONS.automation)}${t.automate}</button>`;
+    return html`<div class="xtip" role="note">
+      <span class="xi tone-work">${icon(path)}</span>
+      <span class="xt"><span class="xh">${t.tryThis}</span><span class="xtt">${text}</span></span>
+      <span class="xa">${action}<button class="icon-btn" title=${t.tipDismiss} aria-label=${t.tipDismiss} @click=${() => this._dismissTip(tip, b)}>${icon(ICONS.close)}</button></span>
+    </div>`;
+  }
+
+  private async _dismissTip(tip: TipId, b: Base): Promise<void> {
+    // Gone at once here; the integration keeps it closed on every device.
+    this._tipsClosed = [...this._tipsClosed, tip];
+    const entryId = b.entries.length === 1 ? b.entries[0]!.entry_id : this._entryId;
+    try {
+      await this._hass?.callWS({ type: "watchfor/tips/dismiss", tip, ...(entryId ? { entry_id: entryId } : {}) });
+    } catch {
+      // An older integration: closed for this page view only.
+    }
   }
 
   private _attRow(i: Item, autoOpen = false): TemplateResult {

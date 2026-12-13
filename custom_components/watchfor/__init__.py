@@ -60,6 +60,7 @@ from .const import (
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
 from .dashboard import async_remove_dashboard, async_sync_dashboard
 from .entity import device_model, org_device_name
+from .extras import DashboardExtras, async_remove_extras
 from .heartbeats import (
     MISSING_ISSUE_PREFIX,
     HeartbeatManager,
@@ -196,6 +197,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         configuration_url=client.dashboard_url(),
     )
     entry.runtime_data.org_device_id = org_device.id
+    extras = DashboardExtras(hass, entry.entry_id)
+    await extras.async_load()
+    entry.runtime_data.extras = extras
+    coordinator.on_resolved = lambda incident: extras.resolved(
+        incident, client.dashboard_url(f"/incidents/{incident.id}")
+    )
     _async_enable_new_defaults(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await heartbeats.async_start()
@@ -272,6 +279,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
         ):
             ir.async_delete_issue(hass, DOMAIN, issue_id)
     await async_remove_memory(hass, entry.entry_id)
+    await async_remove_extras(hass, entry.entry_id)
     await async_remove_dashboard(hass, entry)
     heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
     for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:

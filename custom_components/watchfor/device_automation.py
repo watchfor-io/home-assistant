@@ -89,7 +89,10 @@ def resolve_device(hass: HomeAssistant, device_id: str) -> DeviceTarget | None:
         device_id=device_id,
         kind=kind,
         object_id=object_id,
-        config_entry_ids=frozenset(device.config_entries),
+        # One config entry per device (HA 2026.12+), several only when composite.
+        config_entry_ids=frozenset(device.config_entries)
+        if device.is_composite_device
+        else frozenset({device.config_entry_id}),
         entities=entities,
         watches=watches,
     )

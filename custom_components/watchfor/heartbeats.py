@@ -1723,10 +1723,38 @@ class HeartbeatManager:
                     "items": card_items(runner.result.items) if runner.result else [],
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
+                    **self._backup_facts(runner),
                     "sensor_groups": self.sensor_groups_facts(runner),
                 }
             )
         return result
+
+    def _backup_facts(self, runner: Runner) -> dict[str, Any]:
+        """Backups: when the last successful backup was ("Recently" on the card)."""
+        if runner.key != PRESET_BACKUPS or not runner.result or not runner.result.items:
+            return {}
+        since = runner.result.items[0].since
+        return {"last_success_at": since.isoformat() if since else None}
+
+    def sensor_groups_offer(self) -> str | None:
+        """A watch's monitor WatchFor offers sensor groups for, while none is on.
+
+        For the card's tip; None when no watch could have them or one has.
+        """
+        offered: str | None = None
+        for runner in self.runners.values():
+            if (
+                not isinstance(runner.evaluator, CustomEvaluator)
+                or not runner.monitor_id
+            ):
+                continue
+            groups = self.capabilities.advertised(runner.monitor_id)
+            if groups is None:
+                continue
+            if groups.enabled:
+                return None
+            offered = offered or runner.monitor_id
+        return offered
 
 
 DATA_ALIVE: Final = f"{DOMAIN}_alive_pingers"

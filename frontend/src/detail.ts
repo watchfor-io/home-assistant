@@ -459,6 +459,15 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
       }
+      .note.blip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .note.blip .icon {
+        width: 16px;
+        height: 16px;
+      }
       .sg .sg-list {
         margin-top: 6px;
       }
@@ -742,6 +751,9 @@ export class WatchforDetail extends LitElement {
       </header>
       <div class="body" tabindex="0" role="region" aria-labelledby="wf-d-title">
         ${this._stats(i, statusText, numLoc, lang, now)}
+        ${i.kind === "monitors" && i.m.last_check_failed && !open.length
+          ? html`<div class="note blip">${icon(ICONS.unknown, "icon sm")}<span>${t.lastCheckFailed}</span></div>`
+          : nothing}
         ${i.kind === "monitors" ? this._latestSection(now, lang, numLoc) : nothing}
         ${open.map(
           (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">

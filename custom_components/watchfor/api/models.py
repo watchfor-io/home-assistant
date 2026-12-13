@@ -307,6 +307,18 @@ class Monitor:
     incident_known: bool = True
 
     @property
+    def unconfirmed_failure(self) -> bool:
+        """The last check failed, but WatchFor opened no incident (not confirmed).
+
+        Never on a server that doesn't send the monitor's open incident.
+        """
+        return (
+            self.incident_known
+            and self.current_incident is None
+            and self.status in ("down", "degraded")
+        )
+
+    @property
     def paused(self) -> bool:
         """Return True when checks are paused."""
         return self.status == "paused" or not self.active

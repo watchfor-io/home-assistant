@@ -18,6 +18,140 @@ export const panelStyles = css`
     .row.n2 {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     }
+    /* Needs attention and Home health side by side: one height; the extra room goes below the
+       lists (the tip and the footer sit at the bottom). Stacked, each keeps its own height. */
+    .row.n2.eq {
+      align-items: stretch;
+    }
+    .row.n2.eq > .panel {
+      display: flex;
+      flex-direction: column;
+    }
+    .row.n2.eq > .panel > .wgrid {
+      flex: 1 0 auto;
+      align-content: start;
+    }
+  }
+
+  /* all clear: coming up, recently, one tip */
+  .xtra {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .xsec {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .xh {
+    margin: 0 0 2px;
+    font-size: var(--wf-fs-xs);
+    font-weight: var(--wf-fw-medium);
+    color: var(--wf-text2);
+    letter-spacing: 0.02em;
+  }
+  .xlist {
+    margin: 0 -8px;
+  }
+  .xrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    text-align: start;
+    text-decoration: none;
+    font-size: var(--wf-fs-m);
+  }
+  button.xrow,
+  a.xrow {
+    cursor: pointer;
+  }
+  button.xrow:hover,
+  a.xrow:hover {
+    background: var(--wf-hover);
+  }
+  .xrow:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: -2px;
+  }
+  .xi {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 14%, transparent);
+  }
+  .xi .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .xt {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .xs {
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+    white-space: nowrap;
+  }
+  .xrow .xo {
+    width: 14px;
+    height: 14px;
+    color: var(--wf-text2);
+  }
+  .xtip {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px 10px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--wf-work) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--wf-work) 20%, transparent);
+  }
+  .xtip .xt {
+    display: grid;
+    gap: 1px;
+    white-space: normal;
+  }
+  .xtip .xh {
+    margin: 0;
+  }
+  .xtt {
+    font-size: var(--wf-fs-m);
+  }
+  .xa {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+  }
+  @container (max-width: 460px) {
+    .xtip {
+      flex-wrap: wrap;
+    }
+    .xtip .xt {
+      flex-basis: calc(100% - 48px);
+    }
+    .xtip .xa {
+      margin-inline-start: 38px;
+    }
   }
   .panel {
     height: 100%;

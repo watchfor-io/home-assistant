@@ -22,7 +22,7 @@ from custom_components.watchfor.api import (
     WatchForConflictError,
     WatchForError,
 )
-from custom_components.watchfor.calendar import _occurrences
+from custom_components.watchfor.calendar import occurrences
 
 from .conftest import (
     NOW,
@@ -401,27 +401,27 @@ def _mw(**kwargs: Any) -> MaintenanceWindow:
 def test_occurrences() -> None:
     """Recurrences expand within the asked range."""
     start, end = NOW - timedelta(days=1), NOW + timedelta(days=95)
-    assert _occurrences(_mw(state="disabled"), start, end) == []
-    assert _occurrences(_mw(starts_at=None), start, end) == []
-    once = _occurrences(_mw(), start, end)
+    assert occurrences(_mw(state="disabled"), start, end) == []
+    assert occurrences(_mw(starts_at=None), start, end) == []
+    once = occurrences(_mw(), start, end)
     assert len(once) == 1
     assert once[0].end - once[0].start == timedelta(minutes=1)
     assert once[0].recurrence_id is None
-    daily = _occurrences(_mw(recurrence="daily"), start, NOW + timedelta(days=3))
+    daily = occurrences(_mw(recurrence="daily"), start, NOW + timedelta(days=3))
     assert len(daily) == 3
     assert daily[1].recurrence_id == (NOW + timedelta(days=1)).isoformat()
-    monthly = _occurrences(_mw(recurrence="monthly"), start, end)
+    monthly = occurrences(_mw(recurrence="monthly"), start, end)
     assert [e.start.month for e in monthly] == [12, 1, 2, 3]
     assert monthly[1].start.year == 2027
     # Day 31 does not exist in every month: the series stops there.
     jan31 = datetime(2027, 1, 31, 8, tzinfo=dt_util.UTC)
     assert (
-        len(_occurrences(_mw(recurrence="monthly", starts_at=iso(jan31)), start, end))
+        len(occurrences(_mw(recurrence="monthly", starts_at=iso(jan31)), start, end))
         == 1
     )
-    unknown = _occurrences(_mw(recurrence="yearly"), start, NOW + timedelta(days=2))
+    unknown = occurrences(_mw(recurrence="yearly"), start, NOW + timedelta(days=2))
     assert len(unknown) == 2  # falls back to daily
-    capped = _occurrences(_mw(recurrence="daily"), start, NOW + timedelta(days=1000))
+    capped = occurrences(_mw(recurrence="daily"), start, NOW + timedelta(days=1000))
     assert len(capped) == 200
 
 

@@ -225,6 +225,22 @@ export interface Strings {
   filteredEmptyBody: string;
   allClearTitle: string;
   allClearBody: string;
+  comingUp: string;
+  recently: string;
+  tryThis: string;
+  recentDown(name: string, lasted: string): string;
+  recentProblem(name: string, lasted: string): string;
+  recentResolved(name: string): string;
+  resolvedAgo(ago: string): string;
+  recentBackup: string;
+  lastBackup(ago: string): string;
+  tipFlash: string;
+  tipAnnounce: string;
+  tipBattery: string;
+  tipSensorGroups: string;
+  tipBatteryAction: string;
+  tipDismiss: string;
+  lastCheckFailed: string;
   noIncidentsTitle: string;
   loading: string;
   loadError: string;
@@ -726,6 +742,22 @@ const en: Strings = {
   filteredEmptyBody: "Check the tag filter in this card's settings.",
   allClearTitle: "All clear",
   allClearBody: "Nothing needs your attention right now.",
+  comingUp: "Coming up",
+  recently: "Recently",
+  tryThis: "Try",
+  recentDown: (name, d) => `${name} was down ${d}`,
+  recentProblem: (name, d) => `${name} had a problem for ${d}`,
+  recentResolved: (name) => `${name}: incident resolved`,
+  resolvedAgo: (ago) => `resolved ${ago}`,
+  recentBackup: "Backups OK",
+  lastBackup: (ago) => `last backup ${ago}`,
+  tipFlash: "Flash your lights when a website goes down",
+  tipAnnounce: "Say it on your speaker when a monitor goes down",
+  tipBattery: "Get warned before a battery runs flat",
+  tipSensorGroups: "Let WatchFor judge your sensors (sensor groups)",
+  tipBatteryAction: "Choose batteries",
+  tipDismiss: "Don't show this tip again",
+  lastCheckFailed: "Last check failed, not confirmed from other locations: no incident",
   noIncidentsTitle: "No open incidents",
   loading: "Loading WatchFor status…",
   loadError: "Couldn't load WatchFor status",
@@ -1308,6 +1340,22 @@ const lt: Strings = {
   filteredEmptyBody: "Patikrinkite žymų filtrą šios kortelės nustatymuose.",
   allClearTitle: "Viskas tvarkoje",
   allClearBody: "Šiuo metu niekas nereikalauja jūsų dėmesio.",
+  comingUp: "Artėja",
+  recently: "Neseniai",
+  tryThis: "Išbandykite",
+  recentDown: (name, d) => `${name} neveikė ${d}`,
+  recentProblem: (name, d) => `${name}: problema truko ${d}`,
+  recentResolved: (name) => `${name}: incidentas išspręstas`,
+  resolvedAgo: (ago) => `išspręsta ${ago}`,
+  recentBackup: "Atsarginės kopijos tvarkoje",
+  lastBackup: (ago) => `paskutinė kopija ${ago}`,
+  tipFlash: "Sumirksėkite šviesomis, kai svetainė nustoja veikti",
+  tipAnnounce: "Tegul garsiakalbis praneša, kai monitorius nustoja veikti",
+  tipBattery: "Gaukite įspėjimą, kol baterija neišsikrovė",
+  tipSensorGroups: "Leiskite WatchFor vertinti jutiklius (jutiklių grupės)",
+  tipBatteryAction: "Pasirinkti baterijas",
+  tipDismiss: "Daugiau nerodyti šio patarimo",
+  lastCheckFailed: "Paskutinė patikra nepavyko, kitos vietos to nepatvirtino: incidento nėra",
   noIncidentsTitle: "Atvirų incidentų nėra",
   loading: "Įkeliama WatchFor būsena…",
   loadError: "Nepavyko įkelti WatchFor būsenos",

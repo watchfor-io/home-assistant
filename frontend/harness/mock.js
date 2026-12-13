@@ -363,11 +363,28 @@ export function ownerEntries(variant = "") {
     const hb = mlist.find((m) => m.id === "hb-devices");
     hb.open_incident = { ...hb.open_incident, acknowledged: false };
   }
-  if (variant === "allok" || variant === "foreign") {
+  if (variant === "allok" || variant === "foreign" || variant.startsWith("allclear")) {
     incidents = [];
     mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
     watchList = watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] }));
     exp = [];
+  }
+  // All clear, with what "Needs attention" adds (0.4.5): coming up, recently, one tip.
+  let extras = null;
+  if (variant.startsWith("allclear") && variant !== "allclear-empty") {
+    mlist = mlist.map((m) => (m.id === "cert-shop" || m.id === "shop" ? { ...m, ssl_days_left: 21, ssl_expires_at: m.ssl_expires_at ? iso(t + 21 * 86_400_000) : m.ssl_expires_at } : m));
+    watchList = watchList.map((w) => (w.id === "backups" ? { ...w, last_success_at: iso(t - 4 * 3_600_000), reason: "Last successful backup 4 h ago" } : w));
+    extras = {
+      maintenance: [{ id: "mw-router", name: "Router firmware update", starts_at: iso(t + 3 * 86_400_000 + 2 * 3_600_000), duration_minutes: 30, monitor_ids: ["site"], url: "https://watchfor.io/dashboard/organization/maintenance" }],
+      last_resolved: { id: 5090, title: "Shop API: HTTP 503", monitor_id: "shop-api", monitor_name: "Shop API", started_at: iso(t - 3 * 86_400_000 - 2 * 3_600_000), resolved_at: iso(t - 3 * 86_400_000), url: "https://watchfor.io/dashboard/organization/incidents/5090" },
+      usage: { automations: false, flash: false, announce: false },
+      tips_dismissed: variant === "allclear-items" ? ["flash_lights", "announce", "battery_watch", "sensor_groups"] : [],
+      sensor_groups_offer: null,
+    };
+  }
+  if (variant === "allclear-many") {
+    const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
+    watchList = [...watchList, ...more.map((name, i) => ({ id: `extra${i}`, name, kind: "custom", state: "ok", reason: null, monitor_id: null }))];
   }
   if (variant === "acked" || variant === "warn") {
     // Everything else fine; acked = Device health being handled; warn = a slow API with an open warning.
@@ -463,7 +480,7 @@ export function ownerEntries(variant = "") {
     mlist = [...mlist, ...extra];
   }
   const open = incidents.length;
-  return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList }];
+  return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras }];
 }
 
 /* ------------------------------------------------------------------ */
@@ -692,6 +709,14 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         });
       }
       if (msg.type === "watchfor/status") return Promise.resolve(payload());
+      if (msg.type === "watchfor/tips/dismiss") {
+        if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        state.dismissed = [...(state.dismissed ?? []), msg.tip];
+        for (const e of entries) if (e.extras) e.extras.tips_dismissed = [...(e.extras.tips_dismissed ?? []), msg.tip];
+        entries = JSON.parse(JSON.stringify(entries));
+        setTimeout(() => listeners.forEach((l) => l()), 300);
+        return Promise.resolve({ dismissed: msg.tip });
+      }
       if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: userData[msg.key] ?? null });
       if (msg.type === "frontend/set_user_data") {
         userData[msg.key] = msg.value;
@@ -745,6 +770,12 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     themes: { darkMode: dark },
     hassUrl: (p = "") => p,
   };
+  // A home with lights, a speaker and battery sensors (the all-clear tips need them).
+  if (/^allclear-(tip|many)/.test(variant)) {
+    hass.states["light.kitchen"] = { entity_id: "light.kitchen", state: "off", attributes: { friendly_name: "Kitchen" } };
+    hass.states["media_player.living_room"] = { entity_id: "media_player.living_room", state: "idle", attributes: { friendly_name: "Living room speaker" } };
+    hass.states["sensor.front_door_battery"] = { entity_id: "sensor.front_door_battery", state: "76", attributes: { device_class: "battery", friendly_name: "Front door battery" } };
+  }
   for (const e of entries) {
     for (const m of e.monitors) if (m.entity_id) {
       hass.states[m.entity_id] = { entity_id: m.entity_id, state: m.status === "down" ? "on" : "off", attributes: { friendly_name: m.name } };
