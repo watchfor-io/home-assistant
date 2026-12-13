@@ -11,13 +11,17 @@ and entities from the ignore lists.
 
 Every sensor of a watch gone works as a to-do: with a warning or critical
 incident, the incident stays open until the person replaces, removes or
-waits (an incident resolved in WatchFor counts as "wait"); with
-"notification only" the watch waits for a sensor at once, with one
-notification and one Repairs issue.
+waits (an incident resolved in WatchFor counts as "wait", once WatchFor
+confirms it really is resolved); with "notification only" the watch waits
+for a sensor at once, with one notification and one Repairs issue. A watch
+over an area, floor, device, label or integration whose sensors were all
+deleted works the same (never "nothing to check"), and stops waiting by
+itself once its area or device has a sensor again.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping
 import dataclasses
 from datetime import datetime, timedelta
@@ -25,7 +29,7 @@ import time
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.components import persistent_notification
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -59,9 +63,18 @@ from .const import (
     NEW_SENSOR_AUTO,
     REPAIRS_URL,
 )
-from .fixes import REPLACE, WAIT, Fix, apply_fixes, async_save, follow_renames
+from .fixes import (
+    REPLACE,
+    RESUME,
+    WAIT,
+    Fix,
+    apply_fixes,
+    async_save,
+    follow_renames,
+)
 from .sensors import (
     GONE as STATUS_GONE,
+    PRESENT as STATUS_PRESENT,
     Candidate,
     candidates,
     display_name,
@@ -73,11 +86,14 @@ from .sensors import (
     why_cant_report,
 )
 from .watches import (
+    GROUP_KEYS,
     CustomEvaluator,
     WatchResult,
     WatchSpec,
+    covers_more,
     explicit_entities,
     integration_name,
+    resolve_entities,
 )
 
 if TYPE_CHECKING:
@@ -108,6 +124,10 @@ STATUS_TTL_SECONDS: Final = 300.0
 # Pausing failed: try again after this long, doubling up to the cap.
 WAIT_RETRY_SECONDS: Final = 60.0
 WAIT_RETRY_MAX_SECONDS: Final = 1800.0
+# An incident gone from WatchFor's open list is read back before a watch
+# waits; a failed read is tried again this often, this many times.
+RESOLVED_RETRY_SECONDS: Final = 60.0
+RESOLVED_TRIES: Final = 3
 
 
 class GoneSensors:
@@ -134,6 +154,12 @@ class GoneSensors:
         self._status: dict[str, tuple[float, str]] = {}
         # watch key → (not before, current backoff) after a failed pause.
         self._wait_retry: dict[str, tuple[float, float]] = {}
+        # watch key → (incident id, tries) gone from WatchFor's open list,
+        # read back before the watch waits (an outage or an incident left
+        # out of uptime is not "resolved").
+        self._resolved: dict[str, tuple[int, int]] = {}
+        self._resolve_running = False
+        self._resolve_timer: CALLBACK_TYPE | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
         self._offer_timer: CALLBACK_TYPE | None = None
         self._rename_timer: CALLBACK_TYPE | None = None
@@ -156,6 +182,7 @@ class GoneSensors:
             if isinstance(runner.evaluator, CustomEvaluator):
                 kept |= runner.evaluator.watched()
                 kept |= {w["entity_id"] for w in runner.evaluator.spec.waiting_for}
+                kept |= set(self.memory.covered.get(runner.key, []))
             runner.gone_fail_open = runner.key in self.memory.open
         self.memory.forget(kept, keys)
         self._unsubs += [
@@ -173,7 +200,7 @@ class GoneSensors:
         """Stop listening (entry unload)."""
         while self._unsubs:
             self._unsubs.pop()()
-        for name in ("_offer_timer", "_rename_timer"):
+        for name in ("_offer_timer", "_rename_timer", "_resolve_timer"):
             if (cancel := getattr(self, name)) is not None:
                 cancel()
                 setattr(self, name, None)
@@ -222,7 +249,15 @@ class GoneSensors:
         if rebuilt:
             self.memory.save()
         evaluator.snapshots = snapshots
-        evaluator.gone_since = self.memory.gone_clock(evaluator.spec.key)
+        key = evaluator.spec.key
+        evaluator.gone_since = self.memory.gone_clock(key)
+        evaluator.covered = set(self.memory.covered.get(key, []))
+        if self.hass.state is CoreState.running:
+            # A reload: "can't report" goes on from where it was (after a
+            # restart it starts over, as every sensor does).
+            evaluator.unavailable_since = self.memory.clock(
+                self.memory.unavailable, key
+            )
 
     # ----------------------------------------------------- after evaluation
 
@@ -230,6 +265,11 @@ class GoneSensors:
     def after_evaluate(self, runner: Runner, evaluator: CustomEvaluator) -> None:
         """Keep the memory and follow renames; Repairs once the round is done."""
         self.memory.set_gone_clock(runner.key, evaluator.gone_since)
+        self.memory.set_watch_facts(
+            runner.key,
+            evaluator.covered,
+            evaluator.unavailable_since,
+        )
         self.memory.remember(
             self.hass,
             (e for e in evaluator.watched() if e not in evaluator.gone_since),
@@ -431,6 +471,11 @@ class GoneSensors:
                 candidate=best.name,
                 entity_id=best.entity_id,
             )
+        if places := evaluator.places_left_empty():
+            empty = describe.text(
+                lang, "target_empty", places=describe.join_items(lang, places)
+            )
+            hint = f"{empty} {hint}".strip()
         every = not (evaluator.watched() - set(evaluator.missing))
         ir.async_create_issue(
             self.hass,
@@ -810,9 +855,8 @@ class GoneSensors:
         if not self._pending_waits:
             return
         pending, self._pending_waits = self._pending_waits, []
-        options, done = apply_fixes(
-            self.entry.options, [fix for _, fixes, _ in pending for fix in fixes]
-        )
+        all_fixes = [fix for _, fixes, _ in pending for fix in fixes]
+        options, done = apply_fixes(self.entry.options, all_fixes, hass=self.hass)
         told = {key for key, _, notify in pending if notify}
         for watch in options[CONF_WATCHES]:
             if f"watch_{watch.get('id')}" in told and watch.get("waiting"):
@@ -825,27 +869,100 @@ class GoneSensors:
             who="every sensor gone"
             if told
             else "its incident was resolved in WatchFor",
+            fixes=all_fixes,
         )
 
     @callback
     def incident_resolved(self, incident: Incident) -> None:
-        """WatchFor resolved an incident. A gone-sensors one: treated as "wait"."""
+        """An incident left WatchFor's open list. A gone-sensors one: "wait".
+
+        Only once WatchFor confirms it is resolved: an incident can leave the
+        open list for other reasons (left out of uptime, a failed read). Every
+        incident of one poll is read back together, so the watches made to
+        wait are saved at once (one reload).
+        """
         for runner in self.manager.runners.values():
-            evaluator = runner.evaluator
             if (
-                runner.monitor_id != incident.monitor_id
-                or not runner.gone_fail_open
-                or not isinstance(evaluator, CustomEvaluator)
+                runner.monitor_id == incident.monitor_id
+                and runner.gone_fail_open
+                and isinstance(runner.evaluator, CustomEvaluator)
             ):
+                self._resolved[runner.key] = (incident.id, 0)
+        self._start_reading()
+
+    @callback
+    def _start_reading(self) -> None:
+        if self._resolved and not self._resolve_running and self._resolve_timer is None:
+            self._resolve_running = True
+            self.manager.background(
+                self._async_confirm_resolved(), "watchfor confirm resolved"
+            )
+
+    @callback
+    def _retry_resolved(self, _: datetime) -> None:
+        self._resolve_timer = None
+        self._start_reading()
+
+    async def _async_confirm_resolved(self) -> None:
+        """Read the incidents back; the resolved ones make their watches wait."""
+        try:
+            # The rest of the poll's events first (the task starts at once).
+            await asyncio.sleep(0)
+            await self._async_read_resolved()
+        finally:
+            self._resolve_running = False
+        if self._resolved:
+            # A read failed: the rest is read again a little later.
+            self._resolve_timer = async_call_later(
+                self.hass, RESOLVED_RETRY_SECONDS, self._retry_resolved
+            )
+
+    async def _async_read_resolved(self) -> None:
+        confirmed: list[str] = []
+        while self._resolved:
+            key = next(iter(self._resolved))
+            incident_id, tries = self._resolved.pop(key)
+            try:
+                incident = await self.manager.client.get_incident(incident_id)
+            except WatchForNotFoundError:
+                # Deleted in WatchFor: nothing to read, nothing decided.
                 continue
-            self._set_open(runner, False)
-            if evaluator.missing:
-                LOGGER.info(
-                    "%s: its incident was resolved in WatchFor while sensors are "
-                    "gone; the watch waits for a sensor",
-                    runner.name,
+            except WatchForError as err:
+                LOGGER.debug("Could not read incident %s: %s", incident_id, err)
+                if tries + 1 < RESOLVED_TRIES:
+                    # (A newer incident of the watch meanwhile wins.)
+                    self._resolved.setdefault(key, (incident_id, tries + 1))
+                break
+            if incident.status == "resolved":
+                confirmed.append(key)
+            else:
+                LOGGER.debug(
+                    "Incident %s left the open list but is %s: nothing changes",
+                    incident_id,
+                    incident.status,
                 )
-                self._auto_wait(runner, evaluator, notify=False)
+        self.batching = True
+        try:
+            for key in confirmed:
+                runner = self.manager.runners.get(key)
+                evaluator = getattr(runner, "evaluator", None)
+                if (
+                    runner is None
+                    or not runner.gone_fail_open
+                    or not isinstance(evaluator, CustomEvaluator)
+                ):
+                    continue
+                self._set_open(runner, False)
+                if evaluator.missing:
+                    LOGGER.info(
+                        "%s: its incident was resolved in WatchFor while sensors "
+                        "are gone; the watch waits for a sensor",
+                        runner.name,
+                    )
+                    self._auto_wait(runner, evaluator, notify=False)
+        finally:
+            self.batching = False
+        self._flush_waits()
 
     async def _async_wait(self, runner: Runner, ref: Mapping[str, Any]) -> None:
         """Waiting for a sensor: resolve what is open, then pause the monitor.
@@ -984,7 +1101,9 @@ class GoneSensors:
         """The same device is back for a sensor a watch waits for: ask or take it.
 
         Also for one sensor of a watch that keeps checking others ("Wait"
-        on just that one).
+        on just that one), and for the very sensor back under its old id. A
+        waiting watch over an area, device, label or integration that covers
+        a sensor again simply checks it again (that is what it watches).
         """
         auto = (
             self.entry.options.get(CONF_GONE_NEW_SENSOR, DEFAULT_GONE_NEW_SENSOR)
@@ -996,17 +1115,22 @@ class GoneSensors:
             evaluator = runner.evaluator
             if not isinstance(evaluator, CustomEvaluator):
                 continue
+            spec = evaluator.spec
             issue_id = f"{NEW_SENSOR_ISSUE_PREFIX}_{self.entry.entry_id}_{runner.key}"
             offer: tuple[str, Candidate] | None = None
-            for item in evaluator.spec.waiting_for:
-                old = str(item["entity_id"])
-                found = self.candidates(runner.key, old, limit=1)
-                if found and found[0].strong:
-                    offer = (old, found[0])
-                    break
+            if spec.waiting and self._covers_again(spec):
+                fixes.append(Fix(runner.key, "", RESUME))
+            else:
+                for item in spec.waiting_for:
+                    old = str(item["entity_id"])
+                    found = self.candidates(runner.key, old, limit=1)
+                    if found and found[0].strong:
+                        offer = (old, found[0])
+                        break
             if offer is None:
-                if self._offers_seen.pop(runner.key, None) is not None:
-                    ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+                # Nothing to offer (any more, also after a reload): no issue.
+                self._offers_seen.pop(runner.key, None)
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
                 continue
             old, best = offer
             if auto:
@@ -1021,7 +1145,10 @@ class GoneSensors:
                 issue_id,
                 is_fixable=True,
                 severity=ir.IssueSeverity.WARNING,
-                translation_key="new_sensor",
+                # The very sensor back reads differently from a new one.
+                translation_key="sensor_back"
+                if best.entity_id == old
+                else "new_sensor",
                 translation_placeholders={
                     "watch": runner.name,
                     "old": display_name(self.hass, old, self.memory.snapshots.get(old)),
@@ -1036,9 +1163,14 @@ class GoneSensors:
                 },
             )
         if fixes:
-            options, done = apply_fixes(self.entry.options, fixes)
+            options, done = apply_fixes(self.entry.options, fixes, hass=self.hass)
             if async_save(
-                self.hass, self.entry, options, done, who="matching sensor found"
+                self.hass,
+                self.entry,
+                options,
+                done,
+                who="matching sensor found",
+                fixes=fixes,
             ):
                 persistent_notification.async_create(
                     self.hass,
@@ -1046,6 +1178,16 @@ class GoneSensors:
                     title=describe.text(lang, "gone_notification_title"),
                     notification_id=f"{NOTIFICATION_PREFIX}_{self.entry.entry_id}_new",
                 )
+
+    def _covers_again(self, spec: WatchSpec) -> bool:
+        """A waiting watch over an area, device, … that covers a sensor again."""
+        if not covers_more(spec.target, spec.integration):
+            return False
+        group = {k: v for k, v in spec.target.items() if k in GROUP_KEYS}
+        return any(
+            sensor_status(self.hass, e) == STATUS_PRESENT
+            for e in resolve_entities(self.hass, group, spec.integration)
+        )
 
     # --------------------------------------------------------------- registry
 
@@ -1067,13 +1209,22 @@ class GoneSensors:
                 self._apply_renames({str(old): new})
         elif action == "remove":
             self._drop_deleted_from_lists(str(data.get("entity_id") or ""))
-        elif action == "create":
+        elif action == "create" or (
+            # Moved to an area or labelled: a waiting watch may cover it.
+            action == "update"
+            and {"area_id", "labels"} & set(data.get("changes") or {})
+        ):
             self._schedule_offers()
 
     @callback
     def _device_registry_changed(self, event: Event[Any]) -> None:
-        if event.data.get("action") == "remove":
+        action = event.data.get("action")
+        if action == "remove":
             self._drop_deleted_from_lists()
+        elif action == "update" and {"area_id", "labels"} & set(
+            event.data.get("changes") or {}
+        ):
+            self._schedule_offers()
 
     @callback
     def _drop_deleted_from_lists(self, removed: str = "") -> None:

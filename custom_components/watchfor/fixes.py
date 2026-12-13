@@ -3,9 +3,12 @@
 *Replace* puts another sensor in its place, *Remove* drops it from the
 watch, *Wait* drops it but remembers it, so the watch can take a matching
 sensor later; a watch with nothing left to check waits for a sensor (quiet,
-its WatchFor monitor paused, history kept). The same functions serve the
-dashboard, Repairs and the options flow, so a fix reads the same everywhere.
-Everything here only changes options; the caller reloads.
+its WatchFor monitor paused, history kept). A watch over an area, device,
+label or integration has nothing left once that covers no sensor any more.
+The same functions serve the dashboard, Repairs and the options flow, so a
+fix reads the same everywhere. Everything here only changes options (and
+forgets fixed sensors of an area or device that is empty now); the caller
+reloads.
 """
 
 from __future__ import annotations
@@ -20,6 +23,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_WATCHES, DOMAIN
+from .sensors import shared_memory
+from .watches import GROUP_KEYS, resolve_entities
 
 LOGGER = logging.getLogger(__name__)
 
@@ -27,6 +32,9 @@ REPLACE: Final = "replace"
 REMOVE: Final = "remove"
 WAIT: Final = "wait"
 ACTIONS: Final = (REPLACE, REMOVE, WAIT)
+# Not a person's choice: a waiting watch over an area or device that covers a
+# sensor again checks it again (``entity_id`` is unused).
+RESUME: Final = "resume"
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,15 +56,27 @@ def _ids(target: Mapping[str, Any]) -> list[str]:
     return [str(v) for v in value or []]
 
 
-def _has_more(target: Mapping[str, Any], integration: str) -> bool:
-    """Anything left to watch besides single entities (devices, areas, …)."""
-    return bool(integration) or any(
-        target.get(key) for key in ("device_id", "area_id", "floor_id", "label_id")
-    )
+def _has_more(
+    target: Mapping[str, Any], integration: str, hass: HomeAssistant | None
+) -> bool:
+    """Anything left to watch besides single entities (devices, areas, …).
+
+    With ``hass``: only when that covers an entity now (an area whose
+    sensors were all deleted has nothing left).
+    """
+    group = {key: target[key] for key in GROUP_KEYS if target.get(key)}
+    if not (integration or group):
+        return False
+    if hass is None:
+        return True
+    return bool(resolve_entities(hass, group, integration))
 
 
 def apply_fixes(
-    options: Mapping[str, Any], fixes: Iterable[Fix]
+    options: Mapping[str, Any],
+    fixes: Iterable[Fix],
+    *,
+    hass: HomeAssistant | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """New options with the fixes applied, and what changed (for the log)."""
     by_key: dict[str, list[Fix]] = {}
@@ -75,6 +95,10 @@ def apply_fixes(
         ids = _ids(target)
         waiting_for = [dict(w) for w in watch.get("waiting_for") or []]
         for fix in todo:
+            if fix.action == RESUME:
+                waiting_for = []
+                done.append(f"{watch.get('name')}: checks again (a sensor is back)")
+                continue
             waiting_for = [
                 w for w in waiting_for if w.get("entity_id") != fix.entity_id
             ]
@@ -108,12 +132,13 @@ def apply_fixes(
         # Nothing left to check: the watch waits for a sensor (an empty watch).
         was_waiting = bool(watch.get("waiting"))
         watch["waiting"] = not ids and not _has_more(
-            target, str(watch.get("integration") or "")
+            target, str(watch.get("integration") or ""), hass
         )
         if watch["waiting"] and not was_waiting:
             watch["waiting_since"] = dt_util.utcnow().isoformat()
         elif not watch["waiting"]:
             watch.pop("waiting_since", None)
+            watch.pop("waiting_auto", None)
         watches.append(watch)
     return {**options, CONF_WATCHES: watches}, done
 
@@ -142,6 +167,14 @@ def follow_renames(
 
 
 @callback
+def forget_fixed(hass: HomeAssistant, entry_id: str, fixes: Iterable[Fix]) -> bool:
+    """Fixed sensors of an empty area or device are no longer expected."""
+    return shared_memory(hass, entry_id).drop_covered(
+        (fix.key, fix.entity_id) for fix in fixes if fix.entity_id
+    )
+
+
+@callback
 def async_save(
     hass: HomeAssistant,
     entry: ConfigEntry[Any],
@@ -149,14 +182,27 @@ def async_save(
     done: list[str],
     *,
     who: str,
+    fixes: Iterable[Fix] = (),
 ) -> bool:
     """Store the new options and reload (nothing when nothing changed)."""
-    if not done or options == dict(entry.options):
+    forgot = forget_fixed(hass, entry.entry_id, fixes)
+    changed = options != dict(entry.options)
+    if not done or not (changed or forgot):
         return False
     LOGGER.info("Watches changed (%s): %s", who, "; ".join(done))
-    hass.config_entries.async_update_entry(entry, options=options)
+    if changed:
+        hass.config_entries.async_update_entry(entry, options=options)
     hass.config_entries.async_schedule_reload(entry.entry_id)
     return True
 
 
-__all__ = ["ACTIONS", "DOMAIN", "Fix", "apply_fixes", "async_save", "follow_renames"]
+__all__ = [
+    "ACTIONS",
+    "DOMAIN",
+    "RESUME",
+    "Fix",
+    "apply_fixes",
+    "async_save",
+    "follow_renames",
+    "forget_fixed",
+]

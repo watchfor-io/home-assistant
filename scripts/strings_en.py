@@ -947,12 +947,16 @@ S["issues"]["watch_waiting"] = {
                 "menu_options": {
                     "pick": "Pick a sensor…",
                     "keep_waiting": "Keep waiting (no more reminders)",
-                    "remove_watch": "Remove the watch",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
                 },
                 "menu_option_descriptions": {
                     "pick": "The watch checks it from now on; its WatchFor monitor is resumed.",
                     "keep_waiting": "For when you'll pair a new sensor later.",
-                    "remove_watch": "Its WatchFor monitor stays paused with its history; delete it in WatchFor if you no longer need it.",
                 },
             },
             "pick": {
@@ -989,6 +993,18 @@ S["issues"]["new_sensor"] = {
             "init": {
                 "title": "Use the new sensor?",
                 "description": "`{entity_id}` looks like the same device the watch waits for. Use it? The watch starts checking it and its WatchFor monitor is resumed.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "“{watch}”: {old} is back in Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Check {old} again?",
+                "description": "`{entity_id}` is the very sensor this watch waits for, back in Home Assistant. Check it again? The watch starts checking it and its WatchFor monitor is resumed.",
             }
         },
         "abort": dict(sensor_aborts),

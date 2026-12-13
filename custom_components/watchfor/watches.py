@@ -343,6 +343,12 @@ class WatchResult:
     silent: bool = False
     # Waiting for a sensor: quiet, its monitor paused in WatchFor.
     waiting: bool = False
+    # For the card only (never in WatchFor's summary, never a change worth a
+    # report): sensors that can't report right now, not for long yet.
+    note: str = field(default="", compare=False)
+    # Undecided only for a moment (a sensor can't report right now): the
+    # watch keeps showing what WatchFor was told last.
+    hold: bool = False
 
 
 class Evaluator(ABC):
@@ -1681,6 +1687,52 @@ def has_target(target: Mapping[str, Any]) -> bool:
     )
 
 
+GROUP_KEYS: Final = ("area_id", "floor_id", "device_id", "label_id")
+
+
+def _as_list(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    return [str(v) for v in value or []]
+
+
+def covers_more(target: Mapping[str, Any], integration: str = "") -> bool:
+    """The watch covers areas, floors, devices, labels or an integration."""
+    return bool(integration) or any(target.get(key) for key in GROUP_KEYS)
+
+
+def target_places(
+    hass: HomeAssistant, target: Mapping[str, Any], integration: str = ""
+) -> list[str]:
+    """The names of the areas, floors, devices, labels and integration a watch covers."""
+    from homeassistant.helpers import (  # noqa: PLC0415
+        area_registry as ar,
+        floor_registry as fr,
+        label_registry as lr,
+    )
+
+    names: list[str] = []
+    areas, floors = ar.async_get(hass), fr.async_get(hass)
+    devices, labels = dr.async_get(hass), lr.async_get(hass)
+    for area_id in _as_list(target.get("area_id")):
+        area = areas.async_get_area(area_id)
+        names.append(area.name if area else area_id)
+    for floor_id in _as_list(target.get("floor_id")):
+        floor = floors.async_get_floor(floor_id)
+        names.append(floor.name if floor else floor_id)
+    for device_id in _as_list(target.get("device_id")):
+        device = devices.async_get(device_id)
+        names.append(
+            (device.name_by_user or device.name or device_id) if device else device_id
+        )
+    for label_id in _as_list(target.get("label_id")):
+        label = labels.async_get_label(label_id)
+        names.append(label.name if label else label_id)
+    if integration:
+        names.append(integration_name(hass, integration))
+    return names
+
+
 # People, phones and places: never pulled in through an area, label, device or
 # integration, and their location never leaves the house.
 SENSITIVE_DOMAINS: Final = frozenset({"person", "device_tracker", "zone"})
@@ -1851,7 +1903,15 @@ class CustomEvaluator(Evaluator):
         # then "can't report" doesn't count.
         self.quiet_until: datetime | None = None
         # Sensors without any state (their integration turned off): since when.
-        self._no_state_since: dict[str, datetime] = {}
+        # The manager keeps it across reloads.
+        self.unavailable_since: dict[str, datetime] = {}
+        # Unavailable, not for long enough yet to count (for the card).
+        self.quiet: list[str] = []
+        # What the area, floor, device, label or integration covered (the
+        # manager keeps it); once it covers nothing, the deleted ones of
+        # these count as gone, never "nothing to check".
+        self.covered: set[str] = set()
+        self.covered_gone: set[str] = set()
         # Sensor groups: told about every state change of a watched entity
         # (the values sender decides whether it is worth a delta).
         self.on_entity_change: (
@@ -2001,7 +2061,36 @@ class CustomEvaluator(Evaluator):
 
     def watched(self) -> set[str]:
         """Every entity the watch names or covers now (gone ones included)."""
-        return set(self.entity_ids) | explicit_entities(self.spec.target)
+        return (
+            set(self.entity_ids)
+            | explicit_entities(self.spec.target)
+            | self.covered_gone
+        )
+
+    def _update_covered(self) -> None:
+        """What the target covers; deleted sensors stay while it covers nothing.
+
+        A sensor moved to another area (still in Home Assistant) simply
+        leaves; one deleted from Home Assistant while nothing else is left
+        stays, so the watch tells "removed from Home Assistant" instead of
+        "nothing to check".
+        """
+        spec = self.spec
+        if not covers_more(spec.target, spec.integration):
+            self.covered, self.covered_gone = set(), set()
+            return
+        resolved = set(self.entity_ids) - explicit_entities(spec.target)
+        if resolved:
+            self.covered, self.covered_gone = resolved, set()
+            return
+        self.covered = {e for e in self.covered if sensor_status(self.hass, e) == GONE}
+        self.covered_gone = set(self.covered)
+
+    def places_left_empty(self) -> list[str]:
+        """The areas, devices, … whose sensors were all deleted (else empty)."""
+        if not (self.covered_gone & set(self.missing)):
+            return []
+        return target_places(self.hass, self.spec.target, self.spec.integration)
 
     @override
     def evaluate(self, now: datetime) -> WatchResult:
@@ -2016,9 +2105,12 @@ class CustomEvaluator(Evaluator):
                 [],
                 [],
             )
+            self.quiet = []
+            self.covered_gone = set()
             return WatchResult(
                 None, describe.text(lang, "waiting_for_sensor"), waiting=True
             )
+        self._update_covered()
         status = {e: sensor_status(self.hass, e) for e in self.watched()}
         absent = {e for e, s in status.items() if s == GONE}
         self.missing = self._count_missing(absent, now)
@@ -2044,13 +2136,13 @@ class CustomEvaluator(Evaluator):
                 # Since it went unavailable; kept when its state vanishes too
                 # (its integration turned off), so that never starts it over.
                 if state is not None:
-                    since = self._no_state_since.setdefault(
+                    since = self.unavailable_since.setdefault(
                         entity_id, state.last_changed
                     )
                     since = min(since, state.last_changed)
-                    self._no_state_since[entity_id] = since
+                    self.unavailable_since[entity_id] = since
                 else:
-                    since = self._no_state_since.setdefault(entity_id, now)
+                    since = self.unavailable_since.setdefault(entity_id, now)
                 if not self._cant_report_counts(since, now):
                     # Can't report yet, not long enough to count: not "OK".
                     quiet.append(entity_id)
@@ -2085,7 +2177,7 @@ class CustomEvaluator(Evaluator):
                 continue
             if item is None:
                 self._since.pop(entity_id, None)
-                self._no_state_since.pop(entity_id, None)
+                self.unavailable_since.pop(entity_id, None)
                 report.append(self._report_item(entity_id, state, ok=True))
                 continue
             current.add(entity_id)
@@ -2097,12 +2189,25 @@ class CustomEvaluator(Evaluator):
             report.append(self._report_item(entity_id, state, ok=False, since=since))
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
-        for entity_id in set(self._no_state_since) - set(cant) - set(quiet):
-            del self._no_state_since[entity_id]
+        for entity_id in set(self.unavailable_since) - set(cant) - set(quiet):
+            del self.unavailable_since[entity_id]
         self.cant_report = cant
+        self.quiet = quiet
         checked -= set(quiet)
         removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
-        notes = self._notes(lang, cant, quiet)
+        notes = self._notes(lang, cant)
+        # Can't report right now: on the card only. A sensor that drops out
+        # for a minute now and then never changes what WatchFor is told.
+        note = (
+            describe.text(
+                lang,
+                "cant_report_now",
+                count=len(quiet),
+                items=describe.join_items(lang, [self.name_of(e) for e in quiet]),
+            )
+            if quiet
+            else ""
+        )
         if (
             self.missing
             and not checked
@@ -2127,18 +2232,9 @@ class CustomEvaluator(Evaluator):
             )
         if not checked:
             if quiet and not self.pending:
-                # Only sensors that can't report, not for long yet: undecided.
-                return WatchResult(
-                    None,
-                    describe.text(
-                        lang,
-                        "cant_report_now",
-                        count=len(quiet),
-                        items=describe.join_items(
-                            lang, [self.name_of(e) for e in quiet]
-                        ),
-                    ),
-                )
+                # Only sensors that can't report, not for long yet: undecided
+                # (what WatchFor was told last stands, also on the card).
+                return WatchResult(None, note, hold=True)
             if self.pending:
                 # Not seen yet (just started, being re-added): undecided,
                 # never "all OK" about sensors that aren't there.
@@ -2152,6 +2248,7 @@ class CustomEvaluator(Evaluator):
                             lang, [self.name_of(e) for e in self.pending]
                         ),
                     ),
+                    note=note,
                 )
             # Everything left is turned off (or nothing is picked): quiet.
             return WatchResult(
@@ -2162,6 +2259,7 @@ class CustomEvaluator(Evaluator):
                 removed,
                 gone="some" if self.missing else "",
                 silent=True,
+                note=note,
             )
         gone = "some" if self.missing else ""
         if items:
@@ -2177,6 +2275,7 @@ class CustomEvaluator(Evaluator):
                 len(items),
                 tuple(report) + removed,
                 gone=gone,
+                note=note,
             )
         if self.missing and self.gone_some_mode == GONE_WARNING:
             return WatchResult(
@@ -2187,6 +2286,7 @@ class CustomEvaluator(Evaluator):
                 gone=gone,
                 gone_only=True,
                 severity=GONE_WARNING,
+                note=note,
             )
         reason = describe.text(lang, "ok_entities", count=len(checked))
         return WatchResult(
@@ -2195,6 +2295,7 @@ class CustomEvaluator(Evaluator):
             0,
             tuple(report) + removed,
             gone=gone,
+            note=note,
         )
 
     def _cant_report_counts(self, since: datetime, now: datetime) -> bool:
@@ -2203,21 +2304,13 @@ class CustomEvaluator(Evaluator):
             return False
         if self.quiet_until is not None and now < self.quiet_until:
             return False
-        wait = max(UNAVAILABLE_GRACE, timedelta(minutes=self.spec.for_minutes))
-        return now - since >= wait
+        # Never longer than 15 minutes, whatever the watch's "for": a leak
+        # sensor that can't report protects nothing.
+        return now - since >= UNAVAILABLE_GRACE
 
-    def _notes(self, lang: str, cant: list[str], quiet: list[str]) -> list[str]:
+    def _notes(self, lang: str, cant: list[str]) -> list[str]:
         """The side notes of a result: gone, turned off, can't report, an integration down."""
         notes: list[str] = []
-        if quiet:
-            notes.append(
-                describe.text(
-                    lang,
-                    "cant_report_now",
-                    count=len(quiet),
-                    items=describe.join_items(lang, [self.name_of(e) for e in quiet]),
-                )
-            )
         if self.missing:
             notes.append(
                 describe.text(
@@ -2277,6 +2370,12 @@ class CustomEvaluator(Evaluator):
             parts += [describe.text(lang, f"unprotected_{k}") for k in sorted(kinds)]
             if not kinds:
                 parts.append(describe.text(lang, "nothing_checked"))
+            if places := self.places_left_empty():
+                parts.append(
+                    describe.text(
+                        lang, "target_empty", places=describe.join_items(lang, places)
+                    )
+                )
         parts.append(describe.text(lang, "fix_in_repairs", url=REPAIRS_URL))
         return " ".join(parts)
 

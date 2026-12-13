@@ -997,12 +997,12 @@
             "menu_options": {
               "pick": "Elegir un sensor…",
               "keep_waiting": "Seguir esperando (sin más recordatorios)",
-              "remove_watch": "Quitar la vigilancia"
+              "remove_delete": "Quitar y eliminar su monitor de WatchFor",
+              "remove_pause": "Quitar y pausar su monitor de WatchFor (conserva el historial)"
             },
             "menu_option_descriptions": {
               "pick": "La vigilancia lo comprueba a partir de ahora; su monitor de WatchFor se reanuda.",
-              "keep_waiting": "Para cuando vayas a emparejar un sensor nuevo más adelante.",
-              "remove_watch": "Su monitor de WatchFor sigue en pausa con su historial; elimínalo en WatchFor si ya no lo necesitas."
+              "keep_waiting": "Para cuando vayas a emparejar un sensor nuevo más adelante."
             }
           },
           "pick": {
@@ -1069,6 +1069,21 @@
           "init": {
             "title": "¿Usar el sensor nuevo?",
             "description": "`{entity_id}` parece el mismo dispositivo que espera la vigilancia. ¿Usarlo? La vigilancia empieza a comprobarlo y su monitor de WatchFor se reanuda."
+          }
+        },
+        "abort": {
+          "nothing_gone": "No hay nada que arreglar: los sensores han vuelto o la vigilancia ha cambiado.",
+          "failed": "No se ha podido cambiar la vigilancia: {error}"
+        }
+      }
+    },
+    "sensor_back": {
+      "title": "«{watch}»: {old} ha vuelto a Home Assistant",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "¿Volver a comprobar {old}?",
+            "description": "`{entity_id}` es justo el sensor que espera la vigilancia, de vuelta en Home Assistant. ¿Volver a comprobarlo? La vigilancia empieza a comprobarlo y su monitor de WatchFor se reanuda."
           }
         },
         "abort": {

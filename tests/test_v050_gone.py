@@ -327,7 +327,8 @@ async def test_notification_only_waits_at_once(
     assert (await flow.async_step_init())["menu_options"] == [
         "pick",
         "keep_waiting",
-        "remove_watch",
+        "remove_delete",
+        "remove_pause",
     ]
     with patch.object(hass.config_entries, "async_schedule_reload"):
         assert (await flow.async_step_keep_waiting())["type"] == "create_entry"

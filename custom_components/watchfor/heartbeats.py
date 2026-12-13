@@ -501,9 +501,20 @@ class Runner:
     @property
     def state(self) -> str:
         """ok, failing or unknown (for the card and diagnostics)."""
-        if self.result is None or self.result.ok is None:
+        ok = self.shown_ok
+        if ok is None:
             return "unknown"
-        return "ok" if self.result.ok else "failing"
+        return "ok" if ok else "failing"
+
+    @property
+    def shown_ok(self) -> bool | None:
+        """The outcome to show: a moment's doubt keeps what WatchFor was told."""
+        result = self.result
+        if result is None:
+            return None
+        if result.ok is None and result.hold:
+            return self.sent_ok
+        return result.ok
 
 
 # Options whose change doesn't reload the entry (nothing that runs uses them).
@@ -1139,7 +1150,9 @@ class HeartbeatManager:
             # A planned outage started from here (a Zigbee2MQTT restart): its
             # offline devices are no news; the last result and report stand.
             return
-        changed = runner.result != result
+        changed = runner.result != result or (
+            runner.result is not None and runner.result.note != result.note
+        )
         runner.result = result
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
@@ -1777,6 +1790,9 @@ class HeartbeatManager:
         result: list[dict[str, Any]] = []
         for runner in self.runners.values():
             reason = runner.result.reason if runner.result else None
+            if runner.result is not None and runner.result.note:
+                # Can't report right now: told on the card only.
+                reason = ". ".join(filter(None, (reason, runner.result.note)))
             result.append(
                 {
                     "id": runner.key,

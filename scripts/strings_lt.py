@@ -957,12 +957,16 @@ S["issues"]["watch_waiting"] = {
                 "menu_options": {
                     "pick": "Pasirinkti jutiklį…",
                     "keep_waiting": "Toliau laukti (be priminimų)",
-                    "remove_watch": "Pašalinti patikrą",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
                 },
                 "menu_option_descriptions": {
                     "pick": "Nuo šiol patikra tikrins jį; jos WatchFor monitorius vėl veiks.",
                     "keep_waiting": "Jei naują jutiklį susiesite vėliau.",
-                    "remove_watch": "Jos WatchFor monitorius lieka pristabdytas su visa istorija; jei jo nebereikia, ištrinkite jį WatchFor.",
                 },
             },
             "pick": {
@@ -999,6 +1003,18 @@ S["issues"]["new_sensor"] = {
             "init": {
                 "title": "Naudoti naują jutiklį?",
                 "description": "`{entity_id}` atrodo kaip tas pats prietaisas, kurio laukia patikra. Naudoti jį? Patikra pradės jį tikrinti, o jos WatchFor monitorius vėl veiks.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "„{watch}“: {old} vėl yra Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Vėl tikrinti {old}?",
+                "description": "`{entity_id}` yra būtent tas jutiklis, kurio laukia patikra, ir jis vėl yra Home Assistant. Vėl jį tikrinti? Patikra pradės jį tikrinti, o jos WatchFor monitorius vėl veiks.",
             }
         },
         "abort": dict(sensor_aborts),

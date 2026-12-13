@@ -948,12 +948,16 @@ S["issues"]["watch_waiting"] = {
                 "menu_options": {
                     "pick": "Choisir un capteur…",
                     "keep_waiting": "Continuer d'attendre (plus de rappels)",
-                    "remove_watch": "Supprimer la surveillance",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
                 },
                 "menu_option_descriptions": {
                     "pick": "La surveillance le vérifie désormais ; son moniteur WatchFor reprend.",
                     "keep_waiting": "Si vous appairez un nouveau capteur plus tard.",
-                    "remove_watch": "Son moniteur WatchFor reste en pause avec son historique ; supprimez-le dans WatchFor si vous n'en avez plus besoin.",
                 },
             },
             "pick": {
@@ -990,6 +994,18 @@ S["issues"]["new_sensor"] = {
             "init": {
                 "title": "Utiliser le nouveau capteur ?",
                 "description": "`{entity_id}` semble être le même appareil que celui qu'attend la surveillance. L'utiliser ? La surveillance commence à le vérifier et son moniteur WatchFor reprend.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "« {watch} » : {old} est de retour dans Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Vérifier à nouveau {old} ?",
+                "description": "`{entity_id}` est précisément le capteur qu'attend la surveillance, de retour dans Home Assistant. Le vérifier à nouveau ? La surveillance recommence à le vérifier et son moniteur WatchFor reprend.",
             }
         },
         "abort": dict(sensor_aborts),

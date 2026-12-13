@@ -19,7 +19,7 @@ from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 import probatio
 
 from .abandoned import ISSUE_PREFIX, keep_watching, stop_watching
-from .api import WatchForError
+from .api import WatchForError, WatchForNotFoundError
 from .const import CONF_HEARTBEATS, CONF_WATCHES, DOMAIN, SIGNAL_STATUS_UPDATED
 from .fixes import REMOVE, REPLACE, WAIT, Fix, apply_fixes, async_save
 from .gone import (
@@ -421,7 +421,7 @@ class SensorsMovedFlow(SensorSteps, RepairsFlow):
 
 
 class NewSensorFlow(RepairsFlow):
-    """A waiting watch: the same sensor is back under a new id. Use it?"""
+    """A waiting watch: the same device is back (under a new id, or the very sensor). Use it?"""
 
     def __init__(self, entry_id: str, key: str, old: str, new: str) -> None:
         """Remember the offer."""
@@ -438,7 +438,11 @@ class NewSensorFlow(RepairsFlow):
             return self.async_show_form(
                 step_id="init",
                 data_schema=probatio.Schema({}),
-                description_placeholders={"entity_id": self.new},
+                description_placeholders={
+                    "entity_id": self.new,
+                    # "Check {old} again?" when the very sensor is back.
+                    "old": display_name(self.hass, self.old, None),
+                },
             )
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
         still = any(
@@ -477,7 +481,8 @@ class WaitingWatchFlow(RepairsFlow):
             return self.async_abort(reason="nothing_gone")
         return self.async_show_menu(
             step_id="init",
-            menu_options=["pick", "keep_waiting", "remove_watch"],
+            # Removing it says what happens to its paused WatchFor monitor.
+            menu_options=["pick", "keep_waiting", "remove_delete", "remove_pause"],
             description_placeholders={"watch": str(found[1].get("name"))},
         )
 
@@ -531,14 +536,42 @@ class WaitingWatchFlow(RepairsFlow):
         async_save(self.hass, entry, options, ["keeps waiting"], who="Repairs")
         return self.async_create_entry(data={})
 
-    async def async_step_remove_watch(
+    async def async_step_remove_delete(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Remove the watch and delete its WatchFor monitor (history too)."""
+        return await self._async_remove(delete=True)
+
+    async def async_step_remove_pause(
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
         """Remove the watch; its WatchFor monitor stays paused with its history."""
+        return await self._async_remove(delete=False)
+
+    async def _async_remove(self, *, delete: bool) -> RepairsFlowResult:
         found = self._watch()
         if found is None:
             return self.async_abort(reason="nothing_gone")
         entry, _ = found
+        heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
+        ref = heartbeats.get(self.key) or {}
+        monitor_id = ref.get("monitor_id") if isinstance(ref, dict) else None
+        runtime = getattr(entry, "runtime_data", None)
+        client = getattr(runtime, "client", None)
+        if monitor_id and client is not None:
+            try:
+                if delete:
+                    await client.delete_monitor(str(monitor_id))
+                else:
+                    # Paused already while it waited; paused for good now.
+                    await client.pause_monitor(str(monitor_id))
+            except WatchForNotFoundError:
+                pass
+            except WatchForError as err:
+                # Never a watch gone with its monitor left behind unnoticed.
+                return self.async_abort(
+                    reason="failed", description_placeholders={"error": str(err)}
+                )
         options = {
             **entry.options,
             CONF_WATCHES: [
@@ -547,12 +580,20 @@ class WaitingWatchFlow(RepairsFlow):
                 if WatchSpec.from_dict(w).key != self.key
             ],
         }
-        heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
         heartbeats.pop(self.key, None)
         self.hass.config_entries.async_update_entry(
             entry, data={**entry.data, CONF_HEARTBEATS: heartbeats}
         )
-        async_save(self.hass, entry, options, ["watch removed"], who="Repairs")
+        async_save(
+            self.hass,
+            entry,
+            options,
+            [
+                "watch removed, its WatchFor monitor "
+                + ("deleted" if delete else "paused (history kept)")
+            ],
+            who="Repairs",
+        )
         return self.async_create_entry(data={})
 
 
@@ -674,8 +715,8 @@ def _finish(flow: RepairsFlow, fixes: list[Fix], who: str) -> RepairsFlowResult:
         return flow.async_abort(
             reason="failed", description_placeholders={"error": "not found"}
         )
-    options, done = apply_fixes(entry.options, fixes)
-    async_save(flow.hass, entry, options, done, who=who)
+    options, done = apply_fixes(entry.options, fixes, hass=flow.hass)
+    async_save(flow.hass, entry, options, done, who=who, fixes=fixes)
     return flow.async_create_entry(data={})
 
 

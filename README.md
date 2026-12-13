@@ -218,7 +218,7 @@ plainly what happened:
   by itself.
 - **Can't report** (still in Home Assistant, unavailable for 15 minutes):
   a problem, with the integration that isn't running ("Zigbee2MQTT isn't
-  running").
+  running"). Shorter dropouts are only noted on the card.
 - **Turned off** (disabled by you): not an alarm; the watch offers to stop
   watching it.
 
@@ -238,7 +238,9 @@ attention*, in *Settings › Repairs* (one issue per watch, with **Fix**) and in
 
 Many sensors of one integration gone at once (a move from ZHA to
 Zigbee2MQTT) give **one** Repairs issue that matches them by address and
-fixes them in one step.
+fixes them in one step. A watch over an area, device, label or integration
+whose sensors were all deleted counts them as gone too (never "nothing to
+check"), and stops waiting by itself once the area has a sensor again.
 
 *Configure › When sensors disappear* sets what WatchFor does meanwhile:
 every sensor of a watch gone → **warning incident** (default; visible in
@@ -246,7 +248,8 @@ WatchFor, doesn't count against uptime), critical incident, or a Home
 Assistant notification only; some gone → a notice (default) or a warning
 incident. A watch can override it (*Critical* for your only smoke detector).
 The incident is a to-do: open until you replace, remove or let the watch
-wait; resolving it in WatchFor counts as "wait for a sensor". With
+wait; resolving it in WatchFor counts as "wait for a sensor" (once WatchFor
+confirms it is resolved). With
 "notification only" the watch waits at once and Repairs asks. A gone sensor
 is never announced on a speaker or flashes the lights (the event carries
 `cause: sensors_gone`; the blueprints skip it), and a real problem never

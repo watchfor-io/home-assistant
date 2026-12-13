@@ -950,12 +950,16 @@ S["issues"]["watch_waiting"] = {
                 "menu_options": {
                     "pick": "Escolher um sensor…",
                     "keep_waiting": "Continuar aguardando (sem mais lembretes)",
-                    "remove_watch": "Remover a verificação",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
                 },
                 "menu_option_descriptions": {
                     "pick": "A verificação passa a monitorá-lo; o monitor do WatchFor dela é retomado.",
                     "keep_waiting": "Para quando você for parear um novo sensor mais tarde.",
-                    "remove_watch": "O monitor do WatchFor dela continua pausado, com o histórico; exclua-o no WatchFor se não precisar mais dele.",
                 },
             },
             "pick": {
@@ -992,6 +996,18 @@ S["issues"]["new_sensor"] = {
             "init": {
                 "title": "Usar o novo sensor?",
                 "description": "`{entity_id}` parece ser o mesmo dispositivo que a verificação aguarda. Usar? A verificação passa a monitorá-lo e o monitor do WatchFor dela é retomado.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "“{watch}”: {old} voltou ao Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Voltar a monitorar {old}?",
+                "description": "`{entity_id}` é exatamente o sensor que a verificação aguarda, de volta ao Home Assistant. Voltar a monitorá-lo? A verificação passa a monitorá-lo e o monitor do WatchFor dela é retomado.",
             }
         },
         "abort": dict(sensor_aborts),

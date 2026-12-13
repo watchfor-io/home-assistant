@@ -105,7 +105,7 @@ from .const import (
     SCOPE_TAGS,
     TAG_HOME_ASSISTANT,
 )
-from .fixes import Fix, apply_fixes
+from .fixes import Fix, apply_fixes, forget_fixed
 from .heartbeats import (
     alive_detect_seconds,
     async_create_heartbeat,
@@ -353,7 +353,14 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         return self.config_entry.entry_id
 
     async def _async_done(self) -> ConfigFlowResult:
-        options, _ = apply_fixes(self.config_entry.options, self.fixes)
+        entry = self.config_entry
+        options, _ = apply_fixes(entry.options, self.fixes, hass=self.hass)
+        if forget_fixed(self.hass, entry.entry_id, self.fixes) and options == dict(
+            entry.options
+        ):
+            # Only a sensor of an empty area forgotten: no options change to
+            # reload on, so reload here.
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
         return self.async_create_entry(data=options)
 
     def _loaded(self) -> bool:

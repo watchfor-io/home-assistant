@@ -938,12 +938,16 @@ S["issues"]["watch_waiting"] = {
                 "menu_options": {
                     "pick": "Sensor wählen…",
                     "keep_waiting": "Weiter warten (keine Erinnerungen mehr)",
-                    "remove_watch": "Wächter entfernen",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
                 },
                 "menu_option_descriptions": {
                     "pick": "Der Wächter prüft ihn ab jetzt; sein WatchFor-Monitor läuft wieder.",
                     "keep_waiting": "Für den Fall, dass du später einen neuen Sensor koppelst.",
-                    "remove_watch": "Sein WatchFor-Monitor bleibt mit dem Verlauf pausiert; lösche ihn in WatchFor, wenn du ihn nicht mehr brauchst.",
                 },
             },
             "pick": {
@@ -980,6 +984,18 @@ S["issues"]["new_sensor"] = {
             "init": {
                 "title": "Neuen Sensor verwenden?",
                 "description": "`{entity_id}` scheint dasselbe Gerät zu sein, auf das der Wächter wartet. Verwenden? Der Wächter prüft es dann, und sein WatchFor-Monitor läuft wieder.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "„{watch}“: {old} ist wieder in Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{old} wieder prüfen?",
+                "description": "`{entity_id}` ist genau der Sensor, auf den der Wächter wartet, und wieder in Home Assistant. Wieder prüfen? Der Wächter prüft ihn dann, und sein WatchFor-Monitor läuft wieder.",
             }
         },
         "abort": dict(sensor_aborts),

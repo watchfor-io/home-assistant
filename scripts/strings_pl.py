@@ -942,12 +942,16 @@ S["issues"]["watch_waiting"] = {
                 "menu_options": {
                     "pick": "Wybierz czujnik…",
                     "keep_waiting": "Czekaj dalej (bez przypomnień)",
-                    "remove_watch": "Usuń obserwację",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
                 },
                 "menu_option_descriptions": {
                     "pick": "Obserwacja sprawdza go od teraz; jej monitor WatchFor zostaje wznowiony.",
                     "keep_waiting": "Na wypadek, gdy nowy czujnik sparujesz później.",
-                    "remove_watch": "Jej monitor WatchFor pozostaje wstrzymany wraz z historią; usuń go w WatchFor, jeśli nie jest już potrzebny.",
                 },
             },
             "pick": {
@@ -984,6 +988,18 @@ S["issues"]["new_sensor"] = {
             "init": {
                 "title": "Użyć nowego czujnika?",
                 "description": "`{entity_id}` wygląda na to samo urządzenie, na które czeka obserwacja. Użyć go? Obserwacja zacznie go sprawdzać, a jej monitor WatchFor zostanie wznowiony.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "„{watch}”: {old} wrócił do Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Znowu sprawdzać {old}?",
+                "description": "`{entity_id}` to dokładnie ten czujnik, na który czeka obserwacja, i znowu jest w Home Assistant. Znowu go sprawdzać? Obserwacja zacznie go sprawdzać, a jej monitor WatchFor zostanie wznowiony.",
             }
         },
         "abort": dict(sensor_aborts),

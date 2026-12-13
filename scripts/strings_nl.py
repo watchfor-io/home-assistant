@@ -942,12 +942,16 @@ S["issues"]["watch_waiting"] = {
                 "menu_options": {
                     "pick": "Kies een sensor…",
                     "keep_waiting": "Blijven wachten (geen herinneringen meer)",
-                    "remove_watch": "De bewaking verwijderen",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
                 },
                 "menu_option_descriptions": {
                     "pick": "De bewaking controleert hem vanaf nu; haar WatchFor-monitor wordt hervat.",
                     "keep_waiting": "Voor als je later een nieuwe sensor koppelt.",
-                    "remove_watch": "Haar WatchFor-monitor blijft gepauzeerd, met de geschiedenis; verwijder hem in WatchFor als je hem niet meer nodig hebt.",
                 },
             },
             "pick": {
@@ -984,6 +988,18 @@ S["issues"]["new_sensor"] = {
             "init": {
                 "title": "De nieuwe sensor gebruiken?",
                 "description": "`{entity_id}` lijkt hetzelfde apparaat waar de bewaking op wacht. Gebruiken? De bewaking gaat het dan controleren en haar WatchFor-monitor wordt hervat.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "‘{watch}’: {old} is terug in Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{old} weer controleren?",
+                "description": "`{entity_id}` is precies de sensor waar de bewaking op wacht, terug in Home Assistant. Weer controleren? De bewaking gaat hem dan controleren en haar WatchFor-monitor wordt hervat.",
             }
         },
         "abort": dict(sensor_aborts),

@@ -118,12 +118,12 @@ def ws_fix(
     snapshot = (
         gone.memory.snapshots.get(msg["entity_id"]) if msg["action"] == WAIT else None
     )
-    options, done = apply_fixes(
-        entry.options,
-        [Fix(msg["watch"], msg["entity_id"], msg["action"], replacement, snapshot)],
-    )
+    fixes = [Fix(msg["watch"], msg["entity_id"], msg["action"], replacement, snapshot)]
+    options, done = apply_fixes(entry.options, fixes, hass=hass)
     who = connection.user.name if connection.user else "?"
-    async_save(hass, entry, options, done, who=f"WatchFor dashboard, {who}")
+    async_save(
+        hass, entry, options, done, who=f"WatchFor dashboard, {who}", fixes=fixes
+    )
     connection.send_result(msg["id"], {"changed": done})
 
 

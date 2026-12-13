@@ -237,7 +237,10 @@ def snapshot_from_registry(
         "platform": deleted.platform,
         "unique_id": deleted.unique_id,
         "name": deleted.name,
-        "device_class": deleted.device_class or guess_class(entity_id),
+        # Only a class set by hand is a fact; a guess from the id is kept
+        # apart (the leak/smoke wording only, never for matching or WatchFor).
+        "device_class": deleted.device_class,
+        "class_guess": guess_class(entity_id),
         "hardware": hardware,
         "created_at": deleted.created_at.isoformat(),
         "from_registry": True,
@@ -287,8 +290,11 @@ def safety_kind(snap: Mapping[str, Any] | None, entity_id: str = "") -> str | No
 
     Without a known class, the entity id tells (``…_water_leak``, ``…_smoke``).
     """
-    device_class = (snap or {}).get("device_class") or (
-        guess_class(entity_id) if entity_id else None
+    snap = snap or {}
+    device_class = (
+        snap.get("device_class")
+        or snap.get("class_guess")
+        or (guess_class(entity_id) if entity_id else None)
     )
     if device_class in LEAK_CLASSES:
         return "leak"
@@ -314,7 +320,8 @@ class Candidate:
     entity_id: str
     name: str
     score: int
-    # same_device (same hardware address or device), similar_name, new, same_kind
+    # same_sensor (the very entity, back), same_device (same hardware address
+    # or device), similar_name, new, same_kind
     reason: str
     integration: str = ""
     # How alike the names are (0 … 1).
@@ -356,9 +363,10 @@ def candidates(
 ) -> list[Candidate]:
     """Sensors that could replace a gone one, best first.
 
-    Same domain, and the same device class when it is known. The same
-    hardware address wins; then names alike, sensors added recently and the
-    same area.
+    Same domain, and the same device class when it is known. The very
+    entity back in Home Assistant (re-paired under the same id) comes first,
+    then the same hardware address; then names alike, sensors added recently
+    and the same area.
     """
     snap = snap or {}
     domain = str(snap.get("domain") or entity_id.partition(".")[0])
@@ -366,7 +374,7 @@ def candidates(
     hardware = set(snap.get("hardware") or [])
     words = _tokens(snap.get("name"), snap.get("device_name"), humanize(entity_id))
     area = snap.get("area")
-    skip = set(exclude) | {entity_id}
+    skip = set(exclude)
     now = dt_util.utcnow()
     devices = dr.async_get(hass)
     areas = ar.async_get(hass)
@@ -379,8 +387,9 @@ def candidates(
             or entry.entity_id in skip
         ):
             continue
+        same = entry.entity_id == entity_id
         device_class = _device_class(hass, entry, entry.entity_id)
-        if wanted_class and device_class != wanted_class:
+        if wanted_class and device_class != wanted_class and not same:
             continue
         device = devices.async_get(entry.device_id) if entry.device_id else None
         texts: list[str | None] = [entry.unique_id]
@@ -392,6 +401,8 @@ def candidates(
             snap.get("device_id") and entry.device_id == snap.get("device_id")
         ):
             score, reason = STRONG_SCORE, "same_device"
+        if same:
+            score, reason = 2 * STRONG_SCORE, "same_sensor"
         name = describe.entity_name(hass, entry.entity_id)
         device_name = (device.name_by_user or device.name) if device else None
         theirs = _tokens(name, device_name, entry.original_name, entry.entity_id)
@@ -440,6 +451,9 @@ class SensorMemory:
     gone sensors (cleared once it is back at the watch's own severity).
     ``open``: watch keys whose open WatchFor incident is only about gone
     sensors (it is closed before any real problem is reported).
+    ``covered``: watch key → the entities its area, device, label or
+    integration covered (a deleted one stays gone, not silently dropped).
+    ``unavailable``: watch key → entity id → since when it can't report.
     """
 
     def __init__(self, hass: HomeAssistant, entry_id: str | None) -> None:
@@ -452,6 +466,8 @@ class SensorMemory:
         self.notified: set[str] = set()
         self.rules: dict[str, str] = {}
         self.open: set[str] = set()
+        self.covered: dict[str, list[str]] = {}
+        self.unavailable: dict[str, dict[str, str]] = {}
         self.loaded = False
 
     async def async_load(self) -> None:
@@ -483,6 +499,20 @@ class SensorMemory:
         opened = data.get("open")
         if isinstance(opened, list):
             self.open = {str(x) for x in opened}
+        covered = data.get("covered")
+        if isinstance(covered, dict):
+            self.covered = {
+                str(k): [str(e) for e in v]
+                for k, v in covered.items()
+                if isinstance(v, list)
+            }
+        unavailable = data.get("unavailable")
+        if isinstance(unavailable, dict):
+            self.unavailable = {
+                str(k): {str(e): str(t) for e, t in v.items()}
+                for k, v in unavailable.items()
+                if isinstance(v, dict)
+            }
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -491,6 +521,8 @@ class SensorMemory:
             "notified": sorted(self.notified),
             "rules": self.rules,
             "open": sorted(self.open),
+            "covered": self.covered,
+            "unavailable": self.unavailable,
         }
 
     @callback
@@ -541,6 +573,54 @@ class SensorMemory:
             self.gone.pop(key, None)
         self.save()
 
+    def clock(
+        self, store: Mapping[str, Mapping[str, str]], key: str
+    ) -> dict[str, datetime]:
+        """A watch's per-entity times from one of the stores."""
+        out: dict[str, datetime] = {}
+        for entity_id, raw in (store.get(key) or {}).items():
+            if (when := dt_util.parse_datetime(raw)) is not None:
+                out[entity_id] = when
+        return out
+
+    @callback
+    def set_watch_facts(
+        self, key: str, covered: Iterable[str], unavailable: Mapping[str, datetime]
+    ) -> None:
+        """Store what a watch covers and since when sensors can't report."""
+        changed = False
+        covered_list = sorted(covered)
+        if covered_list != self.covered.get(key, []):
+            if covered_list:
+                self.covered[key] = covered_list
+            else:
+                self.covered.pop(key, None)
+            changed = True
+        raw = {e: t.isoformat() for e, t in unavailable.items()}
+        if raw != (self.unavailable.get(key) or {}):
+            if raw:
+                self.unavailable[key] = raw
+            else:
+                self.unavailable.pop(key, None)
+            changed = True
+        if changed:
+            self.save()
+
+    @callback
+    def drop_covered(self, pairs: Iterable[tuple[str, str]]) -> bool:
+        """Stop expecting these (watch key, entity id) of an empty area or device."""
+        changed = False
+        for key, entity_id in pairs:
+            covered = self.covered.get(key)
+            if covered and entity_id in covered:
+                covered.remove(entity_id)
+                if not covered:
+                    del self.covered[key]
+                changed = True
+        if changed:
+            self.save()
+        return changed
+
     @callback
     def forget(self, keep_entities: Iterable[str], keep_watches: Iterable[str]) -> None:
         """Drop what no watch names any more."""
@@ -561,6 +641,9 @@ class SensorMemory:
         for key in set(self.rules) - watches:
             del self.rules[key]
         self.open &= watches
+        for store in (self.covered, self.unavailable):
+            for key in set(store) - watches:
+                del store[key]
         if before != (
             len(self.snapshots),
             len(self.gone),

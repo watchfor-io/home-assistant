@@ -47,6 +47,8 @@ if TYPE_CHECKING:
 ISSUE_PREFIX: Final = "z2m_availability"
 DEFAULT_BASE_TOPIC: Final = "zigbee2mqtt"
 RESPONSE_TIMEOUT: Final = 10.0
+# The bridge requests this sends (it listens for their responses only).
+REQUESTS: Final = ("options", "restart")
 # A restart started from here: offline devices are no news this long.
 RESTART_QUIET: Final = timedelta(minutes=5)
 # Passive devices count as offline after this long by default (minutes).
@@ -191,7 +193,7 @@ class Z2mAvailability:
         self.info: BridgeInfo | None = None
         self._unsub: CALLBACK_TYPE | None = None
         self._waiters: dict[str, asyncio.Future[dict[str, Any]]] = {}
-        self._response_unsub: CALLBACK_TYPE | None = None
+        self._response_unsubs: list[CALLBACK_TYPE] = []
 
     @property
     def issue_id(self) -> str:
@@ -209,9 +211,15 @@ class Z2mAvailability:
         from homeassistant.components import mqtt  # noqa: PLC0415
 
         # Responses first, once: a request made later never races its answer.
-        self._response_unsub = await mqtt.async_subscribe(
-            self.hass, f"{self.base_topic}/bridge/response/#", self._response
-        )
+        # Only the two this sends (never every device answer on a busy mesh).
+        for name in REQUESTS:
+            self._response_unsubs.append(
+                await mqtt.async_subscribe(
+                    self.hass,
+                    f"{self.base_topic}/bridge/response/{name}",
+                    self._response,
+                )
+            )
         self._unsub = await mqtt.async_subscribe(
             self.hass, f"{self.base_topic}/bridge/info", self._info_received
         )
@@ -219,10 +227,11 @@ class Z2mAvailability:
     @callback
     def async_stop(self) -> None:
         """Unsubscribe (entry unload)."""
-        for unsub in (self._unsub, self._response_unsub):
-            if unsub is not None:
-                unsub()
-        self._unsub = self._response_unsub = None
+        if self._unsub is not None:
+            self._unsub()
+        self._unsub = None
+        while self._response_unsubs:
+            self._response_unsubs.pop()()
 
     @callback
     def _response(self, msg: ReceiveMessage) -> None:
@@ -319,7 +328,7 @@ class Z2mAvailability:
         """Publish ``bridge/request/<name>`` and wait for its response."""
         from homeassistant.components import mqtt  # noqa: PLC0415
 
-        if self.base_topic is None or self._response_unsub is None:
+        if self.base_topic is None or not self._response_unsubs:
             raise Z2mError("Zigbee2MQTT not found")
         transaction = secrets.token_hex(4)
         future: asyncio.Future[dict[str, Any]] = self.hass.loop.create_future()

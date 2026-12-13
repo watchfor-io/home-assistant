@@ -301,6 +301,10 @@ async def test_incident_resolved_in_watchfor_means_wait(
     assert runner(entry).gone_fail_open
     coordinator = entry.runtime_data.coordinator
     incident = make_incident(incident_id=77, monitor_id=MONITOR)
+    # WatchFor confirms it: resolved.
+    mock_client.get_incident.return_value = make_incident(
+        incident_id=77, monitor_id=MONITOR, status="resolved"
+    )
     with patch.object(
         hass.config_entries,
         "async_schedule_reload",
@@ -424,7 +428,11 @@ async def test_z2m_answer_never_lost_to_a_late_subscription(
         tip = manager(entry).z2m
         assert tip.state == "off"
         assert await tip.async_enable("test") is False
-    assert next(t for t, _ in late) == "home/z2m/bridge/response/#"
+    # Only the answers it asks for, never every device's on a busy mesh.
+    assert [t for t, _ in late if "/response/" in t] == [
+        "home/z2m/bridge/response/options",
+        "home/z2m/bridge/response/restart",
+    ]
 
 
 async def test_z2m_never_breaks_setup_and_says_what_failed(
@@ -657,16 +665,20 @@ async def test_waiting_watch_repair_pick_and_remove(
     flow2 = WaitingWatchFlow(entry2.entry_id, WATCH_KEY)
     flow2.hass, flow2.flow_id, flow2.handler = hass, "x", DOMAIN
     with patch.object(hass.config_entries, "async_schedule_reload"):
-        assert (await flow2.async_step_remove_watch())["type"] == "create_entry"
+        assert (await flow2.async_step_remove_pause())["type"] == "create_entry"
     assert entry2.options[CONF_WATCHES] == []
     assert WATCH_KEY not in entry2.data[CONF_HEARTBEATS]
+    # Paused on purpose, never left behind unnoticed.
+    mock_client.pause_monitor.assert_awaited_with(MONITOR)
+    mock_client.delete_monitor.assert_not_awaited()
     lost = WaitingWatchFlow("nope", WATCH_KEY)
     lost.hass, lost.flow_id, lost.handler = hass, "y", DOMAIN
     for step in (
         lost.async_step_init,
         lost.async_step_pick,
         lost.async_step_keep_waiting,
-        lost.async_step_remove_watch,
+        lost.async_step_remove_delete,
+        lost.async_step_remove_pause,
     ):
         assert (await step())["reason"] == "nothing_gone"
 
@@ -779,8 +791,8 @@ async def test_review_edges(
     await flaky.async_start(lambda: None)
     now = dt_util.utcnow()
     assert flaky.evaluate(now).ok is None
-    assert flaky._no_state_since
+    assert flaky.unavailable_since
     hass.states.async_remove("binary_sensor.flaky")
     flaky.evaluate(now)
-    assert flaky._no_state_since == {}
+    assert flaky.unavailable_since == {}
     flaky.stop()

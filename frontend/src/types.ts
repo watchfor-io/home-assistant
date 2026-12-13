@@ -157,7 +157,7 @@ export interface WfWatch {
 export interface WfCandidate {
   entity_id: string;
   name: string;
-  /** same_device | similar_name | new | same_kind */
+  /** same_sensor | same_device | similar_name | new | same_kind */
   reason?: string | null;
   strong?: boolean | null;
   integration?: string | null;

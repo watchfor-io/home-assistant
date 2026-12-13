@@ -997,12 +997,12 @@
             "menu_options": {
               "pick": "Choisir un capteur…",
               "keep_waiting": "Continuer d'attendre (plus de rappels)",
-              "remove_watch": "Supprimer la surveillance"
+              "remove_delete": "Retirer et supprimer son moniteur WatchFor",
+              "remove_pause": "Retirer et mettre en pause son moniteur WatchFor (historique conservé)"
             },
             "menu_option_descriptions": {
               "pick": "La surveillance le vérifie désormais ; son moniteur WatchFor reprend.",
-              "keep_waiting": "Si vous appairez un nouveau capteur plus tard.",
-              "remove_watch": "Son moniteur WatchFor reste en pause avec son historique ; supprimez-le dans WatchFor si vous n'en avez plus besoin."
+              "keep_waiting": "Si vous appairez un nouveau capteur plus tard."
             }
           },
           "pick": {
@@ -1069,6 +1069,21 @@
           "init": {
             "title": "Utiliser le nouveau capteur ?",
             "description": "`{entity_id}` semble être le même appareil que celui qu'attend la surveillance. L'utiliser ? La surveillance commence à le vérifier et son moniteur WatchFor reprend."
+          }
+        },
+        "abort": {
+          "nothing_gone": "Rien à corriger : les capteurs sont revenus, ou la surveillance a changé.",
+          "failed": "Impossible de modifier la surveillance : {error}"
+        }
+      }
+    },
+    "sensor_back": {
+      "title": "« {watch} » : {old} est de retour dans Home Assistant",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Vérifier à nouveau {old} ?",
+            "description": "`{entity_id}` est précisément le capteur qu'attend la surveillance, de retour dans Home Assistant. Le vérifier à nouveau ? La surveillance recommence à le vérifier et son moniteur WatchFor reprend."
           }
         },
         "abort": {
