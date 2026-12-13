@@ -73,6 +73,8 @@ HEARTBEATS: dict[str, dict[str, str]] = {
     }
     for key in ("alive", "backups", "device_health", "system_health", WATCH_KEY)
 }
+# The online monitor as fitted (0.4.2+): 60 s, 5 min silence, no plan minimum.
+HEARTBEATS["alive"].update({"period": "60", "grace": "240", "plan_min": "0"})
 
 
 def iso(value: datetime) -> str:

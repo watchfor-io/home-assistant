@@ -19,6 +19,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -65,6 +66,7 @@ from .const import (
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
+    SIGNAL_PLAN_UPDATED,
     TAG_HOME_ASSISTANT,
 )
 
@@ -291,12 +293,18 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         if self._plan_read_at is None or now - self._plan_read_at >= PLAN_REFRESH:
             # Read now and then (plans change); never a reason to fail.
             self._plan_read_at = now
+            before = self.plan
             try:
                 self.plan = await self.client.get_plan()
             except WatchForForbiddenError:
                 self.plan = None
             except WatchForError as err:
                 LOGGER.debug("Plan not read, keeping the last one: %s", err)
+            if self.plan != before:
+                # Monitor data may be unchanged (no listener runs): say so.
+                async_dispatcher_send(
+                    self.hass, SIGNAL_PLAN_UPDATED.format(self.config_entry.entry_id)
+                )
 
         fingerprint = summary.fingerprint
         need_full = (
