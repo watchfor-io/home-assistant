@@ -302,6 +302,9 @@ class Monitor:
     ping_url: str | None
     current_incident: CurrentIncident | None
     config: Mapping[str, Any] = field(default_factory=dict)
+    # False on a server that doesn't send ``current_incident`` at all (the
+    # status entity then follows the last check, as before 0.4.4).
+    incident_known: bool = True
 
     @property
     def paused(self) -> bool:
@@ -345,6 +348,7 @@ class Monitor:
             ping_url=_opt_str(data.get("ping_url")),
             current_incident=incident,
             config=_dict(data.get("config")),
+            incident_known="current_incident" in data,
         )
 
 
@@ -407,6 +411,8 @@ class Incident:
     resolved_at: datetime | None
     detected: str | None = None
     reason: str | None = None
+    # Where the checks that opened it failed (fire-time snapshot).
+    locations: tuple[str, ...] = ()
 
     @property
     def title(self) -> str:
@@ -445,7 +451,23 @@ class Incident:
             resolved_at=parse_datetime(data.get("resolved_at")),
             detected=_opt_str(root.get("detected")),
             reason=_incident_reason(data.get("reported_reason"), response.get("body")),
+            locations=_failing_locations(trigger),
         )
+
+
+def _failing_locations(trigger: Mapping[str, Any]) -> tuple[str, ...]:
+    """The locations the opening check and its confirmations failed from."""
+    names = [trigger.get("location_name")]
+    confirmations = trigger.get("confirmations")
+    if isinstance(confirmations, list):
+        names.extend(_dict(c).get("location_name") for c in confirmations)
+    return tuple(
+        dict.fromkeys(
+            name.strip()[:100]
+            for name in names
+            if isinstance(name, str) and name.strip()
+        )
+    )
 
 
 def _incident_reason(reported: object, body: object) -> str | None:

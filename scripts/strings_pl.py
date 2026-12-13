@@ -503,6 +503,24 @@ S = {
                 "state_attributes": {
                     "status": {"name": "Status WatchFor", "state": status_states},
                     "maintenance": {"name": "W trakcie konserwacji"},
+                    "last_check_failed": {
+                        "name": "Ostatnie sprawdzenie nieudane (niepotwierdzone)"
+                    },
+                    "reason": {"name": "Przyczyna"},
+                    "incident_id": {"name": "Incydent"},
+                    "incident_url": {"name": "Incydent w WatchFor"},
+                    "since": {"name": "Od"},
+                    "severity": {
+                        "name": "Ważność",
+                        "state": {"critical": "Krytyczny", "warning": "Ostrzeżenie"},
+                    },
+                    "locations": {"name": "Lokalizacje z błędem"},
+                    "last_incident_id": {"name": "Ostatni incydent"},
+                    "last_incident_reason": {"name": "Przyczyna ostatniego incydentu"},
+                    "last_incident_since": {"name": "Początek ostatniego incydentu"},
+                    "last_incident_resolved_at": {
+                        "name": "Ostatni incydent rozwiązany"
+                    },
                 },
             },
             "host_online": {

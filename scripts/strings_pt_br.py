@@ -506,6 +506,22 @@ S = {
                 "state_attributes": {
                     "status": {"name": "Status do WatchFor", "state": status_states},
                     "maintenance": {"name": "Em manutenção"},
+                    "last_check_failed": {
+                        "name": "Última verificação falhou (não confirmada)"
+                    },
+                    "reason": {"name": "Motivo"},
+                    "incident_id": {"name": "Incidente"},
+                    "incident_url": {"name": "Incidente no WatchFor"},
+                    "since": {"name": "Desde"},
+                    "severity": {
+                        "name": "Gravidade",
+                        "state": {"critical": "Crítico", "warning": "Aviso"},
+                    },
+                    "locations": {"name": "Locais com falha"},
+                    "last_incident_id": {"name": "Último incidente"},
+                    "last_incident_reason": {"name": "Motivo do último incidente"},
+                    "last_incident_since": {"name": "Início do último incidente"},
+                    "last_incident_resolved_at": {"name": "Último incidente resolvido"},
                 },
             },
             "host_online": {

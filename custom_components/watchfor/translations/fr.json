@@ -476,6 +476,43 @@
           },
           "maintenance": {
             "name": "En maintenance"
+          },
+          "last_check_failed": {
+            "name": "Dernière vérification échouée (non confirmée)"
+          },
+          "reason": {
+            "name": "Raison"
+          },
+          "incident_id": {
+            "name": "Incident"
+          },
+          "incident_url": {
+            "name": "Incident dans WatchFor"
+          },
+          "since": {
+            "name": "Depuis"
+          },
+          "severity": {
+            "name": "Gravité",
+            "state": {
+              "critical": "Critique",
+              "warning": "Avertissement"
+            }
+          },
+          "locations": {
+            "name": "Emplacements en échec"
+          },
+          "last_incident_id": {
+            "name": "Dernier incident"
+          },
+          "last_incident_reason": {
+            "name": "Raison du dernier incident"
+          },
+          "last_incident_since": {
+            "name": "Début du dernier incident"
+          },
+          "last_incident_resolved_at": {
+            "name": "Dernier incident résolu"
           }
         }
       },

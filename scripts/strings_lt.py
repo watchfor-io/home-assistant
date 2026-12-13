@@ -486,6 +486,24 @@ S = {
                 "state_attributes": {
                     "status": {"name": "WatchFor būsena", "state": status_states},
                     "maintenance": {"name": "Priežiūros metu"},
+                    "last_check_failed": {
+                        "name": "Paskutinė patikra nepavyko (nepatvirtinta)"
+                    },
+                    "reason": {"name": "Priežastis"},
+                    "incident_id": {"name": "Incidentas"},
+                    "incident_url": {"name": "Incidentas WatchFor"},
+                    "since": {"name": "Nuo"},
+                    "severity": {
+                        "name": "Svarba",
+                        "state": {"critical": "Kritinė", "warning": "Įspėjimas"},
+                    },
+                    "locations": {"name": "Vietos, iš kurių nepavyko"},
+                    "last_incident_id": {"name": "Paskutinis incidentas"},
+                    "last_incident_reason": {"name": "Paskutinio incidento priežastis"},
+                    "last_incident_since": {"name": "Paskutinis incidentas prasidėjo"},
+                    "last_incident_resolved_at": {
+                        "name": "Paskutinis incidentas išspręstas"
+                    },
                 },
             },
             "host_online": {
