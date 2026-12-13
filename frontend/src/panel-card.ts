@@ -1252,12 +1252,15 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const dh = b.items.find((i): i is Extract<Item, { kind: "watches" }> => i.kind === "watches" && i.w.id === "device_health");
     const s = dh?.w.scope;
+    // Scope on the left, the two links together on the right; when they don't fit on one line the links move
+    // below as a pair (never one of them alone).
     return html`<div class="pfoot">
-      ${s ? html`<span class="pf-scope">${t.watchingN(s.watched, s.integrations)}</span>
-        <button class="btn text sm" @click=${() => this._settings("device_health")}>${t.change}</button>` : nothing}
-      <span class="spacer"></span>
-      <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${icon(ICONS.add)}${t.addWatch}</a>
-      <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${t.editWatches}</a>
+      ${s ? html`<span class="pf-left"><span class="pf-scope">${t.watchingN(s.watched, s.integrations)}</span>
+        <button class="btn text sm" @click=${() => this._settings("device_health")}>${t.change}</button></span>` : nothing}
+      <span class="pf-links">
+        <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${icon(ICONS.add)}${t.addWatch}</a>
+        <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${t.editWatches}</a>
+      </span>
     </div>`;
   }
 
