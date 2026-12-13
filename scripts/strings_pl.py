@@ -807,7 +807,7 @@ S = {
 # Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
 sensor_steps = {
     "sensor": {
-        "title": "Czujnika {name} nie ma już w Home Assistant",
+        "title": "Czujnika „{name}” nie ma już w Home Assistant",
         "description": "Obserwacja „{watch}” sprawdzała czujnik **{name}** (`{entity_id}`). Został on usunięty, przemianowany lub ponownie sparowany, więc WatchFor przestał go sprawdzać.\n\nCo ma zrobić obserwacja?",
         "menu_options": {
             "use_suggestion": "Użyj zamiast niego {suggestion}",
@@ -823,7 +823,7 @@ sensor_steps = {
         },
     },
     "replace": {
-        "title": "Zastąp czujnik {name}",
+        "title": "Zastąp czujnik „{name}”",
         "description": "Wybierz czujnik, który obserwacja „{watch}” ma sprawdzać zamiast {name}. Proponowane są czujniki tego samego rodzaju; najlepsze dopasowanie jest już wpisane.",
         "data": {"replacement": "Nowy czujnik"},
     },
@@ -871,14 +871,14 @@ S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
 )
 S["options"]["step"]["gone"] = {
     "title": "Gdy czujniki znikają",
-    "description": "Czujnik może zniknąć z Home Assistant: usunięte urządzenie, wymieniona integracja (ZHA → Zigbee2MQTT), encja o nowej nazwie. Za przemianowanym czujnikiem obserwacja podąża sama; w pozostałych przypadkach wybierasz tutaj. Twój wybór obowiązuje tylko do chwili, gdy zastąpisz czujnik, usuniesz go z obserwacji albo pozwolisz obserwacji czekać na czujnik.",
+    "description": "Czujnik może zniknąć z Home Assistant: usunięte urządzenie, wymieniona integracja (ZHA → Zigbee2MQTT), encja o nowej nazwie. Za przemianowanym czujnikiem obserwacja podąża sama; w pozostałych przypadkach wybierasz tutaj.\n\nIncydent działa jak zadanie do wykonania: pozostaje otwarty, dopóki nie zastąpisz czujnika, nie usuniesz go z obserwacji albo nie pozwolisz obserwacji czekać na czujnik. Rozwiązanie go w WatchFor działa jak opcja „Czekaj na czujnik”: obserwacja czeka wtedy po cichu, a jej monitor WatchFor jest wstrzymany. Przy opcji „Tylko powiadomienie w Home Assistant” obserwacja od razu czeka na czujnik, a w sekcji Problemy pojawia się pytanie, co zrobić.",
     "data": {
         "gone_all": "Zniknęły wszystkie czujniki obserwacji",
         "gone_some": "Zniknęła część czujników obserwacji",
         "gone_new_sensor": "Czekająca obserwacja znów znajduje ten sam czujnik",
     },
     "data_description": {
-        "gone_all": "Obserwacja nic nie chroni, dopóki nie zareagujesz. Incydent ostrzegawczy jest widoczny w WatchFor, ale nie obniża dostępności i nie wywołuje komunikatów głosowych.",
+        "gone_all": "Obserwacja nic nie chroni, dopóki nie zareagujesz. Incydent ostrzegawczy jest widoczny w WatchFor i nie obniża dostępności; usunięty czujnik nigdy nie jest ogłaszany przez głośnik.",
         "gone_some": "Obserwacja dalej sprawdza pozostałe.",
         "gone_new_sensor": "To samo urządzenie ponownie sparowane (ten sam adres Zigbee lub sieciowy).",
     },
@@ -925,8 +925,39 @@ S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
     },
 }
 S["issues"]["watch_sensors_gone"] = {
-    "title": "„{watch}”: {entities} – brak w Home Assistant",
+    "title": "{watch}: czujnika „{entities}” nie ma już w Home Assistant",
     "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_sensors_gone_many"] = {
+    "title": "{watch}: czujników nie ma już w Home Assistant (liczba: {count})",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_waiting"] = {
+    "title": "{watch} czeka na czujnik",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{watch} czeka na czujnik",
+                "description": "Wszystkie czujniki obserwacji „{watch}” zniknęły z Home Assistant, więc czeka ona na czujnik: nic nie jest sprawdzane, jej monitor WatchFor jest wstrzymany, a historia zachowana.",
+                "menu_options": {
+                    "pick": "Wybierz czujnik…",
+                    "keep_waiting": "Czekaj dalej (bez przypomnień)",
+                    "remove_watch": "Usuń obserwację",
+                },
+                "menu_option_descriptions": {
+                    "pick": "Obserwacja sprawdza go od teraz; jej monitor WatchFor zostaje wznowiony.",
+                    "keep_waiting": "Na wypadek, gdy nowy czujnik sparujesz później.",
+                    "remove_watch": "Jej monitor WatchFor pozostaje wstrzymany wraz z historią; usuń go w WatchFor, jeśli nie jest już potrzebny.",
+                },
+            },
+            "pick": {
+                "title": "Wybierz czujnik dla obserwacji {watch}",
+                "description": "Proponowane są czujniki tego samego rodzaju.",
+                "data": {"replacement": "Czujnik"},
+            },
+        },
+        "abort": dict(sensor_aborts),
+    },
 }
 S["issues"]["sensors_moved"] = {
     "title": "Zniknęły czujniki z {from} (liczba: {count}). Przeniesione do {to}?",

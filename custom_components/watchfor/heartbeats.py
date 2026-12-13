@@ -46,6 +46,7 @@ from homeassistant.core import (
     State,
     callback,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -855,7 +856,13 @@ class HeartbeatManager:
         self.gone.async_start()
         if coordinator is not None:
             coordinator.quiet_monitor = self.gone.quiet_monitor
-        await self.z2m.async_start()
+            coordinator.gone_monitor = self.gone.gone_monitor
+            coordinator.on_incident_resolved = self.gone.incident_resolved
+        try:
+            await self.z2m.async_start()
+        except HomeAssistantError as err:
+            # MQTT loaded but not set up (yet): the tip waits; WatchFor runs.
+            LOGGER.debug("Zigbee2MQTT tip not started: %s", err)
         self._notify()
         self._unsubs.append(async_at_started(self.hass, self._on_started))
 
@@ -900,13 +907,19 @@ class HeartbeatManager:
         except TimeoutError:
             LOGGER.debug("Sensor groups not read in time; the last answer stands")
             self._sync_all_values()
-        for runner in self.runners.values():
-            if runner.evaluator is None or runner.values is not None:
-                continue
-            if runner.evaluator.sends_keepalive:
-                await self._evaluate_and_ping(runner, force=True)
-            else:
-                await self._arm(runner)
+        self.gone.batching = True
+        try:
+            for runner in self.runners.values():
+                if runner.evaluator is None or runner.values is not None:
+                    continue
+                if runner.evaluator.sends_keepalive:
+                    await self._evaluate_and_ping(runner, force=True)
+                else:
+                    await self._arm(runner)
+        finally:
+            self.gone.batching = False
+        if not self._stopping:
+            self.gone.sync_round()
 
     async def _arm(self, runner: Runner) -> None:
         """Arm a "must happen by" schedule without counting as a check-in.
@@ -1097,11 +1110,19 @@ class HeartbeatManager:
 
     async def _tick(self, now: datetime) -> None:
         self._background(self._refresh_sensor_groups(), "watchfor sensor groups")
-        for runner in list(self.runners.values()):
-            evaluator = runner.evaluator
-            if evaluator is None or not evaluator.sends_keepalive:
-                continue
-            await self._evaluate_and_ping(runner)
+        # Every watch first, then Repairs (a move is one issue, never a flash
+        # of per-watch ones).
+        self.gone.batching = True
+        try:
+            for runner in list(self.runners.values()):
+                evaluator = runner.evaluator
+                if evaluator is None or not evaluator.sends_keepalive:
+                    continue
+                await self._evaluate_and_ping(runner)
+        finally:
+            self.gone.batching = False
+        if not self._stopping:
+            self.gone.sync_round()
 
     async def _evaluate_and_ping(self, runner: Runner, *, force: bool = False) -> None:
         evaluator = runner.evaluator

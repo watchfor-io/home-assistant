@@ -242,14 +242,18 @@ async def test_sensor_groups_count_gone_sensors_and_never_send_them(
 # ----------------------------------------------------------------- the modes
 
 
-async def test_notification_only_is_one_notification_no_incident(
+async def test_notification_only_waits_at_once(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Notification only: one combined notification, no report, an open one closed."""
-    other = {**watch("binary_sensor.leak_gone"), "id": "leak2", "name": "Water leak"}
+    """Notification only: the open one closed, both watches wait, one notification."""
+    other = {
+        **watch("binary_sensor.water_leak_gone"),
+        "id": "leak2",
+        "name": "Water leak",
+    }
     data = entry_data(
         heartbeats={
             **HEARTBEATS,
@@ -268,39 +272,66 @@ async def test_notification_only_is_one_notification_no_incident(
     )
     # Pretend WatchFor has an open incident for the smoke watch.
     runner(entry).sent_ok = False
-    with patch(
-        "custom_components.watchfor.gone.persistent_notification.async_create"
-    ) as create:
+    with (
+        patch(
+            "custom_components.watchfor.gone.persistent_notification.async_create"
+        ) as create,
+        patch.object(
+            hass.config_entries,
+            "async_schedule_reload",
+            side_effect=lambda entry_id: hass.async_create_task(
+                hass.config_entries.async_reload(entry_id)
+            ),
+        ) as reload,
+    ):
         await tick(hass, freezer, 16)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        reload.assert_called_once()  # both watches in one save
+        watches = entry.options[CONF_WATCHES]
+        assert [(w["waiting"], w.get("waiting_auto")) for w in watches] == [
+            (True, True),
+            (True, True),
+        ]
+        assert watches[0]["waiting_for"][0]["entity_id"] == SMOKE
+        await tick(hass, freezer, 1)
         assert create.call_count == 1
         text = create.call_args.args[1]
         assert "Smoke, gas or CO alarm" in text
         assert "Water leak" in text
-        assert "Nothing is watching for" not in text  # no class known
+        # The smoke watch's sensor is smoke by its id, the leak one a leak.
+        assert "Nothing is watching for water leaks there now." in text
+        assert "Nothing is watching for smoke, gas or CO there now." in text
         await tick(hass, freezer, 3)
         assert create.call_count == 1
     # Undecided meanwhile (the open problem stood), then the open incident was
-    # closed once with the reason, and nothing was sent after that.
+    # closed once with the reason; nothing after that.
     sent = pings(mock_send_ping)
     assert [s for s, _ in sent].count("success") == 1
     assert sent[-1][0] == "success"
     assert sent[-1][1] is not None
     assert sent[-1][1]["cause"] == "sensors_gone"
     assert pings(mock_send_ping, "https://watchfor.io/p/leak2") == []
+    issues = ir.async_get(hass)
+    for key in (WATCH_KEY, "watch_leak2"):
+        issue = issues.async_get_issue(DOMAIN, f"watch_waiting_{entry.entry_id}_{key}")
+        assert issue is not None
+        assert issue.is_fixable
     state = hass.states.get("binary_sensor.watchfor_acme_home_smoke_gas_or_co_alarm")
     assert state is not None
-    assert state.state == "off"
-    assert state.attributes["sensors_gone"] == ["Smoke detector 1 smoke"]
-    assert state.attributes["waiting"] is False
-    # Back: the notification goes.
-    with patch(
-        "custom_components.watchfor.gone.persistent_notification.async_dismiss"
-    ) as dismiss:
-        hass.states.async_set(SMOKE, "off")
-        hass.states.async_set("binary_sensor.leak_gone", "off")
-        await tick(hass, freezer, 2)
-        dismiss.assert_called()
-    assert manager(entry).gone.memory.notified == set()
+    assert (state.state, state.attributes["waiting"]) == ("off", True)
+    # Keep waiting: the reminder goes and never comes back for it.
+    from custom_components.watchfor.repairs import WaitingWatchFlow  # noqa: PLC0415
+
+    flow = WaitingWatchFlow(entry.entry_id, WATCH_KEY)
+    flow.hass, flow.flow_id, flow.handler = hass, "w", DOMAIN
+    assert (await flow.async_step_init())["menu_options"] == [
+        "pick",
+        "keep_waiting",
+        "remove_watch",
+    ]
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        assert (await flow.async_step_keep_waiting())["type"] == "create_entry"
+    assert entry.options[CONF_WATCHES][0]["waiting_auto"] is False
 
 
 async def test_critical_override_and_partial_warning(
@@ -474,10 +505,13 @@ async def test_waiting_failures_retry_quietly(
     mock_client.pause_monitor.assert_not_awaited()
     mock_client.get_monitor.side_effect = None
     mock_client.pause_monitor.side_effect = WatchForError("no")
-    await tick(hass, freezer, 1)
+    await tick(hass, freezer, 2)  # tried again after a minute
+    mock_client.pause_monitor.assert_awaited_once()
     assert "paused" not in entry.data[CONF_HEARTBEATS][WATCH_KEY]
+    await tick(hass, freezer, 1)  # then after two minutes more
+    assert mock_client.pause_monitor.await_count == 2
     mock_client.get_monitor.side_effect = WatchForNotFoundError("gone")
-    await tick(hass, freezer, 1)
+    await tick(hass, freezer, 5)  # the next try is four minutes later
     assert runner(entry).missing
     assert pings(mock_send_ping) == []
     # Resuming fails: still nothing is reported.
@@ -552,6 +586,10 @@ async def test_renamed_entities_are_followed(
         er.async_get(hass).async_update_entity(
             old, new_entity_id="binary_sensor.kitchen_leak"
         )
+        await hass.async_block_till_done()
+        reload.assert_not_called()  # renames of one device are saved together
+        freezer.tick(timedelta(seconds=3))
+        async_fire_time_changed(hass)
         await hass.async_block_till_done()
         reload.assert_called_once()
     assert entry.options[CONF_WATCHES][0]["target"]["entity_id"] == [
@@ -689,19 +727,28 @@ async def test_cant_report_and_turned_off(
     evaluator = runner(entry).evaluator
     assert isinstance(evaluator, CustomEvaluator)
     now = dt_util.utcnow()
-    assert evaluator.evaluate(now).ok is True
+    # Not long enough yet: undecided, never "all OK" about it.
+    early = evaluator.evaluate(now)
+    assert (early.ok, early.reason) == (
+        None,
+        "Can't report right now (1): Water leak detector",
+    )
     later = evaluator.evaluate(now + timedelta(minutes=16))
     assert later.ok is False
     assert later.reason.startswith("Problems (1): Water leak detector can't report")
     assert later.reason.endswith("zha isn't running (1 can't report)")
     manager(entry).plan_quiet(now + timedelta(minutes=30))
-    assert evaluator.evaluate(now + timedelta(minutes=16)).ok is True
+    assert evaluator.evaluate(now + timedelta(minutes=16)).ok is None
     manager(entry).plan_quiet(now)
     hass.set_state(CoreState.stopping)
     try:
-        assert evaluator.evaluate(now + timedelta(minutes=16)).ok is True
+        assert evaluator.evaluate(now + timedelta(minutes=16)).ok is None
     finally:
         hass.set_state(CoreState.running)
+    # Back: OK again, the clock forgotten.
+    hass.states.async_set(entity_id, "off")
+    assert evaluator.evaluate(now + timedelta(minutes=17)).ok is True
+    hass.states.async_set(entity_id, "unavailable")
     runner(entry).result = later
     assert payload(entry)["cant_report"] == []
     er.async_get(hass).async_update_entity(

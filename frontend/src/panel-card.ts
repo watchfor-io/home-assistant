@@ -641,7 +641,8 @@ export class WatchforPanelCard extends LitElement {
       ]
         .filter(Boolean)
         .join(" · ");
-      const still = !own && this._stillReported(i, false) ? t.resolvedStillShort : null;
+      const quietWatch = i.kind === "watches" && (i.w.paused_in_watchfor || i.w.waiting);
+      const still = !own && this._stillReported(i, false) ? (quietWatch ? goneStrings(this._lang).pausedNoIncidents : t.resolvedStillShort) : null;
       return { text: [text, inc].filter(Boolean).join(" · "), sub: [still, sub].filter(Boolean).join(" · ") || b.summary.detail };
     }
     if (lead.length > 1) {
@@ -1366,9 +1367,11 @@ export class WatchforPanelCard extends LitElement {
             const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : inc && !i.recovering ? "warning" : i.watchState === "ok" ? "success" : "neutral";
             const d = b.details.get(i.key);
             let state = i.watchState === "failing" ? (d ? detailSummary(d, t) : t.watchState.failing) : (t.watchState[i.watchState] ?? i.watchState);
-            // Judged on the rest; some of what it names is gone from Home Assistant (0.4.3+).
+            // Judged on the rest; some of what it names is gone from Home Assistant (0.4.3+; 0.5.0 says "1 sensor gone").
             const gone = i.w.missing?.length ?? 0;
-            if (gone && !d?.items.some((x) => x.missing)) state = `${state} · ${t.notInHaCount(gone)}`;
+            if (gone && !d?.items.some((x) => x.missing)) {
+              state = `${state} · ${i.w.sensors_gone !== undefined ? goneStrings(this._lang).sensorsGone(gone) : t.notInHaCount(gone)}`;
+            }
             // 0.5.0: waiting for a sensor, or paused in WatchFor by someone: say that instead.
             if (i.w.waiting) state = goneStrings(this._lang).stateWaiting;
             else if (i.w.paused_in_watchfor) state = goneStrings(this._lang).statePaused;
@@ -1621,6 +1624,10 @@ export class WatchforPanelCard extends LitElement {
         ev.preventDefault();
         navigate(integrationPath(i.entryId));
       }}>${t.editThisWatch}</a>`;
+    }
+    // A paused or waiting watch sends nothing, so WatchFor opens nothing either (0.5.0).
+    if (i.kind === "watches" && (i.w.paused_in_watchfor || i.w.waiting)) {
+      return html`<div class="still" role="note">${icon(ICONS.paused)}<span>${goneStrings(this._lang).pausedNoIncidents}</span></div>`;
     }
     return html`<div class="still" role="note">${icon(ICONS.incident)}<span>${t.resolvedStill}</span>${action}</div>`;
   }

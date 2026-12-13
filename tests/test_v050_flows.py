@@ -566,11 +566,7 @@ async def _answer(
     for _ in range(50):
         await asyncio.sleep(0)
         calls = [c for c in fake.published if c[0].endswith(f"bridge/request/{name}")]
-        if (
-            calls
-            and f"home/z2m/bridge/response/{name}" in fake.subs
-            and fake.subs[f"home/z2m/bridge/response/{name}"]
-        ):
+        if calls:
             break
     request: dict[str, Any] = json.loads(calls[-1][1])
     fake.published.clear()

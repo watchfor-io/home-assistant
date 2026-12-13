@@ -242,13 +242,21 @@ fixes them in one step.
 
 *Configure › When sensors disappear* sets what WatchFor does meanwhile:
 every sensor of a watch gone → **warning incident** (default; visible in
-WatchFor, doesn't count against uptime and fires no `watchfor_incident`
-event, so no speaker or light reacts), critical incident, or a Home
+WatchFor, doesn't count against uptime), critical incident, or a Home
 Assistant notification only; some gone → a notice (default) or a warning
 incident. A watch can override it (*Critical* for your only smoke detector).
-Whatever you choose ends the moment you replace, remove or let the watch
-wait. The report to WatchFor carries `cause: sensors_gone`, the requested
-severity and the Repairs link.
+The incident is a to-do: open until you replace, remove or let the watch
+wait; resolving it in WatchFor counts as "wait for a sensor". With
+"notification only" the watch waits at once and Repairs asks. A gone sensor
+is never announced on a speaker or flashes the lights (the event carries
+`cause: sensors_gone`; the blueprints skip it), and a real problem never
+folds into a gone-sensors incident. The report to WatchFor carries `cause:
+sensors_gone`, the requested severity and the Repairs link.
+
+**Behaviour change:** any custom watch now reports a problem, at its own
+severity, when one of its sensors has been unavailable for 15 minutes or
+more. A sensor whose integration is switched off counts the same way; only
+a sensor you turned off yourself is left out.
 
 A monitor paused in WatchFor (by you, or by Home Assistant for a waiting
 watch) gets no reports at all until it is resumed. The dashboard's

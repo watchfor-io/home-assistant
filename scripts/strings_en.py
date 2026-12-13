@@ -815,7 +815,7 @@ S = {
 # Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
 sensor_steps = {
     "sensor": {
-        "title": "{name} is no longer in Home Assistant",
+        "title": "“{name}” is no longer in Home Assistant",
         "description": "“{watch}” watched **{name}** (`{entity_id}`). It was deleted, renamed or re-paired, so WatchFor stopped checking it.\n\nWhat should the watch do?",
         "menu_options": {
             "use_suggestion": "Use {suggestion} instead",
@@ -831,7 +831,7 @@ sensor_steps = {
         },
     },
     "replace": {
-        "title": "Replace {name}",
+        "title": "Replace “{name}”",
         "description": "Pick the sensor “{watch}” watches instead of {name}. Sensors of the same kind are offered; the best match is filled in.",
         "data": {"replacement": "New sensor"},
     },
@@ -876,14 +876,14 @@ S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
 )
 S["options"]["step"]["gone"] = {
     "title": "When sensors disappear",
-    "description": "A sensor can leave Home Assistant: a device removed, an integration replaced (ZHA → Zigbee2MQTT), an entity renamed. A renamed one is followed by itself; for the others you choose here. Whatever you choose, it ends the moment you replace the sensor, remove it from the watch or let the watch wait for a sensor.",
+    "description": 'A sensor can leave Home Assistant: a device removed, an integration replaced (ZHA → Zigbee2MQTT), an entity renamed. A renamed one is followed by itself; for the others you choose here.\n\nAn incident works as a to-do: it stays open until you replace the sensor, remove it from the watch or let the watch wait for a sensor. Resolving it in WatchFor counts as "wait for a sensor": the watch then waits, quietly, with its WatchFor monitor paused. With "notification only" the watch waits for a sensor at once, and Repairs asks you what to do.',
     "data": {
         "gone_all": "Every sensor of a watch is gone",
         "gone_some": "Some sensors of a watch are gone",
         "gone_new_sensor": "A waiting watch finds the same sensor again",
     },
     "data_description": {
-        "gone_all": "The watch protects nothing until you act. A warning incident is visible in WatchFor and doesn't count against uptime or trigger announcements.",
+        "gone_all": "The watch protects nothing until you act. A warning incident is visible in WatchFor and doesn't count against uptime; a removed sensor is never announced on a speaker.",
         "gone_some": "The watch keeps checking the others.",
         "gone_new_sensor": "The same device re-paired (same Zigbee or network address).",
     },
@@ -930,8 +930,39 @@ S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
     },
 }
 S["issues"]["watch_sensors_gone"] = {
-    "title": "“{watch}”: {entities} no longer in Home Assistant",
+    "title": "{watch}: “{entities}” is no longer in Home Assistant",
     "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_sensors_gone_many"] = {
+    "title": "{watch}: {count} sensors are no longer in Home Assistant",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_waiting"] = {
+    "title": "{watch} is waiting for a sensor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{watch} is waiting for a sensor",
+                "description": "Every sensor of “{watch}” left Home Assistant, so it waits for a sensor: nothing is checked, its WatchFor monitor is paused and its history kept.",
+                "menu_options": {
+                    "pick": "Pick a sensor…",
+                    "keep_waiting": "Keep waiting (no more reminders)",
+                    "remove_watch": "Remove the watch",
+                },
+                "menu_option_descriptions": {
+                    "pick": "The watch checks it from now on; its WatchFor monitor is resumed.",
+                    "keep_waiting": "For when you'll pair a new sensor later.",
+                    "remove_watch": "Its WatchFor monitor stays paused with its history; delete it in WatchFor if you no longer need it.",
+                },
+            },
+            "pick": {
+                "title": "Pick a sensor for {watch}",
+                "description": "Sensors of the same kind are offered.",
+                "data": {"replacement": "Sensor"},
+            },
+        },
+        "abort": dict(sensor_aborts),
+    },
 }
 S["issues"]["sensors_moved"] = {
     "title": "{count} sensors from {from} are gone. Moved to {to}?",

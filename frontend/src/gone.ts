@@ -8,7 +8,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { goneStrings, type GoneStrings } from "./gone-i18n";
 import { toast } from "./ha";
-import { icon, ICONS, WATCH_ICONS } from "./icons";
+import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
 import type { HomeAssistant, WfCandidate, WfGoneSensor, WfWatch } from "./types";
 
@@ -21,9 +21,14 @@ export function hasGoneFacts(w: WfWatch): boolean {
 
 /** "Kitchen leak isn't running…" lines: one per integration that keeps sensors from reporting. */
 export function cantReportLines(w: WfWatch, g: GoneStrings): string[] {
-  const by = new Map<string, number>();
-  for (const x of w.cant_report ?? []) if (x.integration) by.set(x.integration, (by.get(x.integration) ?? 0) + 1);
-  return [...by].map(([name, n]) => g.cantReport(name, n));
+  const by = new Map<string, { n: number; off: boolean }>();
+  for (const x of w.cant_report ?? []) {
+    if (!x.integration) continue;
+    const key = `${x.integration}|${x.turned_off ? 1 : 0}`;
+    const cur = by.get(key) ?? { n: 0, off: !!x.turned_off };
+    by.set(key, { n: cur.n + 1, off: cur.off });
+  }
+  return [...by].map(([key, v]) => (v.off ? g.cantReportOff(key.split("|")[0]!, v.n) : g.cantReport(key.split("|")[0]!, v.n)));
 }
 
 export class WatchforGone extends LitElement {
@@ -185,7 +190,7 @@ export class WatchforGone extends LitElement {
             : nothing}
         </div></div>`,
       )}
-      ${lines.map((l) => html`<div class="box tone-warning">${icon(WATCH_ICONS.zigbee)}<div class="note">${l}</div></div>`)}
+      ${lines.map((l) => html`<div class="box tone-warning">${icon(ICONS.devices)}<div class="note">${l}</div></div>`)}
       ${gone.length && !this.compact ? html`<div class="note hint">${g.repairsHint}</div>` : nothing}
     </div>`;
   }

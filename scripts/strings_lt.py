@@ -820,7 +820,7 @@ def _check(en: object, lt: object, path: str = "") -> list[str]:
 # Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
 sensor_steps = {
     "sensor": {
-        "title": "{name} nebėra Home Assistant",
+        "title": "„{name}“ nebėra Home Assistant",
         "description": "Patikra „{watch}“ stebėjo **{name}** (`{entity_id}`). Jutiklis buvo ištrintas, pervadintas arba iš naujo susietas, todėl WatchFor jo nebetikrina.\n\nKą turėtų daryti patikra?",
         "menu_options": {
             "use_suggestion": "Vietoj jo naudoti {suggestion}",
@@ -836,7 +836,7 @@ sensor_steps = {
         },
     },
     "replace": {
-        "title": "Pakeisti {name}",
+        "title": "Pakeisti „{name}“",
         "description": "Pasirinkite jutiklį, kurį patikra „{watch}“ stebės vietoj {name}. Siūlomi tos pačios rūšies jutikliai; tinkamiausias jau parinktas.",
         "data": {"replacement": "Naujas jutiklis"},
     },
@@ -884,14 +884,14 @@ S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
 )
 S["options"]["step"]["gone"] = {
     "title": "Kai dingsta jutikliai",
-    "description": "Jutiklis gali dingti iš Home Assistant: pašalinus prietaisą, pakeitus integraciją (ZHA → Zigbee2MQTT), pervadinus subjektą. Pervadintą jutiklį patikra seka savaime; kitais atvejais pasirinkite čia. Kad ir ką pasirinktumėte, tai galioja tik tol, kol jutiklio nepakeisite, nepašalinsite iš patikros ar neleisite patikrai laukti jutiklio.",
+    "description": "Jutiklis gali dingti iš Home Assistant: pašalinus prietaisą, pakeitus integraciją (ZHA → Zigbee2MQTT), pervadinus subjektą. Pervadintą jutiklį patikra seka savaime; kitais atvejais pasirinkite čia.\n\nIncidentas veikia kaip užduotis: jis lieka atviras, kol pakeisite jutiklį, pašalinsite jį iš patikros arba leisite patikrai laukti jutiklio. Jei incidentą išspręsite WatchFor, tai prilygsta pasirinkimui „Laukti jutiklio“: patikra tada tyliai laukia, o jos WatchFor monitorius pristabdytas. Pasirinkus „Tik Home Assistant pranešimas“, patikra iš karto laukia jutiklio, o skiltyje „Remontai“ jūsų paklausiama, ką daryti.",
     "data": {
         "gone_all": "Dingo visi patikros jutikliai",
         "gone_some": "Dingo dalis patikros jutiklių",
         "gone_new_sensor": "Laukianti patikra vėl randa tą patį jutiklį",
     },
     "data_description": {
-        "gone_all": "Kol nieko nepadarysite, patikra nieko nesaugo. Perspėjimo lygio incidentas matomas WatchFor, bet neįskaičiuojamas į pasiekiamumą ir nesukelia garsinių pranešimų.",
+        "gone_all": "Kol nieko nepadarysite, patikra nieko nesaugo. Perspėjimo lygio incidentas matomas WatchFor ir neįskaičiuojamas į pasiekiamumą; apie pašalintą jutiklį garsiakalbiu niekada nepranešama.",
         "gone_some": "Patikra toliau tikrina kitus.",
         "gone_new_sensor": "Tas pats prietaisas susietas iš naujo (tas pats Zigbee ar tinklo adresas).",
     },
@@ -940,8 +940,39 @@ S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
     },
 }
 S["issues"]["watch_sensors_gone"] = {
-    "title": "„{watch}“: {entities} nebėra Home Assistant",
+    "title": "{watch}: „{entities}“ nebėra Home Assistant",
     "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_sensors_gone_many"] = {
+    "title": "{watch}: Home Assistant nebėra kelių jutiklių ({count})",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_waiting"] = {
+    "title": "{watch} laukia jutiklio",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{watch} laukia jutiklio",
+                "description": "Visi patikros „{watch}“ jutikliai dingo iš Home Assistant, todėl ji laukia jutiklio: niekas netikrinama, jos WatchFor monitorius pristabdytas, istorija išsaugota.",
+                "menu_options": {
+                    "pick": "Pasirinkti jutiklį…",
+                    "keep_waiting": "Toliau laukti (be priminimų)",
+                    "remove_watch": "Pašalinti patikrą",
+                },
+                "menu_option_descriptions": {
+                    "pick": "Nuo šiol patikra tikrins jį; jos WatchFor monitorius vėl veiks.",
+                    "keep_waiting": "Jei naują jutiklį susiesite vėliau.",
+                    "remove_watch": "Jos WatchFor monitorius lieka pristabdytas su visa istorija; jei jo nebereikia, ištrinkite jį WatchFor.",
+                },
+            },
+            "pick": {
+                "title": "Pasirinkti jutiklį patikrai {watch}",
+                "description": "Siūlomi tos pačios rūšies jutikliai.",
+                "data": {"replacement": "Jutiklis"},
+            },
+        },
+        "abort": dict(sensor_aborts),
+    },
 }
 S["issues"]["sensors_moved"] = {
     "title": "Dingo {from} jutiklių: {count}. Perkėlėte į {to}?",

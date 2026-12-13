@@ -32,6 +32,9 @@ export interface GoneStrings {
   turnedOff: string;
   stopWatching: string;
   cantReport(integration: string, n: number): string;
+  cantReportOff(integration: string, n: number): string;
+  sensorsGone(n: number): string;
+  pausedNoIncidents: string;
   stateWaiting: string;
   statePaused: string;
   z2mTitle: string;
@@ -101,6 +104,9 @@ const en: GoneStrings = {
   turnedOff: "You turned this sensor off. Stop watching it?",
   stopWatching: "Stop watching it",
   cantReport: (integration, n) => `${integration} isn't running, so ${n} ${n === 1 ? "sensor" : "sensors"} can't report`,
+  cantReportOff: (integration, n) => `${integration} is turned off, so ${n} ${n === 1 ? "sensor" : "sensors"} can't report`,
+  sensorsGone: (n) => `${n} ${n === 1 ? "sensor" : "sensors"} gone`,
+  pausedNoIncidents: "Paused in WatchFor: no incidents until it's resumed.",
   stateWaiting: "Waiting for a sensor",
   statePaused: "Paused in WatchFor",
   z2mTitle: "Zigbee2MQTT Availability",
@@ -172,6 +178,9 @@ const lt: GoneStrings = {
   turnedOff: "Šį jutiklį išjungėte. Nebestebėti jo?",
   stopWatching: "Nebestebėti",
   cantReport: (integration, n) => `${integration} neveikia, todėl ${n} ${plural("lt", n, { one: "jutiklis negali", few: "jutikliai negali", many: "jutiklių negali", other: "jutiklių negali" })} pranešti`,
+  cantReportOff: (integration, n) => `${integration} išjungta, todėl ${n} ${plural("lt", n, { one: "jutiklis negali", few: "jutikliai negali", many: "jutiklių negali", other: "jutiklių negali" })} pranešti`,
+  sensorsGone: (n) => `${plural("lt", n, { one: "dingo", few: "dingo", many: "dingo", other: "dingo" })} ${n} ${plural("lt", n, { one: "jutiklis", few: "jutikliai", many: "jutiklių", other: "jutiklių" })}`,
+  pausedNoIncidents: "Pristabdyta WatchFor: incidentų nebus, kol netęsite.",
   stateWaiting: "Laukiama jutiklio",
   statePaused: "Pristabdyta WatchFor",
   z2mTitle: "Zigbee2MQTT pasiekiamumas",
@@ -244,6 +253,9 @@ const de: GoneStrings = {
   turnedOff: "Du hast diesen Sensor deaktiviert. Nicht mehr überwachen?",
   stopWatching: "Nicht mehr überwachen",
   cantReport: (integration, n) => `${integration} läuft nicht, daher ${plural("de", n, { one: `kann ${n} Sensor`, other: `können ${n} Sensoren` })} nichts melden`,
+  cantReportOff: (integration, n) => `${integration} ist ausgeschaltet, daher ${plural("de", n, { one: `kann ${n} Sensor`, other: `können ${n} Sensoren` })} nichts melden`,
+  sensorsGone: (n) => `${n} ${plural("de", n, { one: "Sensor fehlt", other: "Sensoren fehlen" })}`,
+  pausedNoIncidents: "In WatchFor pausiert: keine Vorfälle, bis der Monitor fortgesetzt wird.",
   stateWaiting: "Wartet auf einen Sensor",
   statePaused: "In WatchFor pausiert",
   z2mTitle: "Verfügbarkeit in Zigbee2MQTT",
@@ -317,6 +329,9 @@ const nl: GoneStrings = {
   turnedOff: "Je hebt deze sensor uitgeschakeld. Niet meer bewaken?",
   stopWatching: "Niet meer bewaken",
   cantReport: (integration, n) => `${integration} draait niet, dus ${n} ${plural("nl", n, { one: "sensor kan", other: "sensoren kunnen" })} niets melden`,
+  cantReportOff: (integration, n) => `${integration} staat uit, dus ${n} ${plural("nl", n, { one: "sensor kan", other: "sensoren kunnen" })} niets melden`,
+  sensorsGone: (n) => `${n} ${plural("nl", n, { one: "sensor weg", other: "sensoren weg" })}`,
+  pausedNoIncidents: "Gepauzeerd in WatchFor: geen incidenten tot de monitor wordt hervat.",
   stateWaiting: "Wacht op een sensor",
   statePaused: "Gepauzeerd in WatchFor",
   z2mTitle: "Beschikbaarheid in Zigbee2MQTT",
@@ -390,6 +405,9 @@ const fr: GoneStrings = {
   turnedOff: "Vous avez désactivé ce capteur. Ne plus le surveiller ?",
   stopWatching: "Ne plus le surveiller",
   cantReport: (integration, n) => `${integration} ne fonctionne pas : ${n} ${plural("fr", n, { one: "capteur ne peut", other: "capteurs ne peuvent" })} pas communiquer`,
+  cantReportOff: (integration, n) => `${integration} est désactivée : ${n} ${plural("fr", n, { one: "capteur ne peut", other: "capteurs ne peuvent" })} pas communiquer`,
+  sensorsGone: (n) => `${n} ${plural("fr", n, { one: "capteur disparu", other: "capteurs disparus" })}`,
+  pausedNoIncidents: "En pause dans WatchFor : aucun incident tant que le moniteur n'est pas repris.",
   stateWaiting: "En attente d'un capteur",
   statePaused: "En pause dans WatchFor",
   z2mTitle: "Disponibilité dans Zigbee2MQTT",
@@ -470,6 +488,11 @@ const pl: GoneStrings = {
   stopWatching: "Przestań obserwować",
   cantReport: (integration, n) =>
     `${integration} nie działa, więc ${n} ${plural("pl", n, { one: "czujnik nie może", few: "czujniki nie mogą", many: "czujników nie może", other: "czujników nie może" })} się zgłaszać`,
+  cantReportOff: (integration, n) =>
+    `${integration} jest wyłączona, więc ${n} ${plural("pl", n, { one: "czujnik nie może", few: "czujniki nie mogą", many: "czujników nie może", other: "czujników nie może" })} się zgłaszać`,
+  sensorsGone: (n) =>
+    `${n} ${plural("pl", n, { one: "czujnik zniknął", few: "czujniki zniknęły", many: "czujników zniknęło", other: "czujników zniknęło" })}`,
+  pausedNoIncidents: "Wstrzymano w WatchFor: brak incydentów, dopóki monitor nie zostanie wznowiony.",
   stateWaiting: "Czeka na czujnik",
   statePaused: "Wstrzymano w WatchFor",
   z2mTitle: "Dostępność w Zigbee2MQTT",
@@ -545,6 +568,9 @@ const es: GoneStrings = {
   turnedOff: "Has desactivado este sensor. ¿Dejar de vigilarlo?",
   stopWatching: "Dejar de vigilarlo",
   cantReport: (integration, n) => `${integration} no está funcionando, así que ${n} ${plural("es", n, { one: "sensor no puede", other: "sensores no pueden" })} informar`,
+  cantReportOff: (integration, n) => `${integration} está desactivada, así que ${n} ${plural("es", n, { one: "sensor no puede", other: "sensores no pueden" })} informar`,
+  sensorsGone: (n) => `${n} ${plural("es", n, { one: "sensor desaparecido", other: "sensores desaparecidos" })}`,
+  pausedNoIncidents: "En pausa en WatchFor: no habrá incidentes hasta que se reanude.",
   stateWaiting: "A la espera de un sensor",
   statePaused: "En pausa en WatchFor",
   z2mTitle: "Disponibilidad en Zigbee2MQTT",
@@ -619,6 +645,10 @@ const pt: GoneStrings = {
   stopWatching: "Deixar de monitorizar",
   cantReport: (integration, n) =>
     `${integration} não está a funcionar, por isso ${n} ${plural("pt", n, { one: "sensor não consegue", other: "sensores não conseguem" })} comunicar`,
+  cantReportOff: (integration, n) =>
+    `${integration} está desligada, por isso ${n} ${plural("pt", n, { one: "sensor não consegue", other: "sensores não conseguem" })} comunicar`,
+  sensorsGone: (n) => `${n} ${plural("pt", n, { one: "sensor desaparecido", other: "sensores desaparecidos" })}`,
+  pausedNoIncidents: "Em pausa no WatchFor: sem incidentes até o monitor ser retomado.",
   stateWaiting: "A aguardar um sensor",
   statePaused: "Em pausa no WatchFor",
   z2mTitle: "Disponibilidade no Zigbee2MQTT",
@@ -693,6 +723,10 @@ const ptBR: GoneStrings = {
   stopWatching: "Parar de monitorar",
   cantReport: (integration, n) =>
     `${integration} não está em execução, então ${n} ${plural("pt-BR", n, { one: "sensor não consegue", other: "sensores não conseguem" })} se comunicar`,
+  cantReportOff: (integration, n) =>
+    `${integration} está desligada, então ${n} ${plural("pt-BR", n, { one: "sensor não consegue", other: "sensores não conseguem" })} se comunicar`,
+  sensorsGone: (n) => `${n} ${plural("pt-BR", n, { one: "sensor sumiu", other: "sensores sumiram" })}`,
+  pausedNoIncidents: "Em pausa no WatchFor: nenhum incidente até o monitor ser retomado.",
   stateWaiting: "Aguardando um sensor",
   statePaused: "Em pausa no WatchFor",
   z2mTitle: "Disponibilidade no Zigbee2MQTT",

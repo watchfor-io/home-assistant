@@ -610,8 +610,12 @@ class FakeMqtt:
         self.published.append((topic, payload))
 
     def fire(self, topic: str, payload: str) -> None:
-        for callback in list(self.subs.get(topic, [])):
-            callback(SimpleNamespace(payload=payload, topic=topic))
+        for pattern, callbacks in list(self.subs.items()):
+            if pattern == topic or (
+                pattern.endswith("/#") and topic.startswith(pattern[:-1])
+            ):
+                for callback in list(callbacks):
+                    callback(SimpleNamespace(payload=payload, topic=topic))
 
 
 @pytest.fixture

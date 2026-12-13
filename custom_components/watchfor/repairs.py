@@ -22,7 +22,12 @@ from .abandoned import ISSUE_PREFIX, keep_watching, stop_watching
 from .api import WatchForError
 from .const import CONF_HEARTBEATS, CONF_WATCHES, DOMAIN, SIGNAL_STATUS_UPDATED
 from .fixes import REMOVE, REPLACE, WAIT, Fix, apply_fixes, async_save
-from .gone import MOVED_ISSUE_PREFIX, NEW_SENSOR_ISSUE_PREFIX, GoneSensors
+from .gone import (
+    MOVED_ISSUE_PREFIX,
+    NEW_SENSOR_ISSUE_PREFIX,
+    WAITING_ISSUE_PREFIX,
+    GoneSensors,
+)
 from .heartbeats import async_create_heartbeat
 from .sensors import display_name
 from .watches import CustomEvaluator, WatchSpec
@@ -435,9 +440,120 @@ class NewSensorFlow(RepairsFlow):
                 data_schema=probatio.Schema({}),
                 description_placeholders={"entity_id": self.new},
             )
-        if self.hass.states.get(self.new) is None:
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        still = any(
+            WatchSpec.from_dict(w).key == self.key
+            and self.old
+            in {str(x["entity_id"]) for x in WatchSpec.from_dict(w).waiting_for}
+            for w in (entry.options.get(CONF_WATCHES) or [] if entry else [])
+        )
+        if self.hass.states.get(self.new) is None or not still:
+            # The sensor went again, or the watch has a sensor by now.
             return self.async_abort(reason="nothing_gone")
         return _finish(self, [Fix(self.key, self.old, REPLACE, self.new)], "Repairs")
+
+
+class WaitingWatchFlow(RepairsFlow):
+    """A watch Home Assistant made wait (every sensor gone): pick, remove, or keep waiting."""
+
+    def __init__(self, entry_id: str, key: str) -> None:
+        """Remember the watch."""
+        self.entry_id = entry_id
+        self.key = key
+
+    def _watch(self) -> tuple[Any, dict[str, Any]] | None:
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        for raw in (entry.options.get(CONF_WATCHES) or []) if entry else []:
+            if WatchSpec.from_dict(raw).key == self.key:
+                return entry, dict(raw)
+        return None
+
+    async def async_step_init(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """What to do with the waiting watch."""
+        found = self._watch()
+        if found is None or not WatchSpec.from_dict(found[1]).waiting:
+            return self.async_abort(reason="nothing_gone")
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["pick", "keep_waiting", "remove_watch"],
+            description_placeholders={"watch": str(found[1].get("name"))},
+        )
+
+    async def async_step_pick(
+        self, user_input: dict[str, Any] | None = None
+    ) -> RepairsFlowResult:
+        """The sensor the watch checks from now on."""
+        found = self._watch()
+        if found is None:
+            return self.async_abort(reason="nothing_gone")
+        spec = WatchSpec.from_dict(found[1])
+        old = str(spec.waiting_for[0]["entity_id"]) if spec.waiting_for else ""
+        if user_input is not None and user_input.get("replacement"):
+            return _finish(
+                self,
+                [Fix(self.key, old, REPLACE, str(user_input["replacement"]))],
+                "Repairs",
+            )
+        snap = dict(spec.waiting_for[0]) if spec.waiting_for else {}
+        config: EntitySelectorConfig = {
+            "domain": str(
+                snap.get("domain") or old.partition(".")[0] or "binary_sensor"
+            )
+        }
+        if snap.get("device_class"):
+            config["device_class"] = str(snap["device_class"])
+        return self.async_show_form(
+            step_id="pick",
+            data_schema=probatio.Schema(
+                {probatio.Required("replacement"): EntitySelector(config)}
+            ),
+            description_placeholders={"watch": spec.name},
+        )
+
+    async def async_step_keep_waiting(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Keep it waiting, quietly: no more reminders for it."""
+        found = self._watch()
+        if found is None:
+            return self.async_abort(reason="nothing_gone")
+        entry, watch = found
+        watch["waiting_auto"] = False
+        options = {
+            **entry.options,
+            CONF_WATCHES: [
+                watch if WatchSpec.from_dict(w).key == self.key else w
+                for w in entry.options.get(CONF_WATCHES) or []
+            ],
+        }
+        async_save(self.hass, entry, options, ["keeps waiting"], who="Repairs")
+        return self.async_create_entry(data={})
+
+    async def async_step_remove_watch(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Remove the watch; its WatchFor monitor stays paused with its history."""
+        found = self._watch()
+        if found is None:
+            return self.async_abort(reason="nothing_gone")
+        entry, _ = found
+        options = {
+            **entry.options,
+            CONF_WATCHES: [
+                w
+                for w in entry.options.get(CONF_WATCHES) or []
+                if WatchSpec.from_dict(w).key != self.key
+            ],
+        }
+        heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
+        heartbeats.pop(self.key, None)
+        self.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_HEARTBEATS: heartbeats}
+        )
+        async_save(self.hass, entry, options, ["watch removed"], who="Repairs")
+        return self.async_create_entry(data={})
 
 
 class Z2mAvailabilityFlow(RepairsFlow):
@@ -577,6 +693,8 @@ async def async_create_fix_flow(
         )
     if issue_id.startswith("watch_missing_"):
         return SensorsGoneFlow(entry_id, str(data.get("key")))
+    if issue_id.startswith(f"{WAITING_ISSUE_PREFIX}_"):
+        return WaitingWatchFlow(entry_id, str(data.get("key")))
     if issue_id.startswith(f"{Z2M_ISSUE_PREFIX}_"):
         return Z2mAvailabilityFlow(entry_id)
     if issue_id.startswith(ISSUE_PREFIX):

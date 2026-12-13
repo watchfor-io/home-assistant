@@ -14,7 +14,7 @@ from homeassistant.helpers import (
     entity_registry as er,
 )
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.watchfor.api import Monitor, WatchForError
 from custom_components.watchfor.const import CONF_WATCHES, DOMAIN, EVENT_TYPE_OPENED
@@ -101,11 +101,14 @@ async def test_snapshot_renames_and_moves_out_of_window(
     evaluator.gone_since["binary_sensor.old_name"] = dt_util.utcnow()
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
         gone._follow_renames(evaluator)
+        gone._follow_renames(evaluator)  # already pending: one save
+        freezer.tick(timedelta(seconds=3))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
         reload.assert_called_once()
     assert target in entry.options[CONF_WATCHES][0]["target"]["entity_id"]
-    gone._apply_renames(
-        {"binary_sensor.not_watched": "binary_sensor.x"}
-    )  # nothing to do
+    gone._pending_renames = {"binary_sensor.not_watched": "binary_sensor.x"}
+    gone._flush_renames()  # nothing to do
     # Three ZHA sensors gone, but hours apart: not one move.
     now = dt_util.utcnow()
     for n, entity_id in enumerate(

@@ -105,9 +105,9 @@ from .sensors import (
     UNAVAILABLE as STATUS_UNAVAILABLE,
     UNAVAILABLE_GRACE,
     display_name,
-    integration_down,
     safety_kind,
     sensor_status,
+    why_cant_report,
 )
 from .zigbee import (
     KIND_Z2M,
@@ -1624,6 +1624,9 @@ class WatchSpec:
     waiting_for: tuple[Mapping[str, Any], ...] = ()
     # When it started waiting (ISO), for "Ignored & paused".
     waiting_since: str = ""
+    # Home Assistant made it wait (every sensor gone, "notification only",
+    # or its incident resolved in WatchFor), not the person: Repairs asks.
+    waiting_auto: bool = False
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WatchSpec:
@@ -1646,6 +1649,7 @@ class WatchSpec:
             gone_action=str(data.get("gone_action") or ""),
             waiting=bool(data.get("waiting")),
             waiting_since=str(data.get("waiting_since") or ""),
+            waiting_auto=bool(data.get("waiting_auto")),
             waiting_for=tuple(
                 dict(item)
                 for item in data.get("waiting_for") or []
@@ -1846,6 +1850,8 @@ class CustomEvaluator(Evaluator):
         # A planned outage (a Zigbee2MQTT restart started from here): until
         # then "can't report" doesn't count.
         self.quiet_until: datetime | None = None
+        # Sensors without any state (their integration turned off): since when.
+        self._no_state_since: dict[str, datetime] = {}
         # Sensor groups: told about every state change of a watched entity
         # (the values sender decides whether it is worth a delta).
         self.on_entity_change: (
@@ -2023,6 +2029,8 @@ class CustomEvaluator(Evaluator):
         report: list[ReportItem] = []
         current: set[str] = set()
         cant: list[str] = []
+        # Unavailable, not long enough yet to count as "can't report".
+        quiet: list[str] = []
         for entity_id in sorted(checked):
             state = self.hass.states.get(entity_id)
             item = self._check(entity_id, state, now)
@@ -2033,34 +2041,51 @@ class CustomEvaluator(Evaluator):
             ):
                 # In Home Assistant but can't report: a real problem once it
                 # lasts (a leak sensor that can't report protects nothing).
-                since = state.last_changed if state is not None else self.missing_after
-                if self._cant_report_counts(since, now):
-                    cant.append(entity_id)
-                    items.append(
-                        describe.text(
-                            lang,
-                            "item_cant_report",
-                            name=self.name_of(entity_id),
-                            since=describe.text(
-                                lang, "since", time=describe.format_time(since, now)
-                            ),
-                        )
+                # Since it went unavailable; kept when its state vanishes too
+                # (its integration turned off), so that never starts it over.
+                if state is not None:
+                    since = self._no_state_since.setdefault(
+                        entity_id, state.last_changed
                     )
-                    report.append(
-                        entity_item(
-                            self.hass,
-                            entity_id,
-                            kind=KIND_DEVICE,
-                            ok=False,
-                            name=self.name_of(entity_id),
-                            ha_state=state,
-                            state=STATE_UNAVAILABLE,
-                            since=since,
-                        )
-                    )
+                    since = min(since, state.last_changed)
+                    self._no_state_since[entity_id] = since
+                else:
+                    since = self._no_state_since.setdefault(entity_id, now)
+                if not self._cant_report_counts(since, now):
+                    # Can't report yet, not long enough to count: not "OK".
+                    quiet.append(entity_id)
                     continue
+                cant.append(entity_id)
+                items.append(
+                    describe.text(
+                        lang,
+                        "item_cant_report",
+                        name=self.name_of(entity_id),
+                        since=describe.text(
+                            lang, "since", time=describe.format_time(since, now)
+                        ),
+                    )
+                )
+                report.append(
+                    private_item(
+                        kind=KIND_DEVICE, ok=False, name=self.name_of(entity_id)
+                    )
+                    if is_sensitive(self.hass, entity_id)
+                    else entity_item(
+                        self.hass,
+                        entity_id,
+                        kind=KIND_DEVICE,
+                        ok=False,
+                        name=self.name_of(entity_id),
+                        ha_state=state,
+                        state=STATE_UNAVAILABLE,
+                        since=since,
+                    )
+                )
+                continue
             if item is None:
                 self._since.pop(entity_id, None)
+                self._no_state_since.pop(entity_id, None)
                 report.append(self._report_item(entity_id, state, ok=True))
                 continue
             current.add(entity_id)
@@ -2072,10 +2097,19 @@ class CustomEvaluator(Evaluator):
             report.append(self._report_item(entity_id, state, ok=False, since=since))
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
+        for entity_id in set(self._no_state_since) - set(cant) - set(quiet):
+            del self._no_state_since[entity_id]
         self.cant_report = cant
+        checked -= set(quiet)
         removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
-        notes = self._notes(lang, cant)
-        if self.missing and not checked and not self.pending and not self.disabled:
+        notes = self._notes(lang, cant, quiet)
+        if (
+            self.missing
+            and not checked
+            and not self.pending
+            and not self.disabled
+            and not quiet
+        ):
             # Every sensor it names is gone: nothing is protected here.
             reason = self.gone_reason(lang, every=True)
             if self.gone_all_mode == GONE_NOTIFY:
@@ -2092,6 +2126,19 @@ class CustomEvaluator(Evaluator):
                 severity=self.gone_all_mode,
             )
         if not checked:
+            if quiet and not self.pending:
+                # Only sensors that can't report, not for long yet: undecided.
+                return WatchResult(
+                    None,
+                    describe.text(
+                        lang,
+                        "cant_report_now",
+                        count=len(quiet),
+                        items=describe.join_items(
+                            lang, [self.name_of(e) for e in quiet]
+                        ),
+                    ),
+                )
             if self.pending:
                 # Not seen yet (just started, being re-added): undecided,
                 # never "all OK" about sensors that aren't there.
@@ -2159,9 +2206,18 @@ class CustomEvaluator(Evaluator):
         wait = max(UNAVAILABLE_GRACE, timedelta(minutes=self.spec.for_minutes))
         return now - since >= wait
 
-    def _notes(self, lang: str, cant: list[str]) -> list[str]:
-        """The side notes of a result: gone, turned off, an integration down."""
+    def _notes(self, lang: str, cant: list[str], quiet: list[str]) -> list[str]:
+        """The side notes of a result: gone, turned off, can't report, an integration down."""
         notes: list[str] = []
+        if quiet:
+            notes.append(
+                describe.text(
+                    lang,
+                    "cant_report_now",
+                    count=len(quiet),
+                    items=describe.join_items(lang, [self.name_of(e) for e in quiet]),
+                )
+            )
         if self.missing:
             notes.append(
                 describe.text(
@@ -2184,13 +2240,18 @@ class CustomEvaluator(Evaluator):
                     ),
                 )
             )
-        down: dict[str, int] = {}
+        down: dict[tuple[str, bool], int] = {}
         for entity_id in cant:
-            if (name := integration_down(self.hass, entity_id)) is not None:
-                down[name] = down.get(name, 0) + 1
+            if (why := why_cant_report(self.hass, entity_id)) is not None:
+                down[why] = down.get(why, 0) + 1
         notes.extend(
-            describe.text(lang, "note_integration_down", integration=name, count=count)
-            for name, count in sorted(down.items())
+            describe.text(
+                lang,
+                "note_integration_off" if off else "note_integration_down",
+                integration=name,
+                count=count,
+            )
+            for (name, off), count in sorted(down.items())
         )
         return notes
 
@@ -2211,7 +2272,7 @@ class CustomEvaluator(Evaluator):
             kinds = {
                 kind
                 for e in self.missing
-                if (kind := safety_kind(self.snapshots.get(e))) is not None
+                if (kind := safety_kind(self.snapshots.get(e), e)) is not None
             }
             parts += [describe.text(lang, f"unprotected_{k}") for k in sorted(kinds)]
             if not kinds:
@@ -2221,6 +2282,13 @@ class CustomEvaluator(Evaluator):
 
     def _removed_item(self, entity_id: str) -> ReportItem:
         snap = self.snapshots.get(entity_id) or {}
+        if entity_id.partition(".")[0] in SENSITIVE_DOMAINS or is_sensitive(
+            self.hass, entity_id
+        ):
+            # People, phones and places: the name and the outcome only.
+            return private_item(
+                kind=KIND_REMOVED, ok=False, name=self.name_of(entity_id)
+            )
         return ReportItem(
             kind=KIND_REMOVED,
             ok=False,

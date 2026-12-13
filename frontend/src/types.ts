@@ -143,7 +143,7 @@ export interface WfWatch {
   /** 0.5.0+: sensors turned off by the person (not checked). */
   sensors_off?: { entity_id: string; name: string }[] | null;
   /** 0.5.0+: sensors that can't report, with the integration that isn't running (if known). */
-  cant_report?: { entity_id: string; name: string; integration?: string | null }[] | null;
+  cant_report?: { entity_id: string; name: string; integration?: string | null; turned_off?: boolean | null }[] | null;
   /** 0.5.0+: waiting for a sensor (its monitor paused, history kept), and the sensors it waits to replace. */
   waiting?: boolean | null;
   waiting_for?: { entity_id: string; name: string }[] | null;

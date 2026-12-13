@@ -809,7 +809,7 @@ S = {
 # Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
 sensor_steps = {
     "sensor": {
-        "title": "{name} n'est plus dans Home Assistant",
+        "title": "« {name} » n'est plus dans Home Assistant",
         "description": "« {watch} » surveillait **{name}** (`{entity_id}`). Ce capteur a été supprimé, renommé ou réappairé, WatchFor a donc cessé de le vérifier.\n\nQue doit faire la surveillance ?",
         "menu_options": {
             "use_suggestion": "Utiliser {suggestion} à la place",
@@ -825,7 +825,7 @@ sensor_steps = {
         },
     },
     "replace": {
-        "title": "Remplacer {name}",
+        "title": "Remplacer « {name} »",
         "description": "Choisissez le capteur que « {watch} » surveillera à la place de {name}. Les capteurs du même type sont proposés ; le plus proche est déjà sélectionné.",
         "data": {"replacement": "Nouveau capteur"},
     },
@@ -875,14 +875,14 @@ S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
 )
 S["options"]["step"]["gone"] = {
     "title": "Quand des capteurs disparaissent",
-    "description": "Un capteur peut quitter Home Assistant : un appareil retiré, une intégration remplacée (ZHA → Zigbee2MQTT), une entité renommée. Un capteur renommé est suivi automatiquement ; pour les autres cas, choisissez ici. Votre choix ne s'applique que jusqu'à ce que vous remplaciez le capteur, le retiriez de la surveillance ou laissiez la surveillance attendre un capteur.",
+    "description": "Un capteur peut quitter Home Assistant : un appareil retiré, une intégration remplacée (ZHA → Zigbee2MQTT), une entité renommée. Un capteur renommé est suivi automatiquement ; pour les autres cas, choisissez ici.\n\nUn incident fonctionne comme une tâche : il reste ouvert jusqu'à ce que vous remplaciez le capteur, le retiriez de la surveillance ou laissiez la surveillance attendre un capteur. Le résoudre dans WatchFor revient à choisir « Attendre un capteur » : la surveillance attend alors sans bruit, avec son moniteur WatchFor en pause. Avec « Notification Home Assistant uniquement », la surveillance attend un capteur tout de suite, et Corrections vous demande quoi faire.",
     "data": {
         "gone_all": "Tous les capteurs d'une surveillance ont disparu",
         "gone_some": "Certains capteurs d'une surveillance ont disparu",
         "gone_new_sensor": "Une surveillance en attente retrouve le même capteur",
     },
     "data_description": {
-        "gone_all": "La surveillance ne protège plus rien tant que vous n'agissez pas. Un incident de niveau avertissement est visible dans WatchFor, sans compter dans la disponibilité ni déclencher d'annonces.",
+        "gone_all": "La surveillance ne protège plus rien tant que vous n'agissez pas. Un incident de niveau avertissement est visible dans WatchFor et ne compte pas dans la disponibilité ; un capteur retiré n'est jamais annoncé sur une enceinte.",
         "gone_some": "La surveillance continue de vérifier les autres.",
         "gone_new_sensor": "Le même appareil réappairé (même adresse Zigbee ou réseau).",
     },
@@ -931,8 +931,39 @@ S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
     },
 }
 S["issues"]["watch_sensors_gone"] = {
-    "title": "« {watch} » : {entities} plus dans Home Assistant",
+    "title": "{watch} : « {entities} » n'est plus dans Home Assistant",
     "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_sensors_gone_many"] = {
+    "title": "{watch} : {count} capteurs ne sont plus dans Home Assistant",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_waiting"] = {
+    "title": "{watch} attend un capteur",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{watch} attend un capteur",
+                "description": "Tous les capteurs de la surveillance « {watch} » ont quitté Home Assistant : elle attend donc un capteur. Rien n'est vérifié, son moniteur WatchFor est en pause et son historique conservé.",
+                "menu_options": {
+                    "pick": "Choisir un capteur…",
+                    "keep_waiting": "Continuer d'attendre (plus de rappels)",
+                    "remove_watch": "Supprimer la surveillance",
+                },
+                "menu_option_descriptions": {
+                    "pick": "La surveillance le vérifie désormais ; son moniteur WatchFor reprend.",
+                    "keep_waiting": "Si vous appairez un nouveau capteur plus tard.",
+                    "remove_watch": "Son moniteur WatchFor reste en pause avec son historique ; supprimez-le dans WatchFor si vous n'en avez plus besoin.",
+                },
+            },
+            "pick": {
+                "title": "Choisir un capteur pour {watch}",
+                "description": "Les capteurs du même type sont proposés.",
+                "data": {"replacement": "Capteur"},
+            },
+        },
+        "abort": dict(sensor_aborts),
+    },
 }
 S["issues"]["sensors_moved"] = {
     "title": "{count} capteurs de {from} ont disparu. Déplacés vers {to} ?",

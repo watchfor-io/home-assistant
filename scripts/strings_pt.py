@@ -813,7 +813,7 @@ S = {
 # Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
 sensor_steps = {
     "sensor": {
-        "title": "{name} já não está no Home Assistant",
+        "title": "«{name}» já não está no Home Assistant",
         "description": "«{watch}» monitorizava **{name}** (`{entity_id}`). Foi eliminado, mudou de nome ou foi emparelhado de novo, por isso o WatchFor deixou de o verificar.\n\nO que deve fazer a monitorização?",
         "menu_options": {
             "use_suggestion": "Usar {suggestion} em vez dele",
@@ -829,7 +829,7 @@ sensor_steps = {
         },
     },
     "replace": {
-        "title": "Substituir {name}",
+        "title": "Substituir «{name}»",
         "description": "Escolha o sensor que «{watch}» passa a monitorizar em vez de {name}. São sugeridos sensores do mesmo tipo; a melhor correspondência já vem preenchida.",
         "data": {"replacement": "Novo sensor"},
     },
@@ -874,14 +874,14 @@ S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
 )
 S["options"]["step"]["gone"] = {
     "title": "Quando os sensores desaparecem",
-    "description": "Um sensor pode sair do Home Assistant: um dispositivo removido, uma integração substituída (ZHA → Zigbee2MQTT), uma entidade com novo nome. Um sensor que mudou de nome é seguido automaticamente; para os outros casos, escolha aqui. A escolha só se aplica até substituir o sensor, o remover da monitorização ou deixar a monitorização aguardar um sensor.",
+    "description": "Um sensor pode sair do Home Assistant: um dispositivo removido, uma integração substituída (ZHA → Zigbee2MQTT), uma entidade com novo nome. Um sensor que mudou de nome é seguido automaticamente; para os outros casos, escolha aqui.\n\nUm incidente funciona como uma tarefa: fica aberto até substituir o sensor, o remover da monitorização ou deixar a monitorização aguardar um sensor. Resolvê-lo no WatchFor conta como «Aguardar um sensor»: a monitorização fica então a aguardar, em silêncio, com o respetivo monitor do WatchFor em pausa. Com «Só notificação do Home Assistant», a monitorização passa logo a aguardar um sensor, e as Correções perguntam o que fazer.",
     "data": {
         "gone_all": "Todos os sensores de uma monitorização desapareceram",
         "gone_some": "Alguns sensores de uma monitorização desapareceram",
         "gone_new_sensor": "Uma monitorização em espera volta a encontrar o mesmo sensor",
     },
     "data_description": {
-        "gone_all": "A monitorização não protege nada até agir. Um incidente de aviso fica visível no WatchFor, mas não conta para a disponibilidade nem dispara anúncios de voz.",
+        "gone_all": "A monitorização não protege nada até agir. Um incidente de aviso fica visível no WatchFor e não conta para a disponibilidade; um sensor removido nunca é anunciado numa coluna.",
         "gone_some": "A monitorização continua a verificar os restantes.",
         "gone_new_sensor": "O mesmo dispositivo emparelhado de novo (mesmo endereço Zigbee ou de rede).",
     },
@@ -928,8 +928,39 @@ S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
     },
 }
 S["issues"]["watch_sensors_gone"] = {
-    "title": "«{watch}»: {entities} em falta no Home Assistant",
+    "title": "{watch}: «{entities}» já não está no Home Assistant",
     "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_sensors_gone_many"] = {
+    "title": "{watch}: {count} sensores já não estão no Home Assistant",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_waiting"] = {
+    "title": "{watch} aguarda um sensor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{watch} aguarda um sensor",
+                "description": "Todos os sensores de «{watch}» saíram do Home Assistant, por isso a monitorização aguarda um sensor: nada é verificado, o respetivo monitor do WatchFor está em pausa e o histórico guardado.",
+                "menu_options": {
+                    "pick": "Escolher um sensor…",
+                    "keep_waiting": "Continuar a aguardar (sem mais lembretes)",
+                    "remove_watch": "Remover a monitorização",
+                },
+                "menu_option_descriptions": {
+                    "pick": "A monitorização passa a verificá-lo; o respetivo monitor do WatchFor é retomado.",
+                    "keep_waiting": "Para quando emparelhar um sensor novo mais tarde.",
+                    "remove_watch": "O respetivo monitor do WatchFor fica em pausa, com o histórico; elimine-o no WatchFor se já não precisar dele.",
+                },
+            },
+            "pick": {
+                "title": "Escolher um sensor para {watch}",
+                "description": "São sugeridos sensores do mesmo tipo.",
+                "data": {"replacement": "Sensor"},
+            },
+        },
+        "abort": dict(sensor_aborts),
+    },
 }
 S["issues"]["sensors_moved"] = {
     "title": "{count} sensores de {from} desapareceram. Moveu-os para {to}?",

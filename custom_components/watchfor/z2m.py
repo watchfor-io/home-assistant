@@ -29,6 +29,7 @@ import secrets
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -207,6 +208,10 @@ class Z2mAvailability:
         self.base_topic, self.bridge_url = bridge
         from homeassistant.components import mqtt  # noqa: PLC0415
 
+        # Responses first, once: a request made later never races its answer.
+        self._response_unsub = await mqtt.async_subscribe(
+            self.hass, f"{self.base_topic}/bridge/response/#", self._response
+        )
         self._unsub = await mqtt.async_subscribe(
             self.hass, f"{self.base_topic}/bridge/info", self._info_received
         )
@@ -218,6 +223,19 @@ class Z2mAvailability:
             if unsub is not None:
                 unsub()
         self._unsub = self._response_unsub = None
+
+    @callback
+    def _response(self, msg: ReceiveMessage) -> None:
+        """An answer on bridge/response/…: hand it to the request waiting for it."""
+        try:
+            data = json.loads(msg.payload)
+        except TypeError, ValueError:
+            return
+        if not isinstance(data, dict):
+            return
+        waiter = self._waiters.pop(str(data.get("transaction")), None)
+        if waiter is not None and not waiter.done():
+            waiter.set_result(data)
 
     @callback
     def _info_received(self, msg: ReceiveMessage) -> None:
@@ -237,8 +255,11 @@ class Z2mAvailability:
         return STATE_RESTART if self.info.restart_required else STATE_ON
 
     def _options(self) -> Mapping[str, Any]:
-        entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        return entry.options if entry is not None else {}
+        """Every WatchFor entry's watches together (one tip per install, no flapping)."""
+        watches: list[Any] = []
+        for entry in self.hass.config_entries.async_entries(DOMAIN):
+            watches += list(entry.options.get(CONF_WATCHES) or [])
+        return {CONF_WATCHES: watches}
 
     def wanted(self) -> bool:
         """Off (or waiting for its restart) and a sensor here would miss it."""
@@ -298,27 +319,11 @@ class Z2mAvailability:
         """Publish ``bridge/request/<name>`` and wait for its response."""
         from homeassistant.components import mqtt  # noqa: PLC0415
 
-        if self.base_topic is None:
+        if self.base_topic is None or self._response_unsub is None:
             raise Z2mError("Zigbee2MQTT not found")
         transaction = secrets.token_hex(4)
         future: asyncio.Future[dict[str, Any]] = self.hass.loop.create_future()
         self._waiters[transaction] = future
-
-        @callback
-        def response(msg: ReceiveMessage) -> None:
-            try:
-                data = json.loads(msg.payload)
-            except TypeError, ValueError:
-                return
-            if not isinstance(data, dict):
-                return
-            waiter = self._waiters.pop(str(data.get("transaction")), None)
-            if waiter is not None and not waiter.done():
-                waiter.set_result(data)
-
-        unsub = await mqtt.async_subscribe(
-            self.hass, f"{self.base_topic}/bridge/response/{name}", response
-        )
         try:
             await mqtt.async_publish(
                 self.hass,
@@ -329,9 +334,10 @@ class Z2mAvailability:
                 answer = await future
         except TimeoutError as err:
             raise Z2mError("Zigbee2MQTT didn't answer") from err
+        except HomeAssistantError as err:
+            raise Z2mError(f"Couldn't send it over MQTT: {err}") from err
         finally:
             self._waiters.pop(transaction, None)
-            unsub()
         if answer.get("status") != "ok":
             raise Z2mError(str(answer.get("error") or "refused"))
         return answer

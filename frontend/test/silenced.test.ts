@@ -79,5 +79,10 @@ describe("sensors gone (texts and facts)", () => {
       goneStrings("en"),
     );
     expect(lines).toEqual(["Zigbee2MQTT isn't running, so 2 sensors can't report"]);
+    const off = cantReportLines(w({ cant_report: [{ entity_id: "a", name: "A", integration: "ZHA", turned_off: true }] }), goneStrings("en"));
+    expect(off).toEqual(["ZHA is turned off, so 1 sensor can't report"]);
+    expect(goneStrings("en").sensorsGone(1)).toBe("1 sensor gone");
+    expect(goneStrings("lt").sensorsGone(2)).toBe("dingo 2 jutikliai");
+    expect(goneStrings("en").pausedNoIncidents).toContain("no incidents");
   });
 });

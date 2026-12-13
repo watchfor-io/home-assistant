@@ -66,6 +66,9 @@ variables:
 conditions:
   - condition: template
     value_template: "{{ severity_filter == 'any' or trigger.event.data.severity == 'critical' }}"
+  # A sensor removed from Home Assistant is a to-do, never a flash.
+  - condition: template
+    value_template: "{{ trigger.event.data.cause | default('') != 'sensors_gone' }}"
   - condition: template
     value_template: >-
       {{ monitor_contains == '' or

@@ -122,6 +122,9 @@ conditions:
          or (announce_resolved and event.type == 'incident_resolved') }}
   - condition: template
     value_template: "{{ severity_filter == 'any' or event.severity == 'critical' }}"
+  # A sensor removed from Home Assistant is a to-do, never an announcement.
+  - condition: template
+    value_template: "{{ event.cause | default('') != 'sensors_gone' }}"
   - condition: not
     conditions:
       - condition: time

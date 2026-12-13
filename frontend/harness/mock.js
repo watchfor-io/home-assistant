@@ -509,6 +509,7 @@ export function ownerEntries(variant = "") {
       reason: "2 watched, all OK. No longer in Home Assistant (1): Motion sensor PIR 1",
       problems: 0,
       items: [],
+      missing: ["binary_sensor.motionsensorpir1_opening"],
       sensors_gone: [{ entity_id: "binary_sensor.motionsensorpir1_opening", name: lt ? "Judesio jutiklis PIR 1" : "Motion sensor PIR 1", since: iso(t - 38 * MIN), safety: null, suggestion: null }],
     });
     set("appliance", { state: "ok", paused_in_watchfor: true, sensors_gone: [] });

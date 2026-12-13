@@ -69,6 +69,7 @@ from .const import (
     SIGNAL_PLAN_UPDATED,
     TAG_HOME_ASSISTANT,
 )
+from .report import CAUSE_SENSORS_GONE
 
 if TYPE_CHECKING:
     from .runtime import WatchForRuntime
@@ -170,6 +171,12 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         # Home Assistant at warning severity (set by the heartbeat manager).
         # Its incident fires no event: no speaker or light reacts to it.
         self.quiet_monitor: Callable[[str], bool] | None = None
+        # Any incident only about gone sensors (also critical): its events say
+        # cause "sensors_gone", which the blueprints skip.
+        self.gone_monitor: Callable[[str], bool] | None = None
+        self.gone_incidents: set[int] = set()
+        # Told when WatchFor resolves an incident (the heartbeat manager).
+        self.on_incident_resolved: Callable[[Incident], None] | None = None
         self.quiet_incidents: set[int] = set()
         # (incident id, event type) of the last poll's events kept quiet.
         self.quiet_events: set[tuple[int, str]] = set()
@@ -523,9 +530,20 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 and self.quiet_monitor(incident.monitor_id)
             ):
                 self.quiet_incidents.add(incident.id)
+            if (
+                event.event_type == EVENT_TYPE_OPENED
+                and incident.monitor_id
+                and self.gone_monitor is not None
+                and self.gone_monitor(incident.monitor_id)
+            ):
+                self.gone_incidents.add(incident.id)
             quiet = incident.id in self.quiet_incidents
+            gone = incident.id in self.gone_incidents
             if event.event_type == EVENT_TYPE_RESOLVED:
                 self.quiet_incidents.discard(incident.id)
+                self.gone_incidents.discard(incident.id)
+                if self.on_incident_resolved is not None:
+                    self.on_incident_resolved(incident)
                 if incident.monitor_id:
                     # For the status entity's last_incident_* (memory only).
                     self.last_resolved[incident.monitor_id] = incident
@@ -539,10 +557,10 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                     event.event_type,
                 )
                 continue
-            self.hass.bus.async_fire(
-                EVENT_INCIDENT,
-                incident_event_data(self.hass, self.config_entry, self.client, event),
-            )
+            data = incident_event_data(self.hass, self.config_entry, self.client, event)
+            if gone:
+                data["cause"] = CAUSE_SENSORS_GONE
+            self.hass.bus.async_fire(EVENT_INCIDENT, data)
             LOGGER.debug("Incident %s: %s", incident.id, event.event_type)
 
     @callback

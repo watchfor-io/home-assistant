@@ -738,6 +738,9 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 except WatchForError:
                     errors["base"] = "cannot_connect"
             if not errors:
+                if old and runtime.can_write:
+                    # Its rule is at the watch's own severity again.
+                    runtime.heartbeats.gone.forget_rule(spec.key)
                 self.hass.config_entries.async_update_entry(
                     self.config_entry,
                     data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats},

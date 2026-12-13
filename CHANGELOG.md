@@ -19,6 +19,13 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   nothing until it is back or counted as gone. The same for watches judged
   by WatchFor's sensor groups, which also no longer send gone sensors as
   offline members.
+- **Turning an integration off doesn't silence a watch.** A sensor whose
+  integration (or its device) is switched off can't report; that stays a
+  problem ("ZHA is turned off") and never reports "OK". Only a sensor you
+  turned off yourself is left out quietly.
+- **A watch never says "OK" about a sensor that can't report.** While a
+  sensor is unavailable for less than 15 minutes the watch waits; it
+  reports neither a problem nor "OK" for it.
 - **Nothing is sent to a paused monitor.** A watch whose WatchFor monitor is
   paused (by you, or by Home Assistant while the watch waits for a sensor)
   sends no report of any kind until the monitor is resumed. The monitor's
@@ -26,6 +33,16 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Deleted devices leave the ignore lists.** A device or entity deleted
   from Home Assistant drops out of *Ignored*, *until back online* and *Count
   it anyway* by itself.
+
+### Changed
+
+- **A sensor that can't report is a problem in every custom watch.** A watch
+  now reports a problem at its own severity when one of its sensors has
+  been unavailable for 15 minutes or more (or longer than the watch's own
+  "for"), with the integration that isn't running. Before, a "state is
+  on" watch (water leak, smoke, door) treated an unavailable sensor as
+  fine. Not in the first 15 minutes after a restart, and not while a
+  Zigbee2MQTT restart started from WatchFor is under way.
 
 ### Added
 
@@ -49,13 +66,26 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Moved to Zigbee2MQTT?") that matches them by their Zigbee address and
   fixes them in one step.
 - **When sensors disappear** (*Configure*): every sensor of a watch gone →
-  warning incident (default; doesn't count against uptime and fires no
-  `watchfor_incident` event, so no speaker or light reacts), critical
-  incident, or a Home Assistant notification only (one for all watches);
-  some gone → a notice (default) or a warning incident; a waiting watch that
-  sees the same device again → ask (default) or use it. A watch can set its
-  own choice. Whatever you choose ends the moment you act. Reports carry
-  `cause: sensors_gone`, the requested severity and the Repairs link.
+  a warning incident (default), a critical incident, or a Home Assistant
+  notification only; some gone → a notice (default) or a warning incident;
+  a waiting watch that sees the same device again → ask (default) or use
+  it. A watch can set its own choice (*Critical* for your only smoke
+  detector). The incident works as a to-do: one incident, open until you
+  replace the sensor, remove it or let the watch wait. Resolving it in
+  WatchFor counts as "wait for a sensor": the watch waits quietly with its
+  monitor paused, and no new incident opens. With "notification only" the
+  watch waits at once, with one notification and one Repairs issue. A
+  warning incident doesn't count against uptime; no gone sensor is ever
+  announced on a speaker or flashes the lights (the `watchfor_incident`
+  event carries `cause: sensors_gone`, and the blueprints skip it). A real
+  problem never folds into a gone-sensors incident: that one is closed
+  first. Reports carry `cause: sensors_gone`, the requested severity and
+  the Repairs link.
+- **Watches from before 0.5.0** whose sensors were already deleted get
+  their names and Zigbee addresses back from what Home Assistant's registry
+  keeps, so a move from ZHA to Zigbee2MQTT is matched by address there too.
+  The one-click suggestion needs the same device or clearly alike names; a
+  sensor that is merely new is only offered in Replace….
 - **Ignored & paused**: a card below *Needs attention* lists everything
   silenced (muted until back online, ignored for good, waiting for a sensor,
   paused in WatchFor) with since when and one action each, and *Needs
