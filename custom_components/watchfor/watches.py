@@ -1762,6 +1762,25 @@ def watch_icon(hass: HomeAssistant, key: str, spec: WatchSpec | None) -> str:
     return "custom"
 
 
+# An entity a watch names but Home Assistant doesn't have: counted after this
+# long (entities can appear late while integrations start).
+MISSING_GRACE: Final = timedelta(minutes=15)
+
+
+def missing_entities(hass: HomeAssistant, spec: WatchSpec) -> list[str]:
+    """Entities picked for a watch that Home Assistant no longer has at all.
+
+    Neither in the entity registry nor in the state machine: removed, or
+    renamed (the watch still has the old id).
+    """
+    registry = er.async_get(hass)
+    return sorted(
+        entity_id
+        for entity_id in explicit_entities(spec.target)
+        if registry.async_get(entity_id) is None and hass.states.get(entity_id) is None
+    )
+
+
 class CustomEvaluator(Evaluator):
     """A user-defined watch over any entities, devices, areas or labels."""
 
@@ -1773,6 +1792,12 @@ class CustomEvaluator(Evaluator):
         self.spec = spec
         self.entity_ids: set[str] = set()
         self._since: dict[str, datetime] = {}
+        # Missing entities count once this is past (start or reload + 15 min,
+        # plus the restart grace while Home Assistant starts; the manager
+        # sets the latter).
+        self.missing_after = dt_util.utcnow() + MISSING_GRACE
+        # The missing ones, as last counted (for Repairs and the card).
+        self.missing: list[str] = []
         # Sensor groups: told about every state change of a watched entity
         # (the values sender decides whether it is worth a delta).
         self.on_entity_change: (
@@ -1924,7 +1949,11 @@ class CustomEvaluator(Evaluator):
         items: list[str] = []
         report: list[ReportItem] = []
         current: set[str] = set()
-        for entity_id in sorted(self.entity_ids):
+        # Named in the watch but gone from Home Assistant: never a silent OK.
+        self.missing = (
+            missing_entities(self.hass, spec) if now >= self.missing_after else []
+        )
+        for entity_id in sorted(self.entity_ids - set(self.missing)):
             state = self.hass.states.get(entity_id)
             item = self._check(entity_id, state, now)
             if item is None:
@@ -1940,16 +1969,34 @@ class CustomEvaluator(Evaluator):
             report.append(self._report_item(entity_id, state, ok=False, since=since))
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
+        reasons: list[str] = []
         if items:
-            return WatchResult(
-                False,
+            reasons.append(
                 describe.text(
                     self.lang,
                     "reason_entities",
                     count=len(items),
                     items=describe.join_items(self.lang, items),
-                ),
-                len(items),
+                )
+            )
+        if self.missing:
+            reasons.append(
+                describe.text(
+                    self.lang,
+                    "reason_missing",
+                    count=len(self.missing),
+                    items=describe.join_items(self.lang, self.missing),
+                )
+            )
+            report.extend(
+                ReportItem(kind=KIND_STATE, ok=False, name=entity_id, state="missing")
+                for entity_id in self.missing
+            )
+        if reasons:
+            return WatchResult(
+                False,
+                ". ".join(reasons),
+                len(items) + len(self.missing),
                 tuple(report),
             )
         return WatchResult(

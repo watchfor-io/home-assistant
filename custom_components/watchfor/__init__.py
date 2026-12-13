@@ -22,6 +22,7 @@ from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
+    issue_registry as ir,
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session
@@ -60,6 +61,7 @@ from .coordinator import WatchForConfigEntry, WatchForCoordinator
 from .dashboard import async_remove_dashboard, async_sync_dashboard
 from .entity import device_model, org_device_name
 from .heartbeats import (
+    MISSING_ISSUE_PREFIX,
     HeartbeatManager,
     async_delete_entry_monitors,
     async_ensure_alive_pinger,
@@ -264,6 +266,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     """
     async_stop_alive_pinger(hass, entry.entry_id)
     async_delete_issues(hass, entry.entry_id)
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if domain == DOMAIN and issue_id.startswith(
+            f"{MISSING_ISSUE_PREFIX}_{entry.entry_id}_"
+        ):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
     await async_remove_memory(hass, entry.entry_id)
     await async_remove_dashboard(hass, entry)
     heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})

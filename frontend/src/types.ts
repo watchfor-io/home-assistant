@@ -74,6 +74,8 @@ export interface WfWatchItem {
   name: string;
   since?: string | number | null;
   value?: number | string | null;
+  /** "missing" (0.4.3+): named in the watch, gone from Home Assistant. */
+  state?: string | null;
   unit?: string | null;
   entity_id?: string | null;
   device_id?: string | null;
@@ -128,6 +130,8 @@ export interface WfWatch {
   triggers?: string[] | null;
   /** 0.4.0+: WatchFor has sensor groups on for this watch's monitor (absent/null otherwise). */
   sensor_groups?: WfSensorGroups | null;
+  /** 0.4.3+: entities the watch names that Home Assistant no longer has (removed or renamed). */
+  missing?: string[] | null;
 }
 
 /**

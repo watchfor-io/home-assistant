@@ -158,6 +158,8 @@ export const es: Strings = {
   undoSkipped: "No se ha deshecho: ese ajuste ha cambiado mientras tanto",
   probablyOff: (kind) => ({ tv: "Televisor: probablemente apagado", speaker: "Altavoz: probablemente apagado", console: "Consola: probablemente apagada" })[kind] ?? "Televisor: probablemente apagado",
   notCounted: "no se cuenta",
+  notInHa: "ya no está en Home Assistant",
+  missingNote: "Eliminadas o renombradas en Home Assistant: nada las comprueba hasta que las vuelvas a elegir en la vigilancia.",
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar sin conexión tras",
   settingsMedia: "No considerar sin conexión los televisores, altavoces y consolas (suelen estar apagados)",

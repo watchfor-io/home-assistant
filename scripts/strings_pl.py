@@ -672,6 +672,10 @@ S = {
             "title": "Wyczerpano limit planu WatchFor",
             "description": "WatchFor nie mógł utworzyć monitora dla organizacji {organization}: {error}\n\nUsuń jakąś obserwację w opcji „Konfiguruj” lub zmień plan WatchFor na wyższy; Home Assistant spróbuje ponownie przy następnym uruchomieniu lub ponownym wczytaniu integracji.",
         },
+        "watch_entities_missing": {
+            "title": "„{watch}” obserwuje encje, których już nie ma",
+            "description": "Obserwacja „{watch}” wskazuje {count} encji, których Home Assistant już nie ma: {entities}. Zostały usunięte lub przemianowane, więc nic ich nie sprawdza; obserwacja zgłasza to do WatchFor zamiast pokazywać, że wszystko jest OK.\n\nOtwórz *Ustawienia › Urządzenia i usługi › WatchFor › Konfiguruj › Edytuj lub usuń obserwacje* i wybierz encje ponownie.",
+        },
         "heartbeat_failed": {
             "title": "Nie udało się utworzyć monitora WatchFor",
             "description": "Tworzenie monitora dla organizacji {organization} nie powiodło się: {error}\n\nWczytaj integrację ponownie, aby spróbować jeszcze raz.",

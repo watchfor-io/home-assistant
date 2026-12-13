@@ -252,6 +252,7 @@ async def test_status_payload(
         "reason": "Automatic backups are not set up in Home Assistant",
         "monitor_id": "hb_backups",
         "severity": "warning",
+        "missing": [],
         "ok_reported_at": None,
         "icon": "mdi:backup-restore",
         "icon_hint": "backup",

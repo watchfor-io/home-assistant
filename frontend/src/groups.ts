@@ -109,6 +109,8 @@ export interface DetailItem {
   hint?: string | null;
   /** A group's devices (e.g. every device of an integration that went offline together). */
   members?: DetailItem[];
+  /** 0.4.3+: named in the watch, gone from Home Assistant. */
+  missing?: boolean;
 }
 
 export interface WatchDetails {
@@ -239,6 +241,7 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
           threshold: typeof x.threshold === "number" ? x.threshold : null,
           hint: x.hint ?? null,
         };
+        if (x.state === "missing") item.missing = true;
         return { item, group: x.group ?? null };
       });
     // Grouped devices sit under their summary row (one row for an integration that went offline).

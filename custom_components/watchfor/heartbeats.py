@@ -133,6 +133,7 @@ from .watches import (
     describe_rule,
     integration_name,
     memory_key,
+    missing_entities,
     watch_icon,
 )
 
@@ -162,6 +163,8 @@ ICON_HINTS_MDI: Final = {
     "custom": "mdi:eye-check-outline",
 }
 RESTART_WINDOW_SUFFIX: Final = "Home Assistant restart"
+# Repairs: a watch names entities Home Assistant no longer has.
+MISSING_ISSUE_PREFIX: Final = "watch_missing"
 # A heartbeat period WatchFor refused, with no minimum in its message: try this.
 INTERVAL_FALLBACK_SECONDS: Final = 300
 # "Check interval must be at least 3 min for heartbeat monitors on your plan."
@@ -559,6 +562,8 @@ class HeartbeatManager:
         self._reconcile_failed: datetime | None = None
         self.booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
         self._reading_groups = False
+        # Missing entities per watch as last raised in Repairs.
+        self._missing_seen: dict[str, tuple[str, ...]] = {}
 
     # ------------------------------------------------------------ lifecycle
 
@@ -577,7 +582,11 @@ class HeartbeatManager:
         options = self.entry.options
         name = spec.name if spec else preset_label(self.hass, key)
         if spec is not None:
-            return CustomEvaluator(self.hass, spec)
+            custom = CustomEvaluator(self.hass, spec)
+            if self.booted_at is not None:
+                # Starting: integrations bring their entities late.
+                custom.missing_after += self.restart_grace
+            return custom
         if key == PRESET_BACKUPS:
             return BackupEvaluator(self.hass, key, name, options)
         if key == PRESET_DEVICE_HEALTH:
@@ -726,6 +735,44 @@ class HeartbeatManager:
         self._notify()
 
     @callback
+    def _sync_missing(self, runner: Runner, evaluator: CustomEvaluator) -> None:
+        """A Repairs issue while a watch names entities Home Assistant lacks."""
+        missing = tuple(evaluator.missing)
+        if self._missing_seen.get(runner.key, ()) == missing:
+            return
+        self._missing_seen[runner.key] = missing
+        issue_id = f"{MISSING_ISSUE_PREFIX}_{self.entry.entry_id}_{runner.key}"
+        if not missing:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        shown = ", ".join(missing[:5]) + (" …" if len(missing) > 5 else "")
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="watch_entities_missing",
+            translation_placeholders={
+                "watch": runner.name,
+                "count": str(len(missing)),
+                "entities": shown,
+            },
+        )
+
+    @callback
+    def _drop_stale_missing_issues(self) -> None:
+        """Issues of watches removed since, or whose entities are all back."""
+        prefix = f"{MISSING_ISSUE_PREFIX}_{self.entry.entry_id}_"
+        keys = self._enabled_keys()
+        for domain, issue_id in list(ir.async_get(self.hass).issues):
+            if domain != DOMAIN or not issue_id.startswith(prefix):
+                continue
+            spec = keys.get(issue_id.removeprefix(prefix))
+            if spec is None or not missing_entities(self.hass, spec):
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
+    @callback
     def _issue_heartbeat_failed(self, err: WatchForError, *, plan_limit: bool) -> None:
         ir.async_create_issue(
             self.hass,
@@ -759,6 +806,7 @@ class HeartbeatManager:
                 data={**self.entry.data, CONF_SENSOR_KEY_SALT: self.sensor_salt},
             )
         await self.async_provision_missing()
+        self._drop_stale_missing_issues()
         # The plan may have changed (an upgrade, a downgrade): fit the online
         # monitor's period now and whenever the plan is read again.
         self._plan_changed()
@@ -1086,6 +1134,8 @@ class HeartbeatManager:
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
             self._rearm(evaluator)
+        if isinstance(evaluator, CustomEvaluator):
+            self._sync_missing(runner, evaluator)
         if changed:
             self._notify()
         if runner.values is not None:
@@ -1658,6 +1708,10 @@ class HeartbeatManager:
                     # How WatchFor alerts on it: the card colours a failing
                     # watch red (critical) or amber (warning) from this.
                     "severity": self._severity(runner),
+                    # Named in the watch, gone from Home Assistant (0.4.3+).
+                    "missing": list(runner.evaluator.missing)
+                    if isinstance(runner.evaluator, CustomEvaluator)
+                    else [],
                     # The card shows "recovering" while WatchFor closes the
                     # incident that this OK report ends.
                     "ok_reported_at": runner.ok_reported_at.isoformat()

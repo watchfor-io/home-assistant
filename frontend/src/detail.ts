@@ -937,7 +937,7 @@ export class WatchforDetail extends LitElement {
                   moreInfo(this, x.entityId!);
                 }}>${x.name}</button>`
               : html`<span class="n">${x.name}</span>`}
-            <span class="s" title=${kind && when ? when : ""}>${x.value ?? (kind ? t.probablyOff(kind) : when) ?? ""}</span>
+            <span class="s" title=${kind && when ? when : ""}>${x.missing ? t.notInHa : (x.value ?? (kind ? t.probablyOff(kind) : when) ?? "")}</span>
             ${admin && x.deviceId
               ? html`<a class="icon-btn" href=${`/config/devices/device/${encodeURIComponent(x.deviceId)}`} title=${t.openDevice} aria-label=${`${t.openDevice}: ${x.name}`}
                   @click=${(ev: Event) => {
@@ -952,6 +952,7 @@ export class WatchforDetail extends LitElement {
         ${quietRows}
       </ul>
       ${d.partial ? html`<div class="note">${t.moreItems(d.total - d.items.length)}</div>` : nothing}
+      ${w.missing?.length ? html`<div class="note missing">${t.missingNote}</div>` : nothing}
       ${scope}
     </div>`;
   }

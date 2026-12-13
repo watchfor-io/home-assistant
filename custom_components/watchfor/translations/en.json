@@ -763,6 +763,10 @@
       "title": "WatchFor plan is full",
       "description": "WatchFor couldn't create a monitor for {organization}: {error}\n\nRemove a watch under Configure or upgrade the WatchFor plan; Home Assistant retries on the next restart or reload."
     },
+    "watch_entities_missing": {
+      "title": "“{watch}” watches entities that no longer exist",
+      "description": "The watch “{watch}” names {count} entities that Home Assistant no longer has: {entities}. They were removed or renamed, so nothing checks them; the watch reports this to WatchFor instead of saying OK.\n\nOpen *Settings › Devices & services › WatchFor › Configure › Edit or remove watches* and pick the entities again."
+    },
     "heartbeat_failed": {
       "title": "WatchFor monitor couldn't be created",
       "description": "Creating a monitor for {organization} failed: {error}\n\nReload the integration to retry."

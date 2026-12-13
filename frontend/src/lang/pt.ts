@@ -123,6 +123,8 @@ export const pt: Strings = {
   undoSkipped: "Nada foi desfeito: essa definição foi alterada entretanto",
   probablyOff: (kind) => ({ tv: "Televisor — provavelmente desligado", speaker: "Coluna — provavelmente desligada", console: "Consola — provavelmente desligada" })[kind] ?? "Televisor — provavelmente desligado",
   notCounted: "não contabilizado",
+  notInHa: "já não existe no Home Assistant",
+  missingNote: "Removidas ou com outro nome no Home Assistant: nada as verifica até as escolher de novo na monitorização.",
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar offline após",
   settingsMedia: "Não considerar televisores, colunas e consolas offline (costumam estar desligados)",

@@ -165,6 +165,8 @@ export const nl: Strings = {
   undoSkipped: "Niet ongedaan gemaakt: die instelling is intussen gewijzigd",
   probablyOff: (kind) => ({ tv: "Tv — staat waarschijnlijk uit", speaker: "Speaker — staat waarschijnlijk uit", console: "Console — staat waarschijnlijk uit" })[kind] ?? "Tv — staat waarschijnlijk uit",
   notCounted: "niet meegeteld",
+  notInHa: "niet meer in Home Assistant",
+  missingNote: "Verwijderd of hernoemd in Home Assistant: niets controleert ze tot u ze opnieuw kiest in de bewaking.",
   ignoredChip: (n) => `${n} genegeerd`,
   settingsOfflineAfter: "Als offline tellen na",
   settingsMedia: "Tv’s, speakers en consoles niet als offline tellen (ze staan vaak uit)",

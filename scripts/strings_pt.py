@@ -683,6 +683,10 @@ S = {
             "title": "O plano WatchFor atingiu o limite",
             "description": "O WatchFor não conseguiu criar um monitor para {organization}: {error}\n\nRemova uma monitorização em Configurar ou mude para um plano WatchFor superior; o Home Assistant volta a tentar no próximo reinício ou recarregamento.",
         },
+        "watch_entities_missing": {
+            "title": "«{watch}» monitoriza entidades que já não existem",
+            "description": "A monitorização «{watch}» indica {count} entidades que o Home Assistant já não tem: {entities}. Foram removidas ou mudaram de nome, por isso nada as verifica; a monitorização comunica isto ao WatchFor em vez de indicar que está tudo bem.\n\nAbra *Definições › Dispositivos e serviços › WatchFor › Configurar › Editar ou remover monitorizações* e escolha de novo as entidades.",
+        },
         "heartbeat_failed": {
             "title": "Não foi possível criar o monitor do WatchFor",
             "description": "A criação de um monitor para {organization} falhou: {error}\n\nRecarregue a integração para tentar novamente.",

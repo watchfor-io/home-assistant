@@ -671,6 +671,10 @@ S = {
             "title": "WatchFor planas pilnas",
             "description": "WatchFor nepavyko sukurti monitoriaus organizacijai {organization}: {error}\n\nPašalinkite kurią nors patikrą per „Konfigūruoti“ arba pakeiskite WatchFor planą; Home Assistant bandys vėl po paleidimo iš naujo.",
         },
+        "watch_entities_missing": {
+            "title": "„{watch}“ stebi nebeesančius objektus",
+            "description": "Patikra „{watch}“ nurodo {count} objektus, kurių Home Assistant nebeturi: {entities}. Jie buvo pašalinti arba pervadinti, todėl jų niekas netikrina; patikra apie tai praneša WatchFor, o ne rodo, kad viskas gerai.\n\nAtidarykite *Nustatymai › Įrenginiai ir paslaugos › WatchFor › Konfigūruoti › Keisti ar šalinti patikras* ir pasirinkite objektus iš naujo.",
+        },
         "heartbeat_failed": {
             "title": "Nepavyko sukurti WatchFor monitoriaus",
             "description": "Monitoriaus kūrimas organizacijai {organization} nepavyko: {error}\n\nĮkelkite integraciją iš naujo ir bandykite dar kartą.",

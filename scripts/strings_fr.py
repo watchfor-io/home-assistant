@@ -676,6 +676,10 @@ S = {
             "title": "Limite de l'offre WatchFor atteinte",
             "description": "WatchFor n'a pas pu créer de moniteur pour {organization} : {error}\n\nSupprimez une surveillance dans Configurer ou passez à une offre WatchFor supérieure ; Home Assistant réessaie au prochain redémarrage ou rechargement.",
         },
+        "watch_entities_missing": {
+            "title": "« {watch} » surveille des entités qui n'existent plus",
+            "description": "La surveillance « {watch} » cite {count} entités que Home Assistant n'a plus : {entities}. Elles ont été supprimées ou renommées, donc rien ne les vérifie ; la surveillance le signale à WatchFor au lieu d'indiquer que tout va bien.\n\nOuvrez *Paramètres › Appareils et services › WatchFor › Configurer › Modifier ou supprimer des surveillances* et choisissez à nouveau les entités.",
+        },
         "heartbeat_failed": {
             "title": "Le moniteur WatchFor n'a pas pu être créé",
             "description": "La création d'un moniteur pour {organization} a échoué : {error}\n\nRechargez l'intégration pour réessayer.",

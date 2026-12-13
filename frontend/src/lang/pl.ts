@@ -169,6 +169,8 @@ export const pl: Strings = {
   undoSkipped: "Nie cofnięto – to ustawienie zostało w międzyczasie zmienione",
   probablyOff: (kind) => ({ tv: "Telewizor – prawdopodobnie wyłączony", speaker: "Głośnik – prawdopodobnie wyłączony", console: "Konsola – prawdopodobnie wyłączona" })[kind] ?? "Telewizor – prawdopodobnie wyłączony",
   notCounted: "nie liczy się",
+  notInHa: "nie ma już w Home Assistant",
+  missingNote: "Usunięte lub przemianowane w Home Assistant: nic ich nie sprawdza, dopóki nie wybierzesz ich ponownie w obserwacji.",
   ignoredChip: (n) => `Ignorowane: ${n}`,
   settingsOfflineAfter: "Urządzenie uznaje się za offline po",
   settingsMedia: "Nie uznawaj telewizorów, głośników i konsol za offline (często są wyłączone)",
