@@ -162,6 +162,8 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             always_update=False,
         )
         self.client = client
+        # The latest incident seen resolving, per monitor (since start).
+        self.last_resolved: dict[str, Incident] = {}
         self._base_interval = timedelta(seconds=interval)
         self._want_metrics = want_metrics
         self._want_maintenance = want_maintenance
@@ -504,6 +506,9 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
     def _fire_events(self, events: tuple[IncidentEvent, ...]) -> None:
         for event in events:
             incident = event.incident
+            if event.event_type == EVENT_TYPE_RESOLVED and incident.monitor_id:
+                # For the status entity's last_incident_* (memory only).
+                self.last_resolved[incident.monitor_id] = incident
             self.hass.bus.async_fire(
                 EVENT_INCIDENT,
                 incident_event_data(self.hass, self.config_entry, self.client, event),

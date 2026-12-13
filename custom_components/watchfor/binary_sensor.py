@@ -94,7 +94,13 @@ async def async_setup_entry(
 
 
 class MonitorProblemBinarySensor(MonitorEntity, BinarySensorEntity):
-    """On while the monitor is down or degraded."""
+    """On while WatchFor has an open incident for the monitor.
+
+    As uptime and notifications: a single failed check that no other
+    location confirmed opens no incident, so it stays OK here too (with
+    ``last_check_failed``). A server that doesn't send the monitor's open
+    incident: on while the last check is down or degraded, as before 0.4.4.
+    """
 
     @property
     @override
@@ -102,9 +108,13 @@ class MonitorProblemBinarySensor(MonitorEntity, BinarySensorEntity):
         monitor = self.monitor
         if monitor is None:
             return None
-        if monitor.status in ("unknown", "paused"):
-            return None if monitor.status == "unknown" else False
-        return monitor.status in ("down", "degraded")
+        if not monitor.incident_known:
+            if monitor.status in ("unknown", "paused"):
+                return None if monitor.status == "unknown" else False
+            return monitor.status in ("down", "degraded")
+        if monitor.current_incident is not None:
+            return True
+        return None if monitor.status == "unknown" else False
 
     @property
     @override
@@ -112,7 +122,55 @@ class MonitorProblemBinarySensor(MonitorEntity, BinarySensorEntity):
         monitor = self.monitor
         if monitor is None:
             return None
-        return {"status": monitor.status, "maintenance": monitor.maintenance}
+        current = monitor.current_incident if monitor.incident_known else None
+        attrs: dict[str, Any] = {
+            "status": monitor.status,
+            "maintenance": monitor.maintenance,
+            # A check failed, but no incident (not confirmed): still OK.
+            "last_check_failed": monitor.incident_known
+            and current is None
+            and monitor.status in ("down", "degraded"),
+        }
+        coordinator = self.coordinator
+        client = coordinator.client
+        if current is not None:
+            data = coordinator.data
+            full = data.incidents.get(current.id) if data else None
+            reason = (full.reason or full.detected) if full else None
+            started = current.started_at or (full.started_at if full else None)
+            attrs |= {
+                "reason": one_line(reason or current.message),
+                "incident_id": current.id,
+                "incident_url": client.dashboard_url(f"/incidents/{current.id}"),
+                "since": started.isoformat() if started else None,
+                "severity": current.severity,
+            }
+            if full is not None and full.locations:
+                attrs["locations"] = list(full.locations)
+        if (last := coordinator.last_resolved.get(self.monitor_id)) is not None and (
+            current is None or last.id != current.id
+        ):
+            attrs |= {
+                "last_incident_id": last.id,
+                "last_incident_reason": one_line(
+                    last.reason or last.detected or last.message
+                ),
+                "last_incident_since": last.started_at.isoformat()
+                if last.started_at
+                else None,
+                "last_incident_resolved_at": last.resolved_at.isoformat()
+                if last.resolved_at
+                else None,
+            }
+        return attrs
+
+
+def one_line(text: str | None, limit: int = 255) -> str | None:
+    """A reason for the attributes: one line, short, None when empty."""
+    if not text:
+        return None
+    flat = " ".join(text.split())
+    return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
 
 
 class HostOnlineBinarySensor(HostEntity, BinarySensorEntity):

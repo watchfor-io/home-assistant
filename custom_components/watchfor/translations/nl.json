@@ -476,6 +476,43 @@
           },
           "maintenance": {
             "name": "In onderhoud"
+          },
+          "last_check_failed": {
+            "name": "Laatste controle mislukt (niet bevestigd)"
+          },
+          "reason": {
+            "name": "Reden"
+          },
+          "incident_id": {
+            "name": "Incident"
+          },
+          "incident_url": {
+            "name": "Incident in WatchFor"
+          },
+          "since": {
+            "name": "Sinds"
+          },
+          "severity": {
+            "name": "Ernst",
+            "state": {
+              "critical": "Kritiek",
+              "warning": "Waarschuwing"
+            }
+          },
+          "locations": {
+            "name": "Mislukte locaties"
+          },
+          "last_incident_id": {
+            "name": "Laatste incident"
+          },
+          "last_incident_reason": {
+            "name": "Reden van het laatste incident"
+          },
+          "last_incident_since": {
+            "name": "Laatste incident begonnen"
+          },
+          "last_incident_resolved_at": {
+            "name": "Laatste incident opgelost"
           }
         }
       },

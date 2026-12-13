@@ -4,6 +4,28 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.4.4 — 2026-12-13
+
+### Fixed
+
+- **A monitor's Status no longer shows Problem for a check nobody
+  confirmed.** One failed check from one location flipped the Status entity
+  to Problem for a minute although WatchFor opened no incident, sent no
+  notification and counted no downtime. Status now shows Problem only while
+  WatchFor has an open incident for the monitor; a failed check that isn't
+  confirmed keeps it OK and sets the attribute `last_check_failed`. The
+  `watchfor_incident` events and the "WatchFor status" sensor (the last
+  check's result) are unchanged.
+
+### Added
+
+- **The cause in Home Assistant's history.** While an incident is open, the
+  Status entity carries its `reason` (one line), `incident_id`,
+  `incident_url`, `since`, `severity` and the failing `locations`; they
+  clear when it resolves, and `last_incident_*` keeps the latest resolved
+  one (until Home Assistant restarts). No extra requests: it comes from the
+  data the integration already reads.
+
 ## 0.4.3 — 2026-12-13
 
 ### Fixed
