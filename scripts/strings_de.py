@@ -676,6 +676,10 @@ S = {
             "title": "WatchFor-Tarif ausgeschöpft",
             "description": "WatchFor konnte keinen Monitor für {organization} anlegen: {error}\n\nEntferne einen Wächter unter „Konfigurieren“ oder wähle einen größeren WatchFor-Tarif; Home Assistant versucht es beim nächsten Neustart oder Neuladen erneut.",
         },
+        "watch_entities_missing": {
+            "title": "„{watch}“ überwacht Entitäten, die es nicht mehr gibt",
+            "description": "Der Wächter „{watch}“ nennt {count} Entitäten, die Home Assistant nicht mehr hat: {entities}. Sie wurden entfernt oder umbenannt, also prüft sie niemand. Der Wächter beurteilt weiter die übrigen Entitäten; ist keine mehr übrig, meldet er WatchFor ein Problem.\n\nÖffnen Sie *Einstellungen › Geräte & Dienste › WatchFor › Konfigurieren › Wächter bearbeiten oder entfernen* und wählen Sie die Entitäten neu aus.",
+        },
         "heartbeat_failed": {
             "title": "WatchFor-Monitor konnte nicht angelegt werden",
             "description": "Das Anlegen eines Monitors für {organization} ist fehlgeschlagen: {error}\n\nLade die Integration neu, um es erneut zu versuchen.",

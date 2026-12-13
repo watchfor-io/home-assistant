@@ -38,7 +38,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
 )
 from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 
 from . import describe
@@ -284,13 +284,51 @@ def sendable(hass: HomeAssistant, entity_id: str) -> bool:
     )
 
 
-def device_class_of(entry: er.RegistryEntry | None, state: State | None) -> str | None:
-    """The entity's device class when it is a plain word, else None."""
+def deleted_entry(hass: HomeAssistant, entity_id: str) -> Any | None:
+    """What the registry still knows about a removed entity (its user settings)."""
+    for entry in er.async_get(hass).deleted_entities.values():
+        if entry.entity_id == entity_id:
+            return entry
+    return None
+
+
+def device_class_of(
+    entry: er.RegistryEntry | None, state: State | None, deleted: Any | None = None
+) -> str | None:
+    """The entity's device class when it is a plain word, else None.
+
+    The registry first (also when the entity is unavailable or only
+    restored), then the state, then what a removed entity's settings kept.
+    """
     raw = (entry.device_class or entry.original_device_class) if entry else None
     if raw is None and state is not None:
         raw = state.attributes.get(ATTR_DEVICE_CLASS)
+    if raw is None and deleted is not None:
+        raw = getattr(deleted, "device_class", None)
     value = str(raw) if raw else ""
     return value if _CLASS_RE.match(value) else None
+
+
+def name_of(
+    hass: HomeAssistant,
+    entity_id: str,
+    entry: er.RegistryEntry | None,
+    deleted: Any | None = None,
+) -> str:
+    """The name a person knows: friendly name, registry names, the device's name.
+
+    The entity id only when nothing else knows it.
+    """
+    name = describe.entity_name(hass, entity_id)
+    if name != entity_id:
+        return name
+    if entry is not None and entry.device_id:
+        device = dr.async_get(hass).async_get(entry.device_id)
+        if device is not None and (device.name_by_user or device.name):
+            return str(device.name_by_user or device.name)
+    if deleted is not None and getattr(deleted, "name", None):
+        return str(deleted.name)
+    return entity_id
 
 
 def build_item(
@@ -313,7 +351,11 @@ def build_item(
     domain = entity_id.partition(".")[0]
     entry = er.async_get(hass).async_get(entity_id)
     state = hass.states.get(entity_id)
-    device_class = device_class_of(entry, state)
+    # Removed from Home Assistant: the registry may still know a little.
+    deleted = (
+        deleted_entry(hass, entity_id) if entry is None and state is None else None
+    )
+    device_class = device_class_of(entry, state, deleted)
     scope = SCOPE_FULL if device_class in FULL_CLASSES[domain] else SCOPE_AVAILABILITY
     available = state is not None and state.state != STATE_UNAVAILABLE
     fields: dict[str, Any] = {}
@@ -333,7 +375,7 @@ def build_item(
                 fields["unit"] = clean_text(unit, UNIT_MAX)
         if fields.get("value") is None:
             fields["state"] = clean_text(state.state.lower(), STATE_MAX)
-    name = clean_text(describe.entity_name(hass, entity_id))
+    name = clean_text(name_of(hass, entity_id, entry, deleted))
     if not send_ids and name == entity_id:
         name = None
     fallback = entity_id if send_ids else (device_class or domain).replace("_", " ")

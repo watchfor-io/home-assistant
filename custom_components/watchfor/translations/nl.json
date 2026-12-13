@@ -763,6 +763,10 @@
       "title": "WatchFor-abonnement is vol",
       "description": "WatchFor kon geen monitor aanmaken voor {organization}: {error}\n\nVerwijder een bewaking via ‘Configureer’ of upgrade het WatchFor-abonnement; Home Assistant probeert het opnieuw na de volgende herstart of na herladen."
     },
+    "watch_entities_missing": {
+      "title": "‘{watch}’ bewaakt entiteiten die niet meer bestaan",
+      "description": "De bewaking ‘{watch}’ noemt {count} entiteiten die Home Assistant niet meer heeft: {entities}. Ze zijn verwijderd of hernoemd, dus niets controleert ze. De bewaking beoordeelt de overgebleven entiteiten; is er geen meer over, dan meldt ze een probleem aan WatchFor.\n\nOpen *Instellingen › Apparaten & diensten › WatchFor › Configureren › Bewakingen wijzigen of verwijderen* en kies de entiteiten opnieuw."
+    },
     "heartbeat_failed": {
       "title": "WatchFor-monitor kon niet worden aangemaakt",
       "description": "Het aanmaken van een monitor voor {organization} is mislukt: {error}\n\nHerlaad de integratie om het opnieuw te proberen."

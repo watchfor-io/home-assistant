@@ -244,3 +244,27 @@ describe("sensor groups (integration 0.4.0)", () => {
     }
   });
 });
+
+describe("entities gone from Home Assistant (0.4.3)", () => {
+  it("marks the rows a watch names but Home Assistant no longer has", () => {
+    const d = watchDetails(
+      {
+        id: "watch_leak",
+        name: "Water leak",
+        state: "failing",
+        problems: 2,
+        missing: ["binary_sensor.gone"],
+        items: [
+          { kind: "entity", name: "Kitchen leak", entity_id: "binary_sensor.kitchen" },
+          { kind: "entity", name: "binary_sensor.gone", state: "missing" },
+        ],
+      },
+      Date.now(),
+    );
+    expect(d?.items.map((x) => [x.name, !!x.missing])).toEqual([
+      ["Kitchen leak", false],
+      ["binary_sensor.gone", true],
+    ]);
+    expect(d?.total).toBe(2);
+  });
+});
