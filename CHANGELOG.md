@@ -20,7 +20,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   downgrade the period follows the plan (one change, only when it differs).
   *Configure › Advanced settings* shows after how long WatchFor alerts.
 
-## 0.4.0 — unreleased
+## 0.4.0 — 2026-12-13
 
 ### New
 
