@@ -687,7 +687,7 @@ S = {
         },
         "watch_entities_missing": {
             "title": "“{watch}” verifica entidades que não existem mais",
-            "description": "A verificação “{watch}” indica {count} entidades que o Home Assistant não tem mais: {entities}. Elas foram removidas ou renomeadas, então nada as verifica; a verificação informa isso ao WatchFor em vez de dizer que está tudo OK.\n\nAbra *Configurações › Dispositivos e serviços › WatchFor › Configurar › Editar ou remover verificações* e escolha as entidades de novo.",
+            "description": "A verificação “{watch}” indica {count} entidades que o Home Assistant não tem mais: {entities}. Elas foram removidas ou renomeadas, então nada as verifica. A verificação continua avaliando as entidades restantes; se não sobrar nenhuma, informa um problema ao WatchFor.\n\nAbra *Configurações › Dispositivos e serviços › WatchFor › Configurar › Editar ou remover verificações* e escolha as entidades de novo.",
         },
         "heartbeat_failed": {
             "title": "Não foi possível criar o monitor do WatchFor",

@@ -1075,6 +1075,9 @@ export class WatchforPanelCard extends LitElement {
             const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : inc && !i.recovering ? "warning" : i.watchState === "ok" ? "success" : "neutral";
             const d = b.details.get(i.key);
             let state = i.watchState === "failing" ? (d ? detailSummary(d, t) : t.watchState.failing) : (t.watchState[i.watchState] ?? i.watchState);
+            // Judged on the rest; some of what it names is gone from Home Assistant (0.4.3+).
+            const gone = i.w.missing?.length ?? 0;
+            if (gone && !d?.items.some((x) => x.missing)) state = `${state} · ${t.notInHaCount(gone)}`;
             if (isAliveWatch(i.w)) {
               const ping = relativeTime(i.w.last_ping_at ?? null, this._now, t);
               state = [state, ping ? t.lastPing(ping) : null, only && i.w.alert_after_s ? t.alertsAfter(Math.round(i.w.alert_after_s / 60)) : null].filter(Boolean).join(" · ");

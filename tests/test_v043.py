@@ -133,8 +133,10 @@ def _spec(*entity_ids: str) -> WatchSpec:
     )
 
 
-async def test_missing_entities_are_never_ok(hass: HomeAssistant) -> None:
-    """After the grace: some missing → a problem next to the rest; all missing → a problem."""
+async def test_some_missing_is_a_note_all_missing_a_problem(
+    hass: HomeAssistant,
+) -> None:
+    """Some gone: judged on the rest, with a note. All gone: the watch fails."""
     _, present = _leak_sensor(hass, original_device_class="moisture")
     hass.states.async_set(present, "off")
     evaluator = CustomEvaluator(hass, _spec(present, "binary_sensor.gone"))
@@ -146,28 +148,88 @@ async def test_missing_entities_are_never_ok(hass: HomeAssistant) -> None:
     assert evaluator.missing == []
     later = now + MISSING_GRACE
     result = evaluator.evaluate(later)
-    assert result.ok is False
-    assert result.reason == "No longer in Home Assistant (1): binary_sensor.gone"
+    assert result.ok is True
+    assert result.reason == (
+        "1 watched, all OK. No longer in Home Assistant (1): binary_sensor.gone"
+    )
     assert evaluator.missing == ["binary_sensor.gone"]
-    assert [(i.name, i.state, i.ok) for i in result.items if not i.ok] == [
-        ("binary_sensor.gone", "missing", False)
-    ]
-    # And a real problem as well.
+    assert all(i.ok for i in result.items)
+    # A real problem of the rest fails it, the note goes along.
     hass.states.async_set(present, "on")
     result = evaluator.evaluate(later)
-    assert result.problems == 2
+    assert result.ok is False
+    assert result.problems == 1
     assert result.reason.startswith("Problems (1): ")
     assert result.reason.endswith(
         ". No longer in Home Assistant (1): binary_sensor.gone"
     )
     evaluator.stop()
 
-    everything_gone = CustomEvaluator(hass, _spec("binary_sensor.a", "binary_sensor.b"))
-    await everything_gone.async_start(lambda: None)
-    result = everything_gone.evaluate(dt_util.utcnow() + MISSING_GRACE)
+    blind = CustomEvaluator(hass, _spec("binary_sensor.a", "binary_sensor.b"))
+    await blind.async_start(lambda: None)
+    start = dt_util.utcnow() + MISSING_GRACE
+    assert blind.evaluate(start).ok is True
+    result = blind.evaluate(start + MISSING_GRACE)
     assert result.ok is False
     assert result.problems == 2
-    everything_gone.stop()
+    assert result.reason == (
+        "No longer in Home Assistant (2): binary_sensor.a, binary_sensor.b"
+    )
+    assert [(i.name, i.state, i.ok) for i in result.items] == [
+        ("binary_sensor.a", "missing", False),
+        ("binary_sensor.b", "missing", False),
+    ]
+    blind.stop()
+
+
+async def test_missing_counts_only_when_gone_on_end(hass: HomeAssistant) -> None:
+    """A re-paired device or reloaded entity is back in moments: no fail."""
+    hass.states.async_set("binary_sensor.leak", "off")
+    evaluator = CustomEvaluator(hass, _spec("binary_sensor.leak"))
+    await evaluator.async_start(lambda: None)
+    t = dt_util.utcnow() + MISSING_GRACE + timedelta(minutes=1)
+    assert evaluator.evaluate(t).ok is True
+    # Gone for 40 s after the start grace, then back.
+    hass.states.async_remove("binary_sensor.leak")
+    assert evaluator.evaluate(t).ok is True
+    assert evaluator.evaluate(t + timedelta(seconds=40)).ok is True
+    hass.states.async_set("binary_sensor.leak", "off")
+    assert evaluator.evaluate(t + timedelta(seconds=41)).ok is True
+    assert evaluator.missing == []
+    # Gone again: the clock starts over; 16 minutes on end counts.
+    hass.states.async_remove("binary_sensor.leak")
+    gone_at = t + timedelta(minutes=1)
+    assert evaluator.evaluate(gone_at).ok is True
+    assert evaluator.evaluate(gone_at + timedelta(minutes=14)).ok is True
+    assert evaluator.evaluate(gone_at + timedelta(minutes=16)).ok is False
+    assert evaluator.missing == ["binary_sensor.leak"]
+    evaluator.stop()
+
+    # The watch's own "for" is longer: that's the wait.
+    slow = CustomEvaluator(
+        hass,
+        WatchSpec.from_dict(
+            {
+                "id": "leak02",
+                "name": "Leak",
+                "target": {"entity_id": ["binary_sensor.leak"]},
+                "condition": "state_is",
+                "value": "on",
+                "for_minutes": 30,
+            }
+        ),
+    )
+    await slow.async_start(lambda: None)
+    assert slow.evaluate(gone_at).ok is True
+    assert slow.evaluate(gone_at + timedelta(minutes=16)).ok is True
+    assert slow.evaluate(gone_at + timedelta(minutes=31)).ok is False
+    # While Home Assistant isn't running, nothing counts as missing.
+    hass.set_state(CoreState.stopping)
+    try:
+        assert slow.evaluate(gone_at + timedelta(minutes=32)).ok is True
+    finally:
+        hass.set_state(CoreState.running)
+    slow.stop()
 
 
 async def test_repairs_issue_and_card(
@@ -216,6 +278,7 @@ async def test_repairs_issue_and_card(
     hass.states.async_remove("binary_sensor.gone_leak")
     manager = entry.runtime_data.heartbeats
     runner = manager.runners[WATCH_KEY]
+    await manager._evaluate_and_ping(runner, force=True)
     freezer.tick(MISSING_GRACE + timedelta(seconds=1))
     await manager._evaluate_and_ping(runner, force=True)
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
@@ -225,6 +288,7 @@ async def test_repairs_issue_and_card(
 
     # A removed watch's issue goes at start; all go with the entry.
     hass.states.async_remove("binary_sensor.gone_leak")
+    await manager._evaluate_and_ping(runner, force=True)
     freezer.tick(MISSING_GRACE + timedelta(seconds=1))
     await manager._evaluate_and_ping(runner, force=True)
     stale = f"watch_missing_{entry.entry_id}_watch_old"

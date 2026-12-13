@@ -171,6 +171,7 @@ export const pl: Strings = {
   notCounted: "nie liczy się",
   notInHa: "nie ma już w Home Assistant",
   missingNote: "Usunięte lub przemianowane w Home Assistant: nic ich nie sprawdza, dopóki nie wybierzesz ich ponownie w obserwacji.",
+  notInHaCount: (n) => `nie ma już w Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignorowane: ${n}`,
   settingsOfflineAfter: "Urządzenie uznaje się za offline po",
   settingsMedia: "Nie uznawaj telewizorów, głośników i konsol za offline (często są wyłączone)",

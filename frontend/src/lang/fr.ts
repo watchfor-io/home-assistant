@@ -163,6 +163,7 @@ export const fr: Strings = {
   notCounted: "non compté",
   notInHa: "plus dans Home Assistant",
   missingNote: "Supprimées ou renommées dans Home Assistant : rien ne les vérifie tant que vous ne les choisissez pas à nouveau dans la surveillance.",
+  notInHaCount: (n) => `plus dans Home Assistant : ${n}`,
   ignoredChip: (n) => `${n} ${plural("fr", n, { one: "ignoré", other: "ignorés" })}`,
   settingsOfflineAfter: "Un appareil est considéré comme hors ligne après",
   settingsMedia: "Ne pas considérer les téléviseurs, enceintes et consoles comme hors ligne (ils sont souvent éteints)",

@@ -167,6 +167,7 @@ export const nl: Strings = {
   notCounted: "niet meegeteld",
   notInHa: "niet meer in Home Assistant",
   missingNote: "Verwijderd of hernoemd in Home Assistant: niets controleert ze tot u ze opnieuw kiest in de bewaking.",
+  notInHaCount: (n) => `niet meer in Home Assistant: ${n}`,
   ignoredChip: (n) => `${n} genegeerd`,
   settingsOfflineAfter: "Als offline tellen na",
   settingsMedia: "Tv’s, speakers en consoles niet als offline tellen (ze staan vaak uit)",

@@ -166,6 +166,7 @@ export const de: Strings = {
   notCounted: "nicht gezählt",
   notInHa: "nicht mehr in Home Assistant",
   missingNote: "In Home Assistant entfernt oder umbenannt: Niemand prüft sie, bis Sie sie im Wächter neu auswählen.",
+  notInHaCount: (n) => `nicht mehr in Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignoriert: ${n}`,
   // Built like settingsThreshold just above it ("Batterie gilt als schwach unter") and the options flow ("Ein Gerät gilt als … nach").
   settingsOfflineAfter: "Gerät gilt als offline nach",

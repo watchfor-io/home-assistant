@@ -160,6 +160,7 @@ export const es: Strings = {
   notCounted: "no se cuenta",
   notInHa: "ya no está en Home Assistant",
   missingNote: "Eliminadas o renombradas en Home Assistant: nada las comprueba hasta que las vuelvas a elegir en la vigilancia.",
+  notInHaCount: (n) => `ya no están en Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar sin conexión tras",
   settingsMedia: "No considerar sin conexión los televisores, altavoces y consolas (suelen estar apagados)",

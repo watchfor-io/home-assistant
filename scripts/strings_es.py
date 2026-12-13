@@ -683,7 +683,7 @@ S = {
         },
         "watch_entities_missing": {
             "title": "«{watch}» vigila entidades que ya no existen",
-            "description": "La vigilancia «{watch}» incluye {count} entidades que Home Assistant ya no tiene: {entities}. Se eliminaron o se renombraron, así que nada las comprueba; la vigilancia lo comunica a WatchFor en lugar de decir que todo va bien.\n\nAbre *Ajustes › Dispositivos y servicios › WatchFor › Configurar › Editar o quitar vigilancias* y vuelve a elegir las entidades.",
+            "description": "La vigilancia «{watch}» incluye {count} entidades que Home Assistant ya no tiene: {entities}. Se eliminaron o se renombraron, así que nada las comprueba. La vigilancia sigue juzgando las entidades que quedan; si no queda ninguna, comunica un problema a WatchFor.\n\nAbre *Ajustes › Dispositivos y servicios › WatchFor › Configurar › Editar o quitar vigilancias* y vuelve a elegir las entidades.",
         },
         "heartbeat_failed": {
             "title": "No se ha podido crear el monitor de WatchFor",

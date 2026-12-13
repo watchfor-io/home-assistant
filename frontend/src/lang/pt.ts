@@ -125,6 +125,7 @@ export const pt: Strings = {
   notCounted: "não contabilizado",
   notInHa: "já não existe no Home Assistant",
   missingNote: "Removidas ou com outro nome no Home Assistant: nada as verifica até as escolher de novo na monitorização.",
+  notInHaCount: (n) => `já não existem no Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignorados: ${n}`,
   settingsOfflineAfter: "Considerar offline após",
   settingsMedia: "Não considerar televisores, colunas e consolas offline (costumam estar desligados)",

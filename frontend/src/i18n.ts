@@ -132,6 +132,7 @@ export interface Strings {
   notCounted: string;
   notInHa: string;
   missingNote: string;
+  notInHaCount(n: number): string;
   ignoredChip(n: number): string;
   settingsOfflineAfter: string;
   settingsMedia: string;
@@ -523,6 +524,7 @@ const en: Strings = {
   notCounted: "not counted",
   notInHa: "no longer in Home Assistant",
   missingNote: "Removed or renamed in Home Assistant: nothing checks these until you pick them again in the watch.",
+  notInHaCount: (n) => `no longer in Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignored: ${n}`,
   settingsOfflineAfter: "Count as offline after",
   settingsMedia: "Don't count TVs, speakers and consoles as offline (they are often switched off)",
@@ -1105,6 +1107,7 @@ const lt: Strings = {
   notCounted: "neskaičiuojama",
   notInHa: "nebėra Home Assistant",
   missingNote: "Pašalinti arba pervadinti Home Assistant: jų niekas netikrina, kol iš naujo jų nepasirinksite patikroje.",
+  notInHaCount: (n) => `nebėra Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignoruojama: ${n}`,
   settingsOfflineAfter: "Prietaisas laikomas atsijungusiu po",
   settingsMedia: "Nelaikyti televizorių, garsiakalbių ir konsolių atsijungusiais (jie dažnai išjungiami)",

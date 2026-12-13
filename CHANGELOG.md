@@ -10,13 +10,16 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 - **A watch no longer says OK about entities that are gone.** If an entity
   you watch was removed or renamed (a moved Zigbee device, a reinstalled
-  integration), the watch kept checking nothing and still said OK. Now,
-  15 minutes after start (longer while Home Assistant starts), it reports
-  them as a problem: "No longer in Home Assistant (3): …", next to any real
-  problem of the entities still there. WatchFor gets this as a failure at
-  the watch's own severity, a repair names the watch and the entities, and
-  the card lists them with a note. Pick the entities again in
-  *Configure › Edit or remove watches* and it clears.
+  integration), the watch kept checking nothing and still said OK. Now an
+  entity that has been gone for 15 minutes on end (or the watch's own "for",
+  if longer; never in the first 15 minutes after a start) is named on the
+  watch: "No longer in Home Assistant (1): …". If other entities are left,
+  the watch keeps judging them and only adds that note; if none is left, the
+  watch is blind and reports a problem to WatchFor at its own severity.
+  Either way a repair names the watch and the entities, and the card lists
+  them. Pick the entities again in *Configure › Edit or remove watches* and
+  it clears. A device that is re-paired or an entity that is reloaded comes
+  back within moments and isn't reported.
 - **Sensor groups keep a sensor's class and name.** An unavailable or
   restored sensor already kept its class from the entity registry; now the
   name also falls back to the device's name (instead of the entity id), and

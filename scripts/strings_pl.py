@@ -674,7 +674,7 @@ S = {
         },
         "watch_entities_missing": {
             "title": "„{watch}” obserwuje encje, których już nie ma",
-            "description": "Obserwacja „{watch}” wskazuje {count} encji, których Home Assistant już nie ma: {entities}. Zostały usunięte lub przemianowane, więc nic ich nie sprawdza; obserwacja zgłasza to do WatchFor zamiast pokazywać, że wszystko jest OK.\n\nOtwórz *Ustawienia › Urządzenia i usługi › WatchFor › Konfiguruj › Edytuj lub usuń obserwacje* i wybierz encje ponownie.",
+            "description": "Obserwacja „{watch}” wskazuje {count} encji, których Home Assistant już nie ma: {entities}. Zostały usunięte lub przemianowane, więc nic ich nie sprawdza. Obserwacja nadal ocenia pozostałe encje; jeśli nie została żadna, zgłasza problem do WatchFor.\n\nOtwórz *Ustawienia › Urządzenia i usługi › WatchFor › Konfiguruj › Edytuj lub usuń obserwacje* i wybierz encje ponownie.",
         },
         "heartbeat_failed": {
             "title": "Nie udało się utworzyć monitora WatchFor",

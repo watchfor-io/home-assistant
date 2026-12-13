@@ -765,7 +765,7 @@
     },
     "watch_entities_missing": {
       "title": "‘{watch}’ bewaakt entiteiten die niet meer bestaan",
-      "description": "De bewaking ‘{watch}’ noemt {count} entiteiten die Home Assistant niet meer heeft: {entities}. Ze zijn verwijderd of hernoemd, dus niets controleert ze; de bewaking meldt dit aan WatchFor in plaats van OK te zeggen.\n\nOpen *Instellingen › Apparaten & diensten › WatchFor › Configureren › Bewakingen wijzigen of verwijderen* en kies de entiteiten opnieuw."
+      "description": "De bewaking ‘{watch}’ noemt {count} entiteiten die Home Assistant niet meer heeft: {entities}. Ze zijn verwijderd of hernoemd, dus niets controleert ze. De bewaking beoordeelt de overgebleven entiteiten; is er geen meer over, dan meldt ze een probleem aan WatchFor.\n\nOpen *Instellingen › Apparaten & diensten › WatchFor › Configureren › Bewakingen wijzigen of verwijderen* en kies de entiteiten opnieuw."
     },
     "heartbeat_failed": {
       "title": "WatchFor-monitor kon niet worden aangemaakt",

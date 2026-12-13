@@ -678,7 +678,7 @@ S = {
         },
         "watch_entities_missing": {
             "title": "« {watch} » surveille des entités qui n'existent plus",
-            "description": "La surveillance « {watch} » cite {count} entités que Home Assistant n'a plus : {entities}. Elles ont été supprimées ou renommées, donc rien ne les vérifie ; la surveillance le signale à WatchFor au lieu d'indiquer que tout va bien.\n\nOuvrez *Paramètres › Appareils et services › WatchFor › Configurer › Modifier ou supprimer des surveillances* et choisissez à nouveau les entités.",
+            "description": "La surveillance « {watch} » cite {count} entités que Home Assistant n'a plus : {entities}. Elles ont été supprimées ou renommées, donc rien ne les vérifie. La surveillance continue de juger les entités restantes ; s'il n'en reste aucune, elle signale un problème à WatchFor.\n\nOuvrez *Paramètres › Appareils et services › WatchFor › Configurer › Modifier ou supprimer des surveillances* et choisissez à nouveau les entités.",
         },
         "heartbeat_failed": {
             "title": "Le moniteur WatchFor n'a pas pu être créé",

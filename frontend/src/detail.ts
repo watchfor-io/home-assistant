@@ -904,8 +904,17 @@ export class WatchforDetail extends LitElement {
       const kind = mediaKind(x.hint) ?? "tv";
       return html`<li class="line quiet" title=${sinceLabel(x.sinceMs, now, t, lang) ?? ""}>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.probablyOff(kind)} · ${t.notCounted}</span></li>`;
     });
+    // Picked in the watch, gone from Home Assistant (0.4.3+): listed with a note (rows of their own when only they fail it).
+    const gone = w.missing?.length ? w.missing : [];
+    const goneBlock = (listed: boolean) =>
+      gone.length
+        ? html`<div class="missing">${listed
+            ? nothing
+            : html`<ul class="items">${gone.map((id) => html`<li class="line">${icon(ICONS.warning)}<span class="n">${id}</span><span class="s">${t.notInHa}</span></li>`)}</ul>`}<div class="note">${t.missingNote}</div></div>`
+        : nothing;
     if (!d) {
-      if (ghosts.length || quiet.length) return html`<div><ul class="items">${ghosts.map(ghostRow)}${quietRows}</ul>${scope}</div>`;
+      if (ghosts.length || quiet.length) return html`<div><ul class="items">${ghosts.map(ghostRow)}${quietRows}</ul>${goneBlock(false)}${scope}</div>`;
+      if (gone.length) return html`<div>${goneBlock(false)}${scope}</div>`;
       return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
     }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
@@ -952,7 +961,7 @@ export class WatchforDetail extends LitElement {
         ${quietRows}
       </ul>
       ${d.partial ? html`<div class="note">${t.moreItems(d.total - d.items.length)}</div>` : nothing}
-      ${w.missing?.length ? html`<div class="note missing">${t.missingNote}</div>` : nothing}
+      ${goneBlock(d.items.some((x) => x.missing))}
       ${scope}
     </div>`;
   }

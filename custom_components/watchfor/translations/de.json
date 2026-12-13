@@ -765,7 +765,7 @@
     },
     "watch_entities_missing": {
       "title": "„{watch}“ überwacht Entitäten, die es nicht mehr gibt",
-      "description": "Der Wächter „{watch}“ nennt {count} Entitäten, die Home Assistant nicht mehr hat: {entities}. Sie wurden entfernt oder umbenannt, also prüft sie niemand; der Wächter meldet das an WatchFor, statt OK zu sagen.\n\nÖffnen Sie *Einstellungen › Geräte & Dienste › WatchFor › Konfigurieren › Wächter bearbeiten oder entfernen* und wählen Sie die Entitäten neu aus."
+      "description": "Der Wächter „{watch}“ nennt {count} Entitäten, die Home Assistant nicht mehr hat: {entities}. Sie wurden entfernt oder umbenannt, also prüft sie niemand. Der Wächter beurteilt weiter die übrigen Entitäten; ist keine mehr übrig, meldet er WatchFor ein Problem.\n\nÖffnen Sie *Einstellungen › Geräte & Dienste › WatchFor › Konfigurieren › Wächter bearbeiten oder entfernen* und wählen Sie die Entitäten neu aus."
     },
     "heartbeat_failed": {
       "title": "WatchFor-Monitor konnte nicht angelegt werden",

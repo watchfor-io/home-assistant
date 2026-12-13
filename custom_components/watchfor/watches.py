@@ -1762,8 +1762,11 @@ def watch_icon(hass: HomeAssistant, key: str, spec: WatchSpec | None) -> str:
     return "custom"
 
 
-# An entity a watch names but Home Assistant doesn't have: counted after this
-# long (entities can appear late while integrations start).
+# An entity a watch names but Home Assistant doesn't have: counted once it has
+# been gone this long without a break (or the watch's "for", if longer), and
+# not before this long after start or reload (entities can appear late while
+# integrations start; a re-paired device or a reloaded YAML entity is back
+# within moments).
 MISSING_GRACE: Final = timedelta(minutes=15)
 
 
@@ -1794,8 +1797,9 @@ class CustomEvaluator(Evaluator):
         self._since: dict[str, datetime] = {}
         # Missing entities count once this is past (start or reload + 15 min,
         # plus the restart grace while Home Assistant starts; the manager
-        # sets the latter).
+        # sets the latter) and they have been gone long enough on end.
         self.missing_after = dt_util.utcnow() + MISSING_GRACE
+        self._missing_since: dict[str, datetime] = {}
         # The missing ones, as last counted (for Repairs and the card).
         self.missing: list[str] = []
         # Sensor groups: told about every state change of a watched entity
@@ -1950,10 +1954,9 @@ class CustomEvaluator(Evaluator):
         report: list[ReportItem] = []
         current: set[str] = set()
         # Named in the watch but gone from Home Assistant: never a silent OK.
-        self.missing = (
-            missing_entities(self.hass, spec) if now >= self.missing_after else []
-        )
-        for entity_id in sorted(self.entity_ids - set(self.missing)):
+        self.missing = self._count_missing(now)
+        checked = self.entity_ids - set(self.missing)
+        for entity_id in sorted(checked):
             state = self.hass.states.get(entity_id)
             item = self._check(entity_id, state, now)
             if item is None:
@@ -1969,41 +1972,59 @@ class CustomEvaluator(Evaluator):
             report.append(self._report_item(entity_id, state, ok=False, since=since))
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
-        reasons: list[str] = []
-        if items:
-            reasons.append(
-                describe.text(
-                    self.lang,
-                    "reason_entities",
-                    count=len(items),
-                    items=describe.join_items(self.lang, items),
-                )
+        note = (
+            describe.text(
+                self.lang,
+                "reason_missing",
+                count=len(self.missing),
+                items=describe.join_items(self.lang, self.missing),
             )
-        if self.missing:
-            reasons.append(
-                describe.text(
-                    self.lang,
-                    "reason_missing",
-                    count=len(self.missing),
-                    items=describe.join_items(self.lang, self.missing),
-                )
-            )
+            if self.missing
+            else ""
+        )
+        if self.missing and not checked:
+            # Everything it watches is gone: the watch is blind, a problem.
             report.extend(
                 ReportItem(kind=KIND_STATE, ok=False, name=entity_id, state="missing")
                 for entity_id in self.missing
             )
-        if reasons:
+            return WatchResult(False, note, len(self.missing), tuple(report))
+        # Some gone: judged on the rest; the note goes with it (and Repairs).
+        if items:
+            reason = describe.text(
+                self.lang,
+                "reason_entities",
+                count=len(items),
+                items=describe.join_items(self.lang, items),
+            )
             return WatchResult(
                 False,
-                ". ".join(reasons),
-                len(items) + len(self.missing),
+                ". ".join(filter(None, (reason, note))),
+                len(items),
                 tuple(report),
             )
+        reason = describe.text(self.lang, "ok_entities", count=len(checked))
         return WatchResult(
-            True,
-            describe.text(self.lang, "ok_entities", count=len(self.entity_ids)),
-            0,
-            tuple(report),
+            True, ". ".join(filter(None, (reason, note))), 0, tuple(report)
+        )
+
+    def _count_missing(self, now: datetime) -> list[str]:
+        """The picked entities gone long enough on end to count."""
+        if self.hass.state is not CoreState.running:
+            # Starting or stopping: integrations are still adding entities.
+            return []
+        gone = set(missing_entities(self.hass, self.spec))
+        for entity_id in set(self._missing_since) - gone:
+            del self._missing_since[entity_id]
+        if now < self.missing_after:
+            for entity_id in gone:
+                self._missing_since.setdefault(entity_id, now)
+            return []
+        wait = max(MISSING_GRACE, timedelta(minutes=self.spec.for_minutes))
+        return sorted(
+            entity_id
+            for entity_id in gone
+            if now - self._missing_since.setdefault(entity_id, now) >= wait
         )
 
     def _report_item(
