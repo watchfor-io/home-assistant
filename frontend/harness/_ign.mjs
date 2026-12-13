@@ -1,6 +1,7 @@
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
-const OUT = "/tmp/claude-1000/-home-skirmantas-Innospike-monitoring-saas/c2377e93-08aa-4a47-b169-31d2b7b06ff3/scratchpad/ign";
+// Screenshots go to HARNESS_OUT (default: harness/.out/ign under frontend/, ignored by git).
+const OUT = process.env.HARNESS_OUT ?? "harness/.out/ign";
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const b = await chromium.launch();
