@@ -61,10 +61,11 @@ async def test_tvs_not_counted_by_default(
     signal, body = mock_send_ping.await_args.args[2], mock_send_ping.await_args.args[3]
     assert signal == "success"
     assert all(i["name"] != "Samsung Q77AA 75 TV" for i in json.loads(body)["items"])
-    # The card still lists it, quietly; "Ignored: N" counts it.
+    # The card still lists it, quietly; "Not counted: N" counts it (0.4.5).
     watch = next(w for w in manager.watches_payload() if w["id"] == "device_health")
     assert watch["state"] == "ok"
-    assert watch["ignored"] == 1
+    assert watch["ignored"] == 0
+    assert watch["not_counted"] == 1
     tv_item = next(i for i in watch["items"] if i["name"] == "Samsung Q77AA 75 TV")
     assert tv_item["quiet"] is True
     assert tv_item["hint"] == "tv"

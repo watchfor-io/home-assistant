@@ -76,7 +76,6 @@ export interface Strings {
   settingsOffline: string;
   settingsBatteries: string;
   settingsThreshold: string;
-  settingsExcluded: string;
   includeAgain: string;
   settingsShow: string;
   settingsScope: Record<"all" | "tags" | "none", string>;
@@ -134,9 +133,18 @@ export interface Strings {
   missingNote: string;
   notInHaCount(n: number): string;
   ignoredChip(n: number): string;
+  notCountedChip(n: number): string;
+  settingsLeftOut: string;
+  excludedByYou: string;
+  mediaNotCounted(kind: "tv" | "speaker" | "console"): string;
+  countAnyway: string;
+  countedAnyway: string;
+  stopCounting: string;
+  rowIncluded: string;
+  rowCounted: string;
+  rowUncounted: string;
   settingsOfflineAfter: string;
   settingsMedia: string;
-  settingsSnoozed: string;
   untilOnline: string;
   untilReplaced: string;
   ackHint: string;
@@ -484,7 +492,6 @@ const en: Strings = {
   settingsOffline: "Offline devices",
   settingsBatteries: "Low batteries",
   settingsThreshold: "A battery is low below",
-  settingsExcluded: "Excluded from device health",
   includeAgain: "Include again",
   settingsShow: "Show in Home Assistant",
   settingsScope: { all: "All monitors", tags: "Only monitors with these tags", none: "No monitors" },
@@ -542,9 +549,18 @@ const en: Strings = {
   missingNote: "Removed or renamed in Home Assistant: nothing checks these until you pick them again in the watch.",
   notInHaCount: (n) => `no longer in Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignored: ${n}`,
+  notCountedChip: (n) => `Not counted: ${n}`,
+  settingsLeftOut: "Ignored or not counted",
+  excludedByYou: "excluded by you",
+  mediaNotCounted: (kind) => ({ tv: "TV, not counted", speaker: "speaker, not counted", console: "console, not counted" })[kind] ?? "TV, not counted",
+  countAnyway: "Count it anyway",
+  countedAnyway: "Counted although it's a TV, speaker or console",
+  stopCounting: "Don't count it",
+  rowIncluded: "checked again",
+  rowCounted: "counted from now on",
+  rowUncounted: "not counted from now on",
   settingsOfflineAfter: "Count as offline after",
   settingsMedia: "Don't count TVs, speakers and consoles as offline (they are often switched off)",
-  settingsSnoozed: "Ignored until…",
   untilOnline: "until back online",
   untilReplaced: "until replaced",
   ackHint: "I'm on it: stops repeat notifications, the incident stays open",
@@ -1084,7 +1100,6 @@ const lt: Strings = {
   settingsOffline: "Atsijungę prietaisai",
   settingsBatteries: "Senkančios baterijos",
   settingsThreshold: "Baterija senka žemiau",
-  settingsExcluded: "Neįtraukta į prietaisų būklę",
   includeAgain: "Vėl įtraukti",
   settingsShow: "Rodyti Home Assistant",
   settingsScope: { all: "Visus monitorius", tags: "Tik su šiomis žymomis", none: "Jokių monitorių" },
@@ -1141,9 +1156,18 @@ const lt: Strings = {
   missingNote: "Pašalinti arba pervadinti Home Assistant: jų niekas netikrina, kol iš naujo jų nepasirinksite patikroje.",
   notInHaCount: (n) => `nebėra Home Assistant: ${n}`,
   ignoredChip: (n) => `Ignoruojama: ${n}`,
+  notCountedChip: (n) => `Neskaičiuojama: ${n}`,
+  settingsLeftOut: "Ignoruojama arba neskaičiuojama",
+  excludedByYou: "neįtraukėte jūs",
+  mediaNotCounted: (kind) => ({ tv: "televizorius, neskaičiuojama", speaker: "garsiakalbis, neskaičiuojama", console: "konsolė, neskaičiuojama" })[kind] ?? "televizorius, neskaičiuojama",
+  countAnyway: "Vis tiek skaičiuoti",
+  countedAnyway: "Skaičiuojama, nors tai televizorius, garsiakalbis ar konsolė",
+  stopCounting: "Neskaičiuoti",
+  rowIncluded: "vėl tikrinama",
+  rowCounted: "nuo šiol skaičiuojama",
+  rowUncounted: "nuo šiol neskaičiuojama",
   settingsOfflineAfter: "Prietaisas laikomas atsijungusiu po",
   settingsMedia: "Nelaikyti televizorių, garsiakalbių ir konsolių atsijungusiais (jie dažnai išjungiami)",
-  settingsSnoozed: "Ignoruojama, kol…",
   untilOnline: "kol vėl prisijungs",
   untilReplaced: "kol bus pakeista",
   ackHint: "Imuosi: nebesiunčiami pakartotiniai pranešimai, incidentas lieka atviras",

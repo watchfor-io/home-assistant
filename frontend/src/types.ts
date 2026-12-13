@@ -120,6 +120,8 @@ export interface WfWatch {
   integrations?: Record<string, { name: string; devices: number }> | null;
   battery_threshold?: number | null;
   ignored?: number | null;
+  /** 0.4.5+: offline TVs, speakers and consoles the switch doesn't count now ("Not counted: N"; before, part of ignored). */
+  not_counted?: number | null;
   /** 0.3.1+: when WatchFor was told "OK" after a problem; it closes the incident on that report. */
   ok_reported_at?: string | null;
   /** 0.3.1+: how WatchFor alerts on this watch; a failing "warning" watch is amber, "critical" red. */

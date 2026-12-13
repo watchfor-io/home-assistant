@@ -1567,6 +1567,8 @@ class HeartbeatManager:
                 "integrations": self._problem_integrations(runner),
                 "battery_threshold": runner.evaluator.battery_threshold,
                 "ignored": self._ignored_count(runner.evaluator),
+                # Offline TVs, speakers and consoles the switch leaves out now.
+                "not_counted": len(runner.evaluator.media_left_out),
                 "abandoned": [
                     {
                         "domain": info.domain,
@@ -1601,9 +1603,9 @@ class HeartbeatManager:
         }
 
     def _ignored_count(self, evaluator: DeviceHealthEvaluator) -> int:
-        # The TVs-and-speakers switch counts only for what it leaves out now.
+        # Left out by hand: excluded or snoozed ("Not counted" is apart).
         options = self.entry.options
-        return evaluator.media_hidden + (
+        return (
             len(options.get(CONF_EXCLUDE_DEVICES) or [])
             + len(options.get(CONF_EXCLUDE_ENTITIES) or [])
             + len(options.get(CONF_SNOOZED_DEVICES) or {})

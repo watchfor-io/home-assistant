@@ -60,6 +60,7 @@ from .const import (
     CONF_IGNORE_ORPHANED,
     CONF_INCLUDE_UNKNOWN,
     CONF_INTEGRATION_GRACE_MINUTES,
+    CONF_MEDIA_COUNTED,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SNOOZED_BATTERIES,
     CONF_SNOOZED_DEVICES,
@@ -636,8 +637,11 @@ class DeviceHealthEvaluator(Evaluator):
         )
         self.ignore_orphaned = bool(options.get(CONF_IGNORE_ORPHANED, True))
         self.ignore_media = bool(options.get(CONF_IGNORE_MEDIA, DEFAULT_IGNORE_MEDIA))
-        # Offline TVs, speakers and consoles left out by that switch just now.
-        self.media_hidden = 0
+        # ... except these ("Count it anyway").
+        self.media_counted = set(options.get(CONF_MEDIA_COUNTED) or [])
+        # Offline TVs, speakers and consoles left out by that switch just now:
+        # (device id, name, "tv" / "speaker" / "console").
+        self.media_left_out: list[tuple[str, str, str]] = []
         self.snoozed_devices = set(options.get(CONF_SNOOZED_DEVICES) or {})
         self.snoozed_batteries = set(options.get(CONF_SNOOZED_BATTERIES) or {})
         # Snoozes whose condition is met; the manager drops them from the
@@ -875,7 +879,7 @@ class DeviceHealthEvaluator(Evaluator):
         unavailable: list[tuple[datetime, str, str]] = []
         items: list[ReportItem] = []
         item_of: dict[str, int] = {}
-        self.media_hidden = 0
+        self.media_left_out = []
         # Something that may yet turn out to be a problem (offline, but not
         # for long enough; a battery not reported yet).
         waiting = False
@@ -910,9 +914,9 @@ class DeviceHealthEvaluator(Evaluator):
             )
             name = device_name(device_id, device_id)
             since = max(s.last_changed for s in states)
-            if hint and self.ignore_media:
+            if hint and self.ignore_media and device_id not in self.media_counted:
                 # Probably switched off: not counted, but still listed (quietly).
-                self.media_hidden += 1
+                self.media_left_out.append((device_id, name, hint))
                 if shown is not None:
                     items.append(
                         entity_item(

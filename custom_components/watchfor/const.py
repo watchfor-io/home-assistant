@@ -122,6 +122,8 @@ SNOOZE_UNTIL_REPLACED: Final = "until_replaced"
 CONF_IGNORE_MEDIA: Final = "ignore_media_devices"
 # On unless someone turned it off (0.3.3; absent = on, new and older installs).
 DEFAULT_IGNORE_MEDIA: Final = True
+# "Count it anyway": media devices counted as offline although that switch is on.
+CONF_MEDIA_COUNTED: Final = "media_counted_devices"
 
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30

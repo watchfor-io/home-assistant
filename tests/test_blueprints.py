@@ -20,7 +20,7 @@ from pytest_homeassistant.common import (
 
 from custom_components.watchfor.const import DOMAIN
 
-from .conftest import ORG_ID
+from .conftest import NOW, ORG_ID
 
 SOURCE = Path(__file__).resolve().parents[1] / "blueprints" / "automation" / "watchfor"
 
@@ -44,6 +44,7 @@ def entity(hass: HomeAssistant, platform: str, unique_id: str) -> str:
     return found
 
 
+@pytest.mark.freeze_time(NOW)
 async def test_expiring_soon(
     hass: HomeAssistant, init_integration: MockConfigEntry, calls: list[ServiceCall]
 ) -> None:
@@ -96,9 +97,14 @@ async def test_expiring_soon(
     async_fire_time_changed(hass, nine)
     await hass.async_block_till_done()
     assert len(calls) == 1
-    # Every WatchFor expiry sensor counts when none is picked.
+    # Every WatchFor expiry sensor counts when none is picked. (The API's days
+    # count down from a fixed check time: read them, don't hard-code them.)
+    api_days = hass.states.get(
+        entity(hass, "sensor", f"{ORG_ID}_monitor_mon_api_ssl_days_left")
+    )
+    assert api_days is not None
     assert sorted(calls[0].data["text"].split("\n")) == [
-        "API Certificate expires in: 11 d",
+        f"API Certificate expires in: {api_days.state} d",
         "Website Certificate expires in: 9 d",
     ]
     assert int(calls[0].data["count"]) == 2

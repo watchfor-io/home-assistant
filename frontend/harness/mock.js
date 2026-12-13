@@ -132,7 +132,9 @@ export function demoEntries(scenario) {
       state: "ok",
       reason: "24 devices online, no low batteries",
       problems: 0,
+      // 0.4.5: the owner's case — one excluded by hand (Philips TAM6805), the TV not counted.
       ignored: 1,
+      not_counted: 1,
       scope: { integrations: 15, watched: 15, batteries: 14 },
       items: [{ kind: "offline", ok: true, quiet: true, name: "Samsung Q77AA 75 TV", since: iso(t - 3 * 60 * MIN), entity_id: "media_player.samsung_q77aa_75_tv", device_id: "dev-tv", integration: "dlna_dmr", hint: "tv" }],
     });
@@ -682,6 +684,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         if (new URLSearchParams(location.search).get("nosettings") === "1") return unknown();
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
         if (msg.type === "watchfor/settings/set") {
+          // The list's own lines (0.4.5): each has its way back.
+          const back = { include_device: "exclude_device", unsnooze_device: "snooze_device", count_media_device: "uncount_media_device", uncount_media_device: "count_media_device" };
+          const key = Object.keys(msg.changes).find((k) => k in back);
+          if (key) return new Promise((res) => setTimeout(() => res({ changed: [key], undo: { [back[key]]: msg.changes[key] } }), 200));
           const undo = applyIgnore(msg.changes);
           return new Promise((res) => setTimeout(() => res({ changed: Object.keys(msg.changes), undo }), 200));
         }
@@ -698,11 +704,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
             devices: ["mqtt", "zha", "shelly", "mobile_app", "hue"],
             batteries: ["mqtt", "zha", "shelly", "hue"],
             battery_threshold: 20,
-            excluded_devices: [{ id: "dev-old", name: "Old kitchen plug" }],
+            excluded_devices: scenario === "mediaquiet" ? [{ id: "dev-tam", name: "Philips TAM6805" }] : [{ id: "dev-old", name: "Old kitchen plug" }],
             excluded_entities: [],
-            kept: [{ domain: "shelly", name: "Shelly" }],
-            snoozed: [{ kind: "device", id: "dev-garage", name: "Garage door sensor", until: "until_online" }],
-            ignore_media: false,
+            kept: scenario === "mediaquiet" ? [] : [{ domain: "shelly", name: "Shelly" }],
+            snoozed: scenario === "mediaquiet" ? [] : [{ kind: "device", id: "dev-garage", name: "Garage door sensor", until: "until_online" }],
+            not_counted: scenario === "mediaquiet" ? [{ id: "dev-tv", name: "Samsung Q77AA 75 TV", kind: "tv" }] : [],
+            counted_media: [],
+            ignore_media: scenario === "mediaquiet",
             unavailable_minutes: 15,
           },
           monitors: { scope: "all", tags: ["home-assistant"], show_hosts: true },

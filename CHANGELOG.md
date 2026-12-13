@@ -4,6 +4,44 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.4.5 — unreleased
+
+### Added
+
+- **"Needs attention" says more when all is clear.** It was mostly empty
+  space next to Home health. Under "All clear" it now shows what's **coming
+  up** (certificates expiring within 30 days, domains within 60, WatchFor
+  maintenance windows in the next two weeks; three at most, soonest first),
+  what happened **recently** (the last incident WatchFor resolved, and when
+  the last backup was) and **one tip** for something your home doesn't use
+  yet: flash the lights or speak on a speaker when a monitor goes down (via
+  Home Assistant's blueprint import), get warned about low batteries, or
+  turn on sensor groups when WatchFor offers them. Tips are for
+  administrators; the ✕ hides one for good, on every device. Each part is
+  hidden when it has nothing; with problems the card is as before. Only
+  data the integration already reads: no extra requests.
+- **Count a TV anyway.** A TV, speaker or console that "Don't count TVs,
+  speakers and consoles" leaves out can be counted as offline again, one
+  device at a time ("Count it anyway", with Undo).
+
+### Changed
+
+- **"Needs attention" and "Home health" side by side are the same height**
+  (stacked on a phone, each keeps its own).
+- **A monitor isn't "down" on the dashboard for a check nobody
+  confirmed.** As the Status entity in 0.4.4: down or degraded only while
+  WatchFor has an incident open; the monitor's detail says "Last check
+  failed, not confirmed from other locations: no incident".
+
+### Fixed
+
+- **"Ignored: 2" while the list showed one device.** The chip also counted
+  the TV that the TVs-and-speakers switch leaves out, which the list didn't
+  show. It now reads "Ignored: 1 · Not counted: 1", and the list it opens
+  ("Ignored or not counted") shows every one with its reason: excluded by
+  you, until back online / replaced, or TV, not counted. "Include again" and
+  "Count it anyway" there have an inline Undo.
+
 ## 0.4.4 — 2026-12-13
 
 ### Fixed

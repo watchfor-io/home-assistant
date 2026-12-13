@@ -27,6 +27,9 @@ export interface SettingsPayload {
     /** 0.3.2+: "Ignore until…", TVs and speakers, offline after N minutes. */
     snoozed?: { kind: "device" | "battery"; id: string; name: string | null; until: string }[];
     ignore_media?: boolean;
+    /** 0.4.5+: offline TVs, speakers and consoles the switch leaves out now, and those counted anyway. */
+    not_counted?: { id: string; name: string | null; kind: "tv" | "speaker" | "console" }[];
+    counted_media?: { id: string; name: string | null }[];
     unavailable_minutes?: number;
   };
   monitors: { scope: "all" | "tags" | "none"; tags: string[]; show_hosts: boolean };
@@ -38,6 +41,47 @@ export function integrationPath(entryId?: string | null): string {
 }
 
 export type SettingsDraft = NonNullable<WatchforSettings["_draft"]>;
+
+/** A line of "Ignored or not counted" (or "Counted anyway"): why, the button, what it says once done. */
+export interface LeftOutRow {
+  key: string;
+  name: string;
+  reason: string;
+  action: string;
+  changes: Record<string, unknown>;
+  done: string;
+}
+
+/**
+ * Everything device health leaves out, each with its reason: excluded by you, ignored until back online or
+ * replaced, and TVs, speakers and consoles the switch doesn't count. As many rows as the chip counts
+ * ("Ignored: N" = the first three kinds, "Not counted: N" = the last).
+ */
+export function leftOutRows(d: SettingsPayload["device_health"], t: Strings, friendly: (entityId: string) => unknown = () => undefined): LeftOutRow[] {
+  return [
+    ...d.excluded_devices.map((x) => ({ key: `d:${x.id}`, name: x.name ?? x.id, reason: t.excludedByYou, action: t.includeAgain, changes: { include_device: x.id }, done: t.rowIncluded })),
+    ...d.excluded_entities.map((x) => ({ key: `e:${x}`, name: String(friendly(x) ?? x), reason: t.excludedByYou, action: t.includeAgain, changes: { include_entity: x }, done: t.rowIncluded })),
+    ...(d.snoozed ?? []).map((x) => ({
+      key: `s:${x.kind}:${x.id}`,
+      name: x.name ?? x.id,
+      reason: x.kind === "battery" ? t.untilReplaced : t.untilOnline,
+      action: t.includeAgain,
+      changes: x.kind === "battery" ? { unsnooze_battery: x.id } : { unsnooze_device: x.id },
+      done: t.rowIncluded,
+    })),
+    ...(d.not_counted ?? []).map((x) => ({ key: `m:${x.id}`, name: x.name ?? x.id, reason: t.mediaNotCounted(x.kind), action: t.countAnyway, changes: { count_media_device: x.id }, done: t.rowCounted })),
+  ];
+}
+
+/** "Ignored: 1 · Not counted: 1" — only the parts that aren't zero ("" when both are). */
+export function leftOutChip(ignored: number, notCounted: number, t: Strings): string {
+  return [ignored > 0 ? t.ignoredChip(ignored) : "", notCounted > 0 ? t.notCountedChip(notCounted) : ""].filter(Boolean).join(" · ");
+}
+
+/** TVs, speakers and consoles counted although the switch is on ("Don't count it" takes it back). */
+export function countedRows(d: SettingsPayload["device_health"], t: Strings): LeftOutRow[] {
+  return (d.counted_media ?? []).map((x) => ({ key: `c:${x.id}`, name: x.name ?? x.id, reason: "", action: t.stopCounting, changes: { uncount_media_device: x.id }, done: t.rowUncounted }));
+}
 
 /** The dialog's starting values. The TVs-and-speakers box follows the integration (on unless turned off, 0.3.3+); hidden when an older one doesn't send it. */
 export function settingsDraft(d: SettingsPayload): SettingsDraft {
@@ -67,6 +111,7 @@ export class WatchforSettings extends LitElement {
     _data: { state: true },
     _draft: { state: true },
     _busy: { state: true },
+    _done: { state: true },
     _tag: { state: true },
   };
   declare _section: SettingsSection;
@@ -82,6 +127,8 @@ export class WatchforSettings extends LitElement {
     media: boolean | null;
   } | null;
   declare _busy: boolean;
+  /** Lines changed right here, with their Undo (null when there is nothing to undo). */
+  declare _done: Map<string, Record<string, unknown> | null>;
   declare _tag: string;
   hass: HomeAssistant | undefined;
   private _entryId: string | null = null;
@@ -92,6 +139,7 @@ export class WatchforSettings extends LitElement {
     this._data = null;
     this._draft = null;
     this._busy = false;
+    this._done = new Map();
     this._tag = "";
   }
 
@@ -108,6 +156,7 @@ export class WatchforSettings extends LitElement {
     this.hass = hass;
     this._entryId = entryId ?? null;
     this._section = section;
+    this._done = new Map();
     this._data = null;
     try {
       const data = await hass.callWS<SettingsPayload>({ type: "watchfor/settings/get", ...(entryId ? { entry_id: entryId } : {}) });
@@ -151,6 +200,47 @@ export class WatchforSettings extends LitElement {
     }
   }
 
+  /** One left-out line: its reason, the way back in, and (once used) an inline Undo. */
+  private _row(r: LeftOutRow): TemplateResult {
+    const t = this.t;
+    const done = this._done.has(r.key);
+    const why = done ? r.done : r.reason;
+    return html`<div class="ex ${done ? "done" : ""}"><span>${r.name}${why ? html` <span class="until">· ${why}</span>` : nothing}</span>
+      ${done
+        ? html`<button class="btn text sm" ?disabled=${this._busy} @click=${() => this._undoRow(r.key)}>${t.undo}</button>`
+        : html`<button class="btn text sm" ?disabled=${this._busy} @click=${() => this._rowAction(r)}>${r.action}</button>`}
+    </div>`;
+  }
+
+  private async _rowAction(r: LeftOutRow): Promise<void> {
+    if (!this.hass || this._busy) return;
+    this._busy = true;
+    try {
+      const res = await setSettings(this.hass, this._entryId, r.changes);
+      this._done = new Map(this._done).set(r.key, res.undo ?? null);
+    } catch (err) {
+      toast(this, this.t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  private async _undoRow(key: string): Promise<void> {
+    const undo = this._done.get(key);
+    if (!this.hass || this._busy) return;
+    this._busy = true;
+    try {
+      if (undo) await setSettings(this.hass, this._entryId, undo);
+      const next = new Map(this._done);
+      next.delete(key);
+      this._done = next;
+    } catch (err) {
+      toast(this, this.t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
+    } finally {
+      this._busy = false;
+    }
+  }
+
   private _toggle(list: "devices" | "batteries", domain: string, on: boolean): void {
     if (!this._draft) return;
     const next = this._draft[list].filter((d) => d !== domain);
@@ -169,6 +259,8 @@ export class WatchforSettings extends LitElement {
     const t = this.t;
     const d = this._data!.device_health;
     const dr = this._draft!;
+    const leftOut = leftOutRows(d, t, (id) => this.hass?.states[id]?.attributes.friendly_name);
+    const counted = countedRows(d, t);
     const list = (which: "devices" | "batteries", legend: string) => html`<fieldset>
       <legend>${legend}</legend>
       ${d.integrations.map(
@@ -209,26 +301,16 @@ export class WatchforSettings extends LitElement {
         ? html`<label class="check"><input type="checkbox" .checked=${dr.media}
             @change=${(e: Event) => (this._draft = { ...dr, media: (e.target as HTMLInputElement).checked })} /><span>${t.settingsMedia}</span></label>`
         : nothing}
-      ${d.excluded_devices.length || d.excluded_entities.length
+      ${leftOut.length
         ? html`<fieldset>
-            <legend>${t.settingsExcluded}</legend>
-            ${d.excluded_devices.map(
-              (x) => html`<div class="ex"><span>${x.name ?? x.id}</span>
-                <button class="btn text sm" @click=${() => this._save({ include_device: x.id })}>${t.includeAgain}</button></div>`,
-            )}
-            ${d.excluded_entities.map(
-              (x) => html`<div class="ex"><span>${this.hass?.states[x]?.attributes.friendly_name ?? x}</span>
-                <button class="btn text sm" @click=${() => this._save({ include_entity: x })}>${t.includeAgain}</button></div>`,
-            )}
+            <legend>${t.settingsLeftOut}</legend>
+            ${leftOut.map((r) => this._row(r))}
           </fieldset>`
         : nothing}
-      ${d.snoozed?.length
+      ${counted.length
         ? html`<fieldset>
-            <legend>${t.settingsSnoozed}</legend>
-            ${d.snoozed.map(
-              (x) => html`<div class="ex"><span>${x.name ?? x.id} <span class="until">· ${x.kind === "battery" ? t.untilReplaced : t.untilOnline}</span></span>
-                <button class="btn text sm" @click=${() => this._save(x.kind === "battery" ? { unsnooze_battery: x.id } : { unsnooze_device: x.id })}>${t.includeAgain}</button></div>`,
-            )}
+            <legend>${t.countedAnyway}</legend>
+            ${counted.map((r) => this._row(r))}
           </fieldset>`
         : nothing}
       ${d.kept?.length
@@ -432,6 +514,9 @@ export class WatchforSettings extends LitElement {
         background: var(--card-background-color, transparent);
         color: var(--wf-text);
         font: inherit;
+      }
+      .ex.done .until {
+        color: var(--wf-ok);
       }
       .until {
         color: var(--wf-text2);
