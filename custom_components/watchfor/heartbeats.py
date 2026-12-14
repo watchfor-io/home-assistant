@@ -1037,7 +1037,8 @@ class HeartbeatManager:
             if (device_id := event.data.get("device_id")) is not None:
                 device = dr.async_get(hass).async_get(device_id)
                 if device is not None and any(
-                    d == DOMAIN for d, _ in device.identifiers
+                    isinstance(pair, tuple) and pair[:1] == (DOMAIN,)
+                    for pair in device.identifiers
                 ):
                     return
             self._report_soon(runner)

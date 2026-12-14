@@ -1769,7 +1769,11 @@ def is_sensitive(hass: HomeAssistant, entity_id: str) -> bool:
     if "geocoded_location" in entity_id or entity_id.endswith("_location"):
         return True
     entry = er.async_get(hass).async_get(entity_id)
-    if entry is not None and (entry.unique_id or "").endswith("geocoded_location"):
+    if (
+        entry is not None
+        and isinstance(entry.unique_id, str)
+        and entry.unique_id.endswith("geocoded_location")
+    ):
         return True
     state = hass.states.get(entity_id)
     return state is not None and bool({"latitude", "longitude"} & set(state.attributes))

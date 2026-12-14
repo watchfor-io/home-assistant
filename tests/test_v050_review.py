@@ -217,7 +217,8 @@ async def test_registry_snapshot_names_and_device_name(hass: HomeAssistant) -> N
     dr.async_get(hass).async_remove_device(device_id)  # type: ignore[arg-type]
     snap = snapshot_from_registry(hass, entity_id)
     assert snap is not None
-    assert (snap["name"], snap["device_name"]) == ("Bathroom leak", "Bath sensor")
+    assert snap["name"] == "Bathroom leak"
+    assert "device_name" not in snap  # removed devices are no longer read (0.5.2)
     assert snapshot_from_registry(hass, "binary_sensor.never") is None
     # The person's names: "Bath sensor" (the device) is how it reads.
     assert display_name(hass, entity_id, snap) == "Bathroom leak"
@@ -811,17 +812,9 @@ async def test_malformed_deleted_device_pairs_never_stop_setup(
     """
     entity_id = zha_leak(hass, "00:15:8d:00:01:23:45:99", name="Old leak")
     er.async_get(hass).async_remove(entity_id)
-    odd = SimpleNamespace(
-        identifiers={("zha",), "bare"},
-        connections={("zigbee",), ("zigbee", "00:15:8d:00:01:23:45:99")},
-        name_by_user="Old leak sensor",
-    )
-    with patch(
-        "custom_components.watchfor.sensors._deleted_devices", return_value=[odd]
-    ):
-        snap = snapshot_from_registry(hass, entity_id)
+    snap = snapshot_from_registry(hass, entity_id)
     assert snap is not None
-    assert snap["device_name"] == "Old leak sensor"
+    assert "device_name" not in snap  # removed devices are no longer read (0.5.2)
     entry = await start(hass, dict(watch(entity_id), id="w0", name="W0"))
     assert entry.state is ConfigEntryState.LOADED
 
@@ -841,12 +834,3 @@ async def test_snapshot_rebuild_error_never_stops_setup(
         entry = await start(hass, dict(watch(entity_id), id="w0", name="W0"))
     assert entry.state is ConfigEntryState.LOADED
     assert entity_id not in manager(entry).gone.memory.snapshots
-
-
-async def test_deleted_devices_unreadable_is_skipped(hass: HomeAssistant) -> None:
-    """0.5.1: when the registry's removed-device list can't be read, no name."""
-    from custom_components.watchfor.sensors import _deleted_devices  # noqa: PLC0415
-
-    broken = SimpleNamespace()  # no deleted_devices attribute at all
-    with patch("custom_components.watchfor.sensors.dr.async_get", return_value=broken):
-        assert _deleted_devices(hass) == []

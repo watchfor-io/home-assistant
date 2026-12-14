@@ -25,7 +25,6 @@ import asyncio
 from collections.abc import Mapping
 import dataclasses
 from datetime import datetime, timedelta
-import logging
 import time
 from typing import TYPE_CHECKING, Any, Final
 
@@ -96,8 +95,6 @@ from .watches import (
     integration_name,
     resolve_entities,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from .heartbeats import HeartbeatManager, Runner
@@ -248,8 +245,8 @@ class GoneSensors:
                 continue
             try:
                 snap = snapshot_from_registry(self.hass, entity_id)
-            except Exception:
-                _LOGGER.debug(
+            except Exception:  # noqa: BLE001 - a remembered name is optional
+                LOGGER.debug(
                     "Could not rebuild what the registry remembers about %s",
                     entity_id,
                     exc_info=True,
