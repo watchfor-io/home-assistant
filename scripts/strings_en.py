@@ -1107,7 +1107,7 @@ S["issues"]["home_waiting_for_slot"] = {
 }
 S["issues"]["home_claim_blocked"] = {
     "title": "WatchFor couldn't group this home's watches yet",
-    "description": "{reason}\n\nWatchFor couldn't carry the alert settings of this home's monitors over to one home exactly as they are, so it changed nothing: each watch keeps its own WatchFor monitor and alerts as before. Check your homes in WatchFor ({url}); Home Assistant tries again every few hours.",
+    "description": "{reason}\n\nWatchFor changed nothing: each watch keeps its own WatchFor monitor and alerts as before. Check your homes in WatchFor ({url}); Home Assistant tries again every few hours.",
 }
 S["issues"]["home_unmerged"] = {
     "title": "This home is no longer one home in WatchFor",

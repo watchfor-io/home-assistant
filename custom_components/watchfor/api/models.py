@@ -722,6 +722,8 @@ class Home:
     ping_url: str = ""
     claim: HomeClaim | None = None
     created_at: datetime | None = None
+    # POST /homes answered 201: that request made it (200: it existed).
+    created: bool = False
 
     @classmethod
     def from_api(cls, data: object) -> Home:

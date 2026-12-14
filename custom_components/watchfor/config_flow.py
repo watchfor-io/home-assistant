@@ -44,7 +44,6 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
-from homeassistant.util import dt as dt_util
 import probatio
 
 from . import describe
@@ -212,9 +211,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self._home: Home | None = None
         # The entry was made (else closing the flow removes the new home).
         self._finished = False
-        # This flow's POST created the home (never remove one that existed).
+        # This flow's POST created the home (never remove one that existed),
+        # or resumed a paused one (paused again if the setup is closed).
         self._home_created = False
-        self._flow_started = dt_util.utcnow()
+        self._home_resumed = False
         # WatchFor has homes for this organization (None: not asked yet).
         self._homes: bool | None = None
         self._options: dict[str, Any] = {}
@@ -892,10 +892,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             return None
         if not home.id or not home.ping_url:
             return None
-        # Only a home this POST made is removed if the setup is closed.
-        self._home_created = (
-            home.created_at is not None and home.created_at >= self._flow_started
-        )
+        # Only a home this POST made (201) is removed if the setup is closed.
+        self._home_created = home.created
         if home.state == STATE_PAUSED:
             # Added again after a removal that paused it: watched again.
             try:
@@ -903,7 +901,13 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             except WatchForError as err:
                 _LOGGER.debug("Home not resumed: %s", err)
             else:
-                home = replace(resumed, ping_url=home.ping_url, claim=home.claim)
+                self._home_resumed = True
+                home = replace(
+                    resumed,
+                    ping_url=home.ping_url,
+                    claim=home.claim,
+                    created=home.created,
+                )
         return home
 
     # ------------------------------------------------------- step 4 (homes)
@@ -1148,25 +1152,30 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
     @callback
     def async_remove(self) -> None:
-        """Closed before "Finish setup": the new home goes too (no orphan).
+        """Closed before "Finish setup": the home is put back as it was.
 
-        The monitors per watch of a waiting home are left alone: the flow
-        made the entry for them already.
+        A home this setup made goes (no orphan); one it resumed is paused
+        again; one that existed is left alone. The monitors per watch of a
+        waiting home are left alone too: the flow made the entry for them.
         """
         if (
             self._finished
-            or not self._home_created
+            or not (self._home_created or self._home_resumed)
             or self._home is None
             or self._client is None
         ):
             return
-        client, home_id = self._client, self._home.id
+        client, home_id, created = self._client, self._home.id, self._home_created
 
         async def remove() -> None:
             try:
-                await client.delete_home(home_id)
+                if created:
+                    await client.delete_home(home_id)
+                else:
+                    # It was paused before this setup resumed it: paused again.
+                    await client.pause_home(home_id)
             except WatchForError as err:
-                _LOGGER.debug("Home of a closed setup not removed: %s", err)
+                _LOGGER.debug("Home of a closed setup not put back: %s", err)
 
         self.hass.async_create_background_task(remove(), "watchfor setup closed")
 

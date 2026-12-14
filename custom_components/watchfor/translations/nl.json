@@ -1226,7 +1226,7 @@
     },
     "home_claim_blocked": {
       "title": "WatchFor kon de bewakingen van dit huis nog niet samenvoegen",
-      "description": "{reason}\n\nWatchFor kon de meldingsinstellingen van de monitoren van dit huis niet precies zo naar één huis overzetten, dus het heeft niets veranderd: elke bewaking houdt haar eigen WatchFor-monitor en meldt zoals voorheen. Bekijk je huizen in WatchFor ({url}); Home Assistant probeert het over een paar uur opnieuw."
+      "description": "{reason}\n\nWatchFor heeft niets veranderd: elke bewaking houdt een eigen WatchFor-monitor en meldt zoals voorheen. Bekijk je huizen in WatchFor ({url}); Home Assistant probeert het om de paar uur opnieuw."
     },
     "home_unmerged": {
       "title": "Dit huis is in WatchFor geen geheel meer",

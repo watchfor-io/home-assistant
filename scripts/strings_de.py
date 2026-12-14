@@ -1100,7 +1100,7 @@ S["issues"]["home_waiting_for_slot"] = {
 }
 S["issues"]["home_claim_blocked"] = {
     "title": "WatchFor konnte die Überwachungen dieses Zuhauses noch nicht zusammenführen",
-    "description": "{reason}\n\nWatchFor konnte die Alarm-Einstellungen der Monitore dieses Zuhauses nicht genau so in ein Zuhause übernehmen, deshalb hat es nichts geändert: Jede Überwachung behält ihren eigenen WatchFor-Monitor und alarmiert wie bisher. Sieh dir deine Zuhause in WatchFor an ({url}); Home Assistant versucht es in ein paar Stunden erneut.",
+    "description": "{reason}\n\nWatchFor hat nichts geändert: Jeder Wächter behält seinen eigenen WatchFor-Monitor und alarmiert wie bisher. Sieh dir deine Zuhause in WatchFor an ({url}); Home Assistant versucht es alle paar Stunden erneut.",
 }
 S["issues"]["home_unmerged"] = {
     "title": "Dieses Zuhause ist in WatchFor kein einzelnes Zuhause mehr",

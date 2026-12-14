@@ -1226,7 +1226,7 @@
     },
     "home_claim_blocked": {
       "title": "WatchFor n'a pas encore pu regrouper les surveillances de cette maison",
-      "description": "{reason}\n\nWatchFor n'a pas pu reprendre à l'identique les réglages d'alerte des moniteurs de cette maison dans une seule maison, il n'a donc rien changé : chaque surveillance garde son propre moniteur WatchFor et alerte comme avant. Vérifiez vos maisons dans WatchFor ({url}) ; Home Assistant réessaie dans quelques heures."
+      "description": "{reason}\n\nWatchFor n'a rien changé : chaque surveillance garde son propre moniteur WatchFor et alerte comme avant. Vérifiez vos maisons dans WatchFor ({url}) ; Home Assistant réessaie toutes les quelques heures."
     },
     "home_unmerged": {
       "title": "Cette maison n'est plus une seule maison dans WatchFor",

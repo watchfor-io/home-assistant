@@ -230,3 +230,12 @@ async def test_homes_available() -> None:
             else {"error": {"code": "x", "message": "x"}},
         )
         assert await make_client(fake).homes_available() is want
+
+
+async def test_create_home_says_whether_it_made_the_home() -> None:
+    """201: made by this POST; 200: this install's home existed."""
+    for status, made in ((201, True), (200, False)):
+        fake = FakeSession()
+        fake.post(f"{BASE}/homes", status=status, payload=rest("home")[0])
+        home = await make_client(fake).create_home({}, idempotency_key="k")
+        assert home.created is made

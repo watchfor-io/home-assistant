@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import partial
@@ -399,9 +399,11 @@ def assign_check_keys(
 
     The first Safety watch of a kind (leak, smoke/gas/CO, door/window) takes
     the kind's preset key, so even a private home names it ("Water leak").
-    Never a watch WatchFor already knows by its ``watch_<id>`` key
-    (``registered``; None: unknown, so every watch counts as known): a key
-    change would start its history and rules over.
+    ``registered``: every key this home ever registered (None: unknown, so
+    every watch counts as known). Never a watch WatchFor already knows by
+    its ``watch_<id>`` key (a key change would start its history and rules
+    over), and never a preset key the home had before (a new watch would
+    silently continue an old check's history).
     """
     taken = {str(w["check_key"]) for w in watches if w.get("check_key")}
     changed = False
@@ -420,11 +422,39 @@ def assign_check_keys(
             and preset not in taken
             and registered is not None
             and spec.key not in registered
+            and preset not in registered
         ):
             key = preset
         watch["check_key"] = key
         taken.add(key)
         changed = True
+    return changed
+
+
+def release_stale_presets(hass: HomeAssistant, watches: list[dict[str, Any]]) -> bool:
+    """A preset-keyed watch edited to another kind goes back to ``watch_<id>``.
+
+    The safer of the two choices: a "Water leak" check that now watches a
+    door would alert under the wrong name (in private mode, the only name
+    WatchFor shows). Its own key starts a fresh history; the preset key is
+    never handed out again for this home. A watch whose sensors are all gone
+    (nothing known about them any more) keeps its key.
+    """
+    families = {key: family for family, key in PRESET_KEYS_BY_FAMILY.items()}
+    changed = False
+    for watch in watches:
+        key = str(watch.get("check_key") or "")
+        if key not in families:
+            continue
+        spec = WatchSpec.from_dict(watch)
+        known = {
+            SAFETY_KINDS.get(cls, "")
+            for e in explicit_entities(spec.target)
+            if (cls := registry_class(hass, e)) is not None
+        }
+        if known and known != {families[key]}:
+            watch["check_key"] = spec.key
+            changed = True
     return changed
 
 
@@ -936,8 +966,9 @@ class HomeChannel:
             # Never registered: nothing is known yet. Registered before
             # 0.6.0's preset keys: every watch is known by its own key.
             registered = None if self.home_id else set()
+        released = release_stale_presets(self.hass, watches)
         keyed = assign_check_keys(self.hass, watches, registered)
-        if missing or keyed:
+        if missing or keyed or released:
             self.manager.update_options_quietly(
                 {**self.entry.options, CONF_WATCHES: watches}
             )
@@ -1130,7 +1161,7 @@ class HomeChannel:
         previous = {k: v for k, v in self.data.items() if k != "unmerged"}
         self._set_data(**home_data(home, mode=MODE_LEGACY, previous=previous))
         self._set_data(
-            registered=sorted(str(c["key"]) for c in body["checks"]),
+            registered=self._registered_with(str(c["key"]) for c in body["checks"]),
             private_sent=self.private,
         )
         self._sync_issues(home.state)
@@ -1424,9 +1455,14 @@ class HomeChannel:
         self._checks_backoff = 0.0
         self._checks_retry_at = None
         self._set_data(
-            checks_sig=signature, registered=sorted(str(d["key"]) for d in defs)
+            checks_sig=signature,
+            registered=self._registered_with(str(d["key"]) for d in defs),
         )
         return True
+
+    def _registered_with(self, keys: Iterable[str]) -> list[str]:
+        """Every key this home ever registered (a preset key is never reused)."""
+        return sorted({*(self.data.get("registered") or []), *keys})
 
     async def _async_post_private(self, private: bool, *, again: bool = True) -> bool:
         """POST /homes again with the new private setting (README §7).
@@ -2098,7 +2134,13 @@ class HomeChannel:
                 )
                 self.last_error = "too_large"
                 self.last_result = "not_sent"
-                self._wait_until = now + RETRY_SECONDS
+                self._backoff = min(
+                    max(self._backoff * 2, RETRY_SECONDS), REFUSED_BACKOFF_MAX
+                )
+                self._wait_until = now + self._backoff
+                if change and self._change_at is None:
+                    # The news it carried goes in the rebuilt report.
+                    self._change_at = now
                 return
             if err.status in (404, 410):
                 self._not_sent(str(err.status), now, RETRY_SECONDS)

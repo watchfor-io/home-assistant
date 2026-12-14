@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 import json
 import logging
@@ -130,11 +131,13 @@ class WatchForClient:
         json_body: Any = None,
         expect_json: bool = True,
         headers: Mapping[str, str] | None = None,
+        with_status: bool = False,
     ) -> Any:
         """Send a request with retries and map errors to exceptions.
 
         A POST carrying an ``Idempotency-Key`` header is retried like a GET:
-        WatchFor answers a repeat with the first answer.
+        WatchFor answers a repeat with the first answer. ``with_status``:
+        ``(status, body)`` instead of the body.
         """
         method = method.upper()
         url = f"{self.base_url}{path}"
@@ -165,11 +168,13 @@ class WatchForClient:
                     self._track_rate_limit(resp)
                     if resp.status < 400:
                         if resp.status == 204:
-                            return None
-                        if not expect_json:
-                            return await resp.text()
-                        text = await resp.text()
-                        return json.loads(text) if text else None
+                            data: Any = None
+                        elif not expect_json:
+                            data = await resp.text()
+                        else:
+                            text = await resp.text()
+                            data = json.loads(text) if text else None
+                        return (resp.status, data) if with_status else data
                     body = await resp.text()
                     retry_after = _retry_after(resp)
                     status = resp.status
@@ -613,13 +618,15 @@ class WatchForClient:
         A 404 means WatchFor has no homes for this organization (yet): the
         caller keeps a monitor per watch.
         """
-        data = await self.request(
+        status, data = await self.request(
             "POST",
             "/homes",
             json_body=dict(body),
             headers={"Idempotency-Key": idempotency_key},
+            with_status=True,
         )
-        return Home.from_api(data)
+        # 201: this POST made the home; 200: this install's home existed.
+        return replace(Home.from_api(data), created=status == 201)
 
     async def get_home(self, home_id: str) -> Home:
         """Read one home (``GET /homes/{id}``)."""

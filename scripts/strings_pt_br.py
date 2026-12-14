@@ -1112,7 +1112,7 @@ S["issues"]["home_waiting_for_slot"] = {
 }
 S["issues"]["home_claim_blocked"] = {
     "title": "O WatchFor ainda não conseguiu agrupar as verificações desta casa",
-    "description": "{reason}\n\nO WatchFor não conseguiu passar as configurações de alerta dos monitores desta casa para uma casa só exatamente como estão, então não mudou nada: cada verificação continua com o próprio monitor do WatchFor e alerta como antes. Veja suas casas no WatchFor ({url}); o Home Assistant tenta de novo em algumas horas.",
+    "description": "{reason}\n\nO WatchFor não mudou nada: cada verificação mantém seu próprio monitor do WatchFor e alerta como antes. Veja suas casas no WatchFor ({url}); o Home Assistant tenta de novo a cada poucas horas.",
 }
 S["issues"]["home_unmerged"] = {
     "title": "Esta casa não é mais uma casa só no WatchFor",

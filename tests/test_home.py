@@ -98,6 +98,7 @@ def make_home(**fields: Any) -> Home:
         ping_url=fields.pop("ping_url", HOME_URL),
         claim=HomeClaim(claim) if claim else None,
         created_at=fields.pop("created_at", None),
+        created=fields.pop("created", False),
     )
 
 

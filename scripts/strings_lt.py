@@ -1117,7 +1117,7 @@ S["issues"]["home_waiting_for_slot"] = {
 }
 S["issues"]["home_claim_blocked"] = {
     "title": "WatchFor kol kas negalėjo sujungti šių namų stebėjimų",
-    "description": "{reason}\n\nWatchFor negalėjo perkelti šių namų monitorių įspėjimų nustatymų į vienus namus lygiai tokių, kokie jie yra, todėl nieko nekeitė: kiekvienas stebėjimas pasilieka savo WatchFor monitorių ir įspėja kaip anksčiau. Peržiūrėkite savo namus WatchFor ({url}); Home Assistant bandys dar kartą po kelių valandų.",
+    "description": "{reason}\n\nWatchFor nieko nekeitė: kiekvienas stebėjimas pasilieka savo WatchFor monitorių ir įspėja kaip anksčiau. Peržiūrėkite savo namus WatchFor ({url}); Home Assistant bandys dar kartą po kelių valandų.",
 }
 S["issues"]["home_unmerged"] = {
     "title": "Šie namai WatchFor nebėra vieni namai",

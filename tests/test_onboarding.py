@@ -52,9 +52,9 @@ def homes(mock_client: MockClient) -> MockClient:
     """WatchFor offers homes: POST /homes answers a new home."""
     mock_client.homes_available.return_value = True
     mock_client.create_home.side_effect = None
-    # Made by this setup's POST (created after the flow started).
+    # Made by this setup's POST (201).
     mock_client.create_home.return_value = make_home(
-        state="waiting_first_report", created_at=NEW
+        state="waiting_first_report", created_at=NEW, created=True
     )
     mock_client.get_home_alert_route.side_effect = None
     mock_client.get_home_alert_route.return_value = HomeAlertRoute(
@@ -436,10 +436,11 @@ async def test_the_package_without_homes_counts_monitors(
 async def test_closing_leaves_a_home_that_existed(
     hass: HomeAssistant, homes: MockClient
 ) -> None:
-    """The POST found this install's home (made before): closing keeps it."""
-    homes.create_home.return_value = make_home(
-        state="active", created_at=datetime(2026, 1, 1, tzinfo=UTC)
-    )
+    """The POST found this install's home (200): closing keeps it.
+
+    Even with Home Assistant's clock far behind the server's (no NTP yet).
+    """
+    homes.create_home.return_value = make_home(state="active", created_at=NEW)
     result = await _watched(hass)
     hass.config_entries.flow.async_abort(result["flow_id"])
     await hass.async_block_till_done()
@@ -450,12 +451,13 @@ async def test_adding_again_resumes_a_paused_home(
     hass: HomeAssistant, homes: MockClient
 ) -> None:
     """Removed with "pause", added again: the home is resumed."""
-    homes.create_home.return_value = make_home(state="paused", created_at=NEW)
+    homes.create_home.return_value = make_home(state="paused")
     homes.resume_home.return_value = make_home(
         state="waiting_first_report", ping_url=""
     )
     result = await _watched(hass)
     homes.resume_home.assert_awaited_once_with(HOME_ID)
+    # Closed now, it would be paused again (not removed): see the next test.
     result = await _choose(hass, result, "finish")
     assert result["data"][CONF_HOME]["state"] == "waiting_first_report"
     assert result["data"][CONF_HOME]["ping_url"] == make_home().ping_url
@@ -465,8 +467,21 @@ async def test_a_failed_resume_still_sets_up(
     hass: HomeAssistant, homes: MockClient
 ) -> None:
     """Resume refused: setup goes on; Repairs says the home is paused."""
-    homes.create_home.return_value = make_home(state="paused", created_at=NEW)
+    homes.create_home.return_value = make_home(state="paused")
     homes.resume_home.side_effect = WatchForError("no", status=503)
     result = await _watched(hass)
     result = await _choose(hass, result, "finish")
     assert result["data"][CONF_HOME]["state"] == "paused"
+
+
+async def test_closing_pauses_a_home_this_setup_resumed(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """Resumed by this setup, then closed: paused again, never removed."""
+    homes.create_home.return_value = make_home(state="paused")
+    homes.resume_home.return_value = make_home(state="waiting_first_report")
+    result = await _watched(hass)
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    await hass.async_block_till_done()
+    homes.pause_home.assert_awaited_once_with(HOME_ID)
+    homes.delete_home.assert_not_awaited()

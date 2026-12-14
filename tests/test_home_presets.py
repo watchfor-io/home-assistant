@@ -477,3 +477,75 @@ async def test_private_refused_on_a_claim_sends_the_list(
     mock_client.put_home_checks.assert_awaited()
     home = entry.runtime_data.heartbeats.home
     assert home._register_after is not None
+
+
+def test_a_preset_key_is_never_handed_out_twice(hass: HomeAssistant) -> None:
+    """Once registered, ``leak`` stays that check's: a new leak watch is a watch."""
+    leak = _sensor(hass, "leak_a", "moisture")
+    watches = [_watch("aaaaaaaaaaa1", leak, "New leak")]
+    assign_check_keys(hass, watches, {"leak", "backups"})
+    assert watches[0]["check_key"] == "watch_aaaaaaaaaaa1"
+
+
+def test_a_preset_watch_edited_to_another_kind_gets_its_own_key(
+    hass: HomeAssistant,
+) -> None:
+    """Leak → door: back to ``watch_<id>``; sensors gone: the key stays."""
+    from custom_components.watchfor.home import (  # noqa: PLC0415
+        release_stale_presets,
+    )
+
+    door = _sensor(hass, "door_a", "door")
+    leak = _sensor(hass, "leak_a", "moisture")
+    edited = {**_watch("aaaaaaaaaaa1", door, "Was a leak"), "check_key": "leak"}
+    kept = {**_watch("aaaaaaaaaaa2", leak, "Leak"), "check_key": "leak"}
+    gone = {
+        **_watch("aaaaaaaaaaa3", "binary_sensor.removed", "Gone"),
+        "check_key": "smoke_gas_co",
+    }
+    plain = {**_watch("aaaaaaaaaaa4", leak, "Plain"), "check_key": "watch_aaaaaaaaaaa4"}
+    watches = [edited, kept, gone, plain]
+    assert release_stale_presets(hass, watches) is True
+    assert [w["check_key"] for w in watches] == [
+        "watch_aaaaaaaaaaa1",
+        "leak",
+        "smoke_gas_co",
+        "watch_aaaaaaaaaaa4",
+    ]
+    assert release_stale_presets(hass, watches) is False
+
+
+async def test_a_413_change_is_carried_by_the_next_report(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A change refused as too large: the rebuilt report is still a change."""
+    _sensor(hass, "kitchen_leak", "moisture")
+    hass.states.async_set(LEAK, "off")
+    options = entry_options(
+        **{CONF_PRESETS: {"alive": True}, CONF_WATCHES: [LEAK_WATCH]}
+    )
+    await setup_entry(hass, make_config_entry(data=home_entry_data(), options=options))
+    await settle(hass, freezer, 3)
+    await settle(hass, freezer, 10)
+    refused = iter([WatchForError("too_large", status=413)])
+    answer = home_ping.return_value
+
+    def ping(_session: Any, _url: str, body: str | None, **_: Any) -> Any:
+        if body and (error := next(refused, None)) is not None:
+            raise error
+        return answer
+
+    home_ping.side_effect = ping
+    before = len(sent(home_ping))
+    hass.states.async_set(LEAK, "on")
+    await passes(hass, freezer, 6)
+    await settle(hass, freezer, 31)
+    await settle(hass, freezer, 1)
+    # The refused body, then a rebuilt one (a new seq), still a change.
+    bodies = [json.loads(b) for b, _ in sent(home_ping)[before:]]
+    assert [b["mode"] for b in bodies] == ["change", "change"]
+    assert bodies[1]["seq"] > bodies[0]["seq"]
