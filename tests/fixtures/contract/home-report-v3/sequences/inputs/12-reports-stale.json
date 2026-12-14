@@ -1,5 +1,8 @@
 {
- "description": "The safety net: alive pings keep coming but no report is accepted for more than 20 min → home.reports.stale = 1 (a warning); a report resolves it. Before any report an alive ping carries nothing. A dropped (stale_seq) report doesn't count as reporting.",
+ "description": "The safety net: alive pings keep coming but no report is accepted for longer than the threshold — max(1,200 s, 2 × interval + 60 s) = 1,260 s here → home.reports.stale = 1 (a warning); a report resolves it. Before any report an alive ping carries nothing. A dropped (stale_seq) report doesn't count as reporting.",
+ "opts": {
+  "silence_seconds": 900
+ },
  "steps": [
   {
    "received_ms": 1797274145000,

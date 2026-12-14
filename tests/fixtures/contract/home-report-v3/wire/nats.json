@@ -107,6 +107,18 @@
    "reason": "home_check_removed"
   }
  ],
+ "home_reset": [
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "reason": "paused"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "reason": "resumed"
+  }
+ ],
  "resolve_quiet_reply": [
   {
    "ok": true,

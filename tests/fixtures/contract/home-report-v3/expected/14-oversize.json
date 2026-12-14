@@ -52,6 +52,10 @@
  },
  "rules": [],
  "writer": {
-  "slim_header": null
+  "slim_header": {
+   "summary": "",
+   "schema": "watchfor.report/v3",
+   "error": "too_large"
+  }
  }
 }

@@ -154,6 +154,16 @@
   "means": "Only when Valkey is unreachable and the in-memory fallback window is full. Retry after Retry-After."
  },
  {
+  "name": "body over the cap",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 413,
+  "headers": {},
+  "means": "A body over 10,240 bytes on a home token is refused whole: never cut, never published, counted in no budget, no WatchFor header. A conforming sender never sends one (9,800-byte budget): drop that body, never re-send it, log keys and counts only; the next report is trimmed as usual."
+ },
+ {
   "name": "unknown token",
   "request": {
    "method": "GET",

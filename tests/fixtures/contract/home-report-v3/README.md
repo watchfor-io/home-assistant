@@ -8,6 +8,9 @@ implementation: www `lib/homes/contract/` (`report-v3.ts`, `trim.ts`, `judge.ts`
 deferred claims, boot ids, raw-at replay dedup, pruning, competing instances. v3.1: private mode (§10),
 level-only batteries, Home Assistant's behaviour per home state (§9), claim settings, pause / resume,
 the "checks not reporting" safety net, URL patterns and the 409 reasons of POST /homes (§5, §7, §8).
+v3.1 review rounds: the stored private setting changes only through REST (§2.4, §7), fixed vocabularies
+for private items, a report within 60 s of every start (§3.1), 413 for an over-cap body on a home
+token (§9).
 
 **Rule: a contract change goes through this folder first.** Change the TypeScript reference, regenerate
 the golden files (§11), review the diff here, merge it in www, then copy the folder into the other repos.
@@ -17,10 +20,10 @@ No repo edits its copy alone: every copy is pinned by `../MANIFEST.sha256`.
 
 | Path | What |
 |---|---|
-| `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (38 cases, §12). 12 and 13 are trim outputs. |
+| `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (42 cases, §12). 12 and 13 are trim outputs. |
 | `expected/NN-name.json` | Everything derived from that body (generated, §1). |
 | `trim/NN-name.input.json` / `.output.json` | A builder's untrimmed report and the reference trim of it (§3.1). |
-| `sequences/inputs/NN.json` / `sequences/expected/NN.json` | 11 sequences of ordered steps — `{received_ms, body}` or `{received_ms, home_checks_removed: [...]}` — and what the judge does at each (§5). |
+| `sequences/inputs/NN.json` / `sequences/expected/NN.json` | 16 sequences of ordered steps — `{received_ms, body}`, `{received_ms, home_checks_removed: [...]}` or `{received_ms, home_reset}` — and what the judge does at each (§5). |
 | `schema.json` | The sender contract as JSON Schema draft 2020-12 (generated from zod, §3). |
 | `defaults.json` | Every constant: limits, patterns, Cf ranges, rows, urgency → rule, budgets, headers, Valkey keys (§8). |
 | `battery-levels.json` | Home Assistant's battery level table with the default thresholds (§8). |
@@ -123,7 +126,7 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 | `id` | text ≤ 200, else `""` |
 | `name` | text ≤ 200, else `id`; neither → item dropped |
 | `area`, `integration` | text ≤ 200, else `""` |
-| `kind`, `device_class` | `^[a-z0-9][a-z0-9_-]{0,39}$`, else `""` |
+| `kind`, `device_class` | `^[a-z0-9][a-z0-9_-]{0,39}$`, else `""`; in private mode only a word of `defaults.json` `private_mode.item_kinds` / `private_mode.device_classes` (§2.4) |
 | `state` | text ≤ 40, else `""` |
 | `since` | date-time, else `null` |
 | `icon` | `^mdi:[a-z0-9]+(-[a-z0-9]+)*$` ≤ 70, else `""` |
@@ -133,15 +136,41 @@ Nothing else of an item is kept: `value`, `unit`, `threshold` (v1 fields) never 
 
 ### 2.4 Private mode (`source.private: true`, §10)
 
-Receivers enforce it whatever the sender sent: items keep no `id`, `name`, `area` or `integration` (all
-`""`) and are named `Item 1`, `Item 2`, … in the sender's order (an item needs only `ok`); `battery.pct` is
-`null`; `last_problem.summary` is `""`; a check that is not a preset and whose name is not `Watch <n>` is
-named by its key; each check's `summary` is rebuilt from its verdict (`homePrivateCheckLine`: "1 sensor
-reports a problem", "2 devices report a problem", "1 battery reports a problem", "Sensors gone from Home
-Assistant", "OK", "Paused", "Unknown" — noun by group: safety/watches sensor, devices_offline device,
-batteries battery, system item); the top-level `summary` is rebuilt too (`homePrivateReportLine`: "All 8
-checks OK", "3 checks report a problem"). A UI shows `<check name> · <summary>` ("Water leak · 1 sensor
-reports a problem"). Body 37 shows a leaky sender stripped.
+**Which mode applies**: a report is private when the home's STORED setting says so **or** its
+`source.private` is `true`. The stored setting (www `home.private`, `Home.private`) changes **only through
+REST**: POST /homes `private` (Home Assistant re-sends it when the user changes the option) or a user's
+PATCH /homes/{id} `private` (§7). **A report never changes it**: `source.private: true` makes that one
+report private (a report can raise the mode for itself), and `false` or no flag never lowers the stored
+setting. Every reader that knows the stored setting passes it as `parseHomeReportV3(…, {private})`: www
+always; alerting and the writer through their read-only DSN (`SELECT (monitor_id, private) ON home`, §5).
+A reader without it relies on the report flag. Residual risk: a sender that leaves private mode without
+telling WatchFor, read by a reader without the stored setting, sends names that this reader keeps; the
+sender is the one that promised privacy (bodies 37, 39, 41 and 42 are the leaky-sender cases).
+
+Receivers enforce it whatever the sender sent:
+- **Checks**: a key that is neither a preset key nor `watch_<n>` / `watch_<12 hex>` makes the check
+  **dropped** (counted in `invalid_checks`), whatever `origin` it claims (body 37's `grandma_fridge`, body
+  39's `anna_bedroom_window`). Every kept check is **named by its key** — the sender's name and `origin` are
+  never trusted; titles use the registered name anyway (§4). `fix_url` loses its query (a query can name an
+  entity). `summary` is rebuilt from the verdict (`homePrivateCheckLine`: "1 sensor reports a problem", "2
+  devices report a problem", "1 battery reports a problem", "Sensors gone from Home Assistant", "OK",
+  "Paused", "Unknown" — noun by group: safety/watches sensor, devices_offline device, batteries battery,
+  system item); `last_problem.summary` is `""`.
+- **Items**: no `id`, `name`, `area`, `integration`, `since` or `icon`; named `Item 1`, `Item 2`, … in the
+  sender's order (an item needs only `ok`); `state` only from `defaults.json`
+  `private_mode.item_states` (case-insensitive, stored in that spelling), else `""`; `kind` only from
+  `private_mode.item_kinds` (Home Assistant's report kinds) and `device_class` only from
+  `private_mode.device_classes` (Home Assistant's device classes, 2026.12), exact match, else `""` (body
+  41: a free word could hold a name); `battery.pct` `null`.
+- **Envelope**: `source.name` (the home's own name, often an address) is `""`; the top-level `summary` is
+  rebuilt (`homePrivateReportLine`: "All 8 checks OK", "3 checks report a problem").
+- **Raw-body readers** (the P0 rule, ../README.md §1) show **no line** for a private body: one that parses
+  when its `source.private` is `true` wherever `source` sits (body 42 puts it after `checks`) or its head
+  (before the first `"checks"` key) matches `"private"[ \t\n\r]*:[ \t\n\r]*true`; one that doesn't
+  parse (cut) by its head alone (body 40 is cut and still shows none).
+- **The writer** never stores a v3-looking body raw (§6).
+
+A UI shows `<registered check name> · <summary>` ("Water leak · 1 sensor reports a problem").
 
 ## 3. Sender contract (Home Assistant 0.6.0)
 
@@ -159,12 +188,15 @@ top-level fields include `seq` and `boot` (§5).
 | `duplicate_key` | check keys are unique |
 | `cause_without_problem` | `cause` only with `status: problem` |
 | `cause_on_battery_check` | no `cause` and no `last_problem.cause` on `batteries_low` / `batteries_critical` (a dead battery shows under devices offline) |
-| `header_after_checks` | `mode` (and `priority`, when sent) come before the top-level `"checks"` key — the ingest sniffs only that head |
+| `header_after_checks` | `mode` (and `priority`, when sent, and `source` with `"private":true` in private mode) come before the top-level `"checks"` key — the ingest and the raw-body readers sniff only that head (body 42) |
 | `battery_pct_form` | an integral `battery.pct` is written as an integer (`8`, never `8.0` or `8e0`; Python `int(pct)`), so Python and JavaScript measure the same bytes |
 | `priority_on_refresh` | `priority` only with `mode: change` (and only when a Safety check's status changed) |
 | `last_problem_order` | `last_problem.at ≤ cleared_at` |
 | `item_unnamed` | every item has a `name` or `id` that is **not empty once cleaned** (§2); not in private mode |
-| `private_item_fields` | private mode: no item carries `id`, `name`, `area` or `integration` |
+| `private_item_fields` | private mode: no item carries `id`, `name`, `area`, `integration`, `since` or `icon` |
+| `private_item_state` | private mode: an item `state` is one of `private_mode.item_states` |
+| `private_item_kind` | private mode: an item `kind` is one of `private_mode.item_kinds` and its `device_class` one of `private_mode.device_classes` |
+| `private_fix_url` | private mode: `fix_url` without a query |
 | `private_battery_pct` | private mode: batteries are level-only (no `pct`) |
 | `private_summary` | private mode: no check `summary`, no `last_problem.summary` (the top-level `summary` is generic: "Home · 3 checks report a problem") |
 | `private_key` | private mode: a preset's key is a preset key (`defaults.json` `private_mode.preset_keys`); any other check's key is `watch_<n>` or `watch_<12 hex>` — never derived from a name |
@@ -189,6 +221,12 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
 - A new boot sends its first report at least 3 s after load, through the change debounce
   (`defaults.json` `ingest.client_budget.firstReportAfterLoadSeconds`), so it rarely shares a receive second
   with the previous boot's last report.
+- **…and within 60 s of every start or integration load** (`ingest.client_budget.firstReportWithinSeconds`),
+  in every home state (a `refresh` in `paused` / `waiting_for_slot`, §9), without waiting for any start-up
+  grace: every check is listed, a check still in its grace as `status: "unknown"` (no metrics, so its
+  rules keep their state). The safety net counts from this report (§5 step 7): a restart shorter than
+  `silence_seconds` is no resumption, so a sender that reports only after its grace fires "checks not
+  reporting" (`sequences/16`).
 - A retry re-sends only the newest report built (or rebuilds one with a new `seq`); never an older `seq`.
 - Device health is three checks (plan §8.5–8.6): `devices_offline`, `batteries_low` (`low` batteries as
   problems, `ok` batteries as OK items) and `batteries_critical` (`critical` batteries only).
@@ -288,25 +326,47 @@ clock is ever reset.
 6. **Pruning**: a key missing more than 8 days is forgotten (`pruned`, `sequences/10`); a key `PUT /checks`
    removed is forgotten at once — www publishes `alerting.homes.checks.removed` `{organization_id,
    scheduler_id, home_check_keys, reason: "home_check_removed"}` after switching its rules off
-   (`sequences/04`). Only the www NATS user may publish it; alerting checks the job is that organization's
-   and ignores every key that still has an enabled rule on the job. It is its own subject: the
-   scheduler-only form of `alerting.state.reset` would reset every rule of the job.
-   The ownership check reads www's `monitor` table through alerting's optional
-   `alerting.homes.watchfor_dsn`, a **least-privilege, read-only** role (`SELECT` on `monitor (id,
-   organization_id, scheduler_job_id)` only). Without that DSN, alerting **ignores** every checks-removed
-   command (fail closed) and removed keys age out through the 8-day prune.
+   (`sequences/04`). Only the www NATS user may publish it (granted explicitly, below); alerting checks the
+   job is that organization's and ignores every key that still has an enabled rule on the job. It is its
+   own subject: the scheduler-only form of `alerting.state.reset` would reset every rule of the job.
+   The ownership check reads www's tables through alerting's optional `alerting.homes.watchfor_dsn`, a
+   **least-privilege, read-only** role: `SELECT (id, organization_id, scheduler_job_id) ON monitor` and
+   `SELECT (monitor_id, private) ON home` only — the second so alerting (and the writer, through its own
+   read-only DSN with the same grants) passes the home's stored private setting to the parser (§2.4).
+   Without that DSN, alerting **ignores** every checks-removed command (fail closed), removed keys age out
+   through the 8-day prune, and private mode rests on the report flag.
+
+**NATS permissions**: `alerting.homes.checks.removed` and `alerting.homes.reset` (step 7) are published by
+the **www user only**, and each is **granted explicitly**: the www user's publish allow-list names both
+subjects (never a wildcard such as `alerting.>` or `alerting.homes.>`), and no other user's publish list
+covers them (alerting only subscribes). A missing grant drops a fire-and-forget publish silently (core NATS
+answers with an async permissions error only), so the grants go in before www publishes either subject
+(`nats.ts` `HOME_WWW_ONLY_SUBJECTS`).
 
 **Two instances on one token**: the writer's slim header carries `boot` and `seq`; www runs
 `homeCompetingInstance` over the stored reports and shows "Two Home Assistant instances use this home's
 token" while a superseded boot sent within the last hour (`sequences/08`). Alerting counts competing reports
 (`step.competing`) and notes `competing_ms`.
 
-7. **Safety net** ("checks not reporting"): an accepted report carries `home.reports.stale = 0` and stamps
-   `last_report_ms`; an alive ping (empty body; reason `alive`), once a report was accepted, carries
-   `home.reports.stale = 1` when the newest accepted report is older than alerting's
-   `alerting.homes.report_stale_seconds` (default 1,200, at least 660), else 0. Dropped and non-v3 bodies
-   carry nothing, so a stuck sender re-sending an old `seq` is caught too (`sequences/12`). The rule:
-   `defaults.json` `reports_stale_rule` (§8).
+7. **Safety net** ("checks not reporting"; review #555 P2-2): an accepted report carries
+   `home.reports.stale = 0` and stamps `last_report_ms`, `last_ping_ms` and the report's `interval`. Every
+   other ping of the home (a dropped or unjudged body; not a competing instance's) stamps `last_ping_ms`.
+   An alive ping (empty body; reason `alive`), once any report was ever accepted: when the gap since the
+   previous ping is longer than the home's `silence_seconds` (or the clock was reset), it is a
+   **resumption** and stamps `alive_resumed_ms`; it carries `home.reports.stale = 1` when `received −
+   max(last_report_ms, alive_resumed_ms) > max(alerting.homes.report_stale_seconds (default 1,200, at
+   least 660), 2 × interval + 60) s`, else 0. Dropped and non-v3 bodies carry nothing, so a stuck sender
+   re-sending an old `seq` is caught (`sequences/12`), while an outage, a pause or a slow sender never fires
+   it (`13`, `14`, `15`). **A restart shorter than `silence_seconds`** is no resumption (the alive pings
+   barely pause); the net then relies on the sender rule that a new boot reports within 60 s, checks in
+   grace as `unknown` (§3.1). `sequences/16`: the last report at 0, alive pings to 9 min, a 120 s restart,
+   the start report 30 s later, only alive pings through the grace, the next report at 23 min — nothing
+   fires. A sender that breaks the rule (no report until its grace ends at 23 min) **would fire** "checks
+   not reporting" at 22 min (1,320 s > 1,260 s since the report at 0) and resolve it a minute later; the
+   contract test pins that too. **Pause and resume** reset the clock: www publishes `alerting.homes.reset`
+   `{organization_id, scheduler_id, reason: "paused" | "resumed"}` (www NATS user only, granted explicitly;
+   alerting checks the job's organization) and the judge clears `last_report_ms`, `last_ping_ms` and
+   `alive_resumed_ms` (`homeReportClockReset`). The rule: `defaults.json` `reports_stale_rule` (§8).
 
 `sequences/expected` also show the mark after each step and how threshold-1 rules move
 (`applyHomeRuleStates`: replays open, then the real metrics apply — ≥ 1 firing, 0 resolved, absent untouched).
@@ -317,7 +377,10 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
   `{"body": "<slim JSON>"}`, slim = `writer.slim_header` = `{summary, schema, mode, checks: <count>,
   problems: <count>, boot?, seq?, private?: true, source?: {kind?, name?, version?, instance_short?}}` — **never the 64-hex
   instance**; `boot` / `seq` only when both are valid.
-  `slim_header: null` = store the body as it came.
+  `homeStoredHeader`: a body that sniffs as v3 is **never stored raw** — a valid one as its slim header, an
+  invalid or cut one as `{summary: "", schema: "watchfor.report/v3", error}` (it may be a private home's
+  and its flag can't be read). `slim_header: null` = not a v3 body: stored as it came. The writer passes
+  the home's stored private setting (`home.private`, read through its read-only DSN, §5) when it has it.
 - `home_check_states`: one row per normalised check of **every valid report** — the writer has no order
   state, so it stores what alerting dropped too, with `boot` and `seq` columns. **Every check-history view
   applies the order guard**: `ORDER BY timestamp, seq, boot` (`compareHomeReportRows`: receive time, then
@@ -344,18 +407,23 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
 - POST /homes repeated after a `linked` claim answers 200 with the home and the **stored** linked
   `claim_result`; the claim never runs twice.
 - **Claim settings**: `claim.settings` `{silence_seconds?, gone_severity?, check_gone_severity?: {<key>:
-  severity}}` carries Home Assistant's local settings over **in the same POST** — applied with the claim when
-  `linked` (at the slot grant when `deferred`, never when `blocked`), so nothing ever runs on WatchFor's
-  defaults in between; `silence_seconds` below `alive_seconds + 60` is raised to it; `check_gone_severity`
-  becomes per-check overrides (`gone_severity`, also settable later in PATCH `/alerting` `overrides`). After
-  the claim the settings are WatchFor's (PATCH).
+  severity}}` carries Home Assistant's local settings over **in the same POST**: `silence_seconds` and
+  `gone_severity` go on the `home` row at once when the claim is `linked` **or `deferred`** (never when
+  `blocked`); `check_gone_severity` becomes per-check overrides (`gone_severity`, also settable later in
+  PATCH `/alerting` `overrides`) when the check rules are made (at once when `linked`, at the slot grant
+  when `deferred`); `silence_seconds` below `alive_seconds + 60` is raised to it. **On a re-POST**: while
+  `deferred`, the newest POST's settings replace the stored ones (Home Assistant's current settings); once
+  `linked`, a re-POST's settings are ignored — they are WatchFor's (PATCH) — and the stored result is
+  answered.
 - **409 on POST /homes**, always `{error: {code: "conflict", message, reason}}`: `claim_blocked` (with
   `claim_result`, nothing written), `idempotency_in_progress` (retry shortly), `idempotency_mismatch`
   (that key was used with a different body; never retry with it), `instance_in_progress` (another POST
-  for the same install is running; retry shortly).
+  for the same install is running; retry shortly), `checks_not_private` (a re-POST turns private mode on
+  while a registered check fails `homePrivateCheckOk`; nothing changed — send `PUT /checks` first).
 - **Pause / resume** (`POST /homes/{id}/pause`, `/resume`, body `{reason?: "integration_removed" |
   "user"}`, 200 with the Home, idempotent): pause sets `state = paused` and pauses the home monitor like any
-  monitor (job off — no dead-man; open incidents resolved with the usual "paused" notice); history, checks,
+  monitor (job off — no dead-man; open incidents closed with the wording **"Monitoring paused"**, never
+  "recovered" or "resolved"; `alerting.homes.reset` sent on pause and on resume, §5); history, checks,
   rules and settings are kept and **the slot is kept** (resume never waits for one). Resume restarts the
   job with a fresh window, `state = waiting_first_report` (`waiting_for_slot` for a home that never had a
   slot). While paused the ingest answers 200 with `X-WatchFor-Home-State: paused` and publishes; the
@@ -369,12 +437,23 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
 - `POST /homes/claim-preview`: the POST /homes body as a dry run — read scope, no Idempotency-Key, the same
   ownership checks, nothing written; answers `{claim_result, liveness: {before, after, override} | null,
   checks: [{key, before, after, override}]}` (`liveness` = the "Home Assistant unreachable" row).
-- `POST /homes` may carry `private: true` (chosen in Home Assistant's setup, off by default); its checks then
-  obey `homePrivateCheckOk` (preset keys; custom watches `watch_<n>` / `watch_<12 hex>` named `Watch <n>`),
-  else 400. `Home.private` is the newest of that flag and the latest report's `source.private`; www shows
-  "Names stay in Home Assistant" and an "Open in Home Assistant" button. `PUT /homes/{id}/checks` carries
-  **no counts** (counts travel only in reports); for a private home www refuses a check that fails
-  `homePrivateCheckOk`.
+- **Private mode, stored setting** (§2.4). `Home.private` is the home's stored setting and changes **only
+  through REST**; a report never changes it.
+  - `POST /homes` `private` (chosen in Home Assistant's setup, off by default): its checks then obey
+    `homePrivateCheckOk` (preset keys; custom watches `watch_<n>` / `watch_<12 hex>` named `Watch <n>`),
+    else 400. The first POST stores it (absent = false); a re-POST for an existing home replaces it
+    (absent = unchanged). Home Assistant re-sends POST /homes with `private` when the user changes the
+    option and leaves it out otherwise, so a choice made in WatchFor stands until the option changes in
+    Home Assistant.
+  - `PATCH /homes/{id}` `private`: a user turning it on or off in WatchFor.
+  - Turning it **on** for an existing home (re-POST or PATCH) needs every registered check to pass
+    `homePrivateCheckOk`, else **409 `checks_not_private`** and nothing changes — a reader that knows the
+    setting drops any other key from every report (§2.4), so that check would go quiet. Home Assistant
+    sends `PUT /checks` with the private list first, then POST /homes; turning it off needs nothing.
+  - www shows "Names stay in Home Assistant" and an "Open in Home Assistant" button while `Home.private`
+    is on or the newest stored report was private (its slim header's `private`).
+- `PUT /homes/{id}/checks` carries **no counts** (counts travel only in reports); while `Home.private` is on,
+  www refuses (400) a check that fails `homePrivateCheckOk`.
 - REST names (`name`, check names) follow the report's text rule exactly: the cap counts code points **as
   sent** (before cleaning), the value is cleaned (§2) and stored cleaned, empty once cleaned is a 400;
   nothing re-caps the cleaned value. Request bodies are strict (unknown field = 400).
@@ -414,8 +493,8 @@ DST only the wall clock counts (a skipped minute never occurs; a repeated hour i
 Alert-manager releases held alerts at the first minute outside.
 
 **Checks not reporting** (`HOME_REPORTS_STALE_RULE`): one system rule per home, rule kind `reports_stale`,
-`metrics['home.reports.stale'] >= 1`, always `warning`; enabled, recipients and quiet hours follow the
-`system` row. Incident title "Home Assistant: checks not reporting", `metadata.home_role = reporting`
+`metrics['home.reports.stale'] >= 1`, always `warning`, **always delivered at once (never held for quiet
+hours)**; enabled and recipients follow the `system` row. Incident title "Home Assistant: checks not reporting", `metadata.home_role = reporting`
 (excluded from uptime, held like a non-critical check alert while Home Assistant is unreachable).
 
 `battery-levels.json`: `critical` at or below 5 % (10 % when `safety`), `low` at or below 20 %, else `ok`;
@@ -431,6 +510,13 @@ Assistant, never recomputed by WatchFor.
 | `values`: sniffs as v2 | 30/min; over: 429 + `Retry-After` (chunked snapshots are never coalesced) |
 | `other`: anything else | the 24 general; over: 429 |
 
+**Over-cap bodies**: a body over 10,240 bytes (`report.ingest_body_max_bytes`) on a home token is answered
+**413** (`too_large`) and refused whole — never cut, never published, counted in no kind's budget (the
+per-IP guard still applies), no WatchFor header. A cut report can't be judged and would lose its privacy
+flag with the cut part. Plain heartbeat tokens keep what fits, as before (bodies 15 and 40 are what a
+receiver can still meet that way). Home Assistant never sends one (9,800-byte budget); on a 413 it drops
+that body (never re-sends it), logs keys and counts only, and trims the next report as usual.
+
 - `X-WatchFor-Priority: safety` counts only on a `report` whose **head** (the body before its first
   `"checks"` key) sniffs `"mode"[ \t\n\r]*:[ \t\n\r]*"change"` and `"priority"[ \t\n\r]*:[ \t\n\r]*"safety"`; a
   `mode` or `priority` nested inside a check never counts. One nested in `source` (before `"checks"`) does — a
@@ -439,7 +525,7 @@ Assistant, never recomputed by WatchFor.
   the counters and the flag** (`ing:pm:<monitor_id>`, keyed by the home monitor's id); alerting only counts
   `alerting_homes_priority_misuse_total`.
 - `X-WatchFor-Alive-Seconds` and `X-WatchFor-Home-State` on 200/202 (Home-State also on the token's 429);
-  **never** on 404/410/503 or on the per-IP 429 (it answers before the token is looked up); 503 (write-ahead
+  **never** on 404/410/413/503 or on the per-IP 429 (it answers before the token is looked up); 503 (write-ahead
   log full) carries `Retry-After: 30`. `Retry-After`
   in whole seconds, **per body kind**: it tells when that kind's budget opens again; a client keeps one
   backoff per kind, so a values 429 never delays a report or an alive ping. `wire/ingest-responses.json` has
@@ -449,7 +535,9 @@ Assistant, never recomputed by WatchFor.
 `waiting_first_report` — alive pings, change and refresh reports as usual. `paused` (paused in WatchFor)
 and `waiting_for_slot` (a home without a claim; with a deferred claim HA is in legacy mode, §7) — keep
 sending alive pings at `X-WatchFor-Alive-Seconds` and a refresh report every 600 s, send no change
-reports; on the first answer that says `active` again, send a refresh report at once.
+reports; on **any** change of the answered state out of `paused` or `waiting_for_slot` (to `active`,
+`waiting_first_report` or the other), send a refresh report at once. **In every state**, a report within
+60 s of every start or integration load, checks in grace as `unknown` (§3.1).
 
 ## 10. Logs and privacy
 
@@ -470,10 +558,14 @@ during setup; **private mode is off by default** (owner decision 2026-12-14).
   `home_check_states` (history) when the integration's **Include healthy sensors** option is on; with it
   off, only problem items are sent.
 - **Private mode (`source.private: true`) sends verdicts and counts only:** no entity ids, item names,
-  areas, integrations, summaries or battery % (level only); custom watches are named "Watch 3" with
-  non-identifying keys (`watch_<n>` / random `watch_<12 hex>`). Receivers enforce it (§2.4) even if a
-  sender leaks. WatchFor shows "Names stay in Home Assistant", numbered items ("Item 1") and lines built
-  from counts ("Water leak · 1 sensor reports a problem"), with an "Open in Home Assistant" button
+  areas, integrations, item times or icons, summaries, free-text states (a fixed vocabulary: "Wet",
+  "Open", "Offline", …), item kinds or device classes outside fixed vocabularies (Home Assistant's report
+  kinds and device classes) or battery % (level only); custom watches are named "Watch 3" with
+  non-identifying keys (`watch_<n>` / random `watch_<12 hex>`); fix links without a query. WatchFor does
+  not keep the home's own name from the report (the registered name is used). Receivers enforce all of it
+  (§2.4) even if a sender leaks, and also when private mode was turned on only in WatchFor (PATCH): Home
+  Assistant then still sends the standard fields, and receivers that know the stored setting strip them. WatchFor shows "Names stay in Home Assistant", numbered items ("Item 1") and lines
+  built from counts ("Water leak · 1 sensor reports a problem"), with an "Open in Home Assistant" button
   (Home Assistant's own My links) for the details.
 
 ## 11. Changing the contract, mirroring it
@@ -523,7 +615,7 @@ verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/in
 | 12 | `trim/01` trimmed to 9,800 bytes: 64 of 70 checks, items cut |
 | 13 | `trim/01` trimmed to 10,200 bytes: over the sender budget, receivers still read it |
 | 14 | oversize (> 64 KiB): `too_large` |
-| 15 | cut by the ingest at 10,240 bytes: `not_json`, leading summary |
+| 15 | cut at 10,240 bytes (a plain heartbeat token keeps what fits; a home token answers 413, §9): `not_json`, leading summary |
 | 16 | a non-Safety `change` (no priority) |
 | 17–20 | v1 body, v2 body, plain text, empty (an alive ping) |
 | 21 | clock skew (+2 h): times shifted, capped at receive |
@@ -540,3 +632,7 @@ verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/in
 | 36 | private mode: verdicts, counts and level-only items; generic watch name |
 | 37 | private mode with leaked names, ids, summaries and a %: sender issues; receivers strip them |
 | 38 | level-only batteries (binary "battery low" sensors) next to a % battery |
+| 39 | private mode, every gap review #555 probed: a naming key (dropped), a claimed `origin`, a fix query, a free-text state, item since / icon, the home's name |
+| 40 | a private home's body cut at 10,240 bytes (as on a plain heartbeat token): no line, stored as an invalid header |
+| 41 | private mode, item kinds and device classes outside the fixed vocabularies: dropped (`""`) next to kept ones |
+| 42 | private mode with `source` after `checks` and a summary naming someone: the parsed flag hides the P0 line |

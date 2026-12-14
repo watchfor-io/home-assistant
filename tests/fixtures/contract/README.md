@@ -19,15 +19,20 @@ For a ping body `B` (string):
    - JSON-parse it (at most 65,536 characters; longer = not parsed). When it is an object whose
      `schema` is a string starting with `watchfor.report/`, it is a **structured report**:
      - `watchfor.report/v1` that passes the existing v1 parser → existing v1 behaviour (summary + items).
+     - a Home Assistant home in private mode (home-report-v3 §2.4) → the line is **empty**: an object
+       whose `source` is an object with `private` exactly `true` (wherever `source` sits, also after
+       `checks`), or whose head (the text before its first `"checks"` key) matches
+       `"private"[ \t\n\r]*:[ \t\n\r]*true`.
      - anything else (v2, a future version, an invalid v1) → **never quoted**. The line is its `summary`
        when that is a string of 1–200 UTF-16 units that is not empty after display cleaning; otherwise
        the line is empty (no reason shown).
-   - When the JSON does not parse (typically a body cut by the 10 KB ingest cap) but `t` matches
+   - When the JSON does not parse (typically a body cut by the 10 KB cap of a plain heartbeat token; a
+     home token answers 413 instead, home-report-v3 §9) but `t` matches
      `"schema"\s*:\s*"watchfor\.report/` **anywhere** (no window: byte and UTF-16 windows disagree), it is
-     a structured report too: the line is
-     the `summary` only when `t` starts with `{"summary":"…"` (summary is the first key in v2,
-     `^\{\s*"summary"\s*:\s*("(?:[^"\\]|\\.)*")`, decoded as a JSON string, same 200-unit rule);
-     otherwise empty.
+     a structured report too: the line is empty when the head matches the private pattern above (the
+     only private test a cut body allows); otherwise the `summary` only when `t` starts with
+     `{"summary":"…"` (summary is the first key in v2, `^\{\s*"summary"\s*:\s*("(?:[^"\\]|\\.)*")`,
+     decoded as a JSON string, same 200-unit rule); otherwise empty.
 2. Anything else is plain text, as today (cleaned, redacted, capped).
 
 A structured line is display-cleaned and credential-redacted like every reason. Recovery text

@@ -1721,6 +1721,10 @@ class WatchSpec:
     # 0.6.0: the alerting row it belongs to in WatchFor ("safety" for leak,
     # smoke and door suggestions); "" = derived from what it watches.
     group: str = ""
+    # 0.6.0: its check's key in a WatchFor home, given once: a Safety preset
+    # key (leak, smoke_gas_co, door_window) for the first watch of a kind,
+    # else ``watch_<id>``; "" = not given yet.
+    check_key: str = ""
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WatchSpec:
@@ -1745,6 +1749,7 @@ class WatchSpec:
             waiting_since=str(data.get("waiting_since") or ""),
             waiting_auto=bool(data.get("waiting_auto")),
             group=str(data.get("group") or ""),
+            check_key=str(data.get("check_key") or ""),
             waiting_for=tuple(
                 dict(item)
                 for item in data.get("waiting_for") or []

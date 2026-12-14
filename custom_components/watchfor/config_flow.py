@@ -109,6 +109,7 @@ from .home import (
     MODE_HOME,
     MODE_LEGACY,
     STATE_WAITING_FOR_SLOT,
+    assign_check_keys,
     async_instance_hash,
     check_defs,
     home_data,
@@ -730,7 +731,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         presets = {key: bool(user_input.get(key)) for key in ALL_PRESETS}
         advanced = user_input.get("advanced") or {}
         chosen = set(user_input.get(CONF_SUGGESTIONS) or [])
-        watches = [s.spec for s in self._suggestions if s.key in chosen]
+        watches = [dict(s.spec) for s in self._suggestions if s.key in chosen]
         options: dict[str, Any] = {
             CONF_PRESETS: presets,
             CONF_WATCHES: watches,
@@ -756,6 +757,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             options[CONF_DEVICE_INTEGRATIONS_EXCLUDED] = excluded_integrations(
                 listed, advanced[CONF_DEVICE_INTEGRATIONS], []
             )
+        # Check keys before WatchFor knows any: Safety watches take their
+        # kind's preset key (named "Water leak" even in private mode).
+        assign_check_keys(self.hass, options[CONF_WATCHES], set())
         if self._can_write:
             self._home = await self._async_register_home(client, options)
         waiting = self._home is not None and self._home.state == STATE_WAITING_FOR_SLOT
@@ -770,9 +774,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                     "name": home_name(self.hass),
                 }
             }
-            self._entry_data[CONF_HOME] = home_data(
-                self._home, mode=MODE_HOME, previous={}
-            )
+            self._entry_data[CONF_HOME] = {
+                **home_data(self._home, mode=MODE_HOME, previous={}),
+                "registered": sorted(d.key for d in check_defs(self.hass, options)),
+                "private_sent": self._private,
+            }
             if user_input.get(CONF_OUTSIDE) and self._diagnosis and self._region:
                 await self._async_create_outside(client, options)
             self._options = options
@@ -780,9 +786,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         if self._home is not None:
             # No free home on the plan: a monitor per watch until one is free;
             # the claim then makes them one home by itself.
-            self._entry_data[CONF_HOME] = home_data(
-                self._home, mode=MODE_LEGACY, previous={}
-            )
+            self._entry_data[CONF_HOME] = {
+                **home_data(self._home, mode=MODE_LEGACY, previous={}),
+                "registered": sorted(d.key for d in check_defs(self.hass, options)),
+                "private_sent": self._private,
+            }
         heartbeats: dict[str, Any] = {}
         failed: list[str] = []
         if self._can_write:
@@ -845,7 +853,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         as before 0.6.0.
         """
         instance = await async_instance_hash(self.hass)
-        body = registration_body(self.hass, instance, options)
+        body = registration_body(
+            self.hass, instance, options, private=True if self._private else None
+        )
         # Per attempt: this flow and this body (a double submit gets the
         # same answer; a later setup asks afresh, never a cached old home).
         key = hashlib.sha256(

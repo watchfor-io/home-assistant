@@ -218,6 +218,14 @@ LEGACY_KEYS: Final = {
     PRESET_ZIGBEE: "zigbee",
     PRESET_DEVICE_HEALTH: "devices_offline",
 }
+# A Safety watch of one kind takes its kind's preset key (contract
+# HOME_PRESET_CHECK_KEYS): the first of a kind only, given once (README §10).
+PRESET_KEYS_BY_FAMILY: Final = {
+    "leak": "leak",
+    "smoke": "smoke_gas_co",
+    "doors": "door_window",
+}
+SAFETY_PRESET_KEYS: Final = frozenset(PRESET_KEYS_BY_FAMILY.values())
 # Sensors whose watch belongs to Safety by what it watches (life safety).
 SAFETY_WATCH_CLASSES: Final = frozenset(
     {"moisture", "smoke", "gas", "carbon_monoxide", "safety"}
@@ -364,6 +372,58 @@ def private_check(check: Check, lang: str, family: str) -> Check:
     return replace(check, summary=summary, items=(), truncated=False)
 
 
+def home_key(spec: WatchSpec) -> str:
+    """A watch's check key in the home: given once, else ``watch_<id>``."""
+    return spec.check_key or spec.key
+
+
+def key_map(options: Mapping[str, Any]) -> dict[str, str]:
+    """Runner key → check key (Device health → devices offline, watches)."""
+    keys: dict[str, str] = dict(LEGACY_KEYS)
+    for raw in options.get(CONF_WATCHES) or []:
+        spec = WatchSpec.from_dict(raw)
+        keys[spec.key] = home_key(spec)
+    return keys
+
+
+def assign_check_keys(
+    hass: HomeAssistant,
+    watches: list[dict[str, Any]],
+    registered: set[str] | None,
+) -> bool:
+    """Give each watch without one its check key (in place; True: changed).
+
+    The first Safety watch of a kind (leak, smoke/gas/CO, door/window) takes
+    the kind's preset key, so even a private home names it ("Water leak").
+    Never a watch WatchFor already knows by its ``watch_<id>`` key
+    (``registered``; None: unknown, so every watch counts as known): a key
+    change would start its history and rules over.
+    """
+    taken = {str(w["check_key"]) for w in watches if w.get("check_key")}
+    changed = False
+    for watch in watches:
+        if watch.get("check_key"):
+            continue
+        spec = WatchSpec.from_dict(watch)
+        key = spec.key
+        preset = (
+            PRESET_KEYS_BY_FAMILY.get(spec_family(hass, spec), "")
+            if watch_group(hass, spec) == GROUP_SAFETY
+            else ""
+        )
+        if (
+            preset
+            and preset not in taken
+            and registered is not None
+            and spec.key not in registered
+        ):
+            key = preset
+        watch["check_key"] = key
+        taken.add(key)
+        changed = True
+    return changed
+
+
 def check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[CheckDef]:
     """Every check of the enabled watches (at most 64), in a stable order."""
     return all_check_defs(hass, options)[:MAX_CHECKS]
@@ -407,16 +467,28 @@ def all_check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[Chec
                 ORIGIN_PRESET,
             )
         )
+    from .discovery import kind_label  # noqa: PLC0415
+
     private = is_private(options)
+    families = {key: family for family, key in PRESET_KEYS_BY_FAMILY.items()}
     for index, raw in enumerate(options.get(CONF_WATCHES) or [], start=1):
         spec = WatchSpec.from_dict(raw)
+        key = home_key(spec)
+        preset = key in SAFETY_PRESET_KEYS
+        if not private:
+            name = spec.name
+        elif preset:
+            # A Safety preset keeps its kind's generic name ("Water leak").
+            name = kind_label(lang, families[key])
+        else:
+            # "Watch 3", the contract's own (English) form.
+            name = f"Watch {index}"
         defs.append(
             CheckDef(
-                spec.key,
+                key,
                 watch_group(hass, spec),
-                # Private: "Watch 3", the contract's own (English) form.
-                f"Watch {index}" if private else spec.name,
-                ORIGIN_WATCH,
+                name,
+                ORIGIN_PRESET if preset else ORIGIN_WATCH,
                 paused=spec.waiting,
                 waiting_since=spec.waiting_since,
             )
@@ -440,6 +512,8 @@ def registration_body(
     instance: str,
     options: Mapping[str, Any],
     claim: Mapping[str, Any] | None = None,
+    *,
+    private: bool | None = None,
 ) -> dict[str, Any]:
     """The body of ``POST /homes`` (strict on the server: known fields only)."""
     body: dict[str, Any] = {
@@ -454,9 +528,11 @@ def registration_body(
     }
     if claim:
         body["claim"] = dict(claim)
-    if is_private(options):
-        # The same names rule as a private report ("Watch 3", preset keys).
-        body["private"] = True
+    if private is not None:
+        # WatchFor's stored setting: sent on the first POST and when the
+        # option changes; left out, it stays as it is (a choice made in
+        # WatchFor stands).
+        body["private"] = private
     return body
 
 
@@ -473,11 +549,11 @@ def claim_settings(options: Mapping[str, Any], keys: set[str]) -> dict[str, Any]
         "gone_severity": GONE_SEVERITIES.get(gone, "warning"),
     }
     per_check = {
-        spec.key: GONE_SEVERITIES[spec.gone_action]
+        home_key(spec): GONE_SEVERITIES[spec.gone_action]
         for spec in (
             WatchSpec.from_dict(raw) for raw in options.get(CONF_WATCHES) or []
         )
-        if spec.gone_action in GONE_SEVERITIES and spec.key in keys
+        if spec.gone_action in GONE_SEVERITIES and home_key(spec) in keys
     }
     if per_check:
         settings["check_gone_severity"] = per_check
@@ -488,6 +564,7 @@ def legacy_claim(
     data: Mapping[str, Any],
     checks: Sequence[Mapping[str, Any]],
     skip: set[str] | frozenset[str] = frozenset(),
+    keys: Mapping[str, str] = LEGACY_KEYS,
 ) -> dict[str, Any] | None:
     """The claim of the monitors this install made before 0.6.0 (None: none).
 
@@ -497,7 +574,7 @@ def legacy_claim(
     own monitor, kept as the online heartbeat of a fresh install).
     """
     heartbeats: Mapping[str, Any] = data.get(CONF_HEARTBEATS) or {}
-    keys = {str(c["key"]) for c in checks}
+    wanted = {str(c["key"]) for c in checks}
     linked: dict[str, str] = {}
     alive = ""
     for key, ref in heartbeats.items():
@@ -509,8 +586,8 @@ def legacy_claim(
         if key == PRESET_ALIVE:
             alive = monitor_id
             continue
-        check_key = LEGACY_KEYS.get(key, key)
-        if check_key in keys and monitor_id not in linked.values():
+        check_key = keys.get(key, key)
+        if check_key in wanted and monitor_id not in linked.values():
             linked[check_key] = monitor_id
     if not alive and not linked:
         return None
@@ -801,6 +878,10 @@ class HomeChannel:
         if self.active:
             self._sync_issues(str(self.data.get("state") or ""))
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
+            # A report within 60 s of every load, in every state, even while
+            # Home Assistant is still starting (checks not judged yet go as
+            # unknown): WatchFor's "checks not reporting" counts from it.
+            self._plan()
             return
         if self.data.get("unmerged"):
             return
@@ -809,7 +890,7 @@ class HomeChannel:
 
     def covers(self, key: str) -> bool:
         """The watch is one of the home's (at most 64) checks."""
-        return LEGACY_KEYS.get(key, key) in self._defs()
+        return key_map(self.entry.options).get(key, key) in self._defs()
 
     @callback
     def _sync_limit_issue(self) -> None:
@@ -835,19 +916,27 @@ class HomeChannel:
 
     @callback
     def _persist_groups(self) -> None:
-        """Write each watch's group once (upgrade, claim), never recompute it.
+        """Write each watch's group and check key once, never recompute them.
 
-        A leak watch stays Safety when its sensor is removed later.
+        A leak watch stays Safety when its sensor is removed later, and its
+        check keeps its key (a preset key only for a watch WatchFor doesn't
+        know yet).
         """
         watches = [dict(w) for w in self.entry.options.get(CONF_WATCHES) or []]
         missing = [w for w in watches if not w.get("group")]
-        if not missing:
-            return
         for watch in missing:
             watch["group"] = watch_group(self.hass, WatchSpec.from_dict(watch))
-        self.manager.update_options_quietly(
-            {**self.entry.options, CONF_WATCHES: watches}
-        )
+        if "registered" in self.data:
+            registered: set[str] | None = set(self.data["registered"])
+        else:
+            # Never registered: nothing is known yet. Registered before
+            # 0.6.0's preset keys: every watch is known by its own key.
+            registered = None if self.home_id else set()
+        keyed = assign_check_keys(self.hass, watches, registered)
+        if missing or keyed:
+            self.manager.update_options_quietly(
+                {**self.entry.options, CONF_WATCHES: watches}
+            )
 
     @callback
     def stop(self) -> None:
@@ -963,7 +1052,10 @@ class HomeChannel:
             self.entry.data,
             body["checks"],
             skip={*(self.data.get("dropped") or []), self.monitor_id},
+            keys=key_map(self.entry.options),
         )
+        if self.private != bool(self.data.get("private_sent")):
+            body["private"] = self.private
         if claim is not None:
             claim["settings"] = claim_settings(
                 self.entry.options, {str(c["key"]) for c in body["checks"]}
@@ -1012,6 +1104,10 @@ class HomeChannel:
         )
         previous = {k: v for k, v in self.data.items() if k != "unmerged"}
         self._set_data(**home_data(home, mode=MODE_LEGACY, previous=previous))
+        self._set_data(
+            registered=sorted(str(c["key"]) for c in body["checks"]),
+            private_sent=self.private,
+        )
         self._sync_issues(home.state)
         if claim is None or (status == CLAIM_LINKED and home.state in SWITCH_STATES):
             # Nothing to keep fed, or the monitors per watch are retired now.
@@ -1244,28 +1340,68 @@ class HomeChannel:
     async def async_sync_checks(self) -> None:
         """``PUT /homes/{id}/checks`` when the list changed since the last time.
 
-        A failure is tried again from the minute tick (1 min, doubling to 30).
+        Private mode changed: on, the private list first and then POST
+        /homes with ``private: true`` (WatchFor refuses to turn it on while a
+        check would name something); off, POST first and then the list with
+        names. A failure is tried again from the minute tick (1 min,
+        doubling to 30).
         """
+        if not self.manager.can_write:
+            self._checks_retry_at = None
+            return
+        want = self.private
+        if want != bool(self.data.get("private_sent")):
+            if want:
+                if await self._async_put_checks(force=True):
+                    await self._async_post_private(want)
+            elif await self._async_post_private(want):
+                await self._async_put_checks(force=True)
+            return
+        await self._async_put_checks()
+
+    async def _async_put_checks(self, *, force: bool = False) -> bool:
         defs = [d.with_pause() for d in check_defs(self.hass, self.entry.options)]
         signature = hashlib.sha256(
             json.dumps(defs, sort_keys=True).encode()
         ).hexdigest()[:16]
-        if signature == self.data.get("checks_sig") or not self.manager.can_write:
+        if signature == self.data.get("checks_sig") and not force:
             self._checks_retry_at = None
-            return
+            return True
         try:
             await self.manager.client.put_home_checks(self.home_id, defs)
         except WatchForNotFoundError:
             await self._async_gone_if_token_gone()
             self._checks_later()
-            return
+            return False
         except WatchForError as err:
-            LOGGER.debug("Could not update the home's checks: %s", err)
+            LOGGER.debug("Could not update the home's checks: %s", err.status)
             self._checks_later()
-            return
+            return False
         self._checks_backoff = 0.0
         self._checks_retry_at = None
-        self._set_data(checks_sig=signature)
+        self._set_data(
+            checks_sig=signature, registered=sorted(str(d["key"]) for d in defs)
+        )
+        return True
+
+    async def _async_post_private(self, private: bool) -> bool:
+        """POST /homes again with the new private setting (README §7)."""
+        now = dt_util.utcnow()
+        body = registration_body(
+            self.hass, self.instance, self.entry.options, private=private
+        )
+        try:
+            await self.manager.client.create_home(
+                body, idempotency_key=self._idempotency_key(body, now)
+            )
+        except WatchForError as err:
+            # checks_not_private: the list goes again first, then this.
+            LOGGER.debug("Private setting not stored: %s %s", err.status, err.reason)
+            self._set_data(checks_sig="")
+            self._checks_later()
+            return False
+        self._set_data(private_sent=private)
+        return True
 
     @callback
     def _checks_later(self) -> None:
@@ -1325,7 +1461,7 @@ class HomeChannel:
         evaluator = runner.evaluator
         if isinstance(evaluator, DeviceHealthEvaluator):
             return self._device_checks(runner, evaluator, defs)
-        key = LEGACY_KEYS.get(runner.key, runner.key)
+        key = key_map(self.entry.options).get(runner.key, runner.key)
         definition = defs.get(key)
         if definition is None:
             return []
@@ -1563,7 +1699,9 @@ class HomeChannel:
     @callback
     def occurrence(self, runner: Runner) -> None:
         """A "must happen by" watch's event happened."""
-        self._occurred[LEGACY_KEYS.get(runner.key, runner.key)] = dt_util.utcnow()
+        self._occurred[key_map(self.entry.options).get(runner.key, runner.key)] = (
+            dt_util.utcnow()
+        )
         self._save()
         self.observe(runner)
 
@@ -1697,8 +1835,13 @@ class HomeChannel:
 
     @callback
     def request_refresh(self) -> None:
-        """Send everything now (start-up, a switch of mode)."""
-        self._last_delivered = None
+        """Send everything now (start-up, a switch of mode).
+
+        Before the first report since load nothing more is needed: that one
+        is planned already and carries everything.
+        """
+        if self._last_delivered is not None:
+            self._last_delivered = None
         self._plan()
 
     def _room(self, window: deque[float], limit: int, now: float) -> float:
@@ -1746,7 +1889,11 @@ class HomeChannel:
         if self._change_at is not None and self._safety_news():
             room = min(room, self._room(self._safety, SAFETY_PER_MINUTE, now))
         return max(
-            at, self._wait_until, room, self._loaded + FIRST_REPORT_AFTER_LOAD_SECONDS
+            at,
+            self._wait_until,
+            room,
+            self._last_attempt + MIN_GAP_SECONDS,
+            self._loaded + FIRST_REPORT_AFTER_LOAD_SECONDS,
         )
 
     @callback
@@ -1887,6 +2034,19 @@ class HomeChannel:
             self._not_sent("connection", now, RETRY_SECONDS)
             return
         except WatchForError as err:
+            if err.status == 413:
+                # Over 10,240 bytes (never meant to happen: the budget is
+                # 9,800): dropped, never sent again; the next report is
+                # trimmed as usual.
+                LOGGER.warning(
+                    "WatchFor refused a home report as too large (%d checks, %d bytes)",
+                    len(checks),
+                    len(body.encode()),
+                )
+                self.last_error = "too_large"
+                self.last_result = "not_sent"
+                self._wait_until = now + RETRY_SECONDS
+                return
             if err.status in (404, 410):
                 self._not_sent(str(err.status), now, RETRY_SECONDS)
                 async_dispatcher_send(

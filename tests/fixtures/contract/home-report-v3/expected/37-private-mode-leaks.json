@@ -2,7 +2,7 @@
  "fixture": "37-private-mode-leaks.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 1224,
+  "bytes": 1337,
   "schema_valid": true,
   "issues": [
    "private_battery_pct",
@@ -15,7 +15,7 @@
  },
  "p0": {
   "structured": true,
-  "line": "Home · Kitchen leak is wet"
+  "line": ""
  },
  "ingest": {
   "kind": "report"
@@ -28,7 +28,7 @@
   "priority": "",
   "source": {
    "kind": "home-assistant",
-   "name": "Home",
+   "name": "",
    "version": "0.6.0",
    "platform_version": "2026.12.1",
    "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
@@ -43,14 +43,14 @@
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": false,
-  "invalid_checks": 0,
+  "invalid_checks": 2,
   "duplicate_checks": 0,
   "checks": [
    {
     "key": "leak",
     "group": "safety",
     "status": "problem",
-    "name": "Water leak",
+    "name": "leak",
     "origin": "preset",
     "since": null,
     "summary": "1 sensor reports a problem",
@@ -107,30 +107,10 @@
     "invalid_items": 0
    },
    {
-    "key": "grandma_fridge",
-    "group": "watches",
-    "status": "ok",
-    "name": "Watch 2",
-    "origin": "watch",
-    "since": null,
-    "summary": "OK",
-    "cause": "",
-    "severity": "",
-    "fix_url": "",
-    "counts": {
-     "problem": 0,
-     "ok": 0
-    },
-    "last_problem": null,
-    "items": [],
-    "truncated": false,
-    "invalid_items": 0
-   },
-   {
     "key": "batteries_low",
     "group": "batteries_low",
     "status": "problem",
-    "name": "Low batteries",
+    "name": "batteries_low",
     "origin": "preset",
     "since": null,
     "summary": "1 battery reports a problem",
@@ -173,8 +153,6 @@
    "home.check.leak.gone": 0,
    "home.check.watch_9c41d2e07a6b.problem": 0,
    "home.check.watch_9c41d2e07a6b.gone": 0,
-   "home.check.grandma_fridge.problem": 0,
-   "home.check.grandma_fridge.gone": 0,
    "home.check.batteries_low.problem": 1,
    "home.check.batteries_low.gone": 0,
    "home.checks.problem_count": 2
@@ -189,13 +167,6 @@
    },
    {
     "key": "watch_9c41d2e07a6b",
-    "group": "watches",
-    "status": "ok",
-    "problem": 0,
-    "gone": 0
-   },
-   {
-    "key": "grandma_fridge",
     "group": "watches",
     "status": "ok",
     "problem": 0,
@@ -219,7 +190,7 @@
      "s": "problem",
      "cause": "",
      "sev": "",
-     "name": "Water leak",
+     "name": "leak",
      "group": "safety",
      "sum": "1 sensor reports a problem",
      "since": "",
@@ -249,25 +220,11 @@
      "fix": "",
      "quiet": false
     },
-    "grandma_fridge": {
-     "s": "ok",
-     "cause": "",
-     "sev": "",
-     "name": "Watch 2",
-     "group": "watches",
-     "sum": "OK",
-     "since": "",
-     "failing": [],
-     "more": 0,
-     "fp": "",
-     "fix": "",
-     "quiet": false
-    },
     "batteries_low": {
      "s": "problem",
      "cause": "",
      "sev": "",
-     "name": "Low batteries",
+     "name": "batteries_low",
      "group": "batteries_low",
      "sum": "1 battery reports a problem",
      "since": "",
@@ -337,30 +294,6 @@
    }
   },
   {
-   "key": "grandma_fridge",
-   "group": "watches",
-   "board_group": "watches",
-   "row": "watches",
-   "problem": {
-    "kind": "problem",
-    "metric": "metrics['home.check.grandma_fridge.problem']",
-    "operator": ">=",
-    "value": "1",
-    "enabled": true,
-    "severity": "warning",
-    "delivery_mode": "quiet"
-   },
-   "gone": {
-    "kind": "gone",
-    "metric": "metrics['home.check.grandma_fridge.gone']",
-    "operator": ">=",
-    "value": "1",
-    "enabled": true,
-    "severity": "warning",
-    "delivery_mode": "quiet"
-   }
-  },
-  {
    "key": "batteries_low",
    "group": "batteries_low",
    "board_group": "devices",
@@ -382,14 +315,13 @@
    "summary": "2 checks report a problem",
    "schema": "watchfor.report/v3",
    "mode": "change",
-   "checks": 4,
+   "checks": 3,
    "problems": 2,
    "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
    "seq": 41,
    "private": true,
    "source": {
     "kind": "home-assistant",
-    "name": "Home",
     "version": "0.6.0",
     "instance_short": "ba7cc1d6"
    }

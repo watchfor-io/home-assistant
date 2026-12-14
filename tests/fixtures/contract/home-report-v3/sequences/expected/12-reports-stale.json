@@ -140,7 +140,7 @@
    "reason": "alive",
    "competing": false,
    "metrics": {
-    "home.reports.stale": 1
+    "home.reports.stale": 0
    },
    "verdict": null,
    "replays": [],
@@ -153,13 +153,9 @@
     "mark_ms": 1797274205000
    },
    "rules": {
-    "opened": [
-     "reports.stale"
-    ],
+    "opened": [],
     "resolved": [],
-    "firing": [
-     "reports.stale"
-    ]
+    "firing": []
    }
   },
   {
@@ -180,7 +176,9 @@
     "mark_ms": 1797274205000
    },
    "rules": {
-    "opened": [],
+    "opened": [
+     "reports.stale"
+    ],
     "resolved": [],
     "firing": [
      "reports.stale"

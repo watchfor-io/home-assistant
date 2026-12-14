@@ -416,6 +416,21 @@
   {
    "name": "Summer house",
    "gone_severity": "digest"
+  },
+  {
+   "private": true
+  },
+  {
+   "private": false
+  }
+ ],
+ "update_home_conflict": [
+  {
+   "error": {
+    "code": "conflict",
+    "message": "2 checks would show their own names in private mode. Turn private mode on in Home Assistant instead.",
+    "reason": "checks_not_private"
+   }
   }
  ],
  "put_home_checks_request": [
@@ -793,6 +808,13 @@
       "reason": "linked_elsewhere"
      }
     ]
+   }
+  },
+  {
+   "error": {
+    "code": "conflict",
+    "message": "Private mode needs every check named by its key first — send PUT /checks with the private list, then POST again",
+    "reason": "checks_not_private"
    }
   }
  ],

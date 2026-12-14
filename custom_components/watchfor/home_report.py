@@ -92,6 +92,154 @@ LEVEL_CRITICAL: Final = "critical"
 # also matches before a final newline) and ASCII only.
 CHECK_KEY_RE: Final = re.compile(r"[a-z0-9][a-z0-9_]{0,47}", re.ASCII)
 WORD_RE: Final = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}", re.ASCII)
+# Private mode: an item's state, kind and device class only from these (defaults.json
+# private_mode, contract v3.1): a free word could hold a name.
+PRIVATE_ITEM_STATES: Final = (
+    "OK",
+    "Problem",
+    "Wet",
+    "Dry",
+    "Open",
+    "Closed",
+    "On",
+    "Off",
+    "Detected",
+    "Clear",
+    "Online",
+    "Offline",
+    "Unavailable",
+    "Unknown",
+    "Low",
+    "Critical",
+    "Missing",
+    "Gone",
+)
+# Home Assistant's report kinds.
+PRIVATE_ITEM_KINDS: Final = (
+    "attribute",
+    "backup",
+    "coordinator",
+    "device_offline",
+    "event_missing",
+    "integration_failed",
+    "low_battery",
+    "repair",
+    "sensor_removed",
+    "stale",
+    "state",
+    "threshold",
+    "update_pending",
+)
+# Home Assistant's device classes (2026.12).
+PRIVATE_DEVICE_CLASSES: Final = (
+    "absolute_humidity",
+    "apparent_power",
+    "aqi",
+    "area",
+    "atmospheric_pressure",
+    "awning",
+    "battery",
+    "battery_charging",
+    "blind",
+    "blood_glucose_concentration",
+    "button",
+    "carbon_dioxide",
+    "carbon_monoxide",
+    "cold",
+    "conductivity",
+    "connectivity",
+    "current",
+    "curtain",
+    "damper",
+    "data_rate",
+    "data_size",
+    "date",
+    "dehumidifier",
+    "distance",
+    "door",
+    "doorbell",
+    "duration",
+    "energy",
+    "energy_distance",
+    "energy_storage",
+    "enum",
+    "firmware",
+    "frequency",
+    "garage",
+    "garage_door",
+    "gas",
+    "gate",
+    "glass_break",
+    "heat",
+    "humidifier",
+    "humidity",
+    "identify",
+    "illuminance",
+    "irradiance",
+    "light",
+    "lock",
+    "moisture",
+    "monetary",
+    "motion",
+    "moving",
+    "nitrogen_dioxide",
+    "nitrogen_monoxide",
+    "nitrous_oxide",
+    "occupancy",
+    "opening",
+    "outlet",
+    "ozone",
+    "ph",
+    "plug",
+    "pm1",
+    "pm10",
+    "pm25",
+    "pm4",
+    "power",
+    "power_factor",
+    "precipitation",
+    "precipitation_intensity",
+    "presence",
+    "pressure",
+    "problem",
+    "projector",
+    "radon",
+    "reactive_energy",
+    "reactive_power",
+    "receiver",
+    "restart",
+    "running",
+    "safety",
+    "shade",
+    "shutter",
+    "signal_strength",
+    "smoke",
+    "sound",
+    "sound_pressure",
+    "speaker",
+    "speed",
+    "sulphur_dioxide",
+    "switch",
+    "tamper",
+    "temperature",
+    "temperature_delta",
+    "timestamp",
+    "tv",
+    "update",
+    "uptime",
+    "vibration",
+    "volatile_organic_compounds",
+    "volatile_organic_compounds_parts",
+    "voltage",
+    "volume",
+    "volume_flow_rate",
+    "volume_storage",
+    "water",
+    "weight",
+    "wind_direction",
+    "wind_speed",
+    "window",
+)
 # Private mode: a watch is named only "Watch <n>" (README §10).
 PRIVATE_WATCH_NAME_RE: Final = re.compile(r"Watch [0-9]{1,3}", re.ASCII)
 ICON_RE: Final = re.compile(r"mdi:[a-z0-9]+(?:-[a-z0-9]+)*", re.ASCII)
@@ -186,6 +334,19 @@ def _dropped(code: int) -> bool:
     )
 
 
+def private_state(state: str) -> str:
+    """An item's state in private mode: a word of the fixed vocabulary or "".
+
+    "wet" → "Wet", "Offline 30 min" → "Offline"; anything else could name
+    something and is left out.
+    """
+    words = {word.lower(): word for word in PRIVATE_ITEM_STATES}
+    for candidate in (state, state.split(" ", 1)[0]):
+        if (word := words.get(candidate.lower())) is not None:
+            return word
+    return ""
+
+
 def clean_text(value: object, limit: int) -> str:
     """Display text as receivers clean it (README §2), at most ``limit`` long.
 
@@ -257,16 +418,23 @@ class Item:
                 return None
             if area := clean_text(self.area, ITEM_TEXT_MAX):
                 result["area"] = area
-        if WORD_RE.fullmatch(self.kind):
+        if WORD_RE.fullmatch(self.kind) and (
+            not private or self.kind in PRIVATE_ITEM_KINDS
+        ):
             result["kind"] = self.kind
         result["ok"] = self.ok
-        if state := clean_text(self.state, STATE_MAX):
+        state = clean_text(self.state, STATE_MAX)
+        if private:
+            state = private_state(state)
+        if state:
             result["state"] = state
-        if self.since is not None:
+        if self.since is not None and not private:
             result["since"] = iso_time(self.since)
-        if len(self.icon) <= ICON_MAX and ICON_RE.fullmatch(self.icon):
+        if not private and len(self.icon) <= ICON_MAX and ICON_RE.fullmatch(self.icon):
             result["icon"] = self.icon
-        if WORD_RE.fullmatch(self.device_class):
+        if WORD_RE.fullmatch(self.device_class) and (
+            not private or self.device_class in PRIVATE_DEVICE_CLASSES
+        ):
             result["device_class"] = self.device_class
         if not private and (integration := clean_text(self.integration, ITEM_TEXT_MAX)):
             result["integration"] = integration
@@ -415,7 +583,8 @@ def _check_dict(check: Check, *, private: bool = False) -> dict[str, Any]:
     if check.severity in SEVERITY_HINTS:
         data["severity"] = check.severity
     if len(check.fix_url) <= FIX_URL_MAX and FIX_URL_RE.fullmatch(check.fix_url):
-        data["fix_url"] = check.fix_url
+        # Private: no query (it can name an entity).
+        data["fix_url"] = check.fix_url.partition("?")[0] if private else check.fix_url
     if check.counts is not None:
         problem, ok = check.counts
         data["counts"] = {"problem": max(int(problem), 0), "ok": max(int(ok), 0)}

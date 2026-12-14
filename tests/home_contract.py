@@ -61,6 +61,10 @@ _PRIVATE = json.loads((CONTRACT / "defaults.json").read_text())["private_mode"]
 _PRESET_KEYS = frozenset(_PRIVATE["preset_keys"])
 _WATCH_KEY = re.compile(_PRIVATE["watch_key_pattern"].strip("^$"), re.ASCII)
 _WATCH_NAME = re.compile(_PRIVATE["watch_name_pattern"].strip("^$"), re.ASCII)
+_STATES = frozenset(_PRIVATE["item_states"])
+_KINDS = frozenset(_PRIVATE["item_kinds"])
+_CLASSES = frozenset(_PRIVATE["device_classes"])
+_PRIVATE_HEAD = re.compile(_PRIVATE["head_pattern"])
 
 
 def _seconds(value: str) -> float:
@@ -102,6 +106,8 @@ def sender_issues(body: str) -> list[str]:
     if doc.get("priority") and not _PRIORITY_KEY.search(head):
         issues.append("header_after_checks")
     private = doc["source"].get("private") is True
+    if private and not _PRIVATE_HEAD.search(head):
+        issues.append("header_after_checks")
     keys: set[str] = set()
     for check in doc["checks"]:
         if check["key"] in keys:
@@ -111,10 +117,8 @@ def sender_issues(body: str) -> list[str]:
             if "summary" in check or "summary" in (check.get("last_problem") or {}):
                 issues.append("private_summary")
             preset = check.get("origin") == "preset"
-            if (
-                check["key"] not in _PRESET_KEYS
-                if preset
-                else not _WATCH_KEY.fullmatch(check["key"])
+            if check["key"] not in _PRESET_KEYS and not _WATCH_KEY.fullmatch(
+                check["key"]
             ):
                 issues.append("private_key")
             if (
@@ -123,6 +127,8 @@ def sender_issues(body: str) -> list[str]:
                 and not _WATCH_NAME.fullmatch(check["name"])
             ):
                 issues.append("private_name")
+            if "?" in check.get("fix_url", ""):
+                issues.append("private_fix_url")
         if check.get("cause") and check["status"] != "problem":
             issues.append("cause_without_problem")
         if check["group"] in _BATTERY_GROUPS and (
@@ -136,8 +142,17 @@ def sender_issues(body: str) -> list[str]:
         seen_ok = False
         for item in check.get("items", []):
             if private:
-                if any(f in item for f in ("id", "name", "area", "integration")):
+                if any(
+                    f in item
+                    for f in ("id", "name", "area", "integration", "since", "icon")
+                ):
                     issues.append("private_item_fields")
+                if "state" in item and item["state"] not in _STATES:
+                    issues.append("private_item_state")
+                if ("kind" in item and item["kind"] not in _KINDS) or (
+                    "device_class" in item and item["device_class"] not in _CLASSES
+                ):
+                    issues.append("private_item_kind")
                 if "pct" in (item.get("battery") or {}):
                     issues.append("private_battery_pct")
             elif not _cleaned(item.get("name", "")) and not _cleaned(
