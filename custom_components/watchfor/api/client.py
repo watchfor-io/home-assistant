@@ -634,13 +634,19 @@ class WatchForClient:
             await self.request("GET", f"/homes/{quote(home_id, safe='')}")
         )
 
+    async def rename_home(self, home_id: str, name: str) -> None:
+        """Change a home's name (``PATCH /homes/{id}``)."""
+        await self.request(
+            "PATCH", f"/homes/{quote(home_id, safe='')}", json_body={"name": name}
+        )
+
     async def resume_home(self, home_id: str) -> Home:
         """Resume a paused home (``POST /homes/{id}/resume``)."""
+        # No reason: the contract allows one, but a server that refuses
+        # unknown fields must still resume the home.
         return Home.from_api(
             await self.request(
-                "POST",
-                f"/homes/{quote(home_id, safe='')}/resume",
-                json_body={"reason": "user"},
+                "POST", f"/homes/{quote(home_id, safe='')}/resume", json_body={}
             )
         )
 

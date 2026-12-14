@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.6.0"
+VERSION: Final = "0.6.1"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"

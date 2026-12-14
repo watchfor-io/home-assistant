@@ -1014,7 +1014,7 @@ S["issues"]["z2m_restart"] = {
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Fast geschafft",
-    "description": "**{home}** meldet sich jetzt als ein Zuhause bei WatchFor. Das wird überwacht:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles darunter ist freiwillig; du kannst es später in WatchFor ändern.",
+    "description": "{headline} Das wird überwacht:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles darunter ist freiwillig; du kannst es später in WatchFor ändern.",
     "menu_options": {
         "test_alert": "Testalarm senden",
         "telegram": "Alarme in Telegram",
@@ -1126,6 +1126,12 @@ S["config"]["step"]["package"]["data_description"]["suggestions"] = (
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Alle Zuhause deines Tarifs sind belegt, deshalb hat vorerst jeder Wächter wie bisher einen eigenen WatchFor-Monitor:\n{created}\n\nSobald ein Zuhause frei wird (entferne eines unter WatchFor › Zuhause oder wechsle in einen größeren Tarif), werden sie von selbst ein Zuhause. Bis dahin steht ein Hinweis unter Einstellungen › Reparaturen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen."
+)
+S["config"]["create_entry"]["created_home_paused"] = (
+    "**{home}** ist in WatchFor, aber das Zuhause ist dort **pausiert**: Es gehen keine Alarme raus, bis du es fortsetzt ([Zuhause öffnen]({home_url})). Bis dahin erinnert dich Einstellungen › Reparaturen daran.\n\n[Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen."
+)
+S["config"]["error"]["homes_busy"] = (
+    "WatchFor ist gerade ausgelastet (zu viele Anfragen). Warte kurz und wähle erneut OK: Nichts wurde doppelt eingerichtet."
 )
 S["issues"]["home_paused"] = {
     "title": "Dein WatchFor-Zuhause ist pausiert",

@@ -123,6 +123,7 @@ from .const import (
 )
 from .gone import GoneSensors
 from .home import (
+    PRIVATE_HOME_NAME,
     HomeChannel,
     async_ensure_home_pinger,
     async_get_home_pinger,
@@ -1704,7 +1705,17 @@ class HeartbeatManager:
     # ------------------------------------------------------- planned restarts
 
     def _restart_window_name(self) -> str:
+        if self.home.active and self.home.private:
+            # Private: the window's name in WatchFor names no place.
+            return f"{PRIVATE_HOME_NAME} · {RESTART_WINDOW_SUFFIX}"
         return monitor_name(self.hass, RESTART_WINDOW_SUFFIX)
+
+    def _restart_window_names(self) -> set[str]:
+        """Ours, whichever mode opened it (private mode changes the name)."""
+        return {
+            monitor_name(self.hass, RESTART_WINDOW_SUFFIX),
+            f"{PRIVATE_HOME_NAME} · {RESTART_WINDOW_SUFFIX}",
+        }
 
     def _own_monitors(self) -> list[str]:
         """What a planned restart's window covers: in home mode the home only."""
@@ -1746,21 +1757,44 @@ class HeartbeatManager:
             self._cleanup_restart_windows(), "watchfor restart window cleanup"
         )
 
-    async def _cleanup_restart_windows(self) -> None:
-        """Remove our restart window once pings flow again."""
+    async def _cleanup_restart_windows(self, *, home: bool | None = None) -> None:
+        """Remove our restart window once pings flow again.
+
+        A monitor per watch: a window of our name over our monitors only.
+        A home (``home``, default: in home mode): any window of our name
+        that covers the home's monitor or a monitor this install made before
+        0.6.0. The window a 0.5.x restart opened over its monitors per watch
+        (now retired, or the home itself) would otherwise hold every home
+        alert for its whole length after an upgrade.
+        """
         if not self.can_write:
             return
-        name = self._restart_window_name()
+        names = self._restart_window_names()
+        home_mode = self.home.active if home is None else home
         ours = set(self._own_monitors())
+        if home_mode:
+            ours |= {self.home.monitor_id} - {""}
+            ours |= {
+                str(ref.get("monitor_id"))
+                for ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).values()
+                if isinstance(ref, Mapping) and ref.get("monitor_id")
+            }
         try:
             windows = await self.client.list_maintenance_windows(
                 state="active", max_items=50
             )
             for window in windows:
-                if window.name == name and set(window.monitor_ids) <= ours:
+                covered = set(window.monitor_ids)
+                if window.name not in names or not covered:
+                    continue
+                if covered & ours if home_mode else covered <= ours:
                     await self.client.delete_maintenance_window(window.id)
         except WatchForError as err:
             LOGGER.debug("Could not clean up the restart window: %s", err)
+
+    async def async_cleanup_restart_windows_for_home(self) -> None:
+        """Right after a claim converts: the home alerts at once, not in 15 min."""
+        await self._cleanup_restart_windows(home=True)
 
     # ----------------------------------------------------------- inspection
 

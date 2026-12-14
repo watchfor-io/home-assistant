@@ -4,6 +4,38 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.1 — unreleased
+
+### Fixed
+
+- **Alerts were held for 15 minutes after the upgrade to 0.6.0.** The short
+  "Home Assistant restart" window that 0.5 opens when Home Assistant stops
+  covered the old monitors per watch, and 0.6.0 only removed windows over
+  the home itself, so the window stayed and held every home alert until
+  it ran out. It now goes as soon as the old monitors become the home.
+- **Battery alerts closed and opened again at every restart.** At start-up
+  the integrations behind the batteries (Zigbee2MQTT over MQTT, ZHA …)
+  often load after WatchFor; their batteries counted as "fine" until then,
+  which closed an open low-battery alert, and a minute later it opened
+  again. Until they report after a start, devices and batteries now count
+  as "not known yet", and nothing closes.
+- **Adding the integration again could leave the home paused, while setup
+  said it reports.** When WatchFor refuses to resume a home that was paused
+  on removal, setup now says the home is paused (and how to resume it),
+  and Repairs keeps saying so.
+- **A busy WatchFor looked like "no homes".** A "too many requests" answer
+  during setup now asks you to submit again instead of setting up a
+  monitor per watch, and later registrations wait as WatchFor says.
+
+### Changed
+
+- **Battery news goes at once.** A battery that falls to (or recovers from)
+  low or critical is reported within seconds, not at the next minute.
+- **Private mode keeps your address out of WatchFor.** The home is called
+  "Home" there (registration, reports, the restart window), not Home
+  Assistant's location name, which is often an address and is part of
+  every alert's title.
+
 ## 0.6.0 — unreleased
 
 ### Changed

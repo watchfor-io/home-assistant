@@ -1018,7 +1018,7 @@ S["issues"]["z2m_restart"] = {
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Bijna klaar",
-    "description": "**{home}** meldt zich nu als één huis bij WatchFor. Wat er bewaakt wordt:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles hieronder is optioneel; je kunt het later in WatchFor aanpassen.",
+    "description": "{headline} Wat er bewaakt wordt:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles hieronder is optioneel; je kunt het later in WatchFor aanpassen.",
     "menu_options": {
         "test_alert": "Stuur me een testmelding",
         "telegram": "Meldingen via Telegram",
@@ -1130,6 +1130,12 @@ S["config"]["step"]["package"]["data_description"]["suggestions"] = (
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Alle huizen van je abonnement zijn in gebruik, dus voorlopig heeft elke bewaking zoals vroeger een eigen WatchFor-monitor:\n{created}\n\nZodra er een huis vrij is (verwijder er een in WatchFor › Huizen of kies een groter abonnement), worden ze vanzelf één huis. Tot die tijd staat er een melding onder Instellingen › Reparaties. [Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken."
+)
+S["config"]["create_entry"]["created_home_paused"] = (
+    "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat ([huis openen]({home_url})). Tot dan herinnert Instellingen › Reparaties je eraan.\n\n[Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken."
+)
+S["config"]["error"]["homes_busy"] = (
+    "WatchFor is nu even druk (te veel verzoeken). Wacht een moment en druk opnieuw op Verzenden: er is niets dubbel ingesteld."
 )
 S["issues"]["home_paused"] = {
     "title": "Je WatchFor-huis is gepauzeerd",

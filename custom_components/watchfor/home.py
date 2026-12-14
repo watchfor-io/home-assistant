@@ -536,8 +536,17 @@ async def async_instance_hash(hass: HomeAssistant) -> str:
     return hashlib.sha256(uuid.encode()).hexdigest()
 
 
-def home_name(hass: HomeAssistant) -> str:
-    """The home's name ("Home" when unnamed), at most 120 characters."""
+PRIVATE_HOME_NAME: Final = "Home"
+
+
+def home_name(hass: HomeAssistant, options: Mapping[str, Any] | None = None) -> str:
+    """The home's name ("Home" when unnamed), at most 120 characters.
+
+    With ``options`` in private mode: "Home". Home Assistant's location name
+    is often an address, and the home's name is in every alert's title.
+    """
+    if options is not None and is_private(options):
+        return PRIVATE_HOME_NAME
     return clean_text(hass.config.location_name or "", 120) or "Home"
 
 
@@ -553,7 +562,7 @@ def registration_body(
     body: dict[str, Any] = {
         "platform": "home_assistant",
         "instance_id": instance,
-        "name": home_name(hass),
+        "name": home_name(hass, options),
         "platform_version": ha_version[:40],
         "integration_version": VERSION,
         "time_zone": str(hass.config.time_zone),
@@ -1115,6 +1124,12 @@ class HomeChannel:
             home = await self.manager.client.create_home(
                 body, idempotency_key=self._idempotency_key(body, now)
             )
+        except WatchForRateLimitError as err:
+            # Busy, never "no homes": asked again when WatchFor says.
+            self._register_after = now + timedelta(
+                seconds=max(err.retry_after or RETRY_FAST_SECONDS, 1.0)
+            )
+            return
         except (WatchForNotFoundError, WatchForForbiddenError) as err:
             LOGGER.debug("No homes in WatchFor yet (%s): a monitor per watch", err)
             self._register_after = now + REGISTER_RETRY
@@ -1167,6 +1182,9 @@ class HomeChannel:
         self._sync_issues(home.state)
         if claim is None or (status == CLAIM_LINKED and home.state in SWITCH_STATES):
             # Nothing to keep fed, or the monitors per watch are retired now.
+            # The restart window a 0.5.x restart opened over them goes first:
+            # the home alerts at once.
+            await self.manager.async_cleanup_restart_windows_for_home()
             self._switch(MODE_HOME, "home registered")
             return
         # Deferred (or linked, waiting for a slot): the home's own alive ping
@@ -1448,6 +1466,9 @@ class HomeChannel:
             await self._async_gone_if_token_gone()
             self._checks_later()
             return False
+        except WatchForRateLimitError as err:
+            self._checks_later(err.retry_after)
+            return False
         except WatchForError as err:
             LOGGER.debug("Could not update the home's checks: %s", err.status)
             self._checks_later()
@@ -1490,14 +1511,25 @@ class HomeChannel:
             self._checks_later()
             return False
         self._set_data(private_sent=private)
+        # A home already in WatchFor keeps its stored name; the alert titles
+        # carry it, so it follows the mode too (best effort).
+        try:
+            await self.manager.client.rename_home(
+                self.home_id, home_name(self.hass, self.entry.options)
+            )
+        except WatchForError as err:
+            LOGGER.debug("Home name not changed: %s", err.status)
         return True
 
     @callback
-    def _checks_later(self) -> None:
+    def _checks_later(self, retry_after: float | None = None) -> None:
+        """Again from the minute tick: 1 min doubling to 30, or when told."""
         self._checks_backoff = min(
             max(self._checks_backoff * 2, RETRY_FAST_SECONDS), CHECKS_RETRY_MAX_SECONDS
         )
-        self._checks_retry_at = time.monotonic() + self._checks_backoff
+        self._checks_retry_at = time.monotonic() + max(
+            self._checks_backoff, retry_after or 0.0
+        )
 
     # -------------------------------------------------------------- verdicts
 
@@ -1630,10 +1662,13 @@ class HomeChannel:
         critical = [b for i, b in batteries if i.level == LEVEL_CRITICAL]
         undecided = result is None or (split.hold and result.ok is not False)
 
-        def status(problems: bool) -> str:
+        def status(problems: bool, hold: bool = False) -> str:
+            # Not reported since the start (integration still loading, no
+            # state yet): unknown, never a false "fine" that closes an
+            # incident only to reopen it a minute later.
             if problems:
                 return STATUS_PROBLEM
-            return STATUS_UNKNOWN if undecided else STATUS_OK
+            return STATUS_UNKNOWN if undecided or hold else STATUS_OK
 
         checks: list[Check] = []
         if (d := defs.get(GROUP_DEVICES_OFFLINE)) is not None:
@@ -1644,7 +1679,7 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem),
+                    status=status(problem, split.devices_hold),
                     severity="warning" if problem else "",
                     summary=". ".join(
                         [*split.offline, *split.notes]
@@ -1684,7 +1719,7 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem),
+                    status=status(problem, split.batteries_hold),
                     severity="warning" if problem else "",
                     summary=summary,
                     counts=(
@@ -1706,7 +1741,7 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem),
+                    status=status(problem, split.batteries_hold),
                     severity="critical" if problem else "",
                     summary=describe.text(
                         lang,
@@ -2032,7 +2067,7 @@ class HomeChannel:
 
     def _summary(self, checks: Sequence[Check]) -> str:
         lang = describe.language(self.hass)
-        home = home_name(self.hass)
+        home = home_name(self.hass, self.entry.options)
         problems = [c for c in order_checks(checks) if c.status == STATUS_PROBLEM]
         if problems and self.private:
             # Counts only: no watch's name in the headline.
@@ -2050,7 +2085,7 @@ class HomeChannel:
     def source(self) -> Source:
         """The report's ``source``."""
         return Source(
-            name=home_name(self.hass),
+            name=home_name(self.hass, self.entry.options),
             version=VERSION,
             instance=self.instance,
             platform_version=ha_version,

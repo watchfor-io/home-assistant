@@ -1033,7 +1033,7 @@ S["issues"]["z2m_restart"] = {
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Beveik baigta",
-    "description": "**{home}** dabar praneša WatchFor kaip vieni namai. Kas stebima:\n{watched}\n\n{recipient}\n\n{result}\n\nVisa, kas žemiau, neprivaloma; vėliau tai galite pakeisti WatchFor.",
+    "description": "{headline} Kas stebima:\n{watched}\n\n{recipient}\n\n{result}\n\nVisa, kas žemiau, neprivaloma; vėliau tai galite pakeisti WatchFor.",
     "menu_options": {
         "test_alert": "Atsiųsti bandomąjį įspėjimą",
         "telegram": "Gauti įspėjimus per Telegram",
@@ -1143,6 +1143,12 @@ S["config"]["step"]["package"]["data_description"]["suggestions"] = (
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Visi jūsų plano namai jau užimti, todėl kol kas kiekviena patikra turi savo WatchFor monitorių, kaip anksčiau:\n{created}\n\nKai tik atsilaisvins vieta namams (pašalinkite vienus WatchFor › Namai arba pereikite į didesnį planą), jie patys taps vienais namais. Iki tol tai primins pastaba Nustatymai › Taisymai. [Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
+)
+S["config"]["create_entry"]["created_home_paused"] = (
+    "**{home}** yra WatchFor, bet namai ten **pristabdyti**: įspėjimai nesiunčiami, kol jų neatnaujinsite ([atverti namus]({home_url})). Iki tol tai primins Nustatymai › Taisymai.\n\n[Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
+)
+S["config"]["error"]["homes_busy"] = (
+    "WatchFor šiuo metu užimtas (per daug užklausų). Palaukite akimirką ir vėl spauskite Pateikti: niekas nebuvo sukurta du kartus."
 )
 S["issues"]["home_paused"] = {
     "title": "Jūsų WatchFor namai pristabdyti",

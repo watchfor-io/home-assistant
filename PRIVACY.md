@@ -69,8 +69,8 @@ names*) or not (*Private: names stay in Home Assistant*). It is off unless
 you choose it, and you can change it any time under *Configure › Advanced
 settings*. In private mode the reports send **verdicts and counts only**:
 
-- **Still sent:** the home's name, the hashed instance id, the Home
-  Assistant version, time zone and language; per watch its key, group,
+- **Still sent:** the hashed instance id, the Home Assistant version, time
+  zone and language; per watch its key, group,
   status, since when, whether sensors were removed, the counts and when a
   short-lived problem started and cleared; per row only OK or not, and its
   kind, state and device class from fixed lists (a state is one of "Wet",
@@ -84,6 +84,12 @@ settings*. In private mode the reports send **verdicts and counts only**:
   are called "Watch 1", "Watch 2" … (built-in ones keep their fixed names,
   like "Low batteries"); their keys are random or fixed and never made from
   a name. Monitors per watch (without a home) get the same generic names.
+- **The home's name (0.6.1):** in private mode the home is called "Home" in
+  WatchFor: in its registration, in every report and in the name of the
+  short "Home Assistant restart" window. Home Assistant's own location
+  name (often an address) is in every alert's title otherwise, so it stays
+  in Home Assistant. Turning private mode on renames a home that is already
+  in WatchFor; turning it off gives it the location name again.
 - **In WatchFor** an alert then reads "Water leak · 1 sensor reports a
   problem", and you open Home Assistant to see which one. WatchFor removes
   names even if an older version were to send them. Home Assistant tells

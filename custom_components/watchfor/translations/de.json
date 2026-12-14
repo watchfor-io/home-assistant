@@ -109,7 +109,7 @@
       },
       "watched": {
         "title": "Fast geschafft",
-        "description": "**{home}** meldet sich jetzt als ein Zuhause bei WatchFor. Das wird überwacht:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles darunter ist freiwillig; du kannst es später in WatchFor ändern.",
+        "description": "{headline} Das wird überwacht:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles darunter ist freiwillig; du kannst es später in WatchFor ändern.",
         "menu_options": {
           "test_alert": "Testalarm senden",
           "telegram": "Alarme in Telegram",
@@ -154,7 +154,8 @@
       "invalid_auth": "Dieser Schlüssel funktioniert nicht. Stelle sicher, dass du den ganzen Schlüssel kopiert hast und er nicht widerrufen wurde.",
       "cannot_connect": "WatchFor ist nicht erreichbar. Prüfe die Internetverbindung von Home Assistant und versuche es erneut.",
       "plan_limit": "Dafür braucht es {needed} Monitore, dein Tarif hat aber nur {free_slots} frei. Entferne ein paar Haken oder wähle einen größeren Tarif.",
-      "unknown": "Etwas Unerwartetes ist schiefgelaufen. Versuche es erneut."
+      "unknown": "Etwas Unerwartetes ist schiefgelaufen. Versuche es erneut.",
+      "homes_busy": "WatchFor ist gerade ausgelastet (zu viele Anfragen). Warte kurz und wähle erneut OK: Nichts wurde doppelt eingerichtet."
     },
     "abort": {
       "already_configured": "Diese WatchFor-Organisation ist bereits verbunden.",
@@ -181,7 +182,8 @@
       "default": "WatchFor ist verbunden.",
       "created_home_more": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAußerdem angelegt:\n{created}\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen.",
       "created_home": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen.",
-      "created_waiting": "Alle Zuhause deines Tarifs sind belegt, deshalb hat vorerst jeder Wächter wie bisher einen eigenen WatchFor-Monitor:\n{created}\n\nSobald ein Zuhause frei wird (entferne eines unter WatchFor › Zuhause oder wechsle in einen größeren Tarif), werden sie von selbst ein Zuhause. Bis dahin steht ein Hinweis unter Einstellungen › Reparaturen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen."
+      "created_waiting": "Alle Zuhause deines Tarifs sind belegt, deshalb hat vorerst jeder Wächter wie bisher einen eigenen WatchFor-Monitor:\n{created}\n\nSobald ein Zuhause frei wird (entferne eines unter WatchFor › Zuhause oder wechsle in einen größeren Tarif), werden sie von selbst ein Zuhause. Bis dahin steht ein Hinweis unter Einstellungen › Reparaturen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen.",
+      "created_home_paused": "**{home}** ist in WatchFor, aber das Zuhause ist dort **pausiert**: Es gehen keine Alarme raus, bis du es fortsetzt ([Zuhause öffnen]({home_url})). Bis dahin erinnert dich Einstellungen › Reparaturen daran.\n\n[Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen."
     }
   },
   "options": {

@@ -473,6 +473,7 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "delete_home": AsyncMock(return_value=None),
         "pause_home": AsyncMock(return_value=None),
         "resume_home": AsyncMock(return_value=None),
+        "rename_home": AsyncMock(return_value=None),
         "homes_available": AsyncMock(return_value=False),
         "put_home_checks": AsyncMock(return_value=None),
         "home_test_alert": AsyncMock(return_value=()),

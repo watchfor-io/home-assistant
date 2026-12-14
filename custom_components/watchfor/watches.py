@@ -661,6 +661,11 @@ class DeviceSplit:
     batteries: int = 0
     # Just restarted, something not reported yet: no verdict yet.
     hold: bool = True
+    # The same, per check: a device, or a battery, not reported since the
+    # start (its integration still loading, no state yet): that check is
+    # unknown, whatever the others say.
+    devices_hold: bool = False
+    batteries_hold: bool = False
 
 
 class DeviceHealthEvaluator(Evaluator):
@@ -712,6 +717,7 @@ class DeviceHealthEvaluator(Evaluator):
         # The last evaluation split into offline devices, low and critical
         # batteries (one report check each).
         self.split = DeviceSplit()
+        self._battery_unsub: CALLBACK_TYPE | None = None
         self.exclude_entities = set(options.get(CONF_EXCLUDE_ENTITIES) or [])
         self.exclude_devices = set(options.get(CONF_EXCLUDE_DEVICES) or [])
         self.excluded_integrations = set(
@@ -839,6 +845,50 @@ class DeviceHealthEvaluator(Evaluator):
             "batteries": len([d for d in watched if d not in self.battery_excluded]),
         }
         self._dirty = False
+        self._track_batteries()
+
+    @callback
+    def _track_batteries(self) -> None:
+        """A battery crossing into (or out of) low or critical: news at once.
+
+        Everything else device health looks at waits for the minute tick.
+        """
+        if self._battery_unsub is not None:
+            self._battery_unsub()
+            self._battery_unsub = None
+        if self._on_change is not None and self._batteries:
+            self._battery_unsub = async_track_state_change_event(
+                self.hass, list(self._batteries), self._battery_changed
+            )
+
+    @callback
+    def _battery_changed(self, event: Event[Any]) -> None:
+        entity_id = str(event.data["entity_id"])
+        old = self._battery_grade(entity_id, event.data.get("old_state"))
+        if old != self._battery_grade(entity_id, event.data.get("new_state")):
+            self._changed()
+
+    def _battery_grade(self, entity_id: str, state: State | None) -> str | None:
+        """ok, low or critical by the person's limits (None: no level)."""
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        device_id = self._batteries.get(entity_id, ("", None))[0]
+        safety = device_id in self.safety_devices
+        if entity_id.startswith("binary_sensor."):
+            return binary_battery_level(state.state == "on", safety=safety)
+        try:
+            value = float(state.state)
+        except ValueError:
+            return None
+        return battery_level(battery_pct(value), safety, self.battery_limits)
+
+    @callback
+    @override
+    def stop(self) -> None:
+        if self._battery_unsub is not None:
+            self._battery_unsub()
+            self._battery_unsub = None
+        super().stop()
 
     def _abandoned(
         self,
@@ -892,6 +942,27 @@ class DeviceHealthEvaluator(Evaluator):
         if self._dirty:
             self._rebuild()
         return len({device_id for device_id, _, _ in self._entities.values()})
+
+    def _starting(self, entry_id: str | None, now: datetime) -> bool:
+        """An integration not loaded YET in the first minutes after a start.
+
+        At start-up most integrations load after WatchFor: their devices
+        and batteries are no leftovers then, only not reported yet.
+        """
+        booted = self._booted_at
+        if entry_id is None or booted is None or now - booted >= STARTUP_HOLD_MAX:
+            return False
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        return (
+            entry is not None
+            and entry.disabled_by is None
+            and entry.state
+            in (
+                ConfigEntryState.NOT_LOADED,
+                ConfigEntryState.SETUP_IN_PROGRESS,
+                ConfigEntryState.SETUP_RETRY,
+            )
+        )
 
     def _usable(self, entry_id: str | None, state: State | None) -> bool:
         if not self.ignore_orphaned:
@@ -950,9 +1021,13 @@ class DeviceHealthEvaluator(Evaluator):
         # A device counts as unavailable when ALL its watched entities are.
         per_device: dict[str, list[State]] = {}
         platform_of: dict[str, str] = {}
+        devices_waiting = False
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
             if not self._usable(entry_id, state):
+                # Its integration still loading after a start: not reported
+                # yet (never a leftover, never "fine").
+                devices_waiting = devices_waiting or self._starting(entry_id, now)
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
                 skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
@@ -1058,6 +1133,7 @@ class DeviceHealthEvaluator(Evaluator):
         batteries = 0
         levels: dict[str, list[Any]] = self.memory.data.setdefault("batteries", {})
         remembered = False
+        batteries_waiting = False
         for entity_id, (device_id, entry_id) in self._batteries.items():
             state = hass.states.get(entity_id)
             last_known = False
@@ -1068,12 +1144,15 @@ class DeviceHealthEvaluator(Evaluator):
                 at = dt_util.parse_datetime(known[1]) if known else None
                 if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
                     waiting = True
+                    batteries_waiting = True
                     continue
                 state = State(
                     entity_id, str(known[0]), state.attributes if state else {}
                 )
                 last_known = True
             if not self._usable(entry_id, state):
+                # Its integration still loading after a start: not reported.
+                batteries_waiting = batteries_waiting or self._starting(entry_id, now)
                 continue
             if any(device_id in group for _, group in skipped.values()):
                 continue
@@ -1276,7 +1355,9 @@ class DeviceHealthEvaluator(Evaluator):
             )
         booted = self._booted_at
         hold = min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
-        holding = waiting and booted is not None and now - booted < hold
+        starting = booted is not None and now - booted < hold
+        waiting = waiting or devices_waiting or batteries_waiting
+        holding = waiting and starting
         self.split = DeviceSplit(
             offline=tuple(offline_parts),
             offline_problems=problems - len(low),
@@ -1286,6 +1367,8 @@ class DeviceHealthEvaluator(Evaluator):
             critical=tuple(sorted(critical)),
             batteries=batteries,
             hold=holding,
+            devices_hold=devices_waiting and starting,
+            batteries_hold=batteries_waiting and starting,
         )
         if parts:
             return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))

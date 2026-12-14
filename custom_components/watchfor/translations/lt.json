@@ -109,7 +109,7 @@
       },
       "watched": {
         "title": "Beveik baigta",
-        "description": "**{home}** dabar praneša WatchFor kaip vieni namai. Kas stebima:\n{watched}\n\n{recipient}\n\n{result}\n\nVisa, kas žemiau, neprivaloma; vėliau tai galite pakeisti WatchFor.",
+        "description": "{headline} Kas stebima:\n{watched}\n\n{recipient}\n\n{result}\n\nVisa, kas žemiau, neprivaloma; vėliau tai galite pakeisti WatchFor.",
         "menu_options": {
           "test_alert": "Atsiųsti bandomąjį įspėjimą",
           "telegram": "Gauti įspėjimus per Telegram",
@@ -154,7 +154,8 @@
       "invalid_auth": "Šis raktas neveikia. Patikrinkite, ar nukopijavote visą raktą ir ar jis neatšauktas.",
       "cannot_connect": "Nepavyksta pasiekti WatchFor. Patikrinkite Home Assistant interneto ryšį ir bandykite dar kartą.",
       "plan_limit": "Tam reikia {needed} monitorių, o jūsų plane laisvų yra {free_slots}. Atžymėkite kelias patikras arba pakeiskite planą.",
-      "unknown": "Įvyko netikėta klaida. Bandykite dar kartą."
+      "unknown": "Įvyko netikėta klaida. Bandykite dar kartą.",
+      "homes_busy": "WatchFor šiuo metu užimtas (per daug užklausų). Palaukite akimirką ir vėl spauskite Pateikti: niekas nebuvo sukurta du kartus."
     },
     "abort": {
       "already_configured": "Ši WatchFor organizacija jau prijungta.",
@@ -181,7 +182,8 @@
       "default": "WatchFor prijungtas.",
       "created_home_more": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
       "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
-      "created_waiting": "Visi jūsų plano namai jau užimti, todėl kol kas kiekviena patikra turi savo WatchFor monitorių, kaip anksčiau:\n{created}\n\nKai tik atsilaisvins vieta namams (pašalinkite vienus WatchFor › Namai arba pereikite į didesnį planą), jie patys taps vienais namais. Iki tol tai primins pastaba Nustatymai › Taisymai. [Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
+      "created_waiting": "Visi jūsų plano namai jau užimti, todėl kol kas kiekviena patikra turi savo WatchFor monitorių, kaip anksčiau:\n{created}\n\nKai tik atsilaisvins vieta namams (pašalinkite vienus WatchFor › Namai arba pereikite į didesnį planą), jie patys taps vienais namais. Iki tol tai primins pastaba Nustatymai › Taisymai. [Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
+      "created_home_paused": "**{home}** yra WatchFor, bet namai ten **pristabdyti**: įspėjimai nesiunčiami, kol jų neatnaujinsite ([atverti namus]({home_url})). Iki tol tai primins Nustatymai › Taisymai.\n\n[Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
     }
   },
   "options": {

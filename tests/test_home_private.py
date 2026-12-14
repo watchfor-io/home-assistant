@@ -100,7 +100,9 @@ async def test_a_private_report_names_nothing(
     critical = check(doc, "batteries_critical")
     assert critical["name"] == "Critical batteries"
     assert all("pct" not in i["battery"] for i in critical["items"])
-    assert doc["summary"] == "test home · 3 checks report a problem"
+    # No place in a private report: "Home", never the location's name.
+    assert doc["summary"] == "Home · 3 checks report a problem"
+    assert doc["source"]["name"] == "Home"
 
 
 async def test_the_switch_renames_without_new_checks(

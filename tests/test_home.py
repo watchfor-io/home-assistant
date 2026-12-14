@@ -40,6 +40,7 @@ from custom_components.watchfor.const import (
     CONF_PRESETS,
     CONF_WATCHES,
     DOMAIN,
+    VERSION,
 )
 from custom_components.watchfor.home import (
     MODE_HOME,
@@ -219,7 +220,7 @@ async def test_check_defs_and_groups(hass: HomeAssistant) -> None:
     )
     body = registration_body(hass, "a" * 64, options, {"legacy_monitor_ids": {}})
     assert body["platform"] == "home_assistant"
-    assert body["integration_version"] == "0.6.0"
+    assert body["integration_version"] == VERSION
     assert body["claim"] == {"legacy_monitor_ids": {}}
     assert len(body["checks"]) == 7
 

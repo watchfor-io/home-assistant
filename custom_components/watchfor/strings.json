@@ -109,7 +109,7 @@
       },
       "watched": {
         "title": "Almost done",
-        "description": "**{home}** now reports to WatchFor as one home. What's watched:\n{watched}\n\n{recipient}\n\n{result}\n\nEverything below is optional; you can change it later in WatchFor.",
+        "description": "{headline} What's watched:\n{watched}\n\n{recipient}\n\n{result}\n\nEverything below is optional; you can change it later in WatchFor.",
         "menu_options": {
           "test_alert": "Send me a test alert",
           "telegram": "Get alerts in Telegram",
@@ -154,7 +154,8 @@
       "invalid_auth": "That key doesn't work. Check that you copied the whole key and that it wasn't revoked.",
       "cannot_connect": "Can't reach WatchFor. Check the internet connection of Home Assistant and try again.",
       "plan_limit": "That needs {needed} monitors but your plan has {free_slots} free. Untick a few items or upgrade the plan.",
-      "unknown": "Something unexpected went wrong. Try again."
+      "unknown": "Something unexpected went wrong. Try again.",
+      "homes_busy": "WatchFor is busy right now (too many requests). Wait a moment and press Submit again: nothing was set up twice."
     },
     "abort": {
       "already_configured": "This WatchFor organization is already connected.",
@@ -181,7 +182,8 @@
       "default": "WatchFor is connected.",
       "created_home_more": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "created_home": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_waiting": "Your plan's homes are all in use, so for now each watch has its own WatchFor monitor, as before:\n{created}\n\nAs soon as a home is free (remove one in WatchFor › Homes, or move to a bigger plan), they become one home by themselves. Until then a note in Settings › Repairs says so. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+      "created_waiting": "Your plan's homes are all in use, so for now each watch has its own WatchFor monitor, as before:\n{created}\n\nAs soon as a home is free (remove one in WatchFor › Homes, or move to a bigger plan), they become one home by themselves. Until then a note in Settings › Repairs says so. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_home_paused": "**{home}** is in WatchFor, but the home is **paused** there: no alerts go out until you resume it ([open the home]({home_url})). Settings › Repairs reminds you until then.\n\n[What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
     }
   },
   "options": {

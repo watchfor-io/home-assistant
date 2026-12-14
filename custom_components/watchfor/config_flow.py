@@ -54,6 +54,7 @@ from .api import (
     WatchForClient,
     WatchForError,
     WatchForForbiddenError,
+    WatchForRateLimitError,
     normalize_server,
 )
 from .auth import (
@@ -215,6 +216,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         # or resumed a paused one (paused again if the setup is closed).
         self._home_created = False
         self._home_resumed = False
+        # A paused home that could not be resumed: no alerts until it is.
+        self._home_paused = False
         # WatchFor has homes for this organization (None: not asked yet).
         self._homes: bool | None = None
         self._options: dict[str, Any] = {}
@@ -625,6 +628,20 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             "privacy_url": PRIVACY_URL,
         }
 
+    def _package_busy(self) -> ConfigFlowResult:
+        """WatchFor said "too many requests": the same choices, submit again."""
+        placeholders = self._package_placeholders()
+        placeholders.setdefault("needed", "0")
+        return self.async_show_form(
+            step_id="package",
+            data_schema=self.add_suggested_values_to_schema(
+                self._package_schema(), self._package_input
+            ),
+            errors={"base": "homes_busy"},
+            description_placeholders=placeholders,
+            last_step=True,
+        )
+
     async def async_step_package(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -633,6 +650,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         if self._homes is None and self._client is not None:
             try:
                 self._homes = await self._client.homes_available()
+            except WatchForRateLimitError:
+                # Busy is no answer: the home is asked for (POST decides).
+                self._homes = True
             except WatchForError as err:
                 _LOGGER.debug("Homes not known (%s): monitors per watch", err)
                 self._homes = False
@@ -787,7 +807,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         # kind's preset key (named "Water leak" even in private mode).
         assign_check_keys(self.hass, options[CONF_WATCHES], set())
         if self._can_write:
-            self._home = await self._async_register_home(client, options)
+            try:
+                self._home = await self._async_register_home(client, options)
+            except WatchForRateLimitError:
+                return self._package_busy()
         waiting = self._home is not None and self._home.state == STATE_WAITING_FOR_SLOT
         if self._home is not None and not waiting:
             # One channel for the whole home: no monitor per watch. The home's
@@ -887,6 +910,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         ).hexdigest()[:32]
         try:
             home = await client.create_home(body, idempotency_key=key)
+        except WatchForRateLimitError:
+            # Busy, never "no homes": the person submits again in a moment.
+            raise
         except WatchForError as err:
             _LOGGER.debug("No home in WatchFor (%s): a monitor per watch", err)
             return None
@@ -899,7 +925,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             try:
                 resumed = await client.resume_home(home.id)
             except WatchForError as err:
+                # Still paused: setup says so, and Repairs keeps saying it.
                 _LOGGER.debug("Home not resumed: %s", err)
+                self._home_paused = True
             else:
                 self._home_resumed = True
                 home = replace(
@@ -967,6 +995,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             else ["finish", "email", "test_alert", "telegram", "app"],
             description_placeholders={
                 "home": home_name(self.hass),
+                # Paused in WatchFor (re-added, resume refused): said first.
+                "headline": describe.text(
+                    describe.language(self.hass),
+                    "home_headline_paused" if self._home_paused else "home_headline",
+                    home=markdown_text(home_name(self.hass)),
+                ),
                 "watched": "\n".join(
                     f"- {line}" for line in watched_lines(self.hass, self._options)
                 ),
@@ -1140,7 +1174,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             title=title,
             data=self._entry_data,
             options=self._options,
-            description="created_home_more" if self._created else "created_home",
+            description="created_home_paused"
+            if self._home_paused
+            else "created_home_more"
+            if self._created
+            else "created_home",
             description_placeholders={
                 "home": home_name(self.hass),
                 "home_url": self._home.dashboard_url

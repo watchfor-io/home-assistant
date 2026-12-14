@@ -149,9 +149,12 @@ async def test_the_other_home_calls() -> None:
     assert await client.start_home_alert_route(home_id, "email") == {}
     await client.pause_home(home_id)
     assert fake.calls[-1][2]["json"] == {"reason": "integration_removed"}
+    fake.patch(f"{BASE}/homes/{home_id}", payload={"id": home_id})
+    await client.rename_home(home_id, "Home")
+    assert fake.calls[-1][2]["json"] == {"name": "Home"}
     resumed = await client.resume_home(home_id)
     assert resumed.state == "waiting_first_report"
-    assert fake.calls[-1][2]["json"] == {"reason": "user"}
+    assert fake.calls[-1][2]["json"] == {}
 
 
 def test_tolerant_parsing() -> None:
