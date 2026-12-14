@@ -341,3 +341,19 @@ async def test_actions_are_admin_only(
             blocking=True,
             context=Context(user_id=hass_read_only_user.id),
         )
+
+
+async def test_device_with_unusual_identifier_is_not_a_monitor(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """0.5.2: a device whose identifier is not a pair is skipped, not a crash."""
+    other = MockConfigEntry(domain="legacy_thing")
+    other.add_to_hass(hass)
+    odd = device_registry.async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("legacy_thing",)}, name="Odd"
+    )
+    with pytest.raises(ServiceValidationError) as err:
+        await call(hass, "acknowledge_incident", {"device_id": odd.id})
+    assert err.value.translation_key == "not_a_monitor"

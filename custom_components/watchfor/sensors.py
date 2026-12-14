@@ -95,7 +95,7 @@ _NOISE: Final = frozenset(
 )
 
 
-def hardware_ids(*texts: str | None) -> set[str]:
+def hardware_ids(*texts: object) -> set[str]:
     """Zigbee IEEE (``ieee:<16 hex>``) and MAC (``mac:<12 hex>``) addresses in texts.
 
     ZHA writes ``00:15:8d:00:01:23:45:67``, Zigbee2MQTT ``0x00158d0001234567``;
@@ -103,7 +103,7 @@ def hardware_ids(*texts: str | None) -> set[str]:
     """
     found: set[str] = set()
     for text in texts:
-        if not text:
+        if not isinstance(text, str) or not text:
             continue
         low = text.lower()
         found.update(f"ieee:{m.replace(':', '')}" for m in _COLON8.findall(low))
@@ -206,8 +206,10 @@ def snapshot(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
             snap["device_id"] = entry.device_id
             snap["device_name"] = device.name_by_user or device.name
             area_id = area_id or device.area_id
-            texts += [ident for _, ident in device.identifiers]
-            texts += [conn for _, conn in getattr(device, "connections", ())]
+            texts += _pair_values(device.identifiers)
+            texts += _pair_values(
+                device.connections if isinstance(device, dr.DeviceEntry) else ()
+            )
         if area_id and (area := ar.async_get(hass).async_get_area(area_id)):
             snap["area"] = area.name
     if hw := sorted(hardware_ids(*texts)):
@@ -259,15 +261,6 @@ def snapshot_from_registry(
         "created_at": deleted.created_at.isoformat(),
         "from_registry": True,
     }
-    if hardware:
-        for device in _deleted_devices(hass):
-            texts = _pair_values(getattr(device, "identifiers", ())) + _pair_values(
-                getattr(device, "connections", ())
-            )
-            name_by_user = getattr(device, "name_by_user", None)
-            if name_by_user and set(hardware) & hardware_ids(*texts):
-                snap["device_name"] = name_by_user
-                break
     if deleted.area_id and (area := ar.async_get(hass).async_get_area(deleted.area_id)):
         snap["area"] = area.name
     return {k: v for k, v in snap.items() if v not in (None, "", [])}
@@ -289,18 +282,6 @@ def _pair_values(pairs: Iterable[Any]) -> list[str]:
         ):
             values.append(pair[1])
     return values
-
-
-def _deleted_devices(hass: HomeAssistant) -> list[Any]:
-    """Devices the registry still remembers after removal, or none.
-
-    ``deleted_devices`` is an internal detail Home Assistant plans to remove;
-    when it is gone (or unreadable) the remembered device name is skipped.
-    """
-    try:
-        return list(dr.async_get(hass).deleted_devices.values())
-    except Exception:  # noqa: BLE001 - optional detail, never fatal
-        return []
 
 
 def guess_class(entity_id: str) -> str | None:
@@ -442,8 +423,10 @@ def candidates(
         device = devices.async_get(entry.device_id) if entry.device_id else None
         texts: list[str | None] = [entry.unique_id]
         if device is not None:
-            texts += [ident for _, ident in device.identifiers]
-            texts += [conn for _, conn in getattr(device, "connections", ())]
+            texts += _pair_values(device.identifiers)
+            texts += _pair_values(
+                device.connections if isinstance(device, dr.DeviceEntry) else ()
+            )
         score, reason = 0, "same_kind"
         if (hardware and hardware & hardware_ids(*texts)) or (
             snap.get("device_id") and entry.device_id == snap.get("device_id")
@@ -753,7 +736,7 @@ def why_cant_report(hass: HomeAssistant, entity_id: str) -> tuple[str, bool] | N
     if entry.device_id is None:
         return None
     device = dr.async_get(hass).async_get(entry.device_id)
-    via = getattr(device, "via_device_id", None)
+    via = device.via_device_id if isinstance(device, dr.DeviceEntry) else None
     if via is None:
         return None
     for coordinator in async_find_coordinators(hass):

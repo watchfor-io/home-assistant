@@ -114,8 +114,15 @@ def _monitor_ids(
     for device_id in devices:
         device = registry.async_get(device_id)
         found = False
-        for domain, identifier in device.identifiers if device else ():
-            if domain == DOMAIN and identifier.startswith("monitor_"):
+        for pair in device.identifiers if device else ():
+            if not (isinstance(pair, (tuple, list)) and len(pair) >= 2):
+                continue
+            domain, identifier = pair[0], pair[1]
+            if (
+                domain == DOMAIN
+                and isinstance(identifier, str)
+                and identifier.startswith("monitor_")
+            ):
                 ids.append(identifier.removeprefix("monitor_"))
                 found = True
         if not found:

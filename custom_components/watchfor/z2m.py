@@ -169,7 +169,8 @@ def relevant_sensors(hass: HomeAssistant, options: Mapping[str, Any]) -> list[st
         if entry.domain != "binary_sensor" or not entry.device_id:
             continue
         device = devices.async_get(entry.device_id)
-        if getattr(device, "via_device_id", None) not in bridges:
+        via = device.via_device_id if isinstance(device, dr.DeviceEntry) else None
+        if via not in bridges:
             continue
         device_class = entry.device_class or entry.original_device_class
         battery = any(
