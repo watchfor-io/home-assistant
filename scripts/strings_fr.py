@@ -1037,7 +1037,7 @@ S["config"]["step"]["watched"] = {
         "telegram": "Ouvre le bot WatchFor : appuyez sur Démarrer, puis revenez.",
         "app": "Des alertes push sur votre téléphone.",
         "email": "À l'adresse e-mail de votre compte WatchFor.",
-        "finish": "La maison apparaît dans WatchFor en quelques secondes. Tout ce qui suit est facultatif.",
+        "finish": "La maison apparaît dans WatchFor en quelques secondes.",
     },
 }
 S["config"]["step"]["app"] = {

@@ -1046,7 +1046,7 @@ S["config"]["step"]["watched"] = {
         "telegram": "Atveria WatchFor botą: paspauskite „Start“ ir grįžkite.",
         "app": "Įspėjimai tiesiai į telefoną.",
         "email": "Jūsų WatchFor paskyros el. pašto adresu.",
-        "finish": "Namai WatchFor atsiras per kelias sekundes. Visa kita žemiau – nebūtina.",
+        "finish": "Namai WatchFor atsiras per kelias sekundes.",
     },
 }
 S["config"]["step"]["app"] = {
