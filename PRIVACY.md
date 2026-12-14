@@ -11,7 +11,7 @@ needs to alert you from outside.
 | A heartbeat ("still here") | every minute (or the period WatchFor sets for your plan), only if *This Home Assistant is online* is on — in a WatchFor home always | an empty request to your private ping URL |
 | A short report for each watch (before 0.6.0, or while WatchFor has no homes for your organization) | when it changes and every 10 minutes | summary `Offline devices (1): Front door unavailable (since 22:01)`, plus one row per watched sensor or device (see below) |
 | One report for the whole home (0.6.0, a WatchFor home) | a few seconds after a change and every 10 minutes | summary `Home · problems (1): Water leak`, plus one block per watch (see "A WatchFor home" below) |
-| Your home's registration (0.6.0) | at setup, on upgrade, and when watches are added or removed | a hash of Home Assistant's instance id, the home's name, the Home Assistant and integration versions, time zone, language, and the list of watches (key, name, group) |
+| Your home's registration (0.6.0) | at setup, on upgrade, and when watches are added or removed | a hash of Home Assistant's instance id, the home's name, the Home Assistant and integration versions, time zone, language, the list of watches (key, name, group), whether private mode is on and, on upgrade, your silence limit and how loud removed sensors alert |
 | The names of the watches and monitors it creates | at setup and when you add a watch | `Test Home · Water leak` |
 | Your home's public address — **only if you tick** *Check if my Home Assistant is reachable from the internet* | once, at setup (and as the target of the HTTPS/certificate checks if you keep them) | `https://ha.example.com` |
 
@@ -58,7 +58,32 @@ instead of one per watch. Compared with the per-watch report it adds:
 
 The setup's optional steps (*Send me a test alert*, Telegram, the WatchFor
 app, email) talk to WatchFor only when you click them; they send nothing
-about your home.
+about your home. Home Assistant opens only WatchFor's own links there: a
+`t.me` bot link, the WatchFor app's Google Play page and a QR image from the
+WatchFor server it is set up with.
+
+### Private mode (0.6.0)
+
+Setup asks whether WatchFor may know your sensors' names (*Share sensor
+names*) or not (*Private: names stay in Home Assistant*). It is off unless
+you choose it, and you can change it any time under *Configure › Advanced
+settings*. In private mode the reports send **verdicts and counts only**:
+
+- **Still sent:** the home's name, the hashed instance id, the Home
+  Assistant version, time zone and language; per watch its key, group,
+  status, since when, whether sensors were removed, the counts and when a
+  short-lived problem started and cleared; per row only OK or not, its kind
+  and state ("Wet", "Offline 30 min"), since when, an icon name, the device
+  class and, for batteries, the level (OK, low, critical) and whether a
+  Safety watch covers the device.
+- **Not sent:** entity ids, sensor, device, area and integration names,
+  summaries, and battery percentages. Your own watches are called "Watch 1",
+  "Watch 2" … (built-in ones keep their fixed names, like "Low batteries");
+  their keys are random and never made from a name. Monitors per watch
+  (without a home) get the same generic names.
+- **In WatchFor** an alert then reads "Watch 1 · 1 sensor reports a
+  problem", and you open Home Assistant to see which one. WatchFor removes
+  names even if an older version were to send them.
 
 **Never sent:** your Home Assistant password or tokens, where people or phones
 are (GPS, addresses, zone names), camera images or URLs, history, energy data,
@@ -101,6 +126,8 @@ WatchFor and is fetched on demand for the card.
   paused, your choice); in a WatchFor home, its check is removed from the
   home.
 - Remove the integration — every monitor it created (and its WatchFor home)
-  is deleted by default.
+  is deleted by default. With *pause* chosen instead, the home is paused in
+  WatchFor (no alerts; its history, checks and plan slot are kept).
+- Closing the setup before *Finish setup* removes the home it just made.
 - WatchFor › Settings › API keys (or Account › Connected apps for sign-in)
   revokes Home Assistant's access at any time.

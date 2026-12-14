@@ -151,8 +151,8 @@ Home Assistant OS (Samba share, Terminal & SSH) and Container:
   <img alt="The setup step 'What should WatchFor watch?' with Home Assistant online, backups, device health and system health" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/setup-light.png">
 </picture>
 
-**Expect alerts right away if something is already wrong** (a battery below
-20 %, an update waiting more than 14 days, an open repair, a device offline for
+**Expect alerts right away if something is already wrong** (a battery at or
+below 20 %, an update waiting more than 14 days, an open repair, a device offline for
 a long time). Untick that watch in the same form, or later add the device to
 *Configure › Advanced settings › Ignore these devices*.
 
@@ -171,7 +171,7 @@ what happens on removal).
 |---|---|---|
 | **This Home Assistant is online** | Home Assistant, its power or its internet stops for 5 min | a heartbeat every minute, sent from the stored ping URL from the first second of setup. WatchFor's monitor uses the plan's shortest heartbeat period (a minute on paid plans, 3 minutes on Free) with a grace that keeps the 5 minutes; *Configure › Advanced settings* shows after how long it alerts. It keeps going even when the WatchFor API is unreachable or the key/sign-in needs renewing (that shows up as a repair, never as a false "offline"). **Planned restarts never alert**: a 15-min maintenance window opens on shutdown and closes when it is back; if it doesn't come back, the alert still goes out |
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
-| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery drops below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; TVs, speakers and consoles that are switched off don't count as offline (on by default; listed in the details as "not counted"; turn it off under *Device health and Zigbee* or in the dashboard's settings); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
+| **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery is at or below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; TVs, speakers and consoles that are switched off don't count as offline (on by default; listed in the details as "not counted"; turn it off under *Device health and Zigbee* or in the dashboard's settings); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
 | **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries. No false alarm after an update: "restart required" notices don't count, other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
@@ -186,7 +186,10 @@ unreachable" alert instead of a "missed" per watch. Device health becomes
 three alerts: devices offline, low batteries (≤ 20 %) and critical batteries
 (≤ 5 %, ≤ 10 % for leak, smoke and door sensors a Safety watch covers). An
 upgrade groups the monitors you already have, keeping their history; until
-WatchFor confirms the home, each watch keeps reporting as below.
+WatchFor confirms the home, each watch keeps reporting as below. Setup asks
+whether WatchFor may know your sensors' names: in **private mode** only
+verdicts and counts leave your home, and your own watches are called
+"Watch 1", "Watch 2" … ([PRIVACY.md](PRIVACY.md)).
 
 Before 0.6.0 (and while WatchFor has no homes for your organization), each
 watch is one WatchFor heartbeat monitor named `<your home> · <watch>`.

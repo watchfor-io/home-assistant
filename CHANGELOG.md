@@ -23,10 +23,13 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   monitor becomes the home (same link, uptime and incidents), and each
   watch's monitor is linked to its check. Until WatchFor confirms the home
   is active, the watches keep reporting to their own monitors exactly as in
-  0.5. A waiting or refused grouping never leaves a watch looking silent.
+  0.5. A waiting or refused grouping never leaves a watch looking silent,
+  and Repairs explains a refusal in plain words. Your silence limit and how
+  loud removed sensors alert move to WatchFor with the grouping; from then
+  on they are set in *WatchFor › Home › Alerting* (the options link there).
   Organizations without homes see no change. If the home is removed in
   WatchFor, the monitors per watch come back and Repairs offers to group
-  them again.
+  them again. A home switched off in WatchFor for a while keeps reporting.
 - **Device health is three alerts.** Offline devices, low batteries and
   critical batteries are now separate. You can route a dying smoke-alarm
   battery differently from a remote at 18 %.
@@ -36,15 +39,28 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ### Added
 
-- **Two battery levels.** Low is at or below 20 %, as before. The new
-  critical level is at or below 5 %, or 10 % for a battery in a leak, smoke
-  or door sensor that a Safety watch covers. You can change both under
-  *Configure › Advanced settings*.
-- **Setup shows what's watched.** After *Start monitoring*, a new step lists
-  what is watched (Safety, devices and batteries, system, your own watches)
-  and who would get an alert. One click sends a test alert, connects
-  Telegram, installs the WatchFor app or picks email. *Finish* links to the
-  home in WatchFor.
+- **Two battery levels.** Low is now *at or below* 20 % (before: below
+  20 %, so a battery at exactly 20 % now counts as low). The new critical
+  level is at or below 5 %, or 10 % for a battery in a leak, smoke or door
+  sensor that a Safety watch covers. You can change both under *Configure ›
+  Advanced settings*. A "battery low" sensor without a percentage shows as
+  low, or critical in a Safety sensor.
+- **Private mode.** Setup asks whether WatchFor may know your sensors'
+  names. In private mode only verdicts and counts leave your home: no
+  sensor, device or room names, no entity ids, no battery percentages, and
+  your own watches are called "Watch 1", "Watch 2" … An alert then says
+  "Watch 1 · 1 sensor reports a problem". Off unless you choose it; change
+  it under *Configure › Advanced settings* (the checks are renamed, not
+  made again).
+- **Setup shows what's watched.** After *Start monitoring*, an *Almost done*
+  step lists what is watched ("1 leak sensor, 1 door/window sensor") and
+  who would get an alert; if nobody would, it says so first and one click
+  picks email. It also sends a test alert, connects Telegram or installs
+  the WatchFor app. *Finish setup* links to the home in WatchFor. Closing
+  the step instead removes the home it made.
+- **No free home on your plan?** Setup then gives each watch its own
+  monitor, as before, and they become one home by themselves once a home
+  is free.
 - **New safety sensors are watched by themselves.** A leak, smoke/gas/CO or
   door sensor paired after setup joins the Safety watch of its kind. If you
   prefer, Repairs can ask first (*Configure › When sensors disappear*).
@@ -56,7 +72,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   watch it adds its status, summary and when a short-lived problem started
   and cleared. For batteries it adds the percentage, the level and whether
   a Safety watch covers the device. Values, units and limits are no longer
-  sent, except a battery's percentage.
+  sent, except a battery's percentage. It also lists what private mode
+  leaves out.
+- Removing the integration with *pause* chosen pauses the home in WatchFor
+  instead of deleting it.
 
 ## 0.5.2 — 2026-12-14
 
