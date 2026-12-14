@@ -63,7 +63,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import describe
-from .abandoned import async_sync_issues, suggestions
+from .abandoned import async_sync_issues, async_sync_stuck_issues, suggestions
 from .api import (
     Monitor,
     WatchForClient,
@@ -125,6 +125,7 @@ from .const import (
     VERSION,
     WATCH_GRACE_SECONDS,
     WATCH_KEEPALIVE_SECONDS,
+    integration_url,
 )
 from .gone import GoneSensors
 from .home import (
@@ -420,6 +421,13 @@ RENAME_REFUSED: Final = "refused"
 RENAME_FAILED: Final = "failed"
 
 
+def _stuck_url(evaluator: object) -> str | None:
+    """Where to fix device health's first failing integration, if any."""
+    if isinstance(evaluator, DeviceHealthEvaluator) and evaluator.stuck:
+        return integration_url(min(evaluator.stuck))
+    return None
+
+
 def removed_monitor_names(
     hass: HomeAssistant,
     options: Mapping[str, Any],
@@ -632,6 +640,7 @@ class HeartbeatManager:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._stopping = False
         self._abandoned_signature: object = None
+        self._stuck_signature: object = None
         # Options changed, reload pending: no report from the old evaluators.
         self._held = False
         self._hold_release: CALLBACK_TYPE | None = None
@@ -1394,6 +1403,7 @@ class HeartbeatManager:
         runner.result = result
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
+            self._sync_stuck(evaluator, now)
             self._rearm(evaluator)
         if isinstance(evaluator, CustomEvaluator):
             self.gone.after_evaluate(runner, evaluator)
@@ -1501,7 +1511,7 @@ class HeartbeatManager:
             values_capable=self.values_capable(runner),
             cause=CAUSE_SENSORS_GONE if gone else None,
             severity=result.severity if result and result.gone_only else None,
-            fix_url=REPAIRS_URL if gone else None,
+            fix_url=REPAIRS_URL if gone else _stuck_url(runner.evaluator),
         )
 
     async def _ping(
@@ -2043,6 +2053,30 @@ class HeartbeatManager:
         LOGGER.debug("Device health checks again: %s", sorted(devices | batteries))
         # One options update, no reload (device health has dropped them).
         self.hass.config_entries.async_update_entry(self.entry, options=options)
+
+    def _sync_stuck(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
+        """Repairs: an integration that ran lately and keeps failing (on change)."""
+        signature = tuple(
+            sorted((d, i.count, i.since) for d, i in evaluator.stuck.items())
+        )
+        if signature == self._stuck_signature:
+            return
+        self._stuck_signature = signature
+        lang = describe.language(self.hass)
+        async_sync_stuck_issues(
+            self.hass,
+            self.entry.entry_id,
+            evaluator.stuck,
+            {
+                d: (
+                    describe.text(
+                        lang, "since", time=describe.format_time(i.since, now)
+                    ),
+                    describe.plural(lang, "device", i.count),
+                )
+                for d, i in evaluator.stuck.items()
+            },
+        )
 
     def _sync_abandoned(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
         """Keep the Repairs suggestions in step (only when the set changes)."""

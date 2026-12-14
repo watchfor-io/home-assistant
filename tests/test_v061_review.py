@@ -5,16 +5,26 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.components.repairs import (
+    process_repair_fix_flow,
+    start_repair_fix_flow,
+)
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.watchfor.api import (
     MaintenanceWindow,
@@ -26,7 +36,9 @@ from custom_components.watchfor.const import (
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
     CONF_REMOVED_MONITORS,
+    CONF_UNAVAILABLE_MINUTES,
     CONF_WATCHES,
+    DOMAIN,
 )
 from custom_components.watchfor.home import MODE_LEGACY
 from custom_components.watchfor.watches import memory_key
@@ -464,3 +476,156 @@ async def test_a_live_monitor_that_refuses_is_tried_again(
     await settle(hass, freezer, 5)
     assert CONF_NAMES_PRIVATE not in entry.data
     assert set(entry.data[CONF_REMOVED_MONITORS]) == {"hb_kept"}
+
+
+@pytest.mark.parametrize("private", [False, True])
+async def test_a_stuck_integration_says_what_to_do(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    hass_storage: dict[str, Any],
+    hass_client: ClientSessionGenerator,
+    issue_registry: ir.IssueRegistry,
+    private: bool,
+) -> None:
+    """The reason line, the integration's page and a Repairs issue with a fix.
+
+    The issue goes by itself when the integration runs again; "Stop watching"
+    leaves it out of device health (undone under Configure).
+    """
+    assert await async_setup_component(hass, "repairs", {})
+    owner = _owner(hass, "fake_zigbee", ConfigEntryState.SETUP_RETRY)
+    _battery_device(hass, owner, "motion", "15")
+    # "Gone after" 5 min (the option drives it; the test client's login
+    # lasts 30 min of frozen time).
+    options = entry_options(**DEVICE_OPTIONS, **{CONF_UNAVAILABLE_MINUTES: 5})
+    if private:
+        options = {**options, CONF_PRIVATE_MODE: True}
+    entry = make_config_entry(
+        data=home_entry_data(private_sent=private), options=options
+    )
+    key = memory_key(entry.entry_id, "device_health")
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {
+            "loaded": {
+                owner.entry_id: (dt_util.utcnow() - timedelta(days=1)).isoformat()
+            }
+        },
+    }
+    await setup_entry(hass, entry)
+    issue = f"integration_down_{entry.entry_id}_fake_zigbee"
+    await settle(hass, freezer, 5)
+    assert issue_registry.async_get_issue(DOMAIN, issue) is None
+    for _ in range(6):
+        await settle(hass, freezer, 60)
+    raised = issue_registry.async_get_issue(DOMAIN, issue)
+    assert raised is not None
+    assert raised.is_fixable
+    assert raised.translation_key == "integration_down"
+    placeholders = raised.translation_placeholders or {}
+    assert placeholders["name"] == "fake_zigbee"
+    assert placeholders["devices"] == "1 device"
+    assert placeholders["since"].startswith("since ")
+    offline = _checks(home_ping)["devices_offline"]
+    assert offline["status"] == "problem"
+    if private:
+        # No place, no names: the page without the integration.
+        assert (
+            offline["fix_url"] == "https://my.home-assistant.io/redirect/integration/"
+        )
+        assert "summary" not in offline
+    else:
+        assert offline["fix_url"] == (
+            "https://my.home-assistant.io/redirect/integration/?domain=fake_zigbee"
+        )
+        assert offline["summary"] == (
+            "fake_zigbee isn't running (1 device can't report). Moved them to "
+            "another integration? Disable or delete fake_zigbee in Settings › "
+            "Devices & services"
+        )
+
+    # Running again: the issue goes by itself (and the check is fine).
+    owner.mock_state(hass, ConfigEntryState.LOADED)
+    await settle(hass, freezer, 60)
+    assert issue_registry.async_get_issue(DOMAIN, issue) is None
+    await settle(hass, freezer, 60)
+    assert _checks(home_ping)["devices_offline"]["status"] == "ok"
+    assert "fix_url" not in _checks(home_ping)["devices_offline"]
+
+    # Failing again for the "gone after" time: raised again; stop watching.
+    owner.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    for _ in range(6):
+        await settle(hass, freezer, 60)
+    assert issue_registry.async_get_issue(DOMAIN, issue) is not None
+    client = await hass_client()
+    flow = await start_repair_fix_flow(client, DOMAIN, issue)
+    assert flow["type"] == "menu"
+    assert flow["menu_options"] == ["stop_watching"]
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await process_repair_fix_flow(
+            client, flow["flow_id"], {"next_step_id": "stop_watching"}
+        )
+    assert result["type"] == "create_entry"
+    reload.assert_called_once_with(entry.entry_id)
+    assert "fake_zigbee" in entry.options["device_integrations_excluded"]
+    assert "fake_zigbee" in entry.options["battery_integrations_excluded"]
+    assert issue_registry.async_get_issue(DOMAIN, issue) is None
+    owner.mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+
+async def test_the_legacy_report_links_the_failing_integration(
+    hass: HomeAssistant,
+) -> None:
+    """A monitor per watch: device health's report links the integration too."""
+    from custom_components.watchfor.heartbeats import _stuck_url  # noqa: PLC0415
+    from custom_components.watchfor.watches import (  # noqa: PLC0415
+        DeviceHealthEvaluator,
+        StuckIntegration,
+    )
+
+    evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    assert _stuck_url(evaluator) is None
+    assert _stuck_url(None) is None
+    now = dt_util.utcnow()
+    evaluator.stuck = {
+        "zha": StuckIntegration("zha", "Zigbee Home Automation", 12, now),
+        "deconz": StuckIntegration("deconz", "deCONZ", 1, now),
+    }
+    assert _stuck_url(evaluator) == (
+        "https://my.home-assistant.io/redirect/integration/?domain=deconz"
+    )
+
+
+async def test_a_stamp_from_the_future_proves_nothing(hass: HomeAssistant) -> None:
+    """A "last seen running" more than a day ahead is dropped (clock set wrong)."""
+    from custom_components.watchfor.watches import (  # noqa: PLC0415
+        DeviceHealthEvaluator,
+    )
+
+    failing = _owner(hass, "fake_zigbee", ConfigEntryState.SETUP_ERROR)
+    running = _owner(hass, "fake_cloud", ConfigEntryState.LOADED)
+    _battery_device(hass, failing, "r", "15")
+    _battery_device(hass, running, "s", "80")
+    evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    await evaluator.async_start(AsyncMock())
+    now = dt_util.utcnow()
+    ahead = (now + timedelta(days=2)).isoformat()
+    evaluator.memory.data["loaded"] = {failing.entry_id: ahead, running.entry_id: ahead}
+    evaluator.evaluate(now)
+    # The failing one: no proof of a recent run, a leftover (ignored).
+    assert failing.entry_id not in evaluator.memory.data["loaded"]
+    assert evaluator.split.batteries_hold is False
+    # The running one: stamped again with the real time.
+    assert evaluator.memory.data["loaded"][running.entry_id] == now.isoformat()
+    # A little ahead (within a day) still counts.
+    soon = (now + timedelta(hours=2)).isoformat()
+    evaluator.memory.data["loaded"][failing.entry_id] = soon
+    evaluator.evaluate(now)
+    assert evaluator._lost(failing.entry_id, now) is True
+    evaluator.stop()
+    failing.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    running.mock_state(hass, ConfigEntryState.NOT_LOADED)

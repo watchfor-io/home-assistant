@@ -172,6 +172,16 @@ BATTERY_MEMORY_REFRESH: Final = timedelta(hours=12)
 # move (ZHA → Zigbee2MQTT) retries forever and is a leftover, not news.
 INTEGRATION_LOADED_MEMORY: Final = timedelta(days=7)
 INTEGRATION_LOADED_REFRESH: Final = timedelta(hours=1)
+# A stamp this far ahead (a clock set wrong once) is no proof of a recent run.
+INTEGRATION_LOADED_AHEAD_MAX: Final = timedelta(days=1)
+
+
+def _recent_run(at: datetime | None, now: datetime) -> bool:
+    """A "last seen running" stamp that counts: within the week, not ahead."""
+    return (
+        at is not None
+        and -INTEGRATION_LOADED_AHEAD_MAX <= now - at <= INTEGRATION_LOADED_MEMORY
+    )
 
 
 def memory_key(entry_id: str, watch: str) -> str:
@@ -642,6 +652,16 @@ class AbandonedIntegration:
     since: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class StuckIntegration:
+    """An integration that ran lately and keeps failing to start."""
+
+    domain: str
+    name: str
+    count: int
+    since: datetime
+
+
 # After a restart, a watch waiting for devices or integrations to come back
 # sends nothing for at most this long (WatchFor expects a report at least
 # every 10 minutes plus an hour's grace).
@@ -752,6 +772,8 @@ class DeviceHealthEvaluator(Evaluator):
         self._scope: dict[str, int] = {}
         self._integration_devices: dict[str, int] = {}
         self.abandoned: dict[str, AbandonedIntegration] = {}
+        # Integrations that ran lately and keep failing (a Repairs issue).
+        self.stuck: dict[str, StuckIntegration] = {}
         self._down_since: dict[str, datetime] = {}
         self._dirty = True
         self.restart_grace = timedelta(
@@ -1005,7 +1027,11 @@ class DeviceHealthEvaluator(Evaluator):
             if state is ConfigEntryState.LOADED:
                 self._failing_since.pop(entry_id, None)
                 at = dt_util.parse_datetime(loaded.get(entry_id) or "")
-                if at is None or now - at >= INTEGRATION_LOADED_REFRESH:
+                if (
+                    at is None
+                    or not _recent_run(at, now)
+                    or now - at >= INTEGRATION_LOADED_REFRESH
+                ):
                     loaded[entry_id] = now.isoformat()
                     changed = True
             elif state in (ConfigEntryState.SETUP_RETRY, ConfigEntryState.SETUP_ERROR):
@@ -1014,11 +1040,7 @@ class DeviceHealthEvaluator(Evaluator):
                 self._failing_since.pop(entry_id, None)
         for entry_id in list(loaded):
             at = dt_util.parse_datetime(loaded[entry_id])
-            if (
-                entry_id not in watched
-                or at is None
-                or now - at > INTEGRATION_LOADED_MEMORY
-            ):
+            if entry_id not in watched or not _recent_run(at, now):
                 del loaded[entry_id]
                 changed = True
         for entry_id in set(self._failing_since) - watched:
@@ -1036,7 +1058,7 @@ class DeviceHealthEvaluator(Evaluator):
         at = dt_util.parse_datetime(
             self.memory.data.get("loaded", {}).get(entry_id) or ""
         )
-        return at is not None and now - at <= INTEGRATION_LOADED_MEMORY
+        return _recent_run(at, now)
 
     def _stuck(self, entry_id: str | None, now: datetime) -> bool:
         """Lost, and failing for the "gone after" time (a retry is no news)."""
@@ -1107,6 +1129,7 @@ class DeviceHealthEvaluator(Evaluator):
         # devices can't report, which is a problem, said as such.
         self._track_integrations(now)
         stuck: dict[str, set[str]] = {}
+        stuck_since: dict[str, datetime] = {}
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
             if not self._usable(entry_id, state):
@@ -1116,6 +1139,10 @@ class DeviceHealthEvaluator(Evaluator):
                     devices_waiting = True
                 elif self._stuck(entry_id, now):
                     stuck.setdefault(platform, set()).add(device_id)
+                    failing = self._failing_since[str(entry_id)]
+                    stuck_since[platform] = min(
+                        stuck_since.get(platform, failing), failing
+                    )
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
                 skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
@@ -1205,12 +1232,18 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         unavailable.sort()
+        self.stuck = {}
         for platform, stuck_devices in sorted(stuck.items()):
             integration = integration_name(hass, platform)
+            self.stuck[platform] = StuckIntegration(
+                platform, integration, len(stuck_devices), stuck_since[platform]
+            )
+            # What to do about it, in the line itself: a move leaves the old
+            # integration behind, and only its owner can retire it.
             stuck_parts.append(
                 describe.text(
                     self.lang,
-                    "note_integration_down",
+                    "integration_stuck",
                     integration=integration,
                     count=describe.plural(self.lang, "device", len(stuck_devices)),
                 )

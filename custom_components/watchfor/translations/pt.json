@@ -961,6 +961,23 @@
         }
       }
     },
+    "integration_down": {
+      "title": "{name} não está a funcionar: {devices} sem ligação",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} não está a funcionar",
+            "description": "{name} não arranca {since}, por isso o WatchFor conta os seus dispositivos como offline ({devices}). Se moveu estes dispositivos para outra integração (por exemplo, Zigbee2MQTT), desative ou elimine {name} em **Definições › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} devia estar a funcionar, consulte os registos.\n\nOu deixe de vigiar os seus dispositivos aqui (pode anular em Configurar).",
+            "menu_options": {
+              "stop_watching": "Deixar de vigiar os dispositivos de {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Não foi possível alterar: {error}"
+        }
+      }
+    },
     "abandoned_integration": {
       "title": "Se já não utiliza {name}, deixe de monitorizar esta integração",
       "fix_flow": {

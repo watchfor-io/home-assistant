@@ -961,6 +961,23 @@
         }
       }
     },
+    "integration_down": {
+      "title": "{name} não está em execução: {devices} sem conexão",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} não está em execução",
+            "description": "{name} não inicia {since}, então o WatchFor conta os dispositivos dela como offline ({devices}). Se você moveu esses dispositivos para outra integração (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
+            "menu_options": {
+              "stop_watching": "Parar de monitorar os dispositivos de {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Não foi possível alterar: {error}"
+        }
+      }
+    },
     "abandoned_integration": {
       "title": "Se você não usa mais {name}, pare de monitorá-la",
       "fix_flow": {

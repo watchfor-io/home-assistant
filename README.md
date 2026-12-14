@@ -517,6 +517,13 @@ When most of one integration's devices go offline at once, Device health
 shows one row for it; if they stay offline for more than 6 hours (say, ZHA
 after a move to Zigbee2MQTT — not an outage), it suggests in Repairs and on
 the dashboard to stop watching it, open it, or keep watching.
+An integration that ran in the last week and keeps failing to start for the
+*Count as offline after* time counts its devices as offline: "ZHA isn't
+running (12 devices can't report)", with what to do (disable or delete it
+after a move) and a link to its page. Repairs then offers to stop watching
+its devices (undo under *Configure*), and the issue goes by itself once it
+runs again. An entry that hasn't run for a week (left behind after a move)
+is ignored, and so is a short retry.
 
 More WatchFor dashboards: *Settings › Dashboards › Add dashboard ›
 **WatchFor*** (under "Community dashboards"). YAML equivalent:

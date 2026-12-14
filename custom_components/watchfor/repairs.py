@@ -1,7 +1,7 @@
 """Repair flows.
 
 Re-create a deleted heartbeat monitor (or remove its watch); an integration
-that looks abandoned; sensors gone from Home Assistant (0.5.0): replace,
+that looks abandoned, or that ran lately and keeps failing to start; sensors gone from Home Assistant (0.5.0): replace,
 remove or wait, one watch at a time or a whole move from one integration to
 another at once; a waiting watch's sensor that showed up again.
 """
@@ -18,7 +18,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 import probatio
 
-from .abandoned import ISSUE_PREFIX, keep_watching, stop_watching
+from .abandoned import ISSUE_PREFIX, STUCK_ISSUE_PREFIX, keep_watching, stop_watching
 from .api import WatchForError, WatchForNotFoundError
 from .const import (
     CONF_HEARTBEATS,
@@ -209,6 +209,24 @@ class AbandonedIntegrationFlow(RepairsFlow):
         )
         async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED)
         return self.async_create_entry(data={})
+
+
+class IntegrationDownFlow(AbandonedIntegrationFlow):
+    """'<integration> isn't running': stop watching its devices.
+
+    Disabling or deleting the integration in Home Assistant closes it too
+    (the issue says how); stopping is undone under Configure.
+    """
+
+    async def async_step_init(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """One answer: leave its devices (and batteries) out of device health."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["stop_watching"],
+            description_placeholders={"name": self.name, "domain": self.domain},
+        )
 
 
 class SensorSteps:
@@ -820,6 +838,10 @@ async def async_create_fix_flow(
         return RegroupHomeFlow(entry_id)
     if issue_id.startswith(f"{SAFETY_ISSUE_PREFIX}_"):
         return NewSafetySensorFlow(*issue_data(data))
+    if issue_id.startswith(f"{STUCK_ISSUE_PREFIX}_"):
+        return IntegrationDownFlow(
+            str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))
+        )
     if issue_id.startswith(ISSUE_PREFIX):
         return AbandonedIntegrationFlow(
             str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))

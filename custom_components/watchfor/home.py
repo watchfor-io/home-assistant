@@ -87,6 +87,7 @@ from .const import (
     REPAIRS_URL,
     USER_AGENT,
     VERSION,
+    integration_url,
 )
 from .home_report import (
     CAUSE_SENSORS_GONE,
@@ -1703,6 +1704,12 @@ class HomeChannel:
                         max(split.devices - split.offline_problems, 0),
                     ),
                     items=tuple(offline),
+                    # A failing integration: its page (disable or delete it).
+                    fix_url=(
+                        integration_url(min(evaluator.stuck))
+                        if problem and evaluator.stuck
+                        else ""
+                    ),
                 )
             )
         if (d := defs.get(GROUP_BATTERIES_LOW)) is not None:

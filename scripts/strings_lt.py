@@ -709,6 +709,21 @@ S = {
                 "abort": {"failed": "Nepavyko sukurti: {error}"},
             },
         },
+        "integration_down": {
+            "title": "{name} neveikia: {devices} negali pranešti",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} neveikia",
+                        "description": "{name} nepavyksta paleisti {since}, todėl WatchFor laiko jo įrenginius neprisijungusiais ({devices}). Jei šiuos įrenginius perkėlėte į kitą integraciją (pavyzdžiui, Zigbee2MQTT), išjunkite arba ištrinkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei {name} turėtų veikti, peržiūrėkite jo žurnalus.\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
+                        "menu_options": {
+                            "stop_watching": "Nebestebėti {name} įrenginių",
+                        },
+                    }
+                },
+                "abort": {"failed": "Nepavyko pakeisti: {error}"},
+            },
+        },
         "abandoned_integration": {
             "title": "Jei nebenaudojate integracijos {name}, nebestebėkite jos",
             "fix_flow": {

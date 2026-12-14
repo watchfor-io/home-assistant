@@ -712,6 +712,21 @@ S = {
                 "abort": {"failed": "Anlegen fehlgeschlagen: {error}"},
             },
         },
+        "integration_down": {
+            "title": "{name} läuft nicht: {devices} ohne Verbindung",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} läuft nicht",
+                        "description": "{name} startet {since} nicht, daher zählt WatchFor seine Geräte als offline ({devices}). Wenn du diese Geräte in eine andere Integration umgezogen hast (zum Beispiel Zigbee2MQTT), deaktiviere oder lösche {name} unter **Einstellungen › Geräte & Dienste** ([öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn {name} laufen sollte, prüfe seine Protokolle.\n\nOder beende hier die Überwachung seiner Geräte (rückgängig unter „Konfigurieren“).",
+                        "menu_options": {
+                            "stop_watching": "Geräte von {name} nicht mehr überwachen",
+                        },
+                    }
+                },
+                "abort": {"failed": "Konnte nicht geändert werden: {error}"},
+            },
+        },
         "abandoned_integration": {
             "title": "Wenn du {name} nicht mehr nutzt, beende die Überwachung",
             "fix_flow": {

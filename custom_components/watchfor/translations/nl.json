@@ -961,6 +961,23 @@
         }
       }
     },
+    "integration_down": {
+      "title": "{name} draait niet: {devices} zonder verbinding",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} draait niet",
+            "description": "{name} start {since} niet, dus telt WatchFor de apparaten ervan als offline ({devices}). Heb je deze apparaten naar een andere integratie verhuisd (bijvoorbeeld Zigbee2MQTT), schakel {name} dan uit of verwijder het via **Instellingen › Apparaten & diensten** ([openen](/config/integrations/integration/{domain})) en de melding sluit. Hoort {name} te draaien, bekijk dan de logboeken.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
+            "menu_options": {
+              "stop_watching": "Apparaten van {name} niet meer bewaken"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Kon het niet wijzigen: {error}"
+        }
+      }
+    },
     "abandoned_integration": {
       "title": "Gebruik je {name} niet meer? Stop dan met bewaken",
       "fix_flow": {

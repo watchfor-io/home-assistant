@@ -712,6 +712,21 @@ S = {
                 "abort": {"failed": "Impossible de le créer : {error}"},
             },
         },
+        "integration_down": {
+            "title": "{name} ne fonctionne pas : {devices} sans connexion",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} ne fonctionne pas",
+                        "description": "{name} ne démarre plus {since}, WatchFor compte donc ses appareils comme hors ligne ({devices}). Si vous avez déplacé ces appareils vers une autre intégration (par exemple Zigbee2MQTT), désactivez ou supprimez {name} dans **Paramètres › Appareils et services** ([l'ouvrir](/config/integrations/integration/{domain})) et l'alerte se ferme. Si {name} doit fonctionner, consultez ses journaux.\n\nOu arrêtez ici de surveiller ses appareils (annulable dans Configurer).",
+                        "menu_options": {
+                            "stop_watching": "Ne plus surveiller les appareils de {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "Impossible d'appliquer ce choix : {error}"},
+            },
+        },
         "abandoned_integration": {
             "title": "Si vous n'utilisez plus {name}, arrêtez de la surveiller",
             "fix_flow": {

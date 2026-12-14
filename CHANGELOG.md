@@ -37,9 +37,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   default), its devices now count as offline ("Zigbee Home Automation
   isn't running (12 devices can't report)"), and its batteries as "not
   known" (or their last level), never as fine. Before, a 15 % battery could
-  read as OK for hours. An entry left behind after a move (ZHA to
-  Zigbee2MQTT) that hasn't run for a week is still ignored, and a short
-  retry raises nothing.
+  read as OK for hours. The line says what to do ("Moved them to another
+  integration? Disable or delete ZHA in Settings › Devices & services"),
+  WatchFor links the integration's page, and Repairs offers **Stop watching
+  ZHA's devices** (undo under Configure); the issue goes by itself once ZHA
+  runs again. An entry left behind after a move (ZHA to Zigbee2MQTT) that
+  hasn't run for a week is still ignored, and a short retry raises nothing.
 - **Restart windows over more than this install's monitors stay.** Only a
   "Home Assistant restart" window over this install's monitors alone is
   removed; one that also covers, say, your router is yours too.

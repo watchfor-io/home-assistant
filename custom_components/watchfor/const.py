@@ -166,6 +166,12 @@ DEFAULT_NEW_SAFETY_SENSOR: Final = NEW_SENSOR_AUTO
 # Where a person fixes it (Home Assistant's generic Repairs link).
 REPAIRS_URL: Final = "https://my.home-assistant.io/redirect/repairs/"
 
+
+def integration_url(domain: str) -> str:
+    """Home Assistant's page of one integration (its entries, enable/delete)."""
+    return f"https://my.home-assistant.io/redirect/integration/?domain={domain}"
+
+
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30
 DEFAULT_SILENCE_MINUTES: Final = 5
