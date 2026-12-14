@@ -128,6 +128,9 @@
       "app": {
         "title": "App WatchFor",
         "description": "1. Installez l'app : [Google Play]({play_url})\n2. Ou scannez ce code avec votre téléphone :\n\n![Code QR]({qr_url})\n\nConnectez-vous avec votre compte WatchFor ; les alertes de cette maison arrivent alors en notifications push. Appuyez sur **Valider** pour revenir."
+      },
+      "telegram": {
+        "title": "Connecter Telegram"
       }
     },
     "progress": {
@@ -164,7 +167,8 @@
       "created": "WatchFor surveille maintenant votre maison. Créé dans WatchFor :\n{created}\n\nLes alertes arrivent là où vont vos notifications WatchFor (par e-mail par défaut). Dans le [tableau de bord WatchFor]({dashboard_url}), vous pouvez ajouter Slack, Telegram, Discord, ntfy ou un autre des 16 types de canaux. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**.",
       "created_partial": "WatchFor surveille maintenant votre maison. Créé dans WatchFor :\n{created}\n\nNon créé :\n{failed}\n\nLes alertes arrivent là où vont vos notifications WatchFor (par e-mail par défaut). Dans le [tableau de bord WatchFor]({dashboard_url}), vous pouvez ajouter Slack, Telegram, Discord, ntfy ou un autre des 16 types de canaux. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**.",
       "default": "WatchFor est connecté.",
-      "created_home": "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nAussi créé :\n{created}\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**."
+      "created_home_more": "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nAussi créé :\n{created}\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**.",
+      "created_home": "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**."
     }
   },
   "options": {

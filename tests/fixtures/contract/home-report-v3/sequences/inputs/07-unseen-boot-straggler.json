@@ -1,0 +1,21 @@
+{
+ "description": "A boot never seen, received before the current boot's first report: stale_boot (it must not resolve the leak or lock out the live boot); the live boot continues.",
+ "steps": [
+  {
+   "received_ms": 1797274265000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274264000,\"seq\":1,\"boot\":\"bootB00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"problem\"}]}"
+  },
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274204000,\"seq\":7,\"boot\":\"bootX00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274270000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274269000,\"seq\":2,\"boot\":\"bootB00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"problem\"}]}"
+  },
+  {
+   "received_ms": 1797274275000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274274000,\"seq\":3,\"boot\":\"bootB00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  }
+ ]
+}

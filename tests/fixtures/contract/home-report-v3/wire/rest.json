@@ -204,7 +204,8 @@
      {
       "key": "backups",
       "legacy_monitor_id": "11111111-2222-4333-8444-555555555503",
-      "reason": "A custom failure threshold (3) on the old Run Failed rule: home checks alert on Home Assistant's own verdict."
+      "reason": "custom_threshold",
+      "detail": "A failure threshold of 3 on the old Run Failed rule: home checks alert on Home Assistant's own verdict."
      }
     ],
     "blocked": []
@@ -690,6 +691,25 @@
     "not_carried": [],
     "blocked": []
    },
+   "liveness": {
+    "before": {
+     "enabled": true,
+     "severity": "critical",
+     "delivery_mode": "immediate",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ]
+    },
+    "after": {
+     "enabled": true,
+     "severity": "critical",
+     "delivery_mode": "immediate",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ]
+    },
+    "override": false
+   },
    "checks": [
     {
      "key": "leak",
@@ -754,6 +774,7 @@
      }
     ]
    },
+   "liveness": null,
    "checks": []
   }
  ],

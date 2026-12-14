@@ -128,6 +128,9 @@
       "app": {
         "title": "WatchFor-app",
         "description": "1. Installeer de app: [Google Play]({play_url})\n2. Of scan deze code met je telefoon:\n\n![QR-code]({qr_url})\n\nLog in met je WatchFor-account; meldingen voor dit huis komen dan binnen als pushmelding. Druk op **Verzenden** om terug te gaan."
+      },
+      "telegram": {
+        "title": "Telegram koppelen"
       }
     },
     "progress": {
@@ -164,7 +167,8 @@
       "created": "WatchFor bewaakt nu je huis. Aangemaakt in WatchFor:\n{created}\n\nMeldingen gaan naar dezelfde plek als je WatchFor-notificaties (standaard e-mail). In het [WatchFor-dashboard]({dashboard_url}) kun je Slack, Telegram, Discord, ntfy of een ander kanaaltype toevoegen (16 typen in totaal). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
       "created_partial": "WatchFor bewaakt nu je huis. Aangemaakt in WatchFor:\n{created}\n\nNiet aangemaakt:\n{failed}\n\nMeldingen gaan naar dezelfde plek als je WatchFor-notificaties (standaard e-mail). In het [WatchFor-dashboard]({dashboard_url}) kun je Slack, Telegram, Discord, ntfy of een ander kanaaltype toevoegen (16 typen in totaal). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
       "default": "WatchFor is verbonden.",
-      "created_home": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nOok aangemaakt:\n{created}\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken."
+      "created_home_more": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nOok aangemaakt:\n{created}\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_home": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken."
     }
   },
   "options": {

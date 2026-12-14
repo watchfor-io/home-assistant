@@ -128,6 +128,9 @@
       "app": {
         "title": "WatchFor programėlė",
         "description": "1. Įdiekite programėlę: [Google Play]({play_url})\n2. Arba nuskenuokite šį kodą telefonu:\n\n![QR kodas]({qr_url})\n\nPrisijunkite su savo WatchFor paskyra, ir šių namų įspėjimai ateis kaip pranešimai telefone. Paspauskite **Pateikti**, kad grįžtumėte."
+      },
+      "telegram": {
+        "title": "Telegram prijungimas"
       }
     },
     "progress": {
@@ -164,7 +167,8 @@
       "created": "WatchFor jau stebi jūsų namus. WatchFor sukurti monitoriai:\n{created}\n\nĮspėjimai keliauja ten, kur jūsų WatchFor pranešimai (numatytai – el. paštu). [WatchFor skydelyje]({dashboard_url}) galite pridėti Slack, Telegram, Discord, ntfy ar kitą iš 16 kanalų tipų. [Kas išeina iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir priskirti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
       "created_partial": "WatchFor jau stebi jūsų namus. WatchFor sukurti monitoriai:\n{created}\n\nNesukurta:\n{failed}\n\nĮspėjimai keliauja ten, kur jūsų WatchFor pranešimai (numatytai – el. paštu). [WatchFor skydelyje]({dashboard_url}) galite pridėti Slack, Telegram, Discord, ntfy ar kitą iš 16 kanalų tipų. [Kas išeina iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir priskirti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
       "default": "WatchFor prijungtas.",
-      "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
+      "created_home_more": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
+      "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
     }
   },
   "options": {

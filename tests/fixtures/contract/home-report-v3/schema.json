@@ -35,7 +35,7 @@
   },
   "boot": {
    "type": "string",
-   "pattern": "^[A-Za-z0-9_-]{8,64}$",
+   "pattern": "^[A-Za-z0-9_-]{16,64}$",
    "description": "opaque id regenerated at every Home Assistant start or integration load"
   },
   "priority": {

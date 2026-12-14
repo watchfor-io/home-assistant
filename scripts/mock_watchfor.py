@@ -8,6 +8,12 @@ Runs inside the test pod (python3 from the Home Assistant image):
 Serves the /api/v1 endpoints the integration uses plus heartbeat pings, flips
 two monitors between up and down every 2 minutes (incidents open/resolve),
 and reports request counts at GET /stats.
+
+Homes (0.6.0, WatchFor Homes P2): POST/GET/DELETE /api/v1/homes, PUT …/checks,
+test alert and alert route, and the home token's answers (alive period and
+home state headers, 202 coalesced, 410 for retired monitors). MOCK_HOMES=0:
+/homes answers 404 (an organization before P2). MOCK_CLAIM=deferred|blocked
+changes the claim's answer. GET /homes-debug shows the last report received.
 """
 
 from __future__ import annotations
@@ -29,6 +35,11 @@ HOSTS = int(os.environ.get("MOCK_HOSTS", "50"))
 TAGGED = int(os.environ.get("MOCK_TAGGED", "20"))
 PORT = int(os.environ.get("MOCK_PORT", "18080"))
 CHURN_SECONDS = int(os.environ.get("MOCK_CHURN", "120"))
+HOMES_ON = os.environ.get("MOCK_HOMES", "1") != "0"
+CLAIM = os.environ.get("MOCK_CLAIM", "linked")
+ALIVE_SECONDS = int(os.environ.get("MOCK_ALIVE", "60"))
+# Reports above this many in a minute are "coalesced" (202).
+REPORTS_PER_MINUTE = int(os.environ.get("MOCK_REPORTS_PER_MINUTE", "24"))
 TYPES = ["http", "http", "ssl", "dns", "icmp", "tcp", "heartbeat"]
 
 random.seed(7)
@@ -40,6 +51,11 @@ hosts: dict[str, dict[str, Any]] = {}
 incidents: dict[int, dict[str, Any]] = {}
 windows: dict[str, dict[str, Any]] = {}
 next_incident = [1000]
+homes: dict[str, dict[str, Any]] = {}
+home_tokens: dict[str, str] = {}  # token -> home id
+retired_tokens: set[str] = set()
+home_reports: list[dict[str, Any]] = []
+report_times: list[float] = []
 
 
 def now() -> str:
@@ -288,7 +304,212 @@ async def metrics(_: web.Request) -> web.Response:
 
 async def ping(request: web.Request) -> web.Response:
     pings[request.path] += 1
-    return web.Response(text="OK")
+    token = request.match_info["token"]
+    if token in retired_tokens:
+        return web.Response(status=410, text="moved to home")
+    home_id = home_tokens.get(token)
+    home = homes.get(home_id or "")
+    if home is None:
+        return web.Response(text="OK")
+    body = await request.text()
+    headers = {
+        "X-WatchFor-Alive-Seconds": str(home["alive_seconds"]),
+        "X-WatchFor-Home-State": home["state"],
+    }
+    if home["state"] == "waiting_first_report":
+        home["state"] = "active"
+    if not body.strip():
+        return web.Response(text="OK", headers=headers)
+    report = json.loads(body)
+    report["_priority_header"] = request.headers.get("X-WatchFor-Priority")
+    home_reports.append(report)
+    home["last_report_at"] = now()
+    home["problems_count"] = sum(
+        1 for c in report.get("checks", []) if c.get("status") == "problem"
+    )
+    minute = time.time() - 60
+    report_times[:] = [t for t in report_times if t > minute] + [time.time()]
+    if len(report_times) > REPORTS_PER_MINUTE:
+        headers.update({"X-WatchFor-Coalesced": "1", "Retry-After": "20"})
+        return web.Response(status=202, text="coalesced", headers=headers)
+    return web.Response(text="OK", headers=headers)
+
+
+def _token_of(monitor: dict[str, Any]) -> str:
+    return str(monitor.get("ping_url") or "").rsplit("/p/", 1)[-1]
+
+
+def _home_object(home: dict[str, Any], *, with_url: bool) -> dict[str, Any]:
+    data = {k: v for k, v in home.items() if not k.startswith("_")}
+    if not with_url:
+        data.pop("ping_url", None)
+        data.pop("claim_result", None)
+    return data
+
+
+async def create_home(request: web.Request) -> web.Response:
+    if not HOMES_ON:
+        return web.json_response({"error": {"code": "not_found"}}, status=404)
+    body = await request.json()
+    claim = body.get("claim")
+    if claim and CLAIM == "blocked":
+        return web.json_response(
+            {
+                "error": {"code": "conflict", "reason": "claim_blocked"},
+                "claim_result": {
+                    "status": "blocked",
+                    "linked": [],
+                    "resolved_quietly": 0,
+                    "not_carried": [],
+                    "blocked": [],
+                },
+            },
+            status=409,
+        )
+    existing = next(
+        (h for h in homes.values() if h["_instance"] == body["instance_id"]), None
+    )
+    status = 200 if existing else 201
+    home = existing or {
+        "object": "home",
+        "id": str(uuid.uuid4()),
+        "monitor_id": str(uuid.uuid4()),
+        "platform": "home_assistant",
+        "instance_short": body["instance_id"][:8],
+        "name": body["name"],
+        "platform_version": body["platform_version"],
+        "integration_version": body["integration_version"],
+        "state": "waiting_first_report",
+        "alive_seconds": ALIVE_SECONDS,
+        "silence_seconds": 300,
+        "time_zone": body["time_zone"],
+        "quiet_start": None,
+        "quiet_end": None,
+        "digest_time": "08:00",
+        "gone_severity": "warning",
+        "status": "unknown",
+        "last_report_at": None,
+        "checks_count": len(body["checks"]),
+        "problems_count": 0,
+        "dashboard_url": "",
+        "created_at": now(),
+        "ping_url": "",
+        "claim_result": None,
+        "_instance": body["instance_id"],
+        "_checks": body["checks"],
+    }
+    home["dashboard_url"] = (
+        f"http://127.0.0.1:{PORT}/dashboard/organization/homes/{home['id']}"
+    )
+    if not existing:
+        token = uuid.uuid4().hex
+        alive = monitors.get(str((claim or {}).get("alive_monitor_id") or ""))
+        if alive and CLAIM == "linked":
+            token = _token_of(alive) or token
+            home["monitor_id"] = alive["id"]
+            home["state"] = "active"
+        home["ping_url"] = f"http://127.0.0.1:{PORT}/p/{token}"
+        home_tokens[token] = home["id"]
+        homes[home["id"]] = home
+    if claim:
+        linked = []
+        if CLAIM == "linked":
+            for key, mid in (claim.get("legacy_monitor_ids") or {}).items():
+                if mid in monitors:
+                    retired_tokens.add(_token_of(monitors[mid]))
+                linked.append({"key": key, "legacy_monitor_id": mid})
+        else:
+            home["state"] = "waiting_for_slot"
+        home["claim_result"] = {
+            "status": CLAIM,
+            "linked": linked,
+            "resolved_quietly": 0,
+            "not_carried": [],
+            "blocked": [],
+        }
+    return web.json_response(_home_object(home, with_url=True), status=status)
+
+
+async def home_item(request: web.Request) -> web.Response:
+    home = homes.get(request.match_info["hid"])
+    if home is None or not HOMES_ON:
+        return web.json_response({"error": {"code": "not_found"}}, status=404)
+    if request.method == "DELETE":
+        homes.pop(home["id"], None)
+        return web.Response(status=204)
+    return web.json_response(_home_object(home, with_url=False))
+
+
+async def home_checks(request: web.Request) -> web.Response:
+    home = homes.get(request.match_info["hid"])
+    if home is None:
+        return web.json_response({"error": {"code": "not_found"}}, status=404)
+    home["_checks"] = (await request.json())["checks"]
+    home["checks_count"] = len(home["_checks"])
+    return web.json_response({"checks": home["_checks"]})
+
+
+async def home_test_alert(request: web.Request) -> web.Response:
+    row = (await request.json()).get("row")
+    return web.json_response(
+        {
+            "results": [
+                {
+                    "channel_type": "email",
+                    "channel_name": "Email (o***@example.com)",
+                    "ok": True,
+                    "error": None,
+                    "fault": None,
+                    "row": row,
+                }
+            ]
+        }
+    )
+
+
+async def home_alert_route(request: web.Request) -> web.Response:
+    home = homes.get(request.match_info["hid"])
+    if home is None:
+        return web.json_response({"error": {"code": "not_found"}}, status=404)
+    recipients = [{"kind": "email", "label": "o***@example.com"}]
+    if request.method == "POST":
+        kind = (await request.json()).get("kind")
+        if kind == "telegram":
+            home["_telegram_at"] = time.time() + 10
+            return web.json_response(
+                {
+                    "kind": "telegram",
+                    "status": "pending",
+                    "link": "https://t.me/WatchForAlertsBot?start=mock123",
+                    "expires_at": now(),
+                }
+            )
+        if kind == "app":
+            return web.json_response(
+                {
+                    "kind": "app",
+                    "status": "pending",
+                    "play_url": "https://play.google.com/store/apps/details?id=io.watchfor.app",
+                    "qr_url": "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https%3A%2F%2Fwatchfor.io%2Fapp",
+                }
+            )
+        return web.json_response(
+            {"kind": "email", "status": "ready", "to": "o***@example.com"}
+        )
+    if home.get("_telegram_at") and time.time() >= home["_telegram_at"]:
+        recipients.append({"kind": "telegram", "label": "@mock"})
+    return web.json_response({"recipients": recipients, "nobody_told": False})
+
+
+async def homes_debug(_: web.Request) -> web.Response:
+    return web.json_response(
+        {
+            "homes": [_home_object(h, with_url=False) for h in homes.values()],
+            "reports": len(home_reports),
+            "last_report": home_reports[-1] if home_reports else None,
+            "retired_tokens": len(retired_tokens),
+        }
+    )
 
 
 async def stats(_: web.Request) -> web.Response:
@@ -383,6 +604,14 @@ def main() -> None:
         "/api/v1/organizations",
         lambda _: web.json_response({"data": [], "has_more": False}),
     )
+    r.add_post("/api/v1/homes", create_home)
+    r.add_get("/api/v1/homes/{hid}", home_item)
+    r.add_delete("/api/v1/homes/{hid}", home_item)
+    r.add_put("/api/v1/homes/{hid}/checks", home_checks)
+    r.add_post("/api/v1/homes/{hid}/test-alert", home_test_alert)
+    r.add_get("/api/v1/homes/{hid}/alert-route", home_alert_route)
+    r.add_post("/api/v1/homes/{hid}/alert-route", home_alert_route)
+    r.add_get("/homes-debug", homes_debug)
     r.add_route("*", "/p/{token}", ping)
     r.add_route("*", "/p/{token}/fail", ping)
     r.add_get("/stats", stats)

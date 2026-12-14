@@ -2,7 +2,7 @@
  "fixture": "23-bad-mode.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 680,
+  "bytes": 686,
   "schema_valid": false,
   "issues": [
    "schema"

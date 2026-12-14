@@ -128,6 +128,9 @@
       "app": {
         "title": "App de WatchFor",
         "description": "1. Instala la app: [Google Play]({play_url})\n2. O escanea este código con el teléfono:\n\n![Código QR]({qr_url})\n\nInicia sesión con tu cuenta de WatchFor y las alertas de esta casa llegarán como notificaciones push. Pulsa **Enviar** para volver."
+      },
+      "telegram": {
+        "title": "Conectar Telegram"
       }
     },
     "progress": {
@@ -164,7 +167,8 @@
       "created": "WatchFor ya vigila tu casa. Creado en WatchFor:\n{created}\n\nLos avisos llegan por los mismos canales que tus notificaciones de WatchFor (por defecto, por correo electrónico). En el [panel de WatchFor]({dashboard_url}) puedes añadir Slack, Telegram, Discord, ntfy u otro de los 16 tipos de canal. [Qué sale de tu casa]({privacy_url}).\n\nSi ahora Home Assistant te pide poner nombre a los dispositivos y elegir áreas, puedes pulsar directamente **Saltar y terminar**.",
       "created_partial": "WatchFor ya vigila tu casa. Creado en WatchFor:\n{created}\n\nNo creado:\n{failed}\n\nLos avisos llegan por los mismos canales que tus notificaciones de WatchFor (por defecto, por correo electrónico). En el [panel de WatchFor]({dashboard_url}) puedes añadir Slack, Telegram, Discord, ntfy u otro de los 16 tipos de canal. [Qué sale de tu casa]({privacy_url}).\n\nSi ahora Home Assistant te pide poner nombre a los dispositivos y elegir áreas, puedes pulsar directamente **Saltar y terminar**.",
       "default": "WatchFor está conectado.",
-      "created_home": "WatchFor ahora vigila **{home}** como una sola casa: una conexión y un informe para todas las vigilancias. [Abrir la casa en WatchFor]({home_url}).\n\nTambién se creó:\n{created}\n\nLas alertas las envía el propio WatchFor, así que llegan aunque en casa se corte la luz o internet. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**."
+      "created_home_more": "WatchFor ahora vigila **{home}** como una sola casa: una conexión y un informe para todas las vigilancias. [Abrir la casa en WatchFor]({home_url}).\n\nTambién se creó:\n{created}\n\nLas alertas las envía el propio WatchFor, así que llegan aunque en casa se corte la luz o internet. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
+      "created_home": "WatchFor ahora vigila **{home}** como una sola casa: una conexión y un informe para todas las vigilancias. [Abrir la casa en WatchFor]({home_url}).\n\nLas alertas las envía el propio WatchFor, así que llegan aunque en casa se corte la luz o internet. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**."
     }
   },
   "options": {

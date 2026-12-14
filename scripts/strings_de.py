@@ -1010,6 +1010,7 @@ S["issues"]["z2m_restart"] = {
     "fix_flow": z2m_flow,
 }
 
+
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Dein Zuhause ist jetzt in WatchFor",
@@ -1036,9 +1037,13 @@ S["config"]["step"]["app"] = {
 S["config"]["progress"]["telegram"] = (
     "Öffne [den WatchFor-Bot in Telegram]({link}) auf dem Handy oder Computer und tippe auf **Start**. Dieses Fenster geht von selbst weiter, sobald Telegram verbunden ist (bis zu 5 Minuten)."
 )
-S["config"]["create_entry"]["created_home"] = (
+S["config"]["create_entry"]["created_home_more"] = (
     "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAußerdem angelegt:\n{created}\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen."
 )
+S["config"]["create_entry"]["created_home"] = (
+    "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen."
+)
+S["config"]["step"]["telegram"] = {"title": "Telegram verbinden"}
 S["options"]["step"]["advanced"]["data"]["battery_critical"] = (
     "Grenze für kritische Batterien"
 )

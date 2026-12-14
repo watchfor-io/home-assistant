@@ -2,7 +2,7 @@
  "fixture": "13-over-sender-budget.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 10141,
+  "bytes": 10147,
   "schema_valid": true,
   "issues": [
    "bytes"
@@ -34,7 +34,7 @@
   },
   "sent_at": 1797274203123,
   "seq": 41,
-  "boot": "4f1c9a7e2b6d8053",
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": true,
@@ -2231,7 +2231,8 @@
      ],
      "more": 0,
      "fp": "76b3fc00",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "batteries_low": {
      "s": "problem",
@@ -2260,7 +2261,8 @@
      ],
      "more": 0,
      "fp": "6abceb11",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000000000": {
      "s": "problem",
@@ -2289,7 +2291,8 @@
      ],
      "more": 0,
      "fp": "db1849a7",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000019223": {
      "s": "problem",
@@ -2318,7 +2321,8 @@
      ],
      "more": 0,
      "fp": "e47a866f",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000032446": {
      "s": "problem",
@@ -2347,7 +2351,8 @@
      ],
      "more": 0,
      "fp": "f0d8254b",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000004b669": {
      "s": "problem",
@@ -2376,7 +2381,8 @@
      ],
      "more": 0,
      "fp": "0a7ac3e6",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000006488c": {
      "s": "problem",
@@ -2405,7 +2411,8 @@
      ],
      "more": 0,
      "fp": "2e66db1d",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "leak": {
      "s": "ok",
@@ -2418,7 +2425,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "smoke_gas_co": {
      "s": "ok",
@@ -2431,7 +2439,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "door_window": {
      "s": "ok",
@@ -2444,7 +2453,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "zigbee": {
      "s": "ok",
@@ -2457,7 +2467,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "batteries_critical": {
      "s": "ok",
@@ -2470,7 +2481,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "backups": {
      "s": "ok",
@@ -2483,7 +2495,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "system_health": {
      "s": "ok",
@@ -2496,7 +2509,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000001eef": {
      "s": "ok",
@@ -2509,7 +2523,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000003dde": {
      "s": "ok",
@@ -2522,7 +2537,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000005ccd": {
      "s": "ok",
@@ -2535,7 +2551,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000007bbc": {
      "s": "ok",
@@ -2548,7 +2565,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000009aab": {
      "s": "ok",
@@ -2561,7 +2579,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000000b99a": {
      "s": "ok",
@@ -2574,7 +2593,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000000d889": {
      "s": "ok",
@@ -2587,7 +2607,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000000f778": {
      "s": "ok",
@@ -2600,7 +2621,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000011667": {
      "s": "ok",
@@ -2613,7 +2635,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000013556": {
      "s": "ok",
@@ -2626,7 +2649,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000015445": {
      "s": "ok",
@@ -2639,7 +2663,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000017334": {
      "s": "ok",
@@ -2652,7 +2677,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000001b112": {
      "s": "ok",
@@ -2665,7 +2691,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000001d001": {
      "s": "ok",
@@ -2678,7 +2705,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000001eef0": {
      "s": "ok",
@@ -2691,7 +2719,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000020ddf": {
      "s": "ok",
@@ -2704,7 +2733,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000022cce": {
      "s": "ok",
@@ -2717,7 +2747,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000024bbd": {
      "s": "ok",
@@ -2730,7 +2761,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000026aac": {
      "s": "ok",
@@ -2743,7 +2775,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000002899b": {
      "s": "ok",
@@ -2756,7 +2789,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000002a88a": {
      "s": "ok",
@@ -2769,7 +2803,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000002c779": {
      "s": "ok",
@@ -2782,7 +2817,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000002e668": {
      "s": "ok",
@@ -2795,7 +2831,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000030557": {
      "s": "ok",
@@ -2808,7 +2845,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000034335": {
      "s": "ok",
@@ -2821,7 +2859,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000036224": {
      "s": "ok",
@@ -2834,7 +2873,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000038113": {
      "s": "ok",
@@ -2847,7 +2887,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000003a002": {
      "s": "ok",
@@ -2860,7 +2901,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000003bef1": {
      "s": "ok",
@@ -2873,7 +2915,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000003dde0": {
      "s": "ok",
@@ -2886,7 +2929,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000003fccf": {
      "s": "ok",
@@ -2899,7 +2943,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000041bbe": {
      "s": "ok",
@@ -2912,7 +2957,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000043aad": {
      "s": "ok",
@@ -2925,7 +2971,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000004599c": {
      "s": "ok",
@@ -2938,7 +2985,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000004788b": {
      "s": "ok",
@@ -2951,7 +2999,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000004977a": {
      "s": "ok",
@@ -2964,7 +3013,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000004d558": {
      "s": "ok",
@@ -2977,7 +3027,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000004f447": {
      "s": "ok",
@@ -2990,7 +3041,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000051336": {
      "s": "ok",
@@ -3003,7 +3055,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000053225": {
      "s": "ok",
@@ -3016,7 +3069,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000055114": {
      "s": "ok",
@@ -3029,7 +3083,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000057003": {
      "s": "ok",
@@ -3042,7 +3097,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000058ef2": {
      "s": "ok",
@@ -3055,7 +3111,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000005ade1": {
      "s": "ok",
@@ -3068,7 +3125,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000005ccd0": {
      "s": "ok",
@@ -3081,7 +3139,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000005ebbf": {
      "s": "ok",
@@ -3094,7 +3153,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_100000060aae": {
      "s": "ok",
@@ -3107,7 +3167,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000006299d": {
      "s": "ok",
@@ -3120,7 +3181,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000006677b": {
      "s": "ok",
@@ -3133,7 +3195,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_10000006866a": {
      "s": "ok",
@@ -3146,7 +3209,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     }
    }
   },
@@ -4681,6 +4745,8 @@
    "mode": "refresh",
    "checks": 64,
    "problems": 7,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
    "source": {
     "kind": "home-assistant",
     "name": "Home",

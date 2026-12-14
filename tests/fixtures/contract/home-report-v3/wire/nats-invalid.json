@@ -81,6 +81,26 @@
    "actor": "x"
   }
  ],
+ "home_checks_removed": [
+  {
+   "scheduler_id": 48213,
+   "reason": "home_check_removed"
+  },
+  {
+   "scheduler_id": 48213,
+   "home_check_keys": [
+    "Leak"
+   ],
+   "reason": "home_check_removed"
+  },
+  {
+   "scheduler_id": 48213,
+   "home_check_keys": [
+    "leak"
+   ],
+   "reason": "reset"
+  }
+ ],
  "home_test_notification_command": [
   {
    "scheduler_id": 48213,

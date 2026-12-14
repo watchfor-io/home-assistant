@@ -2,7 +2,7 @@
  "fixture": "27-escaped-schema.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 682,
+  "bytes": 688,
   "schema_valid": true,
   "issues": [
    "schema_not_literal"

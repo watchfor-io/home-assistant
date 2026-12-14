@@ -2,7 +2,7 @@
  "fixture": "01-minimal.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 375,
+  "bytes": 381,
   "schema_valid": true,
   "issues": [],
   "sender_ok": true
@@ -32,7 +32,7 @@
   },
   "sent_at": 1797274203123,
   "seq": 41,
-  "boot": "4f1c9a7e2b6d8053",
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": false,
@@ -94,7 +94,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     }
    }
   },
@@ -133,6 +134,8 @@
    "mode": "refresh",
    "checks": 1,
    "problems": 0,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
    "source": {
     "kind": "home-assistant",
     "name": "Home",

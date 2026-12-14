@@ -5,6 +5,7 @@
   "bytes": 383,
   "schema_valid": false,
   "issues": [
+   "header_after_checks",
    "schema",
    "schema_not_literal"
   ],

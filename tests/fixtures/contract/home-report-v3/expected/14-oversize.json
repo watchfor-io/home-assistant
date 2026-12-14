@@ -2,7 +2,7 @@
  "fixture": "14-oversize.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 76638,
+  "bytes": 76644,
   "schema_valid": true,
   "issues": [
    "bytes"

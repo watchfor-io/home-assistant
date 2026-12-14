@@ -2,7 +2,7 @@
  "fixture": "24-checks-not-array.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 413,
+  "bytes": 419,
   "schema_valid": false,
   "issues": [
    "schema"

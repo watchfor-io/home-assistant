@@ -128,6 +128,9 @@
       "app": {
         "title": "App WatchFor",
         "description": "1. Instale a app: [Google Play]({play_url})\n2. Ou leia este código com o telemóvel:\n\n![Código QR]({qr_url})\n\nInicie sessão com a sua conta WatchFor e os alertas desta casa chegam como notificações push. Carregue em **Submeter** para voltar."
+      },
+      "telegram": {
+        "title": "Ligar o Telegram"
       }
     },
     "progress": {
@@ -164,7 +167,8 @@
       "created": "O WatchFor já está a monitorizar a sua casa. Criado no WatchFor:\n{created}\n\nOs alertas vão para onde vão as suas notificações do WatchFor (por e-mail, por predefinição). No [painel do WatchFor]({dashboard_url}) pode adicionar Slack, Telegram, Discord, ntfy ou outro dos 16 tipos de canal. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher áreas, pode simplesmente premir **Saltar e terminar**.",
       "created_partial": "O WatchFor já está a monitorizar a sua casa. Criado no WatchFor:\n{created}\n\nNão criado:\n{failed}\n\nOs alertas vão para onde vão as suas notificações do WatchFor (por e-mail, por predefinição). No [painel do WatchFor]({dashboard_url}) pode adicionar Slack, Telegram, Discord, ntfy ou outro dos 16 tipos de canal. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher áreas, pode simplesmente premir **Saltar e terminar**.",
       "default": "O WatchFor está ligado.",
-      "created_home": "O WatchFor vigia agora **{home}** como uma só casa: uma ligação e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\nTambém foi criado:\n{created}\n\nOs alertas são enviados pelo próprio WatchFor, por isso chegam mesmo quando falha a eletricidade ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant lhe pedir agora para dar nomes a dispositivos e escolher divisões, pode simplesmente carregar em **Saltar e concluir**."
+      "created_home_more": "O WatchFor vigia agora **{home}** como uma só casa: uma ligação e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\nTambém foi criado:\n{created}\n\nOs alertas são enviados pelo próprio WatchFor, por isso chegam mesmo quando falha a eletricidade ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant lhe pedir agora para dar nomes a dispositivos e escolher divisões, pode simplesmente carregar em **Saltar e concluir**.",
+      "created_home": "O WatchFor vigia agora **{home}** como uma só casa: uma ligação e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\nOs alertas são enviados pelo próprio WatchFor, por isso chegam mesmo quando falha a eletricidade ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant lhe pedir agora para dar nomes a dispositivos e escolher divisões, pode simplesmente carregar em **Saltar e concluir**."
     }
   },
   "options": {

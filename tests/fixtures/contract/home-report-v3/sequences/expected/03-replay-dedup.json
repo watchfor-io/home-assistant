@@ -3,10 +3,33 @@
   {
    "received_ms": 1797274205000,
    "reason": "accepted",
+   "competing": false,
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
     "home.checks.problem_count": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274204000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
    },
    "replays": [
     {
@@ -25,6 +48,13 @@
     }
    ],
    "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 1,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
    "rules": {
     "opened": [
      "leak.problem"
@@ -38,13 +68,43 @@
   {
    "received_ms": 1797274210000,
    "reason": "accepted",
+   "competing": false,
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
     "home.checks.problem_count": 0
    },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274149000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
    "replays": [],
    "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 2,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274210000
+   },
    "rules": {
     "opened": [],
     "resolved": [],
@@ -54,21 +114,90 @@
   {
    "received_ms": 1797274215000,
    "reason": "accepted",
+   "competing": false,
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
     "home.checks.problem_count": 0
    },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274214000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 3,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274215000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274220000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274219000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
    "replays": [
     {
      "key": "leak",
-     "at": "2026-12-14T18:50:12Z",
-     "cleared_at": "2026-12-14T18:50:14Z",
+     "at": "2026-12-14T18:50:17Z",
+     "cleared_at": "2026-12-14T18:50:19Z",
      "cause": "",
      "summary": "",
      "prober_name": "home-judge",
-     "run_id": "hc-{job}-leak-1797274212",
-     "executed_at": "2026-12-14T18:50:12Z",
+     "run_id": "hc-{job}-leak-1797274217",
+     "executed_at": "2026-12-14T18:50:17Z",
      "success": true,
      "metrics": {
       "home.check.leak.problem": 1
@@ -76,6 +205,13 @@
     }
    ],
    "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 4,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274220000
+   },
    "rules": {
     "opened": [
      "leak.problem"
@@ -87,15 +223,45 @@
    }
   },
   {
-   "received_ms": 1797274220000,
+   "received_ms": 1797274225000,
    "reason": "accepted",
+   "competing": false,
    "metrics": {
     "home.check.leak.problem": 1,
     "home.check.leak.gone": 0,
     "home.checks.problem_count": 1
    },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274224000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "problem",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "2026-12-14T18:50:23Z",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
    "replays": [],
    "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274225000
+   },
    "rules": {
     "opened": [
      "leak.problem"
@@ -107,15 +273,45 @@
    }
   },
   {
-   "received_ms": 1797274225000,
+   "received_ms": 1797274230000,
    "reason": "accepted",
+   "competing": false,
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
     "home.checks.problem_count": 0
    },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274229000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
    "replays": [],
    "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 6,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274230000
+   },
    "rules": {
     "opened": [],
     "resolved": [
@@ -125,8 +321,9 @@
    }
   },
   {
-   "received_ms": 1797274230000,
+   "received_ms": 1797274235000,
    "reason": "accepted",
+   "competing": false,
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
@@ -134,16 +331,52 @@
     "home.check.door_window.gone": 0,
     "home.checks.problem_count": 0
    },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274234000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "door_window": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Doors & windows",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
    "replays": [
     {
      "key": "door_window",
-     "at": "2026-12-14T18:50:26Z",
-     "cleared_at": "2026-12-14T18:50:28Z",
+     "at": "2026-12-14T18:50:31Z",
+     "cleared_at": "2026-12-14T18:50:33Z",
      "cause": "sensors_gone",
      "summary": "",
      "prober_name": "home-judge",
-     "run_id": "hc-{job}-door_window-1797274226",
-     "executed_at": "2026-12-14T18:50:26Z",
+     "run_id": "hc-{job}-door_window-1797274231",
+     "executed_at": "2026-12-14T18:50:31Z",
      "success": true,
      "metrics": {
       "home.check.door_window.gone": 1
@@ -151,6 +384,13 @@
     }
    ],
    "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 7,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274235000
+   },
    "rules": {
     "opened": [
      "door_window.gone"

@@ -2,7 +2,7 @@
  "fixture": "28-number-spellings.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 549,
+  "bytes": 555,
   "schema_valid": false,
   "issues": [
    "schema"
@@ -34,7 +34,7 @@
   },
   "sent_at": 1797274203123,
   "seq": null,
-  "boot": "4f1c9a7e2b6d8053",
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": false,
@@ -125,7 +125,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "system_health": {
      "s": "ok",
@@ -138,7 +139,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     }
    }
   },

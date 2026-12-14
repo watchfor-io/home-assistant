@@ -2,7 +2,7 @@
  "fixture": "06-battery-levels.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 3895,
+  "bytes": 3901,
   "schema_valid": true,
   "issues": [],
   "sender_ok": true
@@ -32,7 +32,7 @@
   },
   "sent_at": 1797274203123,
   "seq": 41,
-  "boot": "4f1c9a7e2b6d8053",
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": false,
@@ -479,7 +479,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "smoke_gas_co": {
      "s": "ok",
@@ -492,7 +493,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "devices_offline": {
      "s": "ok",
@@ -505,7 +507,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "batteries_low": {
      "s": "problem",
@@ -529,7 +532,8 @@
      ],
      "more": 0,
      "fp": "a9916afa",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "batteries_critical": {
      "s": "problem",
@@ -553,7 +557,8 @@
      ],
      "more": 0,
      "fp": "55f79555",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "backups": {
      "s": "ok",
@@ -566,7 +571,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "system_health": {
      "s": "ok",
@@ -579,7 +585,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_3f9a1c2e5b7d": {
      "s": "ok",
@@ -592,7 +599,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     }
    }
   },
@@ -783,6 +791,8 @@
    "mode": "change",
    "checks": 8,
    "problems": 2,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
    "source": {
     "kind": "home-assistant",
     "name": "Home",

@@ -29,7 +29,7 @@
    "default": 600
   },
   "check_key_pattern": "^[a-z0-9][a-z0-9_]{0,47}$",
-  "boot_pattern": "^[A-Za-z0-9_-]{8,64}$",
+  "boot_pattern": "^[A-Za-z0-9_-]{16,64}$",
   "fix_url_pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/redirect\\/[a-z0-9_]{1,64}\\/(?:\\?[A-Za-z0-9._~%=&+-]{1,200})?$",
   "v3_sniff_pattern": "\"schema\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"watchfor\\.report\\/v3\"",
   "summary_first_pattern": "^\\{[ \\t\\n\\r]*\"summary\"[ \\t\\n\\r]*:",
@@ -133,8 +133,11 @@
   "replay_prober_name": "home-judge",
   "verdict_failing_max": 20,
   "problem_count_metric": "home.checks.problem_count",
-  "superseded_boots_kept": 3,
-  "quiet_refreshes": 3
+  "superseded_boots_kept": 16,
+  "quiet_refreshes": 3,
+  "seq_reset_after_ms": 900000,
+  "check_state_ttl_ms": 691200000,
+  "competing_window_ms": 3600000
  },
  "row_keys": [
   "unreachable",
@@ -264,6 +267,8 @@
   "operator": ">=",
   "value": "1",
   "failure_threshold": 1,
+  "success_threshold": 1,
+  "min_failed_probes": 1,
   "duration_seconds": 0,
   "is_system": true
  },
@@ -335,6 +340,14 @@
   "retired",
   "linked_elsewhere",
   "recipients"
+ ],
+ "claim_not_carried_reasons": [
+  "custom_threshold",
+  "extra_rule",
+  "status_page",
+  "maintenance_window",
+  "muted",
+  "other"
  ],
  "ingest": {
   "headers": {

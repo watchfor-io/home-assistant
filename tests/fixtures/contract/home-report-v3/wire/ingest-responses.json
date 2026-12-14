@@ -157,7 +157,9 @@
    "kind": "report"
   },
   "status": 503,
-  "headers": {},
-  "means": "As today: retry with backoff."
+  "headers": {
+   "Retry-After": "30"
+  },
+  "means": "As today: nothing stored; retry after Retry-After (every kind)."
  }
 ]

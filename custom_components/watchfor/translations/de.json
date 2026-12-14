@@ -128,6 +128,9 @@
       "app": {
         "title": "WatchFor-App",
         "description": "1. App installieren: [Google Play]({play_url})\n2. Oder diesen Code mit dem Handy scannen:\n\n![QR-Code]({qr_url})\n\nMelde dich mit deinem WatchFor-Konto an; Alarme für dieses Zuhause kommen dann als Push-Benachrichtigung. Mit **Absenden** geht es zurück."
+      },
+      "telegram": {
+        "title": "Telegram verbinden"
       }
     },
     "progress": {
@@ -164,7 +167,8 @@
       "created": "WatchFor überwacht jetzt dein Zuhause. In WatchFor angelegt:\n{created}\n\nAlarme gehen dorthin, wohin auch deine WatchFor-Benachrichtigungen gehen (standardmäßig per E-Mail). Im [WatchFor-Dashboard]({dashboard_url}) kannst du Slack, Telegram, Discord, ntfy oder einen anderen der 16 Kanaltypen hinzufügen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
       "created_partial": "WatchFor überwacht jetzt dein Zuhause. In WatchFor angelegt:\n{created}\n\nNicht angelegt:\n{failed}\n\nAlarme gehen dorthin, wohin auch deine WatchFor-Benachrichtigungen gehen (standardmäßig per E-Mail). Im [WatchFor-Dashboard]({dashboard_url}) kannst du Slack, Telegram, Discord, ntfy oder einen anderen der 16 Kanaltypen hinzufügen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
       "default": "WatchFor ist verbunden.",
-      "created_home": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAußerdem angelegt:\n{created}\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen."
+      "created_home_more": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAußerdem angelegt:\n{created}\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen.",
+      "created_home": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen."
     }
   },
   "options": {

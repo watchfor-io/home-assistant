@@ -132,6 +132,11 @@ CONF_SUGGESTIONS = "suggestions"
 OUTSIDE_INTERVAL = 300
 
 
+def markdown_text(text: str) -> str:
+    """Text shown in a flow's markdown as written (``o***@…`` is no bold)."""
+    return "".join(f"\\{ch}" if ch in "\\`*_[]<>#|" else ch for ch in text)
+
+
 def valid_server(server: str) -> bool:
     """Https only; plain http only for a server on this machine."""
     parts = urlsplit(server.strip())
@@ -811,7 +816,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         return describe.text(
             lang,
             "home_route_email",
-            to=", ".join(r.label for r in route.recipients if r.label) or "—",
+            to=markdown_text(
+                ", ".join(r.label for r in route.recipients if r.label) or "—"
+            ),
         )
 
     async def async_step_watched(
@@ -828,7 +835,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                     f"- {line}" for line in watched_lines(self.hass, self._options)
                 ),
                 "recipient": await self._route_text(),
-                "result": f"**{result}**" if result else "",
+                # A quote, so it stands out; masked labels ("o***@…") are
+                # escaped, never markdown.
+                "result": f"> {markdown_text(result)}" if result else "",
             },
         )
 
@@ -980,7 +989,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             title=title,
             data=self._entry_data,
             options=self._options,
-            description="created_home",
+            description="created_home_more" if self._created else "created_home",
             description_placeholders={
                 "home": home_name(self.hass),
                 "home_url": self._home.dashboard_url

@@ -128,6 +128,9 @@
       "app": {
         "title": "WatchFor app",
         "description": "1. Install the app: [Google Play]({play_url})\n2. Or scan this code with your phone:\n\n![QR code]({qr_url})\n\nSign in with your WatchFor account and alerts for this home arrive as push notifications. Press **Submit** to go back."
+      },
+      "telegram": {
+        "title": "Connect Telegram"
       }
     },
     "progress": {
@@ -164,7 +167,8 @@
       "created": "WatchFor is now watching your home. Created in WatchFor:\n{created}\n\nAlerts go wherever your WatchFor notifications go (email by default). In the [WatchFor dashboard]({dashboard_url}) you can add Slack, Telegram, Discord, ntfy or another of the 16 channel types. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "created_partial": "WatchFor is now watching your home. Created in WatchFor:\n{created}\n\nNot created:\n{failed}\n\nAlerts go wherever your WatchFor notifications go (email by default). In the [WatchFor dashboard]({dashboard_url}) you can add Slack, Telegram, Discord, ntfy or another of the 16 channel types. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "default": "WatchFor is connected.",
-      "created_home": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+      "created_home_more": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_home": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
     }
   },
   "options": {

@@ -135,7 +135,13 @@ Home Assistant OS (Samba share, Terminal & SSH) and Container:
    If it answers, you are offered an HTTPS and certificate check from the probe
    region nearest to you; if not ("that's normal and safe") the heartbeat
    covers outages. Everything else is pre-ticked.
-3. **Done**: the screen lists what was created in WatchFor. Home Assistant
+3. **What's watched** (0.6.0, when WatchFor offers homes for your
+   organization): the home is registered as **one home**, and the step lists
+   what is watched (Safety, devices and batteries, system, your own watches)
+   and who would get an alert. One click each: *Send me a test alert* (the
+   result is shown), *Get alerts in Telegram*, *in the WatchFor app* or *by
+   email*. *Finish* links to the home in WatchFor.
+4. **Done**: the screen lists what was created in WatchFor. Home Assistant
    then offers to name and place the new WatchFor device; *Skip and finish*
    is fine. Monitor and server devices follow about two minutes later, so this
    dialog doesn't list your whole organization.
@@ -171,7 +177,19 @@ what happens on removal).
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
-Each watch is one WatchFor heartbeat monitor named `<your home> · <watch>`.
+**One home, one channel (0.6.0).** When WatchFor offers homes for your
+organization, the whole home reports as one: a short "still here" ping on the
+period WatchFor sets, and one report (`watchfor.report/v3`) with every
+watch's verdict a few seconds after a change and every 10 minutes. WatchFor
+gives each watch its own alert ("Home · Water leak") and one "Home Assistant
+unreachable" alert instead of a "missed" per watch. Device health becomes
+three alerts: devices offline, low batteries (≤ 20 %) and critical batteries
+(≤ 5 %, ≤ 10 % for leak, smoke and door sensors a Safety watch covers). An
+upgrade groups the monitors you already have, keeping their history; until
+WatchFor confirms the home, each watch keeps reporting as below.
+
+Before 0.6.0 (and while WatchFor has no homes for your organization), each
+watch is one WatchFor heartbeat monitor named `<your home> · <watch>`.
 Every ping carries a small structured report (`watchfor.report/v1`, JSON,
 ≤ 10 KB): a plain-language summary first
 (`Offline devices (1): Front door unavailable (since 22:01)`), counts, and one

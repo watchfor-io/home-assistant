@@ -1,37 +1,59 @@
 {
- "description": "A key seen before and missing from 3 refreshes gets gone = 1; a refresh with checks_truncated and a change report don't count; the key coming back resolves it.",
+ "description": "A key seen before and missing from 3 refreshes gets gone = 1; a refresh with checks_truncated and a change report don't count; the key coming back resolves it. After PUT /checks removes a key (www switches its rules off first) the judge forgets it.",
  "steps": [
   {
    "received_ms": 1797274205000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274204000,\"seq\":1,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274204000,\"seq\":1,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
   },
   {
    "received_ms": 1797274210000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274209000,\"seq\":2,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274209000,\"seq\":2,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
   },
   {
    "received_ms": 1797274215000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274214000,\"seq\":3,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}],\"checks_truncated\":true}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274214000,\"seq\":3,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}],\"checks_truncated\":true}"
   },
   {
    "received_ms": 1797274220000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274219000,\"seq\":4,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274219000,\"seq\":4,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
   },
   {
    "received_ms": 1797274225000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274224000,\"seq\":5,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274224000,\"seq\":5,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
   },
   {
    "received_ms": 1797274230000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274229000,\"seq\":6,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274229000,\"seq\":6,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
   },
   {
    "received_ms": 1797274235000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274234000,\"seq\":7,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274234000,\"seq\":7,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"}]}"
   },
   {
    "received_ms": 1797274240000,
-   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274239000,\"seq\":8,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274239000,\"seq\":8,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"backups\",\"group\":\"system\",\"name\":\"Backups\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274245000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274244000,\"seq\":9,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274250000,
+   "home_checks_removed": [
+    "backups"
+   ]
+  },
+  {
+   "received_ms": 1797274255000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274254000,\"seq\":10,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274260000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274259000,\"seq\":11,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274265000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274264000,\"seq\":12,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"watch_3f9a1c2e5b7d\",\"group\":\"watches\",\"name\":\"Freezer door\",\"status\":\"ok\"}]}"
   }
  ]
 }

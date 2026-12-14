@@ -1029,6 +1029,7 @@ S["issues"]["z2m_restart"] = {
     "fix_flow": z2m_flow,
 }
 
+
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Jūsų namai jau WatchFor",
@@ -1055,9 +1056,13 @@ S["config"]["step"]["app"] = {
 S["config"]["progress"]["telegram"] = (
     "Telefone ar kompiuteryje atverkite [WatchFor botą Telegram]({link}) ir paspauskite **Start**. Kai Telegram bus prijungtas, šis langas pats pereis toliau (iki 5 minučių)."
 )
-S["config"]["create_entry"]["created_home"] = (
+S["config"]["create_entry"]["created_home_more"] = (
     "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
 )
+S["config"]["create_entry"]["created_home"] = (
+    "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
+)
+S["config"]["step"]["telegram"] = {"title": "Telegram prijungimas"}
 S["options"]["step"]["advanced"]["data"]["battery_critical"] = "Kritinė baterijos riba"
 S["options"]["step"]["advanced"]["data"]["battery_critical_safety"] = (
     "Kritinė riba saugumo jutikliams"

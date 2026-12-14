@@ -22,6 +22,21 @@ MAX_BYTES = 9_800
 _KEY = re.compile(r"[a-z0-9][a-z0-9_]{0,47}", re.ASCII)
 _SNIFF = re.compile(r'"schema"[ \t\n\r]*:[ \t\n\r]*"watchfor\.report/v3"')
 _FIRST = re.compile(r'^\{[ \t\n\r]*"summary"[ \t\n\r]*:')
+_CHECKS_KEY = re.compile(r'"checks"[ \t\n\r]*:')
+_MODE_KEY = re.compile(r'"mode"[ \t\n\r]*:')
+_PRIORITY_KEY = re.compile(r'"priority"[ \t\n\r]*:')
+_PCT_NOT_MINIMAL = re.compile(
+    r'"pct"[ \t\n\r]*:[ \t\n\r]*-?[0-9]+(?:\.[0-9]*)?[eE]'
+    r'|"pct"[ \t\n\r]*:[ \t\n\r]*-?[0-9]+\.0+(?![0-9])'
+)
+
+
+def _head(body: str) -> str:
+    """The body before its first top-level-looking ``"checks"`` key."""
+    match = _CHECKS_KEY.search(body)
+    return body[: match.start()] if match else body
+
+
 _FORMAT = [
     (int(low, 16), int(high, 16))
     for low, high in json.loads((CONTRACT / "defaults.json").read_text())["report"][
@@ -59,6 +74,11 @@ def sender_issues(body: str) -> list[str]:
         issues.append("summary_not_first")
     if not _SNIFF.search(body):
         issues.append("schema_not_literal")
+    head = _head(body)
+    if head == body or not _MODE_KEY.search(head):
+        issues.append("header_after_checks")
+    if _PCT_NOT_MINIMAL.search(body):
+        issues.append("battery_pct_form")
     try:
         doc = json.loads(body.removeprefix("﻿"))
     except ValueError:
@@ -75,6 +95,8 @@ def sender_issues(body: str) -> list[str]:
         issues.append("summary_too_long")
     if doc.get("priority") and doc["mode"] != "change":
         issues.append("priority_on_refresh")
+    if doc.get("priority") and not _PRIORITY_KEY.search(head):
+        issues.append("header_after_checks")
     keys: set[str] = set()
     for check in doc["checks"]:
         if check["key"] in keys:

@@ -2,7 +2,7 @@
  "fixture": "04-sensors-gone-warning.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 3793,
+  "bytes": 3799,
   "schema_valid": true,
   "issues": [],
   "sender_ok": true
@@ -32,7 +32,7 @@
   },
   "sent_at": 1797274203123,
   "seq": 41,
-  "boot": "4f1c9a7e2b6d8053",
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": false,
@@ -474,7 +474,8 @@
      ],
      "more": 0,
      "fp": "3f403183",
-     "fix": "https://my.home-assistant.io/redirect/repairs/"
+     "fix": "https://my.home-assistant.io/redirect/repairs/",
+     "quiet": false
     },
     "smoke_gas_co": {
      "s": "ok",
@@ -487,7 +488,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "devices_offline": {
      "s": "ok",
@@ -500,7 +502,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "batteries_low": {
      "s": "ok",
@@ -513,7 +516,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "batteries_critical": {
      "s": "ok",
@@ -526,7 +530,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "backups": {
      "s": "ok",
@@ -539,7 +544,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "system_health": {
      "s": "ok",
@@ -552,7 +558,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_3f9a1c2e5b7d": {
      "s": "ok",
@@ -565,7 +572,8 @@
      "failing": [],
      "more": 0,
      "fp": "",
-     "fix": ""
+     "fix": "",
+     "quiet": false
     },
     "watch_9c41d2e07a6b": {
      "s": "problem",
@@ -584,7 +592,8 @@
      ],
      "more": 0,
      "fp": "96900bea",
-     "fix": "https://my.home-assistant.io/redirect/integration/?domain=zha"
+     "fix": "https://my.home-assistant.io/redirect/integration/?domain=zha",
+     "quiet": false
     }
    }
   },
@@ -799,6 +808,8 @@
    "mode": "change",
    "checks": 9,
    "problems": 2,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
    "source": {
     "kind": "home-assistant",
     "name": "Home",

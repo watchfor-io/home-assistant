@@ -4,7 +4,8 @@ Source of truth for the home report and the wire around it, shared by www, the G
 (ingest, alerting, writer, alert-manager) and the Home Assistant integration 0.6.0. Plan:
 `ops/homes-p2-plan-2026-12-14/PLAN.md` (§4, §12, §13), revised by review round #549. Reference
 implementation: www `lib/homes/contract/` (`report-v3.ts`, `trim.ts`, `judge.ts`, `judge-state.ts`,
-`rules.ts`, `ingest.ts`, `nats.ts`, `rest.ts`).
+`rules.ts`, `ingest.ts`, `nats.ts`, `rest.ts`). Revision 2 (delta review): the order guard on receive time,
+deferred claims, boot ids, raw-at replay dedup, pruning, competing instances.
 
 **Rule: a contract change goes through this folder first.** Change the TypeScript reference, regenerate
 the golden files (§11), review the diff here, merge it in www, then copy the folder into the other repos.
@@ -17,7 +18,7 @@ No repo edits its copy alone: every copy is pinned by `../MANIFEST.sha256`.
 | `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (35 cases, §12). 12 and 13 are trim outputs. |
 | `expected/NN-name.json` | Everything derived from that body (generated, §1). |
 | `trim/NN-name.input.json` / `.output.json` | A builder's untrimmed report and the reference trim of it (§3.1). |
-| `sequences/inputs/NN.json` / `sequences/expected/NN.json` | Ordered `(received_ms, body)` steps and what the judge does at each (§5). |
+| `sequences/inputs/NN.json` / `sequences/expected/NN.json` | 11 sequences of ordered steps — `{received_ms, body}` or `{received_ms, home_checks_removed: [...]}` — and what the judge does at each (§5). |
 | `schema.json` | The sender contract as JSON Schema draft 2020-12 (generated from zod, §3). |
 | `defaults.json` | Every constant: limits, patterns, Cf ranges, rows, urgency → rule, budgets, headers, Valkey keys (§8). |
 | `battery-levels.json` | Home Assistant's battery level table with the default thresholds (§8). |
@@ -86,7 +87,7 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 | `source` | object, else all `""`. `kind` `^[a-z0-9][a-z0-9_-]{0,39}$`; `name` text ≤ 120; `version`, `platform_version` text ≤ 40; `instance` `^[0-9a-f]{64}$`; `instance_short` = first 8 of `instance` (or `""`); `time_zone` `HOME_TIME_ZONE_RE` ≤ 64; `language` `HOME_LANGUAGE_RE` ≤ 16. Each invalid field → `""`. |
 | `sent_at` | integer ms within `[received_ms − 400 d, received_ms + 1 d]`, else `null` (still judged; display only) |
 | `seq` | integer ≥ 0, else `null` |
-| `boot` | `^[A-Za-z0-9_-]{8,64}$`, else `""` |
+| `boot` | `^[A-Za-z0-9_-]{16,64}$`, else `""` (never persisted by the sender, ≥ 96 random bits: `secrets.token_urlsafe(16)`) |
 | `skew_s` | when `sent_at` is set and `|received_ms − sent_at| > 60,000`: `round_half_away((received_ms − sent_at) / 1000)`, else 0 |
 | `interval` | integer 60–3,600 (seconds between refresh reports), else 600 |
 | `checks_truncated` | `true` when sent as `true`, or when more than 64 checks were sent (only the first 64 raw entries are read, body 29) |
@@ -108,7 +109,7 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 | `severity` | `critical` / `warning` / `notify` (Home Assistant's hint, display only), else `""` |
 | `fix_url` | matches `HOME_FIX_URL_RE` (§3.2), else `""` |
 | `counts` | `{problem, ok}`: each an integer 0–1,000,000 as sent, else counted from the kept items |
-| `last_problem` | object with `at` and `cleared_at` date-times (both valid, `at ≤ cleared_at` after normalising), `cause` (`sensors_gone`, never on a battery group, else `""`) and `summary` text ≤ 200 (else `""`); otherwise `null` |
+| `last_problem` | object with `at` and `cleared_at` date-times (both valid, `at ≤ cleared_at` after normalising), `at_raw_s` (unix seconds of `at` exactly as sent: no skew shift, no cap), `cause` (`sensors_gone`, never on a battery group, else `""`) and `summary` text ≤ 200 (else `""`); otherwise `null` |
 | `items` | an array (else `[]`); the first 50 raw entries are read (body 30); invalid ones dropped and counted in `invalid_items`; kept items ordered not-OK first, then OK, each in the sender's order |
 | `truncated` | `true` when sent as `true`, or when more than 50 items were sent |
 
@@ -144,6 +145,8 @@ top-level fields include `seq` and `boot` (§5).
 | `duplicate_key` | check keys are unique |
 | `cause_without_problem` | `cause` only with `status: problem` |
 | `cause_on_battery_check` | no `cause` and no `last_problem.cause` on `batteries_low` / `batteries_critical` (a dead battery shows under devices offline) |
+| `header_after_checks` | `mode` (and `priority`, when sent) come before the top-level `"checks"` key — the ingest sniffs only that head |
+| `battery_pct_form` | an integral `battery.pct` is written as an integer (`8`, never `8.0` or `8e0`; Python `int(pct)`), so Python and JavaScript measure the same bytes |
 | `priority_on_refresh` | `priority` only with `mode: change` (and only when a Safety check's status changed) |
 | `last_problem_order` | `last_problem.at ≤ cleared_at` |
 | `item_unnamed` | every item has a `name` or `id` that is **not empty once cleaned** (§2) |
@@ -162,7 +165,8 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
 
 - Complete snapshot every time; never chunked. `mode: change` (debounce 3 s, ≥ 5 s apart) or `refresh`
   (every 600 s). `X-WatchFor-Priority: safety` and `"priority":"safety"` only when a Safety check's status
-  changed. `seq` +1 for every report built; a new `boot` at every start / integration load.
+  changed. `seq` +1 for every report built; a new `boot` at every start / integration load —
+  never persisted, ≥ 96 random bits (`secrets.token_urlsafe(16)`). `battery.pct` as an int when integral.
 - Device health is three checks (plan §8.5–8.6): `devices_offline`, `batteries_low` (`low` batteries as
   problems, `ok` batteries as OK items) and `batteries_critical` (`critical` batteries only).
 - Trim with `trimHomeReportV3` (`lib/homes/contract/trim.ts`), golden-tested by `trim/`: order checks
@@ -204,7 +208,7 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
   So problem → gone keeps the problem incident open, and OK → gone raises no problem alert
   (`sequences/05`). `home.checks.problem_count` = checks with `status: problem` (either cause).
 - Verdict `results.response.home`: `{v: 1, mode, sent_at, checks_truncated, checks: {<key>: {s, cause, sev,
-  name, group, sum, since, failing, more, fp, fix}}}` with every kept check. `sent_at` = the report's, or
+  name, group, sum, since, failing, more, fp, fix, quiet}}}` with every kept check (`quiet: false`; §5 adds quiet keys). `sent_at` = the report's, or
   `received_ms` when `null` (display only). `failing` (status `problem` only): the first 20 `ok: false`
   items as `{id, n, a}`; `more` = the rest; `fp` = first 8 hex of sha256 over the identities (`id`, else
   `name`) of **all** `ok: false` items, sorted by UTF-8 bytes, joined with `\n`; `""` when none.
@@ -214,39 +218,71 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
   registration). The report's `name` (or the key) is a display fallback only.
 - Replays (empty state): every OK check whose `last_problem.cleared_at ≥ recv_s − 900`. Envelope
   (pinned): `prober_name: "home-judge"`, `run_id: "hc-<job>-<key>-<unix s of at>"`, `executed_at` = the
-  normalised `at`, `results.success = true`, metrics only `home.check.<key>.problem = 1` — or
+  normalised `at`, `results.success = true` (`run_id` uses `at_raw_s`), metrics only `home.check.<key>.problem = 1` — or
   `home.check.<key>.gone = 1` when `last_problem.cause = sensors_gone`. The real envelope follows.
 
 ## 5. Across reports (`judge-state.ts`; `sequences/`)
 
+`received_ms` is always the **ingest receive time**: `server.Event.timestamp`, which coalescing (the flushed
+event keeps the original receive time), the write-ahead log and NATS redelivery all preserve, **as the
+scheduler's envelope carries it: `executed_at`, truncated to whole seconds** (the scheduler is unchanged), in
+ms — always a multiple of 1,000. Every receive-time comparison is therefore at second granularity; a tie
+between two boots goes to the current boot (`received_ms ≤ boot_since_ms` → `stale_boot`, `sequences/11`).
+**Never** the time a service processes the envelope. This supersedes decision C's first sketch (an NTP
+jump-back reset of a `sent_at` mark): ordering is `boot` / `seq` only, replay dedup uses the raw `at`, and no
+clock is ever reset.
+
 `stepHomeJudge(state, body, received_ms)` is the reference for alerting's Valkey `hc:<job>` state:
 
 1. Not a valid v3 report → `not_judged`, nothing changes.
-2. **Order guard (decision C, final)** on `boot` / `seq`; `sent_at` is never used for ordering. A `boot`
-   in `superseded` (the last 3 boots a newer one replaced) → `stale_boot`; the current boot with
-   `seq ≤ mark` (older, or a retry) → `stale_seq`; both dropped — envelope and state unchanged. Otherwise
-   accepted; a new boot moves the old one into `superseded`. Without a valid `boot` + `seq` → `unordered`:
-   judged, the mark untouched.
+2. **Order guard** (`homeOrderGuard`; decision C and delta review P1); `sent_at` is never used:
+   - same `boot`: `seq` above the mark → `accepted`; otherwise, received more than 15 min after the newest
+     accepted report → `seq_reset` (accepted, mark reset — the safety valve for a counter that restarted);
+     else `stale_seq`;
+   - another boot in `superseded` (the last 16 boots a newer one replaced) → `stale_boot`, with
+     `competing: true` when received after the current boot's first report (a second live instance on the
+     token; the newest boot wins);
+   - another boot received **no later than the current boot's first report** (`received_ms ≤
+     boot_since_ms`) → `stale_boot`: a straggler from an old, forgotten or never-seen boot never resolves a
+     check and never locks out the live boot (`sequences/02`, `06`, `07`);
+   - otherwise a new boot → accepted (`boot_since_ms` = its `received_ms`), the old one into `superseded`;
+   - no valid `boot` + `seq`: `unordered` (judged) only while no boot is known, else `stale_unordered`.
+   Dropped reports leave the envelope and the state unchanged.
 3. Metrics as §4.
-4. **Replay dedup**: an OK check's in-window `last_problem` replays when its `at` is newer than the newest
-   `at` stored for the check AND the stored state is not already that kind (`problem`, or `gone` for a
-   sensors-gone episode). Every valid `last_problem.at` of an OK check raises the stored stamp.
+4. **Replay dedup**: an OK check's in-window `last_problem` replays when its `at_raw_s` is newer than the
+   newest one stored for the check AND the stored state is not already that kind (`problem`, or `gone` for a
+   sensors-gone episode). Dedup uses the raw `at`, so a skew crossing the 60 s threshold never replays an
+   episode twice (`sequences/03`). Every valid `last_problem` of an OK check raises the stored stamp.
 5. **Went quiet**: a stored key missing from the report counts a miss only on a `refresh` without
    `checks_truncated`; from 3 misses on, every judged report carries `home.check.<key>.gone = 1` (not in
-   `problem_count`). A key present again starts from 0.
+   `problem_count`) and a verdict entry `{s: "problem", cause: "sensors_gone", name, group}` (the name and
+   group stored from its last report, `quiet: true`, other fields empty), so alert-manager still gets
+   `home_check`. Every other verdict entry has `quiet: false`. A key present again starts from 0.
+6. **Pruning**: a key missing more than 8 days is forgotten (`pruned`, `sequences/10`); a key `PUT /checks`
+   removed is forgotten at once — www publishes `alerting.homes.checks.removed` `{scheduler_id,
+   home_check_keys, reason: "home_check_removed"}` after switching its rules off (`sequences/04`). It is its
+   own subject: the scheduler-only form of `alerting.state.reset` would reset every rule of the job.
 
-`sequences/expected` also show how threshold-1 rules move (`applyHomeRuleStates`: replays open, then the
-real metrics apply — ≥ 1 firing, 0 resolved, absent untouched).
+**Two instances on one token**: the writer's slim header carries `boot` and `seq`; www runs
+`homeCompetingInstance` over the stored reports and shows "Two Home Assistant instances use this home's
+token" while a superseded boot sent within the last hour (`sequences/08`). Alerting counts competing reports
+(`step.competing`) and notes `competing_ms`.
+
+`sequences/expected` also show the mark after each step and how threshold-1 rules move
+(`applyHomeRuleStates`: replays open, then the real metrics apply — ≥ 1 firing, 0 resolved, absent untouched).
 
 ## 6. Writer
 
 - `heartbeat_results.response_json` of a judged body keeps the slim header instead of the body:
   `{"body": "<slim JSON>"}`, slim = `writer.slim_header` = `{summary, schema, mode, checks: <count>,
-  problems: <count>, source?: {kind?, name?, version?, instance_short?}}` — **never the 64-hex instance**.
+  problems: <count>, boot?, seq?, source?: {kind?, name?, version?, instance_short?}}` — **never the 64-hex
+  instance**; `boot` / `seq` only when both are valid.
   `slim_header: null` = store the body as it came.
-- `home_check_states`: one row per normalised check of a judged, accepted report; `severity_hint` =
-  `severity`, `problems` / `ok_count` = `counts`, `items_json` = the normalised items. Replay envelopes
-  write no row.
+- `home_check_states`: one row per normalised check of **every valid report** — the writer has no order
+  state, so it stores what alerting dropped too, with `boot` and `seq` columns; a reader that needs the
+  accepted sequence applies `homeOrderGuard` over the rows in `timestamp` order (no divergence on restart,
+  because there is no writer state). `severity_hint` = `severity`, `problems` / `ok_count` = `counts`,
+  `items_json` = the normalised items. Replay envelopes write no row.
 
 ## 7. Claims, tenancy and commands (`rest.ts`, `nats.ts`; review P2.4–P2.5)
 
@@ -255,20 +291,31 @@ real metrics apply — ≥ 1 firing, 0 resolved, absent untouched).
   The first failing check is the reason: `not_found` (missing **or another organization's** — they read the
   same), `not_heartbeat`, `wrong_instance`, `retired`, `linked_elsewhere`, `recipients` (§7.4: alerting
   can't be reproduced exactly).
+  `linked_elsewhere` also covers a monitor that is another home's `monitor_id`.
 - `claim_result.status`: `linked` (retired + linked, legacy tokens answer 410; `blocked = []`), `deferred`
-  (waiting for a slot: nothing retired, `linked = blocked = []`; Home Assistant stays in legacy mode and
-  keeps feeding the legacy monitors until an answer says `linked` or a legacy token answers 410),
-  `blocked` (**no mutation at all**: no home, no monitor change, no rule; POST /homes answers 409
-  `{error: {code: "conflict", reason: "claim_blocked"}, claim_result}`; `linked = not_carried = []`).
+  (waiting for a slot: nothing retired AND **the alive monitor is not converted** — it stays a `heartbeat`
+  with its job running; `linked = blocked = []`; the conversion runs with the rest in `grantHomeSlots`;
+  `ping_url` is the alive monitor's own, unchanged URL; Home Assistant stays in legacy mode until an answer
+  says `linked` or a legacy token answers 410), `blocked` (**no mutation at all**: no home, no monitor
+  change, no rule; POST /homes answers 409 `{error: {code: "conflict", reason: "claim_blocked"},
+  claim_result}`; `linked = not_carried = []`).
+- POST /homes repeated after a `linked` claim answers 200 with the home and the **stored** linked
+  `claim_result`; the claim never runs twice.
+- `not_carried`: `{key, legacy_monitor_id, reason, detail}` — `reason` an enum (`custom_threshold`,
+  `extra_rule`, `status_page`, `maintenance_window`, `muted`, `other`), `detail` plain display text.
 - `POST /homes/claim-preview`: the POST /homes body as a dry run — read scope, no Idempotency-Key, the same
-  ownership checks, nothing written; answers `{claim_result, checks: [{key, before, after, override}]}`.
-- REST names (`name`, check names) are cleaned with the §2 text rule and stored cleaned; a name that is
-  empty once cleaned is a 400. Request bodies are strict (unknown field = 400).
+  ownership checks, nothing written; answers `{claim_result, liveness: {before, after, override} | null,
+  checks: [{key, before, after, override}]}` (`liveness` = the "Home Assistant unreachable" row).
+- REST names (`name`, check names) follow the report's text rule exactly: the cap counts code points **as
+  sent** (before cleaning), the value is cleaned (§2) and stored cleaned, empty once cleaned is a 400;
+  nothing re-caps the cleaned value. Request bodies are strict (unknown field = 400).
 - `DELETE /homes/{id}`: history holders are unlinked but keep `retired_at`, so the counting and listing
   helpers exclude `retired_at IS NOT NULL` too.
-- `resolve-quiet` resolves an incident only when `incident.scheduler_id ∈ scheduler_ids`, the www monitor
-  with that `scheduler_job_id` has `organization_id` = the command's and `retired_at IS NOT NULL`, and the
-  incident is open; every other id is `skipped`. Only the www NATS user may publish on it.
+- `resolve-quiet` (`reason: moved_to_home | unmerged`) resolves an incident only when `incident.scheduler_id ∈
+  scheduler_ids`, the www monitor with that `scheduler_job_id` has `organization_id` = the command's, the
+  incident is open, and — `moved_to_home` — the monitor's `retired_at IS NOT NULL`, or — `unmerged` (Unmerge,
+  sent before the home monitor turns back into a heartbeat) — the incident is a check incident
+  (`metadata.home_role = 'check'`); every other id is `skipped`. Only the www NATS user may publish on it.
 - Test alert: the home test-notification command carries `organization_id` (alert-manager checks the job
   is that organization's); `severity` = the row's rule severity (`info` for a daily-digest row; a test is
   never held). A row with no check → 409 `row_has_no_checks`, nothing sent.
@@ -284,6 +331,13 @@ rule `metrics['home.check.<key>.gone'] >= 1` at `gone_severity` (default `warnin
 hours. **Decision G (owner to confirm):** `safety_quiet_hours_default = false` — one constant
 (`HOME_SAFETY_QUIET_HOURS_DEFAULT`), so a Safety gone warning never waits. Rule-metric parsers accept
 `metrics['…']`, `metrics["…"]` or bare, and refuse mismatched quotes.
+
+Check rules: `>= 1`, failure threshold 1, **success threshold 1, min failed probes 1**, no duration, system
+rule (`defaults.json` `check_rule_condition`).
+
+**Where the home's settings live**: the www `home` table is authoritative for `time_zone`, `quiet_start`,
+`quiet_end`, `digest_time` and `gone_severity` (plan §3.1); alert-manager reads them from it (by the home
+monitor's `scheduler_job_id`, cached 60 s). Plan §12.5's `monitor.config.home.quiet` is superseded.
 
 Quiet window (`isInHomeQuietWindow`, `quiet-windows.json`): wall clock in the home's time zone, start
 inclusive, end exclusive; `start > end` crosses midnight; `start == end` or either null = no window. Across
@@ -302,14 +356,18 @@ computed by Home Assistant, never recomputed by WatchFor.
 | `values`: sniffs as v2 | 30/min; over: 429 + `Retry-After` (chunked snapshots are never coalesced) |
 | `other`: anything else | the 24 general; over: 429 |
 
-- `X-WatchFor-Priority: safety` counts only on a `report` whose body sniffs `"mode"[ \t\n\r]*:[ \t\n\r]*"change"`
-  and `"priority"[ \t\n\r]*:[ \t\n\r]*"safety"`. Misuse = the header without those, or more than 4 honoured
+- `X-WatchFor-Priority: safety` counts only on a `report` whose **head** (the body before its first
+  `"checks"` key) sniffs `"mode"[ \t\n\r]*:[ \t\n\r]*"change"` and `"priority"[ \t\n\r]*:[ \t\n\r]*"safety"`; a
+  `mode` or `priority` nested inside a check never counts. Misuse = the header without those, or more than 4 honoured
   safety reports in a minute; 3 misuse minutes in an hour → the header is ignored for 1 h. **The ingest owns
   the counters and the flag** (`ing:pm:<monitor_id>`, keyed by the home monitor's id); alerting only counts
   `alerting_homes_priority_misuse_total`.
 - `X-WatchFor-Alive-Seconds` and `X-WatchFor-Home-State` on 200/202 (Home-State also on the token's 429);
-  **never** on 404/410/503 or on the per-IP 429 (it answers before the token is looked up). `Retry-After`
-  in whole seconds. `wire/ingest-responses.json` has every case.
+  **never** on 404/410/503 or on the per-IP 429 (it answers before the token is looked up); 503 (write-ahead
+  log full) carries `Retry-After: 30`. `Retry-After`
+  in whole seconds, **per body kind**: it tells when that kind's budget opens again; a client keeps one
+  backoff per kind, so a values 429 never delays a report or an alive ping. `wire/ingest-responses.json` has
+  every case.
 
 ## 10. Logs and privacy
 

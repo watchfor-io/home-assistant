@@ -1020,6 +1020,7 @@ S["issues"]["z2m_restart"] = {
     "fix_flow": z2m_flow,
 }
 
+
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Votre maison est dans WatchFor",
@@ -1046,9 +1047,13 @@ S["config"]["step"]["app"] = {
 S["config"]["progress"]["telegram"] = (
     "Ouvrez [le bot WatchFor dans Telegram]({link}) sur votre téléphone ou votre ordinateur et appuyez sur **Démarrer**. Cette fenêtre passe à la suite d'elle-même dès que Telegram est connecté (jusqu'à 5 minutes)."
 )
-S["config"]["create_entry"]["created_home"] = (
+S["config"]["create_entry"]["created_home_more"] = (
     "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nAussi créé :\n{created}\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**."
 )
+S["config"]["create_entry"]["created_home"] = (
+    "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**."
+)
+S["config"]["step"]["telegram"] = {"title": "Connecter Telegram"}
 S["options"]["step"]["advanced"]["data"]["battery_critical"] = "Seuil de pile critique"
 S["options"]["step"]["advanced"]["data"]["battery_critical_safety"] = (
     "Seuil critique des capteurs de sécurité"

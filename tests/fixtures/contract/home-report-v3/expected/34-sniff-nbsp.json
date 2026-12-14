@@ -2,7 +2,7 @@
  "fixture": "34-sniff-nbsp.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 679,
+  "bytes": 685,
   "schema_valid": false,
   "issues": [
    "not_json",

@@ -93,7 +93,7 @@ async def test_one_click_setup_shows_whats_watched(
     assert "- Safety: leak sensors: 1" in placeholders["watched"]
     assert "- Devices:" in placeholders["watched"]
     assert "backups, updates and repairs" in placeholders["watched"]
-    assert placeholders["recipient"] == "Alerts go to o***@gmail.com."
+    assert placeholders["recipient"] == "Alerts go to o\\*\\*\\*@gmail.com."
     assert placeholders["result"] == ""
     homes.create_heartbeat.assert_not_awaited()
     body = homes.create_home.await_args.args[0]
@@ -120,7 +120,7 @@ async def test_test_alert_and_email(hass: HomeAssistant, homes: MockClient) -> N
     result = await _choose(hass, result, "test_alert")
     assert result["step_id"] == "watched"
     assert result["description_placeholders"]["result"] == (
-        "**Test alert sent: Email (o***@gmail.com)**"
+        "> Test alert sent: Email (o\\*\\*\\*@gmail.com)"
     )
     # No Safety check here: the test goes through devices offline.
     assert homes.home_test_alert.await_args.args == (HOME_ID, "devices_offline")
@@ -143,7 +143,7 @@ async def test_test_alert_and_email(hass: HomeAssistant, homes: MockClient) -> N
     }
     result = await _choose(hass, result, "email")
     assert result["description_placeholders"]["result"] == (
-        "**Alerts go to o***@gmail.com.**"
+        "> Alerts go to o\\*\\*\\*@gmail.com."
     )
     homes.start_home_alert_route.side_effect = WatchForError("nope", status=500)
     result = await _choose(hass, result, "email")
@@ -274,5 +274,6 @@ async def test_outside_checks_with_a_home(
     assert result["step_id"] == "watched"
     assert homes.create_monitor.await_count == 2
     result = await _choose(hass, result, "finish")
+    assert result["description"] == "created_home_more"
     assert len(result["data"]["outside_monitors"]) == 2
     assert result["description_placeholders"]["created"].count("•") == 2

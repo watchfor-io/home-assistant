@@ -4,6 +4,60 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.0 — unreleased
+
+### Changed
+
+- **One home, one channel.** Every watch had its own WatchFor monitor, with
+  its own token, timer and incidents. A home with eight watches was eight
+  monitors, and if Home Assistant went offline, all eight said "missed".
+  When WatchFor offers homes for your organization, Home Assistant now
+  reports as **one home**. A short "still here" ping goes out on the period
+  WatchFor sets for your plan. One report carries every watch's verdict: a
+  few seconds after a change, and every 10 minutes. WatchFor gives each
+  watch its own alert ("Home · Water leak") and raises one "Home Assistant
+  unreachable" alert when the pings stop, not eight "missed" ones. Leak and
+  smoke changes jump the queue. When WatchFor asks Home Assistant to slow
+  down, only the newest report is kept, so nothing is lost.
+- **Upgrading groups what you already have.** Your "Home Assistant online"
+  monitor becomes the home (same link, uptime and incidents), and each
+  watch's monitor is linked to its check. Until WatchFor confirms the home
+  is active, the watches keep reporting to their own monitors exactly as in
+  0.5. A waiting or refused grouping never leaves a watch looking silent.
+  Organizations without homes see no change. If the home is removed in
+  WatchFor, the monitors per watch come back and Repairs offers to group
+  them again.
+- **Device health is three alerts.** Offline devices, low batteries and
+  critical batteries are now separate. You can route a dying smoke-alarm
+  battery differently from a remote at 18 %.
+- **"Happens by" deadlines are judged in Home Assistant.** In a WatchFor
+  home, a deadline that passes while Home Assistant runs is a problem until
+  the event happens. This survives restarts.
+
+### Added
+
+- **Two battery levels.** Low is at or below 20 %, as before. The new
+  critical level is at or below 5 %, or 10 % for a battery in a leak, smoke
+  or door sensor that a Safety watch covers. You can change both under
+  *Configure › Advanced settings*.
+- **Setup shows what's watched.** After *Start monitoring*, a new step lists
+  what is watched (Safety, devices and batteries, system, your own watches)
+  and who would get an alert. One click sends a test alert, connects
+  Telegram, installs the WatchFor app or picks email. *Finish* links to the
+  home in WatchFor.
+- **New safety sensors are watched by themselves.** A leak, smoke/gas/CO or
+  door sensor paired after setup joins the Safety watch of its kind. If you
+  prefer, Repairs can ask first (*Configure › When sensors disappear*).
+
+### Privacy
+
+- PRIVACY.md lists what the home report adds: a hash of Home Assistant's
+  instance id, the Home Assistant version, time zone and language. For each
+  watch it adds its status, summary and when a short-lived problem started
+  and cleared. For batteries it adds the percentage, the level and whether
+  a Safety watch covers the device. Values, units and limits are no longer
+  sent, except a battery's percentage.
+
 ## 0.5.2 — 2026-12-14
 
 ### Fixed
