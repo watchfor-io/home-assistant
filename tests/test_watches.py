@@ -302,7 +302,8 @@ async def test_device_health(
         True, "3 devices online, no low batteries"
     )
     evaluator.stop()
-    on_change.assert_not_called()
+    # The two batteries left "low" (0.6.1: news at once, not at the tick).
+    assert on_change.call_count == 2
 
 
 async def test_device_health_unknown_counts(

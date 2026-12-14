@@ -1024,7 +1024,7 @@ S["issues"]["z2m_restart"] = {
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Presque terminé",
-    "description": "**{home}** se signale maintenant à WatchFor comme une seule maison. Ce qui est surveillé :\n{watched}\n\n{recipient}\n\n{result}\n\nTout ce qui suit est facultatif ; vous pourrez le modifier plus tard dans WatchFor.",
+    "description": "{headline} Ce qui est surveillé :\n{watched}\n\n{recipient}\n\n{result}\n\nTout ce qui suit est facultatif ; vous pourrez le modifier plus tard dans WatchFor.",
     "menu_options": {
         "test_alert": "M'envoyer une alerte de test",
         "telegram": "Recevoir les alertes dans Telegram",
@@ -1134,6 +1134,12 @@ S["config"]["step"]["package"]["data_description"]["suggestions"] = (
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Toutes les maisons de votre offre sont utilisées : pour l'instant, chaque surveillance a donc son propre moniteur WatchFor, comme avant :\n{created}\n\nDès qu'une maison se libère (supprimez-en une dans WatchFor › Maisons ou passez à une offre supérieure), elles deviennent une seule maison d'elles-mêmes. D'ici là, une note dans Paramètres › Réparations le rappelle. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**."
+)
+S["config"]["create_entry"]["created_home_paused"] = (
+    "**{home}** est dans WatchFor, mais la maison y est **en pause** : aucune alerte ne part tant que vous ne la reprenez pas ([ouvrir la maison]({home_url})). D'ici là, Paramètres › Réparations vous le rappelle.\n\n[Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**."
+)
+S["config"]["error"]["homes_busy"] = (
+    "WatchFor est occupé pour le moment (trop de requêtes). Patientez un instant et cliquez de nouveau sur Valider : rien n'a été configuré deux fois."
 )
 S["issues"]["home_paused"] = {
     "title": "Votre maison WatchFor est en pause",

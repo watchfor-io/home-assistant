@@ -83,6 +83,7 @@ from .const import (
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
     CONF_HOME,
+    CONF_NAMES_PRIVATE,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
@@ -123,10 +124,12 @@ from .const import (
 )
 from .gone import GoneSensors
 from .home import (
+    PRIVATE_HOME_NAME,
     HomeChannel,
     async_ensure_home_pinger,
     async_get_home_pinger,
     async_stop_home_pinger,
+    home_name,
     is_home_mode,
     is_private,
     private_check,
@@ -138,7 +141,7 @@ from .report import CAUSE_SENSORS_GONE, build_report, card_items
 from .safety import SafetySensors
 from .sensor_groups import Capabilities, ValuesSender, refused_backoff, timestamp
 from .sensors import GONE, sensor_status
-from .values import Envelope, home_name, sendable, units_system
+from .values import Envelope, sendable, units_system
 from .watches import (
     BackupEvaluator,
     CustomEvaluator,
@@ -268,8 +271,17 @@ def preset_label(hass: HomeAssistant, key: str) -> str:
     return describe.text(describe.language(hass), f"preset_{key}")
 
 
-def monitor_name(hass: HomeAssistant, label: str) -> str:
-    """Return '<home name> · <label>'."""
+def monitor_name(
+    hass: HomeAssistant, label: str, options: Mapping[str, Any] | None = None
+) -> str:
+    """Return '<home name> · <label>'.
+
+    In private mode (``options``) the home is "Home": Home Assistant's
+    location name is often an address, and a monitor's name is in every
+    alert about it.
+    """
+    if options is not None and is_private(options):
+        return f"{PRIVATE_HOME_NAME} · {label}"[:120]
     home = (hass.config.location_name or "Home").strip() or "Home"
     return f"{home} · {label}"[:120]
 
@@ -304,7 +316,7 @@ def _heartbeat_settings(
             ),
             0,
         )
-        name = monitor_name(hass, private_watch_name(hass, spec, index))
+        name = monitor_name(hass, private_watch_name(hass, spec, index), options)
         description = "Created by Home Assistant (WatchFor integration)."
     elif spec is not None:
         name = monitor_name(hass, spec.name)
@@ -313,7 +325,7 @@ def _heartbeat_settings(
             + describe_rule(hass, spec)
         )
     else:
-        name = monitor_name(hass, preset_label(hass, key))
+        name = monitor_name(hass, preset_label(hass, key), options)
         description = (
             "Created by Home Assistant (WatchFor integration): "
             + PRESET_LABELS[key]
@@ -916,6 +928,75 @@ class HeartbeatManager:
         self.safety.start()
         self._notify()
         self._unsubs.append(async_at_started(self.hass, self._on_started))
+        self._background(self._async_sync_private_names(), "watchfor private names")
+
+    async def _async_sync_private_names(self) -> None:
+        """Private mode switched: this install's monitors renamed to match.
+
+        "Home · Water leak", "Home · Watch 3" in private mode, the location's
+        name and the watches' own names otherwise. Best effort: a monitor
+        that refuses is logged and tried again at the next start.
+        """
+        want = is_private(self.entry.options)
+        done = self.entry.data.get(CONF_NAMES_PRIVATE)
+        if done is None and not want:
+            # Named as always (standard mode): nothing to change.
+            self._set_names_private(want)
+            return
+        if done == want or not self.can_write:
+            return
+        failed = False
+        if not self.home.active:
+            enabled = self._enabled_keys()
+            for key, ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).items():
+                monitor_id = str((ref or {}).get("monitor_id") or "")
+                if not monitor_id or key not in enabled:
+                    continue
+                name, description, _ = _heartbeat_settings(
+                    self.hass, self.entry.options, key, enabled[key]
+                )
+                failed |= not await self._async_rename(
+                    monitor_id, {"name": name, "description": description}
+                )
+        failed |= not await self._async_rename_outside(want)
+        if not failed:
+            self._set_names_private(want)
+
+    async def _async_rename(self, monitor_id: str, body: dict[str, Any]) -> bool:
+        try:
+            await self.client.update_monitor(monitor_id, body)
+        except WatchForNotFoundError:
+            return True
+        except WatchForError as err:
+            LOGGER.warning(
+                "Could not rename a WatchFor monitor for private mode (%s)",
+                err.status,
+            )
+            return False
+        return True
+
+    async def _async_rename_outside(self, private: bool) -> bool:
+        """The from-outside checks: their home part of the name swapped."""
+        runtime = getattr(self.entry, "runtime_data", None)
+        data = getattr(getattr(runtime, "coordinator", None), "data", None)
+        monitors = getattr(data, "monitors", None) or {}
+        place = (self.hass.config.location_name or "Home").strip() or "Home"
+        old, new = (place, PRIVATE_HOME_NAME) if private else (PRIVATE_HOME_NAME, place)
+        ok = True
+        for monitor_id in self.entry.data.get(CONF_OUTSIDE_MONITORS) or []:
+            monitor = monitors.get(monitor_id)
+            name = str(getattr(monitor, "name", "") or "")
+            if old == new or not name.startswith(f"{old} · "):
+                continue
+            renamed = f"{new} · {name.removeprefix(f'{old} · ')}"[:120]
+            ok &= await self._async_rename(monitor_id, {"name": renamed})
+        return ok
+
+    @callback
+    def _set_names_private(self, private: bool) -> None:
+        self.hass.config_entries.async_update_entry(
+            self.entry, data={**self.entry.data, CONF_NAMES_PRIVATE: private}
+        )
 
     @callback
     def _remove_stale_watch_entities(self) -> None:
@@ -1320,7 +1401,8 @@ class HeartbeatManager:
             ).summary
             items = ()
         return build_report(
-            source_name=(self.hass.config.location_name or "Home").strip() or "Home",
+            # Private: no place in the report either.
+            source_name=home_name(self.hass, self.entry.options),
             version=VERSION,
             ok=ok,
             summary=summary,
@@ -1521,7 +1603,7 @@ class HeartbeatManager:
     def values_envelope(self, interval: int) -> Envelope:
         """Who sends: this home, this version, this instance."""
         return Envelope(
-            home=home_name(self.hass),
+            home=home_name(self.hass, self.entry.options),
             version=VERSION,
             instance=self.instance,
             interval=interval,
@@ -1704,7 +1786,15 @@ class HeartbeatManager:
     # ------------------------------------------------------- planned restarts
 
     def _restart_window_name(self) -> str:
-        return monitor_name(self.hass, RESTART_WINDOW_SUFFIX)
+        # Private: the window's name in WatchFor names no place.
+        return monitor_name(self.hass, RESTART_WINDOW_SUFFIX, self.entry.options)
+
+    def _restart_window_names(self) -> set[str]:
+        """Ours, whichever mode opened it (private mode changes the name)."""
+        return {
+            monitor_name(self.hass, RESTART_WINDOW_SUFFIX),
+            f"{PRIVATE_HOME_NAME} · {RESTART_WINDOW_SUFFIX}",
+        }
 
     def _own_monitors(self) -> list[str]:
         """What a planned restart's window covers: in home mode the home only."""
@@ -1746,21 +1836,44 @@ class HeartbeatManager:
             self._cleanup_restart_windows(), "watchfor restart window cleanup"
         )
 
-    async def _cleanup_restart_windows(self) -> None:
-        """Remove our restart window once pings flow again."""
+    async def _cleanup_restart_windows(self, *, home: bool | None = None) -> None:
+        """Remove our restart window once pings flow again.
+
+        A monitor per watch: a window of our name over our monitors only.
+        A home (``home``, default: in home mode): any window of our name
+        that covers the home's monitor or a monitor this install made before
+        0.6.0. The window a 0.5.x restart opened over its monitors per watch
+        (now retired, or the home itself) would otherwise hold every home
+        alert for its whole length after an upgrade.
+        """
         if not self.can_write:
             return
-        name = self._restart_window_name()
+        names = self._restart_window_names()
+        home_mode = self.home.active if home is None else home
         ours = set(self._own_monitors())
+        if home_mode:
+            ours |= {self.home.monitor_id} - {""}
+            ours |= {
+                str(ref.get("monitor_id"))
+                for ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).values()
+                if isinstance(ref, Mapping) and ref.get("monitor_id")
+            }
         try:
             windows = await self.client.list_maintenance_windows(
                 state="active", max_items=50
             )
             for window in windows:
-                if window.name == name and set(window.monitor_ids) <= ours:
+                covered = set(window.monitor_ids)
+                if window.name not in names or not covered:
+                    continue
+                if covered & ours if home_mode else covered <= ours:
                     await self.client.delete_maintenance_window(window.id)
         except WatchForError as err:
             LOGGER.debug("Could not clean up the restart window: %s", err)
+
+    async def async_cleanup_restart_windows_for_home(self) -> None:
+        """Right after a claim converts: the home alerts at once, not in 15 min."""
+        await self._cleanup_restart_windows(home=True)
 
     # ----------------------------------------------------------- inspection
 

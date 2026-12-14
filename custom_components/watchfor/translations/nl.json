@@ -109,7 +109,7 @@
       },
       "watched": {
         "title": "Bijna klaar",
-        "description": "**{home}** meldt zich nu als één huis bij WatchFor. Wat er bewaakt wordt:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles hieronder is optioneel; je kunt het later in WatchFor aanpassen.",
+        "description": "{headline} Wat er bewaakt wordt:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles hieronder is optioneel; je kunt het later in WatchFor aanpassen.",
         "menu_options": {
           "test_alert": "Stuur me een testmelding",
           "telegram": "Meldingen via Telegram",
@@ -154,7 +154,8 @@
       "invalid_auth": "Die sleutel werkt niet. Controleer of je de hele sleutel hebt gekopieerd en of hij niet is ingetrokken.",
       "cannot_connect": "Kan WatchFor niet bereiken. Controleer de internetverbinding van Home Assistant en probeer het opnieuw.",
       "plan_limit": "Daarvoor zijn {needed} monitors nodig, maar je abonnement heeft er nog {free_slots} vrij. Vink een paar items uit of upgrade je abonnement.",
-      "unknown": "Er ging iets onverwachts mis. Probeer het opnieuw."
+      "unknown": "Er ging iets onverwachts mis. Probeer het opnieuw.",
+      "homes_busy": "WatchFor is nu even druk (te veel verzoeken). Wacht een moment en druk opnieuw op Verzenden: er is niets dubbel ingesteld."
     },
     "abort": {
       "already_configured": "Deze WatchFor-organisatie is al verbonden.",
@@ -181,7 +182,8 @@
       "default": "WatchFor is verbonden.",
       "created_home_more": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nOok aangemaakt:\n{created}\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
       "created_home": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_waiting": "Alle huizen van je abonnement zijn in gebruik, dus voorlopig heeft elke bewaking zoals vroeger een eigen WatchFor-monitor:\n{created}\n\nZodra er een huis vrij is (verwijder er een in WatchFor › Huizen of kies een groter abonnement), worden ze vanzelf één huis. Tot die tijd staat er een melding onder Instellingen › Reparaties. [Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken."
+      "created_waiting": "Alle huizen van je abonnement zijn in gebruik, dus voorlopig heeft elke bewaking zoals vroeger een eigen WatchFor-monitor:\n{created}\n\nZodra er een huis vrij is (verwijder er een in WatchFor › Huizen of kies een groter abonnement), worden ze vanzelf één huis. Tot die tijd staat er een melding onder Instellingen › Reparaties. [Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_home_paused": "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat ([huis openen]({home_url})). Tot dan herinnert Instellingen › Reparaties je eraan.\n\n[Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken."
     }
   },
   "options": {

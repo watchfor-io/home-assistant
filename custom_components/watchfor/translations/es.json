@@ -109,7 +109,7 @@
       },
       "watched": {
         "title": "Casi listo",
-        "description": "**{home}** ahora informa a WatchFor como una sola casa. Lo que se vigila:\n{watched}\n\n{recipient}\n\n{result}\n\nTodo lo de abajo es opcional; puedes cambiarlo más adelante en WatchFor.",
+        "description": "{headline} Lo que se vigila:\n{watched}\n\n{recipient}\n\n{result}\n\nTodo lo de abajo es opcional; puedes cambiarlo más adelante en WatchFor.",
         "menu_options": {
           "test_alert": "Envíame una alerta de prueba",
           "telegram": "Recibir alertas en Telegram",
@@ -154,7 +154,8 @@
       "invalid_auth": "Esa clave no funciona. Comprueba que has copiado la clave completa y que no se ha revocado.",
       "cannot_connect": "No se puede conectar con WatchFor. Comprueba la conexión a internet de Home Assistant y vuelve a intentarlo.",
       "plan_limit": "Monitores necesarios: {needed}; libres en tu plan: {free_slots}. Desmarca algunas opciones o mejora el plan.",
-      "unknown": "Algo ha fallado de forma inesperada. Vuelve a intentarlo."
+      "unknown": "Algo ha fallado de forma inesperada. Vuelve a intentarlo.",
+      "homes_busy": "WatchFor está ocupado ahora mismo (demasiadas solicitudes). Espera un momento y pulsa Enviar de nuevo: no se configuró nada dos veces."
     },
     "abort": {
       "already_configured": "Esta organización de WatchFor ya está conectada.",
@@ -181,7 +182,8 @@
       "default": "WatchFor está conectado.",
       "created_home_more": "WatchFor ahora vigila **{home}** como una sola casa: una conexión y un informe para todas las vigilancias. [Abrir la casa en WatchFor]({home_url}).\n\nTambién se creó:\n{created}\n\nLas alertas las envía el propio WatchFor, así que llegan aunque en casa se corte la luz o internet. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
       "created_home": "WatchFor ahora vigila **{home}** como una sola casa: una conexión y un informe para todas las vigilancias. [Abrir la casa en WatchFor]({home_url}).\n\nLas alertas las envía el propio WatchFor, así que llegan aunque en casa se corte la luz o internet. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
-      "created_waiting": "Todas las casas de tu plan están en uso, así que por ahora cada vigilancia tiene su propio monitor de WatchFor, como antes:\n{created}\n\nEn cuanto quede una casa libre (elimina una en WatchFor › Casas o pasa a un plan mayor), se convierten solas en una casa. Hasta entonces lo recuerda una nota en Ajustes › Reparaciones. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**."
+      "created_waiting": "Todas las casas de tu plan están en uso, así que por ahora cada vigilancia tiene su propio monitor de WatchFor, como antes:\n{created}\n\nEn cuanto quede una casa libre (elimina una en WatchFor › Casas o pasa a un plan mayor), se convierten solas en una casa. Hasta entonces lo recuerda una nota en Ajustes › Reparaciones. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
+      "created_home_paused": "**{home}** está en WatchFor, pero la casa está **en pausa** allí: no sale ninguna alerta hasta que la reanudes ([abrir la casa]({home_url})). Hasta entonces te lo recuerda Ajustes › Reparaciones.\n\n[Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**."
     }
   },
   "options": {

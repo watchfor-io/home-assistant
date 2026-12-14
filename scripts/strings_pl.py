@@ -1018,7 +1018,7 @@ S["issues"]["z2m_restart"] = {
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Prawie gotowe",
-    "description": "**{home}** zgłasza się teraz do WatchFor jako jeden dom. Co jest obserwowane:\n{watched}\n\n{recipient}\n\n{result}\n\nWszystko poniżej jest opcjonalne; możesz to później zmienić w WatchFor.",
+    "description": "{headline} Co jest obserwowane:\n{watched}\n\n{recipient}\n\n{result}\n\nWszystko poniżej jest opcjonalne; możesz to później zmienić w WatchFor.",
     "menu_options": {
         "test_alert": "Wyślij mi alert testowy",
         "telegram": "Alerty w Telegramie",
@@ -1128,6 +1128,12 @@ S["config"]["step"]["package"]["data_description"]["suggestions"] = (
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Wszystkie domy w Twoim planie są zajęte, więc na razie każda obserwacja ma własny monitor WatchFor, jak dotąd:\n{created}\n\nGdy tylko zwolni się miejsce na dom (usuń jeden w WatchFor › Domy albo przejdź na większy plan), same staną się jednym domem. Do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+)
+S["config"]["create_entry"]["created_home_paused"] = (
+    "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz ([otwórz dom]({home_url})). Do tego czasu przypomina o tym Ustawienia › Naprawy.\n\n[Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+)
+S["config"]["error"]["homes_busy"] = (
+    "WatchFor jest teraz zajęty (zbyt wiele żądań). Poczekaj chwilę i ponownie naciśnij Zatwierdź: nic nie zostało skonfigurowane dwa razy."
 )
 S["issues"]["home_paused"] = {
     "title": "Twój dom w WatchFor jest wstrzymany",

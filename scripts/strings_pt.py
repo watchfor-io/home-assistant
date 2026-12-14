@@ -1021,7 +1021,7 @@ S["issues"]["z2m_restart"] = {
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Quase pronto",
-    "description": "**{home}** passa a informar o WatchFor como uma só casa. O que é vigiado:\n{watched}\n\n{recipient}\n\n{result}\n\nTudo o que está abaixo é opcional; pode alterá-lo mais tarde no WatchFor.",
+    "description": "{headline} O que é vigiado:\n{watched}\n\n{recipient}\n\n{result}\n\nTudo o que está abaixo é opcional; pode alterá-lo mais tarde no WatchFor.",
     "menu_options": {
         "test_alert": "Enviar-me um alerta de teste",
         "telegram": "Receber alertas no Telegram",
@@ -1133,6 +1133,12 @@ S["config"]["step"]["package"]["data_description"]["suggestions"] = (
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Todas as casas do seu plano estão em uso, por isso, para já, cada monitorização tem o seu próprio monitor do WatchFor, como antes:\n{created}\n\nAssim que houver uma casa livre (remova uma em WatchFor › Casas ou mude para um plano maior), passam sozinhas a ser uma casa. Até lá, uma nota em Definições › Reparações lembra-o. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome a dispositivos e escolher áreas, pode simplesmente premir **Ignorar e concluir**."
+)
+S["config"]["create_entry"]["created_home_paused"] = (
+    "**{home}** está no WatchFor, mas a casa está **em pausa** lá: não sai nenhum alerta até a retomar ([abrir a casa]({home_url})). Até lá, Definições › Reparações lembra-o.\n\n[O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome a dispositivos e escolher áreas, pode simplesmente premir **Ignorar e concluir**."
+)
+S["config"]["error"]["homes_busy"] = (
+    "O WatchFor está ocupado neste momento (demasiados pedidos). Aguarde um momento e prima Enviar novamente: nada foi configurado duas vezes."
 )
 S["issues"]["home_paused"] = {
     "title": "A sua casa no WatchFor está em pausa",

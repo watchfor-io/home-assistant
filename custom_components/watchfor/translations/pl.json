@@ -109,7 +109,7 @@
       },
       "watched": {
         "title": "Prawie gotowe",
-        "description": "**{home}** zgłasza się teraz do WatchFor jako jeden dom. Co jest obserwowane:\n{watched}\n\n{recipient}\n\n{result}\n\nWszystko poniżej jest opcjonalne; możesz to później zmienić w WatchFor.",
+        "description": "{headline} Co jest obserwowane:\n{watched}\n\n{recipient}\n\n{result}\n\nWszystko poniżej jest opcjonalne; możesz to później zmienić w WatchFor.",
         "menu_options": {
           "test_alert": "Wyślij mi alert testowy",
           "telegram": "Alerty w Telegramie",
@@ -154,7 +154,8 @@
       "invalid_auth": "Ten klucz nie działa. Sprawdź, czy został skopiowany w całości i czy nie został unieważniony.",
       "cannot_connect": "Nie można połączyć się z WatchFor. Sprawdź połączenie Home Assistant z internetem i spróbuj ponownie.",
       "plan_limit": "Potrzebne monitory: {needed}, a wolnych w twoim planie: {free_slots}. Odznacz kilka pozycji lub zmień plan na wyższy.",
-      "unknown": "Wystąpił nieoczekiwany błąd. Spróbuj ponownie."
+      "unknown": "Wystąpił nieoczekiwany błąd. Spróbuj ponownie.",
+      "homes_busy": "WatchFor jest teraz zajęty (zbyt wiele żądań). Poczekaj chwilę i ponownie naciśnij Zatwierdź: nic nie zostało skonfigurowane dwa razy."
     },
     "abort": {
       "already_configured": "Ta organizacja WatchFor jest już połączona.",
@@ -181,7 +182,8 @@
       "default": "WatchFor jest połączony.",
       "created_home_more": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nUtworzono też:\n{created}\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
       "created_home": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_waiting": "Wszystkie domy w Twoim planie są zajęte, więc na razie każda obserwacja ma własny monitor WatchFor, jak dotąd:\n{created}\n\nGdy tylko zwolni się miejsce na dom (usuń jeden w WatchFor › Domy albo przejdź na większy plan), same staną się jednym domem. Do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+      "created_waiting": "Wszystkie domy w Twoim planie są zajęte, więc na razie każda obserwacja ma własny monitor WatchFor, jak dotąd:\n{created}\n\nGdy tylko zwolni się miejsce na dom (usuń jeden w WatchFor › Domy albo przejdź na większy plan), same staną się jednym domem. Do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_home_paused": "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz ([otwórz dom]({home_url})). Do tego czasu przypomina o tym Ustawienia › Naprawy.\n\n[Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
     }
   },
   "options": {

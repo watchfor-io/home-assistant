@@ -1023,7 +1023,7 @@ S["issues"]["z2m_restart"] = {
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
     "title": "Almost done",
-    "description": "**{home}** now reports to WatchFor as one home. What's watched:\n{watched}\n\n{recipient}\n\n{result}\n\nEverything below is optional; you can change it later in WatchFor.",
+    "description": "{headline} What's watched:\n{watched}\n\n{recipient}\n\n{result}\n\nEverything below is optional; you can change it later in WatchFor.",
     "menu_options": {
         "test_alert": "Send me a test alert",
         "telegram": "Get alerts in Telegram",
@@ -1133,6 +1133,12 @@ S["config"]["step"]["package"]["data_description"]["suggestions"] = (
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Your plan's homes are all in use, so for now each watch has its own WatchFor monitor, as before:\n{created}\n\nAs soon as a home is free (remove one in WatchFor › Homes, or move to a bigger plan), they become one home by themselves. Until then a note in Settings › Repairs says so. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["config"]["create_entry"]["created_home_paused"] = (
+    "**{home}** is in WatchFor, but the home is **paused** there: no alerts go out until you resume it ([open the home]({home_url})). Settings › Repairs reminds you until then.\n\n[What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["config"]["error"]["homes_busy"] = (
+    "WatchFor is busy right now (too many requests). Wait a moment and press Submit again: nothing was set up twice."
 )
 S["issues"]["home_paused"] = {
     "title": "Your WatchFor home is paused",
