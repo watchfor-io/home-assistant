@@ -108,6 +108,7 @@ from .home_report import (
     LastProblem,
     Source,
     build_home_report,
+    clean_text,
     iso_time,
     order_checks,
 )
@@ -213,7 +214,8 @@ class CheckDef:
             "key": self.key,
             "origin": self.origin,
             "group": self.group,
-            "name": self.name[:120] or self.key,
+            # Cleaned as WatchFor cleans it: a name empty once cleaned is a 400.
+            "name": clean_text(self.name, 120) or self.key,
         }
 
     def with_pause(self) -> dict[str, Any]:
@@ -316,7 +318,7 @@ async def async_instance_hash(hass: HomeAssistant) -> str:
 
 def home_name(hass: HomeAssistant) -> str:
     """The home's name ("Home" when unnamed), at most 120 characters."""
-    return ((hass.config.location_name or "").strip() or "Home")[:120]
+    return clean_text(hass.config.location_name or "", 120) or "Home"
 
 
 def registration_body(
@@ -683,9 +685,19 @@ class HomeChannel:
 
     # --------------------------------------------------------- registration
 
-    def _idempotency_key(self, body: Mapping[str, Any]) -> str:
+    def _idempotency_key(self, body: Mapping[str, Any], now: datetime) -> str:
+        """One key per attempt (the client's own retries reuse it).
+
+        Asking again later (a deferred claim) is a new request with a fresh
+        answer, not the cached first one.
+        """
         raw = json.dumps(
-            [self.entry.entry_id, body.get("claim"), body.get("instance_id")],
+            [
+                self.entry.entry_id,
+                body.get("claim"),
+                body.get("instance_id"),
+                int(now.timestamp()),
+            ],
             sort_keys=True,
         )
         return hashlib.sha256(raw.encode()).hexdigest()[:32]
@@ -718,7 +730,7 @@ class HomeChannel:
             body["claim"] = claim
         try:
             home = await self.manager.client.create_home(
-                body, idempotency_key=self._idempotency_key(body)
+                body, idempotency_key=self._idempotency_key(body, now)
             )
         except (WatchForNotFoundError, WatchForForbiddenError) as err:
             LOGGER.debug("No homes in WatchFor yet (%s): a monitor per watch", err)

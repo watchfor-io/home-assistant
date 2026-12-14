@@ -1051,3 +1051,27 @@ async def test_planned_restart_covers_the_home(
     assert manager._own_monitors() == ["hb_alive"]
     entry.runtime_data.heartbeats.home._set_data(monitor_id="")
     assert manager._own_monitors() == []
+
+
+async def test_registration_names_and_keys(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Names go cleaned (never empty); each attempt has its own key."""
+    hass.config.location_name = "  \u200b "
+    options = entry_options(
+        **{
+            CONF_PRESETS: {"alive": True},
+            CONF_WATCHES: [{**LEAK_WATCH, "name": "\u200b\u200b"}],
+        }
+    )
+    await setup_entry(hass, make_config_entry(options=options))
+    body = mock_client.create_home.await_args.args[0]
+    assert body["name"] == "Home"
+    assert body["checks"][0]["name"] == "watch_aaaaaaaaaaaa"
+    first = mock_client.create_home.await_args.kwargs["idempotency_key"]
+    await settle(hass, freezer, 7 * 3600)
+    assert mock_client.create_home.await_args.kwargs["idempotency_key"] != first
