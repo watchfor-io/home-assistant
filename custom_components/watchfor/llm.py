@@ -338,7 +338,7 @@ class MaintenanceTool(llm.Tool):
             ids = list(data.monitors) if data else []
             try:
                 window = await entry.runtime_data.client.create_maintenance_window(
-                    monitor_name(hass, "Maintenance"),
+                    monitor_name(hass, "Maintenance", entry.options),
                     duration_minutes=minutes,
                     monitor_ids=ids or None,
                     monitor_tags=None if ids else ["home-assistant"],

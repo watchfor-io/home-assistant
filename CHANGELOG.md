@@ -34,7 +34,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Private mode keeps your address out of WatchFor.** The home is called
   "Home" there (registration, reports, the restart window), not Home
   Assistant's location name, which is often an address and is part of
-  every alert's title.
+  every alert's title. Without a WatchFor home too: the monitors this
+  install made are renamed "Home · Water leak", "Home · Watch 3" … when
+  private mode is turned on, and get their names back when it is off.
 
 ## 0.6.0 — unreleased
 

@@ -90,6 +90,13 @@ settings*. In private mode the reports send **verdicts and counts only**:
   name (often an address) is in every alert's title otherwise, so it stays
   in Home Assistant. Turning private mode on renames a home that is already
   in WatchFor; turning it off gives it the location name again.
+- **Without a home (a monitor per watch, 0.6.1):** the same rule. The
+  monitors this install makes are called "Home · Water leak", "Home ·
+  Watch 3", "Home · Home Assistant online", with no rule text naming a
+  sensor; the reports, the restart window, maintenance started from Home
+  Assistant and the from-outside checks name no place. Turning private mode
+  on or off renames the monitors it already made (when one refuses, it is
+  logged and tried again at the next start).
 - **In WatchFor** an alert then reads "Water leak · 1 sensor reports a
   problem", and you open Home Assistant to see which one. WatchFor removes
   names even if an older version were to send them. Home Assistant tells

@@ -239,7 +239,7 @@ async def _start_maintenance(hass: HomeAssistant, call: ServiceCall) -> ServiceR
     data = entry.runtime_data.coordinator.data
     if not ids and data is not None:
         ids = list(data.monitors)
-    name = call.data.get(ATTR_NAME) or monitor_name(hass, "Maintenance")
+    name = call.data.get(ATTR_NAME) or monitor_name(hass, "Maintenance", entry.options)
     try:
         window = await entry.runtime_data.client.create_maintenance_window(
             name,
@@ -271,9 +271,9 @@ async def _complete_maintenance(
             completed.append(window_id)
         else:
             for window in await client.list_maintenance_windows(state="active"):
-                if window.name.startswith(monitor_name(hass, "")) or (
-                    window.description == "Started from Home Assistant"
-                ):
+                if window.name.startswith(
+                    (monitor_name(hass, ""), monitor_name(hass, "", entry.options))
+                ) or (window.description == "Started from Home Assistant"):
                     await client.complete_maintenance_window(window.id)
                     completed.append(window.id)
     except WatchForError as err:

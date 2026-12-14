@@ -1231,7 +1231,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             ("ssl", host, describe.text(lang, "outside_ssl_name"), 3600),
         ):
             body: dict[str, Any] = {
-                "name": monitor_name(self.hass, label),
+                "name": monitor_name(self.hass, label, options),
                 "type": monitor_type,
                 "target": target,
                 "interval": interval,

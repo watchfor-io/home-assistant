@@ -107,6 +107,8 @@ CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
 # only — no sensor, device, area or integration names, no entity ids, no
 # battery %, and the person's own watches go as "Watch 1", "Watch 2" …
 CONF_PRIVATE_MODE: Final = "private_mode"
+# Entry data: the mode this install's monitors were last named for.
+CONF_NAMES_PRIVATE: Final = "names_private"
 # Sensor groups: send entity ids with the values (off: only opaque keys).
 CONF_SEND_ENTITY_IDS: Final = "send_entity_ids"
 # Device health scope: integrations left out (new integrations are watched)
