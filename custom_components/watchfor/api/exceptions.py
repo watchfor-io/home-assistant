@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 
 class WatchForError(Exception):
     """Base error for everything the client raises."""
@@ -12,12 +15,20 @@ class WatchForError(Exception):
         *,
         status: int | None = None,
         code: str | None = None,
+        reason: str | None = None,
+        details: Mapping[str, Any] | None = None,
     ) -> None:
-        """Store the HTTP status and the API error code next to the message."""
+        """Store the HTTP status and the API error code next to the message.
+
+        ``reason`` is the error's own reason (409 ``claim_blocked``) and
+        ``details`` the rest of the answer (its ``claim_result``).
+        """
         super().__init__(message)
         self.message = message
         self.status = status
         self.code = code
+        self.reason = reason
+        self.details: Mapping[str, Any] = details or {}
 
 
 class WatchForConnectionError(WatchForError):

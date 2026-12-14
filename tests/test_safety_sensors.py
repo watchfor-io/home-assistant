@@ -225,6 +225,17 @@ async def test_battery_levels_in_the_options(
     )
     assert result["type"] == FlowResultType.FORM
     assert result["errors"] == {CONF_BATTERY_CRITICAL: "critical_above_low"}
+    # Safety sensors' limit below the critical one: refused too.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            **base,
+            CONF_BATTERY_THRESHOLD: 25,
+            CONF_BATTERY_CRITICAL: 10,
+            CONF_BATTERY_CRITICAL_SAFETY: 5,
+        },
+    )
+    assert result["errors"] == {CONF_BATTERY_CRITICAL_SAFETY: "safety_below_critical"}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {

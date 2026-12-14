@@ -52,7 +52,7 @@
       },
       "package": {
         "title": "Ką WatchFor turėtų stebėti?",
-        "description": "Viskas jau pažymėta – tiesiog spauskite **Pateikti**, ir stebėjimas prasidės. Bet kada galėsite pakeisti per „Konfigūruoti“.\n\n**Jūsų namai iš interneto:** {outside}\n**Rasta namuose:** {found}; {batteries}.\n**Planas:** {plan} – naudojama {used} iš {limit} monitorių, laisvų: {free_slots}. Kiekviena patikra žemiau naudoja vieną monitorių.\n\nIš namų išeina tik tai, ką pasirenkate, ir tik kaip trumpa priežastis, kai kas nors negerai ([kas išeina iš namų]({privacy_url})).",
+        "description": "Viskas jau pažymėta – tiesiog spauskite **Pateikti**, ir stebėjimas prasidės. Bet kada galėsite pakeisti per „Konfigūruoti“.\n\n**Jūsų namai iš interneto:** {outside}\n**Rasta namuose:** {found}; {batteries}.\n**Planas:** {plan}. Visi namai WatchFor yra vienas monitorius: viskas, kas pažymėta žemiau, praneša per jį.\n\nIš namų išeina tik tai, ką pasirenkate, ir tik kaip trumpa priežastis, kai kas nors negerai ([kas išeina iš namų]({privacy_url})).",
         "data": {
           "alive": "Šis Home Assistant veikia",
           "backups": "Atsarginės kopijos",
@@ -68,10 +68,10 @@
         "data_description": {
           "alive": "Per kelias minutes įspės iš išorės, jei sustos Home Assistant, dings elektra ar internetas. Planiniai paleidimai iš naujo įspėjimų nesukelia.",
           "backups": "Įspės, kai automatinė kopija nepavyks arba 3 dienas nebus nė vienos sėkmingos. Pažymėta tik tada, kai automatinės kopijos įjungtos (Nustatymai › Sistema › Atsarginės kopijos), – kitaip įspėtų iškart.",
-          "device_health": "Įspės, kai prietaisai atsijungs (nepasiekiami 15 min.) arba baterija nukris žemiau 20 %.",
+          "device_health": "Įspėja, kai įrenginiai atsijungia (nepasiekiami 15 min.) arba baterija nukrenta iki 20 % ar žemiau.",
           "system_health": "Įspės, kai atnaujinimai lauks 2 savaites, bus atvirų remontų ar neįsikraus integracija.",
           "zigbee": "Vienas įspėjimas, kai Zigbee2MQTT tiltas ar ZHA neveikia 2 minutes, – užuot įspėjus apie kiekvieną Zigbee prietaisą.",
-          "suggestions": "Paruoštos patikros rastiems jutikliams. Kiekviena – vienas WatchFor monitorius.",
+          "suggestions": "Paruoštos patikros rastiems jutikliams. Kiekviena tampa namų patikra.",
           "check_reachable": "Vieną kartą nusiunčia jūsų interneto adresą WatchFor tikrinimo serveriams. Jei nenorite – palikite išjungtą.",
           "show_monitors": "Kiekvienas monitorius taps prietaisu su problemos jutikliu, incidentų įvykiu, pristabdymo jungikliu ir „Tikrinti dabar“ mygtuku.",
           "sidebar_dashboard": "Prideda WatchFor prietaisų skydelį į šoninę juostą. Jis susikuria pats; galite jį keisti ar paslėpti kaip bet kurį skydelį.",
@@ -108,29 +108,41 @@
         "description": "Baigėsi organizacijos {organization} prisijungimo prie WatchFor galiojimas. Prisijunkite iš naujo, kad monitoriai Home Assistant būtų atnaujinami. (Gyvybės signalai WatchFor tuo metu buvo siunčiami toliau.)"
       },
       "watched": {
-        "title": "Jūsų namai jau WatchFor",
+        "title": "Beveik baigta",
         "description": "**{home}** dabar praneša WatchFor kaip vieni namai. Kas stebima:\n{watched}\n\n{recipient}\n\n{result}\n\nVisa, kas žemiau, neprivaloma; vėliau tai galite pakeisti WatchFor.",
         "menu_options": {
           "test_alert": "Atsiųsti bandomąjį įspėjimą",
           "telegram": "Gauti įspėjimus per Telegram",
           "app": "Gauti įspėjimus WatchFor programėlėje",
           "email": "Gauti įspėjimus el. paštu",
-          "finish": "Baigti"
+          "finish": "Baigti sąranką"
         },
         "menu_option_descriptions": {
           "test_alert": "Išsiunčiamas dabar, lygiai taip pat kaip tikras įspėjimas.",
           "telegram": "Atveria WatchFor botą: paspauskite „Start“ ir grįžkite.",
           "app": "Įspėjimai tiesiai į telefoną.",
           "email": "Jūsų WatchFor paskyros el. pašto adresu.",
-          "finish": "Namai per kelias sekundes atsiras WatchFor skiltyje „Namai“."
+          "finish": "Namai WatchFor atsiras per kelias sekundes. Visa kita žemiau – nebūtina."
         }
       },
       "app": {
         "title": "WatchFor programėlė",
-        "description": "1. Įdiekite programėlę: [Google Play]({play_url})\n2. Arba nuskenuokite šį kodą telefonu:\n\n![QR kodas]({qr_url})\n\nPrisijunkite su savo WatchFor paskyra, ir šių namų įspėjimai ateis kaip pranešimai telefone. Paspauskite **Pateikti**, kad grįžtumėte."
+        "description": "1. Įdiekite programėlę: [Google Play]({play_url}){qr}\n\nPrisijunkite su savo WatchFor paskyra, ir šių namų įspėjimai ateis kaip pranešimai telefone. Paspauskite **Pateikti**, kad grįžtumėte."
       },
       "telegram": {
         "title": "Telegram prijungimas"
+      },
+      "privacy": {
+        "title": "Jutiklių pavadinimai WatchFor?",
+        "description": "WatchFor turi žinoti, kai kas nors negerai. Kaip vadinasi jūsų jutikliai, jam žinoti nebūtina. Pasirinkite, ką turi ataskaitos WatchFor ([kas išsiunčiama iš namų]({privacy_url})).\n\nPrivačiu režimu įspėjime parašyta „Watch 1 · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant. Vėliau tai galite pakeisti: Konfigūruoti › Išplėstiniai nustatymai.",
+        "menu_options": {
+          "share_names": "Siųsti jutiklių pavadinimus (naudingesni įspėjimai)",
+          "private_names": "Privatu: pavadinimai lieka Home Assistant"
+        },
+        "menu_option_descriptions": {
+          "share_names": "Įspėjime nurodomas jutiklis, patalpa ir baterijos lygis: „Virtuvės nuotėkis: šlapia“.",
+          "private_names": "Iš namų išeina tik problemos ir skaičiai. Jūsų pačių stebėjimai vadinami „Watch 1“, „Watch 2“ …"
+        }
       }
     },
     "progress": {
@@ -168,7 +180,8 @@
       "created_partial": "WatchFor jau stebi jūsų namus. WatchFor sukurti monitoriai:\n{created}\n\nNesukurta:\n{failed}\n\nĮspėjimai keliauja ten, kur jūsų WatchFor pranešimai (numatytai – el. paštu). [WatchFor skydelyje]({dashboard_url}) galite pridėti Slack, Telegram, Discord, ntfy ar kitą iš 16 kanalų tipų. [Kas išeina iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir priskirti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
       "default": "WatchFor prijungtas.",
       "created_home_more": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
-      "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
+      "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
+      "created_waiting": "Visi jūsų plano namai jau užimti, todėl kol kas kiekviena patikra turi savo WatchFor monitorių, kaip anksčiau:\n{created}\n\nKai tik atsilaisvins vieta namams (pašalinkite vienus WatchFor › Namai arba pereikite į didesnį planą), jie patys taps vienais namais. Iki tol tai primins pastaba Nustatymai › Taisymai. [Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
     }
   },
   "options": {
@@ -394,7 +407,8 @@
           "extra_tags": "Papildoma žyma čia sukurtiems monitoriams",
           "remove_mode": "Pašalinus šią integraciją",
           "battery_critical": "Kritinė baterijos riba",
-          "battery_critical_safety": "Kritinė riba saugumo jutikliams"
+          "battery_critical_safety": "Kritinė riba saugumo jutikliams",
+          "private_mode": "Privatus režimas: pavadinimai lieka Home Assistant"
         },
         "data_description": {
           "voice_acknowledge": "Balso asistentai nežino, kas kalba, todėl numatytai gali tik skaityti WatchFor. Įjunkite, kad jie galėtų ir perimti incidentus – nieko daugiau.",
@@ -413,12 +427,14 @@
           "extra_tags": "Pridedama prie kiekvieno šio Home Assistant sukurto WatchFor monitoriaus, pvz., kelių namų grupavimui.",
           "remove_mode": "Kas nutinka šio Home Assistant sukurtiems WatchFor monitoriams.",
           "battery_critical": "Baterija, kurios įkrova tokia ar mažesnė, yra kritinė: WatchFor praneša iškart. Negali būti didesnė už senkančios baterijos ribą.",
-          "battery_critical_safety": "Tas pats nuotėkio, dūmų, dujų ir durų jutiklių baterijoms, kurias apima saugumo stebėjimas: jos įspėja anksčiau."
-        }
+          "battery_critical_safety": "Tas pats nuotėkio, dūmų, dujų ir durų jutiklių baterijoms, kurias apima saugumo stebėjimas: jos įspėja anksčiau.",
+          "private_mode": "Ataskaitose siunčiamos tik problemos ir skaičiai: jokių jutiklių, prietaisų ar patalpų pavadinimų, jokių subjektų ID, jokių baterijų procentų, o jūsų pačių stebėjimai vadinami „Watch 1“, „Watch 2“ … Tada įspėjime parašyta „Watch 1 · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant."
+        },
+        "description": "{home_note}"
       },
       "gone": {
         "title": "Kai dingsta jutikliai",
-        "description": "Jutiklis gali dingti iš Home Assistant: pašalinus prietaisą, pakeitus integraciją (ZHA → Zigbee2MQTT), pervadinus subjektą. Pervadintą jutiklį patikra seka savaime; kitais atvejais pasirinkite čia.\n\nIncidentas veikia kaip užduotis: jis lieka atviras, kol pakeisite jutiklį, pašalinsite jį iš patikros arba leisite patikrai laukti jutiklio. Jei incidentą išspręsite WatchFor, tai prilygsta pasirinkimui „Laukti jutiklio“: patikra tada tyliai laukia, o jos WatchFor monitorius pristabdytas. Pasirinkus „Tik Home Assistant pranešimas“, patikra iš karto laukia jutiklio, o skiltyje „Remontai“ jūsų paklausiama, ką daryti.",
+        "description": "Jutiklis gali dingti iš Home Assistant: pašalinus prietaisą, pakeitus integraciją (ZHA → Zigbee2MQTT), pervadinus subjektą. Pervadintą jutiklį patikra seka savaime; kitais atvejais pasirinkite čia.\n\nIncidentas veikia kaip užduotis: jis lieka atviras, kol pakeisite jutiklį, pašalinsite jį iš patikros arba leisite patikrai laukti jutiklio. Jei incidentą išspręsite WatchFor, tai prilygsta pasirinkimui „Laukti jutiklio“: patikra tada tyliai laukia, o jos WatchFor monitorius pristabdytas. Pasirinkus „Tik Home Assistant pranešimas“, patikra iš karto laukia jutiklio, o skiltyje „Remontai“ jūsų paklausiama, ką daryti.\n\n{home_note}",
         "data": {
           "gone_all": "Dingo visi patikros jutikliai",
           "gone_some": "Dingo dalis patikros jutiklių",
@@ -462,7 +478,8 @@
       "plan_limit": "Jūsų WatchFor plane nebėra laisvų monitorių. Pašalinkite kurią nors patikrą arba pakeiskite planą.",
       "forbidden": "WatchFor atsisakė: šis raktas ar paskyra negali kurti monitorių (reikia teisių Read + write).",
       "cannot_connect": "Nepavyksta pasiekti WatchFor. Bandykite dar kartą.",
-      "critical_above_low": "Kritinė riba negali būti didesnė už senkančios baterijos ribą."
+      "critical_above_low": "Kritinė riba negali būti didesnė už senkančios baterijos ribą.",
+      "safety_below_critical": "Saugumo jutiklių riba negali būti mažesnė už kritinę ribą."
     },
     "abort": {
       "ai_done": "Nieko nepakeista. WatchFor įrankiai lieka pasiekiami jūsų AI asistentui.",
@@ -1209,7 +1226,7 @@
     },
     "home_claim_blocked": {
       "title": "WatchFor kol kas negalėjo sujungti šių namų stebėjimų",
-      "description": "WatchFor negalėjo perkelti šių namų monitorių įspėjimų nustatymų į vienus namus lygiai tokių, kokie jie yra, todėl nieko nekeitė: kiekvienas stebėjimas pasilieka savo WatchFor monitorių ir įspėja kaip anksčiau. Peržiūrėkite savo namus WatchFor ({url}); Home Assistant bandys dar kartą po kelių valandų."
+      "description": "{reason}\n\nWatchFor negalėjo perkelti šių namų monitorių įspėjimų nustatymų į vienus namus lygiai tokių, kokie jie yra, todėl nieko nekeitė: kiekvienas stebėjimas pasilieka savo WatchFor monitorių ir įspėja kaip anksčiau. Peržiūrėkite savo namus WatchFor ({url}); Home Assistant bandys dar kartą po kelių valandų."
     },
     "home_unmerged": {
       "title": "Šie namai WatchFor nebėra vieni namai",
@@ -1224,6 +1241,10 @@
           "failed": "Nepavyko: {error}"
         }
       }
+    },
+    "home_too_many_checks": {
+      "title": "Daugiau nei 64 patikros vieniems namams",
+      "description": "WatchFor namai praneša daugiausia apie {limit} patikras, o šie turi {count}. Pirmosios {limit} patenka į namų ataskaitą; kitos {left} išlaiko savo WatchFor monitorių, jei jį turėjo, o kitaip iš išorės nestebimos. Pašalinkite kelias patikras per Konfigūruoti, kad viskas tilptų į namus."
     },
     "new_safety_sensor": {
       "title": "Naujas jutiklis {sensor}: stebėti jį „{watch}“?",

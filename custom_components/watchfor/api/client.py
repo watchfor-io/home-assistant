@@ -627,6 +627,14 @@ class WatchForClient:
             await self.request("GET", f"/homes/{quote(home_id, safe='')}")
         )
 
+    async def pause_home(self, home_id: str) -> None:
+        """Pause a home: no alerts, history and slot kept (``POST …/pause``)."""
+        await self.request(
+            "POST",
+            f"/homes/{quote(home_id, safe='')}/pause",
+            json_body={"reason": "integration_removed"},
+        )
+
     async def delete_home(self, home_id: str) -> None:
         """Delete a home (``DELETE /homes/{id}``)."""
         await self.request(
@@ -682,6 +690,7 @@ def _error_from_response(
     status: int, body: str, retry_after: float | None
 ) -> WatchForError:
     code: str | None = None
+    reason: str | None = None
     message = body[:300] if body else f"HTTP {status}"
     try:
         payload = json.loads(body) if body else None
@@ -690,6 +699,7 @@ def _error_from_response(
     if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
         err = payload["error"]
         code = err.get("code") if isinstance(err.get("code"), str) else None
+        reason = err.get("reason") if isinstance(err.get("reason"), str) else None
         if isinstance(err.get("message"), str):
             message = err["message"]
     if status == 401:
@@ -699,7 +709,13 @@ def _error_from_response(
     if status == 404:
         return WatchForNotFoundError(message, status=status, code=code)
     if status == 409:
-        return WatchForConflictError(message, status=status, code=code)
+        return WatchForConflictError(
+            message,
+            status=status,
+            code=code,
+            reason=reason,
+            details=payload if isinstance(payload, dict) else None,
+        )
     if status in (400, 413, 422):
         return WatchForValidationError(message, status=status, code=code)
     if status == 429:

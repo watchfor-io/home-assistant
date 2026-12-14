@@ -449,6 +449,21 @@ async def home_checks(request: web.Request) -> web.Response:
     return web.json_response({"checks": home["_checks"]})
 
 
+async def home_app_qr(request: web.Request) -> web.Response:
+    raise web.HTTPFound(
+        "https://api.qrserver.com/v1/create-qr-code/?size=160x160"
+        "&data=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dio.watchfor.android"
+    )
+
+
+async def home_pause(request: web.Request) -> web.Response:
+    home = homes.get(request.match_info["hid"])
+    if home is None:
+        return web.json_response({"error": {"code": "not_found"}}, status=404)
+    home["state"] = "paused"
+    return web.json_response(_home_object(home, with_url=False))
+
+
 async def home_test_alert(request: web.Request) -> web.Response:
     row = (await request.json()).get("row")
     return web.json_response(
@@ -489,8 +504,11 @@ async def home_alert_route(request: web.Request) -> web.Response:
                 {
                     "kind": "app",
                     "status": "pending",
-                    "play_url": "https://play.google.com/store/apps/details?id=io.watchfor.app",
-                    "qr_url": "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https%3A%2F%2Fwatchfor.io%2Fapp",
+                    "play_url": "https://play.google.com/store/apps/details?id=io.watchfor.android",
+                    # Served from the WatchFor origin (Home Assistant shows
+                    # it only from there; an http mock shows no QR).
+                    "qr_url": f"{request.scheme}://{request.host}/api/v1/homes/"
+                    f"{home['id']}/alert-route/app-qr.png",
                 }
             )
         return web.json_response(
@@ -609,6 +627,8 @@ def main() -> None:
     r.add_delete("/api/v1/homes/{hid}", home_item)
     r.add_put("/api/v1/homes/{hid}/checks", home_checks)
     r.add_post("/api/v1/homes/{hid}/test-alert", home_test_alert)
+    r.add_post("/api/v1/homes/{hid}/pause", home_pause)
+    r.add_get("/api/v1/homes/{hid}/alert-route/app-qr.png", home_app_qr)
     r.add_get("/api/v1/homes/{hid}/alert-route", home_alert_route)
     r.add_post("/api/v1/homes/{hid}/alert-route", home_alert_route)
     r.add_get("/homes-debug", homes_debug)

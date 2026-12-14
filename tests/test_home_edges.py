@@ -181,8 +181,10 @@ async def test_confirm_active_corners(
     mock_client.get_home.side_effect = WatchForError("down", status=503)
     assert await home._async_confirm_active() is False
     mock_client.get_home.side_effect = WatchForNotFoundError("gone", status=404)
+    home_ping.side_effect = WatchForError("gone", status=404)
     assert await home._async_confirm_active() is False
     assert entry.data[CONF_HOME]["unmerged"] is True
+    assert "ping_url" not in entry.data[CONF_HOME]
 
 
 async def test_a_410_with_a_waiting_home_switches(

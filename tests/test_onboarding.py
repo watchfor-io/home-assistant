@@ -24,6 +24,9 @@ from .conftest import MockClient
 from .test_config_flow import _api_key_to_package
 from .test_home import HOME_DASHBOARD, HOME_ID, make_home
 
+pytestmark = pytest.mark.usefixtures("auto_share_names")
+
+PLAY = "https://play.google.com/store/apps/details?id=io.watchfor.android"
 PACKAGE = {
     "alive": True,
     "backups": True,
@@ -83,14 +86,14 @@ async def test_one_click_setup_shows_whats_watched(
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "watched"
     assert result["menu_options"] == [
+        "finish",
+        "email",
         "test_alert",
         "telegram",
         "app",
-        "email",
-        "finish",
     ]
     placeholders = result["description_placeholders"]
-    assert "- Safety: leak sensors: 1" in placeholders["watched"]
+    assert "- Safety: 1 leak sensor" in placeholders["watched"]
     assert "- Devices:" in placeholders["watched"]
     assert "backups, updates and repairs" in placeholders["watched"]
     assert placeholders["recipient"] == "Alerts go to o\\*\\*\\*@gmail.com."
@@ -104,7 +107,15 @@ async def test_one_click_setup_shows_whats_watched(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["description"] == "created_home"
     assert result["description_placeholders"]["home_url"] == HOME_DASHBOARD
-    assert result["data"][CONF_HEARTBEATS] == {}
+    # No monitor per watch; the home's own monitor is kept as the online
+    # heartbeat, so an older version (a downgrade) keeps one dead-man.
+    assert result["data"][CONF_HEARTBEATS] == {
+        "alive": {
+            "monitor_id": "hb_alive",
+            "ping_url": make_home().ping_url,
+            "name": "test home",
+        }
+    }
     assert result["data"][CONF_HOME]["id"] == HOME_ID
     assert result["data"][CONF_HOME]["mode"] == "home"
     assert result["options"]["watches"][0]["group"] == "safety"
@@ -165,18 +176,36 @@ async def test_nobody_told_and_route_unknown(
 async def test_the_app(hass: HomeAssistant, homes: MockClient) -> None:
     """An install link and a QR code, then back to the menu."""
     result = await _watched(hass)
+    qr = f"https://watchfor.io/api/v1/homes/{HOME_ID}/alert-route/app-qr.png"
     homes.start_home_alert_route.return_value = {
         "kind": "app",
         "status": "pending",
-        "play_url": "https://play.google.com/store/apps/details?id=io.watchfor",
-        "qr_url": "https://watchfor.io/qr/abc.png",
+        "play_url": PLAY,
+        "qr_url": qr,
     }
     result = await _choose(hass, result, "app")
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "app"
-    assert result["description_placeholders"]["qr_url"].endswith("abc.png")
+    assert result["description_placeholders"]["play_url"] == PLAY
+    assert result["description_placeholders"]["qr"].endswith(f"]({qr})")
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "watched"
+    # A QR image from anywhere else is never shown; the Play link still is.
+    homes.start_home_alert_route.return_value = {
+        "play_url": PLAY,
+        "qr_url": qr.replace("watchfor.io", "evil.example"),
+    }
+    result = await _choose(hass, result, "app")
+    assert result["description_placeholders"]["qr"] == ""
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    # Another app's page: nothing opens.
+    homes.start_home_alert_route.return_value = {
+        "play_url": "https://play.google.com/store/apps/details?id=com.evil",
+        "qr_url": qr,
+    }
+    result = await _choose(hass, result, "app")
+    assert result["step_id"] == "watched"
+    assert "doesn't open" in result["description_placeholders"]["result"]
     homes.start_home_alert_route.side_effect = WatchForError("no app", status=409)
     result = await _choose(hass, result, "app")
     assert result["step_id"] == "watched"
@@ -218,7 +247,9 @@ async def test_telegram_not_paired_in_time(
 ) -> None:
     """Five minutes without Telegram: back to the menu, it can be done later."""
     result = await _watched(hass)
-    homes.start_home_alert_route.return_value = {"link": "https://t.me/x?start=y"}
+    homes.start_home_alert_route.return_value = {
+        "link": "https://t.me/WatchForAlertsBot?start=y"
+    }
     with (
         patch.object(config_flow, "TELEGRAM_POLL_SECONDS", 0),
         patch.object(config_flow, "TELEGRAM_WAIT_SECONDS", 0.05),
@@ -231,6 +262,14 @@ async def test_telegram_not_paired_in_time(
     result = await _choose(hass, result, "telegram")
     assert result["step_id"] == "watched"
     assert "no bot" in result["description_placeholders"]["result"]
+    # A link that isn't the contract's t.me form never opens.
+    homes.start_home_alert_route.side_effect = None
+    homes.start_home_alert_route.return_value = {
+        "link": "https://evil.example/t.me/bot?start=y"
+    }
+    result = await _choose(hass, result, "telegram")
+    assert result["step_id"] == "watched"
+    assert "doesn't open" in result["description_placeholders"]["result"]
 
 
 async def test_no_homes_keeps_the_classic_setup(
@@ -277,3 +316,61 @@ async def test_outside_checks_with_a_home(
     assert result["description"] == "created_home_more"
     assert len(result["data"]["outside_monitors"]) == 2
     assert result["description_placeholders"]["created"].count("•") == 2
+
+
+async def test_a_fresh_key_per_setup(hass: HomeAssistant, homes: MockClient) -> None:
+    """The setup's Idempotency-Key is this flow's: a later setup asks afresh."""
+    result = await _watched(hass)
+    first = homes.create_home.await_args.kwargs["idempotency_key"]
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    await _watched(hass)
+    second = homes.create_home.await_args.kwargs["idempotency_key"]
+    assert first != second
+
+
+async def test_closing_almost_done_removes_the_home(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """Closed before "Finish setup": no orphan home stays in WatchFor."""
+    result = await _watched(hass)
+    assert result["step_id"] == "watched"
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    await hass.async_block_till_done()
+    homes.delete_home.assert_awaited_once_with(HOME_ID)
+
+
+async def test_closing_survives_a_failed_removal(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """The removal failing is only logged."""
+    homes.delete_home.side_effect = WatchForError("down", status=503)
+    result = await _watched(hass)
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    await hass.async_block_till_done()
+    homes.delete_home.assert_awaited_once()
+
+
+async def test_finishing_keeps_the_home(hass: HomeAssistant, homes: MockClient) -> None:
+    """ "Finish setup" makes the entry; the home stays."""
+    result = await _watched(hass)
+    result = await _choose(hass, result, "finish")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    homes.delete_home.assert_not_awaited()
+
+
+async def test_no_free_home_keeps_a_monitor_per_watch(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """Over the plan's homes: monitors per watch now, one home once a slot frees."""
+    homes.create_home.return_value = make_home(state="waiting_for_slot")
+    result = await _watched(hass)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["description"] == "created_waiting"
+    assert homes.create_heartbeat.await_count >= 1
+    assert "alive" in result["data"][CONF_HEARTBEATS]
+    home = result["data"][CONF_HOME]
+    assert home["mode"] == "legacy"
+    assert home["id"] == HOME_ID
+    await hass.async_block_till_done()
+    homes.delete_home.assert_not_awaited()

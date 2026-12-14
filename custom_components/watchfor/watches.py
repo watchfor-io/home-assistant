@@ -86,11 +86,11 @@ from .const import (
 )
 from .home_report import (
     LEVEL_CRITICAL,
-    LEVEL_LOW,
     LEVEL_OK,
     BatteryThresholds,
     battery_level,
     battery_pct,
+    binary_battery_level,
 )
 from .report import (
     KIND_ATTRIBUTE,
@@ -1097,11 +1097,15 @@ class DeviceHealthEvaluator(Evaluator):
             safety = device_id in self.safety_devices
             batteries += 1
             if entity_id.startswith("binary_sensor."):
-                # Only "low or not": never critical (no percentage to judge).
+                # "Low or not", no percentage: low, or critical on a device a
+                # Safety check watches (the contract's binary table).
                 is_low = state.state == "on"
+                grade = binary_battery_level(is_low, safety=safety)
                 if is_low:
                     low.append(describe.text(self.lang, "battery_item_low", name=name))
-                    low_binary.append(low[-1])
+                    (critical if grade == LEVEL_CRITICAL else low_binary).append(
+                        low[-1]
+                    )
                 items.append(
                     entity_item(
                         hass,
@@ -1111,7 +1115,7 @@ class DeviceHealthEvaluator(Evaluator):
                         name=name,
                         ha_state=state,
                         state="low" if is_low else "ok",
-                        level=LEVEL_LOW if is_low else LEVEL_OK,
+                        level=grade,
                         safety=safety,
                     )
                 )

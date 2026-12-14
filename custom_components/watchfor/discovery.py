@@ -217,9 +217,9 @@ def _label(lang: str, key: str, **kwargs: Any) -> str:
     return _LABELS.get(lang, _LABELS["en"])[key].format(**kwargs)
 
 
-def found_label(lang: str, kind: str, count: int) -> str:
-    """'leak sensors: 3' in the system language (kinds as in suggestions)."""
-    return _label(lang, f"found_{kind}", count=count)
+def kind_label(lang: str, kind: str) -> str:
+    """'Water leak', the generic name of a suggestion's kind (system language)."""
+    return _label(lang, kind)
 
 
 def _search_text(

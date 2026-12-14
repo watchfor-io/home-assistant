@@ -373,9 +373,12 @@ async def test_device_health_splits_into_three_checks(
     assert [(i["name"], i["battery"]["level"]) for i in low["items"]] == [
         ("Bedroom remote", "low"),
         ("Thermostat", "low"),
+        ("Door lock", "low"),
         ("Hall motion", "ok"),
     ]
-    # The binary "battery low" of the lock has no %: counted and named only.
+    # The binary "battery low" of the lock has no %: a level-only item.
+    lock = next(i for i in low["items"] if i["name"] == "Door lock")
+    assert lock["battery"] == {"level": "low", "safety": False}
     assert low["counts"] == {"problem": 3, "ok": 1}
     assert "Door lock" in low["summary"]
     assert critical["counts"] == {"problem": 3, "ok": 4}
@@ -412,6 +415,7 @@ async def test_battery_limits_from_the_options(
     assert {i["name"] for i in check(doc, "batteries_low")["items"] if not i["ok"]} == {
         "Kitchen leak",
         "Bedroom remote",
+        "Door lock",
         "Living room remote",
     }
 
@@ -434,9 +438,14 @@ async def leak_home(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory, **home: Any
 ) -> MockConfigEntry:
     """A home with a leak watch, its first report sent."""
-    er.async_get(hass).async_get_or_create(
-        "binary_sensor", "shelly", "leak", original_device_class="moisture"
+    created = er.async_get(hass).async_get_or_create(
+        "binary_sensor",
+        "shelly",
+        "leak",
+        original_device_class="moisture",
+        suggested_object_id="kitchen_leak",
     )
+    assert created.entity_id == LEAK
     hass.states.async_set(LEAK, "off")
     options = entry_options(
         **{CONF_PRESETS: {"alive": True}, CONF_WATCHES: [LEAK_WATCH]}
@@ -738,13 +747,30 @@ async def test_a_blocked_claim_changes_nothing(
 ) -> None:
     """409 claim_blocked: no home; monitors per watch go on; Repairs says why."""
     mock_client.create_home.side_effect = WatchForConflictError(
-        "claim_blocked", status=409, code="conflict"
+        "claim_blocked",
+        status=409,
+        code="conflict",
+        reason="claim_blocked",
+        details={
+            "claim_result": {
+                "status": "blocked",
+                "blocked": [
+                    {
+                        "key": "backups",
+                        "legacy_monitor_id": "hb_backups",
+                        "reason": "recipients",
+                    }
+                ],
+            }
+        },
     )
     entry = await legacy_setup(hass)
     await settle(hass, freezer, 1)
     assert CONF_HOME not in entry.data
     issue_id = f"home_claim_blocked_{entry.entry_id}"
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert "notifications" in issue.translation_placeholders["reason"]
     assert home_ping.call_count == 0
     pings = mock_send_ping.call_count
     await settle(hass, freezer, 600)
@@ -758,21 +784,23 @@ async def test_a_blocked_claim_changes_nothing(
     assert not ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
 
 
-async def test_a_410_without_a_home_just_stops_that_monitor(
+async def test_a_410_without_a_known_home_asks_at_once(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Grouped by another install: never recreated, never pinged again."""
+    """A lost answer, then 410s: POST /homes again now (it answers the claim)."""
     entry = await legacy_setup(hass)
+    calls = mock_client.create_home.await_count
+    mock_client.create_home.side_effect = None
+    mock_client.create_home.return_value = make_home(claim="linked")
     mock_send_ping.side_effect = WatchForError("gone", status=410)
     await settle(hass, freezer, 600)
-    runner = entry.runtime_data.heartbeats.runners["backups"]
-    assert runner.missing
-    assert "grouped into a home" in caplog.text
+    await settle(hass, freezer, 1)
+    assert mock_client.create_home.await_count == calls + 1
+    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
     assert not ir.async_get(hass).async_get_issue(
         DOMAIN, f"heartbeat_missing_{entry.entry_id}_backups"
     )
@@ -1028,8 +1056,14 @@ async def test_check_sync_and_home_reads(
     await home._async_verify(force=True)
     await home._async_verify()
     assert entry.data[CONF_HOME]["state"] == "waiting_for_slot"
-    # The home gone while syncing: back to a monitor per watch.
+    # A 404 while homes are switched off (the token works): nothing changes,
+    # the list is sent again later.
     mock_client.put_home_checks.side_effect = WatchForNotFoundError("x", status=404)
+    await home.async_sync_checks()
+    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
+    assert home._checks_retry_at is not None
+    # The home gone while syncing (the token is gone too): legacy mode.
+    home_ping.side_effect = WatchForError("gone", status=404)
     await home.async_sync_checks()
     await hass.async_block_till_done()
     assert entry.data[CONF_HOME]["mode"] == MODE_LEGACY

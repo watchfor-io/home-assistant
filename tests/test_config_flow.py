@@ -50,6 +50,8 @@ from .conftest import (
     make_summary,
 )
 
+pytestmark = pytest.mark.usefixtures("auto_share_names")
+
 FLOW = "custom_components.watchfor.config_flow"
 CLIENT_ID = "ha-client-123"
 CALLBACK_PATH = "/auth/external/callback"
@@ -272,6 +274,7 @@ async def test_api_key_full_flow(
         "ignore_orphaned": True,
         # New installs leave phones out of the battery check.
         "battery_integrations_excluded": ["mobile_app"],
+        "private_mode": False,
         "device_integrations_excluded": [],
     }
     assert mock_client.create_heartbeat.await_count == 2

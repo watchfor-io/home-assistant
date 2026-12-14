@@ -241,7 +241,7 @@ async def test_add_watch_conditions(
     result = await _finish(hass, await _configure(hass, result, {}))
 
     watches = init_integration.options["watches"]
-    assert watches[0] == CUSTOM_WATCH
+    assert watches[0] == {**CUSTOM_WATCH, "group": "watches"}
     new = watches[1]
     assert new["name"] == "Garage"
     assert new["condition"] == condition
@@ -830,7 +830,8 @@ async def test_advanced(hass: HomeAssistant, init_integration: MockConfigEntry) 
     assert options["poll_interval"] == 120
     assert options["extra_tags"] == ["cabin"]
     assert options["remove_mode"] == "pause"
-    assert options["watches"] == [CUSTOM_WATCH]
+    # 0.6.0 writes each watch's group once on load.
+    assert options["watches"] == [{**CUSTOM_WATCH, "group": "watches"}]
     coordinator = init_integration.runtime_data.coordinator
     assert coordinator.update_interval.total_seconds() == 120
 

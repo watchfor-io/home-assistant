@@ -1021,26 +1021,26 @@ S["issues"]["z2m_restart"] = {
 
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
-    "title": "Tu casa ya está en WatchFor",
+    "title": "Casi listo",
     "description": "**{home}** ahora informa a WatchFor como una sola casa. Lo que se vigila:\n{watched}\n\n{recipient}\n\n{result}\n\nTodo lo de abajo es opcional; puedes cambiarlo más adelante en WatchFor.",
     "menu_options": {
         "test_alert": "Envíame una alerta de prueba",
         "telegram": "Recibir alertas en Telegram",
         "app": "Recibir alertas en la app de WatchFor",
         "email": "Recibir alertas por correo",
-        "finish": "Terminar",
+        "finish": "Terminar la configuración",
     },
     "menu_option_descriptions": {
         "test_alert": "Sale ahora mismo, igual que una alerta real.",
         "telegram": "Abre el bot de WatchFor: pulsa Iniciar y vuelve.",
         "app": "Alertas push en tu teléfono.",
         "email": "A la dirección de correo de tu cuenta de WatchFor.",
-        "finish": "La casa aparece en Casas de WatchFor en unos segundos.",
+        "finish": "La casa aparece en WatchFor en unos segundos. Todo lo de abajo es opcional.",
     },
 }
 S["config"]["step"]["app"] = {
     "title": "App de WatchFor",
-    "description": "1. Instala la app: [Google Play]({play_url})\n2. O escanea este código con el teléfono:\n\n![Código QR]({qr_url})\n\nInicia sesión con tu cuenta de WatchFor y las alertas de esta casa llegarán como notificaciones push. Pulsa **Enviar** para volver.",
+    "description": "1. Instala la app: [Google Play]({play_url}){qr}\n\nInicia sesión con tu cuenta de WatchFor y las alertas de esta casa llegarán como notificaciones push. Pulsa **Enviar** para volver.",
 }
 S["config"]["progress"]["telegram"] = (
     "Abre [el bot de WatchFor en Telegram]({link}) en el teléfono o el ordenador y pulsa **Iniciar**. Esta ventana avanza sola en cuanto Telegram queda conectado (hasta 5 minutos)."
@@ -1070,6 +1070,11 @@ S["options"]["step"]["advanced"]["data_description"]["battery_critical_safety"] 
 S["options"]["error"]["critical_above_low"] = (
     "Un límite crítico no puede ser mayor que el límite de batería baja."
 )
+S["options"]["error"]["safety_below_critical"] = (
+    "El límite de los sensores de seguridad no puede ser menor que el límite crítico."
+)
+S["options"]["step"]["advanced"]["description"] = "{home_note}"
+S["options"]["step"]["gone"]["description"] += "\n\n{home_note}"
 S["options"]["step"]["gone"]["data"]["new_safety_sensor"] = (
     "Se empareja un sensor nuevo de fuga, humo o puerta"
 )
@@ -1079,13 +1084,31 @@ S["options"]["step"]["gone"]["data_description"]["new_safety_sensor"] = (
 S["selector"]["new_safety_sensor"] = {
     "options": {"auto": "Añadirlo automáticamente", "ask": "Preguntarme antes"}
 }
+S["config"]["step"]["privacy"] = {
+    "title": "¿Nombres de los sensores en WatchFor?",
+    "description": "WatchFor tiene que saber cuándo algo va mal. No necesita saber cómo se llaman tus sensores. Elige qué contienen los informes a WatchFor ([qué sale de tu casa]({privacy_url})).\n\nEn modo privado una alerta dice «Watch 1 · 1 sensor reports a problem», y abres Home Assistant para ver cuál. Puedes cambiarlo más adelante en Configurar › Ajustes avanzados.",
+    "menu_options": {
+        "share_names": "Compartir los nombres de los sensores (alertas más útiles)",
+        "private_names": "Privado: los nombres se quedan en Home Assistant",
+    },
+    "menu_option_descriptions": {
+        "share_names": "Las alertas dicen el sensor, la habitación y el nivel de batería: «Fuga cocina: mojado».",
+        "private_names": "Solo salen de tu casa los problemas y las cifras. Tus propias vigilancias se llaman «Watch 1», «Watch 2»…",
+    },
+}
+S["options"]["step"]["advanced"]["data"]["private_mode"] = (
+    "Modo privado: los nombres se quedan en Home Assistant"
+)
+S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
+    "Los informes solo envían problemas y cifras: ningún nombre de sensor, dispositivo o habitación, ningún ID de entidad, ningún porcentaje de batería, y tus propias vigilancias se llaman «Watch 1», «Watch 2»… Una alerta dice entonces «Watch 1 · 1 sensor reports a problem», y abres Home Assistant para ver cuál."
+)
 S["issues"]["home_waiting_for_slot"] = {
     "title": "Tu casa de WatchFor espera una plaza libre",
     "description": "El plan de WatchFor de {organization} no tiene ninguna plaza libre para casas, así que WatchFor aún no vigila esta casa como una sola casa. Las vigilancias que ya tenían su propio monitor de WatchFor lo conservan hasta entonces. Libera una plaza o cambia de plan; Home Assistant cambia solo.",
 }
 S["issues"]["home_claim_blocked"] = {
     "title": "WatchFor aún no pudo agrupar las vigilancias de esta casa",
-    "description": "WatchFor no pudo pasar los ajustes de alerta de los monitores de esta casa a una sola casa tal como están, así que no cambió nada: cada vigilancia conserva su propio monitor de WatchFor y avisa como antes. Revisa tus casas en WatchFor ({url}); Home Assistant lo vuelve a intentar dentro de unas horas.",
+    "description": "{reason}\n\nWatchFor no pudo pasar los ajustes de alerta de los monitores de esta casa a una sola casa tal como están, así que no cambió nada: cada vigilancia conserva su propio monitor de WatchFor y avisa como antes. Revisa tus casas en WatchFor ({url}); Home Assistant lo vuelve a intentar dentro de unas horas.",
 }
 S["issues"]["home_unmerged"] = {
     "title": "Esta casa ya no es una sola casa en WatchFor",
@@ -1098,6 +1121,25 @@ S["issues"]["home_unmerged"] = {
         },
         "abort": {"failed": "No se pudo: {error}"},
     },
+}
+S["config"]["step"]["package"]["description"] = "\n".join(
+    "**Plan:** {plan}. Toda la casa es un solo monitor en WatchFor: todo lo marcado abajo informa a través de él."
+    if "{free_slots}" in _line
+    else _line
+    for _line in S["config"]["step"]["package"]["description"].split("\n")
+)
+S["config"]["step"]["package"]["data_description"]["device_health"] = (
+    "Avisa cuando se desconectan dispositivos (no disponibles durante 15 min) o una batería está al 20 % o menos."
+)
+S["config"]["step"]["package"]["data_description"]["suggestions"] = (
+    "Vigilancias ya preparadas para los sensores que hemos encontrado. Cada una pasa a ser una comprobación de la casa."
+)
+S["config"]["create_entry"]["created_waiting"] = (
+    "Todas las casas de tu plan están en uso, así que por ahora cada vigilancia tiene su propio monitor de WatchFor, como antes:\n{created}\n\nEn cuanto quede una casa libre (elimina una en WatchFor › Casas o pasa a un plan mayor), se convierten solas en una casa. Hasta entonces lo recuerda una nota en Ajustes › Reparaciones. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**."
+)
+S["issues"]["home_too_many_checks"] = {
+    "title": "Más de 64 comprobaciones para una casa",
+    "description": "Una casa de WatchFor informa como mucho de {limit} comprobaciones, y esta tiene {count}. Las primeras {limit} van en el informe de la casa; las otras {left} conservan su propio monitor de WatchFor si lo tenían y, si no, no se vigilan desde fuera. Quita algunas vigilancias en Configurar para que todo quepa en la casa.",
 }
 S["issues"]["new_safety_sensor"] = {
     "title": "Sensor nuevo {sensor}: ¿vigilarlo en «{watch}»?",

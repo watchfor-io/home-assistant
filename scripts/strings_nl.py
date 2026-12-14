@@ -1017,26 +1017,26 @@ S["issues"]["z2m_restart"] = {
 
 # ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
 S["config"]["step"]["watched"] = {
-    "title": "Je huis staat nu in WatchFor",
+    "title": "Bijna klaar",
     "description": "**{home}** meldt zich nu als één huis bij WatchFor. Wat er bewaakt wordt:\n{watched}\n\n{recipient}\n\n{result}\n\nAlles hieronder is optioneel; je kunt het later in WatchFor aanpassen.",
     "menu_options": {
         "test_alert": "Stuur me een testmelding",
         "telegram": "Meldingen via Telegram",
         "app": "Meldingen in de WatchFor-app",
         "email": "Meldingen per e-mail",
-        "finish": "Klaar",
+        "finish": "Installatie afronden",
     },
     "menu_option_descriptions": {
         "test_alert": "Gaat nu meteen de deur uit, net als een echte melding.",
         "telegram": "Opent de WatchFor-bot: tik op Start en kom dan terug.",
         "app": "Pushmeldingen op je telefoon.",
         "email": "Naar het e-mailadres van je WatchFor-account.",
-        "finish": "Het huis verschijnt binnen een paar seconden bij WatchFor Huizen.",
+        "finish": "Het huis staat binnen een paar seconden in WatchFor. Alles hieronder is optioneel.",
     },
 }
 S["config"]["step"]["app"] = {
     "title": "WatchFor-app",
-    "description": "1. Installeer de app: [Google Play]({play_url})\n2. Of scan deze code met je telefoon:\n\n![QR-code]({qr_url})\n\nLog in met je WatchFor-account; meldingen voor dit huis komen dan binnen als pushmelding. Druk op **Verzenden** om terug te gaan.",
+    "description": "1. Installeer de app: [Google Play]({play_url}){qr}\n\nLog in met je WatchFor-account; meldingen voor dit huis komen dan binnen als pushmelding. Druk op **Verzenden** om terug te gaan.",
 }
 S["config"]["progress"]["telegram"] = (
     "Open [de WatchFor-bot in Telegram]({link}) op je telefoon of computer en tik op **Start**. Dit venster gaat vanzelf verder zodra Telegram gekoppeld is (tot 5 minuten)."
@@ -1066,6 +1066,11 @@ S["options"]["step"]["advanced"]["data_description"]["battery_critical_safety"] 
 S["options"]["error"]["critical_above_low"] = (
     "Een kritieke grens mag niet hoger zijn dan de grens voor bijna lege batterijen."
 )
+S["options"]["error"]["safety_below_critical"] = (
+    "De grens voor veiligheidssensoren mag niet lager zijn dan de kritieke grens."
+)
+S["options"]["step"]["advanced"]["description"] = "{home_note}"
+S["options"]["step"]["gone"]["description"] += "\n\n{home_note}"
 S["options"]["step"]["gone"]["data"]["new_safety_sensor"] = (
     "Er wordt een nieuwe lek-, rook- of deursensor gekoppeld"
 )
@@ -1075,13 +1080,31 @@ S["options"]["step"]["gone"]["data_description"]["new_safety_sensor"] = (
 S["selector"]["new_safety_sensor"] = {
     "options": {"auto": "Automatisch toevoegen", "ask": "Eerst vragen"}
 }
+S["config"]["step"]["privacy"] = {
+    "title": "Sensornamen in WatchFor?",
+    "description": "WatchFor moet weten wanneer er iets mis is. Hoe je sensoren heten, hoeft het niet te weten. Kies wat de rapporten aan WatchFor bevatten ([wat je huis verlaat]({privacy_url})).\n\nIn de privémodus staat in een melding ‘Watch 1 · 1 sensor reports a problem’, en welke het is zie je in Home Assistant. Je kunt dit later wijzigen onder Configureren › Geavanceerde instellingen.",
+    "menu_options": {
+        "share_names": "Sensornamen delen (nuttigere meldingen)",
+        "private_names": "Privé: namen blijven in Home Assistant",
+    },
+    "menu_option_descriptions": {
+        "share_names": "Meldingen noemen de sensor, ruimte en batterijstand: ‘Lekkage keuken: nat’.",
+        "private_names": "Alleen problemen en aantallen verlaten je huis. Je eigen bewakingen heten ‘Watch 1’, ‘Watch 2’ …",
+    },
+}
+S["options"]["step"]["advanced"]["data"]["private_mode"] = (
+    "Privémodus: namen blijven in Home Assistant"
+)
+S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
+    "Rapporten bevatten alleen problemen en aantallen: geen namen van sensoren, apparaten of ruimtes, geen entiteit-ID’s, geen batterijpercentages, en je eigen bewakingen heten ‘Watch 1’, ‘Watch 2’ … Een melding zegt dan ‘Watch 1 · 1 sensor reports a problem’, en welke het is zie je in Home Assistant."
+)
 S["issues"]["home_waiting_for_slot"] = {
     "title": "Je WatchFor-huis wacht op een vrije plek",
     "description": "Het WatchFor-abonnement van {organization} heeft geen vrije plek voor een huis, dus WatchFor bewaakt dit huis nog niet als één huis. Bewakingen die al een eigen WatchFor-monitor hadden, houden die tot dan. Maak een plek vrij of kies een ander abonnement; Home Assistant schakelt vanzelf over.",
 }
 S["issues"]["home_claim_blocked"] = {
     "title": "WatchFor kon de bewakingen van dit huis nog niet samenvoegen",
-    "description": "WatchFor kon de meldingsinstellingen van de monitoren van dit huis niet precies zo naar één huis overzetten, dus het heeft niets veranderd: elke bewaking houdt haar eigen WatchFor-monitor en meldt zoals voorheen. Bekijk je huizen in WatchFor ({url}); Home Assistant probeert het over een paar uur opnieuw.",
+    "description": "{reason}\n\nWatchFor kon de meldingsinstellingen van de monitoren van dit huis niet precies zo naar één huis overzetten, dus het heeft niets veranderd: elke bewaking houdt haar eigen WatchFor-monitor en meldt zoals voorheen. Bekijk je huizen in WatchFor ({url}); Home Assistant probeert het over een paar uur opnieuw.",
 }
 S["issues"]["home_unmerged"] = {
     "title": "Dit huis is in WatchFor geen geheel meer",
@@ -1094,6 +1117,25 @@ S["issues"]["home_unmerged"] = {
         },
         "abort": {"failed": "Het lukte niet: {error}"},
     },
+}
+S["config"]["step"]["package"]["description"] = "\n".join(
+    "**Abonnement:** {plan}. Het hele huis is in WatchFor één monitor: alles wat hieronder is aangevinkt, meldt via die monitor."
+    if "{free_slots}" in _line
+    else _line
+    for _line in S["config"]["step"]["package"]["description"].split("\n")
+)
+S["config"]["step"]["package"]["data_description"]["device_health"] = (
+    "Meldt wanneer apparaten wegvallen (15 min niet beschikbaar) of een batterij op 20 % of lager staat."
+)
+S["config"]["step"]["package"]["data_description"]["suggestions"] = (
+    "Kant-en-klare bewakingen voor gevonden sensoren. Elke bewaking wordt een controle van het huis."
+)
+S["config"]["create_entry"]["created_waiting"] = (
+    "Alle huizen van je abonnement zijn in gebruik, dus voorlopig heeft elke bewaking zoals vroeger een eigen WatchFor-monitor:\n{created}\n\nZodra er een huis vrij is (verwijder er een in WatchFor › Huizen of kies een groter abonnement), worden ze vanzelf één huis. Tot die tijd staat er een melding onder Instellingen › Reparaties. [Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken."
+)
+S["issues"]["home_too_many_checks"] = {
+    "title": "Meer dan 64 controles voor één huis",
+    "description": "Een WatchFor-huis meldt hoogstens {limit} controles, en dit huis heeft er {count}. De eerste {limit} gaan in het rapport van het huis; de andere {left} houden hun eigen WatchFor-monitor als ze die hadden, en worden anders niet van buitenaf bewaakt. Verwijder een paar bewakingen via Configureren om alles in het huis te krijgen.",
 }
 S["issues"]["new_safety_sensor"] = {
     "title": "Nieuwe sensor {sensor}: bewaken in ‘{watch}’?",

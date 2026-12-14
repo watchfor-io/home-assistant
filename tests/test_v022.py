@@ -301,3 +301,42 @@ async def test_transitional_entry_states_are_no_news(
     freezer.tick(60)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_a_stream_of_changes_never_starves_the_report(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: Any,
+) -> None:
+    """A registry event every 10 s: the report still goes within 2 minutes."""
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
+
+    from .conftest import NOW  # noqa: PLC0415
+
+    freezer.move_to(NOW)
+    await setup_entry(hass, make_config_entry(options=entry_options()))
+
+    async def advance(seconds: float) -> None:
+        freezer.tick(seconds)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    def health_pings() -> int:
+        return sum(
+            1
+            for call in mock_send_ping.await_args_list
+            if call.args[1].endswith("secret-token-device_health")
+        )
+
+    await advance(30)
+    before = health_pings()
+    other = MockConfigEntry(domain="zha")
+    other.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    for i in range(13):
+        devices.async_get_or_create(
+            config_entry_id=other.entry_id, identifiers={("zha", f"d{i}")}
+        )
+        await advance(10)
+    assert health_pings() == before + 1

@@ -103,6 +103,10 @@ CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
 CONF_VOICE_ACKNOWLEDGE: Final = "voice_acknowledge"
 # Structured reports also list the sensors that are fine (within 10 KB).
 CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
+# Private mode (0.6.0, off unless chosen): reports carry verdicts and counts
+# only — no sensor, device, area or integration names, no entity ids, no
+# battery %, and the person's own watches go as "Watch 1", "Watch 2" …
+CONF_PRIVATE_MODE: Final = "private_mode"
 # Sensor groups: send entity ids with the values (off: only opaque keys).
 CONF_SEND_ENTITY_IDS: Final = "send_entity_ids"
 # Device health scope: integrations left out (new integrations are watched)
@@ -211,6 +215,8 @@ EVALUATION_DEBOUNCE_SECONDS: Final = 3.0
 # after the last change, and at most one such extra report in this window.
 REPORT_SOON_SECONDS: Final = 45.0
 REPORT_SOON_MIN_GAP_SECONDS: Final = 180.0
+# However often things change, the report goes at most this long after the first change.
+REPORT_SOON_MAX_SECONDS: Final = 120.0
 
 # Sensor groups (Home Assistant sends values, WatchFor judges). A watch's
 # monitor is re-read every 5 minutes while WatchFor offers sensor groups,

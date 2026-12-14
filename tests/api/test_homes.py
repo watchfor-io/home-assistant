@@ -129,6 +129,7 @@ async def test_the_other_home_calls() -> None:
         payload={"kind": "email", "status": "ready", "to": "o***@gmail.com"},
     )
     fake.post(f"{BASE}/homes/{home_id}/alert-route", body="[]")
+    fake.post(f"{BASE}/homes/{home_id}/pause", payload={"id": home_id})
     client = make_client(fake)
     assert (await client.get_home(home_id)).monitor_id
     await client.delete_home(home_id)
@@ -142,6 +143,8 @@ async def test_the_other_home_calls() -> None:
     assert not route.nobody_told
     assert (await client.start_home_alert_route(home_id, "email"))["to"]
     assert await client.start_home_alert_route(home_id, "email") == {}
+    await client.pause_home(home_id)
+    assert fake.calls[-1][2]["json"] == {"reason": "integration_removed"}
 
 
 def test_tolerant_parsing() -> None:

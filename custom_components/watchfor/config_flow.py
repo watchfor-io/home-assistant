@@ -14,7 +14,9 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 import hashlib
+import json
 import logging
+import re
 import time
 from typing import Any, override
 from urllib.parse import urlsplit
@@ -78,6 +80,7 @@ from .const import (
     CONF_ORGANIZATION_NAME,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
+    CONF_PRIVATE_MODE,
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
@@ -104,6 +107,8 @@ from .discovery import Suggestion, async_discover, battery_count
 from .heartbeats import async_create_heartbeat, async_monitor_tags, monitor_name
 from .home import (
     MODE_HOME,
+    MODE_LEGACY,
+    STATE_WAITING_FOR_SLOT,
     async_instance_hash,
     check_defs,
     home_data,
@@ -122,6 +127,22 @@ from .watches import BackupEvaluator, WatchSpec
 from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 
 _LOGGER = logging.getLogger(__name__)
+
+# The links WatchFor may hand out (contract rest.ts): Home Assistant opens
+# nothing else.
+TELEGRAM_LINK_RE = re.compile(
+    r"https://t\.me/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}", re.ASCII
+)
+PLAY_URL_RE = re.compile(
+    r"https://play\.google\.com/store/apps/details\?id=io\.watchfor\.android"
+    r"(?:&[A-Za-z0-9._~%=-]{1,100})?",
+    re.ASCII,
+)
+QR_URL_RE = re.compile(
+    r"(https://[a-z0-9.-]{1,253}(?::[0-9]{1,5})?)"
+    r"/api/v1/homes/[0-9a-f-]{36}/alert-route/app-qr\.png",
+    re.ASCII,
+)
 
 CONF_OUTSIDE = "outside_checks"
 # Telegram pairing in the onboarding: look every 5 s, for up to 5 minutes.
@@ -185,11 +206,15 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         # One home, one channel (0.6.0): the home WatchFor registered, the
         # options to create the entry with, and the onboarding's last word.
         self._home: Home | None = None
+        # The entry was made (else closing the flow removes the new home).
+        self._finished = False
         self._options: dict[str, Any] = {}
         self._onboarding_result = ""
         self._telegram_task: asyncio.Task[bool] | None = None
         self._telegram_link = ""
         self._app_links: dict[str, str] = {}
+        # Private mode, as chosen in setup (off unless chosen).
+        self._private = False
 
     @property
     @override
@@ -601,7 +626,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._package_input = dict(user_input)
                 return await self.async_step_outside()
             else:
-                return await self._async_start_monitoring(user_input)
+                self._package_input = dict(user_input)
+                return await self.async_step_privacy()
         placeholders.setdefault("needed", "0")
         return self.async_show_form(
             step_id="package",
@@ -629,7 +655,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 and needed > plan.monitors_left
             ):
                 merged[CONF_OUTSIDE] = False
-            return await self._async_start_monitoring(merged)
+            self._package_input = merged
+            return await self.async_step_privacy()
         if self._diagnosis is None:
             self._diagnosis = await async_diagnose(client, self._public_url)
             if self._diagnosis.reachable:
@@ -662,6 +689,32 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             last_step=True,
         )
 
+    async def async_step_privacy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Sensor names in WatchFor, or private (verdicts and counts only)?"""
+        if not self._can_write:
+            # A read-only key sends nothing about the home.
+            return await self._async_start_monitoring(self._package_input)
+        return self.async_show_menu(
+            step_id="privacy",
+            menu_options=["share_names", "private_names"],
+            description_placeholders={"privacy_url": PRIVACY_URL},
+        )
+
+    async def async_step_share_names(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reports name the sensors, rooms and battery levels."""
+        return await self._async_start_monitoring(self._package_input)
+
+    async def async_step_private_names(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Private mode: names stay in Home Assistant."""
+        self._private = True
+        return await self._async_start_monitoring(self._package_input)
+
     def _monitors_needed(self, user_input: Mapping[str, Any]) -> int:
         count = sum(1 for key in ALL_PRESETS if user_input.get(key))
         count += len(user_input.get(CONF_SUGGESTIONS) or [])
@@ -692,6 +745,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 if str(t).strip()
             ],
             CONF_IGNORE_ORPHANED: bool(advanced.get(CONF_IGNORE_ORPHANED, True)),
+            CONF_PRIVATE_MODE: self._private,
             # Phones' batteries running low is normal: not device health.
             CONF_BATTERY_INTEGRATIONS_EXCLUDED: list(
                 DEFAULT_BATTERY_INTEGRATIONS_EXCLUDED
@@ -704,9 +758,18 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             )
         if self._can_write:
             self._home = await self._async_register_home(client, options)
-        if self._home is not None:
-            # One channel for the whole home: no monitor per watch.
-            self._entry_data[CONF_HEARTBEATS] = {}
+        waiting = self._home is not None and self._home.state == STATE_WAITING_FOR_SLOT
+        if self._home is not None and not waiting:
+            # One channel for the whole home: no monitor per watch. The home's
+            # monitor is kept as the online heartbeat too, so an older
+            # version (a downgrade) still has its dead-man switch.
+            self._entry_data[CONF_HEARTBEATS] = {
+                PRESET_ALIVE: {
+                    "monitor_id": self._home.monitor_id,
+                    "ping_url": self._home.ping_url,
+                    "name": home_name(self.hass),
+                }
+            }
             self._entry_data[CONF_HOME] = home_data(
                 self._home, mode=MODE_HOME, previous={}
             )
@@ -714,6 +777,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 await self._async_create_outside(client, options)
             self._options = options
             return await self.async_step_watched()
+        if self._home is not None:
+            # No free home on the plan: a monitor per watch until one is free;
+            # the claim then makes them one home by itself.
+            self._entry_data[CONF_HOME] = home_data(
+                self._home, mode=MODE_LEGACY, previous={}
+            )
         heartbeats: dict[str, Any] = {}
         failed: list[str] = []
         if self._can_write:
@@ -748,11 +817,16 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         created = "\n".join(f"• {name}" for name in self._created) or "—"
         if self.unique_id:
             self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
+        self._finished = True
         return self.async_create_entry(
             title=title,
             data=self._entry_data,
             options=options,
-            description="created_partial" if failed else "created",
+            description="created_partial"
+            if failed
+            else "created_waiting"
+            if waiting
+            else "created",
             description_placeholders={
                 "created": created,
                 "failed": "\n".join(f"• {item}" for item in failed),
@@ -772,13 +846,13 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         """
         instance = await async_instance_hash(self.hass)
         body = registration_body(self.hass, instance, options)
+        # Per attempt: this flow and this body (a double submit gets the
+        # same answer; a later setup asks afresh, never a cached old home).
+        key = hashlib.sha256(
+            json.dumps([self.flow_id, body], sort_keys=True).encode()
+        ).hexdigest()[:32]
         try:
-            home = await client.create_home(
-                body,
-                idempotency_key=hashlib.sha256(
-                    f"{self.unique_id}:{instance}".encode()
-                ).hexdigest()[:32],
-            )
+            home = await client.create_home(body, idempotency_key=key)
         except WatchForError as err:
             _LOGGER.debug("No home in WatchFor (%s): a monitor per watch", err)
             return None
@@ -828,7 +902,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         result, self._onboarding_result = self._onboarding_result, ""
         return self.async_show_menu(
             step_id="watched",
-            menu_options=["test_alert", "telegram", "app", "email", "finish"],
+            menu_options=["finish", "email", "test_alert", "telegram", "app"],
             description_placeholders={
                 "home": home_name(self.hass),
                 "watched": "\n".join(
@@ -910,9 +984,19 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 lang, "home_test_failed", error=err.message[:200]
             )
             return await self.async_step_watched()
+        play_url = str(answer.get("play_url") or "")
+        qr_url = str(answer.get("qr_url") or "")
+        if not PLAY_URL_RE.fullmatch(play_url):
+            # Only the app's own Play page is ever shown.
+            self._onboarding_result = describe.text(lang, "home_link_invalid")
+            return await self.async_step_watched()
+        # The QR image only from the WatchFor this install talks to.
+        qr = QR_URL_RE.fullmatch(qr_url)
         self._app_links = {
-            "play_url": str(answer.get("play_url") or ""),
-            "qr_url": str(answer.get("qr_url") or ""),
+            "play_url": play_url,
+            "qr": describe.text(lang, "app_qr", url=qr_url)
+            if qr and qr.group(1) == self._server
+            else "",
         }
         return self.async_show_form(
             step_id="app",
@@ -939,7 +1023,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                     lang, "home_test_failed", error=err.message[:200]
                 )
                 return await self.async_step_watched()
-            self._telegram_link = str(answer.get("link") or "")
+            link = str(answer.get("link") or "")
+            if not TELEGRAM_LINK_RE.fullmatch(link):
+                self._onboarding_result = describe.text(lang, "home_link_invalid")
+                return await self.async_step_watched()
+            self._telegram_link = link
             self._telegram_task = self.hass.async_create_task(
                 self._async_wait_telegram(), "watchfor telegram pairing"
             )
@@ -985,6 +1073,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         title = self._entry_data.get(CONF_ORGANIZATION_NAME) or "WatchFor"
         if self.unique_id:
             self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
+        self._finished = True
         return self.async_create_entry(
             title=title,
             data=self._entry_data,
@@ -998,6 +1087,25 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 "privacy_url": PRIVACY_URL,
             },
         )
+
+    @callback
+    def async_remove(self) -> None:
+        """Closed before "Finish setup": the new home goes too (no orphan).
+
+        The monitors per watch of a waiting home are left alone: the flow
+        made the entry for them already.
+        """
+        if self._finished or self._home is None or self._client is None:
+            return
+        client, home_id = self._client, self._home.id
+
+        async def remove() -> None:
+            try:
+                await client.delete_home(home_id)
+            except WatchForError as err:
+                _LOGGER.debug("Home of a closed setup not removed: %s", err)
+
+        self.hass.async_create_background_task(remove(), "watchfor setup closed")
 
     async def _async_create_outside(
         self, client: WatchForClient, options: Mapping[str, Any]
