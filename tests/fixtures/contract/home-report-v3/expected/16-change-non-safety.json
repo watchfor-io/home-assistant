@@ -2,7 +2,7 @@
  "fixture": "16-change-non-safety.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 3140,
+  "bytes": 3175,
   "schema_valid": true,
   "issues": [],
   "sender_ok": true
@@ -10,6 +10,9 @@
  "p0": {
   "structured": true,
   "line": "Home · 1 problem: Backups"
+ },
+ "ingest": {
+  "kind": "report"
  },
  "normalised": {
   "valid": true,
@@ -28,6 +31,8 @@
    "language": "en"
   },
   "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "4f1c9a7e2b6d8053",
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": false,
@@ -547,7 +552,7 @@
     "value": "1",
     "enabled": true,
     "severity": "warning",
-    "delivery_mode": "quiet"
+    "delivery_mode": "immediate"
    }
   },
   {
@@ -571,7 +576,7 @@
     "value": "1",
     "enabled": true,
     "severity": "warning",
-    "delivery_mode": "quiet"
+    "delivery_mode": "immediate"
    }
   },
   {
@@ -714,7 +719,7 @@
     "kind": "home-assistant",
     "name": "Home",
     "version": "0.6.0",
-    "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158"
+    "instance_short": "ba7cc1d6"
    }
   }
  }

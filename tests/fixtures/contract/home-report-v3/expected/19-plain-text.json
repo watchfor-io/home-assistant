@@ -15,6 +15,9 @@
   "structured": false,
   "line": null
  },
+ "ingest": {
+  "kind": "other"
+ },
  "normalised": {
   "valid": false,
   "error": "not_json",
@@ -32,6 +35,8 @@
    "language": ""
   },
   "sent_at": null,
+  "seq": null,
+  "boot": "",
   "skew_s": 0,
   "interval": 0,
   "checks_truncated": false,

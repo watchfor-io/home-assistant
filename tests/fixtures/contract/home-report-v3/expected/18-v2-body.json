@@ -14,6 +14,9 @@
   "structured": true,
   "line": "Home · 1 sensor · values"
  },
+ "ingest": {
+  "kind": "values"
+ },
  "normalised": {
   "valid": false,
   "error": "schema",
@@ -31,6 +34,8 @@
    "language": ""
   },
   "sent_at": null,
+  "seq": null,
+  "boot": "",
   "skew_s": 0,
   "interval": 0,
   "checks_truncated": false,

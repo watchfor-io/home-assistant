@@ -60,6 +60,14 @@
   },
   {
    "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "incident_ids": [
+    1
+   ],
+   "reason": "moved_to_home",
+   "actor": "x"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
    "incident_ids": [],
    "reason": "moved_to_home",
    "actor": "x"
@@ -77,6 +85,21 @@
   {
    "scheduler_id": 48213,
    "severity": "critical",
+   "monitor_name": "Home · Test",
+   "actor": "x"
+  },
+  {
+   "scheduler_id": 48213,
+   "rule_id": 1,
+   "severity": "critical",
+   "monitor_name": "Home · Test",
+   "actor": "x"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "rule_id": 1,
+   "severity": "notify",
    "monitor_name": "Home · Test",
    "actor": "x"
   }

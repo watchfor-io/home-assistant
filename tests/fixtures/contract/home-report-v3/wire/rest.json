@@ -666,6 +666,30 @@
  ],
  "home_claim_preview": [
   {
+   "claim_result": {
+    "status": "linked",
+    "linked": [
+     {
+      "key": "leak",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555501"
+     },
+     {
+      "key": "devices_offline",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555502"
+     },
+     {
+      "key": "backups",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555503"
+     },
+     {
+      "key": "watch_3f9a1c2e5b7d",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555504"
+     }
+    ],
+    "resolved_quietly": 1,
+    "not_carried": [],
+    "blocked": []
+   },
    "checks": [
     {
      "key": "leak",
@@ -709,8 +733,59 @@
      },
      "override": true
     }
-   ],
-   "blocked": []
+   ]
+  },
+  {
+   "claim_result": {
+    "status": "blocked",
+    "linked": [],
+    "resolved_quietly": 0,
+    "not_carried": [],
+    "blocked": [
+     {
+      "key": null,
+      "monitor_id": "11111111-2222-4333-8444-555555555500",
+      "reason": "wrong_instance"
+     },
+     {
+      "key": "backups",
+      "monitor_id": "11111111-2222-4333-8444-555555555503",
+      "reason": "not_found"
+     }
+    ]
+   },
+   "checks": []
+  }
+ ],
+ "create_home_blocked": [
+  {
+   "error": {
+    "code": "conflict",
+    "message": "2 of the monitors this install named can't be grouped into the home.",
+    "reason": "claim_blocked"
+   },
+   "claim_result": {
+    "status": "blocked",
+    "linked": [],
+    "resolved_quietly": 0,
+    "not_carried": [],
+    "blocked": [
+     {
+      "key": "leak",
+      "monitor_id": "11111111-2222-4333-8444-555555555501",
+      "reason": "linked_elsewhere"
+     }
+    ]
+   }
+  }
+ ],
+ "home_test_alert_no_checks": [
+  {
+   "error": {
+    "code": "conflict",
+    "message": "No check is in this row yet.",
+    "reason": "row_has_no_checks"
+   }
   }
  ]
 }

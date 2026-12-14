@@ -1,0 +1,17 @@
+{
+ "description": "problem → gone keeps the problem incident open (the problem metric is absent while gone); ok → gone raises only the gone alert; ok resolves both.",
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274204000,\"seq\":1,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"problem\"},{\"key\":\"door_window\",\"group\":\"safety\",\"name\":\"Doors & windows\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274210000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274209000,\"seq\":2,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"problem\",\"cause\":\"sensors_gone\"},{\"key\":\"door_window\",\"group\":\"safety\",\"name\":\"Doors & windows\",\"status\":\"problem\",\"cause\":\"sensors_gone\"}]}"
+  },
+  {
+   "received_ms": 1797274215000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274214000,\"seq\":3,\"boot\":\"b00tA0000001\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"door_window\",\"group\":\"safety\",\"name\":\"Doors & windows\",\"status\":\"ok\"}]}"
+  }
+ ]
+}

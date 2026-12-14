@@ -1,0 +1,144 @@
+{
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274210000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 1
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [
+     "leak.problem"
+    ],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274215000,
+   "reason": "stale_boot",
+   "metrics": {},
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274220000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 1
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274225000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 1
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274230000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 1
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274235000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 1
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274240000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [
+     "leak.problem"
+    ],
+    "firing": []
+   }
+  }
+ ]
+}

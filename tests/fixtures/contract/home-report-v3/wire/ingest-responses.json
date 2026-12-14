@@ -77,7 +77,45 @@
    "X-WatchFor-Alive-Seconds": "180",
    "X-WatchFor-Home-State": "waiting_for_slot"
   },
-  "means": "Accepted; the scheduler drops it (job disabled). Show 'Waiting for a free slot' and keep the legacy monitors fed (README §9)."
+  "means": "Accepted; the scheduler drops it (job disabled). Show 'Waiting for a free slot' and keep the legacy monitors fed (README §7, claims)."
+ },
+ {
+  "name": "safety header not honoured",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 200,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "60",
+   "X-WatchFor-Home-State": "active"
+  },
+  "means": "X-WatchFor-Priority: safety on a body that is not a v3 change report with \"priority\":\"safety\" counts as a general report and as misuse (3 misuse minutes in an hour: the header is ignored for 1 h)."
+ },
+ {
+  "name": "values report over its budget",
+  "request": {
+   "method": "POST",
+   "kind": "values"
+  },
+  "status": 429,
+  "headers": {
+   "X-WatchFor-Home-State": "active",
+   "Retry-After": "21"
+  },
+  "means": "watchfor.report/v2 (value alerts) has its own 30 a minute and is never coalesced (chunked snapshots). Retry after Retry-After."
+ },
+ {
+  "name": "per-IP flood guard",
+  "request": {
+   "method": "POST",
+   "kind": "other"
+  },
+  "status": 429,
+  "headers": {
+   "Retry-After": "30"
+  },
+  "means": "The per-IP guard answers before the token is looked up: no X-WatchFor-Home-State, no alive period."
  },
  {
   "name": "retired legacy token",

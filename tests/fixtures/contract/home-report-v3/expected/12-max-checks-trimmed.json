@@ -2,19 +2,22 @@
  "fixture": "12-max-checks-trimmed.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 9724,
+  "bytes": 9776,
   "schema_valid": true,
   "issues": [],
   "sender_ok": true
  },
  "p0": {
   "structured": true,
-  "line": "Home · 7 problems in 70 checks (6 not sent)"
+  "line": "Home · 7 problems in 70 checks"
+ },
+ "ingest": {
+  "kind": "report"
  },
  "normalised": {
   "valid": true,
   "error": "",
-  "summary": "Home · 7 problems in 70 checks (6 not sent)",
+  "summary": "Home · 7 problems in 70 checks",
   "mode": "refresh",
   "priority": "",
   "source": {
@@ -28,6 +31,8 @@
    "language": "en"
   },
   "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "4f1c9a7e2b6d8053",
   "skew_s": 0,
   "interval": 600,
   "checks_truncated": true,
@@ -106,7 +111,7 @@
     "severity": "",
     "fix_url": "",
     "counts": {
-     "problem": 4,
+     "problem": 3,
      "ok": 0
     },
     "last_problem": null,
@@ -161,23 +166,6 @@
        "level": "low",
        "safety": false
       }
-     },
-     {
-      "id": "sensor.batteries_low_3",
-      "name": "Low batteries item 4",
-      "area": "",
-      "kind": "low_battery",
-      "ok": false,
-      "state": "",
-      "since": null,
-      "icon": "",
-      "device_class": "",
-      "integration": "",
-      "battery": {
-       "pct": 15,
-       "level": "low",
-       "safety": false
-      }
      }
     ],
     "truncated": true,
@@ -195,7 +183,7 @@
     "severity": "",
     "fix_url": "",
     "counts": {
-     "problem": 3,
+     "problem": 2,
      "ok": 0
     },
     "last_problem": null,
@@ -225,19 +213,6 @@
       "device_class": "",
       "integration": "",
       "battery": null
-     },
-     {
-      "id": "sensor.watch_100000000000_2",
-      "name": "Watch 01 item 3",
-      "area": "",
-      "kind": "",
-      "ok": false,
-      "state": "",
-      "since": null,
-      "icon": "",
-      "device_class": "",
-      "integration": "",
-      "battery": null
      }
     ],
     "truncated": true,
@@ -255,7 +230,7 @@
     "severity": "",
     "fix_url": "",
     "counts": {
-     "problem": 3,
+     "problem": 2,
      "ok": 0
     },
     "last_problem": null,
@@ -285,19 +260,6 @@
       "device_class": "",
       "integration": "",
       "battery": null
-     },
-     {
-      "id": "sensor.watch_100000019223_2",
-      "name": "Watch 14 item 3",
-      "area": "",
-      "kind": "",
-      "ok": false,
-      "state": "",
-      "since": null,
-      "icon": "",
-      "device_class": "",
-      "integration": "",
-      "battery": null
      }
     ],
     "truncated": true,
@@ -315,7 +277,7 @@
     "severity": "",
     "fix_url": "",
     "counts": {
-     "problem": 3,
+     "problem": 2,
      "ok": 0
     },
     "last_problem": null,
@@ -345,19 +307,6 @@
       "device_class": "",
       "integration": "",
       "battery": null
-     },
-     {
-      "id": "sensor.watch_100000032446_2",
-      "name": "Watch 27 item 3",
-      "area": "",
-      "kind": "",
-      "ok": false,
-      "state": "",
-      "since": null,
-      "icon": "",
-      "device_class": "",
-      "integration": "",
-      "battery": null
      }
     ],
     "truncated": true,
@@ -375,7 +324,7 @@
     "severity": "",
     "fix_url": "",
     "counts": {
-     "problem": 3,
+     "problem": 2,
      "ok": 0
     },
     "last_problem": null,
@@ -405,19 +354,6 @@
       "device_class": "",
       "integration": "",
       "battery": null
-     },
-     {
-      "id": "sensor.watch_10000004b669_2",
-      "name": "Watch 40 item 3",
-      "area": "",
-      "kind": "",
-      "ok": false,
-      "state": "",
-      "since": null,
-      "icon": "",
-      "device_class": "",
-      "integration": "",
-      "battery": null
      }
     ],
     "truncated": true,
@@ -435,7 +371,7 @@
     "severity": "",
     "fix_url": "",
     "counts": {
-     "problem": 3,
+     "problem": 2,
      "ok": 0
     },
     "last_problem": null,
@@ -465,19 +401,6 @@
       "device_class": "",
       "integration": "",
       "battery": null
-     },
-     {
-      "id": "sensor.watch_10000006488c_2",
-      "name": "Watch 53 item 3",
-      "area": "",
-      "kind": "",
-      "ok": false,
-      "state": "",
-      "since": null,
-      "icon": "",
-      "device_class": "",
-      "integration": "",
-      "battery": null
      }
     ],
     "truncated": true,
@@ -496,24 +419,10 @@
     "fix_url": "",
     "counts": {
      "problem": 0,
-     "ok": 1
+     "ok": 0
     },
     "last_problem": null,
-    "items": [
-     {
-      "id": "sensor.leak_0",
-      "name": "Water leak item 1",
-      "area": "",
-      "kind": "",
-      "ok": true,
-      "state": "",
-      "since": null,
-      "icon": "",
-      "device_class": "",
-      "integration": "",
-      "battery": null
-     }
-    ],
+    "items": [],
     "truncated": true,
     "invalid_items": 0
    },
@@ -2280,15 +2189,10 @@
        "id": "sensor.batteries_low_2",
        "n": "Low batteries item 3",
        "a": ""
-      },
-      {
-       "id": "sensor.batteries_low_3",
-       "n": "Low batteries item 4",
-       "a": ""
       }
      ],
      "more": 0,
-     "fp": "df2580db",
+     "fp": "6abceb11",
      "fix": ""
     },
     "watch_100000000000": {
@@ -2309,15 +2213,10 @@
        "id": "sensor.watch_100000000000_1",
        "n": "Watch 01 item 2",
        "a": ""
-      },
-      {
-       "id": "sensor.watch_100000000000_2",
-       "n": "Watch 01 item 3",
-       "a": ""
       }
      ],
      "more": 0,
-     "fp": "db1849a7",
+     "fp": "cee19ce1",
      "fix": ""
     },
     "watch_100000019223": {
@@ -2338,15 +2237,10 @@
        "id": "sensor.watch_100000019223_1",
        "n": "Watch 14 item 2",
        "a": ""
-      },
-      {
-       "id": "sensor.watch_100000019223_2",
-       "n": "Watch 14 item 3",
-       "a": ""
       }
      ],
      "more": 0,
-     "fp": "e47a866f",
+     "fp": "17cda0e2",
      "fix": ""
     },
     "watch_100000032446": {
@@ -2367,15 +2261,10 @@
        "id": "sensor.watch_100000032446_1",
        "n": "Watch 27 item 2",
        "a": ""
-      },
-      {
-       "id": "sensor.watch_100000032446_2",
-       "n": "Watch 27 item 3",
-       "a": ""
       }
      ],
      "more": 0,
-     "fp": "f0d8254b",
+     "fp": "d02e1ec9",
      "fix": ""
     },
     "watch_10000004b669": {
@@ -2396,15 +2285,10 @@
        "id": "sensor.watch_10000004b669_1",
        "n": "Watch 40 item 2",
        "a": ""
-      },
-      {
-       "id": "sensor.watch_10000004b669_2",
-       "n": "Watch 40 item 3",
-       "a": ""
       }
      ],
      "more": 0,
-     "fp": "0a7ac3e6",
+     "fp": "4b5fe4b6",
      "fix": ""
     },
     "watch_10000006488c": {
@@ -2425,15 +2309,10 @@
        "id": "sensor.watch_10000006488c_1",
        "n": "Watch 53 item 2",
        "a": ""
-      },
-      {
-       "id": "sensor.watch_10000006488c_2",
-       "n": "Watch 53 item 3",
-       "a": ""
       }
      ],
      "more": 0,
-     "fp": "2e66db1d",
+     "fp": "2334fa49",
      "fix": ""
     },
     "leak": {
@@ -3363,7 +3242,7 @@
     "value": "1",
     "enabled": true,
     "severity": "warning",
-    "delivery_mode": "quiet"
+    "delivery_mode": "immediate"
    }
   },
   {
@@ -3387,7 +3266,7 @@
     "value": "1",
     "enabled": true,
     "severity": "warning",
-    "delivery_mode": "quiet"
+    "delivery_mode": "immediate"
    }
   },
   {
@@ -3411,7 +3290,7 @@
     "value": "1",
     "enabled": true,
     "severity": "warning",
-    "delivery_mode": "quiet"
+    "delivery_mode": "immediate"
    }
   },
   {
@@ -4705,7 +4584,7 @@
  ],
  "writer": {
   "slim_header": {
-   "summary": "Home · 7 problems in 70 checks (6 not sent)",
+   "summary": "Home · 7 problems in 70 checks",
    "schema": "watchfor.report/v3",
    "mode": "refresh",
    "checks": 64,
@@ -4714,7 +4593,7 @@
     "kind": "home-assistant",
     "name": "Home",
     "version": "0.6.0",
-    "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158"
+    "instance_short": "ba7cc1d6"
    }
   }
  }

@@ -99,4 +99,5 @@ async def async_get_config_entry_diagnostics(
         ],
         "pings_sent": runtime.heartbeats.pings_sent,
         "online_heartbeat": _online(hass, entry.entry_id),
+        "home": runtime.heartbeats.home.diagnostics(),
     }

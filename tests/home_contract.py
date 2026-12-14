@@ -20,7 +20,27 @@ CONTRACT = Path(__file__).parent / "fixtures" / "contract" / "home-report-v3"
 SCHEMA = Draft202012Validator(json.loads((CONTRACT / "schema.json").read_text()))
 MAX_BYTES = 9_800
 _KEY = re.compile(r"[a-z0-9][a-z0-9_]{0,47}", re.ASCII)
-_SNIFF = re.compile(r'"schema"\s*:\s*"watchfor\.report/v3"')
+_SNIFF = re.compile(r'"schema"[ \t\n\r]*:[ \t\n\r]*"watchfor\.report/v3"')
+_FIRST = re.compile(r'^\{[ \t\n\r]*"summary"[ \t\n\r]*:')
+_FORMAT = [
+    (int(low, 16), int(high, 16))
+    for low, high in json.loads((CONTRACT / "defaults.json").read_text())["report"][
+        "format_char_ranges_unicode_17"
+    ]
+]
+
+
+def _cleaned(value: str) -> str:
+    """Empty once cleaned (README §2) or not."""
+    kept = "".join(
+        ch
+        for ch in value
+        if not (0xD800 <= ord(ch) <= 0xDFFF or ord(ch) == 0xFFFD)
+        and not any(low <= ord(ch) <= high for low, high in _FORMAT)
+    )
+    return "".join(ch for ch in kept if not ch.isspace() and ord(ch) >= 0x20)
+
+
 _BATTERY_GROUPS = ("batteries_low", "batteries_critical")
 
 
@@ -28,22 +48,14 @@ def _seconds(value: str) -> float:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
 
 
-# Pending contract revision (#549 round 2): ``seq`` and ``boot`` become
-# required; until the new schema.json lands they are checked here instead.
-PENDING_FIELDS = ("seq", "boot")
-
-
-def sender_issues(body: str, *, pending: bool = False) -> list[str]:
-    """Why ``body`` is not a conforming sender body (empty: it is).
-
-    ``pending``: the body carries the fields of the coming revision.
-    """
+def sender_issues(body: str) -> list[str]:
+    """Why ``body`` is not a conforming sender body (empty: it is)."""
     issues: list[str] = []
     if body.startswith("﻿"):
         issues.append("bom")
     if len(body.encode()) > MAX_BYTES:
         issues.append("bytes")
-    if not re.match(r'^\{\s*"summary"\s*:', body):
+    if not _FIRST.match(body):
         issues.append("summary_not_first")
     if not _SNIFF.search(body):
         issues.append("schema_not_literal")
@@ -52,11 +64,6 @@ def sender_issues(body: str, *, pending: bool = False) -> list[str]:
     except ValueError:
         issues.append("not_json")
         return issues
-    if pending:
-        if not isinstance(doc.get("seq"), int) or not isinstance(doc.get("boot"), str):
-            issues.append("pending_fields")
-        for name in PENDING_FIELDS:
-            doc.pop(name, None)
     if list(SCHEMA.iter_errors(doc)) or any(
         not _KEY.fullmatch(c.get("key", ""))
         for c in doc.get("checks", [])
@@ -64,6 +71,8 @@ def sender_issues(body: str, *, pending: bool = False) -> list[str]:
     ):
         issues.append("schema")
         return issues
+    if len(doc["summary"].encode("utf-16-le")) > 400:
+        issues.append("summary_too_long")
     if doc.get("priority") and doc["mode"] != "change":
         issues.append("priority_on_refresh")
     keys: set[str] = set()
@@ -73,13 +82,17 @@ def sender_issues(body: str, *, pending: bool = False) -> list[str]:
         keys.add(check["key"])
         if check.get("cause") and check["status"] != "problem":
             issues.append("cause_without_problem")
+        if check["group"] in _BATTERY_GROUPS and (
+            check.get("cause") or (check.get("last_problem") or {}).get("cause")
+        ):
+            issues.append("cause_on_battery_check")
         last = check.get("last_problem")
         if last and _seconds(last["at"]) > _seconds(last["cleared_at"]):
             issues.append("last_problem_order")
         battery_check = check["group"] in _BATTERY_GROUPS
         seen_ok = False
         for item in check.get("items", []):
-            if not item.get("name", "").strip() and not item.get("id", "").strip():
+            if not _cleaned(item.get("name", "")) and not _cleaned(item.get("id", "")):
                 issues.append("item_unnamed")
             if item["ok"]:
                 seen_ok = True

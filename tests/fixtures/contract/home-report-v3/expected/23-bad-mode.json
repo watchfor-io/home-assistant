@@ -2,7 +2,7 @@
  "fixture": "23-bad-mode.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 645,
+  "bytes": 680,
   "schema_valid": false,
   "issues": [
    "schema"
@@ -12,6 +12,9 @@
  "p0": {
   "structured": true,
   "line": "Home · 1 check OK"
+ },
+ "ingest": {
+  "kind": "report"
  },
  "normalised": {
   "valid": false,
@@ -30,6 +33,8 @@
    "language": ""
   },
   "sent_at": null,
+  "seq": null,
+  "boot": "",
   "skew_s": 0,
   "interval": 0,
   "checks_truncated": false,

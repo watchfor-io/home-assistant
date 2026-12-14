@@ -25,9 +25,11 @@ heartbeat manager feeds with the verdicts of its watches.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping, Sequence
+import copy
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 import json
 import re
 from typing import Any, Final
@@ -92,16 +94,15 @@ CHECK_KEY_RE: Final = re.compile(r"[a-z0-9][a-z0-9_]{0,47}", re.ASCII)
 WORD_RE: Final = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}", re.ASCII)
 ICON_RE: Final = re.compile(r"mdi:[a-z0-9]+(?:-[a-z0-9]+)*", re.ASCII)
 FIX_URL_RE: Final = re.compile(
-    r"https://my\.home-assistant\.io/[A-Za-z0-9._~%/?=&+-]{0,268}", re.ASCII
+    r"https://my\.home-assistant\.io/redirect/[a-z0-9_]{1,64}/"
+    r"(?:\?[A-Za-z0-9._~%=&+-]{1,200})?",
+    re.ASCII,
 )
 INSTANCE_RE: Final = re.compile(r"[0-9a-f]{64}", re.ASCII)
 TIME_ZONE_RE: Final = re.compile(
     r"[A-Za-z][A-Za-z0-9_+-]{0,63}(?:/[A-Za-z0-9_+-]{1,63}){0,3}", re.ASCII
 )
 LANGUAGE_RE: Final = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}", re.ASCII)
-
-# `,"items":[` + `]`: what the first kept item of a check adds besides itself.
-_ITEMS_FRAME: Final = len(',"items":[]')
 
 
 # ------------------------------------------------------------------ batteries
@@ -140,15 +141,53 @@ def battery_pct(value: float) -> float | int:
 # ---------------------------------------------------------------------- text
 
 
-def clean_text(value: object, limit: int) -> str:
-    """Display text: no controls or lone surrogates, one-line, ≤ limit characters.
+# The Unicode 17.0 ``Cf`` set as the contract pins it (defaults.json
+# ``report.format_char_ranges_unicode_17``): removed from every text, like
+# lone surrogates and U+FFFD. Never the runtime's own idea of ``Cf``.
+_FORMAT_RANGES: Final = (
+    (0x00AD, 0x00AD),
+    (0x0600, 0x0605),
+    (0x061C, 0x061C),
+    (0x06DD, 0x06DD),
+    (0x070F, 0x070F),
+    (0x0890, 0x0891),
+    (0x08E2, 0x08E2),
+    (0x180E, 0x180E),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x2064),
+    (0x2066, 0x206F),
+    (0xFEFF, 0xFEFF),
+    (0xFFF9, 0xFFFB),
+    (0x110BD, 0x110BD),
+    (0x110CD, 0x110CD),
+    (0x13430, 0x1343F),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0001, 0xE0001),
+    (0xE0020, 0xE007F),
+)
 
-    Lengths count Unicode code points (JSON Schema ``maxLength``).
+
+def _dropped(code: int) -> bool:
+    return (
+        0xD800 <= code <= 0xDFFF
+        or code == 0xFFFD
+        or any(low <= code <= high for low, high in _FORMAT_RANGES)
+    )
+
+
+def clean_text(value: object, limit: int) -> str:
+    """Display text as receivers clean it (README §2), at most ``limit`` long.
+
+    Lone surrogates, U+FFFD and format characters go; controls become
+    spaces; whitespace collapses to single spaces. Lengths count Unicode
+    code points (JSON Schema ``maxLength``).
     """
     text = "".join(
-        ch
+        " " if ch.isspace() or ord(ch) < 0x20 or 0x7F <= ord(ch) < 0xA0 else ch
         for ch in str(value)
-        if not 0xD800 <= ord(ch) <= 0xDFFF and (ch.isprintable() or ch.isspace())
+        if not _dropped(ord(ch))
     )
     return " ".join(text.split())[:limit].strip()
 
@@ -317,121 +356,55 @@ def _size(data: Any) -> int:
     return len(_dumps(data).encode())
 
 
-@dataclass(slots=True)
-class _Prepared:
-    """A check ready to send: its fields, and its items (problems first)."""
-
-    check: Check
-    fields: dict[str, Any]
-    items: list[dict[str, Any]]
-    item_bytes: list[int]
-    # Items the check had but can't send (over 50, or left out by the watch).
-    cut: bool
-    kept: list[int] = field(default_factory=list)
-
-
-def _check_fields(check: Check, *, names: bool, texts: bool) -> dict[str, Any]:
-    """A check's own fields. Trimming drops ``names``, then ``texts``."""
-    fields: dict[str, Any] = {"key": check.key}
+def _check_dict(check: Check) -> dict[str, Any]:
+    """A check as sent before trimming (invalid optional fields left out)."""
+    data: dict[str, Any] = {"key": check.key}
     if check.origin in (ORIGIN_PRESET, ORIGIN_WATCH):
-        fields["origin"] = check.origin
-    fields["group"] = check.group
-    if names and (name := clean_text(check.name, NAME_MAX)):
-        fields["name"] = name
-    fields["status"] = check.status
-    if texts and check.since is not None:
-        fields["since"] = iso_time(check.since)
-    if texts and (summary := clean_text(check.summary, CHECK_SUMMARY_MAX)):
-        fields["summary"] = summary
-    # Never on a battery check (a battery is low, not gone).
+        data["origin"] = check.origin
+    data["group"] = check.group
+    if name := clean_text(check.name, NAME_MAX):
+        data["name"] = name
+    data["status"] = check.status
+    if check.since is not None:
+        data["since"] = iso_time(check.since)
+    if summary := clean_text(check.summary, CHECK_SUMMARY_MAX):
+        data["summary"] = summary
+    battery_check = check.group in BATTERY_GROUPS
+    # Never on a battery check: a dead battery shows under devices offline.
     if (
         check.cause == CAUSE_SENSORS_GONE
         and check.status == STATUS_PROBLEM
-        and check.group not in BATTERY_GROUPS
+        and not battery_check
     ):
-        fields["cause"] = check.cause
+        data["cause"] = check.cause
     if check.severity in SEVERITY_HINTS:
-        fields["severity"] = check.severity
-    if (
-        texts
-        and len(check.fix_url) <= FIX_URL_MAX
-        and FIX_URL_RE.fullmatch(check.fix_url)
-    ):
-        fields["fix_url"] = check.fix_url
+        data["severity"] = check.severity
+    if len(check.fix_url) <= FIX_URL_MAX and FIX_URL_RE.fullmatch(check.fix_url):
+        data["fix_url"] = check.fix_url
     if check.counts is not None:
         problem, ok = check.counts
-        fields["counts"] = {"problem": max(int(problem), 0), "ok": max(int(ok), 0)}
+        data["counts"] = {"problem": max(int(problem), 0), "ok": max(int(ok), 0)}
     last = check.last_problem
     if last is not None and last.at <= last.cleared_at:
         episode: dict[str, Any] = {
             "at": iso_time(last.at),
             "cleared_at": iso_time(last.cleared_at),
         }
-        if texts and (text := clean_text(last.summary, LAST_PROBLEM_SUMMARY_MAX)):
+        if text := clean_text(last.summary, LAST_PROBLEM_SUMMARY_MAX):
             episode["summary"] = text
-        if last.cause == CAUSE_SENSORS_GONE and check.group not in BATTERY_GROUPS:
+        if last.cause == CAUSE_SENSORS_GONE and not battery_check:
             episode["cause"] = last.cause
-        fields["last_problem"] = episode
-    return fields
-
-
-def _prepare(check: Check, *, names: bool = True, texts: bool = True) -> _Prepared:
-    battery_check = check.group in BATTERY_GROUPS
-    encoded = [
-        data
+        data["last_problem"] = episode
+    items = [
+        encoded
         for item in check.items
-        if (data := item.as_dict(battery_check=battery_check)) is not None
+        if (encoded := item.as_dict(battery_check=battery_check)) is not None
     ]
-    ordered = [d for d in encoded if not d["ok"]] + [d for d in encoded if d["ok"]]
-    return _Prepared(
-        check=check,
-        fields=_check_fields(check, names=names, texts=texts),
-        items=ordered[:MAX_ITEMS],
-        item_bytes=[_size(d) for d in ordered[:MAX_ITEMS]],
-        cut=check.truncated or len(ordered) > MAX_ITEMS,
-    )
-
-
-def _check_dict(prepared: _Prepared, *, trimmed: bool) -> dict[str, Any]:
-    """A check as sent. ``trimmed``: the report lost items, every check says so."""
-    data = dict(prepared.fields)
-    kept = (
-        [prepared.items[i] for i in sorted(prepared.kept)]
-        if trimmed
-        else prepared.items
-    )
-    truncated = prepared.cut or len(kept) < len(prepared.items)
-    if trimmed or truncated:
-        data["truncated"] = truncated
-    if kept:
-        data["items"] = kept
+    if items:
+        data["items"] = items
+    if check.truncated:
+        data["truncated"] = True
     return data
-
-
-def _fill_items(prepared: list[_Prepared], used: int, limit: int) -> None:
-    """Add items round-robin across checks, problems before OK ones.
-
-    Position by position (the first item of every check, then the second …),
-    first every problem item, then every OK item; stops at the first item
-    that doesn't fit, so a report is the same whatever came after it.
-    """
-    for want_ok in (False, True):
-        for position in range(MAX_ITEMS):
-            for check in prepared:
-                if position >= len(check.items):
-                    continue
-                if check.items[position]["ok"] is not want_ok:
-                    continue
-                cost = check.item_bytes[position] + (
-                    _ITEMS_FRAME if not check.kept else 1
-                )
-                if not check.cut and len(check.kept) + 1 == len(check.items):
-                    # The last one: "truncated": true becomes false.
-                    cost += 1
-                if used + cost > limit:
-                    return
-                check.kept.append(position)
-                used += cost
 
 
 def summary_text(value: str) -> str:
@@ -442,75 +415,141 @@ def summary_text(value: str) -> str:
     return text
 
 
+def _order(check: Mapping[str, Any]) -> tuple[int, int]:
+    return (
+        0 if check.get("status") == STATUS_PROBLEM else 1,
+        GROUP_ORDER.index(check["group"]),
+    )
+
+
+def trim_home_report(report: dict[str, Any], limit: int = MAX_BYTES) -> dict[str, Any]:
+    """Fit a report into ``limit`` bytes (``trimHomeReportV3``, README §3.1).
+
+    Checks problems first, then by group (stable); at most 64 checks and 50
+    items each (not-OK items first). Then, only while too large and measured
+    after every removal: the last OK item of the check with the most (ties:
+    the later check), then not-OK items the same way, then names (last check
+    first), then summary/since/fix_url, then counts/origin/severity/the
+    episode's summary/an empty items list, then the episode, and only for a
+    pathological report the last checks. A verdict is never trimmed. Keys
+    the trimmer adds go at the end of their object.
+    """
+    r = copy.deepcopy(report)
+    checks: list[dict[str, Any]] = sorted(r["checks"], key=_order)
+    if len(checks) > MAX_CHECKS:
+        checks = checks[:MAX_CHECKS]
+        r["checks_truncated"] = True
+    r["checks"] = checks
+    for check in checks:
+        if not isinstance(check.get("items"), list):
+            continue
+        items = [i for i in check["items"] if not i["ok"]] + [
+            i for i in check["items"] if i["ok"]
+        ]
+        check["items"] = items[:MAX_ITEMS]
+        if len(items) > MAX_ITEMS:
+            check["truncated"] = True
+
+    total = _size(r)
+
+    def edit(check: dict[str, Any], change: Callable[[], None]) -> None:
+        nonlocal total
+        before = _size(check)
+        change()
+        total += _size(check) - before
+
+    for ok in (True, False):
+        while total > limit:
+            best = -1
+            most = 0
+            for index, check in enumerate(checks):
+                count = sum(1 for i in check.get("items") or [] if i["ok"] is ok)
+                if count and count >= most:
+                    best, most = index, count
+            if best < 0:
+                break
+            target = checks[best]
+
+            def drop_item(check: dict[str, Any] = target, want: bool = ok) -> None:
+                items = check["items"]
+                last = max(j for j, i in enumerate(items) if i["ok"] is want)
+                del items[last]
+                check["truncated"] = True
+
+            edit(target, drop_item)
+
+    def drop_name(check: dict[str, Any]) -> None:
+        check.pop("name", None)
+
+    def drop_texts(check: dict[str, Any]) -> None:
+        for key in ("summary", "since", "fix_url"):
+            check.pop(key, None)
+
+    def drop_extras(check: dict[str, Any]) -> None:
+        for key in ("counts", "origin", "severity"):
+            check.pop(key, None)
+        if isinstance(last := check.get("last_problem"), dict):
+            last.pop("summary", None)
+        if check.get("items") == []:
+            del check["items"]
+
+    def drop_episode(check: dict[str, Any]) -> None:
+        check.pop("last_problem", None)
+
+    steps: tuple[Callable[[dict[str, Any]], None], ...] = (
+        drop_name,
+        drop_texts,
+        drop_extras,
+        drop_episode,
+    )
+    for step in steps:
+        for check in reversed(checks):
+            if total <= limit:
+                break
+            edit(check, partial(step, check))
+    while total > limit and checks:
+        checks.pop()
+        r["checks_truncated"] = True
+        total = _size(r)
+    return r
+
+
 def build_home_report(
     *,
     summary: str,
     mode: str,
     sent_at_ms: int,
+    seq: int,
+    boot: str,
     source: Source,
     checks: Sequence[Check],
     priority: bool = False,
     interval: int = REFRESH_SECONDS,
-    boot: str | None = None,
-    seq: int | None = None,
     limit: int = MAX_BYTES,
 ) -> str:
     """The JSON body of a home report, within ``limit`` bytes of UTF-8.
 
-    ``boot`` (an id new at every start) and ``seq`` (counting up within one
-    boot) let WatchFor put reports in order whatever the clock says.
+    ``boot`` (an id new at every start or load, never reused) and ``seq``
+    (counting up within one boot) let WatchFor put reports in order,
+    whatever the clock says.
     """
-    ordered = order_checks(checks)
-    checks_truncated = len(ordered) > MAX_CHECKS
-    ordered = ordered[:MAX_CHECKS]
-    head: dict[str, Any] = {
+    seen: set[str] = set()
+    rows: list[dict[str, Any]] = []
+    for check in checks:
+        if check.valid and check.key not in seen:
+            seen.add(check.key)
+            rows.append(_check_dict(check))
+    report: dict[str, Any] = {
         "summary": summary_text(summary) or summary_text(source.name) or "Home",
         "schema": REPORT_SCHEMA_V3,
         "mode": mode,
         "sent_at": int(sent_at_ms),
+        "seq": int(seq),
+        "boot": boot,
     }
-    if boot is not None and seq is not None:
-        head["boot"] = boot
-        head["seq"] = int(seq)
     if priority and mode == MODE_CHANGE:
-        head["priority"] = "safety"
-    head["source"] = source.as_dict()
-    head["interval"] = int(interval)
-
-    def body(rows: list[dict[str, Any]], cut: bool) -> dict[str, Any]:
-        return {
-            **head,
-            "checks": rows,
-            **({"checks_truncated": True} if cut else {}),
-        }
-
-    prepared = [_prepare(c) for c in ordered]
-    full = body([_check_dict(p, trimmed=False) for p in prepared], checks_truncated)
-    if _size(full) <= limit:
-        return _dumps(full)
-
-    # Items go first (below). Only when the bare verdicts don't fit either:
-    # check names, then summaries, since and fix links.
-    bare = body([_check_dict(p, trimmed=True) for p in prepared], checks_truncated)
-    for names, texts in ((False, True), (False, False)):
-        if _size(bare) <= limit:
-            break
-        prepared = [_prepare(c, names=names, texts=texts) for c in ordered]
-        bare = body([_check_dict(p, trimmed=True) for p in prepared], checks_truncated)
-    # Last resort (never with real homes): fewer checks, the least urgent last.
-    while _size(bare) > limit:
-        prepared.pop()
-        checks_truncated = True
-        bare = body([_check_dict(p, trimmed=True) for p in prepared], True)
-    _fill_items(prepared, _size(bare), limit)
-    report = body([_check_dict(p, trimmed=True) for p in prepared], checks_truncated)
-    # Never over the budget, whatever the accounting said.
-    while _size(report) > limit:
-        for check in reversed(prepared):
-            if check.kept:
-                check.kept.pop()
-                break
-        report = body(
-            [_check_dict(p, trimmed=True) for p in prepared], checks_truncated
-        )
-    return _dumps(report)
+        report["priority"] = "safety"
+    report["source"] = source.as_dict()
+    report["interval"] = int(interval)
+    report["checks"] = rows
+    return _dumps(trim_home_report(report, limit))

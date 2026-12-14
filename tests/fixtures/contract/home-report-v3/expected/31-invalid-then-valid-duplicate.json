@@ -1,0 +1,146 @@
+{
+ "fixture": "31-invalid-then-valid-duplicate.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 519,
+  "schema_valid": false,
+  "issues": [
+   "schema"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · checks"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · checks",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.6.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en"
+  },
+  "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "4f1c9a7e2b6d8053",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 1,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "problem",
+    "name": "Water leak",
+    "origin": "",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.leak.problem": 1,
+   "home.check.leak.gone": 0,
+   "home.checks.problem_count": 1
+  },
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "leak": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Water leak",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": ""
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "leak",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.leak.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.leak.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · checks",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 1,
+   "problems": 1,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

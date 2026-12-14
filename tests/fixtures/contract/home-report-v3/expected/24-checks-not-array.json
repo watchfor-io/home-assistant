@@ -2,7 +2,7 @@
  "fixture": "24-checks-not-array.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 378,
+  "bytes": 413,
   "schema_valid": false,
   "issues": [
    "schema"
@@ -12,6 +12,9 @@
  "p0": {
   "structured": true,
   "line": "Home · all 0 checks OK"
+ },
+ "ingest": {
+  "kind": "report"
  },
  "normalised": {
   "valid": false,
@@ -30,6 +33,8 @@
    "language": ""
   },
   "sent_at": null,
+  "seq": null,
+  "boot": "",
   "skew_s": 0,
   "interval": 0,
   "checks_truncated": false,

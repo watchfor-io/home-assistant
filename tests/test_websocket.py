@@ -135,6 +135,7 @@ async def test_status_payload(
         "incidents",
         "hosts",
         "watches",
+        "home",
         "extras",
         "available",
         "z2m_availability",

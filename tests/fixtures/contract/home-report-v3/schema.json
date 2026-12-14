@@ -27,6 +27,17 @@
    "maximum": 9007199254740991,
    "description": "unix ms, HA clock"
   },
+  "seq": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 9007199254740991,
+   "description": "reports sent since this boot, strictly increasing (order guard)"
+  },
+  "boot": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_-]{8,64}$",
+   "description": "opaque id regenerated at every Home Assistant start or integration load"
+  },
   "priority": {
    "type": "string",
    "enum": [
@@ -97,6 +108,8 @@
   "schema",
   "mode",
   "sent_at",
+  "seq",
+  "boot",
   "source",
   "interval",
   "checks"
@@ -168,7 +181,7 @@
     "fix_url": {
      "type": "string",
      "maxLength": 300,
-     "pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/[A-Za-z0-9._~%/?=&+-]{0,268}$"
+     "pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/redirect\\/[a-z0-9_]{1,64}\\/(?:\\?[A-Za-z0-9._~%=&+-]{1,200})?$"
     },
     "counts": {
      "type": "object",
@@ -199,6 +212,12 @@
        "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8])))T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
        "format": "date-time"
       },
+      "cause": {
+       "type": "string",
+       "enum": [
+        "sensors_gone"
+       ]
+      },
       "summary": {
        "type": "string",
        "maxLength": 200
@@ -224,7 +243,6 @@
    "required": [
     "key",
     "group",
-    "name",
     "status"
    ],
    "additionalProperties": false

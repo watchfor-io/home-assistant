@@ -1,0 +1,165 @@
+{
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [
+    {
+     "key": "leak",
+     "at": "2026-12-14T18:48:25Z",
+     "cleared_at": "2026-12-14T18:49:25Z",
+     "cause": "",
+     "summary": "",
+     "prober_name": "home-judge",
+     "run_id": "hc-{job}-leak-1797274105",
+     "executed_at": "2026-12-14T18:48:25Z",
+     "success": true,
+     "metrics": {
+      "home.check.leak.problem": 1
+     }
+    }
+   ],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [
+     "leak.problem"
+    ],
+    "resolved": [
+     "leak.problem"
+    ],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274210000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274215000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [
+    {
+     "key": "leak",
+     "at": "2026-12-14T18:50:12Z",
+     "cleared_at": "2026-12-14T18:50:14Z",
+     "cause": "",
+     "summary": "",
+     "prober_name": "home-judge",
+     "run_id": "hc-{job}-leak-1797274212",
+     "executed_at": "2026-12-14T18:50:12Z",
+     "success": true,
+     "metrics": {
+      "home.check.leak.problem": 1
+     }
+    }
+   ],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [
+     "leak.problem"
+    ],
+    "resolved": [
+     "leak.problem"
+    ],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274220000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 1
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [
+     "leak.problem"
+    ],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274225000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [
+     "leak.problem"
+    ],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274230000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.door_window.problem": 0,
+    "home.check.door_window.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [
+    {
+     "key": "door_window",
+     "at": "2026-12-14T18:50:26Z",
+     "cleared_at": "2026-12-14T18:50:28Z",
+     "cause": "sensors_gone",
+     "summary": "",
+     "prober_name": "home-judge",
+     "run_id": "hc-{job}-door_window-1797274226",
+     "executed_at": "2026-12-14T18:50:26Z",
+     "success": true,
+     "metrics": {
+      "home.check.door_window.gone": 1
+     }
+    }
+   ],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [
+     "door_window.gone"
+    ],
+    "resolved": [
+     "door_window.gone"
+    ],
+    "firing": []
+   }
+  }
+ ]
+}

@@ -2,7 +2,7 @@
  "fixture": "14-oversize.json",
  "received_at_ms": 1797274205000,
  "sender": {
-  "bytes": 76603,
+  "bytes": 76638,
   "schema_valid": true,
   "issues": [
    "bytes"
@@ -12,6 +12,9 @@
  "p0": {
   "structured": true,
   "line": "Home · everything, untrimmed"
+ },
+ "ingest": {
+  "kind": "report"
  },
  "normalised": {
   "valid": false,
@@ -30,6 +33,8 @@
    "language": ""
   },
   "sent_at": null,
+  "seq": null,
+  "boot": "",
   "skew_s": 0,
   "interval": 0,
   "checks_truncated": false,

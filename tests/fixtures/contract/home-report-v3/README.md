@@ -2,25 +2,29 @@
 
 Source of truth for the home report and the wire around it, shared by www, the Go services
 (ingest, alerting, writer, alert-manager) and the Home Assistant integration 0.6.0. Plan:
-`ops/homes-p2-plan-2026-12-14/PLAN.md` (§4, §12, §13). Reference implementation:
-www `lib/homes/contract/` (`report-v3.ts`, `judge.ts`, `rules.ts`, `ingest.ts`, `nats.ts`, `rest.ts`).
+`ops/homes-p2-plan-2026-12-14/PLAN.md` (§4, §12, §13), revised by review round #549. Reference
+implementation: www `lib/homes/contract/` (`report-v3.ts`, `trim.ts`, `judge.ts`, `judge-state.ts`,
+`rules.ts`, `ingest.ts`, `nats.ts`, `rest.ts`).
 
 **Rule: a contract change goes through this folder first.** Change the TypeScript reference, regenerate
-the golden files (§8), review the diff here, merge it in www, then copy the folder into the other repos.
+the golden files (§11), review the diff here, merge it in www, then copy the folder into the other repos.
 No repo edits its copy alone: every copy is pinned by `../MANIFEST.sha256`.
 
 ## 0. Files
 
 | Path | What |
 |---|---|
-| `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (27 cases, list in §9). |
+| `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (35 cases, §12). 12 and 13 are trim outputs. |
 | `expected/NN-name.json` | Everything derived from that body (generated, §1). |
+| `trim/NN-name.input.json` / `.output.json` | A builder's untrimmed report and the reference trim of it (§3.1). |
+| `sequences/inputs/NN.json` / `sequences/expected/NN.json` | Ordered `(received_ms, body)` steps and what the judge does at each (§5). |
 | `schema.json` | The sender contract as JSON Schema draft 2020-12 (generated from zod, §3). |
-| `defaults.json` | Every constant: limits, rows and their defaults, urgency → rule, budgets, headers (§7). |
-| `battery-levels.json` | Home Assistant's battery level table with the default thresholds (§7). |
-| `wire/` | Valid and invalid examples of the ingest answers, NATS payloads and REST bodies (§6). |
+| `defaults.json` | Every constant: limits, patterns, Cf ranges, rows, urgency → rule, budgets, headers, Valkey keys (§8). |
+| `battery-levels.json` | Home Assistant's battery level table with the default thresholds (§8). |
+| `quiet-windows.json` | Quiet-window cases incl. midnight and DST (§8). |
+| `wire/` | Valid and invalid examples of the ingest answers, NATS payloads and REST bodies (§6, §7, §9). |
 
-Every fixture is received at `received_at_ms = 1797274205000` (2026-12-14T18:50:05Z).
+Every body in `bodies/` is received at `received_at_ms = 1797274205000` (2026-12-14T18:50:05Z).
 
 ## 1. `expected/*.json`
 
@@ -28,36 +32,37 @@ Every fixture is received at `received_at_ms = 1797274205000` (2026-12-14T18:50:
 { fixture, received_at_ms,
   sender:     { bytes, schema_valid, issues[], sender_ok },          §3   (HA's tests)
   p0:         { structured, line },                                   existing readers (../README.md §1)
+  ingest:     { kind },                                               §9   (ingest)
   normalised: <HomeReportV3>,                                         §2   (www, alerting, writer)
-  judge:      { judged, metrics, checks[], verdict, replays[] },      §4–§5 (alerting)
-  rules:      [ { key, group, board_group, row, problem, gone } ],    §7   (www rule sync, defaults)
+  judge:      { judged, metrics, checks[], verdict, replays[] },      §4   (alerting; empty judge state)
+  rules:      [ { key, group, board_group, row, problem, gone } ],    §8   (www rule sync, defaults)
   writer:     { slim_header } }                                       §6   (writer)
 ```
-
-Compare as parsed JSON (key order and escaping differ between Go and JavaScript: Go escapes `<`, `>`, `&`).
 
 ## 2. Receiver normalisation (`parseHomeReportV3`)
 
 Lenient: unknown fields are ignored at every level; an invalid optional field is dropped (its zero form);
 a check or item that fails a required field is dropped and counted. Zero forms: strings `""`, timestamps
-`null`, objects `null`, counts `0`.
+and numbers `null`, objects `null`, counts `0`.
 
 **Text** ("text ≤ N"): a JSON string of at most N **Unicode code points** (counted before cleaning; Go
-`utf8.RuneCountInString`, Python `len`), then cleaned: lone surrogates, U+FFFD and every `Cf` character
-removed; CR, NEL, U+2028, U+2029 → line break; other controls → one space; credentials and ping URLs
-masked **while the line breaks are still there** (www `redactString`, Go `go-redact/text.go`), the loose
+`utf8.RuneCountInString`, Python `len`), then cleaned: lone surrogates, U+FFFD and the **Unicode 17.0 `Cf`
+set** removed — pinned as ranges in `defaults.json` `report.format_char_ranges_unicode_17` (00AD, 0600–0605,
+061C, 06DD, 070F, 0890–0891, 08E2, 180E, 200B–200F, 202A–202E, 2060–2064, 2066–206F, FEFF, FFF9–FFFB,
+110BD, 110CD, 13430–1343F, 1BCA0–1BCA3, 1D173–1D17A, E0001, E0020–E007F); never use the runtime's `\p{Cf}`.
+Then CR, NEL, U+2028, U+2029 → line break; other controls → one space; credentials and ping URLs masked
+**while the line breaks are still there** (www `redactString`, Go `go-redact/text.go`) plus the loose
 report ping-path rule (`/p/<16+ token characters>` → `[ping URL redacted]`); then whitespace collapsed and
-trimmed. Empty after cleaning = invalid. (`homeDisplayText`; the v2 rule plus lone surrogates, which a Go
-decoder turns into U+FFFD anyway.)
+trimmed. Empty after cleaning = invalid. **No reader re-caps a cleaned string**: masking can make it longer.
 
 **Integer**: a JSON number whose value is a whole number within ±(2^53 − 1), whatever its spelling
-(`600`, `600.0`, `6e2`). Go: decode with `UseNumber`, then `Float64()` and test.
+(`600`, `600.0`, `6e2`); `1e400` and `9007199254740993` are not (body 28). Go: decode with `UseNumber`,
+then `Float64()` and test.
 
-**Date-time**: matches `HOME_DATE_TIME_RE` (RFC 3339 with a real calendar date, seconds, ≤ 9 fraction digits,
-`Z` or `±HH:MM`; the pattern is in `schema.json`), converted to unix seconds (fraction floored), shifted by
-`skew_s`, refused when outside `[recv_s − 400 d, recv_s + 1 d]`, then capped at `recv_s`
-(`recv_s = floor(received_ms / 1000)`). Output: UTC, whole seconds, `2026-12-14T18:49:00Z`
-(Go `time.Unix(s, 0).UTC().Format("2006-01-02T15:04:05Z")`).
+**Date-time**: matches the RFC 3339 pattern in `schema.json` (real calendar date, seconds, ≤ 9 fraction
+digits, `Z` or `±HH:MM`), converted to unix seconds (fraction floored), shifted by `skew_s`, refused when
+outside `[recv_s − 400 d, recv_s + 1 d]`, then capped at `recv_s` (`recv_s = floor(received_ms / 1000)`).
+Output: UTC, whole seconds, `2026-12-14T18:49:00Z` (Go `time.Unix(s, 0).UTC().Format("2006-01-02T15:04:05Z")`).
 
 ### 2.1 Envelope
 
@@ -67,8 +72,8 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 |---|---|---|
 | 1 | body trimmed (JS `String.prototype.trim`: a leading BOM goes, ../README.md §1) starts with `{` | `not_json` |
 | 2 | at most 65,536 bytes of UTF-8 | `too_large` |
-| 3 | **sniff**: matches `"schema"\s*:\s*"watchfor\.report/v3"` (the literal; `watchfor.report\/v3` does not) | `schema` |
-| 4 | parses as JSON | `not_json` |
+| 3 | **sniff** `"schema"[ \t\n\r]*:[ \t\n\r]*"watchfor\.report/v3"` — JSON whitespace only (an NBSP is not, body 34; `\/` is not the literal, body 27) | `schema` |
+| 4 | parses as JSON (duplicate keys: the last wins, as in Go and Python) | `not_json` |
 | 5 | is an object | `not_object` |
 | 6 | `schema` is exactly `watchfor.report/v3` | `schema` |
 | 7 | `mode` is `refresh` or `change` | `mode` |
@@ -79,12 +84,14 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 | `summary` | text ≤ 1,000, else `""` |
 | `priority` | `"safety"`, else `""` |
 | `source` | object, else all `""`. `kind` `^[a-z0-9][a-z0-9_-]{0,39}$`; `name` text ≤ 120; `version`, `platform_version` text ≤ 40; `instance` `^[0-9a-f]{64}$`; `instance_short` = first 8 of `instance` (or `""`); `time_zone` `HOME_TIME_ZONE_RE` ≤ 64; `language` `HOME_LANGUAGE_RE` ≤ 16. Each invalid field → `""`. |
-| `sent_at` | integer ms within `[received_ms − 400 d, received_ms + 1 d]`, else `null` (the report is still judged) |
+| `sent_at` | integer ms within `[received_ms − 400 d, received_ms + 1 d]`, else `null` (still judged; display only) |
+| `seq` | integer ≥ 0, else `null` |
+| `boot` | `^[A-Za-z0-9_-]{8,64}$`, else `""` |
 | `skew_s` | when `sent_at` is set and `|received_ms − sent_at| > 60,000`: `round_half_away((received_ms − sent_at) / 1000)`, else 0 |
 | `interval` | integer 60–3,600 (seconds between refresh reports), else 600 |
-| `checks_truncated` | `true` when sent as `true`, or when more than 64 checks were sent (only the first 64 raw entries are read) |
+| `checks_truncated` | `true` when sent as `true`, or when more than 64 checks were sent (only the first 64 raw entries are read, body 29) |
 | `invalid_checks` | checks dropped for a required field |
-| `duplicate_checks` | valid checks dropped because an earlier one had the same key (the first wins) |
+| `duplicate_checks` | valid checks dropped because an earlier **valid** one had the same key (the first wins; an invalid one never blocks a later valid one, body 31) |
 
 ### 2.2 Check
 
@@ -93,16 +100,16 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 | `key` | **required**: a string matching `^[a-z0-9][a-z0-9_]{0,47}$` exactly (no trim, no case folding) |
 | `group` | **required**: `safety`, `devices_offline`, `batteries_low`, `batteries_critical`, `system`, `watches` |
 | `status` | **required**: `ok`, `problem`, `paused`, `unknown` |
-| `name` | text ≤ 120, else **the key** (a verdict is never dropped for a cosmetic field) |
+| `name` | text ≤ 120, else **the key** (optional for senders; a verdict is never dropped for a cosmetic field) |
 | `origin` | `preset` / `watch`, else `""` |
 | `since` | date-time, else `null` |
 | `summary` | text ≤ 1,000, else `""` |
-| `cause` | `sensors_gone` **and** `status = problem`, else `""` |
+| `cause` | `sensors_gone` when `status = problem` **and the group is not a battery group**, else `""` |
 | `severity` | `critical` / `warning` / `notify` (Home Assistant's hint, display only), else `""` |
-| `fix_url` | matches `HOME_FIX_URL_RE` (≤ 300; §3.2), else `""` |
+| `fix_url` | matches `HOME_FIX_URL_RE` (§3.2), else `""` |
 | `counts` | `{problem, ok}`: each an integer 0–1,000,000 as sent, else counted from the kept items |
-| `last_problem` | object with `at` and `cleared_at` date-times (both valid, `at ≤ cleared_at` after normalising) and `summary` text ≤ 200 (else `""`); otherwise `null` |
-| `items` | an array (else `[]`); the first 50 raw entries are read; invalid ones dropped and counted in `invalid_items`; kept items ordered problems (`ok: false`) first, then OK, each in the sender's order |
+| `last_problem` | object with `at` and `cleared_at` date-times (both valid, `at ≤ cleared_at` after normalising), `cause` (`sensors_gone`, never on a battery group, else `""`) and `summary` text ≤ 200 (else `""`); otherwise `null` |
+| `items` | an array (else `[]`); the first 50 raw entries are read (body 30); invalid ones dropped and counted in `invalid_items`; kept items ordered not-OK first, then OK, each in the sender's order |
 | `truncated` | `true` when sent as `true`, or when more than 50 items were sent |
 
 ### 2.3 Item
@@ -119,180 +126,250 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 | `icon` | `^mdi:[a-z0-9]+(-[a-z0-9]+)*$` ≤ 70, else `""` |
 | `battery` | **only on items of a `batteries_low` / `batteries_critical` check**: `{pct: finite number 0–100, level: ok\|low\|critical, safety: boolean}`, all three valid, else `null`. Always `null` on other checks. |
 
-Nothing else of an item is kept: `value`, `unit`, `threshold` (v1 fields) never reach the output (privacy,
-plan §4.1: no numeric value except battery %).
+Nothing else of an item is kept: `value`, `unit`, `threshold` (v1 fields) never reach the output.
 
 ## 3. Sender contract (Home Assistant 0.6.0)
 
-A conforming body passes `schema.json` **and** has no `issues` (`homeReportV3SenderIssues`):
+A conforming body passes `schema.json` **and** has no `issues` (`homeReportV3SenderIssues`). Required
+top-level fields include `seq` and `boot` (§5).
 
 | Issue | Rule |
 |---|---|
 | `bytes` | at most 9,800 bytes of UTF-8 |
 | `bom` | no byte-order mark |
-| `summary_not_first` | `summary` is the first key (`^\{\s*"summary"\s*:`): a cut body still yields it |
-| `schema_not_literal` | the body contains `"schema":"watchfor.report/v3"` literally (no `\/` escape) |
+| `summary_not_first` | `summary` is the first key (`^\{[ \t\n\r]*"summary"[ \t\n\r]*:`): a cut body still yields it |
+| `summary_too_long` | the top-level `summary` is at most **200 UTF-16 code units** (older readers show nothing longer) |
+| `schema_not_literal` | the body matches the receivers' sniff (§2.1 step 3) |
 | `not_json`, `schema` | parses, and passes `schema.json` |
 | `duplicate_key` | check keys are unique |
 | `cause_without_problem` | `cause` only with `status: problem` |
-| `priority_on_refresh` | `priority` only with `mode: change` (and only when a Safety check changed, plan §4.3) |
+| `cause_on_battery_check` | no `cause` and no `last_problem.cause` on `batteries_low` / `batteries_critical` (a dead battery shows under devices offline) |
+| `priority_on_refresh` | `priority` only with `mode: change` (and only when a Safety check's status changed) |
 | `last_problem_order` | `last_problem.at ≤ cleared_at` |
-| `item_unnamed` | every item has a non-blank `name` or `id` |
+| `item_unnamed` | every item has a `name` or `id` that is **not empty once cleaned** (§2) |
 | `item_order` | within a check, every `ok: false` item comes before every `ok: true` item |
 | `battery_outside_battery_check` | `battery` only on items of the two battery checks |
 | `battery_missing` | every item of a battery check carries `battery` |
 | `battery_ok_mismatch` | `ok` is `true` exactly when `battery.level` is `ok` |
 | `battery_wrong_check` | `batteries_critical` lists only `critical` batteries; `batteries_low` lists `low` and `ok` ones |
 
-**Invariant** (tested in www, to be tested in alerting and the writer): every conforming fixture normalises
-with `valid: true`, `invalid_checks = duplicate_checks = 0`, every check kept, every item kept.
+**Invariant** (tested over the fixtures and every ajv-accepted document of the ~13,800-document mutation
+corpus): a conforming body normalises with `valid: true`, no check and no item dropped.
 
-Python: use `re.fullmatch` (Python's `$` also matches before a final newline, so `"leak\n"` passes a
-`jsonschema` `pattern`), and `re.ASCII` for any `\d`/`\w` you add.
+Python: use `re.fullmatch` (Python's `$` also matches before a final newline) and `re.ASCII`.
 
-### 3.1 Building a report (Home Assistant)
+### 3.1 Building and trimming a report (decision B, final)
 
 - Complete snapshot every time; never chunked. `mode: change` (debounce 3 s, ≥ 5 s apart) or `refresh`
   (every 600 s). `X-WatchFor-Priority: safety` and `"priority":"safety"` only when a Safety check's status
-  changed.
-- Order checks problems first, then `safety, devices_offline, batteries_critical, batteries_low, system,
-  watches`. More than 64 → send the first 64 and `checks_truncated: true`.
-- Device health is three checks (plan §8.5–8.6): `devices_offline` (`device_offline`, `coordinator` and
-  abandoned-integration rows), `batteries_low` (`low` batteries as problems, `ok` batteries as OK items) and
-  `batteries_critical` (`critical` batteries only). A battery's level: `battery-levels.json`.
-- Trim to 9,800 bytes: the verdict fields of a sent check (`key`, `group`, `name`, `status`, `cause`) are
-  never trimmed. Drop OK items first, then problem items (each check keeps its problems first), and set
-  `truncated: true` on every check that lost items. `12-max-checks-trimmed.json` shows the result for 70
-  checks × 60 items (round-robin across checks, problems before OK items). If 64 bare verdicts still do not
-  fit (very long non-ASCII names), shorten `summary` fields, then names, then send fewer checks with
-  `checks_truncated: true` — see "Open points" in the PR.
-- `last_problem`: the newest problem episode of an OK check that started and cleared since the check was
-  last reported OK; keep sending it for 15 minutes after `cleared_at` (so coalescing or a lost report can't
-  lose it), then leave it out.
-- Keep the top-level `summary` within 200 characters: older readers show a longer one as nothing
-  (../README.md §1).
+  changed. `seq` +1 for every report built; a new `boot` at every start / integration load.
+- Device health is three checks (plan §8.5–8.6): `devices_offline`, `batteries_low` (`low` batteries as
+  problems, `ok` batteries as OK items) and `batteries_critical` (`critical` batteries only).
+- Trim with `trimHomeReportV3` (`lib/homes/contract/trim.ts`), golden-tested by `trim/`: order checks
+  (problems first, then `safety, devices_offline, batteries_critical, batteries_low, system, watches`),
+  keep 64 (`checks_truncated`), 50 items each (`truncated`); then, while over 9,800 bytes, each step
+  re-measured: **OK items** (the last OK item of the check with the most, ties → the later check) →
+  **not-OK items** (same) → **names** (last check first) → **`summary` / `since` / `fix_url`** → `counts` /
+  `origin` / `severity` / `last_problem.summary` / an empty `items` → `last_problem` → only for
+  pathological reports (`trim/04`) the last checks, with `checks_truncated`. A check that lost items gets
+  `truncated: true`; a key the trimmer adds goes at the end of its object. Size = UTF-8 bytes of
+  `json.dumps(r, separators=(",", ":"), ensure_ascii=False)` (byte-identical to the outputs when numbers
+  are ints; compare parsed JSON otherwise).
+- `last_problem`: the newest episode of an OK check that started and cleared since the check was last
+  reported OK, with `cause: "sensors_gone"` for a sensors-gone episode; kept for 15 minutes after
+  `cleared_at`, then left out.
 
-### 3.2 Tightenings of plan §12.1 (all deliberate; flagged in the PR)
+### 3.2 Tightenings of plan §12.1
 
-1. `additionalProperties: false` at every level (as the v2 sender schema).
-2. `fix_url`: `^https://my\.home-assistant\.io/[A-Za-z0-9._~%/?=&+-]{0,268}$`, at most 300: no quotes,
-   angle brackets, spaces, backslashes, `#`, user info or port (the plan's prefix-only pattern let all of
-   those through and had no length cap).
-3. `source.time_zone` and `source.language` have patterns (`HOME_TIME_ZONE_RE`, `HOME_LANGUAGE_RE`).
-4. Date-times carry an explicit RFC 3339 pattern (JSON Schema does not assert `format` by default).
-5. Lengths count code points everywhere (JSON Schema semantics); zod's own `.max()` would count UTF-16 units.
+1. `additionalProperties: false` at every level; `name` optional; `seq` / `boot` / `last_problem.cause` added.
+2. `fix_url`: `^https://my\.home-assistant\.io/redirect/[a-z0-9_]{1,64}/(\?[A-Za-z0-9._~%=&+-]{1,200})?$`
+   (≤ 300): Home Assistant's own "My" redirects only.
+3. `source.time_zone` and `source.language` have patterns.
+4. Date-times carry an explicit ASCII RFC 3339 pattern.
+5. Lengths count code points everywhere (JSON Schema semantics).
 
 ## 4. Judge (alerting `internal/homes`; `judgeHomeReport`)
 
 - `judged` = `normalised.valid`. Not judged → the envelope goes on unchanged: no `home.*` metric at all, so
-  every check rule keeps its state (frozen). Alive pings (empty body), missed results, v1/v2/plain bodies,
-  cut bodies and invalid envelopes are never judged.
-- Metrics per check (`homeCheckValues`):
+  every check rule keeps its state (frozen).
+- Metrics per check (`homeCheckValues`; review P1):
 
 | status | `cause` | `home.check.<key>.problem` | `home.check.<key>.gone` |
 |---|---|---|---|
 | `ok` | — | 0 | 0 |
 | `problem` | `""` | 1 | 0 |
-| `problem` | `sensors_gone` | 0 | 1 |
+| `problem` | `sensors_gone` | **absent** | 1 |
 | `paused`, `unknown` | — | absent | absent |
 
-- `home.checks.problem_count` = checks with `status: problem` (either cause); present on every judged report.
-- Verdict `results.response.home` (plan §12.4, plus `more`, `fix`, `checks_truncated`):
-  `{v: 1, mode, sent_at, checks_truncated, checks: {<key>: {s, cause, sev, name, group, sum, since, failing,
-  more, fp, fix}}}` with every kept check. `sent_at` = the report's, or `received_ms` when it was `null`.
-  `since` / `cause` / `sev` / `fix` are `""` when absent. `failing` (status `problem` only, else `[]`): the
-  first 20 `ok: false` items in normalised order as `{id, n: name, a: area}`; `more` = the rest.
-  `fp` = first 8 hex of sha256 over the identities (`id`, else `name`) of **all** `ok: false` items of a
-  problem check, sorted by UTF-8 bytes (Go `sort.Strings`), joined with `\n`; `""` when none.
-- The verdict is bounded by the body: every string comes from it (the ingest caps bodies at 10,240 bytes).
+  So problem → gone keeps the problem incident open, and OK → gone raises no problem alert
+  (`sequences/05`). `home.checks.problem_count` = checks with `status: problem` (either cause).
+- Verdict `results.response.home`: `{v: 1, mode, sent_at, checks_truncated, checks: {<key>: {s, cause, sev,
+  name, group, sum, since, failing, more, fp, fix}}}` with every kept check. `sent_at` = the report's, or
+  `received_ms` when `null` (display only). `failing` (status `problem` only): the first 20 `ok: false`
+  items as `{id, n, a}`; `more` = the rest; `fp` = first 8 hex of sha256 over the identities (`id`, else
+  `name`) of **all** `ok: false` items, sorted by UTF-8 bytes, joined with `\n`; `""` when none.
+- `metadata.trigger_value.response.home` of a check alert = the verdict with **only that rule's check**
+  (`slimHomeVerdictForCheck`).
+- Names: titles and notification text use the **registered** name (www `home_check.name`, cleaned at
+  registration). The report's `name` (or the key) is a display fallback only.
+- Replays (empty state): every OK check whose `last_problem.cleared_at ≥ recv_s − 900`. Envelope
+  (pinned): `prober_name: "home-judge"`, `run_id: "hc-<job>-<key>-<unix s of at>"`, `executed_at` = the
+  normalised `at`, `results.success = true`, metrics only `home.check.<key>.problem = 1` — or
+  `home.check.<key>.gone = 1` when `last_problem.cause = sensors_gone`. The real envelope follows.
 
-## 5. Transient replay and the stateful rules
+## 5. Across reports (`judge-state.ts`; `sequences/`)
 
-`judge.replays` lists the replays **on an empty judge state**: every `status: ok` check whose
-`last_problem` is set and whose `cleared_at ≥ recv_s − 900`. Each replay is a synthetic envelope before the
-real one: `prober_name: "home-judge"`, `run_id: "hc-<job>-<key>-<unix s of at>"` (the fixtures write
-`{job}`), metrics only `home.check.<key>.problem = 1`. The real envelope then resolves it.
+`stepHomeJudge(state, body, received_ms)` is the reference for alerting's Valkey `hc:<job>` state:
 
-With state (alerting's, not pinned here): replay only when the stored status of the check is not `problem`
-and `at` is newer than the last `at` the judge replayed or saw open for that check — compare normalised
-(skew-corrected) times with normalised times, never with raw `sent_at`. The 900 s bound stays: a fresh
-state never replays an old episode.
+1. Not a valid v3 report → `not_judged`, nothing changes.
+2. **Order guard (decision C, final)** on `boot` / `seq`; `sent_at` is never used for ordering. A `boot`
+   in `superseded` (the last 3 boots a newer one replaced) → `stale_boot`; the current boot with
+   `seq ≤ mark` (older, or a retry) → `stale_seq`; both dropped — envelope and state unchanged. Otherwise
+   accepted; a new boot moves the old one into `superseded`. Without a valid `boot` + `seq` → `unordered`:
+   judged, the mark untouched.
+3. Metrics as §4.
+4. **Replay dedup**: an OK check's in-window `last_problem` replays when its `at` is newer than the newest
+   `at` stored for the check AND the stored state is not already that kind (`problem`, or `gone` for a
+   sensors-gone episode). Every valid `last_problem.at` of an OK check raises the stored stamp.
+5. **Went quiet**: a stored key missing from the report counts a miss only on a `refresh` without
+   `checks_truncated`; from 3 misses on, every judged report carries `home.check.<key>.gone = 1` (not in
+   `problem_count`). A key present again starts from 0.
 
-Also alerting's (plan §1.3): the order guard per check, the 30/min judge budget, and "went quiet" — a key
-seen before but missing from 3 consecutive `refresh` reports gets `gone = 1`. **A refresh with
-`checks_truncated: true` never counts toward that rule** (its missing keys were cut, not removed).
+`sequences/expected` also show how threshold-1 rules move (`applyHomeRuleStates`: replays open, then the
+real metrics apply — ≥ 1 firing, 0 resolved, absent untouched).
 
-## 6. Writer and wire
+## 6. Writer
 
-- `heartbeat_results.response_json` of a judged body keeps the slim header instead of the body (v2 pattern):
+- `heartbeat_results.response_json` of a judged body keeps the slim header instead of the body:
   `{"body": "<slim JSON>"}`, slim = `writer.slim_header` = `{summary, schema, mode, checks: <count>,
-  problems: <count>, source?: {kind?, name?, version?, instance?}}` (`source` holds only non-empty fields
-  and is left out when all are empty; `summary` is the cleaned one). `slim_header: null` = store the body
-  as it came (it is not a valid v3 report; P0 readers handle it).
-- `home_check_states`: one row per normalised check of a judged report (plan §3.4); `severity_hint` =
-  `severity`, `problems` / `ok_count` = `counts`, `items_json` = the normalised items.
-- `wire/ingest-responses.json`: status and headers per case (`lib/homes/contract/ingest.ts`).
-  `X-WatchFor-Alive-Seconds` and `X-WatchFor-Home-State` on 200/202 (Home-State also on 429), `Retry-After`
-  in whole seconds on 202/429, `X-WatchFor-Coalesced: 1` on 202. Home Assistant never parses bodies.
-- `wire/nats.json`, `wire/nats-invalid.json`: `server.Event` with `priority` / `coalesced`, the alert
-  metadata fields (`home_check`, `home_role`, `held_by`), `resolve-quiet` command and reply, the
-  test-notification command (`lib/homes/contract/nats.ts`).
-- `wire/rest.json`, `wire/rest-invalid.json`: `/api/v1/homes` bodies and objects (`lib/homes/contract/rest.ts`).
-  Request bodies are strict: an unknown field is a 400.
+  problems: <count>, source?: {kind?, name?, version?, instance_short?}}` — **never the 64-hex instance**.
+  `slim_header: null` = store the body as it came.
+- `home_check_states`: one row per normalised check of a judged, accepted report; `severity_hint` =
+  `severity`, `problems` / `ok_count` = `counts`, `items_json` = the normalised items. Replay envelopes
+  write no row.
 
-## 7. Rules and defaults
+## 7. Claims, tenancy and commands (`rest.ts`, `nats.ts`; review P2.4–P2.5)
 
-`defaults.json` holds the row defaults (plan §7.2), urgency → `{severity, delivery_mode}`, the gone rule
-per `gone_severity`, the rule condition (`>= 1`, threshold 1, no duration, system rule), the liveness rule,
-presets, battery thresholds, report limits and the ingest budgets/headers. `expected.rules` applies the
-default rows to each check: problem rule `metrics['home.check.<key>.problem'] >= 1`, and for `safety`,
-`devices_offline`, `system`, `watches` a gone rule `metrics['home.check.<key>.gone'] >= 1` at
-`gone_severity` (default `warning`) with the row's quiet hours. Home Assistant's `severity` hint never
-changes a rule. `battery-levels.json`: `critical` at or below 5 % (10 % when `safety`), `low` at or below
-20 %, else `ok` — computed by Home Assistant, never recomputed by WatchFor.
+- Every `claim.alive_monitor_id` and `claim.legacy_monitor_ids` value must be a monitor **in the caller's
+  organization**, of type `heartbeat`, tagged `ha-<instance_short>`, not retired and not linked to any home.
+  The first failing check is the reason: `not_found` (missing **or another organization's** — they read the
+  same), `not_heartbeat`, `wrong_instance`, `retired`, `linked_elsewhere`, `recipients` (§7.4: alerting
+  can't be reproduced exactly).
+- `claim_result.status`: `linked` (retired + linked, legacy tokens answer 410; `blocked = []`), `deferred`
+  (waiting for a slot: nothing retired, `linked = blocked = []`; Home Assistant stays in legacy mode and
+  keeps feeding the legacy monitors until an answer says `linked` or a legacy token answers 410),
+  `blocked` (**no mutation at all**: no home, no monitor change, no rule; POST /homes answers 409
+  `{error: {code: "conflict", reason: "claim_blocked"}, claim_result}`; `linked = not_carried = []`).
+- `POST /homes/claim-preview`: the POST /homes body as a dry run — read scope, no Idempotency-Key, the same
+  ownership checks, nothing written; answers `{claim_result, checks: [{key, before, after, override}]}`.
+- REST names (`name`, check names) are cleaned with the §2 text rule and stored cleaned; a name that is
+  empty once cleaned is a 400. Request bodies are strict (unknown field = 400).
+- `DELETE /homes/{id}`: history holders are unlinked but keep `retired_at`, so the counting and listing
+  helpers exclude `retired_at IS NOT NULL` too.
+- `resolve-quiet` resolves an incident only when `incident.scheduler_id ∈ scheduler_ids`, the www monitor
+  with that `scheduler_job_id` has `organization_id` = the command's and `retired_at IS NOT NULL`, and the
+  incident is open; every other id is `skipped`. Only the www NATS user may publish on it.
+- Test alert: the home test-notification command carries `organization_id` (alert-manager checks the job
+  is that organization's); `severity` = the row's rule severity (`info` for a daily-digest row; a test is
+  never held). A row with no check → 409 `row_has_no_checks`, nothing sent.
 
-## 8. Changing the contract, mirroring it
+## 8. Rules, defaults, quiet windows
+
+`defaults.json` holds the row defaults (plan §7.2), urgency → `{severity, delivery_mode}` and the test-alert
+severity, the gone rule per `gone_severity`, the rule condition (`>= 1`, threshold 1, no duration, system
+rule), the liveness rule, presets, battery thresholds, claim block reasons, limits, patterns and the ingest
+budgets/headers/keys. `expected.rules` applies the default rows: problem rule
+`metrics['home.check.<key>.problem'] >= 1`, and for `safety`, `devices_offline`, `system`, `watches` a gone
+rule `metrics['home.check.<key>.gone'] >= 1` at `gone_severity` (default `warning`) with the row's quiet
+hours. **Decision G (owner to confirm):** `safety_quiet_hours_default = false` — one constant
+(`HOME_SAFETY_QUIET_HOURS_DEFAULT`), so a Safety gone warning never waits. Rule-metric parsers accept
+`metrics['…']`, `metrics["…"]` or bare, and refuse mismatched quotes.
+
+Quiet window (`isInHomeQuietWindow`, `quiet-windows.json`): wall clock in the home's time zone, start
+inclusive, end exclusive; `start > end` crosses midnight; `start == end` or either null = no window. Across
+DST only the wall clock counts (a skipped minute never occurs; a repeated hour is inside both times).
+Alert-manager releases held alerts at the first minute outside.
+
+`battery-levels.json`: `critical` at or below 5 % (10 % when `safety`), `low` at or below 20 %, else `ok` —
+computed by Home Assistant, never recomputed by WatchFor.
+
+## 9. Ingest (`ingest.ts`; decision D, final)
+
+| Body kind (`classifyHomePingBody`) | Budget / over it |
+|---|---|
+| `alive`: empty after trimming (or a GET) | 6/min; over: 200, not published |
+| `report`: sniffs as v3 | 24 general + 6 safety; over: 202 coalesced (`ing:co:report:<id>`) |
+| `values`: sniffs as v2 | 30/min; over: 429 + `Retry-After` (chunked snapshots are never coalesced) |
+| `other`: anything else | the 24 general; over: 429 |
+
+- `X-WatchFor-Priority: safety` counts only on a `report` whose body sniffs `"mode"[ \t\n\r]*:[ \t\n\r]*"change"`
+  and `"priority"[ \t\n\r]*:[ \t\n\r]*"safety"`. Misuse = the header without those, or more than 4 honoured
+  safety reports in a minute; 3 misuse minutes in an hour → the header is ignored for 1 h. **The ingest owns
+  the counters and the flag** (`ing:pm:<monitor_id>`, keyed by the home monitor's id); alerting only counts
+  `alerting_homes_priority_misuse_total`.
+- `X-WatchFor-Alive-Seconds` and `X-WatchFor-Home-State` on 200/202 (Home-State also on the token's 429);
+  **never** on 404/410/503 or on the per-IP 429 (it answers before the token is looked up). `Retry-After`
+  in whole seconds. `wire/ingest-responses.json` has every case.
+
+## 10. Logs and privacy
+
+**Logs** (every implementation): keys, statuses, kinds and counts only — never a name, summary, area, id,
+state, fix_url or body from a report.
+
+**What v3 adds to what leaves the house** (for the integration's PRIVACY.md; owner gate, plan §10):
+the full sha256 of Home Assistant's instance id (`source.instance`; WatchFor stores only the 8-hex short
+form in report history), `platform_version`, `time_zone`, `language`; per check its name, status, summary,
+`since`, `cause`, `last_problem` timestamps (and summary); per item its name, area, state, `since`,
+integration and, for batteries, `battery.pct`, `battery.level` and `battery.safety` (whether a Safety check
+watches the device). OK items' names and areas are stored in `home_check_states` (history) when the
+integration's **Include healthy sensors** option is on; with it off, only problem items are sent.
+
+## 11. Changing the contract, mirroring it
 
 ```bash
-# www: after changing lib/homes/contract/*.ts or a body
+# www: after changing lib/homes/contract/*.ts, a body, a trim input or a sequence input
 UPDATE_HOME_CONTRACT=1 npx vitest run tests/home-report-v3-contract.test.ts
 cd tests/fixtures/contract
 find . -type f ! -name MANIFEST.sha256 | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum > MANIFEST.sha256
 cd - && npx vitest run tests/home-report-v3-contract.test.ts tests/home-contract-wire.test.ts tests/sensor-contract-pin.test.ts
 ```
 
-Go repos copy the **whole** `tests/fixtures/contract/` folder (this subfolder, the sensor-groups files and
-`MANIFEST.sha256`) byte for byte into the package that tests against it, e.g.
-`alerting/internal/homes/testdata/contract/`, `writer/internal/homereport/testdata/contract/`,
-`alert-manager/internal/store/testdata/contract/` (existing), `ingest/internal/server/testdata/contract/`:
+Go repos copy the **whole** `tests/fixtures/contract/` folder byte for byte into the package that tests
+against it (e.g. `alerting/internal/homes/testdata/contract/`, `writer/internal/homereport/testdata/contract/`,
+`alert-manager/internal/store/testdata/contract/`, `ingest/internal/server/testdata/contract/`):
 
 ```bash
 rsync -a --delete <www>/tests/fixtures/contract/ internal/homes/testdata/contract/
 ```
 
-and keep the existing `TestContractManifest` pattern (every listed file matches its sha256, every file is
-listed). Then, per repo: alerting asserts `normalised`, `judge` (`{job}` substituted) for every body; the
-writer `normalised` + `writer`; alert-manager decodes `wire/nats.json` and the verdicts; ingest uses
-`wire/ingest-responses.json` and `defaults.json` `ingest`. Home Assistant validates its builder output with
-`schema.json` + the §3 rules and its battery levels with `battery-levels.json`.
+Rules for every mirror's tests:
+- keep `TestContractManifest` (every listed file matches its sha256, every file is listed);
+- iterate `bodies/` (and `sequences/inputs/`, `trim/`) with `os.ReadDir` — never a hard-coded list — and
+  **fail** when an expected file is missing;
+- compare **whole** objects (`require.JSONEq` on the marshalled block), never a few fields;
+- decode with `json.Decoder.UseNumber()`; substitute `{job}` in `run_id`.
 
-## 9. Bodies
+alerting: `normalised`, `judge` and `sequences/`; writer: `normalised` + `writer`; alert-manager: `wire/nats.json`,
+verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/ingest-responses.json`,
+`defaults.json` `ingest`. Home Assistant: `schema.json` + §3 rules, `trim/`, `battery-levels.json`.
+
+## 12. Bodies
 
 | Body | Case |
 |---|---|
 | 01 | minimal: required fields only |
 | 02 | the owner's home (8 checks), all OK, `refresh` |
 | 03 | a leak: Safety `change` with `priority: safety` |
-| 04 | sensors gone (`cause`), hint `warning` and `critical`: gone 1, rule `warning` |
+| 04 | sensors gone (`cause`), hints `warning` and `critical`: gone 1, problem absent |
 | 05 | devices offline (+ Zigbee) |
 | 06 | device split with battery levels: 8 % leak → critical, 8 % remote → low, 4 % → critical, 25 % → ok |
 | 07 | a paused and an unknown check: no metrics |
-| 08 | `last_problem`: one replays; one too old; one on a still-open check |
+| 08 | `last_problem`: one replays, one sensors-gone replay, one too old, one on a still-open check |
 | 09 | duplicate key: the first wins |
 | 10 | Expr-injection and malformed keys: refused |
 | 11 | hostile strings, hostile `fix_url`s, 120 vs 121 emoji |
-| 12 | 70 checks × 60 items trimmed to 64 checks within 9,800 bytes, `checks_truncated` |
-| 13 | over the sender budget (≤ 10,240): receivers still read it |
+| 12 | `trim/01` trimmed to 9,800 bytes: 64 of 70 checks, items cut |
+| 13 | `trim/01` trimmed to 10,200 bytes: over the sender budget, receivers still read it |
 | 14 | oversize (> 64 KiB): `too_large` |
 | 15 | cut by the ingest at 10,240 bytes: `not_json`, leading summary |
 | 16 | a non-Safety `change` (no priority) |
@@ -301,3 +378,10 @@ writer `normalised` + `writer`; alert-manager decodes `wire/nats.json` and the v
 | 22 | invalid optional fields, unknown fields, invalid items |
 | 23–25 | bad `mode`, `checks` not an array, `sent_at` out of window |
 | 26–27 | a byte-order mark; the schema literal with `\/` |
+| 28 | number spellings: `6e2`, `600.0`, `1e400`, `2^53+1` |
+| 29–30 | 66 raw checks; 52 raw items |
+| 31 | an invalid check, then a valid one with the same key |
+| 32 | checks without names |
+| 33 | `cause` on battery checks: a sender issue, ignored by receivers |
+| 34 | an NBSP before the colon: no sniff |
+| 35 | a top-level summary over 200 UTF-16 units |

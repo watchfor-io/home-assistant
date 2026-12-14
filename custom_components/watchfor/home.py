@@ -55,6 +55,7 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .api import (
     Home,
+    WatchForConflictError,
     WatchForConnectionError,
     WatchForError,
     WatchForForbiddenError,
@@ -138,7 +139,6 @@ STATE_ACTIVE: Final = "active"
 STATE_WAITING_FOR_SLOT: Final = "waiting_for_slot"
 CLAIM_LINKED: Final = "linked"
 CLAIM_DEFERRED: Final = "deferred"
-CLAIM_BLOCKED: Final = "blocked"
 
 # Sending (contract defaults.json "client_budget"). A watch already waits 3 s
 # after a change before it evaluates; the report then gathers what else
@@ -655,6 +655,13 @@ class HomeChannel:
             LOGGER.debug("No homes in WatchFor yet (%s): a monitor per watch", err)
             self._register_after = now + REGISTER_RETRY
             return
+        except WatchForConflictError:
+            # claim_blocked: WatchFor changed nothing (no home, no monitor);
+            # the monitors per watch go on, Repairs says why.
+            LOGGER.info("WatchFor could not group the watches into one home yet")
+            self._blocked(True)
+            self._register_after = now + REGISTER_RETRY
+            return
         except WatchForError as err:
             LOGGER.debug("Could not register the home: %s", err)
             self._register_after = now + (
@@ -663,21 +670,27 @@ class HomeChannel:
                 else REGISTER_RETRY_SOON
             )
             return
-        self._register_after = now + REGISTER_RETRY
+        self._blocked(False)
         if not home.id or not home.ping_url:
+            self._register_after = now + REGISTER_RETRY
             LOGGER.debug("WatchFor answered POST /homes without a home")
             return
         status = home.claim.status if home.claim else ""
+        # Deferred: asked again in 30 minutes, until the answer says linked
+        # (or the home's alive ping says active, or a legacy token says 410).
+        self._register_after = now + (
+            REGISTER_RETRY_SOON if status == CLAIM_DEFERRED else REGISTER_RETRY
+        )
         self._set_data(**home_data(home, mode=MODE_LEGACY, previous=self.data))
-        self._sync_issues(home.state, claim=status)
+        self._sync_issues(home.state)
         if claim is None:
             # Nothing to keep fed: one channel at once.
             self._switch(MODE_HOME, "home registered")
             return
         if status == CLAIM_LINKED and await self._async_confirm_active():
             return
-        # Deferred or blocked (or linked but not active yet): the home's own
-        # alive ping runs next to the legacy pings and tells the state.
+        # Deferred (or linked but not active yet): the home's own alive ping
+        # runs next to the legacy pings and tells the state.
         from .heartbeats import async_ensure_alive_pinger  # noqa: PLC0415
 
         async_ensure_alive_pinger(self.hass, self.entry)
@@ -694,7 +707,7 @@ class HomeChannel:
             return False
         self._set_data(state=home.state)
         self._sync_issues(home.state)
-        if home.state == STATE_ACTIVE and self.data.get("claim") != CLAIM_BLOCKED:
+        if home.state == STATE_ACTIVE:
             self._switch(MODE_HOME, "the home is active")
             return True
         return False
@@ -768,40 +781,41 @@ class HomeChannel:
             self._switch(MODE_LEGACY, "the home is no longer in WatchFor")
 
     @callback
-    def _sync_issues(self, state: str, *, claim: str | None = None) -> None:
-        """Waiting for a free slot, or a claim WatchFor could not carry over."""
-        entry_id = self.entry.entry_id
-        if state == STATE_WAITING_FOR_SLOT:
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                f"{ISSUE_WAITING_FOR_SLOT}_{entry_id}",
-                is_fixable=False,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_WAITING_FOR_SLOT,
-                translation_placeholders={"organization": self.entry.title},
-                learn_more_url="https://watchfor.io/pricing",
-            )
-        else:
-            ir.async_delete_issue(
-                self.hass, DOMAIN, f"{ISSUE_WAITING_FOR_SLOT}_{entry_id}"
-            )
-        claim = claim if claim is not None else str(self.data.get("claim") or "")
-        if claim == CLAIM_BLOCKED and not self.active:
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                f"{ISSUE_BLOCKED}_{entry_id}",
-                is_fixable=False,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_BLOCKED,
-                translation_placeholders={
-                    "url": str(self.data.get("dashboard_url") or "")
-                    or self.manager.client.dashboard_url()
-                },
-            )
-        else:
-            ir.async_delete_issue(self.hass, DOMAIN, f"{ISSUE_BLOCKED}_{entry_id}")
+    def _sync_issues(self, state: str) -> None:
+        """Waiting for a free slot: a Repairs note while it lasts."""
+        issue_id = f"{ISSUE_WAITING_FOR_SLOT}_{self.entry.entry_id}"
+        if state != STATE_WAITING_FOR_SLOT:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_WAITING_FOR_SLOT,
+            translation_placeholders={"organization": self.entry.title},
+            learn_more_url="https://watchfor.io/pricing",
+        )
+
+    @callback
+    def _blocked(self, blocked: bool) -> None:
+        """A claim WatchFor could not carry over (alerting not reproducible)."""
+        issue_id = f"{ISSUE_BLOCKED}_{self.entry.entry_id}"
+        if not blocked:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_BLOCKED,
+            translation_placeholders={
+                "url": self.manager.client.dashboard_url("/homes")
+            },
+        )
 
     async def async_sync_checks(self) -> None:
         """``PUT /homes/{id}/checks`` when the list changed since the last time."""
@@ -1534,12 +1548,12 @@ class HomeAlivePinger:
         )
 
     async def _run(self) -> None:
-        wait = float(self.period)
+        retry_after = 0.0
         try:
             await self._ping()
         except WatchForRateLimitError as err:
             self.last_error = "rate_limited"
-            wait = max(wait, err.retry_after or 0.0)
+            retry_after = err.retry_after or 0.0
         except WatchForError as err:
             self.last_error = err.code or str(err.status)
             if err.status in (404, 410):
@@ -1549,7 +1563,8 @@ class HomeAlivePinger:
                 )
                 return
             LOGGER.debug("Home alive ping not delivered: %s", self.last_error)
-        self._schedule(wait)
+        # The period as of this answer (X-WatchFor-Alive-Seconds).
+        self._schedule(max(float(self.period), retry_after))
 
     async def _ping(self) -> None:
         assert self.session is not None

@@ -1,0 +1,71 @@
+{
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.check.door_window.problem": 0,
+    "home.check.door_window.gone": 0,
+    "home.checks.problem_count": 1
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [
+     "leak.problem"
+    ],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274210000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.gone": 1,
+    "home.check.door_window.gone": 1,
+    "home.checks.problem_count": 2
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [
+     "leak.gone",
+     "door_window.gone"
+    ],
+    "resolved": [],
+    "firing": [
+     "door_window.gone",
+     "leak.gone",
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274215000,
+   "reason": "accepted",
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.door_window.problem": 0,
+    "home.check.door_window.gone": 0,
+    "home.checks.problem_count": 0
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "rules": {
+    "opened": [],
+    "resolved": [
+     "leak.problem",
+     "leak.gone",
+     "door_window.gone"
+    ],
+    "firing": []
+   }
+  }
+ ]
+}

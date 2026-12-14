@@ -1,5 +1,5 @@
 {
- "description": "Homes P2 constants shared by www, the Go services and Home Assistant (generated from lib/homes/contract/*.ts; README §7).",
+ "description": "Homes P2 constants shared by www, the Go services and Home Assistant (generated from lib/homes/contract/*.ts; README §8).",
  "report": {
   "schema": "watchfor.report/v3",
   "max_bytes": 9800,
@@ -7,6 +7,7 @@
   "parse_max_bytes": 65536,
   "max_checks": 64,
   "max_items_per_check": 50,
+  "summary_sender_max_utf16_units": 200,
   "text_max_code_points": {
    "summary": 1000,
    "sourceName": 120,
@@ -28,12 +29,112 @@
    "default": 600
   },
   "check_key_pattern": "^[a-z0-9][a-z0-9_]{0,47}$",
-  "fix_url_pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/[A-Za-z0-9._~%/?=&+-]{0,268}$"
+  "boot_pattern": "^[A-Za-z0-9_-]{8,64}$",
+  "fix_url_pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/redirect\\/[a-z0-9_]{1,64}\\/(?:\\?[A-Za-z0-9._~%=&+-]{1,200})?$",
+  "v3_sniff_pattern": "\"schema\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"watchfor\\.report\\/v3\"",
+  "summary_first_pattern": "^\\{[ \\t\\n\\r]*\"summary\"[ \\t\\n\\r]*:",
+  "format_char_ranges_unicode_17": [
+   [
+    "00AD",
+    "00AD"
+   ],
+   [
+    "0600",
+    "0605"
+   ],
+   [
+    "061C",
+    "061C"
+   ],
+   [
+    "06DD",
+    "06DD"
+   ],
+   [
+    "070F",
+    "070F"
+   ],
+   [
+    "0890",
+    "0891"
+   ],
+   [
+    "08E2",
+    "08E2"
+   ],
+   [
+    "180E",
+    "180E"
+   ],
+   [
+    "200B",
+    "200F"
+   ],
+   [
+    "202A",
+    "202E"
+   ],
+   [
+    "2060",
+    "2064"
+   ],
+   [
+    "2066",
+    "206F"
+   ],
+   [
+    "FEFF",
+    "FEFF"
+   ],
+   [
+    "FFF9",
+    "FFFB"
+   ],
+   [
+    "110BD",
+    "110BD"
+   ],
+   [
+    "110CD",
+    "110CD"
+   ],
+   [
+    "13430",
+    "1343F"
+   ],
+   [
+    "1BCA0",
+    "1BCA3"
+   ],
+   [
+    "1D173",
+    "1D17A"
+   ],
+   [
+    "E0001",
+    "E0001"
+   ],
+   [
+    "E0020",
+    "E007F"
+   ]
+  ],
+  "check_group_order": [
+   "safety",
+   "devices_offline",
+   "batteries_critical",
+   "batteries_low",
+   "system",
+   "watches"
+  ]
  },
  "judge": {
   "replay_window_seconds": 900,
+  "replay_prober_name": "home-judge",
   "verdict_failing_max": 20,
-  "problem_count_metric": "home.checks.problem_count"
+  "problem_count_metric": "home.checks.problem_count",
+  "superseded_boots_kept": 3,
+  "quiet_refreshes": 3
  },
  "row_keys": [
   "unreachable",
@@ -61,7 +162,7 @@
   "safety": {
    "enabled": true,
    "urgency": "critical",
-   "quiet_hours": true
+   "quiet_hours": false
   },
   "devices_offline": {
    "enabled": true,
@@ -89,6 +190,7 @@
    "quiet_hours": true
   }
  },
+ "safety_quiet_hours_default": false,
  "groups_with_gone_rule": [
   "safety",
   "devices_offline",
@@ -106,7 +208,8 @@
     "enabled": true,
     "severity": "critical",
     "delivery_mode": "immediate"
-   }
+   },
+   "test_alert_severity": "critical"
   },
   "warning": {
    "quiet_hours_on": {
@@ -118,7 +221,8 @@
     "enabled": true,
     "severity": "warning",
     "delivery_mode": "immediate"
-   }
+   },
+   "test_alert_severity": "warning"
   },
   "digest": {
    "quiet_hours_on": {
@@ -130,7 +234,8 @@
     "enabled": true,
     "severity": "info",
     "delivery_mode": "digest"
-   }
+   },
+   "test_alert_severity": "info"
   }
  },
  "gone_rules": {
@@ -223,6 +328,14 @@
   "critical": 5,
   "critical_safety": 10
  },
+ "claim_block_reasons": [
+  "not_found",
+  "not_heartbeat",
+  "wrong_instance",
+  "retired",
+  "linked_elsewhere",
+  "recipients"
+ ],
  "ingest": {
   "headers": {
    "priority": "X-WatchFor-Priority",
@@ -262,6 +375,27 @@
   "alive_seconds": {
    "min": 60,
    "max": 3600
-  }
+  },
+  "priority_misuse": {
+   "maxSafetyReportsPerMinute": 4,
+   "misuseMinutesPerHour": 3,
+   "ignoreSeconds": 3600
+  },
+  "valkey_keys": {
+   "general": "ing:rl:h:<monitor_id>:<epoch_min>",
+   "safety": "ing:rl:hs:<monitor_id>:<epoch_min>",
+   "alive": "ing:rl:a:<monitor_id>:<epoch_min>",
+   "values": "ing:rl:v:<monitor_id>:<epoch_min>",
+   "legacyToken": "ing:rl:t:<monitor_id>:<epoch_min>",
+   "org": "ing:rl:o:<org_id>:<epoch_min>",
+   "coalescedBody": "ing:co:<kind>:<monitor_id>",
+   "coalesceDue": "ing:co:due",
+   "safetyCount": "ing:pm:n:<monitor_id>:<epoch_min>",
+   "misuseMinutes": "ing:pm:m:<monitor_id>:<epoch_hour>",
+   "misuseFlag": "ing:pm:<monitor_id>"
+  },
+  "v2_sniff_pattern": "\"schema\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"watchfor\\.report\\/v2\"",
+  "mode_change_sniff_pattern": "\"mode\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"change\"",
+  "priority_safety_sniff_pattern": "\"priority\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"safety\""
  }
 }
