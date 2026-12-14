@@ -875,8 +875,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 return row
         return "safety"
 
-    async def _route_text(self) -> str:
-        """Who hears of a problem now ("Alerts go to o***@gmail.com")."""
+    async def _route_text(self) -> tuple[str, bool]:
+        """Who hears of a problem now ("Alerts go to o***@gmail.com").
+
+        True when nobody would be told (email then comes first).
+        """
         lang = describe.language(self.hass)
         assert self._client is not None
         assert self._home is not None
@@ -884,15 +887,18 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             route = await self._client.get_home_alert_route(self._home.id)
         except WatchForError as err:
             _LOGGER.debug("Alert route not read: %s", err)
-            return ""
+            return "", False
         if route.nobody_told or not route.recipients:
-            return describe.text(lang, "home_nobody")
-        return describe.text(
-            lang,
-            "home_route_email",
-            to=markdown_text(
-                ", ".join(r.label for r in route.recipients if r.label) or "—"
+            return describe.text(lang, "home_nobody"), True
+        return (
+            describe.text(
+                lang,
+                "home_route_email",
+                to=markdown_text(
+                    ", ".join(r.label for r in route.recipients if r.label) or "—"
+                ),
             ),
+            False,
         )
 
     async def async_step_watched(
@@ -900,15 +906,19 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Here's what's watched; test alert; where alerts go; finish."""
         result, self._onboarding_result = self._onboarding_result, ""
+        recipient, nobody = await self._route_text()
         return self.async_show_menu(
             step_id="watched",
-            menu_options=["finish", "email", "test_alert", "telegram", "app"],
+            # Nobody would be told: one-click email before anything else.
+            menu_options=["email", "finish", "test_alert", "telegram", "app"]
+            if nobody
+            else ["finish", "email", "test_alert", "telegram", "app"],
             description_placeholders={
                 "home": home_name(self.hass),
                 "watched": "\n".join(
                     f"- {line}" for line in watched_lines(self.hass, self._options)
                 ),
-                "recipient": await self._route_text(),
+                "recipient": recipient,
                 # A quote, so it stands out; masked labels ("o***@…") are
                 # escaped, never markdown.
                 "result": f"> {markdown_text(result)}" if result else "",

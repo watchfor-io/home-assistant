@@ -167,10 +167,33 @@ async def test_nobody_told_and_route_unknown(
     """Nobody would hear of it: the screen says so; a failed read says nothing."""
     homes.get_home_alert_route.return_value = HomeAlertRoute((), nobody_told=True)
     result = await _watched(hass)
-    assert "Nobody would be told" in result["description_placeholders"]["recipient"]
+    assert (
+        "**Nobody would be told yet.**"
+        in (result["description_placeholders"]["recipient"])
+    )
+    # One-click email first; its label is the one the line names.
+    assert result["menu_options"][0] == "email"
     homes.get_home_alert_route.side_effect = WatchForError("down", status=503)
     result = await _choose(hass, result, "test_alert")
     assert result["description_placeholders"]["recipient"] == ""
+    assert result["menu_options"][0] == "finish"
+
+
+@pytest.mark.parametrize(
+    "lang", ["en", "lt", "de", "nl", "fr", "pl", "es", "pt", "pt-BR"]
+)
+def test_the_nobody_line_names_the_email_option(lang: str) -> None:
+    """ "Nobody would be told" quotes the email option's label exactly."""
+    import json  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    from custom_components.watchfor import describe  # noqa: PLC0415
+
+    folder = Path(config_flow.__file__).parent / "translations"
+    strings = json.loads((folder / f"{lang}.json").read_text())
+    label = strings["config"]["step"]["watched"]["menu_options"]["email"]
+    assert label in describe.text(lang, "home_nobody")
+    assert label in describe.text(lang, "home_test_none")
 
 
 async def test_the_app(hass: HomeAssistant, homes: MockClient) -> None:
