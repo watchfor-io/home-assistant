@@ -4,6 +4,18 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.5.1 — 2026-12-14
+
+### Fixed
+
+- **WatchFor didn't start after updating to 0.5.0 on some homes.** While
+  remembering sensors that were removed before 0.5.0, the integration read
+  Home Assistant's list of removed devices. One removed device with an
+  unusual identifier stopped the whole integration from starting ("Error
+  setting up entry WatchFor"). Such entries are now skipped, and a problem
+  while remembering a removed sensor never stops WatchFor from starting.
+  Update and restart Home Assistant; nothing else is needed.
+
 ## 0.5.0 — 2026-12-14
 
 ### Fixed

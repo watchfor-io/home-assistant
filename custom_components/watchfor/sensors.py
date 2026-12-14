@@ -259,14 +259,48 @@ def snapshot_from_registry(
         "created_at": deleted.created_at.isoformat(),
         "from_registry": True,
     }
-    for device in dr.async_get(hass).deleted_devices.values():
-        texts = [i for _, i in device.identifiers] + [c for _, c in device.connections]
-        if hardware and set(hardware) & hardware_ids(*texts) and device.name_by_user:
-            snap["device_name"] = device.name_by_user
-            break
+    if hardware:
+        for device in _deleted_devices(hass):
+            texts = _pair_values(getattr(device, "identifiers", ())) + _pair_values(
+                getattr(device, "connections", ())
+            )
+            name_by_user = getattr(device, "name_by_user", None)
+            if name_by_user and set(hardware) & hardware_ids(*texts):
+                snap["device_name"] = name_by_user
+                break
     if deleted.area_id and (area := ar.async_get(hass).async_get_area(deleted.area_id)):
         snap["area"] = area.name
     return {k: v for k, v in snap.items() if v not in (None, "", [])}
+
+
+def _pair_values(pairs: Iterable[Any]) -> list[str]:
+    """The second item of each (domain, id) pair, skipping malformed ones.
+
+    Registry data written by older integrations can hold pairs that are not
+    two strings (a one-item tuple, a bare string); one of those must never
+    stop the integration from starting.
+    """
+    values: list[str] = []
+    for pair in pairs or ():
+        if (
+            isinstance(pair, (tuple, list))
+            and len(pair) >= 2
+            and isinstance(pair[1], str)
+        ):
+            values.append(pair[1])
+    return values
+
+
+def _deleted_devices(hass: HomeAssistant) -> list[Any]:
+    """Devices the registry still remembers after removal, or none.
+
+    ``deleted_devices`` is an internal detail Home Assistant plans to remove;
+    when it is gone (or unreadable) the remembered device name is skipped.
+    """
+    try:
+        return list(dr.async_get(hass).deleted_devices.values())
+    except Exception:  # noqa: BLE001 - optional detail, never fatal
+        return []
 
 
 def guess_class(entity_id: str) -> str | None:

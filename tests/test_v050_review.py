@@ -796,3 +796,57 @@ async def test_review_edges(
     flaky.evaluate(now)
     assert flaky.unavailable_since == {}
     flaky.stop()
+
+
+async def test_malformed_deleted_device_pairs_never_stop_setup(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """0.5.1: a removed device whose registry pairs are not two strings.
+
+    A real install had a deleted device with a one-item identifier; reading
+    it raised "not enough values to unpack" and the integration failed to
+    start. Malformed pairs are skipped, and the remembered name is optional.
+    """
+    entity_id = zha_leak(hass, "00:15:8d:00:01:23:45:99", name="Old leak")
+    er.async_get(hass).async_remove(entity_id)
+    odd = SimpleNamespace(
+        identifiers={("zha",), "bare"},
+        connections={("zigbee",), ("zigbee", "00:15:8d:00:01:23:45:99")},
+        name_by_user="Old leak sensor",
+    )
+    with patch(
+        "custom_components.watchfor.sensors._deleted_devices", return_value=[odd]
+    ):
+        snap = snapshot_from_registry(hass, entity_id)
+    assert snap is not None
+    assert snap["device_name"] == "Old leak sensor"
+    entry = await start(hass, dict(watch(entity_id), id="w0", name="W0"))
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_snapshot_rebuild_error_never_stops_setup(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """0.5.1: any error while rebuilding a snapshot is skipped, not fatal."""
+    entity_id = zha_leak(hass, "00:15:8d:00:01:23:45:98", name="Gone leak")
+    er.async_get(hass).async_remove(entity_id)
+    with patch(
+        "custom_components.watchfor.gone.snapshot_from_registry",
+        side_effect=ValueError("not enough values to unpack"),
+    ):
+        entry = await start(hass, dict(watch(entity_id), id="w0", name="W0"))
+    assert entry.state is ConfigEntryState.LOADED
+    assert entity_id not in manager(entry).gone.memory.snapshots
+
+
+async def test_deleted_devices_unreadable_is_skipped(hass: HomeAssistant) -> None:
+    """0.5.1: when the registry's removed-device list can't be read, no name."""
+    from custom_components.watchfor.sensors import _deleted_devices  # noqa: PLC0415
+
+    broken = SimpleNamespace()  # no deleted_devices attribute at all
+    with patch("custom_components.watchfor.sensors.dr.async_get", return_value=broken):
+        assert _deleted_devices(hass) == []
