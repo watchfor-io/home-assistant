@@ -50,6 +50,8 @@ from .const import (
     ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
     CONF_BACKUP_MAX_AGE_HOURS,
+    CONF_BATTERY_CRITICAL,
+    CONF_BATTERY_CRITICAL_SAFETY,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_BATTERY_THRESHOLD,
     CONF_COORDINATORS_EXCLUDED,
@@ -61,13 +63,16 @@ from .const import (
     CONF_GONE_NEW_SENSOR,
     CONF_GONE_SOME,
     CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_IGNORE_MEDIA,
     CONF_IGNORE_ORPHANED,
     CONF_INCLUDE_UNKNOWN,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
+    CONF_NEW_SAFETY_SENSOR,
     CONF_POLL_INTERVAL,
     CONF_PRESETS,
+    CONF_PRIVATE_MODE,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SEND_ENTITY_IDS,
@@ -81,11 +86,14 @@ from .const import (
     CONF_VOICE_ACKNOWLEDGE,
     CONF_WATCHES,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
+    DEFAULT_BATTERY_CRITICAL,
+    DEFAULT_BATTERY_CRITICAL_SAFETY,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_GONE_ALL,
     DEFAULT_GONE_NEW_SENSOR,
     DEFAULT_GONE_SOME,
     DEFAULT_IGNORE_MEDIA,
+    DEFAULT_NEW_SAFETY_SENSOR,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_SERVER,
@@ -112,6 +120,7 @@ from .heartbeats import (
     async_delete_entry_monitors,
     async_update_heartbeat,
 )
+from .home import is_home_mode
 from .repairs import SensorSteps
 from .watches import (
     CONDITION_ABOVE,
@@ -1136,6 +1145,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         o = options.get
         return self.async_show_form(
             step_id="gone",
+            description_placeholders={"home_note": self._home_note("home_note_gone")},
             data_schema=probatio.Schema(
                 {
                     probatio.Required(
@@ -1166,35 +1176,73 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                             mode=SelectSelectorMode.LIST,
                         )
                     ),
+                    probatio.Required(
+                        CONF_NEW_SAFETY_SENSOR,
+                        default=o(CONF_NEW_SAFETY_SENSOR, DEFAULT_NEW_SAFETY_SENSOR),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[NEW_SENSOR_AUTO, NEW_SENSOR_ASK],
+                            translation_key="new_safety_sensor",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
                 }
             ),
         )
 
     # ------------------------------------------------------------ advanced
 
+    def _home_note(self, key: str) -> str:
+        """Where a setting lives now (in a WatchFor home), else nothing."""
+        if not is_home_mode(self.config_entry):
+            return ""
+        home = self.config_entry.data.get(CONF_HOME) or {}
+        url = str(home.get("dashboard_url") or "")
+        if not url.startswith("https://"):
+            url = "https://watchfor.io/dashboard/organization/homes"
+        return describe.text(
+            describe.language(self.hass), key, url=f"{url}?tab=alerting"
+        )
+
     async def async_step_advanced(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Intervals, thresholds and what happens on removal."""
         options = self.config_entry.options
+        errors: dict[str, str] = {}
         if user_input is not None:
-            user_input[CONF_EXTRA_TAGS] = [
-                t.strip().lower()
-                for t in user_input.get(CONF_EXTRA_TAGS) or []
-                if t.strip()
-            ]
-            return self.async_create_entry(data={**options, **user_input})
+            low = float(user_input[CONF_BATTERY_THRESHOLD])
+            critical = float(user_input[CONF_BATTERY_CRITICAL])
+            safety = float(user_input[CONF_BATTERY_CRITICAL_SAFETY])
+            if critical > low or safety > low:
+                errors[CONF_BATTERY_CRITICAL] = "critical_above_low"
+            elif safety < critical:
+                errors[CONF_BATTERY_CRITICAL_SAFETY] = "safety_below_critical"
+            else:
+                user_input[CONF_EXTRA_TAGS] = [
+                    t.strip().lower()
+                    for t in user_input.get(CONF_EXTRA_TAGS) or []
+                    if t.strip()
+                ]
+                return self.async_create_entry(data={**options, **user_input})
         o = options.get
+        home_mode = is_home_mode(self.config_entry)
         schema = probatio.Schema(
             {
                 probatio.Required(
                     CONF_POLL_INTERVAL,
                     default=o(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL),
                 ): _number(MIN_POLL_INTERVAL, 3600, 1, "s"),
-                probatio.Required(
-                    CONF_SILENCE_MINUTES,
-                    default=o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES),
-                ): _number(2, 120, 1, "min"),
+                **(
+                    {}
+                    if home_mode
+                    else {
+                        probatio.Required(
+                            CONF_SILENCE_MINUTES,
+                            default=o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES),
+                        ): _number(2, 120, 1, "min")
+                    }
+                ),
                 probatio.Required(
                     CONF_RESTART_GRACE_MINUTES,
                     default=o(
@@ -1212,6 +1260,16 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                     CONF_BATTERY_THRESHOLD,
                     default=o(CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD),
                 ): _number(1, 99, 1, "%"),
+                probatio.Required(
+                    CONF_BATTERY_CRITICAL,
+                    default=o(CONF_BATTERY_CRITICAL, DEFAULT_BATTERY_CRITICAL),
+                ): _number(1, 99, 1, "%"),
+                probatio.Required(
+                    CONF_BATTERY_CRITICAL_SAFETY,
+                    default=o(
+                        CONF_BATTERY_CRITICAL_SAFETY, DEFAULT_BATTERY_CRITICAL_SAFETY
+                    ),
+                ): _number(1, 99, 1, "%"),
                 probatio.Optional(
                     CONF_EXCLUDE_ENTITIES, default=o(CONF_EXCLUDE_ENTITIES) or []
                 ): EntitySelector(EntitySelectorConfig(multiple=True)),
@@ -1228,6 +1286,9 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 probatio.Optional(
                     CONF_EXTRA_TAGS, default=o(CONF_EXTRA_TAGS) or []
                 ): TextSelector(TextSelectorConfig(multiple=True)),
+                probatio.Required(
+                    CONF_PRIVATE_MODE, default=o(CONF_PRIVATE_MODE, False)
+                ): BooleanSelector(),
                 probatio.Required(
                     CONF_REPORT_OK_ITEMS, default=o(CONF_REPORT_OK_ITEMS, True)
                 ): BooleanSelector(),
@@ -1257,8 +1318,10 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         silence = int(o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES))
         return self.async_show_form(
             step_id="advanced",
-            data_schema=schema,
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
+            errors=errors,
             description_placeholders={
-                "alive_detect": str(round(alive_detect_seconds(silence, period) / 60))
+                "alive_detect": str(round(alive_detect_seconds(silence, period) / 60)),
+                "home_note": self._home_note("home_note_advanced"),
             },
         )

@@ -1,0 +1,29 @@
+{
+ "v": 1,
+ "at": 1765533605,
+ "interval": 300,
+ "stale": false,
+ "units": "metric",
+ "groups": {
+  "unavailable": {
+   "level": 1,
+   "failing": 1,
+   "pending": 0,
+   "sensors": 41,
+   "fp": "02228dd7",
+   "more": 0,
+   "items": [
+    {
+     "k": "3f9a1c2e5b7d0004",
+     "n": "Hall motion",
+     "lvl": 1,
+     "cond": "unavailable",
+     "for": 1800,
+     "since": 1765531000,
+     "cls": "motion",
+     "dev": "c91e000000000004"
+    }
+   ]
+  }
+ }
+}

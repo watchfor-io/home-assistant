@@ -1,0 +1,601 @@
+{
+ "description": "Homes P2 constants shared by www, the Go services and Home Assistant (generated from lib/homes/contract/*.ts; README §8).",
+ "report": {
+  "schema": "watchfor.report/v3",
+  "max_bytes": 9800,
+  "ingest_body_max_bytes": 10240,
+  "parse_max_bytes": 65536,
+  "max_checks": 64,
+  "max_items_per_check": 50,
+  "summary_sender_max_utf16_units": 200,
+  "text_max_code_points": {
+   "summary": 1000,
+   "sourceName": 120,
+   "version": 40,
+   "timeZone": 64,
+   "language": 16,
+   "checkName": 120,
+   "checkSummary": 1000,
+   "lastProblemSummary": 200,
+   "itemText": 200,
+   "itemState": 40,
+   "word": 40,
+   "icon": 70,
+   "fixUrl": 300
+  },
+  "interval_seconds": {
+   "min": 60,
+   "max": 3600,
+   "default": 600
+  },
+  "check_key_pattern": "^[a-z0-9][a-z0-9_]{0,47}$",
+  "boot_pattern": "^[A-Za-z0-9_-]{16,64}$",
+  "fix_url_pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/redirect\\/[a-z0-9_]{1,64}\\/(?:\\?[A-Za-z0-9._~%=&+-]{1,200})?$",
+  "v3_sniff_pattern": "\"schema\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"watchfor\\.report\\/v3\"",
+  "summary_first_pattern": "^\\{[ \\t\\n\\r]*\"summary\"[ \\t\\n\\r]*:",
+  "format_char_ranges_unicode_17": [
+   [
+    "00AD",
+    "00AD"
+   ],
+   [
+    "0600",
+    "0605"
+   ],
+   [
+    "061C",
+    "061C"
+   ],
+   [
+    "06DD",
+    "06DD"
+   ],
+   [
+    "070F",
+    "070F"
+   ],
+   [
+    "0890",
+    "0891"
+   ],
+   [
+    "08E2",
+    "08E2"
+   ],
+   [
+    "180E",
+    "180E"
+   ],
+   [
+    "200B",
+    "200F"
+   ],
+   [
+    "202A",
+    "202E"
+   ],
+   [
+    "2060",
+    "2064"
+   ],
+   [
+    "2066",
+    "206F"
+   ],
+   [
+    "FEFF",
+    "FEFF"
+   ],
+   [
+    "FFF9",
+    "FFFB"
+   ],
+   [
+    "110BD",
+    "110BD"
+   ],
+   [
+    "110CD",
+    "110CD"
+   ],
+   [
+    "13430",
+    "1343F"
+   ],
+   [
+    "1BCA0",
+    "1BCA3"
+   ],
+   [
+    "1D173",
+    "1D17A"
+   ],
+   [
+    "E0001",
+    "E0001"
+   ],
+   [
+    "E0020",
+    "E007F"
+   ]
+  ],
+  "check_group_order": [
+   "safety",
+   "devices_offline",
+   "batteries_critical",
+   "batteries_low",
+   "system",
+   "watches"
+  ]
+ },
+ "judge": {
+  "replay_window_seconds": 900,
+  "replay_prober_name": "home-judge",
+  "verdict_failing_max": 20,
+  "problem_count_metric": "home.checks.problem_count",
+  "superseded_boots_kept": 16,
+  "quiet_refreshes": 3,
+  "seq_reset_after_ms": 900000,
+  "check_state_ttl_ms": 691200000,
+  "competing_window_ms": 3600000,
+  "report_stale_seconds": 1200,
+  "report_stale_min_seconds": 660,
+  "reports_stale_metric": "home.reports.stale"
+ },
+ "row_keys": [
+  "unreachable",
+  "safety",
+  "devices_offline",
+  "batteries_low",
+  "batteries_critical",
+  "system",
+  "watches"
+ ],
+ "check_groups": [
+  "safety",
+  "devices_offline",
+  "batteries_low",
+  "batteries_critical",
+  "system",
+  "watches"
+ ],
+ "rows": {
+  "unreachable": {
+   "enabled": true,
+   "urgency": "critical",
+   "quiet_hours": false
+  },
+  "safety": {
+   "enabled": true,
+   "urgency": "critical",
+   "quiet_hours": false
+  },
+  "devices_offline": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": true
+  },
+  "batteries_low": {
+   "enabled": true,
+   "urgency": "digest",
+   "quiet_hours": true
+  },
+  "batteries_critical": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": false
+  },
+  "system": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": true
+  },
+  "watches": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": true
+  }
+ },
+ "safety_quiet_hours_default": false,
+ "groups_with_gone_rule": [
+  "safety",
+  "devices_offline",
+  "system",
+  "watches"
+ ],
+ "urgency_rules": {
+  "critical": {
+   "quiet_hours_on": {
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "quiet_hours_off": {
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "test_alert_severity": "critical"
+  },
+  "warning": {
+   "quiet_hours_on": {
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "quiet_hours_off": {
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   },
+   "test_alert_severity": "warning"
+  },
+  "digest": {
+   "quiet_hours_on": {
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "quiet_hours_off": {
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "test_alert_severity": "info"
+  }
+ },
+ "gone_rules": {
+  "critical": {
+   "enabled": true,
+   "severity": "critical",
+   "delivery_mode": "immediate"
+  },
+  "warning": {
+   "enabled": true,
+   "severity": "warning",
+   "delivery_mode": "quiet"
+  },
+  "digest": {
+   "enabled": true,
+   "severity": "info",
+   "delivery_mode": "digest"
+  },
+  "off": {
+   "enabled": false,
+   "severity": "warning",
+   "delivery_mode": "immediate"
+  }
+ },
+ "check_rule_condition": {
+  "operator": ">=",
+  "value": "1",
+  "failure_threshold": 1,
+  "success_threshold": 1,
+  "min_failed_probes": 1,
+  "duration_seconds": 0,
+  "is_system": true
+ },
+ "liveness_rule": {
+  "metric": "metrics['heartbeat.missed']",
+  "operator": ">=",
+  "value": "1"
+ },
+ "reports_stale_rule": {
+  "kind": "reports_stale",
+  "metric": "metrics['home.reports.stale']",
+  "operator": ">=",
+  "value": "1",
+  "severity": "warning",
+  "delivery_mode": "immediate",
+  "row": "system"
+ },
+ "home": {
+  "silence_seconds": 300,
+  "silence_margin_seconds": 60,
+  "gone_severity": "warning",
+  "digest_time": "08:00",
+  "quiet_start": null,
+  "quiet_end": null
+ },
+ "hold_windows": {
+  "settle_seconds": 120,
+  "continue_seconds": 3600
+ },
+ "presets": [
+  {
+   "key": "leak",
+   "group": "safety"
+  },
+  {
+   "key": "smoke_gas_co",
+   "group": "safety"
+  },
+  {
+   "key": "door_window",
+   "group": "safety"
+  },
+  {
+   "key": "devices_offline",
+   "group": "devices_offline"
+  },
+  {
+   "key": "zigbee",
+   "group": "devices_offline"
+  },
+  {
+   "key": "batteries_low",
+   "group": "batteries_low"
+  },
+  {
+   "key": "batteries_critical",
+   "group": "batteries_critical"
+  },
+  {
+   "key": "backups",
+   "group": "system"
+  },
+  {
+   "key": "system_health",
+   "group": "system"
+  }
+ ],
+ "watch_key_pattern": "^watch_[0-9a-f]{12}$",
+ "battery_thresholds": {
+  "low": 20,
+  "critical": 5,
+  "critical_safety": 10
+ },
+ "private_mode": {
+  "preset_keys": [
+   "leak",
+   "smoke_gas_co",
+   "door_window",
+   "devices_offline",
+   "zigbee",
+   "batteries_low",
+   "batteries_critical",
+   "backups",
+   "system_health"
+  ],
+  "watch_key_pattern": "^watch_(?:[0-9]{1,3}|[0-9a-f]{12})$",
+  "watch_name_pattern": "^Watch [0-9]{1,3}$",
+  "item_states": [
+   "OK",
+   "Problem",
+   "Wet",
+   "Dry",
+   "Open",
+   "Closed",
+   "On",
+   "Off",
+   "Detected",
+   "Clear",
+   "Online",
+   "Offline",
+   "Unavailable",
+   "Unknown",
+   "Low",
+   "Critical",
+   "Missing",
+   "Gone"
+  ],
+  "item_kinds": [
+   "attribute",
+   "backup",
+   "coordinator",
+   "device_offline",
+   "event_missing",
+   "integration_failed",
+   "low_battery",
+   "repair",
+   "sensor_removed",
+   "stale",
+   "state",
+   "threshold",
+   "update_pending"
+  ],
+  "device_classes": [
+   "absolute_humidity",
+   "apparent_power",
+   "aqi",
+   "area",
+   "atmospheric_pressure",
+   "awning",
+   "battery",
+   "battery_charging",
+   "blind",
+   "blood_glucose_concentration",
+   "button",
+   "carbon_dioxide",
+   "carbon_monoxide",
+   "cold",
+   "conductivity",
+   "connectivity",
+   "current",
+   "curtain",
+   "damper",
+   "data_rate",
+   "data_size",
+   "date",
+   "dehumidifier",
+   "distance",
+   "door",
+   "doorbell",
+   "duration",
+   "energy",
+   "energy_distance",
+   "energy_storage",
+   "enum",
+   "firmware",
+   "frequency",
+   "garage",
+   "garage_door",
+   "gas",
+   "gate",
+   "glass_break",
+   "heat",
+   "humidifier",
+   "humidity",
+   "identify",
+   "illuminance",
+   "irradiance",
+   "light",
+   "lock",
+   "moisture",
+   "monetary",
+   "motion",
+   "moving",
+   "nitrogen_dioxide",
+   "nitrogen_monoxide",
+   "nitrous_oxide",
+   "occupancy",
+   "opening",
+   "outlet",
+   "ozone",
+   "ph",
+   "plug",
+   "pm1",
+   "pm10",
+   "pm25",
+   "pm4",
+   "power",
+   "power_factor",
+   "precipitation",
+   "precipitation_intensity",
+   "presence",
+   "pressure",
+   "problem",
+   "projector",
+   "radon",
+   "reactive_energy",
+   "reactive_power",
+   "receiver",
+   "restart",
+   "running",
+   "safety",
+   "shade",
+   "shutter",
+   "signal_strength",
+   "smoke",
+   "sound",
+   "sound_pressure",
+   "speaker",
+   "speed",
+   "sulphur_dioxide",
+   "switch",
+   "tamper",
+   "temperature",
+   "temperature_delta",
+   "timestamp",
+   "tv",
+   "update",
+   "uptime",
+   "vibration",
+   "volatile_organic_compounds",
+   "volatile_organic_compounds_parts",
+   "voltage",
+   "volume",
+   "volume_flow_rate",
+   "volume_storage",
+   "water",
+   "weight",
+   "wind_direction",
+   "wind_speed",
+   "window"
+  ],
+  "head_pattern": "\"private\"[ \\t\\n\\r]*:[ \\t\\n\\r]*true"
+ },
+ "claim_block_reasons": [
+  "not_found",
+  "not_heartbeat",
+  "wrong_instance",
+  "retired",
+  "linked_elsewhere",
+  "recipients"
+ ],
+ "create_conflict_reasons": [
+  "claim_blocked",
+  "idempotency_in_progress",
+  "idempotency_mismatch",
+  "instance_in_progress",
+  "checks_not_private"
+ ],
+ "url_patterns": {
+  "telegram_link": "^https:\\/\\/t\\.me\\/[A-Za-z0-9_]{5,32}\\?start=[A-Za-z0-9_-]{1,64}$",
+  "play_url": "^https:\\/\\/play\\.google\\.com\\/store\\/apps\\/details\\?id=io\\.watchfor\\.android(?:&[A-Za-z0-9._~%=-]{1,100})?$",
+  "qr_url": "^https:\\/\\/[a-z0-9.-]{1,253}(?::[0-9]{1,5})?\\/api\\/v1\\/homes\\/[0-9a-f-]{36}\\/alert-route\\/app-qr\\.png$"
+ },
+ "claim_not_carried_reasons": [
+  "custom_threshold",
+  "extra_rule",
+  "status_page",
+  "maintenance_window",
+  "muted",
+  "other"
+ ],
+ "ingest": {
+  "headers": {
+   "priority": "X-WatchFor-Priority",
+   "aliveSeconds": "X-WatchFor-Alive-Seconds",
+   "homeState": "X-WatchFor-Home-State",
+   "coalesced": "X-WatchFor-Coalesced",
+   "retryAfter": "Retry-After"
+  },
+  "status": {
+   "published": 200,
+   "coalesced": 202,
+   "retired": 410,
+   "too_large": 413,
+   "rate_limited": 429,
+   "unknown_token": 404,
+   "unavailable": 503
+  },
+  "home_states": [
+   "waiting_first_report",
+   "active",
+   "waiting_for_slot",
+   "paused"
+  ],
+  "channel_budget_per_minute": {
+   "reportsPerMinute": 30,
+   "safetyReserve": 6,
+   "alivePerMinute": 6,
+   "valuesPerMinute": 30,
+   "legacyTokenPerMinute": 120
+  },
+  "client_budget": {
+   "generalReportsPerMinute": 20,
+   "safetyReportsPerMinute": 4,
+   "changeDebounceSeconds": 3,
+   "firstReportAfterLoadSeconds": 3,
+   "firstReportWithinSeconds": 60,
+   "minChangeGapSeconds": 5,
+   "refreshSeconds": 600
+  },
+  "alive_seconds": {
+   "min": 60,
+   "max": 3600
+  },
+  "priority_misuse": {
+   "maxSafetyReportsPerMinute": 4,
+   "misuseMinutesPerHour": 3,
+   "ignoreSeconds": 3600
+  },
+  "valkey_keys": {
+   "general": "ing:rl:h:<monitor_id>:<epoch_min>",
+   "safety": "ing:rl:hs:<monitor_id>:<epoch_min>",
+   "alive": "ing:rl:a:<monitor_id>:<epoch_min>",
+   "values": "ing:rl:v:<monitor_id>:<epoch_min>",
+   "legacyToken": "ing:rl:t:<monitor_id>:<epoch_min>",
+   "org": "ing:rl:o:<org_id>:<epoch_min>",
+   "coalescedBody": "ing:co:<kind>:<monitor_id>",
+   "coalesceDue": "ing:co:due",
+   "safetyCount": "ing:pm:n:<monitor_id>:<epoch_min>",
+   "misuseMinutes": "ing:pm:m:<monitor_id>:<epoch_hour>",
+   "misuseFlag": "ing:pm:<monitor_id>"
+  },
+  "v2_sniff_pattern": "\"schema\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"watchfor\\.report\\/v2\"",
+  "mode_change_sniff_pattern": "\"mode\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"change\"",
+  "priority_safety_sniff_pattern": "\"priority\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\"safety\""
+ }
+}

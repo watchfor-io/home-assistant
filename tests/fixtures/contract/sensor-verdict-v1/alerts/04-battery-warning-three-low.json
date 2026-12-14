@@ -1,0 +1,119 @@
+{
+ "rule_id": 9106,
+ "scheduler_id": 4242,
+ "message": "Alert Rule 9106 triggered",
+ "severity": "warning",
+ "generated_at": "2025-12-12T10:00:05Z",
+ "incident_start_time": "2025-12-12T10:00:05Z",
+ "metadata": {
+  "failure_threshold": 1,
+  "min_failed_probes": 1,
+  "expression": "metrics['sensors.battery.level'] >= 1",
+  "trigger_value": {
+   "success": true,
+   "metrics": {
+    "heartbeat.missed": 0,
+    "heartbeat.run_failed": 0,
+    "heartbeat.exit_code": -1,
+    "heartbeat.duration_ms": 0,
+    "sensors.leak.level": 0,
+    "sensors.smoke_gas_co.level": 0,
+    "sensors.battery.level": 1,
+    "sensors.unavailable.level": 0,
+    "sensors.temperature.level": 0,
+    "sensors.humidity.level": 0,
+    "sensors.power.level": 0,
+    "sensors.illuminance.level": 0,
+    "sensors.other.level": 0
+   },
+   "response": {
+    "sensors": {
+     "v": 1,
+     "at": 1765533605,
+     "interval": 300,
+     "stale": false,
+     "units": "metric",
+     "groups": {
+      "leak": {
+       "level": 0,
+       "failing": 0,
+       "pending": 0,
+       "sensors": 1,
+       "fp": "",
+       "more": 0,
+       "items": []
+      },
+      "battery": {
+       "level": 1,
+       "failing": 3,
+       "pending": 0,
+       "sensors": 14,
+       "fp": "ae838e83",
+       "more": 0,
+       "items": [
+        {
+         "k": "3f9a1c2e5b7d0003",
+         "n": "Front door lock battery",
+         "lvl": 1,
+         "cond": "below",
+         "v": 14,
+         "u": "%",
+         "th": 20,
+         "since": 1765400000,
+         "cls": "battery",
+         "dev": "c91e000000000003"
+        },
+        {
+         "k": "3f9a1c2e5b7d0007",
+         "n": "Garage door battery",
+         "a": "Garage",
+         "lvl": 1,
+         "cond": "below",
+         "v": 19,
+         "u": "%",
+         "th": 20,
+         "since": 1765510000,
+         "cls": "battery",
+         "dev": "c91e000000000007"
+        },
+        {
+         "k": "3f9a1c2e5b7d0006",
+         "n": "Hall motion battery",
+         "a": "Hall",
+         "lvl": 1,
+         "cond": "below",
+         "v": 18,
+         "u": "%",
+         "th": 20,
+         "since": 1765500000,
+         "cls": "battery",
+         "dev": "c91e000000000004"
+        }
+       ]
+      },
+      "temperature": {
+       "level": 0,
+       "failing": 0,
+       "pending": 0,
+       "sensors": 1,
+       "fp": "",
+       "more": 0,
+       "items": []
+      }
+     }
+    }
+   }
+  },
+  "confirmations": [
+   {
+    "prober_name": "scheduler",
+    "run_id": "r-1765533605",
+    "executed_at": "2025-12-12T10:00:05Z"
+   }
+  ],
+  "last_run_id": "r-1765533605",
+  "last_prober_name": "scheduler",
+  "also_failing_rule_ids": [],
+  "sensor_group": "battery"
+ }
+}

@@ -1,0 +1,108 @@
+{
+ "description": "A restart shorter than silence_seconds, then a long start-up grace (review #555 P2-B): the last report at 0, alive pings every 60 s to 9 min, a 120 s restart gap (no resumption: under silence_seconds), the new boot's start report 30 s after it is back (the sender rule: within 60 s of every start, checks still in grace as unknown), only alive pings through the grace, the first report after it at 23 min. Nothing fires: the net counts from the start report. A sender that skipped the start report would fire 'checks not reporting' at 22 min (1,320 s > 1,260 s since the report at 0); sequences/17 is that variant.",
+ "opts": {
+  "silence_seconds": 300
+ },
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274204000,\"seq\":7,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"devices_offline\",\"group\":\"devices_offline\",\"name\":\"Devices offline\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274265000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274325000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274385000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274445000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274505000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274565000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274625000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274685000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274745000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274865000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274895000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274894000,\"seq\":1,\"boot\":\"bootB00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"devices_offline\",\"group\":\"devices_offline\",\"name\":\"Devices offline\",\"status\":\"unknown\"}]}"
+  },
+  {
+   "received_ms": 1797274925000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274985000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275045000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275105000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275165000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275225000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275285000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275345000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275405000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275465000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275525000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275585000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797275584000,\"seq\":2,\"boot\":\"bootB00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"devices_offline\",\"group\":\"devices_offline\",\"name\":\"Devices offline\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797275645000,
+   "body": ""
+  }
+ ]
+}

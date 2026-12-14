@@ -1,0 +1,44 @@
+{
+ "description": "The safety net: alive pings keep coming but no report is accepted for longer than the threshold — max(1,200 s, 2 × interval + 60 s) = 1,260 s here → home.reports.stale = 1 (a warning); a report resolves it. Before any report an alive ping carries nothing. A dropped (stale_seq) report doesn't count as reporting.",
+ "opts": {
+  "silence_seconds": 900
+ },
+ "steps": [
+  {
+   "received_ms": 1797274145000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274204000,\"seq\":5,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274805000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275105000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797275104000,\"seq\":4,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797275405000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275465000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275525000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275585000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797275584000,\"seq\":6,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797275645000,
+   "body": ""
+  }
+ ]
+}

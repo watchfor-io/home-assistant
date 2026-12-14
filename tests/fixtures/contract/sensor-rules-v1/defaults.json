@@ -1,0 +1,27 @@
+{
+  "id": "00000000-0000-4000-8000-00000000d3f1",
+  "name": "WatchFor defaults",
+  "rev": 1,
+  "groups": [
+    {"key": "leak", "enabled": true, "showOnly": false, "conditions": [{"level": "critical", "kind": "state", "value": "on", "forSeconds": 0}], "clear": null, "staleAfterSeconds": 90000, "contactGroupId": null},
+    {"key": "smoke_gas_co", "enabled": true, "showOnly": false, "conditions": [{"level": "critical", "kind": "state", "value": "on", "forSeconds": 0}], "clear": null, "staleAfterSeconds": 90000, "contactGroupId": null},
+    {"key": "battery", "enabled": true, "showOnly": false, "conditions": [{"level": "warning", "kind": "below", "value": 20, "forSeconds": 0}, {"level": "critical", "kind": "below", "value": 10, "forSeconds": 0}, {"level": "warning", "kind": "state", "value": "on", "forSeconds": 0}], "clear": 5, "staleAfterSeconds": null, "contactGroupId": null},
+    {"key": "unavailable", "enabled": true, "showOnly": false, "conditions": [{"level": "warning", "kind": "unavailable", "forSeconds": 1800}], "clear": null, "staleAfterSeconds": null, "contactGroupId": null},
+    {"key": "door_window", "enabled": false, "showOnly": false, "conditions": [{"level": "warning", "kind": "state", "value": "on", "forSeconds": 1800}], "clear": null, "staleAfterSeconds": null, "contactGroupId": null},
+    {"key": "temperature", "enabled": true, "showOnly": false, "conditions": [], "clear": 1, "staleAfterSeconds": null, "contactGroupId": null},
+    {"key": "humidity", "enabled": true, "showOnly": false, "conditions": [{"level": "warning", "kind": "above", "value": 70, "forSeconds": 3600}, {"level": "warning", "kind": "below", "value": 25, "forSeconds": 3600}], "clear": 5, "staleAfterSeconds": null, "contactGroupId": null},
+    {"key": "power", "enabled": true, "showOnly": false, "conditions": [], "clear": null, "staleAfterSeconds": null, "contactGroupId": null},
+    {"key": "illuminance", "enabled": true, "showOnly": true, "conditions": [], "clear": null, "staleAfterSeconds": null, "contactGroupId": null},
+    {"key": "other", "enabled": true, "showOnly": false, "conditions": [], "clear": null, "staleAfterSeconds": null, "contactGroupId": null}
+  ],
+  "templates": [
+    {"key": "freezer", "name": "Freezer", "group": "temperature", "conditions": [{"level": "critical", "kind": "above", "value": -15, "forSeconds": 900}], "clear": 1},
+    {"key": "fridge", "name": "Fridge", "group": "temperature", "conditions": [{"level": "warning", "kind": "above", "value": 8, "forSeconds": 1800}], "clear": 1},
+    {"key": "room_comfort", "name": "Room comfort", "group": "temperature", "conditions": [{"level": "warning", "kind": "below", "value": 10, "forSeconds": 1800}, {"level": "warning", "kind": "above", "value": 30, "forSeconds": 1800}], "clear": 1},
+    {"key": "frost_risk", "name": "Frost risk", "group": "temperature", "conditions": [{"level": "critical", "kind": "below", "value": 4, "forSeconds": 1800}], "clear": 1},
+    {"key": "mould_risk", "name": "Mould risk", "group": "humidity", "conditions": [{"level": "warning", "kind": "above", "value": 70, "forSeconds": 3600}], "clear": 5},
+    {"key": "heater_left_on", "name": "Heater left on", "group": "power", "conditions": [{"level": "warning", "kind": "above", "value": 1000, "forSeconds": 7200}], "clear": 50},
+    {"key": "appliance_lost_power", "name": "Appliance lost power", "group": "power", "conditions": [{"level": "critical", "kind": "below", "value": 1, "forSeconds": 600, "inclusive": true}], "clear": 0.05},
+    {"key": "co_level", "name": "CO level", "group": "smoke_gas_co", "conditions": [{"level": "critical", "kind": "above", "value": 50, "forSeconds": 300}], "clear": 5}
+  ]
+}

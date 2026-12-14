@@ -1,0 +1,4759 @@
+{
+ "fixture": "13-over-sender-budget.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 10147,
+  "schema_valid": true,
+  "issues": [
+   "bytes"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · 7 problems in 70 checks"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · 7 problems in 70 checks",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.6.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": false
+  },
+  "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": true,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "devices_offline",
+    "group": "devices_offline",
+    "status": "problem",
+    "name": "Devices offline",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 3,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.devices_offline_0",
+      "name": "Devices offline item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.devices_offline_1",
+      "name": "Devices offline item 2",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.devices_offline_2",
+      "name": "Devices offline item 3",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "name": "Low batteries",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 3,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.batteries_low_0",
+      "name": "Low batteries item 1",
+      "area": "",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 12,
+       "level": "low",
+       "safety": false
+      }
+     },
+     {
+      "id": "sensor.batteries_low_1",
+      "name": "Low batteries item 2",
+      "area": "",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 13,
+       "level": "low",
+       "safety": false
+      }
+     },
+     {
+      "id": "sensor.batteries_low_2",
+      "name": "Low batteries item 3",
+      "area": "",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 14,
+       "level": "low",
+       "safety": false
+      }
+     }
+    ],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000000000",
+    "group": "watches",
+    "status": "problem",
+    "name": "Watch 01",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 3,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.watch_100000000000_0",
+      "name": "Watch 01 item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_100000000000_1",
+      "name": "Watch 01 item 2",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_100000000000_2",
+      "name": "Watch 01 item 3",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000019223",
+    "group": "watches",
+    "status": "problem",
+    "name": "Watch 14",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 3,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.watch_100000019223_0",
+      "name": "Watch 14 item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_100000019223_1",
+      "name": "Watch 14 item 2",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_100000019223_2",
+      "name": "Watch 14 item 3",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000032446",
+    "group": "watches",
+    "status": "problem",
+    "name": "Watch 27",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 3,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.watch_100000032446_0",
+      "name": "Watch 27 item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_100000032446_1",
+      "name": "Watch 27 item 2",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_100000032446_2",
+      "name": "Watch 27 item 3",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000004b669",
+    "group": "watches",
+    "status": "problem",
+    "name": "Watch 40",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 3,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.watch_10000004b669_0",
+      "name": "Watch 40 item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_10000004b669_1",
+      "name": "Watch 40 item 2",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_10000004b669_2",
+      "name": "Watch 40 item 3",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000006488c",
+    "group": "watches",
+    "status": "problem",
+    "name": "Watch 53",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 3,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.watch_10000006488c_0",
+      "name": "Watch 53 item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_10000006488c_1",
+      "name": "Watch 53 item 2",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "sensor.watch_10000006488c_2",
+      "name": "Watch 53 item 3",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "ok",
+    "name": "Water leak",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "smoke_gas_co",
+    "group": "safety",
+    "status": "ok",
+    "name": "Smoke, gas & CO",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "door_window",
+    "group": "safety",
+    "status": "ok",
+    "name": "Doors & windows",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "zigbee",
+    "group": "devices_offline",
+    "status": "ok",
+    "name": "Zigbee",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "ok",
+    "name": "Critical batteries",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "name": "Backups",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "ok",
+    "name": "System health",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000001eef",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 02",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000003dde",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 03",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000005ccd",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 04",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000007bbc",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 05",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000009aab",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 06",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000000b99a",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 07",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000000d889",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 08",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000000f778",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 09",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000011667",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 10",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000013556",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 11",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000015445",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 12",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000017334",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 13",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000001b112",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 15",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000001d001",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 16",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000001eef0",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 17",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000020ddf",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 18",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000022cce",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 19",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000024bbd",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 20",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000026aac",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 21",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000002899b",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 22",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000002a88a",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 23",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000002c779",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 24",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000002e668",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 25",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000030557",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 26",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000034335",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 28",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000036224",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 29",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000038113",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 30",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000003a002",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 31",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000003bef1",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 32",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000003dde0",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 33",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000003fccf",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 34",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000041bbe",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 35",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000043aad",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 36",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000004599c",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 37",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000004788b",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 38",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000004977a",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 39",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000004d558",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 41",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000004f447",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 42",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000051336",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 43",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000053225",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 44",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000055114",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 45",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000057003",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 46",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000058ef2",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 47",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000005ade1",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 48",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000005ccd0",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 49",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000005ebbf",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 50",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_100000060aae",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 51",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000006299d",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 52",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000006677b",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 54",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_10000006866a",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 55",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": true,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.devices_offline.problem": 1,
+   "home.check.devices_offline.gone": 0,
+   "home.check.batteries_low.problem": 1,
+   "home.check.batteries_low.gone": 0,
+   "home.check.watch_100000000000.problem": 1,
+   "home.check.watch_100000000000.gone": 0,
+   "home.check.watch_100000019223.problem": 1,
+   "home.check.watch_100000019223.gone": 0,
+   "home.check.watch_100000032446.problem": 1,
+   "home.check.watch_100000032446.gone": 0,
+   "home.check.watch_10000004b669.problem": 1,
+   "home.check.watch_10000004b669.gone": 0,
+   "home.check.watch_10000006488c.problem": 1,
+   "home.check.watch_10000006488c.gone": 0,
+   "home.check.leak.problem": 0,
+   "home.check.leak.gone": 0,
+   "home.check.smoke_gas_co.problem": 0,
+   "home.check.smoke_gas_co.gone": 0,
+   "home.check.door_window.problem": 0,
+   "home.check.door_window.gone": 0,
+   "home.check.zigbee.problem": 0,
+   "home.check.zigbee.gone": 0,
+   "home.check.batteries_critical.problem": 0,
+   "home.check.batteries_critical.gone": 0,
+   "home.check.backups.problem": 0,
+   "home.check.backups.gone": 0,
+   "home.check.system_health.problem": 0,
+   "home.check.system_health.gone": 0,
+   "home.check.watch_100000001eef.problem": 0,
+   "home.check.watch_100000001eef.gone": 0,
+   "home.check.watch_100000003dde.problem": 0,
+   "home.check.watch_100000003dde.gone": 0,
+   "home.check.watch_100000005ccd.problem": 0,
+   "home.check.watch_100000005ccd.gone": 0,
+   "home.check.watch_100000007bbc.problem": 0,
+   "home.check.watch_100000007bbc.gone": 0,
+   "home.check.watch_100000009aab.problem": 0,
+   "home.check.watch_100000009aab.gone": 0,
+   "home.check.watch_10000000b99a.problem": 0,
+   "home.check.watch_10000000b99a.gone": 0,
+   "home.check.watch_10000000d889.problem": 0,
+   "home.check.watch_10000000d889.gone": 0,
+   "home.check.watch_10000000f778.problem": 0,
+   "home.check.watch_10000000f778.gone": 0,
+   "home.check.watch_100000011667.problem": 0,
+   "home.check.watch_100000011667.gone": 0,
+   "home.check.watch_100000013556.problem": 0,
+   "home.check.watch_100000013556.gone": 0,
+   "home.check.watch_100000015445.problem": 0,
+   "home.check.watch_100000015445.gone": 0,
+   "home.check.watch_100000017334.problem": 0,
+   "home.check.watch_100000017334.gone": 0,
+   "home.check.watch_10000001b112.problem": 0,
+   "home.check.watch_10000001b112.gone": 0,
+   "home.check.watch_10000001d001.problem": 0,
+   "home.check.watch_10000001d001.gone": 0,
+   "home.check.watch_10000001eef0.problem": 0,
+   "home.check.watch_10000001eef0.gone": 0,
+   "home.check.watch_100000020ddf.problem": 0,
+   "home.check.watch_100000020ddf.gone": 0,
+   "home.check.watch_100000022cce.problem": 0,
+   "home.check.watch_100000022cce.gone": 0,
+   "home.check.watch_100000024bbd.problem": 0,
+   "home.check.watch_100000024bbd.gone": 0,
+   "home.check.watch_100000026aac.problem": 0,
+   "home.check.watch_100000026aac.gone": 0,
+   "home.check.watch_10000002899b.problem": 0,
+   "home.check.watch_10000002899b.gone": 0,
+   "home.check.watch_10000002a88a.problem": 0,
+   "home.check.watch_10000002a88a.gone": 0,
+   "home.check.watch_10000002c779.problem": 0,
+   "home.check.watch_10000002c779.gone": 0,
+   "home.check.watch_10000002e668.problem": 0,
+   "home.check.watch_10000002e668.gone": 0,
+   "home.check.watch_100000030557.problem": 0,
+   "home.check.watch_100000030557.gone": 0,
+   "home.check.watch_100000034335.problem": 0,
+   "home.check.watch_100000034335.gone": 0,
+   "home.check.watch_100000036224.problem": 0,
+   "home.check.watch_100000036224.gone": 0,
+   "home.check.watch_100000038113.problem": 0,
+   "home.check.watch_100000038113.gone": 0,
+   "home.check.watch_10000003a002.problem": 0,
+   "home.check.watch_10000003a002.gone": 0,
+   "home.check.watch_10000003bef1.problem": 0,
+   "home.check.watch_10000003bef1.gone": 0,
+   "home.check.watch_10000003dde0.problem": 0,
+   "home.check.watch_10000003dde0.gone": 0,
+   "home.check.watch_10000003fccf.problem": 0,
+   "home.check.watch_10000003fccf.gone": 0,
+   "home.check.watch_100000041bbe.problem": 0,
+   "home.check.watch_100000041bbe.gone": 0,
+   "home.check.watch_100000043aad.problem": 0,
+   "home.check.watch_100000043aad.gone": 0,
+   "home.check.watch_10000004599c.problem": 0,
+   "home.check.watch_10000004599c.gone": 0,
+   "home.check.watch_10000004788b.problem": 0,
+   "home.check.watch_10000004788b.gone": 0,
+   "home.check.watch_10000004977a.problem": 0,
+   "home.check.watch_10000004977a.gone": 0,
+   "home.check.watch_10000004d558.problem": 0,
+   "home.check.watch_10000004d558.gone": 0,
+   "home.check.watch_10000004f447.problem": 0,
+   "home.check.watch_10000004f447.gone": 0,
+   "home.check.watch_100000051336.problem": 0,
+   "home.check.watch_100000051336.gone": 0,
+   "home.check.watch_100000053225.problem": 0,
+   "home.check.watch_100000053225.gone": 0,
+   "home.check.watch_100000055114.problem": 0,
+   "home.check.watch_100000055114.gone": 0,
+   "home.check.watch_100000057003.problem": 0,
+   "home.check.watch_100000057003.gone": 0,
+   "home.check.watch_100000058ef2.problem": 0,
+   "home.check.watch_100000058ef2.gone": 0,
+   "home.check.watch_10000005ade1.problem": 0,
+   "home.check.watch_10000005ade1.gone": 0,
+   "home.check.watch_10000005ccd0.problem": 0,
+   "home.check.watch_10000005ccd0.gone": 0,
+   "home.check.watch_10000005ebbf.problem": 0,
+   "home.check.watch_10000005ebbf.gone": 0,
+   "home.check.watch_100000060aae.problem": 0,
+   "home.check.watch_100000060aae.gone": 0,
+   "home.check.watch_10000006299d.problem": 0,
+   "home.check.watch_10000006299d.gone": 0,
+   "home.check.watch_10000006677b.problem": 0,
+   "home.check.watch_10000006677b.gone": 0,
+   "home.check.watch_10000006866a.problem": 0,
+   "home.check.watch_10000006866a.gone": 0,
+   "home.checks.problem_count": 7
+  },
+  "checks": [
+   {
+    "key": "devices_offline",
+    "group": "devices_offline",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000000000",
+    "group": "watches",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000019223",
+    "group": "watches",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000032446",
+    "group": "watches",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000004b669",
+    "group": "watches",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000006488c",
+    "group": "watches",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "smoke_gas_co",
+    "group": "safety",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "door_window",
+    "group": "safety",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "zigbee",
+    "group": "devices_offline",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000001eef",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000003dde",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000005ccd",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000007bbc",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000009aab",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000000b99a",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000000d889",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000000f778",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000011667",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000013556",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000015445",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000017334",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000001b112",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000001d001",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000001eef0",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000020ddf",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000022cce",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000024bbd",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000026aac",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000002899b",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000002a88a",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000002c779",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000002e668",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000030557",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000034335",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000036224",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000038113",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000003a002",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000003bef1",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000003dde0",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000003fccf",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000041bbe",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000043aad",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000004599c",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000004788b",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000004977a",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000004d558",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000004f447",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000051336",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000053225",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000055114",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000057003",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000058ef2",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000005ade1",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000005ccd0",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000005ebbf",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_100000060aae",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000006299d",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000006677b",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_10000006866a",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": true,
+   "checks": {
+    "devices_offline": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Devices offline",
+     "group": "devices_offline",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.devices_offline_0",
+       "n": "Devices offline item 1",
+       "a": ""
+      },
+      {
+       "id": "sensor.devices_offline_1",
+       "n": "Devices offline item 2",
+       "a": ""
+      },
+      {
+       "id": "sensor.devices_offline_2",
+       "n": "Devices offline item 3",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "76b3fc00",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_low": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Low batteries",
+     "group": "batteries_low",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.batteries_low_0",
+       "n": "Low batteries item 1",
+       "a": ""
+      },
+      {
+       "id": "sensor.batteries_low_1",
+       "n": "Low batteries item 2",
+       "a": ""
+      },
+      {
+       "id": "sensor.batteries_low_2",
+       "n": "Low batteries item 3",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "6abceb11",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000000000": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 01",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.watch_100000000000_0",
+       "n": "Watch 01 item 1",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_100000000000_1",
+       "n": "Watch 01 item 2",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_100000000000_2",
+       "n": "Watch 01 item 3",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "db1849a7",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000019223": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 14",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.watch_100000019223_0",
+       "n": "Watch 14 item 1",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_100000019223_1",
+       "n": "Watch 14 item 2",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_100000019223_2",
+       "n": "Watch 14 item 3",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "e47a866f",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000032446": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 27",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.watch_100000032446_0",
+       "n": "Watch 27 item 1",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_100000032446_1",
+       "n": "Watch 27 item 2",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_100000032446_2",
+       "n": "Watch 27 item 3",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "f0d8254b",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000004b669": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 40",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.watch_10000004b669_0",
+       "n": "Watch 40 item 1",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_10000004b669_1",
+       "n": "Watch 40 item 2",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_10000004b669_2",
+       "n": "Watch 40 item 3",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "0a7ac3e6",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000006488c": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 53",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.watch_10000006488c_0",
+       "n": "Watch 53 item 1",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_10000006488c_1",
+       "n": "Watch 53 item 2",
+       "a": ""
+      },
+      {
+       "id": "sensor.watch_10000006488c_2",
+       "n": "Watch 53 item 3",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "2e66db1d",
+     "fix": "",
+     "quiet": false
+    },
+    "leak": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Water leak",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "smoke_gas_co": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Smoke, gas & CO",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "door_window": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Doors & windows",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "zigbee": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Zigbee",
+     "group": "devices_offline",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_critical": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Critical batteries",
+     "group": "batteries_critical",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "backups": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Backups",
+     "group": "system",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "system_health": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "System health",
+     "group": "system",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000001eef": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 02",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000003dde": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 03",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000005ccd": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 04",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000007bbc": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 05",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000009aab": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 06",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000000b99a": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 07",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000000d889": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 08",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000000f778": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 09",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000011667": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 10",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000013556": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 11",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000015445": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 12",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000017334": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 13",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000001b112": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 15",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000001d001": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 16",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000001eef0": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 17",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000020ddf": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 18",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000022cce": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 19",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000024bbd": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 20",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000026aac": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 21",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000002899b": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 22",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000002a88a": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 23",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000002c779": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 24",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000002e668": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 25",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000030557": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 26",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000034335": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 28",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000036224": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 29",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000038113": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 30",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000003a002": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 31",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000003bef1": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 32",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000003dde0": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 33",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000003fccf": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 34",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000041bbe": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 35",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000043aad": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 36",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000004599c": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 37",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000004788b": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 38",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000004977a": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 39",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000004d558": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 41",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000004f447": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 42",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000051336": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 43",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000053225": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 44",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000055114": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 45",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000057003": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 46",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000058ef2": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 47",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000005ade1": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 48",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000005ccd0": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 49",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000005ebbf": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 50",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_100000060aae": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 51",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000006299d": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 52",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000006677b": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 54",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_10000006866a": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 55",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "devices_offline",
+   "group": "devices_offline",
+   "board_group": "devices",
+   "row": "devices_offline",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.devices_offline.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.devices_offline.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "batteries_low",
+   "group": "batteries_low",
+   "board_group": "devices",
+   "row": "batteries_low",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "gone": null
+  },
+  {
+   "key": "watch_100000000000",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000000000.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000000000.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000019223",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000019223.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000019223.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000032446",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000032446.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000032446.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000004b669",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000004b669.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000004b669.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000006488c",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000006488c.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000006488c.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "leak",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.leak.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.leak.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "smoke_gas_co",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.smoke_gas_co.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.smoke_gas_co.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "door_window",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.door_window.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.door_window.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "zigbee",
+   "group": "devices_offline",
+   "board_group": "devices",
+   "row": "devices_offline",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.zigbee.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.zigbee.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "batteries_critical",
+   "group": "batteries_critical",
+   "board_group": "devices",
+   "row": "batteries_critical",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_critical.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   },
+   "gone": null
+  },
+  {
+   "key": "backups",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.backups.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.backups.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "system_health",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.system_health.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.system_health.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000001eef",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000001eef.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000001eef.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000003dde",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000003dde.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000003dde.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000005ccd",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000005ccd.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000005ccd.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000007bbc",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000007bbc.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000007bbc.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000009aab",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000009aab.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000009aab.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000000b99a",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000000b99a.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000000b99a.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000000d889",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000000d889.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000000d889.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000000f778",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000000f778.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000000f778.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000011667",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000011667.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000011667.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000013556",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000013556.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000013556.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000015445",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000015445.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000015445.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000017334",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000017334.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000017334.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000001b112",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000001b112.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000001b112.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000001d001",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000001d001.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000001d001.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000001eef0",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000001eef0.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000001eef0.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000020ddf",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000020ddf.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000020ddf.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000022cce",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000022cce.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000022cce.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000024bbd",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000024bbd.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000024bbd.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000026aac",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000026aac.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000026aac.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000002899b",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000002899b.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000002899b.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000002a88a",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000002a88a.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000002a88a.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000002c779",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000002c779.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000002c779.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000002e668",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000002e668.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000002e668.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000030557",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000030557.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000030557.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000034335",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000034335.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000034335.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000036224",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000036224.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000036224.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000038113",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000038113.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000038113.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000003a002",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000003a002.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000003a002.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000003bef1",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000003bef1.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000003bef1.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000003dde0",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000003dde0.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000003dde0.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000003fccf",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000003fccf.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000003fccf.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000041bbe",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000041bbe.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000041bbe.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000043aad",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000043aad.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000043aad.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000004599c",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000004599c.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000004599c.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000004788b",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000004788b.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000004788b.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000004977a",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000004977a.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000004977a.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000004d558",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000004d558.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000004d558.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000004f447",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000004f447.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000004f447.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000051336",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000051336.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000051336.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000053225",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000053225.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000053225.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000055114",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000055114.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000055114.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000057003",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000057003.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000057003.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000058ef2",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000058ef2.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000058ef2.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000005ade1",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000005ade1.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000005ade1.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000005ccd0",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000005ccd0.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000005ccd0.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000005ebbf",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000005ebbf.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000005ebbf.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_100000060aae",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_100000060aae.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_100000060aae.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000006299d",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000006299d.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000006299d.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000006677b",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000006677b.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000006677b.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_10000006866a",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_10000006866a.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_10000006866a.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · 7 problems in 70 checks",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 64,
+   "problems": 7,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

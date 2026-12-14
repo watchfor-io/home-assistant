@@ -1,0 +1,846 @@
+{
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.check.watch_3f9a1c2e5b7d.problem": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274204000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 1,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274210000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274209000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 2,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274210000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274215000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274214000,
+    "checks_truncated": true,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 3,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274215000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274220000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274219000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 4,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274220000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274225000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274224000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274225000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274230000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 1,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274229000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "problem",
+      "cause": "sensors_gone",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": true
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [
+    "watch_3f9a1c2e5b7d"
+   ],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 6,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274230000
+   },
+   "rules": {
+    "opened": [
+     "watch_3f9a1c2e5b7d.gone"
+    ],
+    "resolved": [],
+    "firing": [
+     "watch_3f9a1c2e5b7d.gone"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274235000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 1,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274234000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "problem",
+      "cause": "sensors_gone",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": true
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [
+    "watch_3f9a1c2e5b7d"
+   ],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 7,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274235000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "watch_3f9a1c2e5b7d.gone"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274240000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.backups.problem": 0,
+    "home.check.backups.gone": 0,
+    "home.check.watch_3f9a1c2e5b7d.problem": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274239000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "backups": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Backups",
+      "group": "system",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 8,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274240000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [
+     "watch_3f9a1c2e5b7d.gone"
+    ],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274245000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.watch_3f9a1c2e5b7d.problem": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274244000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 9,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274245000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274250000,
+   "home_checks_removed": [
+    "backups"
+   ],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 9,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274245000
+   }
+  },
+  {
+   "received_ms": 1797274255000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.watch_3f9a1c2e5b7d.problem": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274254000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 10,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274255000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274260000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.watch_3f9a1c2e5b7d.problem": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274259000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 11,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274260000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274265000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.check.watch_3f9a1c2e5b7d.problem": 0,
+    "home.check.watch_3f9a1c2e5b7d.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "refresh",
+    "sent_at": 1797274264000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     },
+     "watch_3f9a1c2e5b7d": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Freezer door",
+      "group": "watches",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 12,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274265000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  }
+ ]
+}

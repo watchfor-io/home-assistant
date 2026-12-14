@@ -1,0 +1,805 @@
+{
+ "fixture": "06-battery-levels.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 3901,
+  "schema_valid": true,
+  "issues": [],
+  "sender_ok": true
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · 2 problems: Low batteries, Critical batteries"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · 2 problems: Low batteries, Critical batteries",
+  "mode": "change",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.6.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": false
+  },
+  "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "ok",
+    "name": "Water leak",
+    "origin": "preset",
+    "since": null,
+    "summary": "3 leak sensors dry",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 3
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "binary_sensor.leak_kitchen",
+      "name": "Kitchen leak",
+      "area": "Kitchen",
+      "kind": "state",
+      "ok": true,
+      "state": "Dry",
+      "since": null,
+      "icon": "mdi:water-off",
+      "device_class": "moisture",
+      "integration": "zha",
+      "battery": null
+     },
+     {
+      "id": "binary_sensor.leak_bathroom",
+      "name": "Bathroom leak",
+      "area": "Bathroom",
+      "kind": "state",
+      "ok": true,
+      "state": "Dry",
+      "since": null,
+      "icon": "mdi:water-off",
+      "device_class": "moisture",
+      "integration": "zha",
+      "battery": null
+     },
+     {
+      "id": "binary_sensor.leak_boiler",
+      "name": "Boiler room leak",
+      "area": "Boiler room",
+      "kind": "state",
+      "ok": true,
+      "state": "Dry",
+      "since": null,
+      "icon": "mdi:water-off",
+      "device_class": "moisture",
+      "integration": "zha",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "smoke_gas_co",
+    "group": "safety",
+    "status": "ok",
+    "name": "Smoke, gas & CO",
+    "origin": "preset",
+    "since": null,
+    "summary": "2 alarms clear",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 2
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "binary_sensor.smoke_hall",
+      "name": "Hall smoke alarm",
+      "area": "Hall",
+      "kind": "state",
+      "ok": true,
+      "state": "Clear",
+      "since": null,
+      "icon": "",
+      "device_class": "smoke",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "binary_sensor.co_boiler",
+      "name": "Boiler CO alarm",
+      "area": "Boiler room",
+      "kind": "state",
+      "ok": true,
+      "state": "Clear",
+      "since": null,
+      "icon": "",
+      "device_class": "carbon_monoxide",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "devices_offline",
+    "group": "devices_offline",
+    "status": "ok",
+    "name": "Devices offline",
+    "origin": "preset",
+    "since": null,
+    "summary": "27 devices online",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 27
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "name": "Low batteries",
+    "origin": "preset",
+    "since": "2026-12-13T09:00:00Z",
+    "summary": "2 batteries low: Bedroom remote 8 %, Thermostat 18 %",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 2,
+     "ok": 5
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.bedroom_remote_battery",
+      "name": "Bedroom remote",
+      "area": "Bedroom",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": "2026-12-13T09:00:00Z",
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 8,
+       "level": "low",
+       "safety": false
+      }
+     },
+     {
+      "id": "sensor.thermostat_battery",
+      "name": "Thermostat",
+      "area": "Living room",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 18,
+       "level": "low",
+       "safety": false
+      }
+     },
+     {
+      "id": "sensor.hall_motion_battery",
+      "name": "Hall motion",
+      "area": "Hall",
+      "kind": "low_battery",
+      "ok": true,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 25,
+       "level": "ok",
+       "safety": false
+      }
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "problem",
+    "name": "Critical batteries",
+    "origin": "preset",
+    "since": "2026-12-14T07:40:00Z",
+    "summary": "2 batteries critical: Kitchen leak 8 %, Living room remote 4 %",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 2,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.leak_kitchen_battery",
+      "name": "Kitchen leak",
+      "area": "Kitchen",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": "2026-12-14T07:40:00Z",
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 8,
+       "level": "critical",
+       "safety": true
+      }
+     },
+     {
+      "id": "sensor.living_room_remote_battery",
+      "name": "Living room remote",
+      "area": "Living room",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 4,
+       "level": "critical",
+       "safety": false
+      }
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "name": "Backups",
+    "origin": "preset",
+    "since": null,
+    "summary": "Last backup today 03:12",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 1
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "backup.automatic",
+      "name": "Automatic backup",
+      "area": "",
+      "kind": "backup",
+      "ok": true,
+      "state": "Today 03:12",
+      "since": "2026-12-14T03:12:00Z",
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "ok",
+    "name": "System health",
+    "origin": "preset",
+    "since": null,
+    "summary": "No repairs, no updates waiting",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 4
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_3f9a1c2e5b7d",
+    "group": "watches",
+    "status": "ok",
+    "name": "Freezer door",
+    "origin": "watch",
+    "since": null,
+    "summary": "Closed",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 1
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "binary_sensor.freezer_door",
+      "name": "Freezer door",
+      "area": "Kitchen",
+      "kind": "state",
+      "ok": true,
+      "state": "Closed",
+      "since": null,
+      "icon": "",
+      "device_class": "door",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.leak.problem": 0,
+   "home.check.leak.gone": 0,
+   "home.check.smoke_gas_co.problem": 0,
+   "home.check.smoke_gas_co.gone": 0,
+   "home.check.devices_offline.problem": 0,
+   "home.check.devices_offline.gone": 0,
+   "home.check.batteries_low.problem": 1,
+   "home.check.batteries_low.gone": 0,
+   "home.check.batteries_critical.problem": 1,
+   "home.check.batteries_critical.gone": 0,
+   "home.check.backups.problem": 0,
+   "home.check.backups.gone": 0,
+   "home.check.system_health.problem": 0,
+   "home.check.system_health.gone": 0,
+   "home.check.watch_3f9a1c2e5b7d.problem": 0,
+   "home.check.watch_3f9a1c2e5b7d.gone": 0,
+   "home.checks.problem_count": 2
+  },
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "smoke_gas_co",
+    "group": "safety",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "devices_offline",
+    "group": "devices_offline",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "watch_3f9a1c2e5b7d",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "change",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "leak": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Water leak",
+     "group": "safety",
+     "sum": "3 leak sensors dry",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "smoke_gas_co": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Smoke, gas & CO",
+     "group": "safety",
+     "sum": "2 alarms clear",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "devices_offline": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Devices offline",
+     "group": "devices_offline",
+     "sum": "27 devices online",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_low": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Low batteries",
+     "group": "batteries_low",
+     "sum": "2 batteries low: Bedroom remote 8 %, Thermostat 18 %",
+     "since": "2026-12-13T09:00:00Z",
+     "failing": [
+      {
+       "id": "sensor.bedroom_remote_battery",
+       "n": "Bedroom remote",
+       "a": "Bedroom"
+      },
+      {
+       "id": "sensor.thermostat_battery",
+       "n": "Thermostat",
+       "a": "Living room"
+      }
+     ],
+     "more": 0,
+     "fp": "a9916afa",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_critical": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Critical batteries",
+     "group": "batteries_critical",
+     "sum": "2 batteries critical: Kitchen leak 8 %, Living room remote 4 %",
+     "since": "2026-12-14T07:40:00Z",
+     "failing": [
+      {
+       "id": "sensor.leak_kitchen_battery",
+       "n": "Kitchen leak",
+       "a": "Kitchen"
+      },
+      {
+       "id": "sensor.living_room_remote_battery",
+       "n": "Living room remote",
+       "a": "Living room"
+      }
+     ],
+     "more": 0,
+     "fp": "55f79555",
+     "fix": "",
+     "quiet": false
+    },
+    "backups": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Backups",
+     "group": "system",
+     "sum": "Last backup today 03:12",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "system_health": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "System health",
+     "group": "system",
+     "sum": "No repairs, no updates waiting",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_3f9a1c2e5b7d": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Freezer door",
+     "group": "watches",
+     "sum": "Closed",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "leak",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.leak.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.leak.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "smoke_gas_co",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.smoke_gas_co.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.smoke_gas_co.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "devices_offline",
+   "group": "devices_offline",
+   "board_group": "devices",
+   "row": "devices_offline",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.devices_offline.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.devices_offline.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "batteries_low",
+   "group": "batteries_low",
+   "board_group": "devices",
+   "row": "batteries_low",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "gone": null
+  },
+  {
+   "key": "batteries_critical",
+   "group": "batteries_critical",
+   "board_group": "devices",
+   "row": "batteries_critical",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_critical.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   },
+   "gone": null
+  },
+  {
+   "key": "backups",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.backups.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.backups.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "system_health",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.system_health.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.system_health.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_3f9a1c2e5b7d",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_3f9a1c2e5b7d.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_3f9a1c2e5b7d.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · 2 problems: Low batteries, Critical batteries",
+   "schema": "watchfor.report/v3",
+   "mode": "change",
+   "checks": 8,
+   "problems": 2,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

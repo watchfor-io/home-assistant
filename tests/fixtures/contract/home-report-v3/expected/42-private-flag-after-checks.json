@@ -1,0 +1,170 @@
+{
+ "fixture": "42-private-flag-after-checks.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 526,
+  "schema_valid": true,
+  "issues": [
+   "header_after_checks"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": ""
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "1 check reports a problem",
+  "mode": "change",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "",
+   "version": "0.6.0",
+   "platform_version": "",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "",
+   "language": "",
+   "private": true
+  },
+  "sent_at": 1797274203123,
+  "seq": 43,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "problem",
+    "name": "leak",
+    "origin": "preset",
+    "since": null,
+    "summary": "1 sensor reports a problem",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "",
+      "name": "Item 1",
+      "area": "",
+      "kind": "state",
+      "ok": false,
+      "state": "Wet",
+      "since": null,
+      "icon": "",
+      "device_class": "moisture",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.leak.problem": 1,
+   "home.check.leak.gone": 0,
+   "home.checks.problem_count": 1
+  },
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "change",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "leak": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "leak",
+     "group": "safety",
+     "sum": "1 sensor reports a problem",
+     "since": "",
+     "failing": [
+      {
+       "id": "",
+       "n": "Item 1",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "c5ddfeff",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "leak",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.leak.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.leak.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "1 check reports a problem",
+   "schema": "watchfor.report/v3",
+   "mode": "change",
+   "checks": 1,
+   "problems": 1,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 43,
+   "private": true,
+   "source": {
+    "kind": "home-assistant",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

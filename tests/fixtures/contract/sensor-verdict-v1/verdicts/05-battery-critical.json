@@ -1,0 +1,57 @@
+{
+ "v": 1,
+ "at": 1765533605,
+ "interval": 300,
+ "stale": false,
+ "units": "metric",
+ "groups": {
+  "battery": {
+   "level": 2,
+   "failing": 3,
+   "pending": 0,
+   "sensors": 14,
+   "fp": "13e53d16",
+   "more": 0,
+   "items": [
+    {
+     "k": "3f9a1c2e5b7d0003",
+     "n": "Front door lock battery",
+     "lvl": 2,
+     "cond": "below",
+     "v": 8,
+     "u": "%",
+     "th": 10,
+     "since": 1765533000,
+     "cls": "battery",
+     "dev": "c91e000000000003"
+    },
+    {
+     "k": "3f9a1c2e5b7d0007",
+     "n": "Garage door battery",
+     "a": "Garage",
+     "lvl": 1,
+     "cond": "below",
+     "v": 19,
+     "u": "%",
+     "th": 20,
+     "since": 1765510000,
+     "cls": "battery",
+     "dev": "c91e000000000007"
+    },
+    {
+     "k": "3f9a1c2e5b7d0006",
+     "n": "Hall motion battery",
+     "a": "Hall",
+     "lvl": 1,
+     "cond": "below",
+     "v": 18,
+     "u": "%",
+     "th": 20,
+     "since": 1765500000,
+     "cls": "battery",
+     "dev": "c91e000000000004"
+    }
+   ]
+  }
+ }
+}

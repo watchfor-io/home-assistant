@@ -1,0 +1,33 @@
+{
+ "description": "Pause and resume reset the report clock (alerting.homes.reset): the first alive ping after resume is a resumption, so the safety net never fires on the paused days; a report soon after keeps it at 0.",
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274204000,\"seq\":1,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274265000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274325000,
+   "home_reset": "paused"
+  },
+  {
+   "received_ms": 1797447005000,
+   "home_reset": "resumed"
+  },
+  {
+   "received_ms": 1797447015000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797447185000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797447184000,\"seq\":1,\"boot\":\"bootB00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797447245000,
+   "body": ""
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "rule_id": 9108,
+ "scheduler_id": 4242,
+ "message": "Alert Rule 9108 triggered",
+ "severity": "warning",
+ "generated_at": "2025-12-12T10:00:05Z",
+ "incident_start_time": "2025-12-12T10:00:05Z",
+ "metadata": {
+  "failure_threshold": 1,
+  "min_failed_probes": 1,
+  "expression": "metrics['sensors.unavailable.level'] >= 1",
+  "trigger_value": {
+   "success": true,
+   "metrics": {
+    "sensors.leak.level": 0,
+    "sensors.smoke_gas_co.level": 0,
+    "sensors.battery.level": 0,
+    "sensors.unavailable.level": 1,
+    "sensors.temperature.level": 0,
+    "sensors.humidity.level": 0,
+    "sensors.power.level": 0,
+    "sensors.illuminance.level": 0,
+    "sensors.other.level": 0
+   },
+   "response": {
+    "sensors": {
+     "v": 1,
+     "at": 1765533605,
+     "interval": 300,
+     "stale": false,
+     "units": "metric",
+     "groups": {
+      "unavailable": {
+       "level": 1,
+       "failing": 1,
+       "pending": 0,
+       "sensors": 41,
+       "fp": "02228dd7",
+       "more": 0,
+       "items": [
+        {
+         "k": "3f9a1c2e5b7d0004",
+         "n": "Hall motion",
+         "lvl": 1,
+         "cond": "unavailable",
+         "for": 1800,
+         "since": 1765531000,
+         "cls": "motion",
+         "dev": "c91e000000000004"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "confirmations": [
+   {
+    "prober_name": "sensor-judge",
+    "run_id": "sj-4242-1765533605",
+    "executed_at": "2025-12-12T10:00:05Z"
+   }
+  ],
+  "last_run_id": "sj-4242-1765533605",
+  "last_prober_name": "sensor-judge",
+  "also_failing_rule_ids": [],
+  "sensor_group": "unavailable"
+ }
+}

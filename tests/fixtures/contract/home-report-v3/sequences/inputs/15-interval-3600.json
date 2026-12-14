@@ -1,0 +1,36 @@
+{
+ "description": "A sender whose refresh interval is 3,600 s: the threshold is 2 × 3,600 + 60 = 7,260 s, so 25 and 60 min without a report are fine; 122 min is not.",
+ "opts": {
+  "silence_seconds": 7200
+ },
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274204000,\"seq\":1,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":3600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797275705000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797277805000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797280205000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797281525000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797281585000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797281584000,\"seq\":2,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":3600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797281645000,
+   "body": ""
+  }
+ ]
+}

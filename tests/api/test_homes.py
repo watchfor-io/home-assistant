@@ -1,0 +1,241 @@
+"""Homes (0.6.0): REST calls, the parsed objects and the home ping's answers."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+import json
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+from aiohttp import ClientConnectionError
+import pytest
+
+from custom_components.watchfor.api import (
+    Home,
+    HomeAlertRoute,
+    HomeTestResult,
+    WatchForClient,
+    WatchForConflictError,
+    WatchForConnectionError,
+    WatchForError,
+    WatchForRateLimitError,
+    send_home_ping,
+)
+
+from .fake_http import CallbackResult, FakeSession
+
+BASE = "https://watchfor.example/api/v1"
+PING = "https://ingest.example/p/home-token"
+WIRE = Path(__file__).parents[1] / "fixtures" / "contract" / "home-report-v3" / "wire"
+
+
+@pytest.fixture(autouse=True)
+def no_sleep() -> AsyncIterator[AsyncMock]:
+    with patch(
+        "custom_components.watchfor.api.client.asyncio.sleep", new=AsyncMock()
+    ) as sleep:
+        yield sleep
+
+
+def make_client(session: Any) -> WatchForClient:
+    return WatchForClient(session, "wf_live_test", server="https://watchfor.example")
+
+
+def rest(name: str) -> list[Any]:
+    data: list[Any] = json.loads((WIRE / "rest.json").read_text())[name]
+    return data
+
+
+async def test_create_home_from_the_contract() -> None:
+    """The contract's request goes as is; its answers parse, claim and all."""
+    fake = FakeSession()
+    request = rest("create_home_request")[1]
+    seen: list[dict[str, Any]] = []
+
+    def answer(url: str, **kwargs: Any) -> CallbackResult:
+        seen.append(kwargs)
+        return CallbackResult(status=200, payload=rest("create_home_response")[1])
+
+    fake.post(f"{BASE}/homes", callback=answer)
+    home = await make_client(fake).create_home(request, idempotency_key="k1")
+    assert seen[0]["json"] == request
+    assert seen[0]["headers"]["Idempotency-Key"] == "k1"
+    assert home.state == "active"
+    assert home.ping_url.startswith("https://")
+    assert home.claim is not None
+    assert home.claim.status == "linked"
+    assert "leak" in home.claim.linked
+    assert home.claim.not_carried == 1
+    for raw in rest("create_home_response"):
+        assert Home.from_api(raw).id
+
+
+async def test_a_post_with_idempotency_key_is_retried() -> None:
+    """A 503 on POST /homes: retried (the key makes it safe)."""
+    fake = FakeSession()
+    fake.post(f"{BASE}/homes", status=503)
+    fake.post(f"{BASE}/homes", payload=rest("create_home_response")[0])
+    home = await make_client(fake).create_home({}, idempotency_key="k2")
+    assert home.claim is None
+    fake.post(f"{BASE}/homes", exception=ClientConnectionError())
+    fake.post(f"{BASE}/homes", payload=rest("create_home_response")[0])
+    assert (await make_client(fake).create_home({}, idempotency_key="k3")).id
+
+
+async def test_a_blocked_claim_is_a_conflict() -> None:
+    """409 claim_blocked → WatchForConflictError."""
+    fake = FakeSession()
+    fake.post(
+        f"{BASE}/homes",
+        status=409,
+        payload={"error": {"code": "conflict", "reason": "claim_blocked"}},
+    )
+    with pytest.raises(WatchForConflictError):
+        await make_client(fake).create_home({}, idempotency_key="k")
+
+
+async def test_the_other_home_calls() -> None:
+    """GET, DELETE, PUT /checks, test alert, alert route."""
+    fake = FakeSession()
+    home_id = "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e"
+    fake.get(f"{BASE}/homes/{home_id}", payload=rest("home")[0])
+    fake.delete(f"{BASE}/homes/{home_id}", status=204)
+    fake.put(f"{BASE}/homes/{home_id}/checks", payload={"checks": []})
+    fake.post(
+        f"{BASE}/homes/{home_id}/test-alert",
+        payload={
+            "results": [
+                {
+                    "channel_type": "email",
+                    "channel_name": "Email",
+                    "ok": True,
+                    "error": None,
+                    "fault": None,
+                },
+                "junk",
+            ]
+        },
+    )
+    fake.get(
+        f"{BASE}/homes/{home_id}/alert-route",
+        payload={
+            "recipients": [{"kind": "email", "label": "o***@gmail.com"}, 7],
+            "nobody_told": False,
+        },
+    )
+    fake.post(
+        f"{BASE}/homes/{home_id}/alert-route",
+        payload={"kind": "email", "status": "ready", "to": "o***@gmail.com"},
+    )
+    fake.post(f"{BASE}/homes/{home_id}/alert-route", body="[]")
+    fake.post(f"{BASE}/homes/{home_id}/pause", payload={"id": home_id})
+    fake.post(
+        f"{BASE}/homes/{home_id}/resume",
+        payload={"id": home_id, "state": "waiting_first_report"},
+    )
+    client = make_client(fake)
+    assert (await client.get_home(home_id)).monitor_id
+    await client.delete_home(home_id)
+    await client.put_home_checks(home_id, [{"key": "leak"}])
+    assert fake.calls[2][2]["json"] == {"checks": [{"key": "leak"}]}
+    results = await client.home_test_alert(home_id)
+    assert results == (HomeTestResult("email", "Email", True, None),)
+    assert fake.calls[3][2]["json"] == {"row": "safety"}
+    route = await client.get_home_alert_route(home_id)
+    assert route.recipients[0].label == "o***@gmail.com"
+    assert not route.nobody_told
+    assert (await client.start_home_alert_route(home_id, "email"))["to"]
+    assert await client.start_home_alert_route(home_id, "email") == {}
+    await client.pause_home(home_id)
+    assert fake.calls[-1][2]["json"] == {"reason": "integration_removed"}
+    resumed = await client.resume_home(home_id)
+    assert resumed.state == "waiting_first_report"
+    assert fake.calls[-1][2]["json"] == {"reason": "user"}
+
+
+def test_tolerant_parsing() -> None:
+    """Missing fields become defaults; junk is skipped."""
+    home = Home.from_api({"claim_result": {"status": "deferred", "linked": "x"}})
+    assert home.state == "waiting_first_report"
+    assert home.claim is not None
+    assert home.claim.linked == ()
+    assert home.claim.not_carried == 0
+    assert HomeAlertRoute.from_api(None) == HomeAlertRoute((), False)
+    assert HomeTestResult.many({"results": "x"}) == ()
+
+
+async def test_home_ping_answers_from_the_contract() -> None:
+    """Status and headers as wire/ingest-responses.json lists them."""
+    for case in json.loads((WIRE / "ingest-responses.json").read_text()):
+        fake = FakeSession()
+        fake.post(PING, status=case["status"], headers=case["headers"])
+        body = None if case["request"]["kind"] == "alive" else '{"summary":"x"}'
+        if case["status"] == 429:
+            with pytest.raises(WatchForRateLimitError) as info:
+                await send_home_ping(fake, PING, body)
+            assert info.value.retry_after == float(case["headers"]["Retry-After"])
+            continue
+        if case["status"] >= 400:
+            with pytest.raises(WatchForError) as error:
+                await send_home_ping(fake, PING, body)
+            assert error.value.status == case["status"]
+            continue
+        answer = await send_home_ping(fake, PING, body, priority=True)
+        headers = case["headers"]
+        assert answer.status == case["status"]
+        assert answer.alive_seconds == int(headers["X-WatchFor-Alive-Seconds"])
+        assert answer.home_state == headers["X-WatchFor-Home-State"]
+        assert answer.coalesced is (case["status"] == 202)
+        sent = fake.calls[-1][2]["headers"]
+        assert ("X-WatchFor-Priority" in sent) is (body is not None)
+
+
+async def test_home_ping_odd_headers_and_errors() -> None:
+    """Out-of-range or garbled headers are ignored; the URL never leaks."""
+    fake = FakeSession()
+    fake.post(
+        PING,
+        status=200,
+        headers={
+            "X-WatchFor-Alive-Seconds": "5",
+            "Retry-After": "soon",
+        },
+    )
+    answer = await send_home_ping(fake, PING)
+    assert answer.alive_seconds is None
+    assert answer.retry_after is None
+    assert answer.home_state is None
+    fake.post(
+        PING,
+        status=200,
+        headers={"Retry-After": "-3", "X-WatchFor-Alive-Seconds": "abc"},
+    )
+    assert (await send_home_ping(fake, PING)).retry_after is None
+    fake.post(PING, exception=ClientConnectionError(f"cannot connect to {PING}"))
+    with pytest.raises(WatchForConnectionError) as info:
+        await send_home_ping(fake, PING)
+    assert "home-token" not in str(info.value)
+
+
+async def test_homes_available() -> None:
+    """GET /homes: 200 yes; 404 or 403 no; other errors are the caller's."""
+    for status, want in ((200, True), (404, False), (403, False)):
+        fake = FakeSession()
+        fake.get(
+            f"{BASE}/homes",
+            status=status,
+            payload={"object": "list", "data": []}
+            if status == 200
+            else {"error": {"code": "x", "message": "x"}},
+        )
+        assert await make_client(fake).homes_available() is want
+
+
+async def test_create_home_says_whether_it_made_the_home() -> None:
+    """201: made by this POST; 200: this install's home existed."""
+    for status, made in ((201, True), (200, False)):
+        fake = FakeSession()
+        fake.post(f"{BASE}/homes", status=status, payload=rest("home")[0])
+        home = await make_client(fake).create_home({}, idempotency_key="k")
+        assert home.created is made

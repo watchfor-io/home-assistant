@@ -1,0 +1,187 @@
+{
+ "fixture": "39-private-probe-gaps.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 951,
+  "schema_valid": true,
+  "issues": [
+   "private_fix_url",
+   "private_item_fields",
+   "private_item_state",
+   "private_key",
+   "private_name"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": ""
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "1 check reports a problem",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "",
+   "version": "0.6.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": true
+  },
+  "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 1,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "watch_1",
+    "group": "watches",
+    "status": "problem",
+    "name": "watch_1",
+    "origin": "preset",
+    "since": null,
+    "summary": "1 sensor reports a problem",
+    "cause": "",
+    "severity": "",
+    "fix_url": "https://my.home-assistant.io/redirect/entities/",
+    "counts": {
+     "problem": 1,
+     "ok": 1
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "",
+      "name": "Item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "Item 2",
+      "area": "",
+      "kind": "",
+      "ok": true,
+      "state": "Closed",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.watch_1.problem": 1,
+   "home.check.watch_1.gone": 0,
+   "home.checks.problem_count": 1
+  },
+  "checks": [
+   {
+    "key": "watch_1",
+    "group": "watches",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "watch_1": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "watch_1",
+     "group": "watches",
+     "sum": "1 sensor reports a problem",
+     "since": "",
+     "failing": [
+      {
+       "id": "",
+       "n": "Item 1",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "c5ddfeff",
+     "fix": "https://my.home-assistant.io/redirect/entities/",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "watch_1",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_1.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_1.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "1 check reports a problem",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 1,
+   "problems": 1,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
+   "private": true,
+   "source": {
+    "kind": "home-assistant",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

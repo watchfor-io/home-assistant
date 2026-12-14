@@ -1,0 +1,264 @@
+{
+ "fixture": "38-battery-level-only.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 1051,
+  "schema_valid": true,
+  "issues": [],
+  "sender_ok": true
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · checks"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · checks",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.6.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": false
+  },
+  "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "name": "Low batteries",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 1
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "binary_sensor.remote_battery_low",
+      "name": "Remote",
+      "area": "",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": null,
+       "level": "low",
+       "safety": false
+      }
+     },
+     {
+      "id": "sensor.thermostat_battery",
+      "name": "Thermostat",
+      "area": "",
+      "kind": "low_battery",
+      "ok": true,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 64,
+       "level": "ok",
+       "safety": false
+      }
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "problem",
+    "name": "Critical batteries",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "binary_sensor.leak_kitchen_battery_low",
+      "name": "Kitchen leak",
+      "area": "",
+      "kind": "low_battery",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": null,
+       "level": "critical",
+       "safety": true
+      }
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.batteries_low.problem": 1,
+   "home.check.batteries_low.gone": 0,
+   "home.check.batteries_critical.problem": 1,
+   "home.check.batteries_critical.gone": 0,
+   "home.checks.problem_count": 2
+  },
+  "checks": [
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "batteries_low": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Low batteries",
+     "group": "batteries_low",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "binary_sensor.remote_battery_low",
+       "n": "Remote",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "a8032da5",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_critical": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Critical batteries",
+     "group": "batteries_critical",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "binary_sensor.leak_kitchen_battery_low",
+       "n": "Kitchen leak",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "4e24e612",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "batteries_low",
+   "group": "batteries_low",
+   "board_group": "devices",
+   "row": "batteries_low",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "gone": null
+  },
+  {
+   "key": "batteries_critical",
+   "group": "batteries_critical",
+   "board_group": "devices",
+   "row": "batteries_critical",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_critical.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   },
+   "gone": null
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · checks",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 2,
+   "problems": 2,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

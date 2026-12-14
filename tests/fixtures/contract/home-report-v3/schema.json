@@ -1,0 +1,331 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://watchfor.io/schemas/watchfor.report.v3.sender.json",
+ "title": "watchfor.report/v3, sender contract",
+ "description": "What a conforming sender (the WatchFor integration for Home Assistant 0.6+) must produce. Receivers are more lenient (home-report-v3/README.md §2): anything this schema accepts that also passes the sender rules (README §3: at most 9,800 bytes of UTF-8, summary first, unique keys, …) normalises with nothing dropped. Generated from lib/homes/contract/report-v3.ts.",
+ "type": "object",
+ "properties": {
+  "summary": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 1000
+  },
+  "schema": {
+   "type": "string",
+   "const": "watchfor.report/v3"
+  },
+  "mode": {
+   "type": "string",
+   "enum": [
+    "refresh",
+    "change"
+   ]
+  },
+  "sent_at": {
+   "type": "integer",
+   "minimum": -9007199254740991,
+   "maximum": 9007199254740991,
+   "description": "unix ms, HA clock"
+  },
+  "seq": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 9007199254740991,
+   "description": "reports sent since this boot, strictly increasing (order guard)"
+  },
+  "boot": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_-]{16,64}$",
+   "description": "opaque id regenerated at every Home Assistant start or integration load"
+  },
+  "priority": {
+   "type": "string",
+   "enum": [
+    "safety"
+   ]
+  },
+  "source": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "type": "string",
+     "const": "home-assistant"
+    },
+    "name": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "version": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "platform_version": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "instance": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "time_zone": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^[A-Za-z][A-Za-z0-9_+-]{0,63}(?:\\/[A-Za-z0-9_+-]{1,63}){0,3}$"
+    },
+    "language": {
+     "type": "string",
+     "maxLength": 16,
+     "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+    },
+    "private": {
+     "type": "boolean",
+     "description": "private mode: verdicts and counts only, no names, ids, areas, integrations or battery %"
+    }
+   },
+   "required": [
+    "kind",
+    "name",
+    "version",
+    "instance"
+   ],
+   "additionalProperties": false
+  },
+  "interval": {
+   "type": "integer",
+   "minimum": 60,
+   "maximum": 3600,
+   "description": "seconds between refresh reports"
+  },
+  "checks": {
+   "maxItems": 64,
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/check"
+   }
+  },
+  "checks_truncated": {
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "summary",
+  "schema",
+  "mode",
+  "sent_at",
+  "seq",
+  "boot",
+  "source",
+  "interval",
+  "checks"
+ ],
+ "additionalProperties": false,
+ "$defs": {
+  "check": {
+   "type": "object",
+   "properties": {
+    "key": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9_]{0,47}$"
+    },
+    "origin": {
+     "type": "string",
+     "enum": [
+      "preset",
+      "watch"
+     ]
+    },
+    "group": {
+     "type": "string",
+     "enum": [
+      "safety",
+      "devices_offline",
+      "batteries_low",
+      "batteries_critical",
+      "system",
+      "watches"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "ok",
+      "problem",
+      "paused",
+      "unknown"
+     ]
+    },
+    "since": {
+     "type": "string",
+     "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8])))T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+     "format": "date-time"
+    },
+    "summary": {
+     "type": "string",
+     "maxLength": 1000
+    },
+    "cause": {
+     "type": "string",
+     "enum": [
+      "sensors_gone"
+     ]
+    },
+    "severity": {
+     "type": "string",
+     "enum": [
+      "critical",
+      "warning",
+      "notify"
+     ]
+    },
+    "fix_url": {
+     "type": "string",
+     "maxLength": 300,
+     "pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/redirect\\/[a-z0-9_]{1,64}\\/(?:\\?[A-Za-z0-9._~%=&+-]{1,200})?$"
+    },
+    "counts": {
+     "type": "object",
+     "properties": {
+      "problem": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "ok": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      }
+     },
+     "additionalProperties": false
+    },
+    "last_problem": {
+     "type": "object",
+     "properties": {
+      "at": {
+       "type": "string",
+       "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8])))T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+       "format": "date-time"
+      },
+      "cleared_at": {
+       "type": "string",
+       "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8])))T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+       "format": "date-time"
+      },
+      "cause": {
+       "type": "string",
+       "enum": [
+        "sensors_gone"
+       ]
+      },
+      "summary": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "at",
+      "cleared_at"
+     ],
+     "additionalProperties": false
+    },
+    "items": {
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/item"
+     }
+    },
+    "truncated": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "key",
+    "group",
+    "status"
+   ],
+   "additionalProperties": false
+  },
+  "item": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "name": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "area": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "kind": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "state": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "since": {
+     "type": "string",
+     "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8])))T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+     "format": "date-time"
+    },
+    "icon": {
+     "type": "string",
+     "maxLength": 70,
+     "pattern": "^mdi:[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "device_class": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+    },
+    "integration": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "battery": {
+     "type": "object",
+     "properties": {
+      "pct": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "level": {
+       "type": "string",
+       "enum": [
+        "ok",
+        "low",
+        "critical"
+       ]
+      },
+      "safety": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "level",
+      "safety"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "ok"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

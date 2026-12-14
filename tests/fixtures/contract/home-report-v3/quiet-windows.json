@@ -1,0 +1,125 @@
+{
+ "description": "A home's quiet window (README §8): wall clock in the home's time zone, start inclusive, end exclusive, start > end crosses midnight, start == end or null = off.",
+ "cases": [
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-14T19:59:00Z",
+   "wall_clock": "21:59",
+   "inside": false
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-14T20:00:00Z",
+   "wall_clock": "22:00",
+   "inside": true
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-15T01:00:00Z",
+   "wall_clock": "03:00",
+   "inside": true
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-15T04:59:00Z",
+   "wall_clock": "06:59",
+   "inside": true
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-15T05:00:00Z",
+   "wall_clock": "07:00",
+   "inside": false
+  },
+  {
+   "quiet_start": "08:00",
+   "quiet_end": "17:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-14T10:00:00Z",
+   "wall_clock": "12:00",
+   "inside": true
+  },
+  {
+   "quiet_start": "08:00",
+   "quiet_end": "17:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-14T15:00:00Z",
+   "wall_clock": "17:00",
+   "inside": false
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "22:00",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-14T21:00:00Z",
+   "wall_clock": "23:00",
+   "inside": false
+  },
+  {
+   "quiet_start": null,
+   "quiet_end": null,
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-12-14T21:00:00Z",
+   "wall_clock": "23:00",
+   "inside": false
+  },
+  {
+   "quiet_start": "02:00",
+   "quiet_end": "03:30",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-03-29T00:59:00Z",
+   "wall_clock": "02:59",
+   "inside": true
+  },
+  {
+   "quiet_start": "02:00",
+   "quiet_end": "03:30",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-03-29T01:00:00Z",
+   "wall_clock": "04:00",
+   "inside": false
+  },
+  {
+   "quiet_start": "03:00",
+   "quiet_end": "03:30",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-10-25T00:10:00Z",
+   "wall_clock": "03:10",
+   "inside": true
+  },
+  {
+   "quiet_start": "03:00",
+   "quiet_end": "03:30",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-10-25T01:10:00Z",
+   "wall_clock": "03:10",
+   "inside": true
+  },
+  {
+   "quiet_start": "03:00",
+   "quiet_end": "03:30",
+   "time_zone": "Europe/Vilnius",
+   "at": "2026-10-25T01:40:00Z",
+   "wall_clock": "03:40",
+   "inside": false
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "time_zone": "America/New_York",
+   "at": "2026-12-15T03:30:00Z",
+   "wall_clock": "22:30",
+   "inside": true
+  }
+ ]
+}

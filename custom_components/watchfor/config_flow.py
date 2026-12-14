@@ -13,7 +13,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from dataclasses import replace
+import hashlib
+import json
 import logging
+import re
+import time
 from typing import Any, override
 from urllib.parse import urlsplit
 
@@ -43,6 +48,7 @@ import probatio
 
 from . import describe
 from .api import (
+    Home,
     Plan,
     WatchForAuthenticationError,
     WatchForClient,
@@ -67,6 +73,7 @@ from .const import (
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_IGNORE_ORPHANED,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
@@ -74,6 +81,7 @@ from .const import (
     CONF_ORGANIZATION_NAME,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
+    CONF_PRIVATE_MODE,
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
@@ -98,6 +106,19 @@ from .const import (
 )
 from .discovery import Suggestion, async_discover, battery_count
 from .heartbeats import async_create_heartbeat, async_monitor_tags, monitor_name
+from .home import (
+    MODE_HOME,
+    MODE_LEGACY,
+    STATE_PAUSED,
+    STATE_WAITING_FOR_SLOT,
+    assign_check_keys,
+    async_instance_hash,
+    check_defs,
+    home_data,
+    home_name,
+    registration_body,
+    watched_lines,
+)
 from .options_flow import (
     CONF_DEVICE_INTEGRATIONS,
     WatchForOptionsFlow,
@@ -110,10 +131,34 @@ from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 
 _LOGGER = logging.getLogger(__name__)
 
+# The links WatchFor may hand out (contract rest.ts): Home Assistant opens
+# nothing else.
+TELEGRAM_LINK_RE = re.compile(
+    r"https://t\.me/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}", re.ASCII
+)
+PLAY_URL_RE = re.compile(
+    r"https://play\.google\.com/store/apps/details\?id=io\.watchfor\.android"
+    r"(?:&[A-Za-z0-9._~%=-]{1,100})?",
+    re.ASCII,
+)
+QR_URL_RE = re.compile(
+    r"(https://[a-z0-9.-]{1,253}(?::[0-9]{1,5})?)"
+    r"/api/v1/homes/[0-9a-f-]{36}/alert-route/app-qr\.png",
+    re.ASCII,
+)
+
 CONF_OUTSIDE = "outside_checks"
+# Telegram pairing in the onboarding: look every 5 s, for up to 5 minutes.
+TELEGRAM_POLL_SECONDS = 5.0
+TELEGRAM_WAIT_SECONDS = 300.0
 CONF_CHECK_REACHABLE = "check_reachable"
 CONF_SUGGESTIONS = "suggestions"
 OUTSIDE_INTERVAL = 300
+
+
+def markdown_text(text: str) -> str:
+    """Text shown in a flow's markdown as written (``o***@…`` is no bold)."""
+    return "".join(f"\\{ch}" if ch in "\\`*_[]<>#|" else ch for ch in text)
 
 
 def valid_server(server: str) -> bool:
@@ -161,6 +206,24 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self._region: Region | None = None
         self._analyze_task: asyncio.Task[None] | None = None
         self._created: list[str] = []
+        # One home, one channel (0.6.0): the home WatchFor registered, the
+        # options to create the entry with, and the onboarding's last word.
+        self._home: Home | None = None
+        # The entry was made (else closing the flow removes the new home).
+        self._finished = False
+        # This flow's POST created the home (never remove one that existed),
+        # or resumed a paused one (paused again if the setup is closed).
+        self._home_created = False
+        self._home_resumed = False
+        # WatchFor has homes for this organization (None: not asked yet).
+        self._homes: bool | None = None
+        self._options: dict[str, Any] = {}
+        self._onboarding_result = ""
+        self._telegram_task: asyncio.Task[bool] | None = None
+        self._telegram_link = ""
+        self._app_links: dict[str, str] = {}
+        # Private mode, as chosen in setup (off unless chosen).
+        self._private = False
 
     @property
     @override
@@ -535,9 +598,19 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             }
         ):
             found.insert(0, describe.text(lang, "zigbee_found", names=", ".join(names)))
+        used = str(plan.monitors_used if plan else self._monitor_count)
         return {
+            # One monitor for the whole home, or one per watch (no homes).
+            "plan_line": describe.text(
+                lang,
+                "plan_line_home" if self._homes else "plan_line_monitors",
+                plan=plan.name if plan else "?",
+                used=used,
+                limit=limit,
+                free_slots=slots,
+            ),
             "plan": plan.name if plan else "?",
-            "used": str(plan.monitors_used if plan else self._monitor_count),
+            "used": used,
             "limit": limit,
             "free_slots": slots,
             "monitors": str(self._monitor_count),
@@ -557,12 +630,20 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """What should WatchFor watch? (pre-ticked; one click to start)."""
         errors: dict[str, str] = {}
+        if self._homes is None and self._client is not None:
+            try:
+                self._homes = await self._client.homes_available()
+            except WatchForError as err:
+                _LOGGER.debug("Homes not known (%s): monitors per watch", err)
+                self._homes = False
         placeholders = self._package_placeholders()
         if user_input is not None:
             needed = self._monitors_needed(user_input)
             plan = self._plan
             if (
-                plan is not None
+                # A home is one monitor, however many watches it has.
+                not self._homes
+                and plan is not None
                 and plan.monitors_left is not None
                 and needed > plan.monitors_left
             ):
@@ -572,7 +653,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._package_input = dict(user_input)
                 return await self.async_step_outside()
             else:
-                return await self._async_start_monitoring(user_input)
+                self._package_input = dict(user_input)
+                return await self.async_step_privacy()
         placeholders.setdefault("needed", "0")
         return self.async_show_form(
             step_id="package",
@@ -600,7 +682,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 and needed > plan.monitors_left
             ):
                 merged[CONF_OUTSIDE] = False
-            return await self._async_start_monitoring(merged)
+            self._package_input = merged
+            return await self.async_step_privacy()
         if self._diagnosis is None:
             self._diagnosis = await async_diagnose(client, self._public_url)
             if self._diagnosis.reachable:
@@ -633,6 +716,32 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             last_step=True,
         )
 
+    async def async_step_privacy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Sensor names in WatchFor, or private (verdicts and counts only)?"""
+        if not self._can_write:
+            # A read-only key sends nothing about the home.
+            return await self._async_start_monitoring(self._package_input)
+        return self.async_show_menu(
+            step_id="privacy",
+            menu_options=["share_names", "private_names"],
+            description_placeholders={"privacy_url": PRIVACY_URL},
+        )
+
+    async def async_step_share_names(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reports name the sensors, rooms and battery levels."""
+        return await self._async_start_monitoring(self._package_input)
+
+    async def async_step_private_names(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Private mode: names stay in Home Assistant."""
+        self._private = True
+        return await self._async_start_monitoring(self._package_input)
+
     def _monitors_needed(self, user_input: Mapping[str, Any]) -> int:
         count = sum(1 for key in ALL_PRESETS if user_input.get(key))
         count += len(user_input.get(CONF_SUGGESTIONS) or [])
@@ -648,7 +757,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         presets = {key: bool(user_input.get(key)) for key in ALL_PRESETS}
         advanced = user_input.get("advanced") or {}
         chosen = set(user_input.get(CONF_SUGGESTIONS) or [])
-        watches = [s.spec for s in self._suggestions if s.key in chosen]
+        watches = [dict(s.spec) for s in self._suggestions if s.key in chosen]
         options: dict[str, Any] = {
             CONF_PRESETS: presets,
             CONF_WATCHES: watches,
@@ -663,6 +772,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 if str(t).strip()
             ],
             CONF_IGNORE_ORPHANED: bool(advanced.get(CONF_IGNORE_ORPHANED, True)),
+            CONF_PRIVATE_MODE: self._private,
             # Phones' batteries running low is normal: not device health.
             CONF_BATTERY_INTEGRATIONS_EXCLUDED: list(
                 DEFAULT_BATTERY_INTEGRATIONS_EXCLUDED
@@ -673,6 +783,40 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             options[CONF_DEVICE_INTEGRATIONS_EXCLUDED] = excluded_integrations(
                 listed, advanced[CONF_DEVICE_INTEGRATIONS], []
             )
+        # Check keys before WatchFor knows any: Safety watches take their
+        # kind's preset key (named "Water leak" even in private mode).
+        assign_check_keys(self.hass, options[CONF_WATCHES], set())
+        if self._can_write:
+            self._home = await self._async_register_home(client, options)
+        waiting = self._home is not None and self._home.state == STATE_WAITING_FOR_SLOT
+        if self._home is not None and not waiting:
+            # One channel for the whole home: no monitor per watch. The home's
+            # monitor is kept as the online heartbeat too, so an older
+            # version (a downgrade) still has its dead-man switch.
+            self._entry_data[CONF_HEARTBEATS] = {
+                PRESET_ALIVE: {
+                    "monitor_id": self._home.monitor_id,
+                    "ping_url": self._home.ping_url,
+                    "name": home_name(self.hass),
+                }
+            }
+            self._entry_data[CONF_HOME] = {
+                **home_data(self._home, mode=MODE_HOME, previous={}),
+                "registered": sorted(d.key for d in check_defs(self.hass, options)),
+                "private_sent": self._private,
+            }
+            if user_input.get(CONF_OUTSIDE) and self._diagnosis and self._region:
+                await self._async_create_outside(client, options)
+            self._options = options
+            return await self.async_step_watched()
+        if self._home is not None:
+            # No free home on the plan: a monitor per watch until one is free;
+            # the claim then makes them one home by itself.
+            self._entry_data[CONF_HOME] = {
+                **home_data(self._home, mode=MODE_LEGACY, previous={}),
+                "registered": sorted(d.key for d in check_defs(self.hass, options)),
+                "private_sent": self._private,
+            }
         heartbeats: dict[str, Any] = {}
         failed: list[str] = []
         if self._can_write:
@@ -707,11 +851,16 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         created = "\n".join(f"• {name}" for name in self._created) or "—"
         if self.unique_id:
             self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
+        self._finished = True
         return self.async_create_entry(
             title=title,
             data=self._entry_data,
             options=options,
-            description="created_partial" if failed else "created",
+            description="created_partial"
+            if failed
+            else "created_waiting"
+            if waiting
+            else "created",
             description_placeholders={
                 "created": created,
                 "failed": "\n".join(f"• {item}" for item in failed),
@@ -719,6 +868,316 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 "dashboard_url": f"{self._server}/dashboard",
             },
         )
+
+    async def _async_register_home(
+        self, client: WatchForClient, options: Mapping[str, Any]
+    ) -> Home | None:
+        """``POST /homes`` for a new install (no claim: nothing made yet).
+
+        None when WatchFor has no homes for this organization (yet), or
+        anything else goes wrong: the install then gets a monitor per watch,
+        as before 0.6.0.
+        """
+        instance = await async_instance_hash(self.hass)
+        body = registration_body(self.hass, instance, options, private=self._private)
+        # Per attempt: this flow and this body (a double submit gets the
+        # same answer; a later setup asks afresh, never a cached old home).
+        key = hashlib.sha256(
+            json.dumps([self.flow_id, body], sort_keys=True).encode()
+        ).hexdigest()[:32]
+        try:
+            home = await client.create_home(body, idempotency_key=key)
+        except WatchForError as err:
+            _LOGGER.debug("No home in WatchFor (%s): a monitor per watch", err)
+            return None
+        if not home.id or not home.ping_url:
+            return None
+        # Only a home this POST made (201) is removed if the setup is closed.
+        self._home_created = home.created
+        if home.state == STATE_PAUSED:
+            # Added again after a removal that paused it: watched again.
+            try:
+                resumed = await client.resume_home(home.id)
+            except WatchForError as err:
+                _LOGGER.debug("Home not resumed: %s", err)
+            else:
+                self._home_resumed = True
+                home = replace(
+                    resumed,
+                    ping_url=home.ping_url,
+                    claim=home.claim,
+                    created=home.created,
+                )
+        return home
+
+    # ------------------------------------------------------- step 4 (homes)
+
+    def _test_row(self) -> str:
+        """The alerting row a test alert goes through: Safety when there is one."""
+        groups = {d.group for d in check_defs(self.hass, self._options)}
+        for row in (
+            "safety",
+            "devices_offline",
+            "batteries_critical",
+            "system",
+            "watches",
+            "batteries_low",
+        ):
+            if row in groups:
+                return row
+        return "safety"
+
+    async def _route_text(self) -> tuple[str, bool]:
+        """Who hears of a problem now ("Alerts go to o***@gmail.com").
+
+        True when nobody would be told (email then comes first).
+        """
+        lang = describe.language(self.hass)
+        assert self._client is not None
+        assert self._home is not None
+        try:
+            route = await self._client.get_home_alert_route(self._home.id)
+        except WatchForError as err:
+            _LOGGER.debug("Alert route not read: %s", err)
+            return "", False
+        if route.nobody_told or not route.recipients:
+            return describe.text(lang, "home_nobody"), True
+        return (
+            describe.text(
+                lang,
+                "home_route_email",
+                to=markdown_text(
+                    ", ".join(r.label for r in route.recipients if r.label) or "—"
+                ),
+            ),
+            False,
+        )
+
+    async def async_step_watched(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Here's what's watched; test alert; where alerts go; finish."""
+        result, self._onboarding_result = self._onboarding_result, ""
+        recipient, nobody = await self._route_text()
+        return self.async_show_menu(
+            step_id="watched",
+            # Nobody would be told: one-click email before anything else.
+            menu_options=["email", "finish", "test_alert", "telegram", "app"]
+            if nobody
+            else ["finish", "email", "test_alert", "telegram", "app"],
+            description_placeholders={
+                "home": home_name(self.hass),
+                "watched": "\n".join(
+                    f"- {line}" for line in watched_lines(self.hass, self._options)
+                ),
+                "recipient": recipient,
+                # A quote, so it stands out; masked labels ("o***@…") are
+                # escaped, never markdown.
+                "result": f"> {markdown_text(result)}" if result else "",
+            },
+        )
+
+    async def async_step_test_alert(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Send a test alert through the Safety row's channels; say how it went."""
+        assert self._client is not None
+        assert self._home is not None
+        lang = describe.language(self.hass)
+        try:
+            results = await self._client.home_test_alert(
+                self._home.id, self._test_row()
+            )
+        except WatchForError as err:
+            self._onboarding_result = describe.text(
+                lang, "home_test_failed", error=err.message[:200]
+            )
+            return await self.async_step_watched()
+        sent = [r for r in results if r.ok]
+        failed = [r for r in results if not r.ok]
+        if sent:
+            self._onboarding_result = describe.text(
+                lang,
+                "home_test_ok",
+                channels=", ".join(r.channel_name or r.channel_type for r in sent),
+            )
+        elif failed:
+            self._onboarding_result = describe.text(
+                lang,
+                "home_test_failed",
+                error="; ".join((r.error or r.channel_type)[:120] for r in failed),
+            )
+        else:
+            self._onboarding_result = describe.text(lang, "home_test_none")
+        return await self.async_step_watched()
+
+    async def async_step_email(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Alerts to the account's email (one click)."""
+        assert self._client is not None
+        assert self._home is not None
+        lang = describe.language(self.hass)
+        try:
+            answer = await self._client.start_home_alert_route(self._home.id, "email")
+        except WatchForError as err:
+            self._onboarding_result = describe.text(
+                lang, "home_test_failed", error=err.message[:200]
+            )
+        else:
+            self._onboarding_result = describe.text(
+                lang, "home_route_email", to=str(answer.get("to") or "—")
+            )
+        return await self.async_step_watched()
+
+    async def async_step_app(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The WatchFor app: an install link and a QR code, then back."""
+        assert self._client is not None
+        assert self._home is not None
+        if user_input is not None:
+            return await self.async_step_watched()
+        lang = describe.language(self.hass)
+        try:
+            answer = await self._client.start_home_alert_route(self._home.id, "app")
+        except WatchForError as err:
+            self._onboarding_result = describe.text(
+                lang, "home_test_failed", error=err.message[:200]
+            )
+            return await self.async_step_watched()
+        play_url = str(answer.get("play_url") or "")
+        qr_url = str(answer.get("qr_url") or "")
+        if not PLAY_URL_RE.fullmatch(play_url):
+            # Only the app's own Play page is ever shown.
+            self._onboarding_result = describe.text(lang, "home_link_invalid")
+            return await self.async_step_watched()
+        # The QR image only from the WatchFor this install talks to.
+        qr = QR_URL_RE.fullmatch(qr_url)
+        self._app_links = {
+            "play_url": play_url,
+            "qr": describe.text(lang, "app_qr", url=qr_url)
+            if qr and qr.group(1) == self._server
+            else "",
+        }
+        return self.async_show_form(
+            step_id="app",
+            data_schema=probatio.Schema({}),
+            description_placeholders=self._app_links,
+        )
+
+    async def async_step_telegram(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Telegram: open the bot link; we wait (up to 5 min) until it's paired."""
+        assert self._client is not None
+        assert self._home is not None
+        if self._telegram_task is not None and self._telegram_task.done():
+            return self.async_show_progress_done(next_step_id="telegram_done")
+        if self._telegram_task is None:
+            lang = describe.language(self.hass)
+            try:
+                answer = await self._client.start_home_alert_route(
+                    self._home.id, "telegram"
+                )
+            except WatchForError as err:
+                self._onboarding_result = describe.text(
+                    lang, "home_test_failed", error=err.message[:200]
+                )
+                return await self.async_step_watched()
+            link = str(answer.get("link") or "")
+            if not TELEGRAM_LINK_RE.fullmatch(link):
+                self._onboarding_result = describe.text(lang, "home_link_invalid")
+                return await self.async_step_watched()
+            self._telegram_link = link
+            self._telegram_task = self.hass.async_create_task(
+                self._async_wait_telegram(), "watchfor telegram pairing"
+            )
+        return self.async_show_progress(
+            step_id="telegram",
+            progress_action="telegram",
+            progress_task=self._telegram_task,
+            description_placeholders={"link": self._telegram_link},
+        )
+
+    async def _async_wait_telegram(self) -> bool:
+        """Poll ``GET …/alert-route`` until Telegram is among the recipients."""
+        assert self._client is not None
+        assert self._home is not None
+        deadline = time.monotonic() + TELEGRAM_WAIT_SECONDS
+        while time.monotonic() < deadline:
+            await asyncio.sleep(TELEGRAM_POLL_SECONDS)
+            try:
+                route = await self._client.get_home_alert_route(self._home.id)
+            except WatchForError:
+                continue
+            if any(r.kind == "telegram" for r in route.recipients):
+                return True
+        return False
+
+    async def async_step_telegram_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Back to the menu with the outcome."""
+        task, self._telegram_task = self._telegram_task, None
+        paired = task is not None and not task.cancelled() and task.result()
+        self._onboarding_result = describe.text(
+            describe.language(self.hass),
+            "home_route_telegram" if paired else "home_route_pending",
+        )
+        return await self.async_step_watched()
+
+    async def async_step_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the entry: the first report goes out within seconds."""
+        assert self._home is not None
+        title = self._entry_data.get(CONF_ORGANIZATION_NAME) or "WatchFor"
+        if self.unique_id:
+            self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
+        self._finished = True
+        return self.async_create_entry(
+            title=title,
+            data=self._entry_data,
+            options=self._options,
+            description="created_home_more" if self._created else "created_home",
+            description_placeholders={
+                "home": home_name(self.hass),
+                "home_url": self._home.dashboard_url
+                or f"{self._server}/dashboard/organization/homes",
+                "created": "\n".join(f"• {name}" for name in self._created) or "—",
+                "privacy_url": PRIVACY_URL,
+            },
+        )
+
+    @callback
+    def async_remove(self) -> None:
+        """Closed before "Finish setup": the home is put back as it was.
+
+        A home this setup made goes (no orphan); one it resumed is paused
+        again; one that existed is left alone. The monitors per watch of a
+        waiting home are left alone too: the flow made the entry for them.
+        """
+        if (
+            self._finished
+            or not (self._home_created or self._home_resumed)
+            or self._home is None
+            or self._client is None
+        ):
+            return
+        client, home_id, created = self._client, self._home.id, self._home_created
+
+        async def remove() -> None:
+            try:
+                if created:
+                    await client.delete_home(home_id)
+                else:
+                    # It was paused before this setup resumed it: paused again.
+                    await client.pause_home(home_id)
+            except WatchForError as err:
+                _LOGGER.debug("Home of a closed setup not put back: %s", err)
+
+        self.hass.async_create_background_task(remove(), "watchfor setup closed")
 
     async def _async_create_outside(
         self, client: WatchForClient, options: Mapping[str, Any]

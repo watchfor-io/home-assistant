@@ -1019,6 +1019,145 @@ S["issues"]["z2m_restart"] = {
     "fix_flow": z2m_flow,
 }
 
+
+# ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
+S["config"]["step"]["watched"] = {
+    "title": "Almost done",
+    "description": "**{home}** now reports to WatchFor as one home. What's watched:\n{watched}\n\n{recipient}\n\n{result}\n\nEverything below is optional; you can change it later in WatchFor.",
+    "menu_options": {
+        "test_alert": "Send me a test alert",
+        "telegram": "Get alerts in Telegram",
+        "app": "Get alerts in the WatchFor app",
+        "email": "Get alerts by email",
+        "finish": "Finish setup",
+    },
+    "menu_option_descriptions": {
+        "test_alert": "It goes out now, the same way a real alert would.",
+        "telegram": "Opens the WatchFor bot: press Start, then come back.",
+        "app": "Push alerts on your phone.",
+        "email": "To the email address of your WatchFor account.",
+        "finish": "The home shows up in WatchFor within seconds.",
+    },
+}
+S["config"]["step"]["app"] = {
+    "title": "WatchFor app",
+    "description": "1. Install the app: [Google Play]({play_url}){qr}\n\nSign in with your WatchFor account and alerts for this home arrive as push notifications. Press **Submit** to go back.",
+}
+S["config"]["progress"]["telegram"] = (
+    "Open [the WatchFor bot in Telegram]({link}) on your phone or computer and press **Start**. This window moves on by itself once Telegram is connected (up to 5 minutes)."
+)
+S["config"]["create_entry"]["created_home_more"] = (
+    "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["config"]["create_entry"]["created_home"] = (
+    "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["config"]["step"]["telegram"] = {"title": "Connect Telegram"}
+S["options"]["step"]["advanced"]["data"]["battery_critical"] = "Critical battery limit"
+S["options"]["step"]["advanced"]["data"]["battery_critical_safety"] = (
+    "Critical limit for safety sensors"
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_threshold"] = (
+    "A battery at or below this counts as low."
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_critical"] = (
+    "A battery at or below this is critical: WatchFor tells you at once. It can't be higher than the low limit."
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_critical_safety"] = (
+    "The same for batteries of leak, smoke, gas and door sensors that a Safety watch covers: they warn earlier."
+)
+S["options"]["error"]["critical_above_low"] = (
+    "A critical limit can't be higher than the low battery limit."
+)
+S["options"]["error"]["safety_below_critical"] = (
+    "The limit for safety sensors can't be lower than the critical limit."
+)
+S["options"]["step"]["advanced"]["description"] = "{home_note}"
+S["options"]["step"]["gone"]["description"] += "\n\n{home_note}"
+S["options"]["step"]["gone"]["data"]["new_safety_sensor"] = (
+    "A new leak, smoke or door sensor is paired"
+)
+S["options"]["step"]["gone"]["data_description"]["new_safety_sensor"] = (
+    "Add it to the Safety watch of its kind by itself, or ask in Repairs first."
+)
+S["selector"]["new_safety_sensor"] = {
+    "options": {"auto": "Add it automatically", "ask": "Ask me first"}
+}
+S["config"]["step"]["privacy"] = {
+    "title": "Sensor names in WatchFor?",
+    "description": "WatchFor has to know when something is wrong. It doesn't have to know what your sensors are called. Choose what the reports to WatchFor contain ([what leaves your home]({privacy_url})).\n\nIn private mode an alert says “Water leak · 1 sensor reports a problem”, and you open Home Assistant to see which one. You can change this later under Configure › Advanced settings.",
+    "menu_options": {
+        "share_names": "Share sensor names (more useful alerts)",
+        "private_names": "Private: names stay in Home Assistant",
+    },
+    "menu_option_descriptions": {
+        "share_names": "Alerts name the sensor, room and battery level: “Kitchen leak: wet”.",
+        "private_names": "Only problems and counts leave your home. Your own watches are called “Watch 1”, “Watch 2” …",
+    },
+}
+S["options"]["step"]["advanced"]["data"]["private_mode"] = (
+    "Private mode: names stay in Home Assistant"
+)
+S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
+    "Reports send only problems and counts: no sensor, device or room names, no entity IDs, no battery percentages, and your own watches are called “Watch 1”, “Watch 2” … An alert then says “Water leak · 1 sensor reports a problem”, and you open Home Assistant to see which one."
+)
+S["issues"]["home_waiting_for_slot"] = {
+    "title": "Your WatchFor home is waiting for a free slot",
+    "description": "The WatchFor plan of {organization} has no free home slot, so WatchFor doesn't watch this home as one home yet. Watches that already had their own WatchFor monitor keep it until then. Free a slot or upgrade the plan; Home Assistant switches over by itself.",
+}
+S["issues"]["home_claim_blocked"] = {
+    "title": "WatchFor couldn't group this home's watches yet",
+    "description": "{reason}\n\nWatchFor changed nothing: each watch keeps its own WatchFor monitor and alerts as before. Check your homes in WatchFor ({url}); Home Assistant tries again every few hours.",
+}
+S["issues"]["home_unmerged"] = {
+    "title": "This home is no longer one home in WatchFor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Group the watches into one home again?",
+                "description": "The home of {organization} is gone from WatchFor: it was split back into monitors per watch, or deleted. Split up, each watch reports to its own WatchFor monitor again. Deleted, nothing watches this home from outside until you group the watches again. Submit to make them one home again, or ignore this to keep things as they are.",
+            }
+        },
+        "abort": {"failed": "Couldn't do it: {error}"},
+    },
+}
+S["config"]["step"]["package"]["description"] = "\n".join(
+    "{plan_line}" if "{free_slots}" in _line else _line
+    for _line in S["config"]["step"]["package"]["description"].split("\n")
+)
+S["config"]["step"]["package"]["data_description"]["device_health"] = (
+    "Alerts when devices drop off (unavailable for 15 min) or a battery is at 20 % or lower."
+)
+S["config"]["step"]["package"]["data_description"]["suggestions"] = (
+    "Ready-made watches for sensors we found."
+)
+S["config"]["create_entry"]["created_waiting"] = (
+    "Your plan's homes are all in use, so for now each watch has its own WatchFor monitor, as before:\n{created}\n\nAs soon as a home is free (remove one in WatchFor › Homes, or move to a bigger plan), they become one home by themselves. Until then a note in Settings › Repairs says so. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["issues"]["home_paused"] = {
+    "title": "Your WatchFor home is paused",
+    "description": "The home of {organization} is paused in WatchFor, so no alerts go out for it, not even when Home Assistant goes offline. Home Assistant keeps reporting. Resume it in WatchFor ([open the home]({url})); its history and settings are kept.",
+}
+S["issues"]["home_too_many_checks"] = {
+    "title": "More than 64 checks for one home",
+    "description": "A WatchFor home reports at most {limit} checks, and this one has {count}. The first {limit} go in the home's report; the other {left} keep their own WatchFor monitor if they had one, and otherwise aren't watched from outside. Remove a few watches under Configure to bring everything into the home.",
+}
+S["issues"]["new_safety_sensor"] = {
+    "title": "New sensor: {sensor} — watch it in “{watch}”?",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Watch {sensor}?",
+                "description": "`{entity_id}` was just paired and looks like the sensors of the Safety watch “{watch}”. Submit to add it to that watch, or ignore this to leave it out.",
+            }
+        },
+        "abort": {
+            "failed": "Couldn't do it: {error}",
+            "nothing_new": "That sensor or watch is no longer there.",
+        },
+    },
+}
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

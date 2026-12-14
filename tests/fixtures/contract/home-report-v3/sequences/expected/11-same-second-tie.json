@@ -1,0 +1,127 @@
+{
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 1,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 1,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274204000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "problem",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootB00000000000000000",
+    "seq": 1,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [
+     "leak.problem"
+    ],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274205000,
+   "reason": "stale_boot",
+   "competing": false,
+   "metrics": {},
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootB00000000000000000",
+    "seq": 1,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "leak.problem"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797274206000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274205000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootC00000000000000000",
+    "seq": 2,
+    "boot_since_ms": 1797274206000,
+    "mark_ms": 1797274206000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [
+     "leak.problem"
+    ],
+    "firing": []
+   }
+  }
+ ]
+}

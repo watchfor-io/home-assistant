@@ -1,0 +1,246 @@
+{
+ "fixture": "33-cause-on-battery-check.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 831,
+  "schema_valid": true,
+  "issues": [
+   "cause_on_battery_check"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · checks"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · checks",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.6.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": false
+  },
+  "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "name": "Low batteries",
+    "origin": "",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "sensor.remote_battery",
+      "name": "Remote",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": 9,
+       "level": "low",
+       "safety": false
+      }
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "ok",
+    "name": "Critical batteries",
+    "origin": "",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": {
+     "at": "2026-12-14T18:45:00Z",
+     "cleared_at": "2026-12-14T18:46:00Z",
+     "at_raw_s": 1797273900,
+     "cause": "",
+     "summary": ""
+    },
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.batteries_low.problem": 1,
+   "home.check.batteries_low.gone": 0,
+   "home.check.batteries_critical.problem": 0,
+   "home.check.batteries_critical.gone": 0,
+   "home.checks.problem_count": 1
+  },
+  "checks": [
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "batteries_critical",
+    "group": "batteries_critical",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "batteries_low": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Low batteries",
+     "group": "batteries_low",
+     "sum": "",
+     "since": "",
+     "failing": [
+      {
+       "id": "sensor.remote_battery",
+       "n": "Remote",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "f20109e2",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_critical": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Critical batteries",
+     "group": "batteries_critical",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": [
+   {
+    "key": "batteries_critical",
+    "at": "2026-12-14T18:45:00Z",
+    "cleared_at": "2026-12-14T18:46:00Z",
+    "cause": "",
+    "summary": "",
+    "prober_name": "home-judge",
+    "run_id": "hc-{job}-batteries_critical-1797273900",
+    "executed_at": "2026-12-14T18:45:00Z",
+    "success": true,
+    "metrics": {
+     "home.check.batteries_critical.problem": 1
+    }
+   }
+  ]
+ },
+ "rules": [
+  {
+   "key": "batteries_low",
+   "group": "batteries_low",
+   "board_group": "devices",
+   "row": "batteries_low",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "gone": null
+  },
+  {
+   "key": "batteries_critical",
+   "group": "batteries_critical",
+   "board_group": "devices",
+   "row": "batteries_critical",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_critical.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   },
+   "gone": null
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · checks",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 2,
+   "problems": 1,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

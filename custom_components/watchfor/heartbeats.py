@@ -82,6 +82,7 @@ from .const import (
     CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
     CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
@@ -106,6 +107,7 @@ from .const import (
     PRESET_SYSTEM_HEALTH,
     PRESET_ZIGBEE,
     REPAIRS_URL,
+    REPORT_SOON_MAX_SECONDS,
     REPORT_SOON_MIN_GAP_SECONDS,
     REPORT_SOON_SECONDS,
     SIGNAL_PLAN_UPDATED,
@@ -120,7 +122,20 @@ from .const import (
     WATCH_KEEPALIVE_SECONDS,
 )
 from .gone import GoneSensors
+from .home import (
+    HomeChannel,
+    async_ensure_home_pinger,
+    async_get_home_pinger,
+    async_stop_home_pinger,
+    is_home_mode,
+    is_private,
+    private_check,
+    private_watch_name,
+    spec_family,
+)
+from .home_report import GROUP_DEVICES_OFFLINE, GROUP_WATCHES, Check
 from .report import CAUSE_SENSORS_GONE, build_report, card_items
+from .safety import SafetySensors
 from .sensor_groups import Capabilities, ValuesSender, refused_backoff, timestamp
 from .sensors import GONE, sensor_status
 from .values import Envelope, home_name, sendable, units_system
@@ -279,7 +294,19 @@ def _heartbeat_settings(
     period: int = ALIVE_PERIOD_SECONDS,
 ) -> tuple[str, str, dict[str, Any]]:
     """Name, description and heartbeat schedule of one preset or watch."""
-    if spec is not None:
+    if spec is not None and is_private(options):
+        # Private mode: no name or rule of the person's in WatchFor.
+        index = next(
+            (
+                n
+                for n, raw in enumerate(options.get(CONF_WATCHES) or [], start=1)
+                if WatchSpec.from_dict(raw).key == spec.key
+            ),
+            0,
+        )
+        name = monitor_name(hass, private_watch_name(hass, spec, index))
+        description = "Created by Home Assistant (WatchFor integration)."
+    elif spec is not None:
         name = monitor_name(hass, spec.name)
         description = (
             "Created by Home Assistant (WatchFor integration). "
@@ -483,6 +510,7 @@ class Runner:
     # "Report soon" after a registry / integration change (device health).
     soon_timer: CALLBACK_TYPE | None = None
     last_soon: float | None = None
+    soon_first: float = 0.0
     missing: bool = False
     last_occurrence: datetime | None = None
     icon: str = "custom"
@@ -586,6 +614,11 @@ class HeartbeatManager:
         self.quiet_until: datetime | None = None
         # The Zigbee2MQTT Availability tip (0.5.0).
         self.z2m = Z2mAvailability(hass, entry.entry_id)
+        # One home, one channel (0.6.0): in home mode every watch's verdict
+        # goes in one report to the home's token instead of its own monitor.
+        self.home = HomeChannel(self)
+        # Newly paired leak, smoke and door sensors join their watch (0.6.0).
+        self.safety = SafetySensors(hass, entry)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -689,6 +722,7 @@ class HeartbeatManager:
         ref = (self.entry.data.get(CONF_HEARTBEATS) or {}).get(PRESET_ALIVE)
         if (
             not ref
+            or self.home.active
             or not self.can_write
             or self._stopping
             or PRESET_ALIVE not in self._enabled_keys()
@@ -790,7 +824,8 @@ class HeartbeatManager:
                 self.entry,
                 data={**self.entry.data, CONF_SENSOR_KEY_SALT: self.sensor_salt},
             )
-        await self.async_provision_missing()
+        if not self.home.active:
+            await self.async_provision_missing()
         await self.gone.async_load()
         self.gone.drop_stale_issues()
         # The plan may have changed (an upgrade, a downgrade): fit the online
@@ -809,8 +844,10 @@ class HeartbeatManager:
         )
         stored: Mapping[str, Any] = self.entry.data.get(CONF_HEARTBEATS) or {}
         for key, spec in self._enabled_keys().items():
-            ref = stored.get(key)
-            if not ref or not ref.get("ping_url"):
+            ref = stored.get(key) or {}
+            # Home mode: every watch reports in the home's report, whether
+            # or not it ever had a monitor of its own.
+            if not self.home.active and not ref.get("ping_url"):
                 continue
             evaluator = self._evaluator(key, spec)
             runner = Runner(
@@ -818,7 +855,7 @@ class HeartbeatManager:
                 name=spec.name if spec else preset_label(self.hass, key),
                 kind="custom" if spec else "preset",
                 monitor_id=str(ref.get("monitor_id", "")),
-                ping_url=str(ref["ping_url"]),
+                ping_url=str(ref.get("ping_url") or ""),
                 evaluator=evaluator,
                 icon=watch_icon(self.hass, key, spec),
             )
@@ -832,11 +869,12 @@ class HeartbeatManager:
             if isinstance(evaluator, DeviceHealthEvaluator):
                 self._watch_for_changes(runner)
 
-        if PRESET_ALIVE in self.runners:
+        if PRESET_ALIVE in self.runners or self.home.active:
             # The pings themselves come from the AlivePinger, which runs even
             # while the WatchFor API is unreachable. Here: show it as OK and
             # remove a planned-restart window once Home Assistant is back.
-            self.runners[PRESET_ALIVE].result = WatchResult(True, "")
+            if PRESET_ALIVE in self.runners:
+                self.runners[PRESET_ALIVE].result = WatchResult(True, "")
             async_ensure_alive_pinger(self.hass, self.entry)
             self._unsubs.append(
                 async_call_later(
@@ -874,6 +912,8 @@ class HeartbeatManager:
         except HomeAssistantError as err:
             # MQTT loaded but not set up (yet): the tip waits; WatchFor runs.
             LOGGER.debug("Zigbee2MQTT tip not started: %s", err)
+        await self.home.async_start()
+        self.safety.start()
         self._notify()
         self._unsubs.append(async_at_started(self.hass, self._on_started))
 
@@ -909,6 +949,19 @@ class HeartbeatManager:
         return self._stopping or self._held
 
     async def _first_round(self) -> None:
+        if self.home.active:
+            # Every watch once, then the whole home in one report.
+            self.gone.batching = True
+            try:
+                for runner in self.runners.values():
+                    if runner.evaluator is not None:
+                        await self._evaluate_and_ping(runner, force=True)
+            finally:
+                self.gone.batching = False
+            if not self._stopping:
+                self.gone.sync_round()
+                self.home.request_refresh()
+            return
         # Ask WatchFor first, so a watch it judges never starts with a v1
         # report (a failing one would open a "Run Failed" incident for nothing).
         # A slow answer doesn't hold the reports up: the last one stands.
@@ -939,7 +992,7 @@ class HeartbeatManager:
         arms the schedule but is not a check-in, so a daily deadline alerts
         even if the event never happened yet.
         """
-        if runner.missing or await self.gone.async_paused(runner):
+        if self.home.active or runner.missing or await self.gone.async_paused(runner):
             return
         try:
             await send_ping(
@@ -995,6 +1048,8 @@ class HeartbeatManager:
         self._stopping = True
         while self._unsubs:
             self._unsubs.pop()()
+        self.home.stop()
+        self.safety.stop()
         self.gone.async_stop()
         self.z2m.async_stop()
         if self._hold_release is not None:
@@ -1062,14 +1117,20 @@ class HeartbeatManager:
         """Evaluate and send a report shortly after the last change (debounced, capped).
 
         Its listeners go with the entry (async_stop), so this never runs while stopping.
+        Each change restarts the wait, but never past REPORT_SOON_MAX_SECONDS
+        after the first one: a stream of registry events (a busy
+        integration) never pushes the report back for good.
         """
+        now = time.monotonic()
         if runner.soon_timer is not None:
             runner.soon_timer()
-        wait = REPORT_SOON_SECONDS
+        else:
+            runner.soon_first = now
+        wait = min(
+            REPORT_SOON_SECONDS, runner.soon_first + REPORT_SOON_MAX_SECONDS - now
+        )
         if runner.last_soon is not None:
-            wait = max(
-                wait, runner.last_soon + REPORT_SOON_MIN_GAP_SECONDS - time.monotonic()
-            )
+            wait = max(wait, runner.last_soon + REPORT_SOON_MIN_GAP_SECONDS - now)
 
         @callback
         def fire(_: datetime) -> None:
@@ -1113,6 +1174,9 @@ class HeartbeatManager:
             runner.last_occurrence = now
             runner.result = WatchResult(True, what)
             self._notify()
+            if self.home.active:
+                self.home.occurrence(runner)
+                return
             self._background(
                 self._ping(runner, ok=True, body=f"Happened: {what}"[:200]),
                 f"watchfor occurrence {runner.key}",
@@ -1121,7 +1185,8 @@ class HeartbeatManager:
         return on_occurrence
 
     async def _tick(self, now: datetime) -> None:
-        self._background(self._refresh_sensor_groups(), "watchfor sensor groups")
+        if not self.home.active:
+            self._background(self._refresh_sensor_groups(), "watchfor sensor groups")
         # Every watch first, then Repairs (a move is one issue, never a flash
         # of per-watch ones).
         self.gone.batching = True
@@ -1135,12 +1200,16 @@ class HeartbeatManager:
             self.gone.batching = False
         if not self._stopping:
             self.gone.sync_round()
+            self.home.tick()
 
     async def _evaluate_and_ping(self, runner: Runner, *, force: bool = False) -> None:
         evaluator = runner.evaluator
         if evaluator is None or self._stopping or self._held:
             return
         now = dt_util.utcnow()
+        if isinstance(evaluator, DeviceHealthEvaluator):
+            # Batteries of leak, smoke and door sensors: their own limit.
+            evaluator.safety_devices = self.home.safety_devices()
         result = evaluator.evaluate(now)
         if (
             self.quiet_until is not None
@@ -1162,6 +1231,16 @@ class HeartbeatManager:
             self.gone.after_evaluate(runner, evaluator)
         if changed:
             self._notify()
+        if self.home.active and self.home.covers(runner.key):
+            # One report for the whole home: the channel sends it.
+            if isinstance(evaluator, CustomEvaluator):
+                self.gone.home_result(runner, evaluator, result)
+            self.home.observe(runner)
+            return
+        if self.home.active and not runner.ping_url:
+            # Beyond the home's 64 checks and never a monitor of its own.
+            return
+        # Beyond the home's 64 checks (rare): its own monitor, kept alive.
         if runner.values is not None:
             # WatchFor judges this watch from the values; no v1 report.
             return
@@ -1215,6 +1294,31 @@ class HeartbeatManager:
         gone = result is not None and (
             result.gone_only or (result.silent and result.gone == "all")
         )
+        items = runner.result.items if runner.result and not again else ()
+        if self.home.private:
+            # Verdict and counts only: a generic summary, no rows.
+            rows = [i for i in items if i.group is None and not i.quiet]
+            evaluator = runner.evaluator
+            summary = private_check(
+                Check(
+                    key="watch",
+                    group=GROUP_DEVICES_OFFLINE
+                    if runner.key == PRESET_DEVICE_HEALTH
+                    else GROUP_WATCHES,
+                    name="",
+                    status="ok" if ok else "problem",
+                    cause=CAUSE_SENSORS_GONE if gone else "",
+                    counts=(
+                        sum(1 for i in rows if not i.ok),
+                        sum(1 for i in rows if i.ok),
+                    ),
+                ),
+                describe.language(self.hass),
+                spec_family(self.hass, evaluator.spec)
+                if isinstance(evaluator, CustomEvaluator)
+                else "",
+            ).summary
+            items = ()
         return build_report(
             source_name=(self.hass.config.location_name or "Home").strip() or "Home",
             version=VERSION,
@@ -1222,7 +1326,7 @@ class HeartbeatManager:
             summary=summary,
             # A repeated report has its summary only: the items of now are
             # not what it said.
-            items=runner.result.items if runner.result and not again else (),
+            items=items,
             include_ok=bool(self.entry.options.get(CONF_REPORT_OK_ITEMS, True)),
             instance=self.instance or None,
             values_capable=self.values_capable(runner),
@@ -1263,6 +1367,10 @@ class HeartbeatManager:
             if err.status == 404:
                 runner.missing = True
                 self._issue_missing(runner)
+            elif err.status == 410:
+                # Grouped into the home (0.6.0): never recreated.
+                runner.missing = True
+                self.home.legacy_retired()
             return False
         self.pings_sent += 1
         runner.last_ping = dt_util.utcnow()
@@ -1404,7 +1512,8 @@ class HeartbeatManager:
         part would be judged by nobody.
         """
         evaluator = self._custom_watch(runner)
-        if evaluator is None or evaluator.spec.waiting:
+        if evaluator is None or evaluator.spec.waiting or self.home.private:
+            # Private mode sends no values (no names, no entity ids).
             return False
         present = self._present(evaluator)
         return bool(present) and all(sendable(self.hass, e) for e in present)
@@ -1474,7 +1583,8 @@ class HeartbeatManager:
             return
         groups = None
         if (
-            not runner.missing
+            not self.home.active
+            and not runner.missing
             and now >= runner.values_blocked_until
             and self.values_capable(runner)
         ):
@@ -1596,13 +1706,20 @@ class HeartbeatManager:
     def _restart_window_name(self) -> str:
         return monitor_name(self.hass, RESTART_WINDOW_SUFFIX)
 
+    def _own_monitors(self) -> list[str]:
+        """What a planned restart's window covers: in home mode the home only."""
+        if self.home.active:
+            monitor_ids = [self.home.monitor_id] if self.home.monitor_id else []
+        else:
+            monitor_ids = [r.monitor_id for r in self.runners.values() if r.monitor_id]
+        return monitor_ids + list(self.entry.data.get(CONF_OUTSIDE_MONITORS) or [])
+
     async def _on_stop(self, _: Event[Any]) -> None:
         """Open a short maintenance window so a restart does not alert."""
         self._stopping = True
         if not self.can_write:
             return
-        monitor_ids = [r.monitor_id for r in self.runners.values() if r.monitor_id]
-        monitor_ids += list(self.entry.data.get(CONF_OUTSIDE_MONITORS) or [])
+        monitor_ids = self._own_monitors()
         minutes = int(
             self.entry.options.get(
                 CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES
@@ -1634,8 +1751,7 @@ class HeartbeatManager:
         if not self.can_write:
             return
         name = self._restart_window_name()
-        ours = {r.monitor_id for r in self.runners.values()}
-        ours |= set(self.entry.data.get(CONF_OUTSIDE_MONITORS) or [])
+        ours = set(self._own_monitors())
         try:
             windows = await self.client.list_maintenance_windows(
                 state="active", max_items=50
@@ -1754,6 +1870,16 @@ class HeartbeatManager:
     def _ping_facts(self, runner: Runner) -> dict[str, Any]:
         """When Home Assistant last reported this watch and how WatchFor waits."""
         last = runner.last_ping
+        if runner.key == PRESET_ALIVE and self.home.active:
+            home_pinger = async_get_home_pinger(self.hass, self.entry.entry_id)
+            silence = int(self.home.data.get("silence_seconds") or 0)
+            return {
+                "last_ping_at": home_pinger.last_ping.isoformat()
+                if home_pinger and home_pinger.last_ping
+                else None,
+                "ping_every_s": home_pinger.period if home_pinger else None,
+                "alert_after_s": silence or None,
+            }
         if runner.key == PRESET_ALIVE:
             pinger = async_get_alive_pinger(self.hass, self.entry.entry_id)
             last = pinger.last_ping if pinger else None
@@ -1956,14 +2082,23 @@ class AlivePinger:
 @callback
 def async_ensure_alive_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> None:
     """Start (or keep) the online heartbeat of an entry from its stored URL."""
+    # The home's own alive ping: in home mode, and next to the legacy one
+    # while a claim waits (its answer says when the home is active).
+    async_ensure_home_pinger(hass, entry)
     pingers: dict[str, AlivePinger] = hass.data.setdefault(DATA_ALIVE, {})
     presets = entry.options.get(CONF_PRESETS) or {}
     ref = (entry.data.get(CONF_HEARTBEATS) or {}).get(PRESET_ALIVE) or {}
     ping_url = ref.get("ping_url") if presets.get(PRESET_ALIVE) else None
+    home = entry.data.get(CONF_HOME) or {}
+    if is_home_mode(entry) or (ping_url and ping_url == home.get("ping_url")):
+        # The home's own ping covers it (a fresh install keeps the home's
+        # monitor as its online heartbeat, for older versions).
+        ping_url = None
     current = pingers.get(entry.entry_id)
     if current is not None and current.ping_url == ping_url:
         return
-    async_stop_alive_pinger(hass, entry.entry_id)
+    if (old := pingers.pop(entry.entry_id, None)) is not None:
+        old.stop()
     if ping_url:
         pinger = AlivePinger(hass, entry.entry_id, str(ping_url))
         pingers[entry.entry_id] = pinger
@@ -1972,7 +2107,8 @@ def async_ensure_alive_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> N
 
 @callback
 def async_stop_alive_pinger(hass: HomeAssistant, entry_id: str) -> None:
-    """Stop the online heartbeat of an entry."""
+    """Stop the online heartbeats of an entry (its own and the home's)."""
+    async_stop_home_pinger(hass, entry_id)
     pinger = hass.data.get(DATA_ALIVE, {}).pop(entry_id, None)
     if pinger is not None:
         pinger.stop()

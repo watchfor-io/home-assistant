@@ -46,6 +46,8 @@ from .conftest import (
     setup_entry,
 )
 
+pytestmark = pytest.mark.usefixtures("auto_share_names")
+
 
 @pytest.fixture
 def make_entry(hass: HomeAssistant) -> Generator[Callable[..., MockConfigEntry]]:

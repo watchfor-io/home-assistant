@@ -1020,5 +1020,144 @@ S["issues"]["z2m_restart"] = {
     "fix_flow": z2m_flow,
 }
 
+
+# ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
+S["config"]["step"]["watched"] = {
+    "title": "Presque terminé",
+    "description": "**{home}** se signale maintenant à WatchFor comme une seule maison. Ce qui est surveillé :\n{watched}\n\n{recipient}\n\n{result}\n\nTout ce qui suit est facultatif ; vous pourrez le modifier plus tard dans WatchFor.",
+    "menu_options": {
+        "test_alert": "M'envoyer une alerte de test",
+        "telegram": "Recevoir les alertes dans Telegram",
+        "app": "Recevoir les alertes dans l'app WatchFor",
+        "email": "Recevoir les alertes par e-mail",
+        "finish": "Terminer la configuration",
+    },
+    "menu_option_descriptions": {
+        "test_alert": "Elle part tout de suite, exactement comme une vraie alerte.",
+        "telegram": "Ouvre le bot WatchFor : appuyez sur Démarrer, puis revenez.",
+        "app": "Des alertes push sur votre téléphone.",
+        "email": "À l'adresse e-mail de votre compte WatchFor.",
+        "finish": "La maison apparaît dans WatchFor en quelques secondes.",
+    },
+}
+S["config"]["step"]["app"] = {
+    "title": "App WatchFor",
+    "description": "1. Installez l'app : [Google Play]({play_url}){qr}\n\nConnectez-vous avec votre compte WatchFor ; les alertes de cette maison arrivent alors en notifications push. Appuyez sur **Valider** pour revenir.",
+}
+S["config"]["progress"]["telegram"] = (
+    "Ouvrez [le bot WatchFor dans Telegram]({link}) sur votre téléphone ou votre ordinateur et appuyez sur **Démarrer**. Cette fenêtre passe à la suite d'elle-même dès que Telegram est connecté (jusqu'à 5 minutes)."
+)
+S["config"]["create_entry"]["created_home_more"] = (
+    "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nAussi créé :\n{created}\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**."
+)
+S["config"]["create_entry"]["created_home"] = (
+    "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**."
+)
+S["config"]["step"]["telegram"] = {"title": "Connecter Telegram"}
+S["options"]["step"]["advanced"]["data"]["battery_critical"] = "Seuil de pile critique"
+S["options"]["step"]["advanced"]["data"]["battery_critical_safety"] = (
+    "Seuil critique des capteurs de sécurité"
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_threshold"] = (
+    "Une pile à ce niveau ou en dessous est considérée comme faible."
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_critical"] = (
+    "Une pile à ce niveau ou en dessous est critique : WatchFor vous prévient tout de suite. Il ne peut pas dépasser le seuil de pile faible."
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_critical_safety"] = (
+    "La même chose pour les piles des capteurs de fuite, de fumée, de gaz et de porte couverts par une surveillance de sécurité : ils préviennent plus tôt."
+)
+S["options"]["error"]["critical_above_low"] = (
+    "Un seuil critique ne peut pas dépasser le seuil de pile faible."
+)
+S["options"]["error"]["safety_below_critical"] = (
+    "Le seuil des capteurs de sécurité ne peut pas être inférieur au seuil critique."
+)
+S["options"]["step"]["advanced"]["description"] = "{home_note}"
+S["options"]["step"]["gone"]["description"] += "\n\n{home_note}"
+S["options"]["step"]["gone"]["data"]["new_safety_sensor"] = (
+    "Un nouveau capteur de fuite, de fumée ou de porte est appairé"
+)
+S["options"]["step"]["gone"]["data_description"]["new_safety_sensor"] = (
+    "L'ajouter tout seul à la surveillance de sécurité de son type, ou demander d'abord dans Réparations."
+)
+S["selector"]["new_safety_sensor"] = {
+    "options": {"auto": "L'ajouter automatiquement", "ask": "Me demander d'abord"}
+}
+S["config"]["step"]["privacy"] = {
+    "title": "Les noms des capteurs dans WatchFor ?",
+    "description": "WatchFor doit savoir quand quelque chose ne va pas. Il n’a pas besoin de savoir comment s’appellent vos capteurs. Choisissez ce que contiennent les rapports envoyés à WatchFor ([ce qui quitte votre maison]({privacy_url})).\n\nEn mode privé, une alerte dit « Fuite d'eau · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel. Vous pourrez changer cela plus tard dans Configurer › Paramètres avancés.",
+    "menu_options": {
+        "share_names": "Envoyer les noms des capteurs (alertes plus utiles)",
+        "private_names": "Privé : les noms restent dans Home Assistant",
+    },
+    "menu_option_descriptions": {
+        "share_names": "Les alertes nomment le capteur, la pièce et le niveau de pile : « Fuite cuisine : mouillé ».",
+        "private_names": "Seuls les problèmes et les nombres quittent votre maison. Vos propres surveillances s’appellent « Watch 1 », « Watch 2 »…",
+    },
+}
+S["options"]["step"]["advanced"]["data"]["private_mode"] = (
+    "Mode privé : les noms restent dans Home Assistant"
+)
+S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
+    "Les rapports n’envoient que les problèmes et les nombres : aucun nom de capteur, d’appareil ou de pièce, aucun ID d’entité, aucun pourcentage de pile, et vos propres surveillances s’appellent « Watch 1 », « Watch 2 »… Une alerte dit alors « Fuite d'eau · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel."
+)
+S["issues"]["home_waiting_for_slot"] = {
+    "title": "Votre maison WatchFor attend une place libre",
+    "description": "L'offre WatchFor de {organization} n'a plus de place libre pour une maison : WatchFor ne surveille donc pas encore cette maison comme une seule maison. Les surveillances qui avaient déjà leur propre moniteur WatchFor le gardent d'ici là. Libérez une place ou changez d'offre ; Home Assistant bascule tout seul.",
+}
+S["issues"]["home_claim_blocked"] = {
+    "title": "WatchFor n'a pas encore pu regrouper les surveillances de cette maison",
+    "description": "{reason}\n\nWatchFor n'a rien changé : chaque surveillance garde son propre moniteur WatchFor et alerte comme avant. Vérifiez vos maisons dans WatchFor ({url}) ; Home Assistant réessaie toutes les quelques heures.",
+}
+S["issues"]["home_unmerged"] = {
+    "title": "Cette maison n'est plus une seule maison dans WatchFor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Regrouper à nouveau les surveillances en une seule maison ?",
+                "description": "La maison de {organization} n'est plus dans WatchFor : elle a été redivisée en moniteurs par surveillance, ou supprimée. Redivisée, chaque surveillance rend compte de nouveau à son propre moniteur WatchFor. Supprimée, rien ne surveille cette maison de l'extérieur tant que vous ne regroupez pas les surveillances. Validez pour en refaire une seule maison, ou ignorez ceci pour tout laisser tel quel.",
+            }
+        },
+        "abort": {"failed": "Impossible : {error}"},
+    },
+}
+S["config"]["step"]["package"]["description"] = "\n".join(
+    "{plan_line}" if "{free_slots}" in _line else _line
+    for _line in S["config"]["step"]["package"]["description"].split("\n")
+)
+S["config"]["step"]["package"]["data_description"]["device_health"] = (
+    "Alerte quand des appareils se déconnectent (indisponibles pendant 15 min) ou qu'une batterie est à 20 % ou moins."
+)
+S["config"]["step"]["package"]["data_description"]["suggestions"] = (
+    "Des surveillances prêtes à l'emploi pour les capteurs trouvés."
+)
+S["config"]["create_entry"]["created_waiting"] = (
+    "Toutes les maisons de votre offre sont utilisées : pour l'instant, chaque surveillance a donc son propre moniteur WatchFor, comme avant :\n{created}\n\nDès qu'une maison se libère (supprimez-en une dans WatchFor › Maisons ou passez à une offre supérieure), elles deviennent une seule maison d'elles-mêmes. D'ici là, une note dans Paramètres › Réparations le rappelle. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**."
+)
+S["issues"]["home_paused"] = {
+    "title": "Votre maison WatchFor est en pause",
+    "description": "La maison de {organization} est en pause dans WatchFor : aucune alerte n'est envoyée pour elle, même si Home Assistant se déconnecte. Home Assistant continue d'envoyer ses rapports. Reprenez-la dans WatchFor ([ouvrir la maison]({url})) ; son historique et ses réglages sont conservés.",
+}
+S["issues"]["home_too_many_checks"] = {
+    "title": "Plus de 64 vérifications pour une maison",
+    "description": "Une maison WatchFor transmet au plus {limit} vérifications, et celle-ci en a {count}. Les {limit} premières vont dans le rapport de la maison ; les {left} autres gardent leur propre moniteur WatchFor si elles en avaient un, et sinon ne sont pas surveillées de l'extérieur. Retirez quelques surveillances via Configurer pour tout faire entrer dans la maison.",
+}
+S["issues"]["new_safety_sensor"] = {
+    "title": "Nouveau capteur {sensor} : le surveiller dans « {watch} » ?",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Surveiller {sensor} ?",
+                "description": "`{entity_id}` vient d'être appairé et ressemble aux capteurs de la surveillance de sécurité « {watch} ». Validez pour l'y ajouter, ou ignorez ceci pour le laisser de côté.",
+            }
+        },
+        "abort": {
+            "failed": "Impossible : {error}",
+            "nothing_new": "Ce capteur ou cette surveillance n'existe plus.",
+        },
+    },
+}
+
 if __name__ == "__main__":
     write_language("fr", S)

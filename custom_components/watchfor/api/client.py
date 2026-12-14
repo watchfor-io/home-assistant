@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 import json
 import logging
@@ -34,6 +35,9 @@ from .exceptions import (
 from .models import (
     AlertRule,
     ExpiryInfo,
+    Home,
+    HomeAlertRoute,
+    HomeTestResult,
     Host,
     Incident,
     JsonDict,
@@ -126,20 +130,31 @@ class WatchForClient:
         params: Mapping[str, str | int] | None = None,
         json_body: Any = None,
         expect_json: bool = True,
+        headers: Mapping[str, str] | None = None,
+        with_status: bool = False,
     ) -> Any:
-        """Send a request with retries and map errors to exceptions."""
+        """Send a request with retries and map errors to exceptions.
+
+        A POST carrying an ``Idempotency-Key`` header is retried like a GET:
+        WatchFor answers a repeat with the first answer. ``with_status``:
+        ``(status, body)`` instead of the body.
+        """
         method = method.upper()
         url = f"{self.base_url}{path}"
         attempt = 0
+        idempotent = method in IDEMPOTENT_METHODS or bool(
+            headers and "Idempotency-Key" in headers
+        )
         while True:
             attempt += 1
-            headers = {
+            sent = {
                 "Authorization": await self._authorization(),
                 "Accept": "application/json" if expect_json else "text/plain",
                 "User-Agent": self._user_agent,
+                **(headers or {}),
             }
             if self.organization_id and not isinstance(self._auth, str):
-                headers["X-WatchFor-Organization"] = self.organization_id
+                sent["X-WatchFor-Organization"] = self.organization_id
             try:
                 self.request_count += 1
                 async with self._session.request(
@@ -147,22 +162,24 @@ class WatchForClient:
                     url,
                     params=params,
                     json=json_body,
-                    headers=headers,
+                    headers=sent,
                     timeout=self._timeout,
                 ) as resp:
                     self._track_rate_limit(resp)
                     if resp.status < 400:
                         if resp.status == 204:
-                            return None
-                        if not expect_json:
-                            return await resp.text()
-                        text = await resp.text()
-                        return json.loads(text) if text else None
+                            data: Any = None
+                        elif not expect_json:
+                            data = await resp.text()
+                        else:
+                            text = await resp.text()
+                            data = json.loads(text) if text else None
+                        return (resp.status, data) if with_status else data
                     body = await resp.text()
                     retry_after = _retry_after(resp)
                     status = resp.status
             except (TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
-                if attempt <= self._max_retries and method in IDEMPOTENT_METHODS:
+                if attempt <= self._max_retries and idempotent:
                     await asyncio.sleep(self._backoff(attempt, None))
                     continue
                 raise WatchForConnectionError(
@@ -170,7 +187,7 @@ class WatchForClient:
                 ) from err
 
             may_retry = status in SAFE_RETRY_STATUSES or (
-                status in RETRY_STATUSES and method in IDEMPOTENT_METHODS
+                status in RETRY_STATUSES and idempotent
             )
             if may_retry and attempt <= self._max_retries:
                 wait = self._backoff(attempt, retry_after)
@@ -591,6 +608,98 @@ class WatchForClient:
         )
         return data if isinstance(data, dict) else {}
 
+    # ------------------------------------------------------------------ homes
+
+    async def create_home(
+        self, body: Mapping[str, Any], *, idempotency_key: str
+    ) -> Home:
+        """Register (or find) this install's home (``POST /homes``).
+
+        A 404 means WatchFor has no homes for this organization (yet): the
+        caller keeps a monitor per watch.
+        """
+        status, data = await self.request(
+            "POST",
+            "/homes",
+            json_body=dict(body),
+            headers={"Idempotency-Key": idempotency_key},
+            with_status=True,
+        )
+        # 201: this POST made the home; 200: this install's home existed.
+        return replace(Home.from_api(data), created=status == 201)
+
+    async def get_home(self, home_id: str) -> Home:
+        """Read one home (``GET /homes/{id}``)."""
+        return Home.from_api(
+            await self.request("GET", f"/homes/{quote(home_id, safe='')}")
+        )
+
+    async def resume_home(self, home_id: str) -> Home:
+        """Resume a paused home (``POST /homes/{id}/resume``)."""
+        return Home.from_api(
+            await self.request(
+                "POST",
+                f"/homes/{quote(home_id, safe='')}/resume",
+                json_body={"reason": "user"},
+            )
+        )
+
+    async def homes_available(self) -> bool:
+        """Whether WatchFor has homes for this organization (``GET /homes``)."""
+        try:
+            await self.request("GET", "/homes")
+        except WatchForNotFoundError, WatchForForbiddenError:
+            return False
+        return True
+
+    async def pause_home(self, home_id: str) -> None:
+        """Pause a home: no alerts, history and slot kept (``POST …/pause``)."""
+        await self.request(
+            "POST",
+            f"/homes/{quote(home_id, safe='')}/pause",
+            json_body={"reason": "integration_removed"},
+        )
+
+    async def delete_home(self, home_id: str) -> None:
+        """Delete a home (``DELETE /homes/{id}``)."""
+        await self.request(
+            "DELETE", f"/homes/{quote(home_id, safe='')}", expect_json=False
+        )
+
+    async def put_home_checks(self, home_id: str, checks: list[dict[str, Any]]) -> None:
+        """Tell WatchFor the complete list of checks (``PUT /homes/{id}/checks``)."""
+        await self.request(
+            "PUT",
+            f"/homes/{quote(home_id, safe='')}/checks",
+            json_body={"checks": checks},
+        )
+
+    async def home_test_alert(
+        self, home_id: str, row: str = "safety"
+    ) -> tuple[HomeTestResult, ...]:
+        """Send a test alert through a row's channels (``POST …/test-alert``)."""
+        data = await self.request(
+            "POST",
+            f"/homes/{quote(home_id, safe='')}/test-alert",
+            json_body={"row": row},
+        )
+        return HomeTestResult.many(data)
+
+    async def get_home_alert_route(self, home_id: str) -> HomeAlertRoute:
+        """Who would be told of a Safety problem (``GET …/alert-route``)."""
+        return HomeAlertRoute.from_api(
+            await self.request("GET", f"/homes/{quote(home_id, safe='')}/alert-route")
+        )
+
+    async def start_home_alert_route(self, home_id: str, kind: str) -> JsonDict:
+        """Route alerts to email, Telegram or the app (``POST …/alert-route``)."""
+        data = await self.request(
+            "POST",
+            f"/homes/{quote(home_id, safe='')}/alert-route",
+            json_body={"kind": kind},
+        )
+        return data if isinstance(data, dict) else {}
+
 
 def _retry_after(resp: aiohttp.ClientResponse) -> float | None:
     value = resp.headers.get("Retry-After")
@@ -606,6 +715,7 @@ def _error_from_response(
     status: int, body: str, retry_after: float | None
 ) -> WatchForError:
     code: str | None = None
+    reason: str | None = None
     message = body[:300] if body else f"HTTP {status}"
     try:
         payload = json.loads(body) if body else None
@@ -614,6 +724,7 @@ def _error_from_response(
     if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
         err = payload["error"]
         code = err.get("code") if isinstance(err.get("code"), str) else None
+        reason = err.get("reason") if isinstance(err.get("reason"), str) else None
         if isinstance(err.get("message"), str):
             message = err["message"]
     if status == 401:
@@ -623,7 +734,13 @@ def _error_from_response(
     if status == 404:
         return WatchForNotFoundError(message, status=status, code=code)
     if status == 409:
-        return WatchForConflictError(message, status=status, code=code)
+        return WatchForConflictError(
+            message,
+            status=status,
+            code=code,
+            reason=reason,
+            details=payload if isinstance(payload, dict) else None,
+        )
     if status in (400, 413, 422):
         return WatchForValidationError(message, status=status, code=code)
     if status == 429:

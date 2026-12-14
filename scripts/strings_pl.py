@@ -1014,5 +1014,144 @@ S["issues"]["z2m_restart"] = {
     "fix_flow": z2m_flow,
 }
 
+
+# ---- 0.6.0: one home, one channel (onboarding, battery levels, homes) ----
+S["config"]["step"]["watched"] = {
+    "title": "Prawie gotowe",
+    "description": "**{home}** zgłasza się teraz do WatchFor jako jeden dom. Co jest obserwowane:\n{watched}\n\n{recipient}\n\n{result}\n\nWszystko poniżej jest opcjonalne; możesz to później zmienić w WatchFor.",
+    "menu_options": {
+        "test_alert": "Wyślij mi alert testowy",
+        "telegram": "Alerty w Telegramie",
+        "app": "Alerty w aplikacji WatchFor",
+        "email": "Alerty e-mailem",
+        "finish": "Zakończ konfigurację",
+    },
+    "menu_option_descriptions": {
+        "test_alert": "Wychodzi od razu, tak samo jak prawdziwy alert.",
+        "telegram": "Otwiera bota WatchFor: naciśnij Start i wróć tutaj.",
+        "app": "Powiadomienia push na telefonie.",
+        "email": "Na adres e-mail Twojego konta WatchFor.",
+        "finish": "Dom pojawi się w WatchFor w ciągu kilku sekund.",
+    },
+}
+S["config"]["step"]["app"] = {
+    "title": "Aplikacja WatchFor",
+    "description": "1. Zainstaluj aplikację: [Google Play]({play_url}){qr}\n\nZaloguj się na swoje konto WatchFor, a alerty z tego domu będą przychodzić jako powiadomienia push. Naciśnij **Zatwierdź**, aby wrócić.",
+}
+S["config"]["progress"]["telegram"] = (
+    "Otwórz [bota WatchFor w Telegramie]({link}) na telefonie lub komputerze i naciśnij **Start**. To okno samo przejdzie dalej, gdy Telegram zostanie połączony (do 5 minut)."
+)
+S["config"]["create_entry"]["created_home_more"] = (
+    "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nUtworzono też:\n{created}\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+)
+S["config"]["create_entry"]["created_home"] = (
+    "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+)
+S["config"]["step"]["telegram"] = {"title": "Połącz Telegram"}
+S["options"]["step"]["advanced"]["data"]["battery_critical"] = "Próg krytycznej baterii"
+S["options"]["step"]["advanced"]["data"]["battery_critical_safety"] = (
+    "Próg krytyczny dla czujników bezpieczeństwa"
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_threshold"] = (
+    "Bateria na tym poziomie lub niżej uchodzi za słabą."
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_critical"] = (
+    "Bateria na tym poziomie lub niżej jest krytyczna: WatchFor daje znać od razu. Nie może być wyższy niż próg słabej baterii."
+)
+S["options"]["step"]["advanced"]["data_description"]["battery_critical_safety"] = (
+    "To samo dla baterii czujników zalania, dymu, gazu i drzwi objętych obserwacją bezpieczeństwa: ostrzegają wcześniej."
+)
+S["options"]["error"]["critical_above_low"] = (
+    "Próg krytyczny nie może być wyższy niż próg słabej baterii."
+)
+S["options"]["error"]["safety_below_critical"] = (
+    "Próg dla czujników bezpieczeństwa nie może być niższy niż próg krytyczny."
+)
+S["options"]["step"]["advanced"]["description"] = "{home_note}"
+S["options"]["step"]["gone"]["description"] += "\n\n{home_note}"
+S["options"]["step"]["gone"]["data"]["new_safety_sensor"] = (
+    "Sparowano nowy czujnik zalania, dymu lub drzwi"
+)
+S["options"]["step"]["gone"]["data_description"]["new_safety_sensor"] = (
+    "Dodać go samemu do obserwacji bezpieczeństwa tego rodzaju albo najpierw zapytać w Naprawach."
+)
+S["selector"]["new_safety_sensor"] = {
+    "options": {"auto": "Dodaj automatycznie", "ask": "Najpierw zapytaj"}
+}
+S["config"]["step"]["privacy"] = {
+    "title": "Nazwy czujników w WatchFor?",
+    "description": "WatchFor musi wiedzieć, kiedy coś jest nie tak. Nie musi wiedzieć, jak nazywają się Twoje czujniki. Wybierz, co zawierają raporty do WatchFor ([co opuszcza Twój dom]({privacy_url})).\n\nW trybie prywatnym alert brzmi „Wyciek wody · 1 sensor reports a problem”, a który to czujnik, sprawdzasz w Home Assistant. Możesz to zmienić później w Konfiguruj › Ustawienia zaawansowane.",
+    "menu_options": {
+        "share_names": "Wysyłaj nazwy czujników (bardziej przydatne alerty)",
+        "private_names": "Prywatnie: nazwy zostają w Home Assistant",
+    },
+    "menu_option_descriptions": {
+        "share_names": "Alerty podają czujnik, pomieszczenie i poziom baterii: „Zalanie kuchnia: mokro”.",
+        "private_names": "Dom opuszczają tylko problemy i liczby. Twoje własne obserwacje nazywają się „Watch 1”, „Watch 2” …",
+    },
+}
+S["options"]["step"]["advanced"]["data"]["private_mode"] = (
+    "Tryb prywatny: nazwy zostają w Home Assistant"
+)
+S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
+    "Raporty zawierają tylko problemy i liczby: żadnych nazw czujników, urządzeń ani pomieszczeń, żadnych ID encji, żadnych procentów baterii, a Twoje własne obserwacje nazywają się „Watch 1”, „Watch 2” … Alert brzmi wtedy „Wyciek wody · 1 sensor reports a problem”, a który to czujnik, sprawdzasz w Home Assistant."
+)
+S["issues"]["home_waiting_for_slot"] = {
+    "title": "Twój dom w WatchFor czeka na wolne miejsce",
+    "description": "Plan WatchFor organizacji {organization} nie ma wolnego miejsca na dom, więc WatchFor nie obserwuje jeszcze tego domu jako jednego domu. Obserwacje, które miały już własny monitor WatchFor, zachowują go do tego czasu. Zwolnij miejsce albo zmień plan; Home Assistant przełączy się sam.",
+}
+S["issues"]["home_claim_blocked"] = {
+    "title": "WatchFor nie mógł jeszcze połączyć obserwacji tego domu",
+    "description": "{reason}\n\nWatchFor niczego nie zmienił: każda obserwacja zachowuje własny monitor WatchFor i alarmuje jak dotąd. Sprawdź swoje domy w WatchFor ({url}); Home Assistant spróbuje ponownie za kilka godzin.",
+}
+S["issues"]["home_unmerged"] = {
+    "title": "Ten dom nie jest już jednym domem w WatchFor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Połączyć obserwacje znowu w jeden dom?",
+                "description": "Domu {organization} nie ma już w WatchFor: został z powrotem podzielony na osobne monitory albo usunięty. Po podziale każda obserwacja znów raportuje do własnego monitora WatchFor. Po usunięciu nic nie obserwuje tego domu z zewnątrz, dopóki nie zgrupujesz obserwacji ponownie. Zatwierdź, aby znów zrobić z nich jeden dom, albo zignoruj, aby zostawić wszystko tak, jak jest.",
+            }
+        },
+        "abort": {"failed": "Nie udało się: {error}"},
+    },
+}
+S["config"]["step"]["package"]["description"] = "\n".join(
+    "{plan_line}" if "{free_slots}" in _line else _line
+    for _line in S["config"]["step"]["package"]["description"].split("\n")
+)
+S["config"]["step"]["package"]["data_description"]["device_health"] = (
+    "Alarmuje, gdy urządzenia znikają (niedostępne przez 15 min) lub bateria ma 20 % lub mniej."
+)
+S["config"]["step"]["package"]["data_description"]["suggestions"] = (
+    "Gotowe obserwacje dla znalezionych czujników."
+)
+S["config"]["create_entry"]["created_waiting"] = (
+    "Wszystkie domy w Twoim planie są zajęte, więc na razie każda obserwacja ma własny monitor WatchFor, jak dotąd:\n{created}\n\nGdy tylko zwolni się miejsce na dom (usuń jeden w WatchFor › Domy albo przejdź na większy plan), same staną się jednym domem. Do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+)
+S["issues"]["home_paused"] = {
+    "title": "Twój dom w WatchFor jest wstrzymany",
+    "description": "Dom {organization} jest wstrzymany w WatchFor, więc nie wychodzą dla niego żadne alerty, nawet gdy Home Assistant przestanie działać. Home Assistant nadal wysyła raporty. Wznów go w WatchFor ([otwórz dom]({url})); historia i ustawienia zostają.",
+}
+S["issues"]["home_too_many_checks"] = {
+    "title": "Ponad 64 sprawdzenia dla jednego domu",
+    "description": "Dom WatchFor raportuje najwyżej {limit} sprawdzeń, a ten ma {count}. Pierwsze {limit} trafiają do raportu domu; pozostałe {left} zachowują własny monitor WatchFor, jeśli go miały, a w przeciwnym razie nie są obserwowane z zewnątrz. Usuń kilka obserwacji w Konfiguruj, aby wszystko zmieściło się w domu.",
+}
+S["issues"]["new_safety_sensor"] = {
+    "title": "Nowy czujnik {sensor}: obserwować go w „{watch}”?",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Obserwować {sensor}?",
+                "description": "`{entity_id}` właśnie został sparowany i wygląda jak czujniki obserwacji bezpieczeństwa „{watch}”. Zatwierdź, aby go dodać, albo zignoruj, aby go pominąć.",
+            }
+        },
+        "abort": {
+            "failed": "Nie udało się: {error}",
+            "nothing_new": "Tego czujnika lub tej obserwacji już nie ma.",
+        },
+    },
+}
+
 if __name__ == "__main__":
     write_language("pl", S)

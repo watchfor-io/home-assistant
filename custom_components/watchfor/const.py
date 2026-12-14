@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.5.2"
+VERSION: Final = "0.6.0"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -47,6 +47,11 @@ CONF_HEARTBEATS: Final = "heartbeats"
 CONF_OUTSIDE_MONITORS: Final = "outside_monitors"
 # The sidebar dashboard this entry created (never one the user made).
 CONF_DASHBOARD_ID: Final = "dashboard_id"
+# One home, one channel (0.6.0): the home WatchFor knows this install as
+# (``home.py``): its id, its own ping URL, its state and the mode the
+# integration runs in ("home": one report for every watch; "legacy": a
+# monitor per watch, as in 0.5).
+CONF_HOME: Final = "home"
 # Sensor groups (0.4.0): a random salt for the opaque sensor keys (never
 # leaves Home Assistant; stable, so WatchFor's per-sensor rules survive
 # renames) and the last ``sensor_groups`` WatchFor advertised per monitor
@@ -86,6 +91,10 @@ CONF_RESTART_GRACE_MINUTES: Final = "restart_grace_minutes"
 CONF_UNAVAILABLE_MINUTES: Final = "unavailable_minutes"
 CONF_INCLUDE_UNKNOWN: Final = "include_unknown"
 CONF_BATTERY_THRESHOLD: Final = "battery_threshold"
+# 0.6.0: a battery this low is critical (a second, more urgent level); the
+# battery of a device a Safety watch watches has its own, higher limit.
+CONF_BATTERY_CRITICAL: Final = "battery_critical"
+CONF_BATTERY_CRITICAL_SAFETY: Final = "battery_critical_safety"
 CONF_EXCLUDE_ENTITIES: Final = "exclude_entities"
 CONF_EXCLUDE_DEVICES: Final = "exclude_devices"
 CONF_UPDATE_DAYS: Final = "update_days"
@@ -94,6 +103,10 @@ CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
 CONF_VOICE_ACKNOWLEDGE: Final = "voice_acknowledge"
 # Structured reports also list the sensors that are fine (within 10 KB).
 CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
+# Private mode (0.6.0, off unless chosen): reports carry verdicts and counts
+# only — no sensor, device, area or integration names, no entity ids, no
+# battery %, and the person's own watches go as "Watch 1", "Watch 2" …
+CONF_PRIVATE_MODE: Final = "private_mode"
 # Sensor groups: send entity ids with the values (off: only opaque keys).
 CONF_SEND_ENTITY_IDS: Final = "send_entity_ids"
 # Device health scope: integrations left out (new integrations are watched)
@@ -141,6 +154,10 @@ DEFAULT_GONE_SOME: Final = GONE_NOTICE
 NEW_SENSOR_ASK: Final = "ask"
 NEW_SENSOR_AUTO: Final = "auto"
 DEFAULT_GONE_NEW_SENSOR: Final = NEW_SENSOR_ASK
+# 0.6.0: a newly paired leak, smoke/gas/CO or door/window sensor joins the
+# Safety watch of its kind by itself ("auto"), or Repairs asks first.
+CONF_NEW_SAFETY_SENSOR: Final = "new_safety_sensor"
+DEFAULT_NEW_SAFETY_SENSOR: Final = NEW_SENSOR_AUTO
 # Where a person fixes it (Home Assistant's generic Repairs link).
 REPAIRS_URL: Final = "https://my.home-assistant.io/redirect/repairs/"
 
@@ -150,6 +167,8 @@ DEFAULT_SILENCE_MINUTES: Final = 5
 DEFAULT_RESTART_GRACE_MINUTES: Final = 15
 DEFAULT_UNAVAILABLE_MINUTES: Final = 15
 DEFAULT_BATTERY_THRESHOLD: Final = 20
+DEFAULT_BATTERY_CRITICAL: Final = 5
+DEFAULT_BATTERY_CRITICAL_SAFETY: Final = 10
 DEFAULT_UPDATE_DAYS: Final = 14
 DEFAULT_BACKUP_MAX_AGE_HOURS: Final = 72
 DEFAULT_INTEGRATION_GRACE_MINUTES: Final = 15
@@ -196,6 +215,8 @@ EVALUATION_DEBOUNCE_SECONDS: Final = 3.0
 # after the last change, and at most one such extra report in this window.
 REPORT_SOON_SECONDS: Final = 45.0
 REPORT_SOON_MIN_GAP_SECONDS: Final = 180.0
+# However often things change, the report goes at most this long after the first change.
+REPORT_SOON_MAX_SECONDS: Final = 120.0
 
 # Sensor groups (Home Assistant sends values, WatchFor judges). A watch's
 # monitor is re-read every 5 minutes while WatchFor offers sensor groups,

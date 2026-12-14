@@ -1,0 +1,148 @@
+{
+ "heartbeat_ping_event": [
+  {
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_job_id": 48213,
+   "kind": "success",
+   "timestamp": 1797274205000,
+   "remote_ip": "203.0.113.7",
+   "user_agent": "HomeAssistant/2026.12.1 watchfor/0.6.0",
+   "priority": "high"
+  },
+  {
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_job_id": 48213,
+   "kind": "success",
+   "timestamp": 1797274205000,
+   "remote_ip": "203.0.113.7",
+   "user_agent": "HomeAssistant/2026.12.1 watchfor/0.6.0",
+   "coalesced": false
+  },
+  {
+   "monitor_id": "not-a-uuid",
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_job_id": 48213,
+   "kind": "success",
+   "timestamp": 1797274205000,
+   "remote_ip": "203.0.113.7",
+   "user_agent": "HomeAssistant/2026.12.1 watchfor/0.6.0"
+  }
+ ],
+ "home_alert_metadata": [
+  {
+   "home_check": {
+    "key": "leak'] || true",
+    "group": "safety",
+    "name": "x"
+   }
+  },
+  {
+   "home_check": {
+    "key": "leak",
+    "group": "devices",
+    "name": "Water leak"
+   }
+  },
+  {
+   "home_role": "check",
+   "held_by": "maintenance"
+  }
+ ],
+ "resolve_quiet_command": [
+  {
+   "incident_ids": [
+    1
+   ],
+   "reason": "moved_to_home",
+   "actor": "x"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "incident_ids": [
+    1
+   ],
+   "reason": "moved_to_home",
+   "actor": "x"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "incident_ids": [],
+   "reason": "moved_to_home",
+   "actor": "x"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "incident_ids": [
+    1
+   ],
+   "reason": "cleanup",
+   "actor": "x"
+  }
+ ],
+ "home_checks_removed": [
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "reason": "home_check_removed"
+  },
+  {
+   "scheduler_id": 48213,
+   "home_check_keys": [
+    "leak"
+   ],
+   "reason": "home_check_removed"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "home_check_keys": [
+    "Leak"
+   ],
+   "reason": "home_check_removed"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "home_check_keys": [
+    "leak"
+   ],
+   "reason": "reset"
+  }
+ ],
+ "home_reset": [
+  {
+   "scheduler_id": 48213,
+   "reason": "paused"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "reason": "deleted"
+  }
+ ],
+ "home_test_notification_command": [
+  {
+   "scheduler_id": 48213,
+   "severity": "critical",
+   "monitor_name": "Home · Test",
+   "actor": "x"
+  },
+  {
+   "scheduler_id": 48213,
+   "rule_id": 1,
+   "severity": "critical",
+   "monitor_name": "Home · Test",
+   "actor": "x"
+  },
+  {
+   "organization_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+   "scheduler_id": 48213,
+   "rule_id": 1,
+   "severity": "notify",
+   "monitor_name": "Home · Test",
+   "actor": "x"
+  }
+ ]
+}

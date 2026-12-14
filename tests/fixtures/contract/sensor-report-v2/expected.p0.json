@@ -1,0 +1,157 @@
+{
+ "received_at_ms": 1765533605000,
+ "cases": {
+  "01-minimal-values.json": {
+   "structured": true,
+   "line": "Test Home · 1 sensor · values"
+  },
+  "02-design-example.json": {
+   "structured": true,
+   "line": "Test Home · 4 sensors · values"
+  },
+  "03-fahrenheit-home.json": {
+   "structured": true,
+   "line": "Lake house · 3 sensors · values"
+  },
+  "04-kelvin-and-power-units.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "05-chunked-1of3.json": {
+   "structured": true,
+   "line": "Test Home · 6 sensors · values (1/3)"
+  },
+  "06-chunked-2of3.json": {
+   "structured": true,
+   "line": "Test Home · 6 sensors · values (2/3)"
+  },
+  "07-chunked-3of3.json": {
+   "structured": true,
+   "line": "Test Home · 6 sensors · values (3/3)"
+  },
+  "08-delta-leak-wet.json": {
+   "structured": true,
+   "line": "Test Home · 1 change"
+  },
+  "09-availability-only.json": {
+   "structured": true,
+   "line": "Test Home · 2 sensors · values"
+  },
+  "10-unknown-class.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "11-hostile-strings.json": {
+   "structured": true,
+   "line": "Test Home · hostile"
+  },
+  "12-bad-items.json": {
+   "structured": true,
+   "line": "Test Home · bad items"
+  },
+  "13-wrong-schema-v3.json": {
+   "structured": true,
+   "line": "Future report"
+  },
+  "14-v1-report.json": {
+   "structured": true,
+   "line": "2 problems · 3 OK"
+  },
+  "15-malformed.txt": {
+   "structured": false,
+   "line": null
+  },
+  "16-oversize.json": {
+   "structured": true,
+   "line": "Big home · 300 sensors · values"
+  },
+  "17-bad-mode.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "18-items-not-array.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "19-unit-not-understood.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "20-battery-binary-and-percent.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "21-smoke-gas-co.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "22-door-window.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "23-values-no-batch.json": {
+   "structured": true,
+   "line": "Test Home · no batch"
+  },
+  "24-too-many-items.json": {
+   "structured": true,
+   "line": "Many · values"
+  },
+  "25-plain-text.txt": {
+   "structured": false,
+   "line": null
+  },
+  "26-slim-header.json": {
+   "structured": true,
+   "line": "Test Home · 60 sensors · values (1/2)"
+  },
+  "27-truncated-v2.txt": {
+   "structured": true,
+   "line": "Test Home · 60 sensors · values"
+  },
+  "28-clock-skew.json": {
+   "structured": true,
+   "line": "Test Home · skewed"
+  },
+  "29-v1-invalid-status.json": {
+   "structured": true,
+   "line": "All fine?"
+  },
+  "30-hostile-summary.json": {
+   "structured": true,
+   "line": "Leak at [ping URL redacted] see https://example.com/x?token=•••••• redacted !"
+  },
+  "31-envelope-invalid-fields.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "32-summary-missing.json": {
+   "structured": true,
+   "line": ""
+  },
+  "33-huge-number.json": {
+   "structured": true,
+   "line": "Test Home · huge"
+  },
+  "34-unavailable-state.json": {
+   "structured": true,
+   "line": "Test Home · values"
+  },
+  "35-bom-prefixed.json": {
+   "structured": true,
+   "line": "Test Home · BOM"
+  },
+  "36-offset-invalid.json": {
+   "structured": true,
+   "line": "Test Home · bad offset"
+  },
+  "37-truncated-late-schema.txt": {
+   "structured": true,
+   "line": "Late schema"
+  },
+  "38-multiline-credentials.json": {
+   "structured": true,
+   "line": "Test Home password: •••••• redacted"
+  }
+ }
+}

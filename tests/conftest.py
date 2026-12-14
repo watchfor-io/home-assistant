@@ -29,6 +29,7 @@ from custom_components.watchfor.api import (
     Plan,
     Summary,
     WatchForClient,
+    WatchForNotFoundError,
 )
 from custom_components.watchfor.const import (
     AUTH_API_KEY,
@@ -462,6 +463,23 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "delete_maintenance_window": AsyncMock(return_value=None),
         "list_diagnostics": AsyncMock(return_value={}),
         "run_diagnostic": AsyncMock(return_value={"success": False}),
+        # Homes (0.6.0) not offered: an organization before P2 (legacy mode).
+        "create_home": AsyncMock(
+            side_effect=WatchForNotFoundError("Not found", status=404)
+        ),
+        "get_home": AsyncMock(
+            side_effect=WatchForNotFoundError("Not found", status=404)
+        ),
+        "delete_home": AsyncMock(return_value=None),
+        "pause_home": AsyncMock(return_value=None),
+        "resume_home": AsyncMock(return_value=None),
+        "homes_available": AsyncMock(return_value=False),
+        "put_home_checks": AsyncMock(return_value=None),
+        "home_test_alert": AsyncMock(return_value=()),
+        "get_home_alert_route": AsyncMock(
+            side_effect=WatchForNotFoundError("Not found", status=404)
+        ),
+        "start_home_alert_route": AsyncMock(return_value={}),
     }
 
 
@@ -634,3 +652,22 @@ def fake_mqtt(hass: HomeAssistant) -> Generator[FakeMqtt]:
         yield fake
     # Not a real MQTT entry: nothing to unload.
     mqtt_entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+
+@pytest.fixture
+def auto_share_names(hass: HomeAssistant) -> Generator[None]:
+    """Answer setup's privacy question with "share names" (0.6.0).
+
+    For flow tests about other steps; tests of the question itself don't use it.
+    """
+    flow = hass.config_entries.flow
+    original = flow.async_configure
+
+    async def configure(flow_id: str, user_input: Any = None) -> Any:
+        result = await original(flow_id, user_input)
+        if result.get("type") == "menu" and result.get("step_id") == "privacy":
+            result = await original(flow_id, {"next_step_id": "share_names"})
+        return result
+
+    with patch.object(flow, "async_configure", configure):
+        yield

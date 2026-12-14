@@ -317,6 +317,8 @@ def build_entry_payload(
         ],
         "hosts": hosts,
         "watches": watches,
+        # 0.6.0: the home in WatchFor (None before it is registered).
+        "home": runtime.heartbeats.home.facts(),
         # 0.5.0: Zigbee2MQTT's Availability is off and a sensor here would
         # miss it (the card's calm tip); None when there's nothing to offer.
         "z2m_availability": runtime.heartbeats.z2m.facts(),

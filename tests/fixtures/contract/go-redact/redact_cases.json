@@ -1,0 +1,804 @@
+{
+	"_about": "Shared redaction cases for www lib/probes/redact.ts, alert-manager store/reported_reason_json.go and prober internal/redact. leak: m must not appear in the output (except the documented limitations); fp: the output is the input. expected: what www's redactString returns — the Go copies must return exactly the same. Regenerate from www (tests/redact-cases.test.ts prints the outputs) and copy to all three repos. linear: each unit repeated to 100 KB and 200 KB must take at most ~2x as long (a quadratic pass takes 4x) — the same inputs in all three repos.",
+	"limitations": [
+		"cyrillic homoglyph key",
+		"yaml block scalar",
+		"yaml next line",
+		"yaml after text"
+	],
+	"linear": [
+		";a=",
+		",a=",
+		":a=",
+		">a=",
+		"]a=",
+		";a:=",
+		";\"a\"=\"",
+		"mysql ",
+		"mysql -",
+		" --a b",
+		" -a -",
+		"\n[x]>a: ",
+		"[aaaaaaaaaa]",
+		"\na: b",
+		"\"\\a",
+		"\"\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\\u0061\":\"",
+		";%a=",
+		"hooks.slack.com/services/",
+		"\"a\":\"",
+		" password=",
+		"\npassword: x",
+		"curl -u",
+		"redis-cli -a",
+		"sshpass -p",
+		"-----BEGIN PRIVATE KEY-----",
+		",a:\"",
+		"{a:'",
+		"<a>",
+		"'a':'",
+		"\n2026-12-12 10:00:00 ERROR ",
+		";password=",
+		"\\/",
+		"\\\"a\\\":\\\"",
+		"<a ",
+		"<a b=c>x",
+		"-H ",
+		"--header x:",
+		"-----begin private key-----",
+		"<a>x</b>",
+		"pw=1 "
+	],
+	"leak": [
+		{
+			"n": "unicode key valid",
+			"b": "{\"p\\u0061ssword\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"password\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "unicode key cut",
+			"b": "{\"p\\u0061ssword\":\"SECRETVAL\",\"x\":\"",
+			"m": "SECRETVAL",
+			"expected": "{\"p\\u0061ssword\":\"•••••• redacted\",\"x\":\""
+		},
+		{
+			"n": "cyrillic homoglyph key",
+			"b": "{\"pаssword\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"pаssword\":\"SECRETVAL\"}"
+		},
+		{
+			"n": "PASS_WORD",
+			"b": "{\"PASS_WORD\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"PASS_WORD\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "mixed seps db.Pass-word",
+			"b": "{\"db.Pass-word\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"db.Pass-word\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "password1",
+			"b": "{\"password1\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"password1\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "dbPassword2",
+			"b": "{\"dbPassword2\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"dbPassword2\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "apiKey2",
+			"b": "{\"apiKey2\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"apiKey2\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "secret1",
+			"b": "{\"secret1\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"secret1\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "passphrase",
+			"b": "{\"passphrase\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"passphrase\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "signing_key",
+			"b": "{\"signing_key\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"signing_key\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "encryption_key",
+			"b": "{\"encryption_key\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"encryption_key\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "sessionid glued",
+			"b": "{\"sessionid\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"sessionid\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "api_keys plural array",
+			"b": "{\"api_keys\":[{\"id\":\"1\",\"key\":\"SECRETVAL\"}]}",
+			"m": "SECRETVAL",
+			"expected": "{\"api_keys\":[{\"id\":\"•••••• redacted\",\"key\":\"•••••• redacted\"}]}"
+		},
+		{
+			"n": "apiKeys plural",
+			"b": "{\"apiKeys\":[\"SECRETVAL\"]}",
+			"m": "SECRETVAL",
+			"expected": "{\"apiKeys\":[\"•••••• redacted\"]}"
+		},
+		{
+			"n": "secrets array of obj",
+			"b": "{\"secrets\":[{\"name\":\"db\",\"value\":\"SECRETVAL\"}]}",
+			"m": "SECRETVAL",
+			"expected": "{\"secrets\":[{\"name\":\"•••••• redacted\",\"value\":\"•••••• redacted\"}]}"
+		},
+		{
+			"n": "tokens nested arr",
+			"b": "{\"tokens\":[[\"SECRETVAL\"]]}",
+			"m": "SECRETVAL",
+			"expected": "{\"tokens\":[[\"•••••• redacted\"]]}"
+		},
+		{
+			"n": "dbpassword number",
+			"b": "{\"dbpassword\":12345678}",
+			"m": "12345678",
+			"expected": "{\"dbpassword\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "otp number",
+			"b": "{\"otp\":123456}",
+			"m": "123456",
+			"expected": "{\"otp\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "passcode number",
+			"b": "{\"passcode\":123456}",
+			"m": "123456",
+			"expected": "{\"passcode\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "pin number",
+			"b": "{\"pin\":4321}",
+			"m": "4321",
+			"expected": "{\"pin\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "double-enc secrets",
+			"b": "{\"d\":\"{\\\"secrets\\\":{\\\"db\\\":\\\"SECRETVAL\\\"}}\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"d\":\"{\\\"secrets\\\":{\\\"db\\\":\\\"•••••• redacted\\\"}}\"}"
+		},
+		{
+			"n": "double-enc dup",
+			"b": "{\"d\":\"{\\\"password\\\":\\\"SECRETVAL\\\",\\\"password\\\":null}\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"d\":\"{\\\"password\\\":\\\"•••••• redacted\\\",\\\"password\\\":null}\"}"
+		},
+		{
+			"n": "double-enc env",
+			"b": "{\"d\":\"DB_PASSWORD=SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"d\":\"DB_PASSWORD=•••••• redacted\"}"
+		},
+		{
+			"n": "yaml crlf",
+			"b": "a: 1\r\npassword: SECRETVAL\r\nb: 2",
+			"m": "SECRETVAL",
+			"expected": "a: 1\r\npassword: •••••• redacted\r\nb: 2"
+		},
+		{
+			"n": "yaml no space",
+			"b": "password:SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "password:•••••• redacted"
+		},
+		{
+			"n": "yaml block scalar",
+			"b": "password: |\n  SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "password: •••••• redacted\n  SECRETVAL"
+		},
+		{
+			"n": "yaml next line",
+			"b": "password:\n  SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "password:\n  SECRETVAL"
+		},
+		{
+			"n": "yaml quoted key",
+			"b": "\"password\": SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "\"password\": •••••• redacted"
+		},
+		{
+			"n": "yaml prefixed log",
+			"b": "[INFO] password: SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "[INFO] password: •••••• redacted"
+		},
+		{
+			"n": "yaml after text",
+			"b": "using password: SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "using password: SECRETVAL"
+		},
+		{
+			"n": "yaml quote-gt",
+			"b": "> password: SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "> password: •••••• redacted"
+		},
+		{
+			"n": "env dq",
+			"b": "DB_PASSWORD=\"SECRETVAL\"",
+			"m": "SECRETVAL",
+			"expected": "DB_PASSWORD=\"•••••• redacted\""
+		},
+		{
+			"n": "env sq",
+			"b": "DB_PASSWORD='SECRETVAL'",
+			"m": "SECRETVAL",
+			"expected": "DB_PASSWORD='•••••• redacted'"
+		},
+		{
+			"n": "env dq escaped quote",
+			"b": "DB_PASSWORD=\"ab\\\"SECRETVAL\"",
+			"m": "SECRETVAL",
+			"expected": "DB_PASSWORD=\"•••••• redacted\""
+		},
+		{
+			"n": "env export",
+			"b": "export API_TOKEN=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "export API_TOKEN=•••••• redacted"
+		},
+		{
+			"n": "env colon-eq",
+			"b": "PASSWORD:=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "PASSWORD:=•••••• redacted"
+		},
+		{
+			"n": "env spaced colon-eq",
+			"b": "PASSWORD := SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "PASSWORD := •••••• redacted"
+		},
+		{
+			"n": "powershell",
+			"b": "$env:DB_PASSWORD=\"SECRETVAL\"",
+			"m": "SECRETVAL",
+			"expected": "$env:DB_PASSWORD=\"•••••• redacted\""
+		},
+		{
+			"n": "cli space",
+			"b": "mysql --password SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "mysql --password •••••• redacted"
+		},
+		{
+			"n": "cli -p",
+			"b": "mysql -pSECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "mysql -p•••••• redacted"
+		},
+		{
+			"n": "after bracket",
+			"b": "[db]password=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "[db]password=•••••• redacted"
+		},
+		{
+			"n": "after gt",
+			"b": "<b>password=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "<b>password=•••••• redacted"
+		},
+		{
+			"n": "SECRET_KEY_BASE",
+			"b": "SECRET_KEY_BASE=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "SECRET_KEY_BASE=•••••• redacted"
+		},
+		{
+			"n": "slack webhook",
+			"b": "SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T000/B000/SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "SLACK_WEBHOOK_URL=https://hooks.slack.com/services/•••••• redacted"
+		},
+		{
+			"n": "amz security token",
+			"b": "https://b.s3.amazonaws.com/k?X-Amz-Credential=AKIDX&X-Amz-Security-Token=SECRETVAL&X-Amz-Signature=abc",
+			"m": "SECRETVAL",
+			"expected": "https://b.s3.amazonaws.com/k?X-Amz-Credential=AKIDX&X-Amz-Security-Token=•••••• redacted&X-Amz-Signature=abc"
+		},
+		{
+			"n": "conn string",
+			"b": "Server=h;Database=d;User Id=u;Password=SECRETVAL;",
+			"m": "SECRETVAL",
+			"expected": "Server=h;Database=d;User Id=u;Password=•••••• redacted"
+		},
+		{
+			"n": "form first",
+			"b": "password=SECRETVAL&user=x",
+			"m": "SECRETVAL",
+			"expected": "password=•••••• redacted&user=x"
+		},
+		{
+			"n": "toml quoted",
+			"b": "\"password\" = \"SECRETVAL\"",
+			"m": "SECRETVAL",
+			"expected": "\"password\" = \"•••••• redacted\""
+		},
+		{
+			"n": "form urlencoded key",
+			"b": "pass%77ord=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "pass%77ord=•••••• redacted"
+		},
+		{
+			"n": "tab sep",
+			"b": "password\t=\tSECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "password\t=\t•••••• redacted"
+		},
+		{
+			"n": "env in json arr",
+			"b": "[\"DB_PASSWORD=SECRETVAL\"]",
+			"m": "SECRETVAL",
+			"expected": "[\"DB_PASSWORD=•••••• redacted\"]"
+		},
+		{
+			"n": "header line",
+			"b": "X-Api-Key: SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "X-Api-Key: •••••• redacted"
+		},
+		{
+			"n": "header no space",
+			"b": "X-Api-Key:SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "X-Api-Key:•••••• redacted"
+		},
+		{
+			"n": "unicode line sep",
+			"b": "a password: SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "a password: •••••• redacted"
+		},
+		{
+			"n": "NEL",
+			"b": "apassword: SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "apassword: •••••• redacted"
+		},
+		{
+			"n": "semicolon chain",
+			"b": "a=1;password=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "a=1;password=•••••• redacted"
+		},
+		{
+			"n": "comma chain",
+			"b": "user=bob,password=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "user=bob,password=•••••• redacted"
+		},
+		{
+			"n": "jdbc",
+			"b": "jdbc:sqlserver://h:1433;databaseName=d;user=u;password=SECRETVAL;",
+			"m": "SECRETVAL",
+			"expected": "jdbc:sqlserver://h:1433;databaseName=d;user=u;password=•••••• redacted"
+		},
+		{
+			"n": "kv chain space",
+			"b": "host=h port=5 password=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "host=h port=5 password=•••••• redacted"
+		},
+		{
+			"n": "cookie chain",
+			"b": "Cookie: theme=dark; session_token=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "Cookie: theme=dark; session_token=•••••• redacted"
+		},
+		{
+			"n": "json text pair in log",
+			"b": "payload {\"user\":\"a\",\"password\":\"SECRETVAL\"} sent",
+			"m": "SECRETVAL",
+			"expected": "payload {\"user\":\"a\",\"password\":\"•••••• redacted\"} sent"
+		},
+		{
+			"n": "discord webhook",
+			"b": "hook https://discord.com/api/webhooks/123456/SECRETVAL-abc",
+			"m": "SECRETVAL",
+			"expected": "hook https://discord.com/api/webhooks/123456/•••••• redacted"
+		},
+		{
+			"n": "pin env",
+			"b": "PIN=4321",
+			"m": "SECRETVAL",
+			"expected": "PIN=•••••• redacted"
+		},
+		{
+			"n": "pin json string",
+			"b": "{\"user_pin\":\"4321\"}",
+			"m": "4321",
+			"expected": "{\"user_pin\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "pin text pair",
+			"b": "cut {\"pin\":\"4321\",\"x\":\"",
+			"m": "4321",
+			"expected": "cut {\"pin\":\"•••••• redacted\",\"x\":\""
+		},
+		{
+			"n": "cli quoted",
+			"b": "deploy --password \"SECRETVAL two\" --user app",
+			"m": "SECRETVAL",
+			"expected": "deploy --password \"•••••• redacted\" --user app"
+		},
+		{
+			"n": "mysqldump -p",
+			"b": "mysqldump -h db -u root -pSECRETVAL app > dump.sql",
+			"m": "SECRETVAL",
+			"expected": "mysqldump -h db -u root -p•••••• redacted app > dump.sql"
+		},
+		{
+			"n": "ping url escaped",
+			"b": "curl https:\\/\\/ingest.watchfor.io\\/p\\/ff6ce01b-73e9-4fd1-9102-e79d818fefc2\\/fail",
+			"m": "ff6ce01b-73e9-4fd1-9102-e79d818fefc2",
+			"expected": "curl [ping URL redacted]"
+		},
+		{
+			"n": "jsessionid",
+			"b": "GET /cart;jsessionid=SECRETVAL HTTP/1.1",
+			"m": "SECRETVAL",
+			"expected": "GET /cart;jsessionid=•••••• redacted HTTP/1.1"
+		},
+		{
+			"n": "dup key then walk",
+			"b": "{\"u\":\"https://a:SECRETVAL@h\",\"u\":null,\"token\":\"x\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"u\":null,\"token\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "yaml list item",
+			"b": "users:\n  - api_key: SECRETVAL\n  - name: bob",
+			"m": "SECRETVAL",
+			"expected": "users:\n  - api_key: •••••• redacted\n  - name: bob"
+		},
+		{
+			"n": "ini spaced",
+			"b": "[database]\npassword = SECRETVAL\nport = 5432",
+			"m": "SECRETVAL",
+			"expected": "[database]\npassword = •••••• redacted\nport = 5432"
+		},
+		{
+			"n": "pw short key",
+			"b": "{\"pw\":\"SECRETVAL\"}",
+			"m": "SECRETVAL",
+			"expected": "{\"pw\":\"•••••• redacted\"}"
+		},
+		{
+			"n": "pswd env",
+			"b": "DB_PSWD=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "DB_PSWD=•••••• redacted"
+		},
+		{
+			"n": "pem block",
+			"b": "-----BEGIN RSA PRIVATE KEY-----\nMIIEpSECRETVALAAKCAQEA\nabc==\n-----END RSA PRIVATE KEY-----\nnext line",
+			"m": "SECRETVAL",
+			"expected": "-----BEGIN RSA PRIVATE KEY-----\n•••••• redacted\n-----END RSA PRIVATE KEY-----\nnext line"
+		},
+		{
+			"n": "pem cut",
+			"b": "key: -----BEGIN PRIVATE KEY-----\nMIIEvSECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "key: -----BEGIN PRIVATE KEY-----\n•••••• redacted"
+		},
+		{
+			"n": "php array",
+			"b": "$cfg = ['user' => 'app', 'password' => 'SECRETVAL'];",
+			"m": "SECRETVAL",
+			"expected": "$cfg = ['user' => 'app', 'password' => '•••••• redacted'];"
+		},
+		{
+			"n": "python dict",
+			"b": "{'user': 'app', 'password': 'SECRETVAL'}",
+			"m": "SECRETVAL",
+			"expected": "{'user': 'app', 'password': '•••••• redacted'}"
+		},
+		{
+			"n": "ruby hash",
+			"b": "config = { user: \"app\", password: \"SECRETVAL\" }",
+			"m": "SECRETVAL",
+			"expected": "config = { user: \"app\", password: \"•••••• redacted\" }"
+		},
+		{
+			"n": "js object",
+			"b": "connect({host:'db', token:'SECRETVAL'})",
+			"m": "SECRETVAL",
+			"expected": "connect({host:'db', token:'•••••• redacted'})"
+		},
+		{
+			"n": "xml element",
+			"b": "<Login><User>app</User><Password>SECRETVAL</Password></Login>",
+			"m": "SECRETVAL",
+			"expected": "<Login><User>app</User><Password>•••••• redacted</Password></Login>"
+		},
+		{
+			"n": "curl -u",
+			"b": "curl -sS -u admin:SECRETVAL https://api.example.com/x",
+			"m": "SECRETVAL",
+			"expected": "curl -sS -u admin:•••••• redacted https://api.example.com/x"
+		},
+		{
+			"n": "sshpass",
+			"b": "sshpass -p SECRETVAL ssh backup@nas",
+			"m": "SECRETVAL",
+			"expected": "sshpass -p •••••• redacted ssh backup@nas"
+		},
+		{
+			"n": "redis-cli -a",
+			"b": "redis-cli -h cache -a SECRETVAL ping",
+			"m": "SECRETVAL",
+			"expected": "redis-cli -h cache -a •••••• redacted ping"
+		},
+		{
+			"n": "github_pat",
+			"b": "token github_pat_11ABCDEFG0SECRETVAL0123456789abcdefghij used",
+			"m": "SECRETVAL",
+			"expected": "token •••••• redacted used"
+		},
+		{
+			"n": "glpat",
+			"b": "GITLAB glpat-SECRETVALabcdefghij12 used",
+			"m": "SECRETVAL",
+			"expected": "GITLAB •••••• redacted used"
+		},
+		{
+			"n": "npm token",
+			"b": "//registry.npmjs.org/:_authToken=npm_SECRETVALabcdefghijklmnopqrstuvwxy",
+			"m": "SECRETVAL",
+			"expected": "//registry.npmjs.org/:_authToken=•••••• redacted"
+		},
+		{
+			"n": "timestamp prefix",
+			"b": "2026-12-12T10:00:00Z ERROR password: SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "2026-12-12T10:00:00Z ERROR password: •••••• redacted"
+		},
+		{
+			"n": "docker auth",
+			"b": "{\"auths\":{\"ghcr.io\":{\"auth\":\"dXNlcjpTRUNSRVRWQUw=\"}}}",
+			"m": "dXNlcjpTRUNSRVRWQUw=",
+			"expected": "{\"auths\":{\"ghcr.io\":{\"auth\":\"•••••• redacted\"}}}"
+		},
+		{
+			"n": "docker auth text",
+			"b": "cut {\"auth\":\"dXNlcjpTRUNSRVRWQUw=\",\"x\":\"",
+			"m": "dXNlcjpTRUNSRVRWQUw=",
+			"expected": "cut {\"auth\":\"•••••• redacted\",\"x\":\""
+		},
+		{
+			"n": "chain then credential",
+			"b": "a=1;b=2,c=3;password=SECRETVAL;d=4",
+			"m": "SECRETVAL",
+			"expected": "a=1;b=2,c=3;password=•••••• redacted"
+		},
+		{
+			"n": "credential value with ; and ,",
+			"b": "password=SEC;RET,VAL next",
+			"m": "SECRETVAL",
+			"expected": "password=•••••• redacted next"
+		},
+		{
+			"n": "unclosed quote",
+			"b": "DB_PASSWORD=\"SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "DB_PASSWORD=\"•••••• redacted"
+		},
+		{
+			"n": "xml attributes (WS-Security)",
+			"b": "<wsse:UsernameToken><wsse:Username>app</wsse:Username><wsse:Password Type=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordText\">SECRETVAL</wsse:Password></wsse:UsernameToken>",
+			"m": "SECRETVAL",
+			"expected": "<wsse:UsernameToken><wsse:Username>app</wsse:Username><wsse:Password Type=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordText\">•••••• redacted</wsse:Password></wsse:UsernameToken>"
+		},
+		{
+			"n": "query pw",
+			"b": "https://router.local/login?user=admin&pw=SECRETVAL",
+			"m": "SECRETVAL",
+			"expected": "https://router.local/login?user=admin&pw=•••••• redacted"
+		},
+		{
+			"n": "pgp private key block",
+			"b": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOYBGSECRETVAL\n=abcd\n-----END PGP PRIVATE KEY BLOCK-----\nok",
+			"m": "SECRETVAL",
+			"expected": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n•••••• redacted\n-----END PGP PRIVATE KEY BLOCK-----\nok"
+		},
+		{
+			"n": "pem lower case",
+			"b": "-----begin rsa private key-----\nMIIESECRETVAL\n-----end rsa private key-----",
+			"m": "SECRETVAL",
+			"expected": "-----begin rsa private key-----\n•••••• redacted\n-----end rsa private key-----"
+		},
+		{
+			"n": "SSHPASS env",
+			"b": "SSHPASS=SECRETVAL sshpass -e ssh backup@nas",
+			"m": "SECRETVAL",
+			"expected": "SSHPASS=•••••• redacted sshpass -e ssh backup@nas"
+		},
+		{
+			"n": "redis-cli --pass",
+			"b": "redis-cli -h cache --pass SECRETVAL info",
+			"m": "SECRETVAL",
+			"expected": "redis-cli -h cache --pass •••••• redacted info"
+		},
+		{
+			"n": "curl -H api key",
+			"b": "curl -sS -H 'Accept: application/json' -H 'X-Api-Key: SECRETVAL' https://api.example.com",
+			"m": "SECRETVAL",
+			"expected": "curl -sS -H 'Accept: application/json' -H 'X-Api-Key: •••••• redacted' https://api.example.com"
+		},
+		{
+			"n": "curl -H authorization raw",
+			"b": "curl --header \"Authorization: SECRETVAL\" https://api.example.com",
+			"m": "SECRETVAL",
+			"expected": "curl --header \"Authorization: •••••• redacted\" https://api.example.com"
+		},
+		{
+			"n": "pipe password env",
+			"b": "DB_PASSWORD=correct|horse",
+			"m": "correct|horse",
+			"expected": "DB_PASSWORD=•••••• redacted"
+		},
+		{
+			"n": "pipe password yaml",
+			"b": "password: abc|def",
+			"m": "abc|def",
+			"expected": "password: •••••• redacted"
+		},
+		{
+			"n": "pipe password with colon",
+			"b": "DB_PASSWORD=k:9Fz!Q|m",
+			"m": "k:9Fz!Q|m",
+			"expected": "DB_PASSWORD=•••••• redacted"
+		},
+		{
+			"n": "pipe password xml",
+			"b": "<password>abc|def</password>",
+			"m": "abc|def",
+			"expected": "<password>•••••• redacted</password>"
+		},
+		{
+			"n": "pipe password php",
+			"b": "'password' => 'hunter|x'",
+			"m": "hunter|x",
+			"expected": "'password' => '•••••• redacted'"
+		},
+		{
+			"n": "status word password",
+			"b": "password=changed",
+			"m": "changed",
+			"expected": "password=•••••• redacted"
+		},
+		{
+			"n": "status word PASSWORD ok",
+			"b": "PASSWORD=ok next",
+			"m": "=ok",
+			"expected": "PASSWORD=•••••• redacted next"
+		},
+		{
+			"n": "status word api_key",
+			"b": "api_key=valid",
+			"m": "valid",
+			"expected": "api_key=•••••• redacted"
+		},
+		{
+			"n": "status word flag",
+			"b": "--password reset",
+			"m": "reset",
+			"expected": "--password •••••• redacted"
+		},
+		{
+			"n": "status word token field",
+			"b": "token: expired",
+			"m": "expired",
+			"expected": "token: •••••• redacted"
+		},
+		{
+			"n": "pw three digits",
+			"b": "pw=123",
+			"m": "123",
+			"expected": "pw=•••••• redacted"
+		},
+		{
+			"n": "pw yaml number",
+			"b": "pw: 42",
+			"m": "42",
+			"expected": "pw: •••••• redacted"
+		}
+	],
+	"fp": [
+		"keyword=abc",
+		"bypass=yes",
+		"passport=LT123",
+		"tokenizer=bpe",
+		"passwordless=true",
+		"monkey=1",
+		"token_count=5",
+		"max_tokens=4096",
+		"password_min_length=8",
+		"secretary: Jane",
+		"password_reset: enabled",
+		"cookie_consent=yes",
+		"tokenized=true",
+		"https://b.s3.amazonaws.com/k?X-Amz-Credential=AKIDX%2F20260101&X-Amz-Date=1",
+		"v=spf1 include:_spf.google.com ~all",
+		"v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC",
+		"google-site-verification=abcDEF123",
+		"v=DMARC1; p=reject; rua=mailto:d@example.com",
+		"Authentication-Results: mx.google.com; dkim=pass header.i=@example.com; spf=pass smtp.mailfrom=x@example.com; dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=example.com",
+		"DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=example.com; s=s1; h=from:to:subject; bh=abc=; b=XYZ",
+		"WWW-Authenticate: Bearer realm=\"api\", error=\"invalid_token\", error_description=\"The access token expired\"",
+		"<input type=\"password\" name=\"password\" value=\"\" autocomplete=\"current-password\">",
+		"<meta name=\"csrf-token\" content=\"abc\">",
+		"Server: nginx\nContent-Type: text/html; charset=utf-8",
+		"http_requests_total{code=\"200\",method=\"get\"} 5",
+		"level=info msg=\"token refreshed\" token_ttl=3600 user=bob",
+		"SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.1",
+		"Set password=on for strict mode",
+		"next_page_token_count=3",
+		"price=10; currency=EUR",
+		"{\"pin\":13}",
+		"gpio_pin=13",
+		"pin: 2",
+		"password: enabled",
+		"otp: required",
+		"use --password-file /etc/secret.txt",
+		"mysql -P 3306 -h db",
+		"Set-Cookie consent banner shown",
+		"tests: pass=12 fail=0",
+		"Forgot password: click here",
+		"if token == null then retry",
+		"<input type=\"password\" name=\"password\" autocomplete=\"current-password\">",
+		"see https://watchfor.io/p/how-we-monitor-heartbeats-2026 for details",
+		"{'type': 'password'}",
+		"{ type: \"password\", required: true }",
+		"<label>Password</label>",
+		"<auth>PLAIN</auth>",
+		"{\"auth\":\"required\"}",
+		"{\"auth\":\"PLAIN\"}",
+		"curl -u admin https://x",
+		"redis-cli -h cache ping",
+		"pw_count=3",
+		"a=1;b=2,c=3",
+		"2026-12-12T10:00:00Z INFO status: ok",
+		"-----BEGIN PUBLIC KEY-----\nMIIBIjANBg\n-----END PUBLIC KEY-----",
+		"npm_config_cache=/tmp/npm",
+		"<Password></Password>",
+		"$opts = ['timeout' => 30];",
+		"# requirepass foobared\n# AUTH <username> <password>\n# The password is checked by the server.",
+		"Usage: login <username> <password>\nOptions:\n  --verbose  print more",
+		"error: expected <token> but found EOF while parsing config",
+		"'password' => 'required|min:8|confirmed',",
+		"INFO token: refreshed",
+		"curl -H 'Accept: application/json' https://api.example.com",
+		"<p>Your <b>password</b> was changed.</p>"
+	]
+}

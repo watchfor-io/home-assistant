@@ -1,0 +1,29 @@
+{
+ "v": 1,
+ "at": 1765533605,
+ "interval": 300,
+ "stale": false,
+ "units": "metric",
+ "groups": {
+  "leak": {
+   "level": 2,
+   "failing": 1,
+   "pending": 0,
+   "sensors": 1,
+   "fp": "e0c57def",
+   "more": 0,
+   "items": [
+    {
+     "k": "3f9a1c2e5b7d0190",
+     "n": "<b>Kitchen</b> *leak* [x](http://e.vil) @channel",
+     "a": "_Area_ `x`",
+     "lvl": 2,
+     "cond": "state",
+     "st": "on",
+     "since": 1765533590,
+     "cls": "moisture"
+    }
+   ]
+  }
+ }
+}

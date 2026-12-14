@@ -217,6 +217,11 @@ def _label(lang: str, key: str, **kwargs: Any) -> str:
     return _LABELS.get(lang, _LABELS["en"])[key].format(**kwargs)
 
 
+def kind_label(lang: str, kind: str) -> str:
+    """'Water leak', the generic name of a suggestion's kind (system language)."""
+    return _label(lang, kind)
+
+
 def _search_text(
     hass: HomeAssistant, entry: er.RegistryEntry, areas: ar.AreaRegistry
 ) -> str:
@@ -286,11 +291,13 @@ def async_discover(hass: HomeAssistant) -> list[Suggestion]:
             "condition": CONDITION_STATE_IS,
             "value": "on",
             "severity": "critical",
+            "group": "safety",
         },
         "smoke": {
             "condition": CONDITION_STATE_IS,
             "value": "on",
             "severity": "critical",
+            "group": "safety",
         },
         "freezer": {
             "condition": CONDITION_ABOVE,
@@ -309,12 +316,14 @@ def async_discover(hass: HomeAssistant) -> list[Suggestion]:
             "value": "on",
             "for_minutes": 30,
             "severity": "warning",
+            "group": "safety",
         },
         "garage": {
             "condition": CONDITION_STATE_IS,
             "value": "on,open",
             "for_minutes": 20,
             "severity": "warning",
+            "group": "safety",
         },
         "problem": {
             "condition": CONDITION_STATE_IS,

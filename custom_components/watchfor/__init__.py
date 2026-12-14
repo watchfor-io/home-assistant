@@ -45,6 +45,7 @@ from .const import (
     CONF_AUTH_TYPE,
     CONF_CLIENT_ID,
     CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_ORGANIZATION_ID,
     CONF_OUTSIDE_MONITORS,
     CONF_SERVER,
@@ -73,7 +74,16 @@ from .heartbeats import (
     async_ensure_alive_pinger,
     async_stop_alive_pinger,
 )
+from .home import (
+    ISSUE_BLOCKED,
+    ISSUE_PAUSED,
+    ISSUE_TOO_MANY_CHECKS,
+    ISSUE_UNMERGED,
+    ISSUE_WAITING_FOR_SLOT,
+    async_remove_home_store,
+)
 from .runtime import WatchForRuntime
+from .safety import ISSUE_PREFIX as SAFETY_ISSUE_PREFIX
 from .sensor import ENABLED_SINCE_0_2_0
 from .sensors import async_remove_shared_memory
 from .sensors_ws import async_setup_sensors_ws
@@ -289,8 +299,17 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
             MOVED_ISSUE_PREFIX,
             NEW_SENSOR_ISSUE_PREFIX,
             WAITING_ISSUE_PREFIX,
+            SAFETY_ISSUE_PREFIX,
         )
     )
+    for name in (
+        ISSUE_UNMERGED,
+        ISSUE_WAITING_FOR_SLOT,
+        ISSUE_BLOCKED,
+        ISSUE_TOO_MANY_CHECKS,
+        ISSUE_PAUSED,
+    ):
+        ir.async_delete_issue(hass, DOMAIN, f"{name}_{entry.entry_id}")
     others = [
         e
         for e in hass.config_entries.async_entries(DOMAIN)
@@ -307,15 +326,35 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     await async_remove_shared_memory(hass, entry.entry_id)
     await async_remove_extras(hass, entry.entry_id)
     await async_remove_dashboard(hass, entry)
-    heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
+    await async_remove_home_store(hass, entry.entry_id)
+    home = entry.data.get(CONF_HOME) or {}
+    home_id = str(home.get("id") or "")
+    home_monitor = str(home.get("monitor_id") or "")
+    # The home's own monitor (kept as the online heartbeat) goes with the home.
+    heartbeats = {
+        key: ref
+        for key, ref in (entry.data.get(CONF_HEARTBEATS) or {}).items()
+        if not (home_id and home_monitor and ref.get("monitor_id") == home_monitor)
+    }
     for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:
         heartbeats[f"outside_{monitor_id}"] = {"monitor_id": monitor_id}
-    if not heartbeats:
+    if not heartbeats and not home_id:
         return
     mode = entry.options.get(CONF_REMOVE_MODE, "delete")
     if mode == "keep":
         return
     client = async_build_client(hass, entry)
+    if home_id:
+        # "delete": the home goes with its monitor, uptime, incidents and
+        # rules (the per-watch monitors from before 0.6.0 stay as history);
+        # "pause": the home stops alerting and keeps all of it.
+        try:
+            if mode == "delete":
+                await client.delete_home(home_id)
+            else:
+                await client.pause_home(home_id)
+        except WatchForError as err:
+            LOGGER.warning("Could not %s the WatchFor home: %s", mode, err.message)
     try:
         await async_delete_entry_monitors(
             client, heartbeats, pause_only=mode == "pause"

@@ -1,0 +1,113 @@
+{
+ "description": "A battery's level (plan §8.6): critical at or below the critical threshold (critical_safety for a battery whose device a Safety check watches), else low at or below low, else ok. Home Assistant computes it; WatchFor never recomputes it.",
+ "thresholds": {
+  "low": 20,
+  "critical": 5,
+  "critical_safety": 10
+ },
+ "cases": [
+  {
+   "pct": 4,
+   "safety": true,
+   "level": "critical"
+  },
+  {
+   "pct": 4,
+   "safety": false,
+   "level": "critical"
+  },
+  {
+   "pct": 5,
+   "safety": false,
+   "level": "critical"
+  },
+  {
+   "pct": 5.5,
+   "safety": false,
+   "level": "low"
+  },
+  {
+   "pct": 8,
+   "safety": true,
+   "level": "critical"
+  },
+  {
+   "pct": 8,
+   "safety": false,
+   "level": "low"
+  },
+  {
+   "pct": 10,
+   "safety": true,
+   "level": "critical"
+  },
+  {
+   "pct": 10.5,
+   "safety": true,
+   "level": "low"
+  },
+  {
+   "pct": 18,
+   "safety": false,
+   "level": "low"
+  },
+  {
+   "pct": 20,
+   "safety": false,
+   "level": "low"
+  },
+  {
+   "pct": 20,
+   "safety": true,
+   "level": "low"
+  },
+  {
+   "pct": 20.5,
+   "safety": false,
+   "level": "ok"
+  },
+  {
+   "pct": 25,
+   "safety": false,
+   "level": "ok"
+  },
+  {
+   "pct": 25,
+   "safety": true,
+   "level": "ok"
+  },
+  {
+   "pct": 0,
+   "safety": false,
+   "level": "critical"
+  },
+  {
+   "pct": 100,
+   "safety": true,
+   "level": "ok"
+  }
+ ],
+ "binary_description": "A binary 'battery low' sensor (no %, sent level-only): off → ok; on → low, or critical when a Safety check watches the device.",
+ "binary_cases": [
+  {
+   "low": false,
+   "safety": false,
+   "level": "ok"
+  },
+  {
+   "low": false,
+   "safety": true,
+   "level": "ok"
+  },
+  {
+   "low": true,
+   "safety": false,
+   "level": "low"
+  },
+  {
+   "low": true,
+   "safety": true,
+   "level": "critical"
+  }
+ ]
+}

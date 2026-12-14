@@ -279,4 +279,4 @@ async def test_configure_shows_the_detection_time(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "advanced"}
     )
-    assert result["description_placeholders"] == {"alive_detect": "4"}
+    assert result["description_placeholders"] == {"alive_detect": "4", "home_note": ""}

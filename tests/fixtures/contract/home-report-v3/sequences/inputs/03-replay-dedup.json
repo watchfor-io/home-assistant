@@ -1,0 +1,33 @@
+{
+ "description": "A last_problem replays once (open + close); the same one again never — also when the skew crosses 60 s and the normalised at moves (dedup on the raw at); a newer one again; never when the judge saw the problem open; a sensors_gone episode replays on the gone metric.",
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274204000,\"seq\":1,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\",\"last_problem\":{\"at\":\"2026-12-14T18:48:25Z\",\"cleared_at\":\"2026-12-14T18:49:25Z\"}}]}"
+  },
+  {
+   "received_ms": 1797274210000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274149000,\"seq\":2,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\",\"last_problem\":{\"at\":\"2026-12-14T18:48:25Z\",\"cleared_at\":\"2026-12-14T18:49:25Z\"}}]}"
+  },
+  {
+   "received_ms": 1797274215000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274214000,\"seq\":3,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\",\"last_problem\":{\"at\":\"2026-12-14T18:48:25Z\",\"cleared_at\":\"2026-12-14T18:49:25Z\"}}]}"
+  },
+  {
+   "received_ms": 1797274220000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274219000,\"seq\":4,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\",\"last_problem\":{\"at\":\"2026-12-14T18:50:17Z\",\"cleared_at\":\"2026-12-14T18:50:19Z\"}}]}"
+  },
+  {
+   "received_ms": 1797274225000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274224000,\"seq\":5,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"problem\",\"since\":\"2026-12-14T18:50:23Z\"}]}"
+  },
+  {
+   "received_ms": 1797274230000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274229000,\"seq\":6,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\",\"last_problem\":{\"at\":\"2026-12-14T18:50:23Z\",\"cleared_at\":\"2026-12-14T18:50:29Z\"}}]}"
+  },
+  {
+   "received_ms": 1797274235000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"change\",\"sent_at\":1797274234000,\"seq\":7,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"door_window\",\"group\":\"safety\",\"name\":\"Doors & windows\",\"status\":\"ok\",\"last_problem\":{\"at\":\"2026-12-14T18:50:31Z\",\"cleared_at\":\"2026-12-14T18:50:33Z\",\"cause\":\"sensors_gone\"}}]}"
+  }
+ ]
+}
