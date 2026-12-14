@@ -246,7 +246,7 @@ async def _start_maintenance(hass: HomeAssistant, call: ServiceCall) -> ServiceR
             name,
             duration_minutes=call.data[ATTR_DURATION],
             monitor_ids=ids or None,
-            monitor_tags=None if ids else ["home-assistant"],
+            monitor_tags=None if ids else [MAINTENANCE_TAG],
             description="Started from Home Assistant",
         )
     except WatchForError as err:
@@ -258,6 +258,10 @@ async def _start_maintenance(hass: HomeAssistant, call: ServiceCall) -> ServiceR
         "duration_minutes": window.duration_minutes,
         "monitors": len(ids),
     }
+
+
+# The tag maintenance covers when started with no monitor list.
+MAINTENANCE_TAG = "home-assistant"
 
 
 def _install_monitors(entry: WatchForConfigEntry) -> set[str]:
@@ -290,10 +294,18 @@ async def _complete_maintenance(
             ours = _install_monitors(entry)
             prefixes = (monitor_name(hass, ""), monitor_name(hass, "", entry.options))
             for window in await client.list_maintenance_windows(state="active"):
-                started_here = window.name.startswith(prefixes) or (
-                    window.description or ""
-                ).startswith("Started from Home Assistant")
-                if started_here and set(window.monitor_ids) & ours:
+                named_here = window.name.startswith(prefixes)
+                started_here = named_here or (window.description or "").startswith(
+                    "Started from Home Assistant"
+                )
+                # Started by tag (WatchFor had no monitor list yet): ours by
+                # name and the tag, as it covers no monitors by id.
+                by_tag = (
+                    named_here
+                    and not window.monitor_ids
+                    and MAINTENANCE_TAG in window.monitor_tags
+                )
+                if by_tag or (started_here and set(window.monitor_ids) & ours):
                     await client.complete_maintenance_window(window.id)
                     completed.append(window.id)
     except WatchForError as err:

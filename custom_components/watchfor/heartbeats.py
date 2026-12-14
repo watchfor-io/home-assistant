@@ -67,11 +67,13 @@ from .abandoned import async_sync_issues, suggestions
 from .api import (
     Monitor,
     WatchForClient,
+    WatchForConflictError,
     WatchForConnectionError,
     WatchForError,
     WatchForForbiddenError,
     WatchForNotFoundError,
     WatchForRateLimitError,
+    WatchForValidationError,
     send_ping,
 )
 from .const import (
@@ -409,6 +411,13 @@ async def async_create_heartbeat(
     if key == PRESET_ALIVE:
         ref.update(alive_fit(options, period, min_period))
     return ref
+
+
+# What renaming one monitor came to.
+RENAME_DONE: Final = "done"
+RENAME_GONE: Final = "gone"
+RENAME_REFUSED: Final = "refused"
+RENAME_FAILED: Final = "failed"
 
 
 def removed_monitor_names(
@@ -969,7 +978,8 @@ class HeartbeatManager:
             return
         failed = False
         enabled = self._enabled_keys()
-        home_monitor = self.home.monitor_id if self.home.active else ""
+        retired = self.home.active
+        home_monitor = self.home.monitor_id if retired else ""
         # The monitors per watch: live ones, and (with a home) the retired
         # ones that keep the history; the home's own is named by WatchFor.
         for key, ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).items():
@@ -979,8 +989,13 @@ class HeartbeatManager:
             name, description, _ = _heartbeat_settings(
                 self.hass, self.entry.options, key, enabled[key]
             )
-            failed |= not await self._async_rename(
+            # A retired history holder WatchFor won't rename (409/400) is
+            # done: nothing more can be changed on it.
+            outcome = await self._async_rename(
                 monitor_id, {"name": name, "description": description}
+            )
+            failed |= outcome == RENAME_FAILED or (
+                outcome == RENAME_REFUSED and not retired
             )
         # Monitors of removed watches, kept or paused: their names as made
         # (unless in use again: then named as above).
@@ -989,33 +1004,49 @@ class HeartbeatManager:
             for ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).values()
         }
         mode = "private" if want else "standard"
-        for monitor_id, names in (
-            self.entry.data.get(CONF_REMOVED_MONITORS) or {}
-        ).items():
+        removed = dict(self.entry.data.get(CONF_REMOVED_MONITORS) or {})
+        gone: list[str] = []
+        for monitor_id, names in removed.items():
             if monitor_id in live or not isinstance(names, Mapping):
                 continue
             if not names.get(mode):
                 continue
-            failed |= not await self._async_rename(
+            outcome = await self._async_rename(
                 str(monitor_id),
                 {"name": names[mode], "description": names.get(f"{mode}_description")},
             )
+            if outcome == RENAME_GONE:
+                gone.append(monitor_id)
+            failed |= outcome in (RENAME_FAILED, RENAME_REFUSED)
         failed |= not await self._async_rename_outside(want)
-        if not failed and not self._stopping:
+        if self._stopping:
+            return
+        if gone:
+            # Deleted in WatchFor since: nothing left to rename.
+            current = dict(self.entry.data.get(CONF_REMOVED_MONITORS) or {})
+            for monitor_id in gone:
+                current.pop(monitor_id, None)
+            self.hass.config_entries.async_update_entry(
+                self.entry, data={**self.entry.data, CONF_REMOVED_MONITORS: current}
+            )
+        if not failed:
             self._set_names_private(want)
 
-    async def _async_rename(self, monitor_id: str, body: dict[str, Any]) -> bool:
+    async def _async_rename(self, monitor_id: str, body: dict[str, Any]) -> str:
+        """Rename one monitor: done, gone (404), refused (409/400) or failed."""
         try:
             await self.client.update_monitor(monitor_id, body)
         except WatchForNotFoundError:
-            return True
+            return RENAME_GONE
         except WatchForError as err:
             LOGGER.warning(
                 "Could not rename a WatchFor monitor for private mode (%s)",
                 err.status,
             )
-            return False
-        return True
+            if isinstance(err, (WatchForConflictError, WatchForValidationError)):
+                return RENAME_REFUSED
+            return RENAME_FAILED
+        return RENAME_DONE
 
     async def _async_rename_outside(self, private: bool) -> bool:
         """The from-outside checks: their home part of the name swapped.
@@ -1037,7 +1068,10 @@ class HeartbeatManager:
             if old == new or not name.startswith(f"{old} · "):
                 continue
             renamed = f"{new} · {name.removeprefix(f'{old} · ')}"[:120]
-            ok &= await self._async_rename(monitor_id, {"name": renamed})
+            ok &= await self._async_rename(monitor_id, {"name": renamed}) in (
+                RENAME_DONE,
+                RENAME_GONE,
+            )
         return ok
 
     @callback

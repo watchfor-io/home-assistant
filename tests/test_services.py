@@ -265,6 +265,7 @@ def _window(
     name: str,
     description: str | None = None,
     monitor_ids: list[str] | None = None,
+    monitor_tags: list[str] | None = None,
 ) -> Any:
     return MaintenanceWindow.from_api(
         {
@@ -273,6 +274,7 @@ def _window(
             "description": description,
             "state": "active",
             "monitor_ids": monitor_ids or [],
+            "monitor_tags": monitor_tags or [],
         }
     )
 
@@ -301,9 +303,16 @@ async def test_complete_maintenance(
         _window("d", "Home · Maintenance", None, []),
         # Planned in WatchFor over the same monitors: not Home Assistant's.
         _window("e", "Router firmware", "Planned", ["hb_alive"]),
+        # Started by tag (no monitor list yet): ours by name and the tag.
+        _window("t", "test home · Maintenance", None, [], ["home-assistant"]),
+        # By tag, but another install's name, or our note on another's name.
+        _window("u", "Cabin · Maintenance", None, [], ["home-assistant"]),
+        _window("v", "Cabin", "Started from Home Assistant", [], ["home-assistant"]),
+        # Our name over a tag of someone else's.
+        _window("w", "test home · Maintenance", None, [], ["office"]),
     ]
     response = await call(hass, "complete_maintenance")
-    assert response == {"completed": ["h", "a", "b"]}
+    assert response == {"completed": ["h", "a", "b", "t"]}
     mock_client.list_maintenance_windows.assert_awaited_with(state="active")
 
     mock_client.complete_maintenance_window.side_effect = WatchForError("gone")

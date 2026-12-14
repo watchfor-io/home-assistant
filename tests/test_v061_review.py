@@ -13,6 +13,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.watchfor.api import (
@@ -28,6 +29,7 @@ from custom_components.watchfor.const import (
     CONF_WATCHES,
 )
 from custom_components.watchfor.home import MODE_LEGACY
+from custom_components.watchfor.watches import memory_key
 
 from .conftest import (
     MockClient,
@@ -128,65 +130,179 @@ async def test_no_switch_if_stopping_during_the_cleanup(
     manager._stopping = False
 
 
-async def test_an_integration_stuck_after_the_grace(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Stuck in SETUP_RETRY, a 15 % battery, 90 min: never "fine"."""
-    owner = MockConfigEntry(domain="fake_zigbee")
-    owner.add_to_hass(hass)
-    owner.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+def _battery_device(
+    hass: HomeAssistant, owner: MockConfigEntry, name: str, level: str
+) -> str:
+    """A device of ``owner`` with a battery sensor at ``level``."""
+    domain = owner.domain
     device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=owner.entry_id,
-        identifiers={("fake_zigbee", "m")},
-        name="Motion",
+        config_entry_id=owner.entry_id, identifiers={(domain, name)}, name=name
     )
     battery = (
         er.async_get(hass)
         .async_get_or_create(
             "sensor",
-            "fake_zigbee",
-            "m_battery",
+            domain,
+            f"{name}_battery",
             device_id=device.id,
             config_entry=owner,
             original_device_class="battery",
         )
         .entity_id
     )
-    hass.states.async_set(battery, "15")
-    hass.set_state(CoreState.starting)
-    options = entry_options(
-        **{CONF_PRESETS: {"alive": True, "device_health": True}, CONF_WATCHES: []}
+    hass.states.async_set(battery, level)
+    return battery
+
+
+def _owner(
+    hass: HomeAssistant, domain: str, state: ConfigEntryState
+) -> MockConfigEntry:
+    owner = MockConfigEntry(domain=domain)
+    owner.add_to_hass(hass)
+    owner.mock_state(hass, state)
+    return owner
+
+
+def _checks(ping: AsyncMock) -> dict[str, dict[str, Any]]:
+    return {c["key"]: c for c in last_report(ping)["checks"]}
+
+
+DEVICE_OPTIONS = {
+    CONF_PRESETS: {"alive": True, "device_health": True},
+    CONF_WATCHES: [],
+}
+
+
+async def test_the_owners_migrated_zha_leftover_stays_ignored(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """ZHA left retrying after a move to Zigbee2MQTT, whose devices are fine.
+
+    Never seen running: a leftover, ignored for days (system health tells
+    about the failing integration); the Zigbee2MQTT remote's 15 % counts.
+    """
+    zha = _owner(hass, "zha", ConfigEntryState.SETUP_RETRY)
+    z2m = _owner(hass, "mqtt", ConfigEntryState.LOADED)
+    old = _battery_device(hass, zha, "old_remote", "unavailable")
+    hass.states.async_set(old, "unavailable", {"restored": True})
+    _battery_device(hass, z2m, "remote", "15")
+    await setup_entry(
+        hass,
+        make_config_entry(
+            data=home_entry_data(), options=entry_options(**DEVICE_OPTIONS)
+        ),
     )
-    await setup_entry(hass, make_config_entry(data=home_entry_data(), options=options))
-    hass.set_state(CoreState.running)
-    hass.bus.async_fire("homeassistant_started")
-    await settle(hass, freezer, 5)
-    first = {c["key"]: c["status"] for c in last_report(home_ping)["checks"]}
-    assert first["batteries_low"] == "unknown"
-    assert first["devices_offline"] == "unknown"
-    seen: dict[int, tuple[str, str]] = {}
-    for minute in range(1, 91):
+    for hour in range(72):
+        await settle(hass, freezer, 3600)
+        if hour in (0, 1, 71):
+            checks = _checks(home_ping)
+            assert checks["devices_offline"]["status"] == "ok", hour
+            assert checks["batteries_low"]["status"] == "problem", hour
+    zha.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    z2m.mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+
+async def test_a_short_retry_raises_nothing(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Running for hours; a cloud integration retries for 2 min, then loads."""
+    owner = _owner(hass, "fake_cloud", ConfigEntryState.LOADED)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id, identifiers={("fake_cloud", "plug")}
+    )
+    plug = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "switch", "fake_cloud", "plug", device_id=device.id, config_entry=owner
+        )
+        .entity_id
+    )
+    hass.states.async_set(plug, "on")
+    await setup_entry(
+        hass,
+        make_config_entry(
+            data=home_entry_data(), options=entry_options(**DEVICE_OPTIONS)
+        ),
+    )
+    for _ in range(30):
         await settle(hass, freezer, 60)
-        if minute in (10, 16, 30, 45, 90):
-            status = {c["key"]: c for c in last_report(home_ping)["checks"]}
-            seen[minute] = (
-                status["batteries_low"]["status"],
-                status["devices_offline"]["status"],
-            )
-    # Held while starting, then a problem; the 15 % battery never "fine".
-    assert seen[10] == ("unknown", "unknown")
-    for minute in (16, 30, 45, 90):
-        assert seen[minute] == ("unknown", "problem"), minute
-    offline = status["devices_offline"]
-    assert "fake_zigbee isn't running (1 device can't report)" in offline["summary"]
+    owner.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    hass.states.async_set(plug, "unavailable", {"restored": True})
+    seen = []
+    for _ in range(2):
+        await settle(hass, freezer, 60)
+        seen.append(_checks(home_ping)["devices_offline"]["status"])
+    owner.mock_state(hass, ConfigEntryState.LOADED)
+    hass.states.async_set(plug, "on")
+    for _ in range(3):
+        await settle(hass, freezer, 60)
+        seen.append(_checks(home_ping)["devices_offline"]["status"])
+    assert seen == ["ok"] * 5
     owner.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
-async def test_a_stuck_integration_keeps_a_remembered_level(
+@pytest.mark.parametrize(("loaded_ago", "stuck"), [(1, True), (8, False)])
+async def test_loaded_lately_and_stuck_after_a_restart(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    hass_storage: dict[str, Any],
+    loaded_ago: int,
+    stuck: bool,
+) -> None:
+    """Ran yesterday, retrying since the restart: a problem after 15 min.
+
+    Last seen running 8 days ago: a leftover, ignored. A 15 % battery is
+    never "fine" while its integration is lost.
+    """
+    owner = _owner(hass, "fake_zigbee", ConfigEntryState.SETUP_RETRY)
+    _battery_device(hass, owner, "motion", "15")
+    entry = make_config_entry(
+        data=home_entry_data(), options=entry_options(**DEVICE_OPTIONS)
+    )
+    key = memory_key(entry.entry_id, "device_health")
+    ran = (dt_util.utcnow() - timedelta(days=loaded_ago)).isoformat()
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {"loaded": {owner.entry_id: ran}},
+    }
+    hass.set_state(CoreState.starting)
+    await setup_entry(hass, entry)
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire("homeassistant_started")
+    await settle(hass, freezer, 5)
+    seen: dict[int, tuple[str, str]] = {}
+    for minute in range(1, 91):
+        await settle(hass, freezer, 60)
+        if minute in (10, 16, 30, 90):
+            checks = _checks(home_ping)
+            seen[minute] = (
+                checks["batteries_low"]["status"],
+                checks["devices_offline"]["status"],
+            )
+    # Held while starting either way.
+    assert seen[10] == ("unknown", "unknown")
+    after = ("unknown", "problem") if stuck else ("ok", "ok")
+    for minute in (16, 30, 90):
+        assert seen[minute] == after, minute
+    if stuck:
+        summary = _checks(home_ping)["devices_offline"]["summary"]
+        assert "fake_zigbee isn't running (1 device can't report)" in summary
+    owner.mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+
+async def test_a_lost_integration_keeps_a_remembered_level(
     hass: HomeAssistant,
 ) -> None:
     """A battery read before its integration broke: its last level counts."""
@@ -194,28 +310,12 @@ async def test_a_stuck_integration_keeps_a_remembered_level(
         DeviceHealthEvaluator,
     )
 
-    owner = MockConfigEntry(domain="fake_zigbee")
-    owner.add_to_hass(hass)
-    owner.mock_state(hass, ConfigEntryState.SETUP_ERROR)
-    device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=owner.entry_id, identifiers={("fake_zigbee", "r")}, name="R"
-    )
-    battery = (
-        er.async_get(hass)
-        .async_get_or_create(
-            "sensor",
-            "fake_zigbee",
-            "r_battery",
-            device_id=device.id,
-            config_entry=owner,
-            original_device_class="battery",
-        )
-        .entity_id
-    )
-    hass.states.async_set(battery, "15")
+    owner = _owner(hass, "fake_zigbee", ConfigEntryState.SETUP_ERROR)
+    battery = _battery_device(hass, owner, "r", "15")
     evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
     await evaluator.async_start(AsyncMock())
     now = dt_util.utcnow()
+    evaluator.memory.data["loaded"] = {owner.entry_id: now.isoformat()}
     evaluator.memory.data["batteries"] = {battery: [12, now.isoformat()]}
     evaluator.evaluate(now)
     assert evaluator.split.low
@@ -226,7 +326,16 @@ async def test_a_stuck_integration_keeps_a_remembered_level(
     }
     evaluator.evaluate(now)
     assert evaluator.split.batteries_hold is True
-    assert evaluator._failing(None) is False
+    # Its last run a week ago and more: a leftover (stamp forgotten).
+    later = now + timedelta(days=8)
+    evaluator.evaluate(later)
+    assert evaluator.split.batteries_hold is False
+    assert evaluator.memory.data["loaded"] == {}
+    # A failing clock of an integration no longer watched is dropped.
+    evaluator._failing_since["gone_entry"] = later
+    evaluator.evaluate(later)
+    assert "gone_entry" not in evaluator._failing_since
+    assert evaluator._lost(None, later) is False
     evaluator.stop()
     owner.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
@@ -289,3 +398,69 @@ async def test_no_rename_bookkeeping_while_stopping(
     assert CONF_NAMES_PRIVATE not in entry.data
     await manager._cleanup_restart_windows()
     manager._stopping = False
+
+
+@pytest.mark.parametrize("status", [409, 400])
+async def test_a_retired_holder_that_refuses_counts_as_done(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    status: int,
+) -> None:
+    """WatchFor won't rename a retired history holder: nothing more to do.
+
+    A removed watch's monitor deleted in WatchFor since is forgotten.
+    """
+    from custom_components.watchfor.api import (  # noqa: PLC0415
+        WatchForConflictError,
+        WatchForValidationError,
+    )
+
+    error = WatchForConflictError if status == 409 else WatchForValidationError
+
+    async def update(monitor_id: str, body: dict[str, Any]) -> None:
+        if monitor_id == "hb_backups":
+            raise error("retired", status=status)
+        if monitor_id == "hb_deleted":
+            raise WatchForNotFoundError("gone", status=404)
+
+    mock_client.update_monitor.side_effect = update
+    data = home_entry_data()
+    data[CONF_REMOVED_MONITORS] = {
+        "hb_deleted": {"private": "Home · Watch 4", "standard": "x · y"},
+        "hb_kept": {"private": "Home · Watch 5", "standard": "x · z"},
+    }
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=data, options=entry_options(**{CONF_PRIVATE_MODE: True})
+        ),
+    )
+    await settle(hass, freezer, 5)
+    assert entry.data[CONF_NAMES_PRIVATE] is True
+    assert set(entry.data[CONF_REMOVED_MONITORS]) == {"hb_kept"}
+
+
+async def test_a_live_monitor_that_refuses_is_tried_again(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Without a home a 409 on a live monitor is no success: tried again."""
+    from custom_components.watchfor.api import WatchForConflictError  # noqa: PLC0415
+
+    mock_client.update_monitor.side_effect = WatchForConflictError("no", status=409)
+    data = entry_data()
+    data[CONF_REMOVED_MONITORS] = {"hb_kept": {"private": "Home · Watch 5"}}
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=data, options=entry_options(**{CONF_PRIVATE_MODE: True})
+        ),
+    )
+    await settle(hass, freezer, 5)
+    assert CONF_NAMES_PRIVATE not in entry.data
+    assert set(entry.data[CONF_REMOVED_MONITORS]) == {"hb_kept"}

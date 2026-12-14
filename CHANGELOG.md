@@ -32,22 +32,27 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   is undone while Home Assistant stops now; the next start finishes the
   switch to the home.
 - **An integration that never came back after a restart counted as fine.**
-  When ZHA (or any integration) keeps failing to start, its devices now
-  count as offline once the start grace is over ("Zigbee Home Automation
+  When an integration that ran in the last week (ZHA, a cloud service …)
+  keeps failing to start for the "gone after" time (15 minutes by
+  default), its devices now count as offline ("Zigbee Home Automation
   isn't running (12 devices can't report)"), and its batteries as "not
-  known" (or their last level), never as fine. Before, a 15 % battery
-  could read as OK for hours.
+  known" (or their last level), never as fine. Before, a 15 % battery could
+  read as OK for hours. An entry left behind after a move (ZHA to
+  Zigbee2MQTT) that hasn't run for a week is still ignored, and a short
+  retry raises nothing.
 - **Restart windows over more than this install's monitors stay.** Only a
   "Home Assistant restart" window over this install's monitors alone is
   removed; one that also covers, say, your router is yours too.
 - **"End maintenance" with no window ID ended other installs' windows.** It
-  now ends only maintenance Home Assistant started over this install's
-  monitors, not any window named "Home · …" or with the same note, and not
-  one you planned in WatchFor.
+  now ends only maintenance Home Assistant started for this install: over
+  its monitors, or by the "home-assistant" tag under its name. Not any
+  window named "Home · …" or with the same note, and not one you planned
+  in WatchFor.
 - **Private mode left some names behind.** The from-outside checks are read
   from WatchFor before renaming (and one that can't be read is tried
   again); monitors kept or paused when their watch was removed, and the
-  old monitors per watch a home keeps for history, are renamed too.
+  old monitors per watch a home keeps for history, are renamed too (one
+  WatchFor won't rename any more, or has deleted, is left alone).
 
 ### Changed
 

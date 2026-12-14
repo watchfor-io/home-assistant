@@ -167,6 +167,11 @@ MEMORY_WATCHES: Final = ("device_health", "system_health")
 # since the restart, for this long.
 BATTERY_MEMORY_MAX: Final = timedelta(days=7)
 BATTERY_MEMORY_REFRESH: Final = timedelta(hours=12)
+# An integration that fails to start counts as down (its devices can't
+# report) only if it ran within this long: an entry left behind after a
+# move (ZHA → Zigbee2MQTT) retries forever and is a leftover, not news.
+INTEGRATION_LOADED_MEMORY: Final = timedelta(days=7)
+INTEGRATION_LOADED_REFRESH: Final = timedelta(hours=1)
 
 
 def memory_key(entry_id: str, watch: str) -> str:
@@ -756,6 +761,8 @@ class DeviceHealthEvaluator(Evaluator):
         )
         # Set up while Home Assistant starts (not a reload): start-up hold.
         self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
+        # Since when each integration has been failing to start (this run).
+        self._failing_since: dict[str, datetime] = {}
 
     @override
     async def _async_subscribe(self) -> None:
@@ -773,7 +780,15 @@ class DeviceHealthEvaluator(Evaluator):
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
         batteries = data.get("batteries")
+        loaded = data.get("loaded")
         return {
+            "loaded": {
+                entry_id: at
+                for entry_id, at in (loaded.items() if isinstance(loaded, dict) else ())
+                if isinstance(entry_id, str)
+                and isinstance(at, str)
+                and dt_util.parse_datetime(at) is not None
+            },
             "batteries": {
                 entity_id: [float(entry[0]), entry[1]]
                 for entity_id, entry in (
@@ -786,7 +801,7 @@ class DeviceHealthEvaluator(Evaluator):
                 and not isinstance(entry[0], bool)
                 and isinstance(entry[1], str)
                 and dt_util.parse_datetime(entry[1]) is not None
-            }
+            },
         }
 
     def _skipped(self, entry: er.RegistryEntry) -> bool:
@@ -970,16 +985,64 @@ class DeviceHealthEvaluator(Evaluator):
             )
         )
 
-    def _failing(self, entry_id: str | None) -> bool:
-        """An integration that keeps failing to start (retrying, in error)."""
-        if entry_id is None:
+    def _track_integrations(self, now: datetime) -> None:
+        """When each watched integration last ran, and since when it fails.
+
+        The last time it was seen running is kept across restarts (a week
+        at most); the failing clock runs like a device's offline clock.
+        """
+        loaded: dict[str, str] = self.memory.data.setdefault("loaded", {})
+        watched: set[str] = {
+            entry_id
+            for entry_id in [e for _, e, _ in self._entities.values()]
+            + [e for _, e in self._batteries.values()]
+            if entry_id is not None
+        }
+        changed = False
+        for entry_id in watched:
+            entry = self.hass.config_entries.async_get_entry(entry_id)
+            state = entry.state if entry is not None else None
+            if state is ConfigEntryState.LOADED:
+                self._failing_since.pop(entry_id, None)
+                at = dt_util.parse_datetime(loaded.get(entry_id) or "")
+                if at is None or now - at >= INTEGRATION_LOADED_REFRESH:
+                    loaded[entry_id] = now.isoformat()
+                    changed = True
+            elif state in (ConfigEntryState.SETUP_RETRY, ConfigEntryState.SETUP_ERROR):
+                self._failing_since.setdefault(entry_id, now)
+            else:
+                self._failing_since.pop(entry_id, None)
+        for entry_id in list(loaded):
+            at = dt_util.parse_datetime(loaded[entry_id])
+            if (
+                entry_id not in watched
+                or at is None
+                or now - at > INTEGRATION_LOADED_MEMORY
+            ):
+                del loaded[entry_id]
+                changed = True
+        for entry_id in set(self._failing_since) - watched:
+            del self._failing_since[entry_id]
+        if changed:
+            self.memory.save()
+
+    def _lost(self, entry_id: str | None, now: datetime) -> bool:
+        """An integration that ran lately and now fails to start.
+
+        Not one that hasn't run for a week (a leftover: ignored).
+        """
+        if entry_id is None or entry_id not in self._failing_since:
             return False
-        entry = self.hass.config_entries.async_get_entry(entry_id)
+        at = dt_util.parse_datetime(
+            self.memory.data.get("loaded", {}).get(entry_id) or ""
+        )
+        return at is not None and now - at <= INTEGRATION_LOADED_MEMORY
+
+    def _stuck(self, entry_id: str | None, now: datetime) -> bool:
+        """Lost, and failing for the "gone after" time (a retry is no news)."""
         return (
-            entry is not None
-            and entry.disabled_by is None
-            and entry.state
-            in (ConfigEntryState.SETUP_RETRY, ConfigEntryState.SETUP_ERROR)
+            self._lost(entry_id, now)
+            and now - self._failing_since[str(entry_id)] >= self.unavailable_for
         )
 
     def _usable(self, entry_id: str | None, state: State | None) -> bool:
@@ -1040,8 +1103,9 @@ class DeviceHealthEvaluator(Evaluator):
         per_device: dict[str, list[State]] = {}
         platform_of: dict[str, str] = {}
         devices_waiting = False
-        # Integrations that keep failing to start (after the start grace):
-        # their devices can't report, which is a problem, said as such.
+        # Integrations that ran lately and keep failing to start: their
+        # devices can't report, which is a problem, said as such.
+        self._track_integrations(now)
         stuck: dict[str, set[str]] = {}
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
@@ -1050,7 +1114,7 @@ class DeviceHealthEvaluator(Evaluator):
                 # yet (never a leftover, never "fine").
                 if self._starting(entry_id, now):
                     devices_waiting = True
-                elif self._failing(entry_id):
+                elif self._stuck(entry_id, now):
                     stuck.setdefault(platform, set()).add(device_id)
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
@@ -1202,10 +1266,11 @@ class DeviceHealthEvaluator(Evaluator):
                     # Its integration still loading after a start.
                     batteries_waiting = True
                     continue
-                if not self._failing(entry_id):
+                if not self._lost(entry_id, now):
                     continue
-                # Its integration keeps failing: the last known level, else
-                # unknown (never "fine" for a battery nobody can read).
+                # Its integration ran lately and now fails: the last known
+                # level, else unknown (never "fine" for a battery nobody can
+                # read). A leftover's batteries are ignored.
                 known = levels.get(entity_id)
                 at = dt_util.parse_datetime(known[1]) if known else None
                 if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
