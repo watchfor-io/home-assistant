@@ -290,3 +290,40 @@ def test_private_summaries_of_a_monitor_per_watch() -> None:
     assert line("", cause="sensors_gone", counts=(2, 0)) == (
         "Sensors removed from Home Assistant: 2"
     )
+
+
+async def test_unusual_registry_data_in_a_home(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A numeric unique id and an odd identifier on a Safety sensor (0.5.2)."""
+    from .test_v052_unique_ids import odd  # noqa: PLC0415
+
+    leak = odd(hass, "binary_sensor", 4242, ("legacy_thing",))
+    other = odd(hass, "sensor", 77, ("legacy_thing", "abc"))
+    hass.states.async_set(leak, "off")
+    hass.states.async_set(other, "4", {"device_class": "battery"})
+    watch = {**LEAK_WATCH, "target": {"entity_id": [leak]}}
+    options = entry_options(
+        **{CONF_PRESETS: {"alive": True, "device_health": True}, CONF_WATCHES: [watch]}
+    )
+    for private in (False, True):
+        entry = await setup_entry(
+            hass,
+            make_config_entry(
+                data=home_entry_data(), options={**options, CONF_PRIVATE_MODE: private}
+            ),
+        )
+        await settle(hass, freezer, 3)
+        hass.states.async_set(leak, "on" if not private else "off")
+        await passes(hass, freezer, 6)
+        doc = last_report(home_ping)
+        assert check(doc, "watch_aaaaaaaaaaaa")["status"] == (
+            "problem" if not private else "ok"
+        )
+        assert check(doc, "devices_offline")["status"] == "ok"
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.config_entries.async_remove(entry.entry_id)
