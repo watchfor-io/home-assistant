@@ -52,7 +52,7 @@
       },
       "package": {
         "title": "What should WatchFor watch?",
-        "description": "Everything is already ticked — just press **Submit** and monitoring starts. You can change it any time under Configure.\n\n**Your home from the internet:** {outside}\n**Found in this home:** {found}; {batteries}.\n**Plan:** {plan}. The whole home is one monitor in WatchFor: everything ticked below reports through it.\n\nOnly what you pick leaves your home, and only as a short reason when something is wrong ([what leaves your home]({privacy_url})).",
+        "description": "Everything is already ticked — just press **Submit** and monitoring starts. You can change it any time under Configure.\n\n**Your home from the internet:** {outside}\n**Found in this home:** {found}; {batteries}.\n{plan_line}\n\nOnly what you pick leaves your home, and only as a short reason when something is wrong ([what leaves your home]({privacy_url})).",
         "data": {
           "alive": "This Home Assistant is online",
           "backups": "Backups",
@@ -71,7 +71,7 @@
           "device_health": "Alerts when devices drop off (unavailable for 15 min) or a battery is at 20 % or lower.",
           "system_health": "Alerts when updates wait for 2 weeks, repairs are open or an integration fails to load.",
           "zigbee": "One alert when the Zigbee2MQTT bridge or ZHA stops for 2 minutes — instead of one for every Zigbee device.",
-          "suggestions": "Ready-made watches for sensors we found. Each one becomes a check of the home.",
+          "suggestions": "Ready-made watches for sensors we found.",
           "check_reachable": "Sends your internet address once to WatchFor's probes to test it. Leave it off if you prefer not to.",
           "show_monitors": "Each monitor becomes a device with a problem sensor, an incident event, a pause switch and a check-now button.",
           "sidebar_dashboard": "Adds a WatchFor dashboard to the sidebar. It builds itself; you can edit or hide it like any dashboard.",
@@ -134,7 +134,7 @@
       },
       "privacy": {
         "title": "Sensor names in WatchFor?",
-        "description": "WatchFor has to know when something is wrong. It doesn't have to know what your sensors are called. Choose what the reports to WatchFor contain ([what leaves your home]({privacy_url})).\n\nIn private mode an alert says “Watch 1 · 1 sensor reports a problem”, and you open Home Assistant to see which one. You can change this later under Configure › Advanced settings.",
+        "description": "WatchFor has to know when something is wrong. It doesn't have to know what your sensors are called. Choose what the reports to WatchFor contain ([what leaves your home]({privacy_url})).\n\nIn private mode an alert says “Water leak · 1 sensor reports a problem”, and you open Home Assistant to see which one. You can change this later under Configure › Advanced settings.",
         "menu_options": {
           "share_names": "Share sensor names (more useful alerts)",
           "private_names": "Private: names stay in Home Assistant"
@@ -428,7 +428,7 @@
           "remove_mode": "What happens to the WatchFor monitors this Home Assistant created.",
           "battery_critical": "A battery at or below this is critical: WatchFor tells you at once. It can't be higher than the low limit.",
           "battery_critical_safety": "The same for batteries of leak, smoke, gas and door sensors that a Safety watch covers: they warn earlier.",
-          "private_mode": "Reports send only problems and counts: no sensor, device or room names, no entity IDs, no battery percentages, and your own watches are called “Watch 1”, “Watch 2” … An alert then says “Watch 1 · 1 sensor reports a problem”, and you open Home Assistant to see which one."
+          "private_mode": "Reports send only problems and counts: no sensor, device or room names, no entity IDs, no battery percentages, and your own watches are called “Watch 1”, “Watch 2” … An alert then says “Water leak · 1 sensor reports a problem”, and you open Home Assistant to see which one."
         },
         "description": "{home_note}"
       },
@@ -1234,13 +1234,17 @@
         "step": {
           "init": {
             "title": "Group the watches into one home again?",
-            "description": "The home of {organization} was removed or split up in WatchFor, so each watch reports to its own WatchFor monitor again. Submit to group them into one home again (their history is kept), or ignore this to keep them separate."
+            "description": "The home of {organization} is gone from WatchFor: it was split back into monitors per watch, or deleted. Split up, each watch reports to its own WatchFor monitor again. Deleted, nothing watches this home from outside until you group the watches again. Submit to make them one home again, or ignore this to keep things as they are."
           }
         },
         "abort": {
           "failed": "Couldn't do it: {error}"
         }
       }
+    },
+    "home_paused": {
+      "title": "Your WatchFor home is paused",
+      "description": "The home of {organization} is paused in WatchFor, so no alerts go out for it, not even when Home Assistant goes offline. Home Assistant keeps reporting. Resume it in WatchFor ([open the home]({url})); its history and settings are kept."
     },
     "home_too_many_checks": {
       "title": "More than 64 checks for one home",

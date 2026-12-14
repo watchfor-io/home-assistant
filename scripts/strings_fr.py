@@ -1086,7 +1086,7 @@ S["selector"]["new_safety_sensor"] = {
 }
 S["config"]["step"]["privacy"] = {
     "title": "Les noms des capteurs dans WatchFor ?",
-    "description": "WatchFor doit savoir quand quelque chose ne va pas. Il n’a pas besoin de savoir comment s’appellent vos capteurs. Choisissez ce que contiennent les rapports envoyés à WatchFor ([ce qui quitte votre maison]({privacy_url})).\n\nEn mode privé, une alerte dit « Watch 1 · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel. Vous pourrez changer cela plus tard dans Configurer › Paramètres avancés.",
+    "description": "WatchFor doit savoir quand quelque chose ne va pas. Il n’a pas besoin de savoir comment s’appellent vos capteurs. Choisissez ce que contiennent les rapports envoyés à WatchFor ([ce qui quitte votre maison]({privacy_url})).\n\nEn mode privé, une alerte dit « Fuite d'eau · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel. Vous pourrez changer cela plus tard dans Configurer › Paramètres avancés.",
     "menu_options": {
         "share_names": "Envoyer les noms des capteurs (alertes plus utiles)",
         "private_names": "Privé : les noms restent dans Home Assistant",
@@ -1100,7 +1100,7 @@ S["options"]["step"]["advanced"]["data"]["private_mode"] = (
     "Mode privé : les noms restent dans Home Assistant"
 )
 S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
-    "Les rapports n’envoient que les problèmes et les nombres : aucun nom de capteur, d’appareil ou de pièce, aucun ID d’entité, aucun pourcentage de pile, et vos propres surveillances s’appellent « Watch 1 », « Watch 2 »… Une alerte dit alors « Watch 1 · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel."
+    "Les rapports n’envoient que les problèmes et les nombres : aucun nom de capteur, d’appareil ou de pièce, aucun ID d’entité, aucun pourcentage de pile, et vos propres surveillances s’appellent « Watch 1 », « Watch 2 »… Une alerte dit alors « Fuite d'eau · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel."
 )
 S["issues"]["home_waiting_for_slot"] = {
     "title": "Votre maison WatchFor attend une place libre",
@@ -1116,27 +1116,29 @@ S["issues"]["home_unmerged"] = {
         "step": {
             "init": {
                 "title": "Regrouper à nouveau les surveillances en une seule maison ?",
-                "description": "La maison de {organization} a été supprimée ou séparée dans WatchFor : chaque surveillance se signale donc de nouveau à son propre moniteur WatchFor. Validez pour les regrouper à nouveau en une seule maison (l'historique est conservé), ou ignorez ceci pour les laisser séparées.",
+                "description": "La maison de {organization} n'est plus dans WatchFor : elle a été redivisée en moniteurs par surveillance, ou supprimée. Redivisée, chaque surveillance rend compte de nouveau à son propre moniteur WatchFor. Supprimée, rien ne surveille cette maison de l'extérieur tant que vous ne regroupez pas les surveillances. Validez pour en refaire une seule maison, ou ignorez ceci pour tout laisser tel quel.",
             }
         },
         "abort": {"failed": "Impossible : {error}"},
     },
 }
 S["config"]["step"]["package"]["description"] = "\n".join(
-    "**Offre :** {plan}. Toute la maison est un seul moniteur dans WatchFor : tout ce qui est coché ci-dessous passe par lui."
-    if "{free_slots}" in _line
-    else _line
+    "{plan_line}" if "{free_slots}" in _line else _line
     for _line in S["config"]["step"]["package"]["description"].split("\n")
 )
 S["config"]["step"]["package"]["data_description"]["device_health"] = (
     "Alerte quand des appareils se déconnectent (indisponibles pendant 15 min) ou qu'une batterie est à 20 % ou moins."
 )
 S["config"]["step"]["package"]["data_description"]["suggestions"] = (
-    "Des surveillances prêtes à l'emploi pour les capteurs trouvés. Chacune devient une vérification de la maison."
+    "Des surveillances prêtes à l'emploi pour les capteurs trouvés."
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Toutes les maisons de votre offre sont utilisées : pour l'instant, chaque surveillance a donc son propre moniteur WatchFor, comme avant :\n{created}\n\nDès qu'une maison se libère (supprimez-en une dans WatchFor › Maisons ou passez à une offre supérieure), elles deviennent une seule maison d'elles-mêmes. D'ici là, une note dans Paramètres › Réparations le rappelle. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**."
 )
+S["issues"]["home_paused"] = {
+    "title": "Votre maison WatchFor est en pause",
+    "description": "La maison de {organization} est en pause dans WatchFor : aucune alerte n'est envoyée pour elle, même si Home Assistant se déconnecte. Home Assistant continue d'envoyer ses rapports. Reprenez-la dans WatchFor ([ouvrir la maison]({url})) ; son historique et ses réglages sont conservés.",
+}
 S["issues"]["home_too_many_checks"] = {
     "title": "Plus de 64 vérifications pour une maison",
     "description": "Une maison WatchFor transmet au plus {limit} vérifications, et celle-ci en a {count}. Les {limit} premières vont dans le rapport de la maison ; les {left} autres gardent leur propre moniteur WatchFor si elles en avaient un, et sinon ne sont pas surveillées de l'extérieur. Retirez quelques surveillances via Configurer pour tout faire entrer dans la maison.",

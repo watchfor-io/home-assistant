@@ -76,6 +76,7 @@ from .heartbeats import (
 )
 from .home import (
     ISSUE_BLOCKED,
+    ISSUE_PAUSED,
     ISSUE_TOO_MANY_CHECKS,
     ISSUE_UNMERGED,
     ISSUE_WAITING_FOR_SLOT,
@@ -306,6 +307,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
         ISSUE_WAITING_FOR_SLOT,
         ISSUE_BLOCKED,
         ISSUE_TOO_MANY_CHECKS,
+        ISSUE_PAUSED,
     ):
         ir.async_delete_issue(hass, DOMAIN, f"{name}_{entry.entry_id}")
     others = [

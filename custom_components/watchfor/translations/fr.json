@@ -52,7 +52,7 @@
       },
       "package": {
         "title": "Que doit surveiller WatchFor ?",
-        "description": "Tout est déjà coché : cliquez simplement sur **Valider** et WatchFor commence à surveiller. Vous pouvez modifier ce choix à tout moment via Configurer.\n\n**Votre maison vue d'Internet :** {outside}\n**Trouvé dans cette maison :** {found} ; {batteries}.\n**Offre :** {plan}. Toute la maison est un seul moniteur dans WatchFor : tout ce qui est coché ci-dessous passe par lui.\n\nSeul ce que vous choisissez quitte votre maison, et uniquement sous la forme d'un court motif quand quelque chose ne va pas ([ce qui quitte votre maison]({privacy_url})).",
+        "description": "Tout est déjà coché : cliquez simplement sur **Valider** et WatchFor commence à surveiller. Vous pouvez modifier ce choix à tout moment via Configurer.\n\n**Votre maison vue d'Internet :** {outside}\n**Trouvé dans cette maison :** {found} ; {batteries}.\n{plan_line}\n\nSeul ce que vous choisissez quitte votre maison, et uniquement sous la forme d'un court motif quand quelque chose ne va pas ([ce qui quitte votre maison]({privacy_url})).",
         "data": {
           "alive": "Ce Home Assistant est en ligne",
           "backups": "Sauvegardes",
@@ -71,7 +71,7 @@
           "device_health": "Alerte quand des appareils se déconnectent (indisponibles pendant 15 min) ou qu'une batterie est à 20 % ou moins.",
           "system_health": "Alerte quand des mises à jour attendent depuis 2 semaines, que des corrections sont en attente ou qu'une intégration ne se charge pas.",
           "zigbee": "Une seule alerte quand le pont Zigbee2MQTT ou ZHA s'arrête pendant 2 minutes — au lieu d'une par appareil Zigbee.",
-          "suggestions": "Des surveillances prêtes à l'emploi pour les capteurs trouvés. Chacune devient une vérification de la maison.",
+          "suggestions": "Des surveillances prêtes à l'emploi pour les capteurs trouvés.",
           "check_reachable": "Envoie une fois votre adresse Internet aux sondes de WatchFor pour la tester. Laissez la case décochée si vous préférez ne pas l'envoyer.",
           "show_monitors": "Chaque moniteur devient un appareil avec un capteur de problème, un événement d'incident, un interrupteur de pause et un bouton « Vérifier maintenant ».",
           "sidebar_dashboard": "Ajoute un tableau de bord WatchFor à la barre latérale. Il se construit tout seul ; vous pouvez le modifier ou le masquer comme n'importe quel tableau de bord.",
@@ -134,7 +134,7 @@
       },
       "privacy": {
         "title": "Les noms des capteurs dans WatchFor ?",
-        "description": "WatchFor doit savoir quand quelque chose ne va pas. Il n’a pas besoin de savoir comment s’appellent vos capteurs. Choisissez ce que contiennent les rapports envoyés à WatchFor ([ce qui quitte votre maison]({privacy_url})).\n\nEn mode privé, une alerte dit « Watch 1 · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel. Vous pourrez changer cela plus tard dans Configurer › Paramètres avancés.",
+        "description": "WatchFor doit savoir quand quelque chose ne va pas. Il n’a pas besoin de savoir comment s’appellent vos capteurs. Choisissez ce que contiennent les rapports envoyés à WatchFor ([ce qui quitte votre maison]({privacy_url})).\n\nEn mode privé, une alerte dit « Fuite d'eau · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel. Vous pourrez changer cela plus tard dans Configurer › Paramètres avancés.",
         "menu_options": {
           "share_names": "Envoyer les noms des capteurs (alertes plus utiles)",
           "private_names": "Privé : les noms restent dans Home Assistant"
@@ -428,7 +428,7 @@
           "remove_mode": "Ce qu'il advient des moniteurs WatchFor créés par ce Home Assistant.",
           "battery_critical": "Une pile à ce niveau ou en dessous est critique : WatchFor vous prévient tout de suite. Il ne peut pas dépasser le seuil de pile faible.",
           "battery_critical_safety": "La même chose pour les piles des capteurs de fuite, de fumée, de gaz et de porte couverts par une surveillance de sécurité : ils préviennent plus tôt.",
-          "private_mode": "Les rapports n’envoient que les problèmes et les nombres : aucun nom de capteur, d’appareil ou de pièce, aucun ID d’entité, aucun pourcentage de pile, et vos propres surveillances s’appellent « Watch 1 », « Watch 2 »… Une alerte dit alors « Watch 1 · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel."
+          "private_mode": "Les rapports n’envoient que les problèmes et les nombres : aucun nom de capteur, d’appareil ou de pièce, aucun ID d’entité, aucun pourcentage de pile, et vos propres surveillances s’appellent « Watch 1 », « Watch 2 »… Une alerte dit alors « Fuite d'eau · 1 sensor reports a problem », et vous ouvrez Home Assistant pour voir lequel."
         },
         "description": "{home_note}"
       },
@@ -1234,13 +1234,17 @@
         "step": {
           "init": {
             "title": "Regrouper à nouveau les surveillances en une seule maison ?",
-            "description": "La maison de {organization} a été supprimée ou séparée dans WatchFor : chaque surveillance se signale donc de nouveau à son propre moniteur WatchFor. Validez pour les regrouper à nouveau en une seule maison (l'historique est conservé), ou ignorez ceci pour les laisser séparées."
+            "description": "La maison de {organization} n'est plus dans WatchFor : elle a été redivisée en moniteurs par surveillance, ou supprimée. Redivisée, chaque surveillance rend compte de nouveau à son propre moniteur WatchFor. Supprimée, rien ne surveille cette maison de l'extérieur tant que vous ne regroupez pas les surveillances. Validez pour en refaire une seule maison, ou ignorez ceci pour tout laisser tel quel."
           }
         },
         "abort": {
           "failed": "Impossible : {error}"
         }
       }
+    },
+    "home_paused": {
+      "title": "Votre maison WatchFor est en pause",
+      "description": "La maison de {organization} est en pause dans WatchFor : aucune alerte n'est envoyée pour elle, même si Home Assistant se déconnecte. Home Assistant continue d'envoyer ses rapports. Reprenez-la dans WatchFor ([ouvrir la maison]({url})) ; son historique et ses réglages sont conservés."
     },
     "home_too_many_checks": {
       "title": "Plus de 64 vérifications pour une maison",

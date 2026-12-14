@@ -627,6 +627,24 @@ class WatchForClient:
             await self.request("GET", f"/homes/{quote(home_id, safe='')}")
         )
 
+    async def resume_home(self, home_id: str) -> Home:
+        """Resume a paused home (``POST /homes/{id}/resume``)."""
+        return Home.from_api(
+            await self.request(
+                "POST",
+                f"/homes/{quote(home_id, safe='')}/resume",
+                json_body={"reason": "user"},
+            )
+        )
+
+    async def homes_available(self) -> bool:
+        """Whether WatchFor has homes for this organization (``GET /homes``)."""
+        try:
+            await self.request("GET", "/homes")
+        except WatchForNotFoundError, WatchForForbiddenError:
+            return False
+        return True
+
     async def pause_home(self, home_id: str) -> None:
         """Pause a home: no alerts, history and slot kept (``POST …/pause``)."""
         await self.request(

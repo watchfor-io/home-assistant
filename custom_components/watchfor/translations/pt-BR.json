@@ -52,7 +52,7 @@
       },
       "package": {
         "title": "O que o WatchFor deve monitorar?",
-        "description": "Já está tudo marcado — basta clicar em **Enviar** e o monitoramento começa. Você pode mudar isso a qualquer momento em Configurar.\n\n**Sua casa vista da internet:** {outside}\n**Encontrado nesta casa:** {found}; {batteries}.\n**Plano:** {plan}. A casa inteira é um só monitor no WatchFor: tudo o que está marcado abaixo informa por meio dele.\n\nSó sai da sua casa o que você escolher, e apenas como um motivo curto quando algo dá errado ([o que sai da sua casa]({privacy_url})).",
+        "description": "Já está tudo marcado — basta clicar em **Enviar** e o monitoramento começa. Você pode mudar isso a qualquer momento em Configurar.\n\n**Sua casa vista da internet:** {outside}\n**Encontrado nesta casa:** {found}; {batteries}.\n{plan_line}\n\nSó sai da sua casa o que você escolher, e apenas como um motivo curto quando algo dá errado ([o que sai da sua casa]({privacy_url})).",
         "data": {
           "alive": "Este Home Assistant está online",
           "backups": "Backups",
@@ -71,7 +71,7 @@
           "device_health": "Alerta quando dispositivos deixam de responder (indisponíveis por 15 min) ou uma bateria está com 20 % ou menos.",
           "system_health": "Alerta quando atualizações ficam pendentes por 2 semanas, há reparos em aberto ou uma integração não carrega.",
           "zigbee": "Um único alerta quando a bridge do Zigbee2MQTT ou o ZHA para por 2 minutos — em vez de um para cada dispositivo Zigbee.",
-          "suggestions": "Verificações prontas para os sensores que encontramos. Cada uma vira uma verificação da casa.",
+          "suggestions": "Verificações prontas para os sensores que encontramos.",
           "check_reachable": "Envia seu endereço de internet uma vez aos servidores de monitoramento do WatchFor para testá-lo. Deixe desmarcado se preferir não fazer isso.",
           "show_monitors": "Cada monitor vira um dispositivo com um sensor de problema, um evento de incidente, um interruptor de pausa e um botão Verificar agora.",
           "sidebar_dashboard": "Adiciona um dashboard do WatchFor à barra lateral. Ele se monta sozinho; você pode editá-lo ou ocultá-lo como qualquer dashboard.",
@@ -134,7 +134,7 @@
       },
       "privacy": {
         "title": "Nomes dos sensores no WatchFor?",
-        "description": "O WatchFor precisa saber quando algo está errado. Ele não precisa saber como seus sensores se chamam. Escolha o que os relatórios para o WatchFor contêm ([o que sai da sua casa]({privacy_url})).\n\nNo modo privado, um alerta diz “Watch 1 · 1 sensor reports a problem”, e você abre o Home Assistant para ver qual. Você pode mudar isso depois em Configurar › Configurações avançadas.",
+        "description": "O WatchFor precisa saber quando algo está errado. Ele não precisa saber como seus sensores se chamam. Escolha o que os relatórios para o WatchFor contêm ([o que sai da sua casa]({privacy_url})).\n\nNo modo privado, um alerta diz “Vazamento de água · 1 sensor reports a problem”, e você abre o Home Assistant para ver qual. Você pode mudar isso depois em Configurar › Configurações avançadas.",
         "menu_options": {
           "share_names": "Enviar os nomes dos sensores (alertas mais úteis)",
           "private_names": "Privado: os nomes ficam no Home Assistant"
@@ -428,7 +428,7 @@
           "remove_mode": "O que acontece com os monitores do WatchFor que este Home Assistant criou.",
           "battery_critical": "Uma bateria nesse nível ou abaixo é crítica: o WatchFor avisa na hora. Não pode ser maior que o limite de bateria fraca.",
           "battery_critical_safety": "O mesmo para as baterias dos sensores de vazamento, fumaça, gás e porta cobertos por uma verificação de segurança: eles avisam antes.",
-          "private_mode": "Os relatórios enviam só problemas e números: nenhum nome de sensor, dispositivo ou cômodo, nenhum ID de entidade, nenhuma porcentagem de bateria, e suas próprias verificações se chamam “Watch 1”, “Watch 2”… Um alerta diz então “Watch 1 · 1 sensor reports a problem”, e você abre o Home Assistant para ver qual."
+          "private_mode": "Os relatórios enviam só problemas e números: nenhum nome de sensor, dispositivo ou cômodo, nenhum ID de entidade, nenhuma porcentagem de bateria, e suas próprias verificações se chamam “Watch 1”, “Watch 2”… Um alerta diz então “Vazamento de água · 1 sensor reports a problem”, e você abre o Home Assistant para ver qual."
         },
         "description": "{home_note}"
       },
@@ -1234,13 +1234,17 @@
         "step": {
           "init": {
             "title": "Agrupar as verificações em uma casa só de novo?",
-            "description": "A casa de {organization} foi removida ou separada no WatchFor, então cada verificação volta a informar o próprio monitor do WatchFor. Envie para agrupá-las de novo em uma casa só (o histórico continua), ou ignore isto para mantê-las separadas."
+            "description": "A casa de {organization} não está mais no WatchFor: foi dividida de novo em monitores por verificação, ou excluída. Se foi dividida, cada verificação volta a informar ao seu próprio monitor do WatchFor. Se foi excluída, nada vigia esta casa de fora até você agrupar as verificações de novo. Envie para que voltem a ser uma casa, ou ignore isto para deixar tudo como está."
           }
         },
         "abort": {
           "failed": "Não deu certo: {error}"
         }
       }
+    },
+    "home_paused": {
+      "title": "Sua casa no WatchFor está pausada",
+      "description": "A casa de {organization} está pausada no WatchFor, então nenhum alerta sai para ela, nem mesmo se o Home Assistant ficar offline. O Home Assistant continua enviando relatórios. Retome-a no WatchFor ([abrir a casa]({url})); o histórico e as configurações são mantidos."
     },
     "home_too_many_checks": {
       "title": "Mais de 64 verificações para uma casa",

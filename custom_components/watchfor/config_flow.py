@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from dataclasses import replace
 import hashlib
 import json
 import logging
@@ -43,6 +44,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.util import dt as dt_util
 import probatio
 
 from . import describe
@@ -108,6 +110,7 @@ from .heartbeats import async_create_heartbeat, async_monitor_tags, monitor_name
 from .home import (
     MODE_HOME,
     MODE_LEGACY,
+    STATE_PAUSED,
     STATE_WAITING_FOR_SLOT,
     assign_check_keys,
     async_instance_hash,
@@ -209,6 +212,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self._home: Home | None = None
         # The entry was made (else closing the flow removes the new home).
         self._finished = False
+        # This flow's POST created the home (never remove one that existed).
+        self._home_created = False
+        self._flow_started = dt_util.utcnow()
+        # WatchFor has homes for this organization (None: not asked yet).
+        self._homes: bool | None = None
         self._options: dict[str, Any] = {}
         self._onboarding_result = ""
         self._telegram_task: asyncio.Task[bool] | None = None
@@ -590,9 +598,19 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             }
         ):
             found.insert(0, describe.text(lang, "zigbee_found", names=", ".join(names)))
+        used = str(plan.monitors_used if plan else self._monitor_count)
         return {
+            # One monitor for the whole home, or one per watch (no homes).
+            "plan_line": describe.text(
+                lang,
+                "plan_line_home" if self._homes else "plan_line_monitors",
+                plan=plan.name if plan else "?",
+                used=used,
+                limit=limit,
+                free_slots=slots,
+            ),
             "plan": plan.name if plan else "?",
-            "used": str(plan.monitors_used if plan else self._monitor_count),
+            "used": used,
             "limit": limit,
             "free_slots": slots,
             "monitors": str(self._monitor_count),
@@ -612,12 +630,20 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """What should WatchFor watch? (pre-ticked; one click to start)."""
         errors: dict[str, str] = {}
+        if self._homes is None and self._client is not None:
+            try:
+                self._homes = await self._client.homes_available()
+            except WatchForError as err:
+                _LOGGER.debug("Homes not known (%s): monitors per watch", err)
+                self._homes = False
         placeholders = self._package_placeholders()
         if user_input is not None:
             needed = self._monitors_needed(user_input)
             plan = self._plan
             if (
-                plan is not None
+                # A home is one monitor, however many watches it has.
+                not self._homes
+                and plan is not None
                 and plan.monitors_left is not None
                 and needed > plan.monitors_left
             ):
@@ -853,9 +879,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         as before 0.6.0.
         """
         instance = await async_instance_hash(self.hass)
-        body = registration_body(
-            self.hass, instance, options, private=True if self._private else None
-        )
+        body = registration_body(self.hass, instance, options, private=self._private)
         # Per attempt: this flow and this body (a double submit gets the
         # same answer; a later setup asks afresh, never a cached old home).
         key = hashlib.sha256(
@@ -866,7 +890,21 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         except WatchForError as err:
             _LOGGER.debug("No home in WatchFor (%s): a monitor per watch", err)
             return None
-        return home if home.id and home.ping_url else None
+        if not home.id or not home.ping_url:
+            return None
+        # Only a home this POST made is removed if the setup is closed.
+        self._home_created = (
+            home.created_at is not None and home.created_at >= self._flow_started
+        )
+        if home.state == STATE_PAUSED:
+            # Added again after a removal that paused it: watched again.
+            try:
+                resumed = await client.resume_home(home.id)
+            except WatchForError as err:
+                _LOGGER.debug("Home not resumed: %s", err)
+            else:
+                home = replace(resumed, ping_url=home.ping_url, claim=home.claim)
+        return home
 
     # ------------------------------------------------------- step 4 (homes)
 
@@ -1115,7 +1153,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         The monitors per watch of a waiting home are left alone: the flow
         made the entry for them already.
         """
-        if self._finished or self._home is None or self._client is None:
+        if (
+            self._finished
+            or not self._home_created
+            or self._home is None
+            or self._client is None
+        ):
             return
         client, home_id = self._client, self._home.id
 

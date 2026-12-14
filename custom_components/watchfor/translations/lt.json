@@ -52,7 +52,7 @@
       },
       "package": {
         "title": "Ką WatchFor turėtų stebėti?",
-        "description": "Viskas jau pažymėta – tiesiog spauskite **Pateikti**, ir stebėjimas prasidės. Bet kada galėsite pakeisti per „Konfigūruoti“.\n\n**Jūsų namai iš interneto:** {outside}\n**Rasta namuose:** {found}; {batteries}.\n**Planas:** {plan}. Visi namai WatchFor yra vienas monitorius: viskas, kas pažymėta žemiau, praneša per jį.\n\nIš namų išeina tik tai, ką pasirenkate, ir tik kaip trumpa priežastis, kai kas nors negerai ([kas išeina iš namų]({privacy_url})).",
+        "description": "Viskas jau pažymėta – tiesiog spauskite **Pateikti**, ir stebėjimas prasidės. Bet kada galėsite pakeisti per „Konfigūruoti“.\n\n**Jūsų namai iš interneto:** {outside}\n**Rasta namuose:** {found}; {batteries}.\n{plan_line}\n\nIš namų išeina tik tai, ką pasirenkate, ir tik kaip trumpa priežastis, kai kas nors negerai ([kas išeina iš namų]({privacy_url})).",
         "data": {
           "alive": "Šis Home Assistant veikia",
           "backups": "Atsarginės kopijos",
@@ -71,7 +71,7 @@
           "device_health": "Įspėja, kai įrenginiai atsijungia (nepasiekiami 15 min.) arba baterija nukrenta iki 20 % ar žemiau.",
           "system_health": "Įspės, kai atnaujinimai lauks 2 savaites, bus atvirų remontų ar neįsikraus integracija.",
           "zigbee": "Vienas įspėjimas, kai Zigbee2MQTT tiltas ar ZHA neveikia 2 minutes, – užuot įspėjus apie kiekvieną Zigbee prietaisą.",
-          "suggestions": "Paruoštos patikros rastiems jutikliams. Kiekviena tampa namų patikra.",
+          "suggestions": "Paruoštos patikros rastiems jutikliams.",
           "check_reachable": "Vieną kartą nusiunčia jūsų interneto adresą WatchFor tikrinimo serveriams. Jei nenorite – palikite išjungtą.",
           "show_monitors": "Kiekvienas monitorius taps prietaisu su problemos jutikliu, incidentų įvykiu, pristabdymo jungikliu ir „Tikrinti dabar“ mygtuku.",
           "sidebar_dashboard": "Prideda WatchFor prietaisų skydelį į šoninę juostą. Jis susikuria pats; galite jį keisti ar paslėpti kaip bet kurį skydelį.",
@@ -134,7 +134,7 @@
       },
       "privacy": {
         "title": "Jutiklių pavadinimai WatchFor?",
-        "description": "WatchFor turi žinoti, kai kas nors negerai. Kaip vadinasi jūsų jutikliai, jam žinoti nebūtina. Pasirinkite, ką turi ataskaitos WatchFor ([kas išsiunčiama iš namų]({privacy_url})).\n\nPrivačiu režimu įspėjime parašyta „Watch 1 · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant. Vėliau tai galite pakeisti: Konfigūruoti › Išplėstiniai nustatymai.",
+        "description": "WatchFor turi žinoti, kai kas nors negerai. Kaip vadinasi jūsų jutikliai, jam žinoti nebūtina. Pasirinkite, ką turi ataskaitos WatchFor ([kas išsiunčiama iš namų]({privacy_url})).\n\nPrivačiu režimu įspėjime parašyta „Vandens nuotėkis · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant. Vėliau tai galite pakeisti: Konfigūruoti › Išplėstiniai nustatymai.",
         "menu_options": {
           "share_names": "Siųsti jutiklių pavadinimus (naudingesni įspėjimai)",
           "private_names": "Privatu: pavadinimai lieka Home Assistant"
@@ -428,7 +428,7 @@
           "remove_mode": "Kas nutinka šio Home Assistant sukurtiems WatchFor monitoriams.",
           "battery_critical": "Baterija, kurios įkrova tokia ar mažesnė, yra kritinė: WatchFor praneša iškart. Negali būti didesnė už senkančios baterijos ribą.",
           "battery_critical_safety": "Tas pats nuotėkio, dūmų, dujų ir durų jutiklių baterijoms, kurias apima saugumo stebėjimas: jos įspėja anksčiau.",
-          "private_mode": "Ataskaitose siunčiamos tik problemos ir skaičiai: jokių jutiklių, prietaisų ar patalpų pavadinimų, jokių subjektų ID, jokių baterijų procentų, o jūsų pačių stebėjimai vadinami „Watch 1“, „Watch 2“ … Tada įspėjime parašyta „Watch 1 · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant."
+          "private_mode": "Ataskaitose siunčiamos tik problemos ir skaičiai: jokių jutiklių, prietaisų ar patalpų pavadinimų, jokių subjektų ID, jokių baterijų procentų, o jūsų pačių stebėjimai vadinami „Watch 1“, „Watch 2“ … Tada įspėjime parašyta „Vandens nuotėkis · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant."
         },
         "description": "{home_note}"
       },
@@ -1234,13 +1234,17 @@
         "step": {
           "init": {
             "title": "Vėl sujungti stebėjimus į vienus namus?",
-            "description": "Organizacijos {organization} namai WatchFor buvo pašalinti arba išskaidyti, todėl kiekvienas stebėjimas vėl praneša savo WatchFor monitoriui. Pateikite, kad vėl juos sujungtumėte į vienus namus (istorija išlieka), arba nekreipkite dėmesio, jei norite palikti atskirai."
+            "description": "{organization} namų WatchFor nebėra: jie buvo vėl išskaidyti į atskirus monitorius arba ištrinti. Jei išskaidyti, kiekvienas stebėjimas vėl praneša savo WatchFor monitoriui. Jei ištrinti, iš išorės šių namų niekas nestebi, kol vėl nesugrupuosite stebėjimų. Pateikite, kad jie vėl taptų vienais namais, arba ignoruokite, kad viskas liktų kaip yra."
           }
         },
         "abort": {
           "failed": "Nepavyko: {error}"
         }
       }
+    },
+    "home_paused": {
+      "title": "Jūsų WatchFor namai pristabdyti",
+      "description": "{organization} namai WatchFor pristabdyti, todėl apie juos neįspėjama net tada, kai Home Assistant atsijungia. Home Assistant ir toliau siunčia ataskaitas. Atnaujinkite juos WatchFor ([atverti namus]({url})); istorija ir nustatymai išlieka."
     },
     "home_too_many_checks": {
       "title": "Daugiau nei 64 patikros vieniems namams",

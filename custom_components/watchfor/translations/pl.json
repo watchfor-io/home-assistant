@@ -52,7 +52,7 @@
       },
       "package": {
         "title": "Co ma obserwować WatchFor?",
-        "description": "Wszystko jest już zaznaczone – wystarczy nacisnąć **Zatwierdź** i monitorowanie się rozpocznie. W każdej chwili możesz to zmienić w opcji „Konfiguruj”.\n\n**Twój dom widziany z internetu:** {outside}\n**Znaleziono w tym domu:** {found}; {batteries}.\n**Plan:** {plan}. Cały dom to w WatchFor jeden monitor: wszystko, co zaznaczysz poniżej, raportuje przez niego.\n\nTwój dom opuszcza tylko to, co wybierzesz, i tylko jako krótki powód, gdy coś jest nie tak ([co opuszcza twój dom]({privacy_url})).",
+        "description": "Wszystko jest już zaznaczone – wystarczy nacisnąć **Zatwierdź** i monitorowanie się rozpocznie. W każdej chwili możesz to zmienić w opcji „Konfiguruj”.\n\n**Twój dom widziany z internetu:** {outside}\n**Znaleziono w tym domu:** {found}; {batteries}.\n{plan_line}\n\nTwój dom opuszcza tylko to, co wybierzesz, i tylko jako krótki powód, gdy coś jest nie tak ([co opuszcza twój dom]({privacy_url})).",
         "data": {
           "alive": "Ten Home Assistant jest online",
           "backups": "Kopie zapasowe",
@@ -71,7 +71,7 @@
           "device_health": "Alarmuje, gdy urządzenia znikają (niedostępne przez 15 min) lub bateria ma 20 % lub mniej.",
           "system_health": "Powiadomi, gdy aktualizacje będą czekać 2 tygodnie, pojawią się problemy do naprawy lub integracja się nie wczyta.",
           "zigbee": "Jeden alert, gdy mostek Zigbee2MQTT lub ZHA nie działa przez 2 minuty – zamiast osobnego dla każdego urządzenia Zigbee.",
-          "suggestions": "Gotowe obserwacje dla znalezionych czujników. Każda staje się sprawdzeniem domu.",
+          "suggestions": "Gotowe obserwacje dla znalezionych czujników.",
           "check_reachable": "Jednorazowo wysyła twój adres internetowy do serwerów sprawdzających WatchFor, żeby go przetestowały. Zostaw wyłączone, jeśli wolisz tego nie robić.",
           "show_monitors": "Każdy monitor staje się urządzeniem z czujnikiem problemu, zdarzeniem incydentu, przełącznikiem wstrzymania i przyciskiem „Sprawdź teraz”.",
           "sidebar_dashboard": "Dodaje panel WatchFor do paska bocznego. Tworzy się sam; możesz go edytować lub ukryć jak każdy panel.",
@@ -134,7 +134,7 @@
       },
       "privacy": {
         "title": "Nazwy czujników w WatchFor?",
-        "description": "WatchFor musi wiedzieć, kiedy coś jest nie tak. Nie musi wiedzieć, jak nazywają się Twoje czujniki. Wybierz, co zawierają raporty do WatchFor ([co opuszcza Twój dom]({privacy_url})).\n\nW trybie prywatnym alert brzmi „Watch 1 · 1 sensor reports a problem”, a który to czujnik, sprawdzasz w Home Assistant. Możesz to zmienić później w Konfiguruj › Ustawienia zaawansowane.",
+        "description": "WatchFor musi wiedzieć, kiedy coś jest nie tak. Nie musi wiedzieć, jak nazywają się Twoje czujniki. Wybierz, co zawierają raporty do WatchFor ([co opuszcza Twój dom]({privacy_url})).\n\nW trybie prywatnym alert brzmi „Wyciek wody · 1 sensor reports a problem”, a który to czujnik, sprawdzasz w Home Assistant. Możesz to zmienić później w Konfiguruj › Ustawienia zaawansowane.",
         "menu_options": {
           "share_names": "Wysyłaj nazwy czujników (bardziej przydatne alerty)",
           "private_names": "Prywatnie: nazwy zostają w Home Assistant"
@@ -428,7 +428,7 @@
           "remove_mode": "Co się dzieje z monitorami WatchFor utworzonymi przez ten Home Assistant.",
           "battery_critical": "Bateria na tym poziomie lub niżej jest krytyczna: WatchFor daje znać od razu. Nie może być wyższy niż próg słabej baterii.",
           "battery_critical_safety": "To samo dla baterii czujników zalania, dymu, gazu i drzwi objętych obserwacją bezpieczeństwa: ostrzegają wcześniej.",
-          "private_mode": "Raporty zawierają tylko problemy i liczby: żadnych nazw czujników, urządzeń ani pomieszczeń, żadnych ID encji, żadnych procentów baterii, a Twoje własne obserwacje nazywają się „Watch 1”, „Watch 2” … Alert brzmi wtedy „Watch 1 · 1 sensor reports a problem”, a który to czujnik, sprawdzasz w Home Assistant."
+          "private_mode": "Raporty zawierają tylko problemy i liczby: żadnych nazw czujników, urządzeń ani pomieszczeń, żadnych ID encji, żadnych procentów baterii, a Twoje własne obserwacje nazywają się „Watch 1”, „Watch 2” … Alert brzmi wtedy „Wyciek wody · 1 sensor reports a problem”, a który to czujnik, sprawdzasz w Home Assistant."
         },
         "description": "{home_note}"
       },
@@ -1234,13 +1234,17 @@
         "step": {
           "init": {
             "title": "Połączyć obserwacje znowu w jeden dom?",
-            "description": "Dom organizacji {organization} został w WatchFor usunięty lub rozdzielony, więc każda obserwacja znów zgłasza się do własnego monitora WatchFor. Zatwierdź, aby znów połączyć je w jeden dom (historia zostaje), albo zignoruj, aby zostawić je osobno."
+            "description": "Domu {organization} nie ma już w WatchFor: został z powrotem podzielony na osobne monitory albo usunięty. Po podziale każda obserwacja znów raportuje do własnego monitora WatchFor. Po usunięciu nic nie obserwuje tego domu z zewnątrz, dopóki nie zgrupujesz obserwacji ponownie. Zatwierdź, aby znów zrobić z nich jeden dom, albo zignoruj, aby zostawić wszystko tak, jak jest."
           }
         },
         "abort": {
           "failed": "Nie udało się: {error}"
         }
       }
+    },
+    "home_paused": {
+      "title": "Twój dom w WatchFor jest wstrzymany",
+      "description": "Dom {organization} jest wstrzymany w WatchFor, więc nie wychodzą dla niego żadne alerty, nawet gdy Home Assistant przestanie działać. Home Assistant nadal wysyła raporty. Wznów go w WatchFor ([otwórz dom]({url})); historia i ustawienia zostają."
     },
     "home_too_many_checks": {
       "title": "Ponad 64 sprawdzenia dla jednego domu",

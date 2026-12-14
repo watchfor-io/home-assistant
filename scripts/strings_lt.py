@@ -1095,7 +1095,7 @@ S["selector"]["new_safety_sensor"] = {
 }
 S["config"]["step"]["privacy"] = {
     "title": "Jutiklių pavadinimai WatchFor?",
-    "description": "WatchFor turi žinoti, kai kas nors negerai. Kaip vadinasi jūsų jutikliai, jam žinoti nebūtina. Pasirinkite, ką turi ataskaitos WatchFor ([kas išsiunčiama iš namų]({privacy_url})).\n\nPrivačiu režimu įspėjime parašyta „Watch 1 · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant. Vėliau tai galite pakeisti: Konfigūruoti › Išplėstiniai nustatymai.",
+    "description": "WatchFor turi žinoti, kai kas nors negerai. Kaip vadinasi jūsų jutikliai, jam žinoti nebūtina. Pasirinkite, ką turi ataskaitos WatchFor ([kas išsiunčiama iš namų]({privacy_url})).\n\nPrivačiu režimu įspėjime parašyta „Vandens nuotėkis · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant. Vėliau tai galite pakeisti: Konfigūruoti › Išplėstiniai nustatymai.",
     "menu_options": {
         "share_names": "Siųsti jutiklių pavadinimus (naudingesni įspėjimai)",
         "private_names": "Privatu: pavadinimai lieka Home Assistant",
@@ -1109,7 +1109,7 @@ S["options"]["step"]["advanced"]["data"]["private_mode"] = (
     "Privatus režimas: pavadinimai lieka Home Assistant"
 )
 S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
-    "Ataskaitose siunčiamos tik problemos ir skaičiai: jokių jutiklių, prietaisų ar patalpų pavadinimų, jokių subjektų ID, jokių baterijų procentų, o jūsų pačių stebėjimai vadinami „Watch 1“, „Watch 2“ … Tada įspėjime parašyta „Watch 1 · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant."
+    "Ataskaitose siunčiamos tik problemos ir skaičiai: jokių jutiklių, prietaisų ar patalpų pavadinimų, jokių subjektų ID, jokių baterijų procentų, o jūsų pačių stebėjimai vadinami „Watch 1“, „Watch 2“ … Tada įspėjime parašyta „Vandens nuotėkis · 1 sensor reports a problem“, o kuris tai jutiklis, pamatote Home Assistant."
 )
 S["issues"]["home_waiting_for_slot"] = {
     "title": "Jūsų WatchFor namai laukia laisvos vietos",
@@ -1125,27 +1125,29 @@ S["issues"]["home_unmerged"] = {
         "step": {
             "init": {
                 "title": "Vėl sujungti stebėjimus į vienus namus?",
-                "description": "Organizacijos {organization} namai WatchFor buvo pašalinti arba išskaidyti, todėl kiekvienas stebėjimas vėl praneša savo WatchFor monitoriui. Pateikite, kad vėl juos sujungtumėte į vienus namus (istorija išlieka), arba nekreipkite dėmesio, jei norite palikti atskirai.",
+                "description": "{organization} namų WatchFor nebėra: jie buvo vėl išskaidyti į atskirus monitorius arba ištrinti. Jei išskaidyti, kiekvienas stebėjimas vėl praneša savo WatchFor monitoriui. Jei ištrinti, iš išorės šių namų niekas nestebi, kol vėl nesugrupuosite stebėjimų. Pateikite, kad jie vėl taptų vienais namais, arba ignoruokite, kad viskas liktų kaip yra.",
             }
         },
         "abort": {"failed": "Nepavyko: {error}"},
     },
 }
 S["config"]["step"]["package"]["description"] = "\n".join(
-    "**Planas:** {plan}. Visi namai WatchFor yra vienas monitorius: viskas, kas pažymėta žemiau, praneša per jį."
-    if "{free_slots}" in _line
-    else _line
+    "{plan_line}" if "{free_slots}" in _line else _line
     for _line in S["config"]["step"]["package"]["description"].split("\n")
 )
 S["config"]["step"]["package"]["data_description"]["device_health"] = (
     "Įspėja, kai įrenginiai atsijungia (nepasiekiami 15 min.) arba baterija nukrenta iki 20 % ar žemiau."
 )
 S["config"]["step"]["package"]["data_description"]["suggestions"] = (
-    "Paruoštos patikros rastiems jutikliams. Kiekviena tampa namų patikra."
+    "Paruoštos patikros rastiems jutikliams."
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Visi jūsų plano namai jau užimti, todėl kol kas kiekviena patikra turi savo WatchFor monitorių, kaip anksčiau:\n{created}\n\nKai tik atsilaisvins vieta namams (pašalinkite vienus WatchFor › Namai arba pereikite į didesnį planą), jie patys taps vienais namais. Iki tol tai primins pastaba Nustatymai › Taisymai. [Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
 )
+S["issues"]["home_paused"] = {
+    "title": "Jūsų WatchFor namai pristabdyti",
+    "description": "{organization} namai WatchFor pristabdyti, todėl apie juos neįspėjama net tada, kai Home Assistant atsijungia. Home Assistant ir toliau siunčia ataskaitas. Atnaujinkite juos WatchFor ([atverti namus]({url})); istorija ir nustatymai išlieka.",
+}
 S["issues"]["home_too_many_checks"] = {
     "title": "Daugiau nei 64 patikros vieniems namams",
     "description": "WatchFor namai praneša daugiausia apie {limit} patikras, o šie turi {count}. Pirmosios {limit} patenka į namų ataskaitą; kitos {left} išlaiko savo WatchFor monitorių, jei jį turėjo, o kitaip iš išorės nestebimos. Pašalinkite kelias patikras per Konfigūruoti, kad viskas tilptų į namus.",

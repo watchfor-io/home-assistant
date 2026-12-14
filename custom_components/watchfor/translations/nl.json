@@ -52,7 +52,7 @@
       },
       "package": {
         "title": "Wat moet WatchFor bewaken?",
-        "description": "Alles is al aangevinkt — druk gewoon op **Verzend** en WatchFor begint met bewaken. Je kunt het altijd wijzigen via ‘Configureer’.\n\n**Je huis vanaf het internet:** {outside}\n**Gevonden in dit huis:** {found}; {batteries}.\n**Abonnement:** {plan}. Het hele huis is in WatchFor één monitor: alles wat hieronder is aangevinkt, meldt via die monitor.\n\nAlleen wat je kiest verlaat je huis, en alleen als korte reden wanneer er iets mis is ([wat je huis verlaat]({privacy_url})).",
+        "description": "Alles is al aangevinkt — druk gewoon op **Verzend** en WatchFor begint met bewaken. Je kunt het altijd wijzigen via ‘Configureer’.\n\n**Je huis vanaf het internet:** {outside}\n**Gevonden in dit huis:** {found}; {batteries}.\n{plan_line}\n\nAlleen wat je kiest verlaat je huis, en alleen als korte reden wanneer er iets mis is ([wat je huis verlaat]({privacy_url})).",
         "data": {
           "alive": "Deze Home Assistant is online",
           "backups": "Back-ups",
@@ -71,7 +71,7 @@
           "device_health": "Meldt wanneer apparaten wegvallen (15 min niet beschikbaar) of een batterij op 20 % of lager staat.",
           "system_health": "Waarschuwt als updates 2 weken wachten, er reparaties openstaan of een integratie niet laadt.",
           "zigbee": "Eén melding als de Zigbee2MQTT-bridge of ZHA 2 minuten stilvalt — in plaats van een melding per Zigbee-apparaat.",
-          "suggestions": "Kant-en-klare bewakingen voor gevonden sensoren. Elke bewaking wordt een controle van het huis.",
+          "suggestions": "Kant-en-klare bewakingen voor gevonden sensoren.",
           "check_reachable": "Stuurt je internetadres één keer naar de controleservers van WatchFor om het te testen. Laat dit uit als je dat liever niet wilt.",
           "show_monitors": "Elke monitor wordt een apparaat met een probleemsensor, een incidentgebeurtenis, een pauzeschakelaar en een knop ‘Nu controleren’.",
           "sidebar_dashboard": "Voegt een WatchFor-dashboard toe aan de zijbalk. Het bouwt zichzelf op; je kunt het bewerken of verbergen zoals elk dashboard.",
@@ -134,7 +134,7 @@
       },
       "privacy": {
         "title": "Sensornamen in WatchFor?",
-        "description": "WatchFor moet weten wanneer er iets mis is. Hoe je sensoren heten, hoeft het niet te weten. Kies wat de rapporten aan WatchFor bevatten ([wat je huis verlaat]({privacy_url})).\n\nIn de privémodus staat in een melding ‘Watch 1 · 1 sensor reports a problem’, en welke het is zie je in Home Assistant. Je kunt dit later wijzigen onder Configureren › Geavanceerde instellingen.",
+        "description": "WatchFor moet weten wanneer er iets mis is. Hoe je sensoren heten, hoeft het niet te weten. Kies wat de rapporten aan WatchFor bevatten ([wat je huis verlaat]({privacy_url})).\n\nIn de privémodus staat in een melding ‘Waterlek · 1 sensor reports a problem’, en welke het is zie je in Home Assistant. Je kunt dit later wijzigen onder Configureren › Geavanceerde instellingen.",
         "menu_options": {
           "share_names": "Sensornamen delen (nuttigere meldingen)",
           "private_names": "Privé: namen blijven in Home Assistant"
@@ -428,7 +428,7 @@
           "remove_mode": "Wat er gebeurt met de WatchFor-monitors die deze Home Assistant heeft aangemaakt.",
           "battery_critical": "Een batterij op of onder deze waarde is kritiek: WatchFor meldt het meteen. Mag niet hoger zijn dan de grens voor bijna lege batterijen.",
           "battery_critical_safety": "Hetzelfde voor batterijen van lek-, rook-, gas- en deursensoren die een veiligheidsbewaking dekt: die waarschuwen eerder.",
-          "private_mode": "Rapporten bevatten alleen problemen en aantallen: geen namen van sensoren, apparaten of ruimtes, geen entiteit-ID’s, geen batterijpercentages, en je eigen bewakingen heten ‘Watch 1’, ‘Watch 2’ … Een melding zegt dan ‘Watch 1 · 1 sensor reports a problem’, en welke het is zie je in Home Assistant."
+          "private_mode": "Rapporten bevatten alleen problemen en aantallen: geen namen van sensoren, apparaten of ruimtes, geen entiteit-ID’s, geen batterijpercentages, en je eigen bewakingen heten ‘Watch 1’, ‘Watch 2’ … Een melding zegt dan ‘Waterlek · 1 sensor reports a problem’, en welke het is zie je in Home Assistant."
         },
         "description": "{home_note}"
       },
@@ -1234,13 +1234,17 @@
         "step": {
           "init": {
             "title": "De bewakingen weer samenvoegen tot één huis?",
-            "description": "Het huis van {organization} is in WatchFor verwijderd of weer opgesplitst, dus elke bewaking meldt zich weer bij haar eigen WatchFor-monitor. Verzend om ze weer samen te voegen tot één huis (de geschiedenis blijft), of negeer dit om ze apart te houden."
+            "description": "Het huis van {organization} staat niet meer in WatchFor: het is weer opgesplitst in monitors per bewaking, of verwijderd. Opgesplitst meldt elke bewaking weer aan een eigen WatchFor-monitor. Verwijderd bewaakt niets dit huis van buitenaf tot je de bewakingen weer groepeert. Verzend om er weer één huis van te maken, of negeer dit om alles te laten zoals het is."
           }
         },
         "abort": {
           "failed": "Het lukte niet: {error}"
         }
       }
+    },
+    "home_paused": {
+      "title": "Je WatchFor-huis is gepauzeerd",
+      "description": "Het huis van {organization} is gepauzeerd in WatchFor, dus er gaan geen meldingen voor uit, ook niet als Home Assistant offline gaat. Home Assistant blijft rapporteren. Hervat het in WatchFor ([huis openen]({url})); geschiedenis en instellingen blijven bewaard."
     },
     "home_too_many_checks": {
       "title": "Meer dan 64 controles voor één huis",

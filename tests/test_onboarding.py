@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -26,6 +27,7 @@ from .test_home import HOME_DASHBOARD, HOME_ID, make_home
 
 pytestmark = pytest.mark.usefixtures("auto_share_names")
 
+NEW = datetime(2099, 1, 1, tzinfo=UTC)
 PLAY = "https://play.google.com/store/apps/details?id=io.watchfor.android"
 PACKAGE = {
     "alive": True,
@@ -48,8 +50,12 @@ def mock_setup_entry() -> Generator[AsyncMock]:
 @pytest.fixture
 def homes(mock_client: MockClient) -> MockClient:
     """WatchFor offers homes: POST /homes answers a new home."""
+    mock_client.homes_available.return_value = True
     mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(state="waiting_first_report")
+    # Made by this setup's POST (created after the flow started).
+    mock_client.create_home.return_value = make_home(
+        state="waiting_first_report", created_at=NEW
+    )
     mock_client.get_home_alert_route.side_effect = None
     mock_client.get_home_alert_route.return_value = HomeAlertRoute(
         (HomeRecipient("email", "o***@gmail.com"),), nobody_told=False
@@ -397,3 +403,70 @@ async def test_no_free_home_keeps_a_monitor_per_watch(
     assert home["id"] == HOME_ID
     await hass.async_block_till_done()
     homes.delete_home.assert_not_awaited()
+
+
+async def test_the_package_speaks_of_one_home(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """Homes on: "the whole home is one monitor", and no monitor count limit."""
+    from .conftest import make_plan  # noqa: PLC0415
+
+    homes.get_plan.return_value = make_plan(max_monitors=6)
+    result = await _api_key_to_package(hass)
+    assert (
+        "whole home is one monitor" in (result["description_placeholders"]["plan_line"])
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], PACKAGE)
+    # Not "plan_limit": the home is one monitor, however many watches.
+    assert result["step_id"] == "watched"
+
+
+async def test_the_package_without_homes_counts_monitors(
+    hass: HomeAssistant, mock_client: MockClient
+) -> None:
+    """No homes (or not known): each watch is one monitor, as before."""
+    mock_client.homes_available.side_effect = WatchForError("down", status=503)
+    result = await _api_key_to_package(hass)
+    assert (
+        "Each watch below uses one monitor"
+        in (result["description_placeholders"]["plan_line"])
+    )
+
+
+async def test_closing_leaves_a_home_that_existed(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """The POST found this install's home (made before): closing keeps it."""
+    homes.create_home.return_value = make_home(
+        state="active", created_at=datetime(2026, 1, 1, tzinfo=UTC)
+    )
+    result = await _watched(hass)
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    await hass.async_block_till_done()
+    homes.delete_home.assert_not_awaited()
+
+
+async def test_adding_again_resumes_a_paused_home(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """Removed with "pause", added again: the home is resumed."""
+    homes.create_home.return_value = make_home(state="paused", created_at=NEW)
+    homes.resume_home.return_value = make_home(
+        state="waiting_first_report", ping_url=""
+    )
+    result = await _watched(hass)
+    homes.resume_home.assert_awaited_once_with(HOME_ID)
+    result = await _choose(hass, result, "finish")
+    assert result["data"][CONF_HOME]["state"] == "waiting_first_report"
+    assert result["data"][CONF_HOME]["ping_url"] == make_home().ping_url
+
+
+async def test_a_failed_resume_still_sets_up(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """Resume refused: setup goes on; Repairs says the home is paused."""
+    homes.create_home.return_value = make_home(state="paused", created_at=NEW)
+    homes.resume_home.side_effect = WatchForError("no", status=503)
+    result = await _watched(hass)
+    result = await _choose(hass, result, "finish")
+    assert result["data"][CONF_HOME]["state"] == "paused"

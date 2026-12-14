@@ -1085,7 +1085,7 @@ S["selector"]["new_safety_sensor"] = {
 }
 S["config"]["step"]["privacy"] = {
     "title": "Sensor names in WatchFor?",
-    "description": "WatchFor has to know when something is wrong. It doesn't have to know what your sensors are called. Choose what the reports to WatchFor contain ([what leaves your home]({privacy_url})).\n\nIn private mode an alert says “Watch 1 · 1 sensor reports a problem”, and you open Home Assistant to see which one. You can change this later under Configure › Advanced settings.",
+    "description": "WatchFor has to know when something is wrong. It doesn't have to know what your sensors are called. Choose what the reports to WatchFor contain ([what leaves your home]({privacy_url})).\n\nIn private mode an alert says “Water leak · 1 sensor reports a problem”, and you open Home Assistant to see which one. You can change this later under Configure › Advanced settings.",
     "menu_options": {
         "share_names": "Share sensor names (more useful alerts)",
         "private_names": "Private: names stay in Home Assistant",
@@ -1099,7 +1099,7 @@ S["options"]["step"]["advanced"]["data"]["private_mode"] = (
     "Private mode: names stay in Home Assistant"
 )
 S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
-    "Reports send only problems and counts: no sensor, device or room names, no entity IDs, no battery percentages, and your own watches are called “Watch 1”, “Watch 2” … An alert then says “Watch 1 · 1 sensor reports a problem”, and you open Home Assistant to see which one."
+    "Reports send only problems and counts: no sensor, device or room names, no entity IDs, no battery percentages, and your own watches are called “Watch 1”, “Watch 2” … An alert then says “Water leak · 1 sensor reports a problem”, and you open Home Assistant to see which one."
 )
 S["issues"]["home_waiting_for_slot"] = {
     "title": "Your WatchFor home is waiting for a free slot",
@@ -1115,27 +1115,29 @@ S["issues"]["home_unmerged"] = {
         "step": {
             "init": {
                 "title": "Group the watches into one home again?",
-                "description": "The home of {organization} was removed or split up in WatchFor, so each watch reports to its own WatchFor monitor again. Submit to group them into one home again (their history is kept), or ignore this to keep them separate.",
+                "description": "The home of {organization} is gone from WatchFor: it was split back into monitors per watch, or deleted. Split up, each watch reports to its own WatchFor monitor again. Deleted, nothing watches this home from outside until you group the watches again. Submit to make them one home again, or ignore this to keep things as they are.",
             }
         },
         "abort": {"failed": "Couldn't do it: {error}"},
     },
 }
 S["config"]["step"]["package"]["description"] = "\n".join(
-    "**Plan:** {plan}. The whole home is one monitor in WatchFor: everything ticked below reports through it."
-    if "{free_slots}" in _line
-    else _line
+    "{plan_line}" if "{free_slots}" in _line else _line
     for _line in S["config"]["step"]["package"]["description"].split("\n")
 )
 S["config"]["step"]["package"]["data_description"]["device_health"] = (
     "Alerts when devices drop off (unavailable for 15 min) or a battery is at 20 % or lower."
 )
 S["config"]["step"]["package"]["data_description"]["suggestions"] = (
-    "Ready-made watches for sensors we found. Each one becomes a check of the home."
+    "Ready-made watches for sensors we found."
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Your plan's homes are all in use, so for now each watch has its own WatchFor monitor, as before:\n{created}\n\nAs soon as a home is free (remove one in WatchFor › Homes, or move to a bigger plan), they become one home by themselves. Until then a note in Settings › Repairs says so. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
 )
+S["issues"]["home_paused"] = {
+    "title": "Your WatchFor home is paused",
+    "description": "The home of {organization} is paused in WatchFor, so no alerts go out for it, not even when Home Assistant goes offline. Home Assistant keeps reporting. Resume it in WatchFor ([open the home]({url})); its history and settings are kept.",
+}
 S["issues"]["home_too_many_checks"] = {
     "title": "More than 64 checks for one home",
     "description": "A WatchFor home reports at most {limit} checks, and this one has {count}. The first {limit} go in the home's report; the other {left} keep their own WatchFor monitor if they had one, and otherwise aren't watched from outside. Remove a few watches under Configure to bring everything into the home.",

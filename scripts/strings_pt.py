@@ -1085,7 +1085,7 @@ S["selector"]["new_safety_sensor"] = {
 }
 S["config"]["step"]["privacy"] = {
     "title": "Nomes dos sensores no WatchFor?",
-    "description": "O WatchFor tem de saber quando algo está mal. Não precisa de saber como se chamam os seus sensores. Escolha o que os relatórios para o WatchFor contêm ([o que sai da sua casa]({privacy_url})).\n\nNo modo privado, um alerta diz «Watch 1 · 1 sensor reports a problem», e abre o Home Assistant para ver qual. Pode alterar isto mais tarde em Configurar › Definições avançadas.",
+    "description": "O WatchFor tem de saber quando algo está mal. Não precisa de saber como se chamam os seus sensores. Escolha o que os relatórios para o WatchFor contêm ([o que sai da sua casa]({privacy_url})).\n\nNo modo privado, um alerta diz «Fuga de água · 1 sensor reports a problem», e abre o Home Assistant para ver qual. Pode alterar isto mais tarde em Configurar › Definições avançadas.",
     "menu_options": {
         "share_names": "Enviar os nomes dos sensores (alertas mais úteis)",
         "private_names": "Privado: os nomes ficam no Home Assistant",
@@ -1099,7 +1099,7 @@ S["options"]["step"]["advanced"]["data"]["private_mode"] = (
     "Modo privado: os nomes ficam no Home Assistant"
 )
 S["options"]["step"]["advanced"]["data_description"]["private_mode"] = (
-    "Os relatórios enviam só problemas e números: nenhum nome de sensor, dispositivo ou divisão, nenhum ID de entidade, nenhuma percentagem de bateria, e as suas próprias verificações chamam-se «Watch 1», «Watch 2»… Um alerta diz então «Watch 1 · 1 sensor reports a problem», e abre o Home Assistant para ver qual."
+    "Os relatórios enviam só problemas e números: nenhum nome de sensor, dispositivo ou divisão, nenhum ID de entidade, nenhuma percentagem de bateria, e as suas próprias verificações chamam-se «Watch 1», «Watch 2»… Um alerta diz então «Fuga de água · 1 sensor reports a problem», e abre o Home Assistant para ver qual."
 )
 S["issues"]["home_waiting_for_slot"] = {
     "title": "A sua casa WatchFor está à espera de um lugar livre",
@@ -1115,27 +1115,29 @@ S["issues"]["home_unmerged"] = {
         "step": {
             "init": {
                 "title": "Voltar a agrupar as verificações numa só casa?",
-                "description": "A casa de {organization} foi removida ou separada no WatchFor, por isso cada verificação volta a informar o seu próprio monitor WatchFor. Submeta para voltar a agrupá-las numa só casa (o histórico mantém-se), ou ignore isto para as manter separadas.",
+                "description": "A casa de {organization} já não está no WatchFor: foi novamente dividida em monitores por monitorização, ou apagada. Se foi dividida, cada monitorização volta a comunicar com o seu próprio monitor do WatchFor. Se foi apagada, nada vigia esta casa de fora até voltar a agrupar as monitorizações. Submeta para voltar a fazer delas uma casa, ou ignore isto para deixar tudo como está.",
             }
         },
         "abort": {"failed": "Não foi possível: {error}"},
     },
 }
 S["config"]["step"]["package"]["description"] = "\n".join(
-    "**Plano:** {plan}. A casa inteira é um só monitor no WatchFor: tudo o que está assinalado abaixo comunica através dele."
-    if "{free_slots}" in _line
-    else _line
+    "{plan_line}" if "{free_slots}" in _line else _line
     for _line in S["config"]["step"]["package"]["description"].split("\n")
 )
 S["config"]["step"]["package"]["data_description"]["device_health"] = (
     "Alerta quando há dispositivos que deixam de responder (indisponíveis durante 15 min) ou uma bateria está a 20 % ou menos."
 )
 S["config"]["step"]["package"]["data_description"]["suggestions"] = (
-    "Monitorizações prontas para os sensores que encontrámos. Cada uma passa a ser uma verificação da casa."
+    "Monitorizações prontas para os sensores que encontrámos."
 )
 S["config"]["create_entry"]["created_waiting"] = (
     "Todas as casas do seu plano estão em uso, por isso, para já, cada monitorização tem o seu próprio monitor do WatchFor, como antes:\n{created}\n\nAssim que houver uma casa livre (remova uma em WatchFor › Casas ou mude para um plano maior), passam sozinhas a ser uma casa. Até lá, uma nota em Definições › Reparações lembra-o. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome a dispositivos e escolher áreas, pode simplesmente premir **Ignorar e concluir**."
 )
+S["issues"]["home_paused"] = {
+    "title": "A sua casa no WatchFor está em pausa",
+    "description": "A casa de {organization} está em pausa no WatchFor, por isso não sai nenhum alerta para ela, nem mesmo se o Home Assistant ficar offline. O Home Assistant continua a enviar relatórios. Retome-a no WatchFor ([abrir a casa]({url})); o histórico e as definições mantêm-se.",
+}
 S["issues"]["home_too_many_checks"] = {
     "title": "Mais de 64 verificações para uma casa",
     "description": "Uma casa do WatchFor comunica no máximo {limit} verificações, e esta tem {count}. As primeiras {limit} entram no relatório da casa; as outras {left} mantêm o seu próprio monitor do WatchFor se o tinham e, caso contrário, não são vigiadas de fora. Remova algumas monitorizações em Configurar para que tudo caiba na casa.",

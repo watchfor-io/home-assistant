@@ -464,6 +464,25 @@ async def home_pause(request: web.Request) -> web.Response:
     return web.json_response(_home_object(home, with_url=False))
 
 
+async def home_resume(request: web.Request) -> web.Response:
+    home = homes.get(request.match_info["hid"])
+    if home is None:
+        return web.json_response({"error": {"code": "not_found"}}, status=404)
+    home["state"] = "waiting_first_report"
+    return web.json_response(_home_object(home, with_url=False))
+
+
+async def home_list(_: web.Request) -> web.Response:
+    if not HOMES_ON:
+        return web.json_response({"error": {"code": "not_found"}}, status=404)
+    return web.json_response(
+        {
+            "object": "list",
+            "data": [_home_object(h, with_url=False) for h in homes.values()],
+        }
+    )
+
+
 async def home_test_alert(request: web.Request) -> web.Response:
     row = (await request.json()).get("row")
     return web.json_response(
@@ -628,6 +647,8 @@ def main() -> None:
     r.add_put("/api/v1/homes/{hid}/checks", home_checks)
     r.add_post("/api/v1/homes/{hid}/test-alert", home_test_alert)
     r.add_post("/api/v1/homes/{hid}/pause", home_pause)
+    r.add_post("/api/v1/homes/{hid}/resume", home_resume)
+    r.add_get("/api/v1/homes", home_list)
     r.add_get("/api/v1/homes/{hid}/alert-route/app-qr.png", home_app_qr)
     r.add_get("/api/v1/homes/{hid}/alert-route", home_alert_route)
     r.add_post("/api/v1/homes/{hid}/alert-route", home_alert_route)

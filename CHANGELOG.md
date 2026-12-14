@@ -48,10 +48,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Private mode.** Setup asks whether WatchFor may know your sensors'
   names. In private mode only verdicts and counts leave your home: no
   sensor, device or room names, no entity ids, no battery percentages, and
-  your own watches are called "Watch 1", "Watch 2" … An alert then says
-  "Watch 1 · 1 sensor reports a problem". Off unless you choose it; change
-  it under *Configure › Advanced settings* (the checks are renamed, not
-  made again).
+  your first leak, smoke/gas/CO and door/window watch keep generic names
+  ("Water leak"), the others are called "Watch 1", "Watch 2" … An alert
+  then says "Water leak · 1 sensor reports a problem". Off unless you
+  choose it; change it under *Configure › Advanced settings* (the checks
+  are renamed, not made again).
 - **Setup shows what's watched.** After *Start monitoring*, an *Almost done*
   step lists what is watched ("1 leak sensor, 1 door/window sensor") and
   who would get an alert; if nobody would, it says so first and one click
@@ -61,6 +62,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **No free home on your plan?** Setup then gives each watch its own
   monitor, as before, and they become one home by themselves once a home
   is free.
+- **A paused home says so.** A home paused in WatchFor gets a note in
+  Repairs. Adding the integration again after removing it with *pause*
+  resumes the home.
 - **New safety sensors are watched by themselves.** A leak, smoke/gas/CO or
   door sensor paired after setup joins the Safety watch of its kind. If you
   prefer, Repairs can ask first (*Configure › When sensors disappear*).

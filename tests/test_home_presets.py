@@ -234,24 +234,27 @@ async def test_switching_private_on_and_off(
     assert entry.data[CONF_HOME]["private_sent"] is False
 
 
-async def test_private_refused_is_tried_again(
+async def test_private_refused_sends_the_list_first(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """409 checks_not_private: the list again first, a minute later."""
+    """409 checks_not_private: PUT /checks first, then POST again at once."""
+    calls: list[str] = []
     answers = iter(
         [WatchForConflictError("x", status=409, reason="checks_not_private")]
     )
 
     def post(body: dict[str, Any], **_: Any) -> Any:
+        calls.append("post")
         if (error := next(answers, None)) is not None:
             raise error
         return make_home()
 
     mock_client.create_home.side_effect = post
+    mock_client.put_home_checks.side_effect = lambda *a, **k: calls.append("put")
     options = entry_options(**{CONF_PRESETS: {"alive": True}, CONF_WATCHES: []})
     entry = await setup_entry(
         hass,
@@ -260,12 +263,32 @@ async def test_private_refused_is_tried_again(
         ),
     )
     await settle(hass, freezer, 3)
-    assert not entry.data[CONF_HOME].get("private_sent")
-    puts = mock_client.put_home_checks.await_count
-    for _ in range(3):
-        await settle(hass, freezer, 60)
-    assert mock_client.put_home_checks.await_count == puts + 1
+    assert calls == ["put", "post", "put", "post"]
     assert entry.data[CONF_HOME]["private_sent"] is True
+
+
+async def test_private_refused_twice_waits(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Refused again after the list: tried again from the minute tick."""
+    mock_client.create_home.side_effect = WatchForConflictError(
+        "x", status=409, reason="checks_not_private"
+    )
+    options = entry_options(**{CONF_PRESETS: {"alive": True}, CONF_WATCHES: []})
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=home_entry_data(), options={**options, CONF_PRIVATE_MODE: True}
+        ),
+    )
+    await settle(hass, freezer, 3)
+    assert mock_client.create_home.await_count == 2
+    assert not entry.data[CONF_HOME].get("private_sent")
+    assert entry.runtime_data.heartbeats.home._checks_retry_at is not None
 
 
 async def test_private_off_waits_for_the_post(
@@ -435,3 +458,22 @@ def test_a_private_item_keeps_only_vocabulary() -> None:
         {"kind": "state", "ok": False, "state": "Open", "device_class": "door"},
         {"ok": True},
     ]
+
+
+async def test_private_refused_on_a_claim_sends_the_list(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A re-POST (deferred claim) refused as checks_not_private: PUT, then soon."""
+    data = home_entry_data(mode="legacy", claim="deferred")
+    mock_client.create_home.side_effect = WatchForConflictError(
+        "x", status=409, reason="checks_not_private"
+    )
+    options = entry_options(**{CONF_PRIVATE_MODE: True})
+    entry = await setup_entry(hass, make_config_entry(data=data, options=options))
+    await settle(hass, freezer, 1)
+    mock_client.put_home_checks.assert_awaited()
+    home = entry.runtime_data.heartbeats.home
+    assert home._register_after is not None

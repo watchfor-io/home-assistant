@@ -721,6 +721,7 @@ class Home:
     # Only in the answer to POST /homes.
     ping_url: str = ""
     claim: HomeClaim | None = None
+    created_at: datetime | None = None
 
     @classmethod
     def from_api(cls, data: object) -> Home:
@@ -736,6 +737,7 @@ class Home:
             name=_str(row.get("name")),
             ping_url=_str(row.get("ping_url")),
             claim=HomeClaim.from_api(row.get("claim_result")),
+            created_at=parse_datetime(row.get("created_at")),
         )
 
 

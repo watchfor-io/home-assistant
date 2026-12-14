@@ -97,6 +97,7 @@ def make_home(**fields: Any) -> Home:
         dashboard_url=HOME_DASHBOARD,
         ping_url=fields.pop("ping_url", HOME_URL),
         claim=HomeClaim(claim) if claim else None,
+        created_at=fields.pop("created_at", None),
     )
 
 
@@ -757,7 +758,7 @@ async def test_a_blocked_claim_changes_nothing(
                 "blocked": [
                     {
                         "key": "backups",
-                        "legacy_monitor_id": "hb_backups",
+                        "monitor_id": "hb_backups",
                         "reason": "recipients",
                     }
                 ],

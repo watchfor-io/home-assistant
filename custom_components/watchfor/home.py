@@ -151,6 +151,7 @@ QUIET_STATES: Final = (STATE_PAUSED, STATE_WAITING_FOR_SLOT)
 CLAIM_LINKED: Final = "linked"
 CLAIM_DEFERRED: Final = "deferred"
 CLAIM_BLOCKED: Final = "claim_blocked"
+CHECKS_NOT_PRIVATE: Final = "checks_not_private"
 STATE_WAITING_FIRST_REPORT: Final = "waiting_first_report"
 # The home states in which the monitors per watch are retired.
 SWITCH_STATES: Final = (STATE_ACTIVE, STATE_WAITING_FIRST_REPORT)
@@ -162,6 +163,8 @@ BLOCKED_REASONS: Final = (
     "linked_elsewhere",
     "wrong_instance",
     "not_heartbeat",
+    "retired",
+    "not_found",
 )
 
 # Sending (contract defaults.json "client_budget"). A watch already waits 3 s
@@ -209,6 +212,7 @@ ISSUE_WAITING_FOR_SLOT: Final = "home_waiting_for_slot"
 ISSUE_BLOCKED: Final = "home_claim_blocked"
 ISSUE_UNMERGED: Final = "home_unmerged"
 ISSUE_TOO_MANY_CHECKS: Final = "home_too_many_checks"
+ISSUE_PAUSED: Final = "home_paused"
 
 # The legacy "Device health" monitor carries over to "devices offline"
 # (low and critical batteries start fresh, plan §3.6).
@@ -528,11 +532,10 @@ def registration_body(
     }
     if claim:
         body["claim"] = dict(claim)
-    if private is not None:
-        # WatchFor's stored setting: sent on the first POST and when the
-        # option changes; left out, it stays as it is (a choice made in
-        # WatchFor stands).
-        body["private"] = private
+    # Private mode is Home Assistant's choice and WatchFor's stored setting:
+    # on every POST, never left out (a stale "on" from an earlier install
+    # would refuse every new watch's name).
+    body["private"] = is_private(options) if private is None else private
     return body
 
 
@@ -829,6 +832,7 @@ class HomeChannel:
         self._checks_backoff = 0.0
         self._checks_retry_at: float | None = None
         self._switched = False
+        self._switch_retry: CALLBACK_TYPE | None = None
         # For diagnostics and the card.
         self.reports_sent = 0
         self.coalesced = 0
@@ -881,7 +885,7 @@ class HomeChannel:
             # A report within 60 s of every load, in every state, even while
             # Home Assistant is still starting (checks not judged yet go as
             # unknown): WatchFor's "checks not reporting" counts from it.
-            self._plan()
+            self.request_refresh()
             return
         if self.data.get("unmerged"):
             return
@@ -943,6 +947,9 @@ class HomeChannel:
         """Send nothing more (entry unload)."""
         self._stopped = True
         self._cancel_timer()
+        if self._switch_retry is not None:
+            self._switch_retry()
+            self._switch_retry = None
         while self._unsubs:
             self._unsubs.pop()()
 
@@ -967,22 +974,36 @@ class HomeChannel:
     def _switch(self, mode: str, why: str) -> bool:
         """Change mode: the entry reloads and starts over in the new one.
 
-        At most SWITCH_LIMIT switches an hour: a server that keeps changing
-        its answer never makes Home Assistant reload in a loop.
+        At most SWITCH_LIMIT switches to legacy mode an hour: a server that
+        keeps changing its answer never makes Home Assistant reload in a
+        loop. A refused one is tried again when the hour is over. A switch to
+        home mode is never refused: the monitors per watch are retired then,
+        so staying would leave nothing watched.
         """
         if self._switched:
             # The reload is on its way; this load is done.
             return False
         now = dt_util.utcnow().timestamp()
         recent = [t for t in self.data.get("switches") or [] if now - t < 3600]
-        if len(recent) >= SWITCH_LIMIT:
+        if mode != MODE_HOME and len(recent) >= SWITCH_LIMIT:
             LOGGER.warning(
                 "WatchFor home: %s, but the mode changed %d times this hour; "
-                "staying in %s mode for now",
+                "trying again in %d min",
                 why,
                 len(recent),
-                MODE_HOME if self.active else MODE_LEGACY,
+                round((recent[-SWITCH_LIMIT] + 3600 - now) / 60),
             )
+            if self._switch_retry is None:
+
+                @callback
+                def again(_: datetime) -> None:
+                    self._switch_retry = None
+                    if not self._stopped:
+                        self._switch(mode, why)
+
+                self._switch_retry = async_call_later(
+                    self.hass, recent[-SWITCH_LIMIT] + 3600 - now + 1, again
+                )
             return False
         LOGGER.info("WatchFor home: %s, %s mode from now on", why, mode)
         self._switched = True
@@ -1054,8 +1075,6 @@ class HomeChannel:
             skip={*(self.data.get("dropped") or []), self.monitor_id},
             keys=key_map(self.entry.options),
         )
-        if self.private != bool(self.data.get("private_sent")):
-            body["private"] = self.private
         if claim is not None:
             claim["settings"] = claim_settings(
                 self.entry.options, {str(c["key"]) for c in body["checks"]}
@@ -1070,6 +1089,12 @@ class HomeChannel:
             self._register_after = now + REGISTER_RETRY
             return
         except WatchForConflictError as err:
+            if err.reason == CHECKS_NOT_PRIVATE and self.home_id:
+                # Private mode, a check WatchFor knows still names something:
+                # the private list first, then asked again soon.
+                await self._async_put_checks(force=True)
+                self._retry_soon(now)
+                return
             if err.reason != CLAIM_BLOCKED:
                 # Another 409 (the same request still in progress): soon.
                 LOGGER.debug("POST /homes not done yet (%s)", err.code)
@@ -1125,11 +1150,11 @@ class HomeChannel:
         result = details.get("claim_result")
         rows = result.get("blocked") if isinstance(result, Mapping) else None
         gone = {
-            str(row.get("legacy_monitor_id"))
+            str(row.get("monitor_id"))
             for row in (rows if isinstance(rows, list) else [])
             if isinstance(row, Mapping)
             and row.get("reason") in DROPPABLE_REASONS
-            and row.get("legacy_monitor_id")
+            and row.get("monitor_id")
         }
         known = set(self.data.get("dropped") or [])
         if not gone - known:
@@ -1165,8 +1190,9 @@ class HomeChannel:
         self._sync_issues(state)
         if not self.active and state in SWITCH_STATES:
             self.manager.background(self._async_confirm_active(), "watchfor home")
-        elif self.active and before in QUIET_STATES and state not in QUIET_STATES:
-            # Watched again: the whole home at once.
+        elif self.active and before in QUIET_STATES and state != before:
+            # Out of paused or waiting (to active, or the other one): the
+            # whole home at once.
             self.request_refresh()
 
     @callback
@@ -1290,7 +1316,24 @@ class HomeChannel:
 
     @callback
     def _sync_issues(self, state: str) -> None:
-        """Waiting for a free slot: a Repairs note while it lasts."""
+        """Waiting for a free slot, or paused: a Repairs note while it lasts."""
+        paused_id = f"{ISSUE_PAUSED}_{self.entry.entry_id}"
+        if state == STATE_PAUSED:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                paused_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_PAUSED,
+                translation_placeholders={
+                    "organization": self.entry.title,
+                    "url": str(self.data.get("dashboard_url") or "")
+                    or self.manager.client.dashboard_url("/homes"),
+                },
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, paused_id)
         issue_id = f"{ISSUE_WAITING_FOR_SLOT}_{self.entry.entry_id}"
         if state != STATE_WAITING_FOR_SLOT:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
@@ -1320,7 +1363,8 @@ class HomeChannel:
             for row in (rows if isinstance(rows, list) else [])
             if isinstance(row, Mapping)
         ]
-        reason = next((r for r in reasons if r in BLOCKED_REASONS), "")
+        # The one that needs the person most comes first.
+        reason = next((r for r in BLOCKED_REASONS if r in reasons), "")
         lang = describe.language(self.hass)
         ir.async_create_issue(
             self.hass,
@@ -1384,8 +1428,12 @@ class HomeChannel:
         )
         return True
 
-    async def _async_post_private(self, private: bool) -> bool:
-        """POST /homes again with the new private setting (README §7)."""
+    async def _async_post_private(self, private: bool, *, again: bool = True) -> bool:
+        """POST /homes again with the new private setting (README §7).
+
+        409 ``checks_not_private``: WatchFor still has a check that names
+        something; the private list goes first, then this once more.
+        """
         now = dt_util.utcnow()
         body = registration_body(
             self.hass, self.instance, self.entry.options, private=private
@@ -1395,7 +1443,12 @@ class HomeChannel:
                 body, idempotency_key=self._idempotency_key(body, now)
             )
         except WatchForError as err:
-            # checks_not_private: the list goes again first, then this.
+            if (
+                err.reason == CHECKS_NOT_PRIVATE
+                and again
+                and await self._async_put_checks(force=True)
+            ):
+                return await self._async_post_private(private, again=False)
             LOGGER.debug("Private setting not stored: %s %s", err.status, err.reason)
             self._set_data(checks_sig="")
             self._checks_later()
@@ -2252,7 +2305,16 @@ class HomeAlivePinger:
 
     @callback
     def heard(self, alive_seconds: int | None, state: str | None) -> None:
-        """An answer of the ingest: follow the period, pass a new state on."""
+        """An answer of the ingest: follow the period, pass a new state on.
+
+        The token answers again (a report got through): an alive ping held
+        back after 404s goes on its normal period at once.
+        """
+        if self.missing:
+            self.missing = False
+            self._gone_backoff = 0.0
+            if not self._stopped:
+                self._schedule(float(alive_seconds or self.period))
         if alive_seconds is not None and alive_seconds != self.period:
             self.period = alive_seconds
             entry = self.hass.config_entries.async_get_entry(self.entry_id)

@@ -130,6 +130,10 @@ async def test_the_other_home_calls() -> None:
     )
     fake.post(f"{BASE}/homes/{home_id}/alert-route", body="[]")
     fake.post(f"{BASE}/homes/{home_id}/pause", payload={"id": home_id})
+    fake.post(
+        f"{BASE}/homes/{home_id}/resume",
+        payload={"id": home_id, "state": "waiting_first_report"},
+    )
     client = make_client(fake)
     assert (await client.get_home(home_id)).monitor_id
     await client.delete_home(home_id)
@@ -145,6 +149,9 @@ async def test_the_other_home_calls() -> None:
     assert await client.start_home_alert_route(home_id, "email") == {}
     await client.pause_home(home_id)
     assert fake.calls[-1][2]["json"] == {"reason": "integration_removed"}
+    resumed = await client.resume_home(home_id)
+    assert resumed.state == "waiting_first_report"
+    assert fake.calls[-1][2]["json"] == {"reason": "user"}
 
 
 def test_tolerant_parsing() -> None:
@@ -209,3 +216,17 @@ async def test_home_ping_odd_headers_and_errors() -> None:
     with pytest.raises(WatchForConnectionError) as info:
         await send_home_ping(fake, PING)
     assert "home-token" not in str(info.value)
+
+
+async def test_homes_available() -> None:
+    """GET /homes: 200 yes; 404 or 403 no; other errors are the caller's."""
+    for status, want in ((200, True), (404, False), (403, False)):
+        fake = FakeSession()
+        fake.get(
+            f"{BASE}/homes",
+            status=status,
+            payload={"object": "list", "data": []}
+            if status == 200
+            else {"error": {"code": "x", "message": "x"}},
+        )
+        assert await make_client(fake).homes_available() is want

@@ -72,18 +72,23 @@ settings*. In private mode the reports send **verdicts and counts only**:
 - **Still sent:** the home's name, the hashed instance id, the Home
   Assistant version, time zone and language; per watch its key, group,
   status, since when, whether sensors were removed, the counts and when a
-  short-lived problem started and cleared; per row only OK or not, its kind
-  and state ("Wet", "Offline 30 min"), since when, an icon name, the device
-  class and, for batteries, the level (OK, low, critical) and whether a
-  Safety watch covers the device.
+  short-lived problem started and cleared; per row only OK or not, and its
+  kind, state and device class from fixed lists (a state is one of "Wet",
+  "Open", "Offline", "Low" and the like; anything else is left out), and,
+  for batteries, the level (OK, low, critical) and whether a Safety watch
+  covers the device.
 - **Not sent:** entity ids, sensor, device, area and integration names,
-  summaries, and battery percentages. Your own watches are called "Watch 1",
-  "Watch 2" … (built-in ones keep their fixed names, like "Low batteries");
-  their keys are random and never made from a name. Monitors per watch
-  (without a home) get the same generic names.
-- **In WatchFor** an alert then reads "Watch 1 · 1 sensor reports a
+  summaries, when a row's state began, icons, free-text states, the query
+  of a fix link, and battery percentages. The first leak, smoke/gas/CO and
+  door/window watch keep generic names ("Water leak"); your other watches
+  are called "Watch 1", "Watch 2" … (built-in ones keep their fixed names,
+  like "Low batteries"); their keys are random or fixed and never made from
+  a name. Monitors per watch (without a home) get the same generic names.
+- **In WatchFor** an alert then reads "Water leak · 1 sensor reports a
   problem", and you open Home Assistant to see which one. WatchFor removes
-  names even if an older version were to send them.
+  names even if an older version were to send them. Home Assistant tells
+  WatchFor the mode on every registration, so turning private mode off (or
+  reinstalling without it) is always taken over.
 
 **Never sent:** your Home Assistant password or tokens, where people or phones
 are (GPS, addresses, zone names), camera images or URLs, history, energy data,
