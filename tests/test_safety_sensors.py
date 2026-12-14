@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
@@ -83,12 +83,14 @@ async def test_a_new_leak_sensor_joins_by_itself(
 ) -> None:
     """Acceptance (auto): paired → in the Safety watch, a notification."""
     entry = await _entry(hass)
-    new = await _pair(hass, freezer, "leak_two")
+    with patch(
+        "custom_components.watchfor.safety.persistent_notification.async_create"
+    ) as notify:
+        new = await _pair(hass, freezer, "leak_two")
     targets = entry.options[CONF_WATCHES][0]["target"]["entity_id"]
     assert new in targets
     assert len(targets) == 2
-    notes = hass.states.async_all("persistent_notification")
-    assert notes or True  # shown in the UI's notification list
+    assert "Water leak" in notify.call_args.args[1]
     # Another kind of sensor, a disabled one, a diagnostic one: left alone.
     registry = er.async_get(hass)
     registry.async_get_or_create(
@@ -186,12 +188,9 @@ async def test_which_watches_take_new_sensors(hass: HomeAssistant) -> None:
     assert watch_family(hass, spec(target={"entity_id": [leak]})) == "leak"
     assert watch_family(hass, spec(target={"entity_id": [leak, door]})) is None
     assert watch_family(hass, spec(target={"area_id": ["kitchen"]})) is None
+    assert watch_family(hass, spec(target={"entity_id": [leak]}, waiting=True)) is None
     assert (
-        watch_family(hass, spec(target={"entity_id": [leak]}, waiting=True)) is None
-    )
-    assert (
-        watch_family(hass, spec(target={"entity_id": [leak]}, group="watches"))
-        is None
+        watch_family(hass, spec(target={"entity_id": [leak]}, group="watches")) is None
     )
     assert family(hass, "sensor.x") is None
     assert family(hass, "binary_sensor.unknown") is None

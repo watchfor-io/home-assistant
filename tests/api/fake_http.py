@@ -94,6 +94,9 @@ class FakeSession:
     def delete(self, url: Any, **kw: Any) -> None:
         self._add("DELETE", url, **kw)
 
+    def put(self, url: Any, **kw: Any) -> None:
+        self._add("PUT", url, **kw)
+
     def request(self, method: str, url: str, **kwargs: Any) -> FakeResponse:
         params = kwargs.get("params")
         full = f"{url}?{urlencode(params)}" if params else url

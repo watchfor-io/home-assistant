@@ -712,8 +712,6 @@ class HomeChannel:
             self._registering = False
 
     async def _async_register(self, now: datetime) -> None:
-        if not self.instance:
-            self.instance = await async_instance_hash(self.hass)
         body = registration_body(self.hass, self.instance, self.entry.options)
         claim = legacy_claim(self.entry.data, body["checks"])
         if claim is not None:
@@ -786,8 +784,6 @@ class HomeChannel:
     @callback
     def _state_heard(self, state: str) -> None:
         """The alive ping's answer: a new home state (or "gone")."""
-        if self._stopped:
-            return
         if state == "gone":
             self.manager.background(self._async_verify(force=True), "watchfor home")
             return
@@ -800,8 +796,6 @@ class HomeChannel:
     @callback
     def legacy_retired(self) -> None:
         """A monitor per watch answered 410: it was grouped into the home."""
-        if self.active or self._stopped:
-            return
         if self.home_id and self.data.get("ping_url"):
             self._switch(MODE_HOME, "a watch's own monitor was retired (410)")
             return
@@ -831,8 +825,6 @@ class HomeChannel:
     @callback
     def _home_gone(self) -> None:
         """The home is gone from WatchFor (unmerged or deleted): legacy mode."""
-        if not self.home_id:
-            return
         ir.async_create_issue(
             self.hass,
             DOMAIN,
@@ -1242,8 +1234,6 @@ class HomeChannel:
     @callback
     def observe(self, runner: Runner) -> None:
         """A watch was evaluated: remember its verdicts; send a change soon."""
-        if not self.active or self._stopped:
-            return
         now = dt_util.utcnow()
         for check in self.checks_of(runner, now):
             tracked = self._track(check, now)
@@ -1347,7 +1337,7 @@ class HomeChannel:
 
     @callback
     def _plan(self) -> None:
-        if self._stopped or not self.active or self._busy:
+        if self._stopped:
             return
         now = time.monotonic()
         at = self._due(now)

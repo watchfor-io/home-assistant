@@ -252,3 +252,27 @@ async def test_a_home_without_token_keeps_the_classic_setup(
     result = await _watched(hass)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_HOME not in result["data"]
+
+
+async def test_outside_checks_with_a_home(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """Reachable from outside: the HTTPS and certificate monitors come too."""
+    await hass.config.async_update(external_url="https://home.example.com")
+    homes.run_diagnostic.return_value = {"success": True}
+    homes.list_locations.return_value = {
+        "data": [{"id": "eu-1", "region": "Europe", "country_code": "DE"}]
+    }
+    result = await _api_key_to_package(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**PACKAGE, "check_reachable": True}
+    )
+    assert result["step_id"] == "outside"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"outside_checks": True}
+    )
+    assert result["step_id"] == "watched"
+    assert homes.create_monitor.await_count == 2
+    result = await _choose(hass, result, "finish")
+    assert len(result["data"]["outside_monitors"]) == 2
+    assert result["description_placeholders"]["created"].count("•") == 2
