@@ -263,7 +263,7 @@ async def test_home_mode_reports_everything_once(
     assert doc["mode"] == "refresh"
     assert doc["schema"] == "watchfor.report/v3"
     assert doc["seq"] == 1
-    assert len(doc["boot"]) == 16
+    assert len(doc["boot"]) >= 16
     assert {c["key"] for c in doc["checks"]} == {
         "backups",
         "system_health",

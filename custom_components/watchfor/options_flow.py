@@ -50,6 +50,8 @@ from .const import (
     ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
     CONF_BACKUP_MAX_AGE_HOURS,
+    CONF_BATTERY_CRITICAL,
+    CONF_BATTERY_CRITICAL_SAFETY,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_BATTERY_THRESHOLD,
     CONF_COORDINATORS_EXCLUDED,
@@ -66,6 +68,7 @@ from .const import (
     CONF_INCLUDE_UNKNOWN,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
+    CONF_NEW_SAFETY_SENSOR,
     CONF_POLL_INTERVAL,
     CONF_PRESETS,
     CONF_REPORT_OK_ITEMS,
@@ -81,11 +84,14 @@ from .const import (
     CONF_VOICE_ACKNOWLEDGE,
     CONF_WATCHES,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
+    DEFAULT_BATTERY_CRITICAL,
+    DEFAULT_BATTERY_CRITICAL_SAFETY,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_GONE_ALL,
     DEFAULT_GONE_NEW_SENSOR,
     DEFAULT_GONE_SOME,
     DEFAULT_IGNORE_MEDIA,
+    DEFAULT_NEW_SAFETY_SENSOR,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_SERVER,
@@ -1166,6 +1172,16 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                             mode=SelectSelectorMode.LIST,
                         )
                     ),
+                    probatio.Required(
+                        CONF_NEW_SAFETY_SENSOR,
+                        default=o(CONF_NEW_SAFETY_SENSOR, DEFAULT_NEW_SAFETY_SENSOR),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[NEW_SENSOR_AUTO, NEW_SENSOR_ASK],
+                            translation_key="new_safety_sensor",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
                 }
             ),
         )
@@ -1177,13 +1193,21 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Intervals, thresholds and what happens on removal."""
         options = self.config_entry.options
+        errors: dict[str, str] = {}
         if user_input is not None:
-            user_input[CONF_EXTRA_TAGS] = [
-                t.strip().lower()
-                for t in user_input.get(CONF_EXTRA_TAGS) or []
-                if t.strip()
-            ]
-            return self.async_create_entry(data={**options, **user_input})
+            low = float(user_input[CONF_BATTERY_THRESHOLD])
+            if (
+                float(user_input[CONF_BATTERY_CRITICAL]) > low
+                or float(user_input[CONF_BATTERY_CRITICAL_SAFETY]) > low
+            ):
+                errors[CONF_BATTERY_CRITICAL] = "critical_above_low"
+            else:
+                user_input[CONF_EXTRA_TAGS] = [
+                    t.strip().lower()
+                    for t in user_input.get(CONF_EXTRA_TAGS) or []
+                    if t.strip()
+                ]
+                return self.async_create_entry(data={**options, **user_input})
         o = options.get
         schema = probatio.Schema(
             {
@@ -1211,6 +1235,16 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 probatio.Required(
                     CONF_BATTERY_THRESHOLD,
                     default=o(CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD),
+                ): _number(1, 99, 1, "%"),
+                probatio.Required(
+                    CONF_BATTERY_CRITICAL,
+                    default=o(CONF_BATTERY_CRITICAL, DEFAULT_BATTERY_CRITICAL),
+                ): _number(1, 99, 1, "%"),
+                probatio.Required(
+                    CONF_BATTERY_CRITICAL_SAFETY,
+                    default=o(
+                        CONF_BATTERY_CRITICAL_SAFETY, DEFAULT_BATTERY_CRITICAL_SAFETY
+                    ),
                 ): _number(1, 99, 1, "%"),
                 probatio.Optional(
                     CONF_EXCLUDE_ENTITIES, default=o(CONF_EXCLUDE_ENTITIES) or []
@@ -1257,7 +1291,8 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         silence = int(o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES))
         return self.async_show_form(
             step_id="advanced",
-            data_schema=schema,
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
+            errors=errors,
             description_placeholders={
                 "alive_detect": str(round(alive_detect_seconds(silence, period) / 60))
             },

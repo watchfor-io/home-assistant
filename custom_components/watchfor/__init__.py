@@ -45,6 +45,7 @@ from .const import (
     CONF_AUTH_TYPE,
     CONF_CLIENT_ID,
     CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_ORGANIZATION_ID,
     CONF_OUTSIDE_MONITORS,
     CONF_SERVER,
@@ -73,7 +74,9 @@ from .heartbeats import (
     async_ensure_alive_pinger,
     async_stop_alive_pinger,
 )
+from .home import ISSUE_BLOCKED, ISSUE_UNMERGED, ISSUE_WAITING_FOR_SLOT
 from .runtime import WatchForRuntime
+from .safety import ISSUE_PREFIX as SAFETY_ISSUE_PREFIX
 from .sensor import ENABLED_SINCE_0_2_0
 from .sensors import async_remove_shared_memory
 from .sensors_ws import async_setup_sensors_ws
@@ -289,8 +292,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
             MOVED_ISSUE_PREFIX,
             NEW_SENSOR_ISSUE_PREFIX,
             WAITING_ISSUE_PREFIX,
+            SAFETY_ISSUE_PREFIX,
         )
     )
+    for name in (ISSUE_UNMERGED, ISSUE_WAITING_FOR_SLOT, ISSUE_BLOCKED):
+        ir.async_delete_issue(hass, DOMAIN, f"{name}_{entry.entry_id}")
     others = [
         e
         for e in hass.config_entries.async_entries(DOMAIN)
@@ -310,12 +316,19 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
     for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:
         heartbeats[f"outside_{monitor_id}"] = {"monitor_id": monitor_id}
-    if not heartbeats:
+    home_id = str((entry.data.get(CONF_HOME) or {}).get("id") or "")
+    if not heartbeats and not home_id:
         return
     mode = entry.options.get(CONF_REMOVE_MODE, "delete")
     if mode == "keep":
         return
     client = async_build_client(hass, entry)
+    if home_id and mode == "delete":
+        # The home and its checks; monitors from before 0.6.0 keep their history.
+        try:
+            await client.delete_home(home_id)
+        except WatchForError as err:
+            LOGGER.warning("Could not remove the WatchFor home: %s", err.message)
     try:
         await async_delete_entry_monitors(
             client, heartbeats, pause_only=mode == "pause"

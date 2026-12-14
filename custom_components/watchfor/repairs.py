@@ -36,6 +36,12 @@ from .gone import (
 )
 from .heartbeats import async_create_heartbeat
 from .home import ISSUE_UNMERGED
+from .safety import (
+    ISSUE_PREFIX as SAFETY_ISSUE_PREFIX,
+    add_to_watch,
+    issue_data,
+    sensor_name,
+)
 from .sensors import display_name
 from .watches import CustomEvaluator, WatchSpec
 from .z2m import (
@@ -716,6 +722,40 @@ class Z2mAvailabilityFlow(RepairsFlow):
         return self.async_abort(reason="z2m_not_now")
 
 
+class NewSafetySensorFlow(RepairsFlow):
+    """A new leak, smoke or door sensor: add it to its Safety watch?"""
+
+    def __init__(self, entry_id: str, key: str, entity_id: str, watch: str) -> None:
+        """Remember the offer."""
+        self.entry_id = entry_id
+        self.key = key
+        self.entity_id = entity_id
+        self.watch = watch
+
+    async def async_step_init(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Confirm; the watch takes the sensor."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="init",
+                data_schema=probatio.Schema({}),
+                description_placeholders={
+                    "sensor": sensor_name(self.hass, self.entity_id),
+                    "watch": self.watch,
+                    "entity_id": self.entity_id,
+                },
+            )
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or not add_to_watch(self.hass, entry, self.key, self.entity_id)
+        ):
+            return self.async_abort(reason="nothing_new")
+        return self.async_create_entry(data={})
+
+
 class RegroupHomeFlow(RepairsFlow):
     """The home is gone from WatchFor: group the watches into one home again?"""
 
@@ -727,9 +767,15 @@ class RegroupHomeFlow(RepairsFlow):
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
         """Confirm; the entry reloads and registers its home again."""
-        if user_input is None:
-            return self.async_show_form(step_id="init", data_schema=probatio.Schema({}))
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if user_input is None:
+            return self.async_show_form(
+                step_id="init",
+                data_schema=probatio.Schema({}),
+                description_placeholders={
+                    "organization": entry.title if entry else "WatchFor"
+                },
+            )
         if entry is None or entry.domain != DOMAIN:
             return self.async_abort(
                 reason="failed", description_placeholders={"error": "not found"}
@@ -772,6 +818,8 @@ async def async_create_fix_flow(
         return Z2mAvailabilityFlow(entry_id)
     if issue_id.startswith(f"{ISSUE_UNMERGED}_"):
         return RegroupHomeFlow(entry_id)
+    if issue_id.startswith(f"{SAFETY_ISSUE_PREFIX}_"):
+        return NewSafetySensorFlow(*issue_data(data))
     if issue_id.startswith(ISSUE_PREFIX):
         return AbandonedIntegrationFlow(
             str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))

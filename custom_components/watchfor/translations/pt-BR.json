@@ -106,10 +106,33 @@
       "reauth_confirm": {
         "title": "Entrar no WatchFor novamente",
         "description": "O login do WatchFor para {organization} expirou. Entre novamente para manter os monitores atualizados no Home Assistant. (Enquanto isso, o Home Assistant continuou enviando seus heartbeats ao WatchFor.)"
+      },
+      "watched": {
+        "title": "Sua casa já está no WatchFor",
+        "description": "**{home}** agora informa o WatchFor como uma casa só. O que é monitorado:\n{watched}\n\n{recipient}\n\n{result}\n\nTudo abaixo é opcional; você pode mudar depois no WatchFor.",
+        "menu_options": {
+          "test_alert": "Me enviar um alerta de teste",
+          "telegram": "Receber alertas no Telegram",
+          "app": "Receber alertas no app WatchFor",
+          "email": "Receber alertas por e-mail",
+          "finish": "Concluir"
+        },
+        "menu_option_descriptions": {
+          "test_alert": "Sai agora, do mesmo jeito que um alerta de verdade.",
+          "telegram": "Abre o bot do WatchFor: toque em Iniciar e volte.",
+          "app": "Alertas push no seu celular.",
+          "email": "Para o e-mail da sua conta WatchFor.",
+          "finish": "A casa aparece em Casas do WatchFor em poucos segundos."
+        }
+      },
+      "app": {
+        "title": "App WatchFor",
+        "description": "1. Instale o app: [Google Play]({play_url})\n2. Ou escaneie este código com o celular:\n\n![Código QR]({qr_url})\n\nEntre com sua conta WatchFor e os alertas desta casa chegam como notificações push. Toque em **Enviar** para voltar."
       }
     },
     "progress": {
-      "analyze": "Analisando seu plano, seus dispositivos e se o Home Assistant pode ser acessado pela internet… (alguns segundos)"
+      "analyze": "Analisando seu plano, seus dispositivos e se o Home Assistant pode ser acessado pela internet… (alguns segundos)",
+      "telegram": "Abra [o bot do WatchFor no Telegram]({link}) no celular ou no computador e toque em **Iniciar**. Esta janela segue sozinha assim que o Telegram estiver conectado (até 5 minutos)."
     },
     "error": {
       "invalid_server": "Use um endereço https:// (http simples só para um servidor neste computador).",
@@ -140,7 +163,8 @@
     "create_entry": {
       "created": "O WatchFor agora está monitorando sua casa. Criado no WatchFor:\n{created}\n\nOs alertas vão para onde vão suas notificações do WatchFor (e-mail, por padrão). No [painel do WatchFor]({dashboard_url}) você pode adicionar Slack, Telegram, Discord, ntfy ou outro dos 16 tipos de canal. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant agora pedir para você dar nome aos dispositivos e escolher áreas, basta clicar em **Pular e concluir**.",
       "created_partial": "O WatchFor agora está monitorando sua casa. Criado no WatchFor:\n{created}\n\nNão criado:\n{failed}\n\nOs alertas vão para onde vão suas notificações do WatchFor (e-mail, por padrão). No [painel do WatchFor]({dashboard_url}) você pode adicionar Slack, Telegram, Discord, ntfy ou outro dos 16 tipos de canal. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant agora pedir para você dar nome aos dispositivos e escolher áreas, basta clicar em **Pular e concluir**.",
-      "default": "O WatchFor está conectado."
+      "default": "O WatchFor está conectado.",
+      "created_home": "O WatchFor agora monitora **{home}** como uma casa só: uma conexão e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\nTambém foi criado:\n{created}\n\nOs alertas são enviados pelo próprio WatchFor, então chegam mesmo quando cai a energia ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para nomear dispositivos e escolher áreas, você pode simplesmente tocar em **Pular e concluir**."
     }
   },
   "options": {
@@ -364,7 +388,9 @@
           "update_days": "Atualizações podem esperar",
           "backup_max_age_hours": "Alertar quando o último backup tiver mais de",
           "extra_tags": "Tags extras nos monitores criados aqui",
-          "remove_mode": "Quando esta integração for removida"
+          "remove_mode": "Quando esta integração for removida",
+          "battery_critical": "Limite de bateria crítica",
+          "battery_critical_safety": "Limite crítico dos sensores de segurança"
         },
         "data_description": {
           "voice_acknowledge": "Assistentes de voz não sabem quem está falando, então, por padrão, só podem ler o WatchFor. Ative para permitir que também reconheçam incidentes — nada além disso.",
@@ -375,13 +401,15 @@
           "restart_grace_minutes": "Uma reinicialização planejada abre uma janela de manutenção com essa duração, para não gerar alerta.",
           "unavailable_minutes": "A Saúde dos dispositivos considera um dispositivo desconectado quando ele fica indisponível por esse tempo.",
           "include_unknown": "Algumas integrações mostram “desconhecido” em vez de “indisponível” quando um dispositivo some.",
-          "battery_threshold": "A Saúde dos dispositivos alerta quando uma bateria fica abaixo deste valor.",
+          "battery_threshold": "Uma bateria nesse nível ou abaixo conta como fraca.",
           "exclude_entities": "Nunca contadas pela Saúde dos dispositivos nem pela Saúde do sistema.",
           "exclude_devices": "Nunca contados pela Saúde dos dispositivos — por exemplo, um dispositivo que você desligou da tomada de propósito.",
           "update_days": "A Saúde do sistema alerta quando uma atualização espera mais do que isso.",
           "backup_max_age_hours": "A verificação Backups alerta quando o último backup automático bem-sucedido for mais antigo que isso.",
           "extra_tags": "Adicionadas a todos os monitores do WatchFor que este Home Assistant criar, por exemplo para agrupar várias casas.",
-          "remove_mode": "O que acontece com os monitores do WatchFor que este Home Assistant criou."
+          "remove_mode": "O que acontece com os monitores do WatchFor que este Home Assistant criou.",
+          "battery_critical": "Uma bateria nesse nível ou abaixo é crítica: o WatchFor avisa na hora. Não pode ser maior que o limite de bateria fraca.",
+          "battery_critical_safety": "O mesmo para as baterias dos sensores de vazamento, fumaça, gás e porta cobertos por uma verificação de segurança: eles avisam antes."
         }
       },
       "gone": {
@@ -390,12 +418,14 @@
         "data": {
           "gone_all": "Todos os sensores de uma verificação sumiram",
           "gone_some": "Alguns sensores de uma verificação sumiram",
-          "gone_new_sensor": "Uma verificação em espera encontra o mesmo sensor de novo"
+          "gone_new_sensor": "Uma verificação em espera encontra o mesmo sensor de novo",
+          "new_safety_sensor": "Um novo sensor de vazamento, fumaça ou porta é pareado"
         },
         "data_description": {
           "gone_all": "A verificação não protege nada até você agir. Um incidente de aviso fica visível no WatchFor e não conta contra o tempo de atividade; um sensor removido nunca é anunciado em um alto-falante.",
           "gone_some": "A verificação continua monitorando os outros.",
-          "gone_new_sensor": "O mesmo dispositivo pareado de novo (mesmo endereço Zigbee ou de rede)."
+          "gone_new_sensor": "O mesmo dispositivo pareado de novo (mesmo endereço Zigbee ou de rede).",
+          "new_safety_sensor": "Incluí-lo sozinho na verificação de segurança do mesmo tipo, ou perguntar antes em Reparos."
         }
       },
       "sensor": {
@@ -427,7 +457,8 @@
       "target_required": "Escolha pelo menos uma entidade, dispositivo, área, andar, etiqueta ou integração.",
       "plan_limit": "Seu plano do WatchFor não tem mais monitores livres. Remova uma verificação ou faça upgrade do plano.",
       "forbidden": "O WatchFor recusou: esta chave ou conta não pode criar monitores (requer acesso de gravação).",
-      "cannot_connect": "Não foi possível acessar o WatchFor. Tente novamente."
+      "cannot_connect": "Não foi possível acessar o WatchFor. Tente novamente.",
+      "critical_above_low": "Um limite crítico não pode ser maior que o limite de bateria fraca."
     },
     "abort": {
       "ai_done": "Nada foi alterado. As ferramentas do WatchFor continuam disponíveis para seu assistente de IA.",
@@ -527,6 +558,12 @@
         "critical": "Incidente crítico",
         "warning": "Incidente de aviso",
         "notify": "Só notificação do Home Assistant"
+      }
+    },
+    "new_safety_sensor": {
+      "options": {
+        "auto": "Incluir automaticamente",
+        "ask": "Perguntar antes"
       }
     }
   },
@@ -1159,6 +1196,43 @@
           "z2m_restart_later": "A disponibilidade está ativada e passa a valer quando o Zigbee2MQTT reiniciar.",
           "z2m_in_z2m": "Abra o Zigbee2MQTT ([{url}]({url})) › Configurações › Disponibilidade e ative. Esta mensagem some quando estiver ativada.",
           "z2m_not_now": "OK, agora não. O WatchFor não vai tocar mais no assunto."
+        }
+      }
+    },
+    "home_waiting_for_slot": {
+      "title": "Sua casa no WatchFor está esperando uma vaga",
+      "description": "O plano do WatchFor de {organization} não tem vaga livre para casas, então o WatchFor ainda não monitora esta casa como uma casa só. As verificações que já tinham o próprio monitor do WatchFor ficam com ele até lá. Libere uma vaga ou mude de plano; o Home Assistant troca sozinho."
+    },
+    "home_claim_blocked": {
+      "title": "O WatchFor ainda não conseguiu agrupar as verificações desta casa",
+      "description": "O WatchFor não conseguiu passar as configurações de alerta dos monitores desta casa para uma casa só exatamente como estão, então não mudou nada: cada verificação continua com o próprio monitor do WatchFor e alerta como antes. Veja suas casas no WatchFor ({url}); o Home Assistant tenta de novo em algumas horas."
+    },
+    "home_unmerged": {
+      "title": "Esta casa não é mais uma casa só no WatchFor",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Agrupar as verificações em uma casa só de novo?",
+            "description": "A casa de {organization} foi removida ou separada no WatchFor, então cada verificação volta a informar o próprio monitor do WatchFor. Envie para agrupá-las de novo em uma casa só (o histórico continua), ou ignore isto para mantê-las separadas."
+          }
+        },
+        "abort": {
+          "failed": "Não deu certo: {error}"
+        }
+      }
+    },
+    "new_safety_sensor": {
+      "title": "Sensor novo {sensor}: monitorar em “{watch}”?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Monitorar {sensor}?",
+            "description": "`{entity_id}` acabou de ser pareado e parece com os sensores da verificação de segurança “{watch}”. Envie para incluí-lo, ou ignore isto para deixá-lo de fora."
+          }
+        },
+        "abort": {
+          "failed": "Não deu certo: {error}",
+          "nothing_new": "Esse sensor ou essa verificação não existe mais."
         }
       }
     }

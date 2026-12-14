@@ -128,6 +128,7 @@ from .home import (
     is_home_mode,
 )
 from .report import CAUSE_SENSORS_GONE, build_report, card_items
+from .safety import SafetySensors
 from .sensor_groups import Capabilities, ValuesSender, refused_backoff, timestamp
 from .sensors import GONE, sensor_status
 from .values import Envelope, home_name, sendable, units_system
@@ -596,6 +597,8 @@ class HeartbeatManager:
         # One home, one channel (0.6.0): in home mode every watch's verdict
         # goes in one report to the home's token instead of its own monitor.
         self.home = HomeChannel(self)
+        # Newly paired leak, smoke and door sensors join their watch (0.6.0).
+        self.safety = SafetySensors(hass, entry)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -890,6 +893,7 @@ class HeartbeatManager:
             # MQTT loaded but not set up (yet): the tip waits; WatchFor runs.
             LOGGER.debug("Zigbee2MQTT tip not started: %s", err)
         await self.home.async_start()
+        self.safety.start()
         self._notify()
         self._unsubs.append(async_at_started(self.hass, self._on_started))
 
@@ -1025,6 +1029,7 @@ class HeartbeatManager:
         while self._unsubs:
             self._unsubs.pop()()
         self.home.stop()
+        self.safety.stop()
         self.gone.async_stop()
         self.z2m.async_stop()
         if self._hold_release is not None:

@@ -396,6 +396,75 @@ def is_home_mode(entry: ConfigEntry[Any]) -> bool:
     return bool(data.get("ping_url")) and data.get("mode") == MODE_HOME
 
 
+# Safety sensors by kind, for "What's watched" (the suggestion kinds).
+SAFETY_KINDS: Final = {
+    "moisture": "leak",
+    "smoke": "smoke",
+    "gas": "smoke",
+    "carbon_monoxide": "smoke",
+    "safety": "smoke",
+    "door": "doors",
+    "window": "doors",
+    "opening": "doors",
+    "garage_door": "garage",
+}
+
+
+def watched_lines(hass: HomeAssistant, options: Mapping[str, Any]) -> list[str]:
+    """What the home's report covers, one line per group ("Safety: …")."""
+    from .discovery import battery_count, found_label  # noqa: PLC0415
+
+    lang = describe.language(hass)
+    presets = options.get(CONF_PRESETS) or {}
+    lines: list[str] = []
+    kinds: dict[str, set[str]] = {}
+    watches = 0
+    for raw in options.get(CONF_WATCHES) or []:
+        spec = WatchSpec.from_dict(raw)
+        if watch_group(hass, spec) != GROUP_SAFETY:
+            watches += 1
+            continue
+        for entity_id in explicit_entities(spec.target):
+            kind = SAFETY_KINDS.get(registry_class(hass, entity_id) or "", "")
+            if kind:
+                kinds.setdefault(kind, set()).add(entity_id)
+    if kinds:
+        lines.append(
+            describe.text(
+                lang,
+                "watched_safety",
+                items=", ".join(
+                    found_label(lang, kind, len(ids))
+                    for kind, ids in sorted(kinds.items())
+                ),
+            )
+        )
+    if presets.get(PRESET_DEVICE_HEALTH):
+        health = DeviceHealthEvaluator(hass, PRESET_DEVICE_HEALTH, "", options)
+        lines.append(
+            describe.text(
+                lang,
+                "watched_devices",
+                devices=describe.plural(lang, "device", health.watched_count),
+                batteries=describe.plural(lang, "battery_device", battery_count(hass)),
+            )
+        )
+    system = [
+        describe.text(lang, text)
+        for key, text in (
+            (PRESET_BACKUPS, "watched_backups"),
+            (PRESET_SYSTEM_HEALTH, "watched_updates"),
+            (PRESET_ZIGBEE, "watched_zigbee"),
+        )
+        if presets.get(key)
+    ]
+    if system:
+        lines.append(describe.text(lang, "watched_system", items=", ".join(system)))
+    if watches:
+        lines.append(describe.text(lang, "watched_watches", count=watches))
+    return lines or [describe.text(lang, "watched_nothing")]
+
+
 # ------------------------------------------------------------------ verdicts
 
 
@@ -497,7 +566,9 @@ class HomeChannel:
         self.entry = manager.entry
         self.active = is_home_mode(manager.entry)
         self.instance = ""
-        self.boot = secrets.token_hex(8)
+        # A new id at every start or load, never stored (≥ 96 random bits):
+        # WatchFor drops late reports of the boots it saw replaced.
+        self.boot = secrets.token_urlsafe(16)
         self.seq = 0
         self._store: Store[dict[str, Any]] = Store(
             self.hass, STORE_VERSION, f"{DOMAIN}.home_{self.entry.entry_id}"
