@@ -1,0 +1,263 @@
+{
+ "steps": [
+  {
+   "received_ms": 1797274145000,
+   "reason": "alive",
+   "competing": false,
+   "metrics": {},
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "",
+    "seq": null,
+    "boot_since_ms": null,
+    "mark_ms": null
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274205000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797274204000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797274805000,
+   "reason": "alive",
+   "competing": false,
+   "metrics": {
+    "home.reports.stale": 0
+   },
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797275105000,
+   "reason": "stale_seq",
+   "competing": false,
+   "metrics": {},
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797275405000,
+   "reason": "alive",
+   "competing": false,
+   "metrics": {
+    "home.reports.stale": 0
+   },
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797275465000,
+   "reason": "alive",
+   "competing": false,
+   "metrics": {
+    "home.reports.stale": 1
+   },
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [
+     "reports.stale"
+    ],
+    "resolved": [],
+    "firing": [
+     "reports.stale"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797275525000,
+   "reason": "alive",
+   "competing": false,
+   "metrics": {
+    "home.reports.stale": 1
+   },
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 5,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797274205000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": [
+     "reports.stale"
+    ]
+   }
+  },
+  {
+   "received_ms": 1797275585000,
+   "reason": "accepted",
+   "competing": false,
+   "metrics": {
+    "home.check.leak.problem": 0,
+    "home.check.leak.gone": 0,
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
+   },
+   "verdict": {
+    "v": 1,
+    "mode": "change",
+    "sent_at": 1797275584000,
+    "checks_truncated": false,
+    "checks": {
+     "leak": {
+      "s": "ok",
+      "cause": "",
+      "sev": "",
+      "name": "Water leak",
+      "group": "safety",
+      "sum": "",
+      "since": "",
+      "failing": [],
+      "more": 0,
+      "fp": "",
+      "fix": "",
+      "quiet": false
+     }
+    }
+   },
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 6,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797275585000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [
+     "reports.stale"
+    ],
+    "firing": []
+   }
+  },
+  {
+   "received_ms": 1797275645000,
+   "reason": "alive",
+   "competing": false,
+   "metrics": {
+    "home.reports.stale": 0
+   },
+   "verdict": null,
+   "replays": [],
+   "quiet_gone": [],
+   "pruned": [],
+   "mark": {
+    "boot": "bootA00000000000000000",
+    "seq": 6,
+    "boot_since_ms": 1797274205000,
+    "mark_ms": 1797275585000
+   },
+   "rules": {
+    "opened": [],
+    "resolved": [],
+    "firing": []
+   }
+  }
+ ]
+}

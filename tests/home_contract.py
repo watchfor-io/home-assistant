@@ -57,6 +57,10 @@ def _cleaned(value: str) -> str:
 
 
 _BATTERY_GROUPS = ("batteries_low", "batteries_critical")
+_PRIVATE = json.loads((CONTRACT / "defaults.json").read_text())["private_mode"]
+_PRESET_KEYS = frozenset(_PRIVATE["preset_keys"])
+_WATCH_KEY = re.compile(_PRIVATE["watch_key_pattern"].strip("^$"), re.ASCII)
+_WATCH_NAME = re.compile(_PRIVATE["watch_name_pattern"].strip("^$"), re.ASCII)
 
 
 def _seconds(value: str) -> float:
@@ -97,11 +101,28 @@ def sender_issues(body: str) -> list[str]:
         issues.append("priority_on_refresh")
     if doc.get("priority") and not _PRIORITY_KEY.search(head):
         issues.append("header_after_checks")
+    private = doc["source"].get("private") is True
     keys: set[str] = set()
     for check in doc["checks"]:
         if check["key"] in keys:
             issues.append("duplicate_key")
         keys.add(check["key"])
+        if private:
+            if "summary" in check or "summary" in (check.get("last_problem") or {}):
+                issues.append("private_summary")
+            preset = check.get("origin") == "preset"
+            if (
+                check["key"] not in _PRESET_KEYS
+                if preset
+                else not _WATCH_KEY.fullmatch(check["key"])
+            ):
+                issues.append("private_key")
+            if (
+                not preset
+                and "name" in check
+                and not _WATCH_NAME.fullmatch(check["name"])
+            ):
+                issues.append("private_name")
         if check.get("cause") and check["status"] != "problem":
             issues.append("cause_without_problem")
         if check["group"] in _BATTERY_GROUPS and (
@@ -114,7 +135,14 @@ def sender_issues(body: str) -> list[str]:
         battery_check = check["group"] in _BATTERY_GROUPS
         seen_ok = False
         for item in check.get("items", []):
-            if not _cleaned(item.get("name", "")) and not _cleaned(item.get("id", "")):
+            if private:
+                if any(f in item for f in ("id", "name", "area", "integration")):
+                    issues.append("private_item_fields")
+                if "pct" in (item.get("battery") or {}):
+                    issues.append("private_battery_pct")
+            elif not _cleaned(item.get("name", "")) and not _cleaned(
+                item.get("id", "")
+            ):
                 issues.append("item_unnamed")
             if item["ok"]:
                 seen_ok = True

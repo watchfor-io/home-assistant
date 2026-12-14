@@ -1,0 +1,398 @@
+{
+ "fixture": "37-private-mode-leaks.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 1224,
+  "schema_valid": true,
+  "issues": [
+   "private_battery_pct",
+   "private_item_fields",
+   "private_key",
+   "private_name",
+   "private_summary"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · Kitchen leak is wet"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "2 checks report a problem",
+  "mode": "change",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.6.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": true
+  },
+  "sent_at": 1797274203123,
+  "seq": 41,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "problem",
+    "name": "Water leak",
+    "origin": "preset",
+    "since": null,
+    "summary": "1 sensor reports a problem",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 0
+    },
+    "last_problem": {
+     "at": "2026-12-14T18:40:00Z",
+     "cleared_at": "2026-12-14T18:41:00Z",
+     "at_raw_s": 1797273600,
+     "cause": "",
+     "summary": ""
+    },
+    "items": [
+     {
+      "id": "",
+      "name": "Item 1",
+      "area": "",
+      "kind": "state",
+      "ok": false,
+      "state": "Wet",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_9c41d2e07a6b",
+    "group": "watches",
+    "status": "ok",
+    "name": "watch_9c41d2e07a6b",
+    "origin": "watch",
+    "since": null,
+    "summary": "OK",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "grandma_fridge",
+    "group": "watches",
+    "status": "ok",
+    "name": "Watch 2",
+    "origin": "watch",
+    "since": null,
+    "summary": "OK",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "name": "Low batteries",
+    "origin": "preset",
+    "since": null,
+    "summary": "1 battery reports a problem",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 0
+    },
+    "last_problem": null,
+    "items": [
+     {
+      "id": "",
+      "name": "Item 1",
+      "area": "",
+      "kind": "",
+      "ok": false,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": {
+       "pct": null,
+       "level": "low",
+       "safety": false
+      }
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.leak.problem": 1,
+   "home.check.leak.gone": 0,
+   "home.check.watch_9c41d2e07a6b.problem": 0,
+   "home.check.watch_9c41d2e07a6b.gone": 0,
+   "home.check.grandma_fridge.problem": 0,
+   "home.check.grandma_fridge.gone": 0,
+   "home.check.batteries_low.problem": 1,
+   "home.check.batteries_low.gone": 0,
+   "home.checks.problem_count": 2
+  },
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "watch_9c41d2e07a6b",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "grandma_fridge",
+    "group": "watches",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "change",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "leak": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Water leak",
+     "group": "safety",
+     "sum": "1 sensor reports a problem",
+     "since": "",
+     "failing": [
+      {
+       "id": "",
+       "n": "Item 1",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "c5ddfeff",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_9c41d2e07a6b": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "watch_9c41d2e07a6b",
+     "group": "watches",
+     "sum": "OK",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "grandma_fridge": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Watch 2",
+     "group": "watches",
+     "sum": "OK",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_low": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "Low batteries",
+     "group": "batteries_low",
+     "sum": "1 battery reports a problem",
+     "since": "",
+     "failing": [
+      {
+       "id": "",
+       "n": "Item 1",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "c5ddfeff",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "leak",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.leak.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.leak.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "watch_9c41d2e07a6b",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_9c41d2e07a6b.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_9c41d2e07a6b.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "grandma_fridge",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.grandma_fridge.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.grandma_fridge.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "batteries_low",
+   "group": "batteries_low",
+   "board_group": "devices",
+   "row": "batteries_low",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "gone": null
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "2 checks report a problem",
+   "schema": "watchfor.report/v3",
+   "mode": "change",
+   "checks": 4,
+   "problems": 2,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 41,
+   "private": true,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.6.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

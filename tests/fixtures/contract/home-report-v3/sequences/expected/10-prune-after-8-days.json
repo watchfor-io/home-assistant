@@ -9,7 +9,8 @@
     "home.check.leak.gone": 0,
     "home.check.watch_3f9a1c2e5b7d.problem": 0,
     "home.check.watch_3f9a1c2e5b7d.gone": 0,
-    "home.checks.problem_count": 0
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,
@@ -69,7 +70,8 @@
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
-    "home.checks.problem_count": 0
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,
@@ -115,7 +117,8 @@
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
-    "home.checks.problem_count": 0
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,
@@ -162,7 +165,8 @@
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
     "home.checks.problem_count": 0,
-    "home.check.watch_3f9a1c2e5b7d.gone": 1
+    "home.check.watch_3f9a1c2e5b7d.gone": 1,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,
@@ -229,7 +233,8 @@
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
     "home.checks.problem_count": 0,
-    "home.check.watch_3f9a1c2e5b7d.gone": 1
+    "home.check.watch_3f9a1c2e5b7d.gone": 1,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,
@@ -293,7 +298,8 @@
    "metrics": {
     "home.check.leak.problem": 0,
     "home.check.leak.gone": 0,
-    "home.checks.problem_count": 0
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,

@@ -86,5 +86,28 @@
    "safety": true,
    "level": "ok"
   }
+ ],
+ "binary_description": "A binary 'battery low' sensor (no %, sent level-only): off → ok; on → low, or critical when a Safety check watches the device.",
+ "binary_cases": [
+  {
+   "low": false,
+   "safety": false,
+   "level": "ok"
+  },
+  {
+   "low": false,
+   "safety": true,
+   "level": "ok"
+  },
+  {
+   "low": true,
+   "safety": false,
+   "level": "low"
+  },
+  {
+   "low": true,
+   "safety": true,
+   "level": "critical"
+  }
  ]
 }

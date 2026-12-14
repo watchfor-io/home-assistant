@@ -111,6 +111,66 @@
      "name": "System health"
     },
     {
+     "key": "watch_3",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Watch 3"
+    }
+   ],
+   "private": true
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
      "key": "watch_3f9a1c2e5b7d",
      "origin": "watch",
      "group": "watches",
@@ -124,6 +184,13 @@
      "devices_offline": "11111111-2222-4333-8444-555555555502",
      "backups": "11111111-2222-4333-8444-555555555503",
      "watch_3f9a1c2e5b7d": "11111111-2222-4333-8444-555555555504"
+    },
+    "settings": {
+     "silence_seconds": 600,
+     "gone_severity": "warning",
+     "check_gone_severity": {
+      "leak": "critical"
+     }
     }
    }
   }
@@ -146,6 +213,7 @@
    "quiet_end": null,
    "digest_time": "08:00",
    "gone_severity": "warning",
+   "private": false,
    "status": "unknown",
    "last_report_at": null,
    "checks_count": 8,
@@ -172,6 +240,7 @@
    "quiet_end": null,
    "digest_time": "08:00",
    "gone_severity": "warning",
+   "private": false,
    "status": "up",
    "last_report_at": "2026-12-14T18:50:05Z",
    "checks_count": 8,
@@ -228,6 +297,7 @@
    "quiet_end": null,
    "digest_time": "08:00",
    "gone_severity": "warning",
+   "private": false,
    "status": "unknown",
    "last_report_at": "2026-12-14T18:50:05Z",
    "checks_count": 8,
@@ -262,6 +332,7 @@
    "quiet_end": null,
    "digest_time": "08:00",
    "gone_severity": "warning",
+   "private": false,
    "status": "up",
    "last_report_at": "2026-12-14T18:50:05Z",
    "checks_count": 8,
@@ -286,6 +357,7 @@
    "quiet_end": "07:00",
    "digest_time": "08:00",
    "gone_severity": "warning",
+   "private": false,
    "status": "down",
    "last_report_at": "2026-12-14T18:50:05Z",
    "checks_count": 8,
@@ -315,6 +387,7 @@
      "quiet_end": null,
      "digest_time": "08:00",
      "gone_severity": "warning",
+     "private": false,
      "status": "up",
      "last_report_at": "2026-12-14T18:50:05Z",
      "checks_count": 8,
@@ -521,7 +594,8 @@
       "contact_group_ids": [
        "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
       ],
-      "quiet_hours": true
+      "quiet_hours": false,
+      "gone_severity": "critical"
      },
      "override": null
     },
@@ -534,7 +608,8 @@
        "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
        "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
       ],
-      "quiet_hours": false
+      "quiet_hours": false,
+      "gone_severity": "warning"
      },
      "override": {
       "urgency": "warning",
@@ -559,6 +634,10 @@
   },
   {
    "overrides": [
+    {
+     "key": "smoke_gas_co",
+     "gone_severity": "critical"
+    },
     {
      "key": "leak",
      "contact_group_ids": [
@@ -651,8 +730,8 @@
   {
    "kind": "app",
    "status": "pending",
-   "play_url": "https://play.google.com/store/apps/details?id=io.watchfor.app",
-   "qr_url": "https://watchfor.io/api/qr/app-install.png"
+   "play_url": "https://play.google.com/store/apps/details?id=io.watchfor.android",
+   "qr_url": "https://watchfor.io/api/v1/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e/alert-route/app-qr.png"
   }
  ],
  "home_unmerge_response": [
@@ -663,6 +742,58 @@
     "11111111-2222-4333-8444-555555555503",
     "11111111-2222-4333-8444-555555555504"
    ]
+  }
+ ],
+ "home_pause_request": [
+  {},
+  {
+   "reason": "integration_removed"
+  },
+  {
+   "reason": "user"
+  }
+ ],
+ "create_home_conflict": [
+  {
+   "error": {
+    "code": "conflict",
+    "message": "A request with this Idempotency-Key is still in progress — retry shortly",
+    "reason": "idempotency_in_progress"
+   }
+  },
+  {
+   "error": {
+    "code": "conflict",
+    "message": "This Idempotency-Key was already used with a different request",
+    "reason": "idempotency_mismatch"
+   }
+  },
+  {
+   "error": {
+    "code": "conflict",
+    "message": "This install's home is being set up by another request — retry shortly",
+    "reason": "instance_in_progress"
+   }
+  },
+  {
+   "error": {
+    "code": "conflict",
+    "message": "1 of the monitors this install named can't be grouped into the home.",
+    "reason": "claim_blocked"
+   },
+   "claim_result": {
+    "status": "blocked",
+    "linked": [],
+    "resolved_quietly": 0,
+    "not_carried": [],
+    "blocked": [
+     {
+      "key": "leak",
+      "monitor_id": "11111111-2222-4333-8444-555555555501",
+      "reason": "linked_elsewhere"
+     }
+    ]
+   }
   }
  ],
  "home_claim_preview": [

@@ -9,7 +9,8 @@
     "home.check.leak.gone": 0,
     "home.check.door_window.problem": 0,
     "home.check.door_window.gone": 0,
-    "home.checks.problem_count": 1
+    "home.checks.problem_count": 1,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,
@@ -73,7 +74,8 @@
    "metrics": {
     "home.check.leak.gone": 1,
     "home.check.door_window.gone": 1,
-    "home.checks.problem_count": 2
+    "home.checks.problem_count": 2,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,
@@ -142,7 +144,8 @@
     "home.check.leak.gone": 0,
     "home.check.door_window.problem": 0,
     "home.check.door_window.gone": 0,
-    "home.checks.problem_count": 0
+    "home.checks.problem_count": 0,
+    "home.reports.stale": 0
    },
    "verdict": {
     "v": 1,

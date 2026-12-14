@@ -92,6 +92,8 @@ LEVEL_CRITICAL: Final = "critical"
 # also matches before a final newline) and ASCII only.
 CHECK_KEY_RE: Final = re.compile(r"[a-z0-9][a-z0-9_]{0,47}", re.ASCII)
 WORD_RE: Final = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}", re.ASCII)
+# Private mode: a watch is named only "Watch <n>" (README §10).
+PRIVATE_WATCH_NAME_RE: Final = re.compile(r"Watch [0-9]{1,3}", re.ASCII)
 ICON_RE: Final = re.compile(r"mdi:[a-z0-9]+(?:-[a-z0-9]+)*", re.ASCII)
 FIX_URL_RE: Final = re.compile(
     r"https://my\.home-assistant\.io/redirect/[a-z0-9_]{1,64}/"
@@ -129,6 +131,13 @@ def battery_level(pct: float, safety: bool, limits: BatteryThresholds) -> str:
     if pct <= limits.low:
         return LEVEL_LOW
     return LEVEL_OK
+
+
+def binary_battery_level(low: bool, *, safety: bool) -> str:
+    """A binary "battery low" sensor (no %): on → low, critical with Safety."""
+    if not low:
+        return LEVEL_OK
+    return LEVEL_CRITICAL if safety else LEVEL_LOW
 
 
 def battery_pct(value: float) -> float | int:
@@ -204,9 +213,12 @@ def iso_time(value: datetime) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Battery:
-    """A battery item's level, for the two battery checks only."""
+    """A battery item's level, for the two battery checks only.
 
-    pct: float | int
+    ``pct`` None: level only (a binary "battery low" sensor has no %).
+    """
+
+    pct: float | int | None
     level: str
     safety: bool
 
@@ -227,17 +239,24 @@ class Item:
     integration: str = ""
     battery: Battery | None = None
 
-    def as_dict(self, *, battery_check: bool) -> dict[str, Any] | None:
-        """The item as sent; None when it has neither a name nor an id."""
+    def as_dict(
+        self, *, battery_check: bool, private: bool = False
+    ) -> dict[str, Any] | None:
+        """The item as sent; None when it has neither a name nor an id.
+
+        Private mode: no id, name, area, integration or battery % (the
+        item's verdict, kind and state only; WatchFor numbers it).
+        """
         result: dict[str, Any] = {}
-        if ident := clean_text(self.id, ITEM_TEXT_MAX):
-            result["id"] = ident
-        if name := clean_text(self.name, ITEM_TEXT_MAX):
-            result["name"] = name
-        if not result:
-            return None
-        if area := clean_text(self.area, ITEM_TEXT_MAX):
-            result["area"] = area
+        if not private:
+            if ident := clean_text(self.id, ITEM_TEXT_MAX):
+                result["id"] = ident
+            if name := clean_text(self.name, ITEM_TEXT_MAX):
+                result["name"] = name
+            if not result:
+                return None
+            if area := clean_text(self.area, ITEM_TEXT_MAX):
+                result["area"] = area
         if WORD_RE.fullmatch(self.kind):
             result["kind"] = self.kind
         result["ok"] = self.ok
@@ -249,14 +268,15 @@ class Item:
             result["icon"] = self.icon
         if WORD_RE.fullmatch(self.device_class):
             result["device_class"] = self.device_class
-        if integration := clean_text(self.integration, ITEM_TEXT_MAX):
+        if not private and (integration := clean_text(self.integration, ITEM_TEXT_MAX)):
             result["integration"] = integration
         if battery_check and self.battery is not None:
-            result["battery"] = {
-                "pct": self.battery.pct,
-                "level": self.battery.level,
-                "safety": self.battery.safety,
-            }
+            battery: dict[str, Any] = {}
+            if self.battery.pct is not None and not private:
+                battery["pct"] = self.battery.pct
+            battery["level"] = self.battery.level
+            battery["safety"] = self.battery.safety
+            result["battery"] = battery
         return result
 
 
@@ -312,6 +332,8 @@ class Source:
     platform_version: str = ""
     time_zone: str = ""
     language: str = ""
+    # Private mode: verdicts and counts only (the report says so).
+    private: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """``source`` as sent (an invalid optional field is left out)."""
@@ -327,6 +349,8 @@ class Source:
             result["time_zone"] = self.time_zone
         if len(self.language) <= 16 and LANGUAGE_RE.fullmatch(self.language):
             result["language"] = self.language
+        if self.private:
+            result["private"] = True
         return result
 
 
@@ -356,18 +380,29 @@ def _size(data: Any) -> int:
     return len(_dumps(data).encode())
 
 
-def _check_dict(check: Check) -> dict[str, Any]:
-    """A check as sent before trimming (invalid optional fields left out)."""
+def _check_dict(check: Check, *, private: bool = False) -> dict[str, Any]:
+    """A check as sent before trimming (invalid optional fields left out).
+
+    Private mode (README §10): no summaries; a watch's name only as
+    "Watch <n>"; items without what identifies them.
+    """
     data: dict[str, Any] = {"key": check.key}
     if check.origin in (ORIGIN_PRESET, ORIGIN_WATCH):
         data["origin"] = check.origin
     data["group"] = check.group
-    if name := clean_text(check.name, NAME_MAX):
+    name = clean_text(check.name, NAME_MAX)
+    if (
+        private
+        and check.origin != ORIGIN_PRESET
+        and not PRIVATE_WATCH_NAME_RE.fullmatch(name)
+    ):
+        name = ""
+    if name:
         data["name"] = name
     data["status"] = check.status
     if check.since is not None:
         data["since"] = iso_time(check.since)
-    if summary := clean_text(check.summary, CHECK_SUMMARY_MAX):
+    if not private and (summary := clean_text(check.summary, CHECK_SUMMARY_MAX)):
         data["summary"] = summary
     battery_check = check.group in BATTERY_GROUPS
     # Never on a battery check: a dead battery shows under devices offline.
@@ -390,7 +425,7 @@ def _check_dict(check: Check) -> dict[str, Any]:
             "at": iso_time(last.at),
             "cleared_at": iso_time(last.cleared_at),
         }
-        if text := clean_text(last.summary, LAST_PROBLEM_SUMMARY_MAX):
+        if not private and (text := clean_text(last.summary, LAST_PROBLEM_SUMMARY_MAX)):
             episode["summary"] = text
         if last.cause == CAUSE_SENSORS_GONE and not battery_check:
             episode["cause"] = last.cause
@@ -398,7 +433,8 @@ def _check_dict(check: Check) -> dict[str, Any]:
     items = [
         encoded
         for item in check.items
-        if (encoded := item.as_dict(battery_check=battery_check)) is not None
+        if (encoded := item.as_dict(battery_check=battery_check, private=private))
+        is not None
     ]
     if items:
         data["items"] = items
@@ -538,7 +574,7 @@ def build_home_report(
     for check in checks:
         if check.valid and check.key not in seen:
             seen.add(check.key)
-            rows.append(_check_dict(check))
+            rows.append(_check_dict(check, private=source.private))
     report: dict[str, Any] = {
         "summary": summary_text(summary) or summary_text(source.name) or "Home",
         "schema": REPORT_SCHEMA_V3,

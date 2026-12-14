@@ -33,7 +33,8 @@
    "instance": "",
    "instance_short": "",
    "time_zone": "",
-   "language": ""
+   "language": "",
+   "private": false
   },
   "sent_at": null,
   "seq": null,

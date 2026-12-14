@@ -25,6 +25,7 @@ from custom_components.watchfor.home_report import (
     Source,
     battery_level,
     battery_pct,
+    binary_battery_level,
     build_home_report,
     clean_text,
     iso_time,
@@ -64,7 +65,7 @@ def item_of(raw: dict[str, Any]) -> Item:
         icon=raw.get("icon", ""),
         device_class=raw.get("device_class", ""),
         integration=raw.get("integration", ""),
-        battery=Battery(battery["pct"], battery["level"], battery["safety"])
+        battery=Battery(battery.get("pct"), battery["level"], battery["safety"])
         if battery
         else None,
     )
@@ -113,6 +114,7 @@ def rebuild(doc: dict[str, Any]) -> str:
             platform_version=source.get("platform_version", ""),
             time_zone=source.get("time_zone", ""),
             language=source.get("language", ""),
+            private=source.get("private") is True,
         ),
         checks=[check_of(c) for c in doc["checks"]],
         priority=doc.get("priority") == "safety",
@@ -179,6 +181,8 @@ def test_battery_levels_table() -> None:
     limits = BatteryThresholds(**table["thresholds"])
     for case in table["cases"]:
         assert battery_level(case["pct"], case["safety"], limits) == case["level"]
+    for case in table["binary_cases"]:
+        assert binary_battery_level(case["low"], safety=case["safety"]) == case["level"]
     assert battery_pct(12.0) == 12
     assert battery_pct(5.55) == 5.5 or battery_pct(5.55) == 5.6
     assert battery_pct(-3) == 0
@@ -388,3 +392,22 @@ def test_client_budget_is_the_contracts() -> None:
     )
 
     assert budget["changeDebounceSeconds"] == EVALUATION_DEBOUNCE_SECONDS
+
+
+def test_private_mode_drops_a_watch_name() -> None:
+    """Private: a watch named anything but "Watch <n>" goes nameless."""
+    body = build_home_report(
+        summary="Home",
+        mode="refresh",
+        sent_at_ms=1_765_000_000_000,
+        seq=1,
+        boot="b" * 22,
+        source=Source(name="Home", version="0.6.0", instance="a" * 64, private=True),
+        checks=[
+            Check(key="watch_1", group="watches", name="Mum's freezer", status="ok"),
+            Check(key="watch_2", group="watches", name="Watch 2", status="ok"),
+        ],
+    )
+    doc = json.loads(body)
+    assert "name" not in doc["checks"][0]
+    assert doc["checks"][1]["name"] == "Watch 2"

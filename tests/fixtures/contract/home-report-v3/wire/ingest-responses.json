@@ -67,6 +67,19 @@
   "means": "X-WatchFor-Priority: safety may use all 30 slots; published although the 24 general ones are used."
  },
  {
+  "name": "home paused",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 200,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "60",
+   "X-WatchFor-Home-State": "paused"
+  },
+  "means": "Accepted and published; the scheduler drops it (job off). Keep alive pings and a refresh every 600 s, no change reports; when an answer says active again, send a refresh at once."
+ },
+ {
   "name": "home waiting for a slot",
   "request": {
    "method": "POST",

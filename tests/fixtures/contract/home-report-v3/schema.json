@@ -76,6 +76,10 @@
      "type": "string",
      "maxLength": 16,
      "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+    },
+    "private": {
+     "type": "boolean",
+     "description": "private mode: verdicts and counts only, no names, ids, areas, integrations or battery %"
     }
    },
    "required": [
@@ -312,7 +316,6 @@
       }
      },
      "required": [
-      "pct",
       "level",
       "safety"
      ],
