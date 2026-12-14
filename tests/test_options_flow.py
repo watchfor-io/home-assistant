@@ -652,6 +652,14 @@ async def test_remove_watch(
     assert WATCH_KEY not in init_integration.data[CONF_HEARTBEATS]
     assert mock_client.delete_monitor.await_count == deleted
     assert mock_client.pause_monitor.await_count == paused
+    # 0.6.1: a monitor that stays is remembered (private mode renames it).
+    removed = init_integration.data.get("removed_monitors") or {}
+    if deleted:
+        assert removed == {}
+    else:
+        names = removed[f"hb_{WATCH_KEY}"]
+        assert names["private"] == "Home · Watch 1"
+        assert names["standard"].endswith("· Freezer")
 
 
 async def test_remove_watch_without_monitor(
@@ -718,6 +726,10 @@ async def test_presets_off(
     }
     heartbeats = init_integration.data[CONF_HEARTBEATS]
     assert "backups" not in heartbeats
+    removed = init_integration.data.get("removed_monitors") or {}
+    # Both presets turned off in one step are remembered (kept or paused).
+    assert ("hb_backups" in removed) is (mode != "remove_delete")
+    assert len(removed) == (0 if mode == "remove_delete" else 2)
     assert "system_health" not in heartbeats
     assert mock_client.delete_monitor.await_count == deleted
     assert mock_client.pause_monitor.await_count == paused

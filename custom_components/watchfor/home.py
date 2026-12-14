@@ -1183,8 +1183,13 @@ class HomeChannel:
         if claim is None or (status == CLAIM_LINKED and home.state in SWITCH_STATES):
             # Nothing to keep fed, or the monitors per watch are retired now.
             # The restart window a 0.5.x restart opened over them goes first:
-            # the home alerts at once.
+            # the home alerts at once. Not while Home Assistant stops: that
+            # window is the one opened just now (the next start switches).
+            if self.manager.stopping or self._stopped:
+                return
             await self.manager.async_cleanup_restart_windows_for_home()
+            if self.manager.stopping or self._stopped:
+                return
             self._switch(MODE_HOME, "home registered")
             return
         # Deferred (or linked, waiting for a slot): the home's own alive ping

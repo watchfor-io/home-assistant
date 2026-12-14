@@ -102,8 +102,10 @@ async def test_home_mode_cleans_a_window_over_old_monitors(
     """A home started later still removes a 0.5.x window (after the delay)."""
     mock_client.list_maintenance_windows.side_effect = None
     mock_client.list_maintenance_windows.return_value = [
-        window(hass, ["hb_backups", "hb_watch_retired"]),
+        window(hass, ["hb_backups", "hb_alive"]),
         window(hass, [], "mw-empty"),
+        # Also someone's router: theirs too, it stays.
+        window(hass, ["hb_alive", "router"], "mw-mixed"),
     ]
     await setup_entry(
         hass,

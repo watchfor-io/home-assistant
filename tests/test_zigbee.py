@@ -470,7 +470,10 @@ async def test_device_health_leftovers_and_scope(
 
     default = DeviceHealthEvaluator(hass, "device_health", "Device health", {})
     await default.async_start(MagicMock())
+    # 0.6.1: an integration that keeps failing to start is no leftover: its
+    # devices can't report (a removed or restored one still is).
     assert default.evaluate(later).reason == (
+        "zha isn't running (1 device can't report). "
         "Offline devices (1): Shelly plug unavailable (since 12:00)"
     )
     default.stop()
@@ -482,7 +485,8 @@ async def test_device_health_leftovers_and_scope(
         {"device_integrations_excluded": ["shelly"]},
     )
     await scoped.async_start(MagicMock())
-    assert scoped.evaluate(later).ok is True
+    # Shelly left out; ZHA keeps failing: its device can't report.
+    assert scoped.evaluate(later).reason == "zha isn't running (1 device can't report)"
     assert scoped.watched_count == 2
     scoped.stop()
 
@@ -598,7 +602,10 @@ async def test_device_health_skips_batteries_of_leftovers(
     entity_registry: er.EntityRegistry,
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
-    """A low battery of an integration that doesn't run isn't reported."""
+    """A battery of an integration that keeps failing: unknown, never "fine".
+
+    0.6.1: its device is reported as unable to report instead.
+    """
     entry = make_entry("old", ConfigEntryState.SETUP_ERROR)
     device = device_registry.async_get_or_create(
         config_entry_id=entry.entry_id, identifiers={("old", "remote")}, name="R"
@@ -614,5 +621,9 @@ async def test_device_health_skips_batteries_of_leftovers(
     hass.states.async_set(battery, "3")
     evaluator = DeviceHealthEvaluator(hass, "device_health", "Device health", {})
     await evaluator.async_start(MagicMock())
-    assert evaluator.evaluate(NOW).ok is True
+    result = evaluator.evaluate(NOW)
+    assert result.ok is False
+    assert result.reason == "old isn't running (1 device can't report)"
+    assert evaluator.split.batteries_hold is True
+    assert evaluator.split.low == ()
     evaluator.stop()

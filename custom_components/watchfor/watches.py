@@ -943,14 +943,20 @@ class DeviceHealthEvaluator(Evaluator):
             self._rebuild()
         return len({device_id for device_id, _, _ in self._entities.values()})
 
+    @property
+    def _start_hold(self) -> timedelta:
+        """How long after a start devices may still come back unreported."""
+        return min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
+
     def _starting(self, entry_id: str | None, now: datetime) -> bool:
         """An integration not loaded YET in the first minutes after a start.
 
         At start-up most integrations load after WatchFor: their devices
-        and batteries are no leftovers then, only not reported yet.
+        and batteries are no leftovers then, only not reported yet. Only
+        within the start hold: one still retrying after it is failing.
         """
         booted = self._booted_at
-        if entry_id is None or booted is None or now - booted >= STARTUP_HOLD_MAX:
+        if entry_id is None or booted is None or now - booted >= self._start_hold:
             return False
         entry = self.hass.config_entries.async_get_entry(entry_id)
         return (
@@ -962,6 +968,18 @@ class DeviceHealthEvaluator(Evaluator):
                 ConfigEntryState.SETUP_IN_PROGRESS,
                 ConfigEntryState.SETUP_RETRY,
             )
+        )
+
+    def _failing(self, entry_id: str | None) -> bool:
+        """An integration that keeps failing to start (retrying, in error)."""
+        if entry_id is None:
+            return False
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        return (
+            entry is not None
+            and entry.disabled_by is None
+            and entry.state
+            in (ConfigEntryState.SETUP_RETRY, ConfigEntryState.SETUP_ERROR)
         )
 
     def _usable(self, entry_id: str | None, state: State | None) -> bool:
@@ -1022,12 +1040,18 @@ class DeviceHealthEvaluator(Evaluator):
         per_device: dict[str, list[State]] = {}
         platform_of: dict[str, str] = {}
         devices_waiting = False
+        # Integrations that keep failing to start (after the start grace):
+        # their devices can't report, which is a problem, said as such.
+        stuck: dict[str, set[str]] = {}
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
             if not self._usable(entry_id, state):
                 # Its integration still loading after a start: not reported
                 # yet (never a leftover, never "fine").
-                devices_waiting = devices_waiting or self._starting(entry_id, now)
+                if self._starting(entry_id, now):
+                    devices_waiting = True
+                elif self._failing(entry_id):
+                    stuck.setdefault(platform, set()).add(device_id)
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
                 skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
@@ -1037,6 +1061,8 @@ class DeviceHealthEvaluator(Evaluator):
             if state is not None:
                 bucket.append(state)
         unavailable: list[tuple[datetime, str, str]] = []
+        stuck_parts: list[str] = []
+        stuck_count = 0
         items: list[ReportItem] = []
         item_of: dict[str, int] = {}
         self.media_left_out = []
@@ -1115,6 +1141,26 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         unavailable.sort()
+        for platform, stuck_devices in sorted(stuck.items()):
+            integration = integration_name(hass, platform)
+            stuck_parts.append(
+                describe.text(
+                    self.lang,
+                    "note_integration_down",
+                    integration=integration,
+                    count=describe.plural(self.lang, "device", len(stuck_devices)),
+                )
+            )
+            stuck_count += len(stuck_devices)
+            items.append(
+                ReportItem(
+                    kind=KIND_INTEGRATION,
+                    ok=False,
+                    name=integration,
+                    state="down",
+                    integration=platform,
+                )
+            )
         abandoned = self._abandoned(unavailable, platform_of, per_device)
         if abandoned:
             grouped = {d: a for a in abandoned for d in a[1]}
@@ -1134,6 +1180,7 @@ class DeviceHealthEvaluator(Evaluator):
         levels: dict[str, list[Any]] = self.memory.data.setdefault("batteries", {})
         remembered = False
         batteries_waiting = False
+        batteries_stuck = False
         for entity_id, (device_id, entry_id) in self._batteries.items():
             state = hass.states.get(entity_id)
             last_known = False
@@ -1151,9 +1198,23 @@ class DeviceHealthEvaluator(Evaluator):
                 )
                 last_known = True
             if not self._usable(entry_id, state):
-                # Its integration still loading after a start: not reported.
-                batteries_waiting = batteries_waiting or self._starting(entry_id, now)
-                continue
+                if self._starting(entry_id, now):
+                    # Its integration still loading after a start.
+                    batteries_waiting = True
+                    continue
+                if not self._failing(entry_id):
+                    continue
+                # Its integration keeps failing: the last known level, else
+                # unknown (never "fine" for a battery nobody can read).
+                known = levels.get(entity_id)
+                at = dt_util.parse_datetime(known[1]) if known else None
+                if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
+                    batteries_stuck = True
+                    continue
+                state = State(
+                    entity_id, str(known[0]), state.attributes if state else {}
+                )
+                last_known = True
             if any(device_id in group for _, group in skipped.values()):
                 continue
             name = device_name(device_id, describe.entity_name(hass, entity_id))
@@ -1258,7 +1319,8 @@ class DeviceHealthEvaluator(Evaluator):
             self.memory.save()
         parts: list[str] = []
         notes: list[str] = []
-        problems = len(unavailable) + len(low)
+        problems = len(unavailable) + len(low) + stuck_count
+        parts.extend(stuck_parts)
         for coordinator_name, (since, group) in sorted(skipped.items()):
             if self.coordinator_watched or now - since < self.unavailable_for:
                 waiting = True
@@ -1354,8 +1416,7 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         booted = self._booted_at
-        hold = min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
-        starting = booted is not None and now - booted < hold
+        starting = booted is not None and now - booted < self._start_hold
         waiting = waiting or devices_waiting or batteries_waiting
         holding = waiting and starting
         self.split = DeviceSplit(
@@ -1368,7 +1429,7 @@ class DeviceHealthEvaluator(Evaluator):
             batteries=batteries,
             hold=holding,
             devices_hold=devices_waiting and starting,
-            batteries_hold=batteries_waiting and starting,
+            batteries_hold=(batteries_waiting and starting) or batteries_stuck,
         )
         if parts:
             return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))

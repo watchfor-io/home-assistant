@@ -26,6 +26,28 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **A busy WatchFor looked like "no homes".** A "too many requests" answer
   during setup now asks you to submit again instead of setting up a
   monitor per watch, and later registrations wait as WatchFor says.
+- **A restart could lose its maintenance window.** When the home's
+  registration answered while Home Assistant was stopping, the window just
+  opened for the restart was removed and the restart could alert. Nothing
+  is undone while Home Assistant stops now; the next start finishes the
+  switch to the home.
+- **An integration that never came back after a restart counted as fine.**
+  When ZHA (or any integration) keeps failing to start, its devices now
+  count as offline once the start grace is over ("Zigbee Home Automation
+  isn't running (12 devices can't report)"), and its batteries as "not
+  known" (or their last level), never as fine. Before, a 15 % battery
+  could read as OK for hours.
+- **Restart windows over more than this install's monitors stay.** Only a
+  "Home Assistant restart" window over this install's monitors alone is
+  removed; one that also covers, say, your router is yours too.
+- **"End maintenance" with no window ID ended other installs' windows.** It
+  now ends only maintenance Home Assistant started over this install's
+  monitors, not any window named "Home · …" or with the same note, and not
+  one you planned in WatchFor.
+- **Private mode left some names behind.** The from-outside checks are read
+  from WatchFor before renaming (and one that can't be read is tried
+  again); monitors kept or paused when their watch was removed, and the
+  old monitors per watch a home keeps for history, are renamed too.
 
 ### Changed
 

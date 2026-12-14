@@ -86,6 +86,8 @@ from .const import (
     CONF_NAMES_PRIVATE,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
+    CONF_PRIVATE_MODE,
+    CONF_REMOVED_MONITORS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SEND_ENTITY_IDS,
@@ -407,6 +409,26 @@ async def async_create_heartbeat(
     if key == PRESET_ALIVE:
         ref.update(alive_fit(options, period, min_period))
     return ref
+
+
+def removed_monitor_names(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    key: str,
+    spec: WatchSpec | None,
+) -> dict[str, str]:
+    """A kept or paused monitor of a removed watch: its names in both modes.
+
+    Kept so that turning private mode on (or off) renames it too.
+    """
+    names: dict[str, str] = {}
+    for mode, private in (("standard", False), ("private", True)):
+        name, description, _ = _heartbeat_settings(
+            hass, {**options, CONF_PRIVATE_MODE: private}, key, spec
+        )
+        names[mode] = name
+        names[f"{mode}_description"] = description
+    return names
 
 
 async def async_update_heartbeat(
@@ -946,20 +968,40 @@ class HeartbeatManager:
         if done == want or not self.can_write:
             return
         failed = False
-        if not self.home.active:
-            enabled = self._enabled_keys()
-            for key, ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).items():
-                monitor_id = str((ref or {}).get("monitor_id") or "")
-                if not monitor_id or key not in enabled:
-                    continue
-                name, description, _ = _heartbeat_settings(
-                    self.hass, self.entry.options, key, enabled[key]
-                )
-                failed |= not await self._async_rename(
-                    monitor_id, {"name": name, "description": description}
-                )
+        enabled = self._enabled_keys()
+        home_monitor = self.home.monitor_id if self.home.active else ""
+        # The monitors per watch: live ones, and (with a home) the retired
+        # ones that keep the history; the home's own is named by WatchFor.
+        for key, ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).items():
+            monitor_id = str((ref or {}).get("monitor_id") or "")
+            if not monitor_id or key not in enabled or monitor_id == home_monitor:
+                continue
+            name, description, _ = _heartbeat_settings(
+                self.hass, self.entry.options, key, enabled[key]
+            )
+            failed |= not await self._async_rename(
+                monitor_id, {"name": name, "description": description}
+            )
+        # Monitors of removed watches, kept or paused: their names as made
+        # (unless in use again: then named as above).
+        live = {
+            str((ref or {}).get("monitor_id") or "")
+            for ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).values()
+        }
+        mode = "private" if want else "standard"
+        for monitor_id, names in (
+            self.entry.data.get(CONF_REMOVED_MONITORS) or {}
+        ).items():
+            if monitor_id in live or not isinstance(names, Mapping):
+                continue
+            if not names.get(mode):
+                continue
+            failed |= not await self._async_rename(
+                str(monitor_id),
+                {"name": names[mode], "description": names.get(f"{mode}_description")},
+            )
         failed |= not await self._async_rename_outside(want)
-        if not failed:
+        if not failed and not self._stopping:
             self._set_names_private(want)
 
     async def _async_rename(self, monitor_id: str, body: dict[str, Any]) -> bool:
@@ -976,16 +1018,22 @@ class HeartbeatManager:
         return True
 
     async def _async_rename_outside(self, private: bool) -> bool:
-        """The from-outside checks: their home part of the name swapped."""
-        runtime = getattr(self.entry, "runtime_data", None)
-        data = getattr(getattr(runtime, "coordinator", None), "data", None)
-        monitors = getattr(data, "monitors", None) or {}
+        """The from-outside checks: their home part of the name swapped.
+
+        Read from WatchFor (not the cached list, which may leave them out);
+        one that can't be read is tried again at the next start.
+        """
         place = (self.hass.config.location_name or "Home").strip() or "Home"
         old, new = (place, PRIVATE_HOME_NAME) if private else (PRIVATE_HOME_NAME, place)
         ok = True
         for monitor_id in self.entry.data.get(CONF_OUTSIDE_MONITORS) or []:
-            monitor = monitors.get(monitor_id)
-            name = str(getattr(monitor, "name", "") or "")
+            try:
+                monitor = await self.client.get_monitor(monitor_id)
+            except WatchForError as err:
+                LOGGER.debug("From-outside check not read: %s", err.status)
+                ok = False
+                continue
+            name = monitor.name or ""
             if old == new or not name.startswith(f"{old} · "):
                 continue
             renamed = f"{new} · {name.removeprefix(f'{old} · ')}"[:120]
@@ -1028,6 +1076,11 @@ class HeartbeatManager:
     def paused(self) -> bool:
         """Stopping, or holding reports while new options load."""
         return self._stopping or self._held
+
+    @property
+    def stopping(self) -> bool:
+        """Home Assistant (or this entry) is stopping: nothing more is undone."""
+        return self._stopping
 
     async def _first_round(self) -> None:
         if self.home.active:
@@ -1839,14 +1892,15 @@ class HeartbeatManager:
     async def _cleanup_restart_windows(self, *, home: bool | None = None) -> None:
         """Remove our restart window once pings flow again.
 
-        A monitor per watch: a window of our name over our monitors only.
-        A home (``home``, default: in home mode): any window of our name
-        that covers the home's monitor or a monitor this install made before
-        0.6.0. The window a 0.5.x restart opened over its monitors per watch
-        (now retired, or the home itself) would otherwise hold every home
-        alert for its whole length after an upgrade.
+        Only a window of our name over this install's monitors alone (a
+        window that also covers someone's router is theirs too). A home
+        (``home``, default: in home mode) counts the home's monitor, the
+        monitors per watch it made before 0.6.0 (the window a 0.5.x restart
+        opened over them would hold every home alert after an upgrade) and
+        its from-outside checks. Never while stopping: the window opened
+        just now is the one that must stay.
         """
-        if not self.can_write:
+        if not self.can_write or self._stopping:
             return
         names = self._restart_window_names()
         home_mode = self.home.active if home is None else home
@@ -1864,10 +1918,11 @@ class HeartbeatManager:
             )
             for window in windows:
                 covered = set(window.monitor_ids)
-                if window.name not in names or not covered:
+                if window.name not in names or not covered or not covered <= ours:
                     continue
-                if covered & ours if home_mode else covered <= ours:
-                    await self.client.delete_maintenance_window(window.id)
+                if self._stopping:
+                    return
+                await self.client.delete_maintenance_window(window.id)
         except WatchForError as err:
             LOGGER.debug("Could not clean up the restart window: %s", err)
 
