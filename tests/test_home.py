@@ -257,7 +257,7 @@ async def test_home_mode_reports_everything_once(
 ) -> None:
     """One report with every check; no ping per watch; the alive ping runs."""
     entry = await setup_entry(hass, make_config_entry(data=home_entry_data()))
-    await settle(hass, freezer, 0)
+    await settle(hass, freezer, 3)
     doc = last_report(home_ping)
     assert len(sent(home_ping)) == 1
     assert doc["mode"] == "refresh"
@@ -353,7 +353,7 @@ async def test_device_health_splits_into_three_checks(
     await setup_entry(
         hass, make_config_entry(data=home_entry_data(), options=_battery_options(leaks))
     )
-    await settle(hass, freezer, 0)
+    await settle(hass, freezer, 3)
     doc = last_report(home_ping)
     critical = check(doc, "batteries_critical")
     low = check(doc, "batteries_low")
@@ -404,7 +404,7 @@ async def test_battery_limits_from_the_options(
         },
     )
     await setup_entry(hass, make_config_entry(data=home_entry_data(), options=options))
-    await settle(hass, freezer, 0)
+    await settle(hass, freezer, 3)
     doc = last_report(home_ping)
     assert {i["name"] for i in check(doc, "batteries_critical")["items"]} == {
         "Bath leak"
@@ -445,7 +445,7 @@ async def leak_home(
         hass, make_config_entry(data=home_entry_data(**home), options=options)
     )
     # The first report, then past the 5 s between two reports.
-    await settle(hass, freezer, 0)
+    await settle(hass, freezer, 3)
     await settle(hass, freezer, 10)
     return entry
 
@@ -797,7 +797,7 @@ async def test_fresh_registration_goes_straight_to_one_channel(
     await settle(hass, freezer, 1)
     assert "claim" not in mock_client.create_home.await_args.args[0]
     assert entry.data[CONF_HOME]["mode"] == MODE_HOME
-    await settle(hass, freezer, 1)
+    await settle(hass, freezer, 3)
     assert sent(home_ping)
 
 
@@ -867,7 +867,7 @@ async def test_a_missed_deadline_is_a_problem_until_it_happens(
     entry = await setup_entry(
         hass, make_config_entry(data=home_entry_data(), options=options)
     )
-    await settle(hass, freezer, 0)
+    await settle(hass, freezer, 3)
     key = "watch_dddddddddddd"
     first = check(last_report(home_ping), key)
     assert first["status"] == "ok"
@@ -1075,3 +1075,18 @@ async def test_registration_names_and_keys(
     first = mock_client.create_home.await_args.kwargs["idempotency_key"]
     await settle(hass, freezer, 7 * 3600)
     assert mock_client.create_home.await_args.kwargs["idempotency_key"] != first
+
+
+async def test_the_first_report_waits_three_seconds_after_load(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A new boot's first report: at least 3 s after the load (contract)."""
+    await setup_entry(hass, make_config_entry(data=home_entry_data()))
+    await settle(hass, freezer, 2)
+    assert sent(home_ping) == []
+    await settle(hass, freezer, 1.5)
+    assert len(sent(home_ping)) == 1

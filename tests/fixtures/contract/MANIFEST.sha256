@@ -1,7 +1,7 @@
 ef94af4779ddaf13a5c106d6e66e8f205c470bed164e260bdfb8508979571224  README.md
 eca445e3c4251fe775a5d97058cf0cab234a27e6900c5db030a11c00c5439b90  go-redact/redact_cases.json
 9b448cb509120519a6755b128f765f0d0006cc4ed063a2110535530ca3f5c988  go-redact/text.go
-e242ca796662a589deaf67bbc75bef6379fcaca742a8a4f50da0c9cc5f3c8a0a  home-report-v3/README.md
+b81a33610b43b001fb9fc5f5d653f271a13f0b6c196a8757a0343ab9f6fbe288  home-report-v3/README.md
 3de228c0d8e45c04f58e5cfda1d958adc5b0628376ff649c6decd64a18a1e753  home-report-v3/battery-levels.json
 b7137df12df642d63951d3e3d4f7f4d6bd1d42de74d31030330e1cd8b9a9b70c  home-report-v3/bodies/01-minimal.json
 0c03763ac6a9ecb3607fcf3d63b6b0bc7218e40cee236a19a868229dcf489331  home-report-v3/bodies/02-all-ok-refresh.json
@@ -38,7 +38,7 @@ b0ce48246f7a4eba195f045b9a64f2523010944a5fc95ec0637df6df82b76c16  home-report-v3
 4af70c3a24c5489b2025b8ef2bed1dd5cd89ca456fc733b4b3234142c900514c  home-report-v3/bodies/33-cause-on-battery-check.json
 f314e0bd7422802c2ce61e8e042c9ec02042a1f749db93589d7d9ebbbe7c3ece  home-report-v3/bodies/34-sniff-nbsp.json
 00c06bc6bc75019ce77f0c4e5b1f252d6a5b725ca67188b009a90b678b584556  home-report-v3/bodies/35-summary-too-long.json
-0ce09d3654445f709dcdbe706f33319a928006350bc451360e6853c86c321ec1  home-report-v3/defaults.json
+e98a5ce398b0781f50230c23f4bc9a7c041449d70f63a8c52c4c8fa8239ba9e2  home-report-v3/defaults.json
 cb6edde114f68175c77556944c4b0372f2dd474050268d603ba20502bb5e9ccc  home-report-v3/expected/01-minimal.json
 07d2fd8d45a242d8969c72e8304bcc9b02146ae0198746532242470d3952672e  home-report-v3/expected/02-all-ok-refresh.json
 353ac47dc71cd1d7ee1b8459c049616ab062f9d114c515ce43a03b2bdb5ff3d4  home-report-v3/expected/03-safety-leak-change.json
@@ -107,8 +107,8 @@ fbfd3c629c8fcdba79916ab3faec3590092c11ea176002b6a140f657c2873fff  home-report-v3
 a42a8d485eaee8b2f2331c3ffd8158c97e1598b5b500368d039355633a311837  home-report-v3/trim/04-pathological.input.json
 f30bafff55344fc6f4900367488e0c4e5ef8e389f891f5b7e1d7913221f1f007  home-report-v3/trim/04-pathological.output.json
 2e0a955726c339914d85cfb463e548a6c0d233e6787e56537b61a6c442ea6c2a  home-report-v3/wire/ingest-responses.json
-2a5ebbda6cab5f92affc493556b5bc6a373bfb4db6528317f2c5d6e47ccf02d8  home-report-v3/wire/nats-invalid.json
-c5f0d6e6098b3666dc6b7dcde9f3c98134f3ed1768a7977d386ae4fbabb7db42  home-report-v3/wire/nats.json
+e9cd6e72e958d02340cc6e11d8c0478e1e86da1b962fe152395a3af6c371b3a7  home-report-v3/wire/nats-invalid.json
+81906799456a8d4587a5f7a46d038011ec7ee7c1f2d9de31abd491a13fe40721  home-report-v3/wire/nats.json
 710e3e06c7a9ec61e5d52426438a6103133ebc87b3a2732ea226d77c5a05defd  home-report-v3/wire/rest-invalid.json
 8eb083ee8f4489e1b085ed26ea14415a6d71404951995e9072c01fe005123bd6  home-report-v3/wire/rest.json
 3a81898525fc725c6cd272fbf1cd45ec9ce1fa166dca49cf1263782ac06477d6  sensor-report-v2/bodies/01-minimal-values.json

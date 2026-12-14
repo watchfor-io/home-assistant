@@ -382,6 +382,7 @@
    "generalReportsPerMinute": 20,
    "safetyReportsPerMinute": 4,
    "changeDebounceSeconds": 3,
+   "firstReportAfterLoadSeconds": 3,
    "minChangeGapSeconds": 5,
    "refreshSeconds": 600
   },

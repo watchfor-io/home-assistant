@@ -146,6 +146,10 @@ CLAIM_DEFERRED: Final = "deferred"
 # changed in the same moment.
 CHANGE_DEBOUNCE_SECONDS: Final = 0.25
 MIN_GAP_SECONDS: Final = 5.0
+# A new boot's first report waits this long after the load (contract
+# client_budget.firstReportAfterLoadSeconds), so it rarely shares a receive
+# second with the last report of the boot before.
+FIRST_REPORT_AFTER_LOAD_SECONDS: Final = 3.0
 GENERAL_PER_MINUTE: Final = 20
 SAFETY_PER_MINUTE: Final = 4
 RETRY_SECONDS: Final = 30.0
@@ -582,6 +586,7 @@ class HomeChannel:
         self._missed: dict[str, datetime] = {}
         self._latest: dict[str, Check] = {}
         self._started_at = dt_util.utcnow()
+        self._loaded = time.monotonic()
         # Sending.
         self._change_at: float | None = None
         self._last_attempt = 0.0
@@ -1345,7 +1350,9 @@ class HomeChannel:
         room = self._room(self._general, GENERAL_PER_MINUTE, now)
         if self._change_at is not None and self._safety_news():
             room = min(room, self._room(self._safety, SAFETY_PER_MINUTE, now))
-        return max(at, self._wait_until, room)
+        return max(
+            at, self._wait_until, room, self._loaded + FIRST_REPORT_AFTER_LOAD_SECONDS
+        )
 
     @callback
     def _plan(self) -> None:

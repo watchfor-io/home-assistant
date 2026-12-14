@@ -167,6 +167,10 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
   (every 600 s). `X-WatchFor-Priority: safety` and `"priority":"safety"` only when a Safety check's status
   changed. `seq` +1 for every report built; a new `boot` at every start / integration load —
   never persisted, ≥ 96 random bits (`secrets.token_urlsafe(16)`). `battery.pct` as an int when integral.
+- A new boot sends its first report at least 3 s after load, through the change debounce
+  (`defaults.json` `ingest.client_budget.firstReportAfterLoadSeconds`), so it rarely shares a receive second
+  with the previous boot's last report.
+- A retry re-sends only the newest report built (or rebuilds one with a new `seq`); never an older `seq`.
 - Device health is three checks (plan §8.5–8.6): `devices_offline`, `batteries_low` (`low` batteries as
   problems, `ok` batteries as OK items) and `batteries_critical` (`critical` batteries only).
 - Trim with `trimHomeReportV3` (`lib/homes/contract/trim.ts`), golden-tested by `trim/`: order checks
@@ -259,9 +263,11 @@ clock is ever reset.
    group stored from its last report, `quiet: true`, other fields empty), so alert-manager still gets
    `home_check`. Every other verdict entry has `quiet: false`. A key present again starts from 0.
 6. **Pruning**: a key missing more than 8 days is forgotten (`pruned`, `sequences/10`); a key `PUT /checks`
-   removed is forgotten at once — www publishes `alerting.homes.checks.removed` `{scheduler_id,
-   home_check_keys, reason: "home_check_removed"}` after switching its rules off (`sequences/04`). It is its
-   own subject: the scheduler-only form of `alerting.state.reset` would reset every rule of the job.
+   removed is forgotten at once — www publishes `alerting.homes.checks.removed` `{organization_id,
+   scheduler_id, home_check_keys, reason: "home_check_removed"}` after switching its rules off
+   (`sequences/04`). Only the www NATS user may publish it; alerting checks the job is that organization's
+   and ignores every key that still has an enabled rule on the job. It is its own subject: the
+   scheduler-only form of `alerting.state.reset` would reset every rule of the job.
 
 **Two instances on one token**: the writer's slim header carries `boot` and `seq`; www runs
 `homeCompetingInstance` over the stored reports and shows "Two Home Assistant instances use this home's
@@ -279,9 +285,11 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
   instance**; `boot` / `seq` only when both are valid.
   `slim_header: null` = store the body as it came.
 - `home_check_states`: one row per normalised check of **every valid report** — the writer has no order
-  state, so it stores what alerting dropped too, with `boot` and `seq` columns; a reader that needs the
-  accepted sequence applies `homeOrderGuard` over the rows in `timestamp` order (no divergence on restart,
-  because there is no writer state). `severity_hint` = `severity`, `problems` / `ok_count` = `counts`,
+  state, so it stores what alerting dropped too, with `boot` and `seq` columns. **Every check-history view
+  applies the order guard**: `ORDER BY timestamp, seq, boot` (`compareHomeReportRows`: receive time, then
+  seq, then boot by UTF-8 bytes — a total order), then `homeOrderGuard` row by row, keeping only accepted
+  rows. No divergence on restart (there is no writer state); a reader can differ from alerting only on
+  same-second ties, which alerting judged in arrival order. `severity_hint` = `severity`, `problems` / `ok_count` = `counts`,
   `items_json` = the normalised items. Replay envelopes write no row.
 
 ## 7. Claims, tenancy and commands (`rest.ts`, `nats.ts`; review P2.4–P2.5)
@@ -358,7 +366,8 @@ computed by Home Assistant, never recomputed by WatchFor.
 
 - `X-WatchFor-Priority: safety` counts only on a `report` whose **head** (the body before its first
   `"checks"` key) sniffs `"mode"[ \t\n\r]*:[ \t\n\r]*"change"` and `"priority"[ \t\n\r]*:[ \t\n\r]*"safety"`; a
-  `mode` or `priority` nested inside a check never counts. Misuse = the header without those, or more than 4 honoured
+  `mode` or `priority` nested inside a check never counts. One nested in `source` (before `"checks"`) does — a
+  known, accepted heuristic, bounded by the 6 safety slots and the misuse rule. Misuse = the header without those, or more than 4 honoured
   safety reports in a minute; 3 misuse minutes in an hour → the header is ignored for 1 h. **The ingest owns
   the counters and the flag** (`ing:pm:<monitor_id>`, keyed by the home monitor's id); alerting only counts
   `alerting_homes_priority_misuse_total`.

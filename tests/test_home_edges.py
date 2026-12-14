@@ -278,7 +278,7 @@ async def test_batteries_all_fine(
         hass,
         make_config_entry(data=home_entry_data(), options=_battery_options(leaks)),
     )
-    await settle(hass, freezer, 0)
+    await settle(hass, freezer, 3)
     body, _ = sent(home_ping)[-1]
     doc = json.loads(body)
     low = next(c for c in doc["checks"] if c["key"] == "batteries_low")

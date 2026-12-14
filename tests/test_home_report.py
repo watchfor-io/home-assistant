@@ -365,3 +365,26 @@ def test_a_big_home_fits_and_keeps_every_verdict() -> None:
     assert sender_issues(body) == []
     statuses = [c["status"] for c in doc["checks"]]
     assert statuses.index("ok") == statuses.count("problem")
+
+
+def test_client_budget_is_the_contracts() -> None:
+    """Debounce, gap, refresh, budgets and the first report as defaults.json says."""
+    from custom_components.watchfor import home  # noqa: PLC0415
+
+    budget = json.loads((CONTRACT / "defaults.json").read_text())["ingest"][
+        "client_budget"
+    ]
+    assert budget["generalReportsPerMinute"] == home.GENERAL_PER_MINUTE
+    assert budget["safetyReportsPerMinute"] == home.SAFETY_PER_MINUTE
+    assert budget["minChangeGapSeconds"] == home.MIN_GAP_SECONDS
+    assert budget["refreshSeconds"] == home.REFRESH_SECONDS
+    assert budget["firstReportAfterLoadSeconds"] == (
+        home.FIRST_REPORT_AFTER_LOAD_SECONDS
+    )
+    # The 3 s change debounce is the watch's own (it evaluates 3 s after a
+    # change); the report adds only a short gathering pause.
+    from custom_components.watchfor.const import (  # noqa: PLC0415
+        EVALUATION_DEBOUNCE_SECONDS,
+    )
+
+    assert budget["changeDebounceSeconds"] == EVALUATION_DEBOUNCE_SECONDS
