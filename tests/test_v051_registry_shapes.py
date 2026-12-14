@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
@@ -14,7 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.watchfor.sensors import snapshot, snapshot_from_registry
 
 from .conftest import MockClient
-from .test_v050_gone import manager, payload, pings, start, tick, watch
+from .test_v050_gone import manager, pings, start, tick, watch
 from .test_v050_sensors import zha_leak
 
 
@@ -74,7 +73,6 @@ async def test_tick_watched_odd_device(
     entry = await start(hass, watch(eid))
     assert entry.state is ConfigEntryState.LOADED
     await tick(hass, freezer, 5)
-    print("PINGS", pings(mock_send_ping))
     assert pings(mock_send_ping), "no ping sent at all"
 
 
@@ -95,12 +93,10 @@ async def test_gone_sensor_and_odd_neighbour(
     hass.states.async_remove(leak)
     await hass.async_block_till_done()
     await tick(hass, freezer, 30)
-    print("PINGS", pings(mock_send_ping)[-3:])
-    print("PAYLOAD", payload(entry).get("gone"))
     manager(entry).gone.offer_new_sensors()
 
 
-async def test_odd_watch_blocks_others(
+async def test_odd_watch_never_blocks_others(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
@@ -110,17 +106,13 @@ async def test_odd_watch_blocks_others(
     hass.states.async_set(odd, "off")
     leak = zha_leak(hass, "00:15:8d:00:01:23:45:66", name="Leak")
     hass.states.async_set(leak, "off")
-    entry = await start(
+    await start(
         hass,
         dict(watch(odd), id="w1", name="W1"),
         dict(watch(leak), id="w2", name="W2"),
     )
-    first = len(mock_send_ping.await_args_list)
     await tick(hass, freezer, 15)
-    print("BY RUNNER", {k: r.ping_url for k, r in manager(entry).runners.items()})
-    print("BEFORE TICKS", first, "AFTER", len(mock_send_ping.await_args_list))
     urls = {c.args[1] for c in mock_send_ping.await_args_list}
-    print("RUNNERS", list(manager(entry).runners), "PINGED URLS", urls)
     assert len(urls) >= 2, urls
 
 
@@ -140,5 +132,3 @@ async def test_baseline_two_watches(
         dict(watch(leak), id="w2", name="W2"),
     )
     await tick(hass, freezer, 15)
-
-    print("BASELINE", Counter(c.args[1] for c in mock_send_ping.await_args_list))

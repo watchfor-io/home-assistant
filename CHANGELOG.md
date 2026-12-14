@@ -13,7 +13,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   same reading was used for devices still in Home Assistant: a watched
   sensor on such a device, or one next to a removed sensor, stopped the
   checks from sending their pings, so WatchFor could report them as
-  missed. Unusual identifiers and unique ids are now skipped everywhere.
+  missed. Unusual identifiers and unique ids (also numbers instead of
+  text) are now skipped everywhere.
 - **No more deprecation warning about `deleted_devices`.** WatchFor no
   longer reads Home Assistant's list of removed devices (it only added a
   remembered device name for sensors removed before 0.5.0).

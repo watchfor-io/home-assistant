@@ -235,7 +235,7 @@ def snapshot_from_registry(
 
     For a watch from before 0.5.0 (no snapshot): the platform, the unique id
     (ZHA's and Zigbee2MQTT's carry the device's IEEE address), the name and
-    class set by hand, and the name a person gave the removed device.
+    class set by hand (removed devices are not read).
     """
     deleted = next(
         (
