@@ -20,7 +20,13 @@ import probatio
 
 from .abandoned import ISSUE_PREFIX, keep_watching, stop_watching
 from .api import WatchForError, WatchForNotFoundError
-from .const import CONF_HEARTBEATS, CONF_WATCHES, DOMAIN, SIGNAL_STATUS_UPDATED
+from .const import (
+    CONF_HEARTBEATS,
+    CONF_HOME,
+    CONF_WATCHES,
+    DOMAIN,
+    SIGNAL_STATUS_UPDATED,
+)
 from .fixes import REMOVE, REPLACE, WAIT, Fix, apply_fixes, async_save
 from .gone import (
     MOVED_ISSUE_PREFIX,
@@ -29,6 +35,7 @@ from .gone import (
     GoneSensors,
 )
 from .heartbeats import async_create_heartbeat
+from .home import ISSUE_UNMERGED
 from .sensors import display_name
 from .watches import CustomEvaluator, WatchSpec
 from .z2m import (
@@ -709,6 +716,31 @@ class Z2mAvailabilityFlow(RepairsFlow):
         return self.async_abort(reason="z2m_not_now")
 
 
+class RegroupHomeFlow(RepairsFlow):
+    """The home is gone from WatchFor: group the watches into one home again?"""
+
+    def __init__(self, entry_id: str) -> None:
+        """Remember the entry."""
+        self.entry_id = entry_id
+
+    async def async_step_init(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Confirm; the entry reloads and registers its home again."""
+        if user_input is None:
+            return self.async_show_form(step_id="init", data_schema=probatio.Schema({}))
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is None or entry.domain != DOMAIN:
+            return self.async_abort(
+                reason="failed", description_placeholders={"error": "not found"}
+            )
+        data = dict(entry.data)
+        data.pop(CONF_HOME, None)
+        self.hass.config_entries.async_update_entry(entry, data=data)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_create_entry(data={})
+
+
 def _finish(flow: RepairsFlow, fixes: list[Fix], who: str) -> RepairsFlowResult:
     entry = flow.hass.config_entries.async_get_entry(getattr(flow, "entry_id", ""))
     if entry is None or entry.domain != DOMAIN:
@@ -738,6 +770,8 @@ async def async_create_fix_flow(
         return WaitingWatchFlow(entry_id, str(data.get("key")))
     if issue_id.startswith(f"{Z2M_ISSUE_PREFIX}_"):
         return Z2mAvailabilityFlow(entry_id)
+    if issue_id.startswith(f"{ISSUE_UNMERGED}_"):
+        return RegroupHomeFlow(entry_id)
     if issue_id.startswith(ISSUE_PREFIX):
         return AbandonedIntegrationFlow(
             str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))

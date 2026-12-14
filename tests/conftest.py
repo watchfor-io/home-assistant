@@ -29,6 +29,7 @@ from custom_components.watchfor.api import (
     Plan,
     Summary,
     WatchForClient,
+    WatchForNotFoundError,
 )
 from custom_components.watchfor.const import (
     AUTH_API_KEY,
@@ -462,6 +463,20 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "delete_maintenance_window": AsyncMock(return_value=None),
         "list_diagnostics": AsyncMock(return_value={}),
         "run_diagnostic": AsyncMock(return_value={"success": False}),
+        # Homes (0.6.0) not offered: an organization before P2 (legacy mode).
+        "create_home": AsyncMock(
+            side_effect=WatchForNotFoundError("Not found", status=404)
+        ),
+        "get_home": AsyncMock(
+            side_effect=WatchForNotFoundError("Not found", status=404)
+        ),
+        "delete_home": AsyncMock(return_value=None),
+        "put_home_checks": AsyncMock(return_value=None),
+        "home_test_alert": AsyncMock(return_value=()),
+        "get_home_alert_route": AsyncMock(
+            side_effect=WatchForNotFoundError("Not found", status=404)
+        ),
+        "start_home_alert_route": AsyncMock(return_value={}),
     }
 
 

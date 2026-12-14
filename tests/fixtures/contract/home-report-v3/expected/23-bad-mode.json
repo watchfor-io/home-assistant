@@ -1,0 +1,51 @@
+{
+ "fixture": "23-bad-mode.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 645,
+  "schema_valid": false,
+  "issues": [
+   "schema"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · 1 check OK"
+ },
+ "normalised": {
+  "valid": false,
+  "error": "mode",
+  "summary": "",
+  "mode": "",
+  "priority": "",
+  "source": {
+   "kind": "",
+   "name": "",
+   "version": "",
+   "platform_version": "",
+   "instance": "",
+   "instance_short": "",
+   "time_zone": "",
+   "language": ""
+  },
+  "sent_at": null,
+  "skew_s": 0,
+  "interval": 0,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": []
+ },
+ "judge": {
+  "judged": false,
+  "metrics": {},
+  "checks": [],
+  "verdict": null,
+  "replays": []
+ },
+ "rules": [],
+ "writer": {
+  "slim_header": null
+ }
+}

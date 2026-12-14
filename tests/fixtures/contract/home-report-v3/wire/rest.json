@@ -1,0 +1,716 @@
+{
+ "create_home_request": [
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ]
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ],
+   "claim": {
+    "alive_monitor_id": "11111111-2222-4333-8444-555555555500",
+    "legacy_monitor_ids": {
+     "leak": "11111111-2222-4333-8444-555555555501",
+     "devices_offline": "11111111-2222-4333-8444-555555555502",
+     "backups": "11111111-2222-4333-8444-555555555503",
+     "watch_3f9a1c2e5b7d": "11111111-2222-4333-8444-555555555504"
+    }
+   }
+  }
+ ],
+ "create_home_response": [
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "waiting_first_report",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "status": "unknown",
+   "last_report_at": null,
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "claim_result": null
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "11111111-2222-4333-8444-555555555500",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "claim_result": {
+    "status": "linked",
+    "linked": [
+     {
+      "key": "leak",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555501"
+     },
+     {
+      "key": "devices_offline",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555502"
+     },
+     {
+      "key": "backups",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555503"
+     },
+     {
+      "key": "watch_3f9a1c2e5b7d",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555504"
+     }
+    ],
+    "resolved_quietly": 1,
+    "not_carried": [
+     {
+      "key": "backups",
+      "legacy_monitor_id": "11111111-2222-4333-8444-555555555503",
+      "reason": "A custom failure threshold (3) on the old Run Failed rule: home checks alert on Home Assistant's own verdict."
+     }
+    ],
+    "blocked": []
+   }
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "11111111-2222-4333-8444-555555555500",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "waiting_for_slot",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "status": "unknown",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "claim_result": {
+    "status": "deferred",
+    "linked": [],
+    "resolved_quietly": 0,
+    "not_carried": [],
+    "blocked": []
+   }
+  }
+ ],
+ "home": [
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z"
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "status": "down",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 2,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z"
+  }
+ ],
+ "home_list": [
+  {
+   "object": "list",
+   "data": [
+    {
+     "object": "home",
+     "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+     "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+     "platform": "home_assistant",
+     "instance_short": "ba7cc1d6",
+     "name": "Home",
+     "platform_version": "2026.12.1",
+     "integration_version": "0.6.0",
+     "state": "active",
+     "alive_seconds": 60,
+     "silence_seconds": 300,
+     "time_zone": "Europe/Vilnius",
+     "quiet_start": null,
+     "quiet_end": null,
+     "digest_time": "08:00",
+     "gone_severity": "warning",
+     "status": "up",
+     "last_report_at": "2026-12-14T18:50:05Z",
+     "checks_count": 8,
+     "problems_count": 0,
+     "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+     "created_at": "2026-12-14T18:40:00Z"
+    }
+   ],
+   "has_more": false,
+   "next_cursor": null
+  }
+ ],
+ "update_home_request": [
+  {
+   "silence_seconds": 600
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": "07:00",
+   "digest_time": "08:30"
+  },
+  {
+   "quiet_start": null,
+   "quiet_end": null
+  },
+  {
+   "name": "Summer house",
+   "gone_severity": "digest"
+  }
+ ],
+ "put_home_checks_request": [
+  {
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak",
+     "paused": false
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO",
+     "paused": false
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline",
+     "paused": false
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries",
+     "paused": false
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries",
+     "paused": false
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups",
+     "paused": false
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health",
+     "paused": false
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door",
+     "paused": false
+    },
+    {
+     "key": "watch_51e0c8b2a947",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Greenhouse heater",
+     "paused": true,
+     "waiting_since": "2026-12-12T10:00:00Z"
+    }
+   ]
+  }
+ ],
+ "put_home_checks_response": [
+  {
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak",
+     "status": "ok",
+     "since": null,
+     "paused": false,
+     "legacy_monitor_id": "11111111-2222-4333-8444-555555555501",
+     "problem_rule_id": "cccccccc-dddd-4eee-8fff-000000000001",
+     "gone_rule_id": "cccccccc-dddd-4eee-8fff-000000000002"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries",
+     "status": "problem",
+     "since": "2026-12-13T09:00:00Z",
+     "paused": false,
+     "legacy_monitor_id": null,
+     "problem_rule_id": "cccccccc-dddd-4eee-8fff-000000000003",
+     "gone_rule_id": null
+    }
+   ]
+  }
+ ],
+ "home_alerting": [
+  {
+   "rows": [
+    {
+     "row_key": "unreachable",
+     "enabled": true,
+     "urgency": "critical",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ],
+     "quiet_hours": false
+    },
+    {
+     "row_key": "safety",
+     "enabled": true,
+     "urgency": "critical",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ],
+     "quiet_hours": true
+    },
+    {
+     "row_key": "devices_offline",
+     "enabled": true,
+     "urgency": "warning",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ],
+     "quiet_hours": true
+    },
+    {
+     "row_key": "batteries_low",
+     "enabled": true,
+     "urgency": "digest",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ],
+     "quiet_hours": true
+    },
+    {
+     "row_key": "batteries_critical",
+     "enabled": true,
+     "urgency": "warning",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ],
+     "quiet_hours": false
+    },
+    {
+     "row_key": "system",
+     "enabled": true,
+     "urgency": "warning",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ],
+     "quiet_hours": true
+    },
+    {
+     "row_key": "watches",
+     "enabled": true,
+     "urgency": "warning",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+     ],
+     "quiet_hours": true
+    }
+   ],
+   "checks": [
+    {
+     "key": "leak",
+     "effective": {
+      "enabled": true,
+      "urgency": "critical",
+      "contact_group_ids": [
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+      ],
+      "quiet_hours": true
+     },
+     "override": null
+    },
+    {
+     "key": "batteries_low",
+     "effective": {
+      "enabled": true,
+      "urgency": "warning",
+      "contact_group_ids": [
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
+      ],
+      "quiet_hours": false
+     },
+     "override": {
+      "urgency": "warning",
+      "contact_group_ids": [
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
+      ],
+      "quiet_hours": false
+     }
+    }
+   ]
+  }
+ ],
+ "patch_home_alerting_request": [
+  {
+   "rows": [
+    {
+     "row_key": "batteries_low",
+     "urgency": "warning"
+    }
+   ]
+  },
+  {
+   "overrides": [
+    {
+     "key": "leak",
+     "contact_group_ids": [
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
+      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
+     ]
+    },
+    {
+     "key": "batteries_low",
+     "clear": true
+    }
+   ]
+  },
+  {
+   "rows": [
+    {
+     "row_key": "system",
+     "enabled": false
+    }
+   ],
+   "overrides": []
+  }
+ ],
+ "home_test_alert_request": [
+  {
+   "row": "safety"
+  },
+  {
+   "row": "unreachable"
+  }
+ ],
+ "home_test_alert_response": [
+  {
+   "results": [
+    {
+     "channel_type": "email",
+     "channel_name": "Default email",
+     "ok": true,
+     "error": null,
+     "fault": null
+    },
+    {
+     "channel_type": "telegram",
+     "channel_name": "Telegram",
+     "ok": false,
+     "error": "chat not found",
+     "fault": "config"
+    }
+   ]
+  }
+ ],
+ "home_alert_route": [
+  {
+   "recipients": [
+    {
+     "kind": "email",
+     "label": "o***@gmail.com"
+    }
+   ],
+   "nobody_told": false
+  },
+  {
+   "recipients": [],
+   "nobody_told": true
+  }
+ ],
+ "home_alert_route_request": [
+  {
+   "kind": "email"
+  },
+  {
+   "kind": "telegram"
+  },
+  {
+   "kind": "app"
+  }
+ ],
+ "home_alert_route_start": [
+  {
+   "kind": "email",
+   "status": "ready",
+   "to": "o***@gmail.com"
+  },
+  {
+   "kind": "telegram",
+   "status": "pending",
+   "link": "https://t.me/WatchForAlertsBot?start=k3J9xQ2mZ8",
+   "expires_at": "2026-12-14T19:05:05Z"
+  },
+  {
+   "kind": "app",
+   "status": "pending",
+   "play_url": "https://play.google.com/store/apps/details?id=io.watchfor.app",
+   "qr_url": "https://watchfor.io/api/qr/app-install.png"
+  }
+ ],
+ "home_unmerge_response": [
+  {
+   "restored_monitor_ids": [
+    "11111111-2222-4333-8444-555555555501",
+    "11111111-2222-4333-8444-555555555502",
+    "11111111-2222-4333-8444-555555555503",
+    "11111111-2222-4333-8444-555555555504"
+   ]
+  }
+ ],
+ "home_claim_preview": [
+  {
+   "checks": [
+    {
+     "key": "leak",
+     "before": {
+      "enabled": true,
+      "severity": "critical",
+      "delivery_mode": "immediate",
+      "contact_group_ids": [
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+      ]
+     },
+     "after": {
+      "enabled": true,
+      "severity": "critical",
+      "delivery_mode": "immediate",
+      "contact_group_ids": [
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
+      ]
+     },
+     "override": false
+    },
+    {
+     "key": "batteries_low",
+     "before": {
+      "enabled": true,
+      "severity": "warning",
+      "delivery_mode": "immediate",
+      "contact_group_ids": [
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
+      ]
+     },
+     "after": {
+      "enabled": true,
+      "severity": "warning",
+      "delivery_mode": "immediate",
+      "contact_group_ids": [
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
+       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
+      ]
+     },
+     "override": true
+    }
+   ],
+   "blocked": []
+  }
+ ]
+}

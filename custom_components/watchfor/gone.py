@@ -792,6 +792,23 @@ class GoneSensors:
         return True
 
     @callback
+    def home_result(
+        self, runner: Runner, evaluator: CustomEvaluator, result: WatchResult
+    ) -> None:
+        """Home mode (0.6.0): what a report did besides reporting.
+
+        The home report says "paused" for a waiting watch and "sensors gone"
+        for gone sensors itself; WatchFor's rules decide the severity. Only
+        "notification only" still makes the watch wait for a sensor at once.
+        """
+        if (
+            result.silent
+            and result.gone == "all"
+            and evaluator.gone_all_mode == GONE_NOTIFY
+        ):
+            self._auto_wait(runner, evaluator, notify=True)
+
+    @callback
     def after_report(
         self, runner: Runner, *, ok: bool, result: WatchResult | None
     ) -> None:

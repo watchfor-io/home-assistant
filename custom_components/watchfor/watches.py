@@ -50,6 +50,8 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .const import (
     CONF_BACKUP_MAX_AGE_HOURS,
+    CONF_BATTERY_CRITICAL,
+    CONF_BATTERY_CRITICAL_SAFETY,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_BATTERY_THRESHOLD,
     CONF_COORDINATORS_EXCLUDED,
@@ -68,6 +70,8 @@ from .const import (
     CONF_UPDATE_DAYS,
     COORDINATOR_GRACE,
     DEFAULT_BACKUP_MAX_AGE_HOURS,
+    DEFAULT_BATTERY_CRITICAL,
+    DEFAULT_BATTERY_CRITICAL_SAFETY,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_IGNORE_MEDIA,
     DEFAULT_INTEGRATION_GRACE_MINUTES,
@@ -79,6 +83,14 @@ from .const import (
     GONE_NOTIFY,
     GONE_WARNING,
     REPAIRS_URL,
+)
+from .home_report import (
+    LEVEL_CRITICAL,
+    LEVEL_LOW,
+    LEVEL_OK,
+    BatteryThresholds,
+    battery_level,
+    battery_pct,
 )
 from .report import (
     KIND_ATTRIBUTE,
@@ -631,6 +643,26 @@ class AbandonedIntegration:
 STARTUP_HOLD_MAX: Final = timedelta(minutes=40)
 
 
+@dataclass(frozen=True, slots=True)
+class DeviceSplit:
+    """Device health as three report checks (0.6.0).
+
+    Offline devices (with Zigbee coordinators and integrations whose devices
+    all went offline), low batteries and critical batteries: the texts of
+    their problems and what was counted.
+    """
+
+    offline: tuple[str, ...] = ()
+    offline_problems: int = 0
+    notes: tuple[str, ...] = ()
+    devices: int = 0
+    low: tuple[str, ...] = ()
+    critical: tuple[str, ...] = ()
+    batteries: int = 0
+    # Just restarted, something not reported yet: no verdict yet.
+    hold: bool = True
+
+
 class DeviceHealthEvaluator(Evaluator):
     """Device health: devices unavailable for N minutes, low batteries.
 
@@ -661,6 +693,25 @@ class DeviceHealthEvaluator(Evaluator):
         self.battery_threshold = float(
             options.get(CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD)
         )
+        # Two levels (0.6.0): low at or below the threshold, critical at or
+        # below the critical limit (a higher one for safety sensors).
+        self.battery_limits = BatteryThresholds(
+            low=self.battery_threshold,
+            critical=float(
+                options.get(CONF_BATTERY_CRITICAL, DEFAULT_BATTERY_CRITICAL)
+            ),
+            critical_safety=float(
+                options.get(
+                    CONF_BATTERY_CRITICAL_SAFETY, DEFAULT_BATTERY_CRITICAL_SAFETY
+                )
+            ),
+        )
+        # Devices a Safety watch watches (a leak, smoke or door sensor): their
+        # battery has the safety critical limit. The manager keeps it current.
+        self.safety_devices: set[str] = set()
+        # The last evaluation split into offline devices, low and critical
+        # batteries (one report check each).
+        self.split = DeviceSplit()
         self.exclude_entities = set(options.get(CONF_EXCLUDE_ENTITIES) or [])
         self.exclude_devices = set(options.get(CONF_EXCLUDE_DEVICES) or [])
         self.excluded_integrations = set(
@@ -998,7 +1049,13 @@ class DeviceHealthEvaluator(Evaluator):
             unavailable = [u for u in unavailable if u[2] not in grouped]
         self.abandoned = {info.domain: info for info, _ in abandoned}
 
+        # Every low battery (the 0.5 reason), and the split for the report:
+        # low ones with a level, low binary ones, critical ones.
         low: list[str] = []
+        low_numeric: list[str] = []
+        low_binary: list[str] = []
+        critical: list[str] = []
+        batteries = 0
         levels: dict[str, list[Any]] = self.memory.data.setdefault("batteries", {})
         remembered = False
         for entity_id, (device_id, entry_id) in self._batteries.items():
@@ -1037,10 +1094,14 @@ class DeviceHealthEvaluator(Evaluator):
                     continue
                 self.snoozed_batteries.discard(entity_id)
                 self.rearmed_batteries.add(entity_id)
+            safety = device_id in self.safety_devices
+            batteries += 1
             if entity_id.startswith("binary_sensor."):
+                # Only "low or not": never critical (no percentage to judge).
                 is_low = state.state == "on"
                 if is_low:
                     low.append(describe.text(self.lang, "battery_item_low", name=name))
+                    low_binary.append(low[-1])
                 items.append(
                     entity_item(
                         hass,
@@ -1050,6 +1111,8 @@ class DeviceHealthEvaluator(Evaluator):
                         name=name,
                         ha_state=state,
                         state="low" if is_low else "ok",
+                        level=LEVEL_LOW if is_low else LEVEL_OK,
+                        safety=safety,
                     )
                 )
                 continue
@@ -1069,16 +1132,18 @@ class DeviceHealthEvaluator(Evaluator):
             ):
                 levels[entity_id] = [value, now.isoformat()]
                 remembered = True
-            is_low = value < self.battery_threshold
+            pct = battery_pct(value)
+            grade = battery_level(pct, safety, self.battery_limits)
+            is_low = grade != LEVEL_OK
             if is_low:
-                low.append(
-                    describe.text(
-                        self.lang,
-                        "battery_item",
-                        name=name,
-                        value=describe.format_number(round(value)),
-                    )
+                text = describe.text(
+                    self.lang,
+                    "battery_item",
+                    name=name,
+                    value=describe.format_number(round(value)),
                 )
+                low.append(text)
+                (critical if grade == LEVEL_CRITICAL else low_numeric).append(text)
             items.append(
                 entity_item(
                     hass,
@@ -1090,6 +1155,9 @@ class DeviceHealthEvaluator(Evaluator):
                     value=round(value),
                     unit="%",
                     threshold=self.battery_threshold,
+                    pct=pct,
+                    level=grade,
+                    safety=safety,
                 )
             )
 
@@ -1192,6 +1260,7 @@ class DeviceHealthEvaluator(Evaluator):
                     icon="mdi:devices",
                 )
             )
+        offline_parts = list(parts)
         if low:
             parts.append(
                 describe.text(
@@ -1201,11 +1270,22 @@ class DeviceHealthEvaluator(Evaluator):
                     items=describe.join_items(self.lang, sorted(low)),
                 )
             )
-        if parts:
-            return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))
         booted = self._booted_at
         hold = min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
-        if waiting and booted is not None and now - booted < hold:
+        holding = waiting and booted is not None and now - booted < hold
+        self.split = DeviceSplit(
+            offline=tuple(offline_parts),
+            offline_problems=problems - len(low),
+            notes=tuple(notes),
+            devices=len(per_device),
+            low=tuple(sorted(low_numeric + low_binary)),
+            critical=tuple(sorted(critical)),
+            batteries=batteries,
+            hold=holding,
+        )
+        if parts:
+            return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))
+        if holding:
             # Just restarted and devices are still coming back: no OK yet,
             # which would close an open incident only to reopen it.
             return WatchResult(None, "", 0, tuple(items))
@@ -1634,6 +1714,9 @@ class WatchSpec:
     # Home Assistant made it wait (every sensor gone, "notification only",
     # or its incident resolved in WatchFor), not the person: Repairs asks.
     waiting_auto: bool = False
+    # 0.6.0: the alerting row it belongs to in WatchFor ("safety" for leak,
+    # smoke and door suggestions); "" = derived from what it watches.
+    group: str = ""
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WatchSpec:
@@ -1657,6 +1740,7 @@ class WatchSpec:
             waiting=bool(data.get("waiting")),
             waiting_since=str(data.get("waiting_since") or ""),
             waiting_auto=bool(data.get("waiting_auto")),
+            group=str(data.get("group") or ""),
             waiting_for=tuple(
                 dict(item)
                 for item in data.get("waiting_for") or []

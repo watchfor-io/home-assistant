@@ -1,0 +1,125 @@
+[
+ {
+  "name": "alive ping published",
+  "request": {
+   "method": "POST",
+   "kind": "alive"
+  },
+  "status": 200,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "60",
+   "X-WatchFor-Home-State": "active"
+  },
+  "means": "Re-armed the home's dead-man. Keep pinging every X-WatchFor-Alive-Seconds."
+ },
+ {
+  "name": "alive ping over its 6 a minute",
+  "request": {
+   "method": "POST",
+   "kind": "alive"
+  },
+  "status": 200,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "60",
+   "X-WatchFor-Home-State": "active"
+  },
+  "means": "Accepted, not published (harmless): the period is already covered."
+ },
+ {
+  "name": "report published",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 200,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "180",
+   "X-WatchFor-Home-State": "active"
+  },
+  "means": "Published; a report re-arms the dead-man too. Free plan: alive period 180 s."
+ },
+ {
+  "name": "report coalesced",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 202,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "60",
+   "X-WatchFor-Home-State": "active",
+   "X-WatchFor-Coalesced": "1",
+   "Retry-After": "37"
+  },
+  "means": "The home's 24 general slots of this minute are used: this body is kept (replacing any older kept one) and published at the window end. Nothing is lost; send the next change after Retry-After."
+ },
+ {
+  "name": "safety report uses the reserve",
+  "request": {
+   "method": "POST",
+   "kind": "safety_report"
+  },
+  "status": 200,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "60",
+   "X-WatchFor-Home-State": "active"
+  },
+  "means": "X-WatchFor-Priority: safety may use all 30 slots; published although the 24 general ones are used."
+ },
+ {
+  "name": "home waiting for a slot",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 200,
+  "headers": {
+   "X-WatchFor-Alive-Seconds": "180",
+   "X-WatchFor-Home-State": "waiting_for_slot"
+  },
+  "means": "Accepted; the scheduler drops it (job disabled). Show 'Waiting for a free slot' and keep the legacy monitors fed (README §9)."
+ },
+ {
+  "name": "retired legacy token",
+  "request": {
+   "method": "POST",
+   "kind": "legacy_token"
+  },
+  "status": 410,
+  "headers": {},
+  "means": "This per-watch monitor was grouped into a home. Never recreate it (0.5.x recreates only on 404)."
+ },
+ {
+  "name": "rate limited (Valkey down, memory window full)",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 429,
+  "headers": {
+   "X-WatchFor-Home-State": "active",
+   "Retry-After": "12"
+  },
+  "means": "Only when Valkey is unreachable and the in-memory fallback window is full. Retry after Retry-After."
+ },
+ {
+  "name": "unknown token",
+  "request": {
+   "method": "GET",
+   "kind": "alive"
+  },
+  "status": 404,
+  "headers": {},
+  "means": "As today."
+ },
+ {
+  "name": "write-ahead log full",
+  "request": {
+   "method": "POST",
+   "kind": "report"
+  },
+  "status": 503,
+  "headers": {},
+  "means": "As today: retry with backoff."
+ }
+]

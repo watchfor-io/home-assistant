@@ -1,0 +1,61 @@
+{
+ "v": 1,
+ "at": 1765533605,
+ "interval": 300,
+ "stale": false,
+ "units": "metric",
+ "groups": {
+  "leak": {
+   "level": 0,
+   "failing": 0,
+   "pending": 0,
+   "sensors": 1,
+   "fp": "",
+   "more": 0,
+   "items": []
+  },
+  "battery": {
+   "level": 0,
+   "failing": 0,
+   "pending": 0,
+   "sensors": 1,
+   "fp": "",
+   "more": 0,
+   "items": []
+  },
+  "unavailable": {
+   "level": 0,
+   "failing": 0,
+   "pending": 0,
+   "sensors": 3,
+   "fp": "",
+   "more": 0,
+   "items": []
+  },
+  "temperature": {
+   "level": 2,
+   "failing": 1,
+   "pending": 0,
+   "sensors": 1,
+   "fp": "4696642a",
+   "more": 0,
+   "items": [
+    {
+     "k": "3f9a1c2e5b7d0002",
+     "n": "Garage freezer",
+     "a": "Garage",
+     "lvl": 2,
+     "cond": "above",
+     "v": -11.2,
+     "u": "°C",
+     "th": -15,
+     "for": 900,
+     "since": 1765532705,
+     "tpl": "freezer",
+     "cls": "temperature",
+     "dev": "c91e000000000002"
+    }
+   ]
+  }
+ }
+}

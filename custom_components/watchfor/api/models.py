@@ -674,3 +674,121 @@ class UptimeStats:
     uptime_pct: float | None
     avg_response_ms: float | None
     raw: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class HomeClaim:
+    """What ``POST /homes`` did with the legacy monitors (``claim_result``).
+
+    ``linked``: retired and linked to their checks (their tokens answer 410);
+    ``deferred``: the home waits for a slot, nothing retired; ``blocked``: a
+    recipient set could not be carried over, nothing retired.
+    """
+
+    status: str
+    linked: tuple[str, ...] = ()
+    not_carried: int = 0
+
+    @classmethod
+    def from_api(cls, data: object) -> HomeClaim | None:
+        """Parse ``claim_result`` (None when there was no claim)."""
+        if not isinstance(data, Mapping):
+            return None
+        linked = data.get("linked")
+        not_carried = data.get("not_carried")
+        return cls(
+            status=_str(data.get("status")),
+            linked=tuple(
+                str(row["key"])
+                for row in (linked if isinstance(linked, list) else [])
+                if isinstance(row, Mapping) and isinstance(row.get("key"), str)
+            ),
+            not_carried=len(not_carried) if isinstance(not_carried, list) else 0,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Home:
+    """A home (one Home Assistant install) in WatchFor (``/homes``)."""
+
+    id: str
+    monitor_id: str
+    state: str
+    alive_seconds: int
+    silence_seconds: int
+    dashboard_url: str
+    name: str = ""
+    # Only in the answer to POST /homes.
+    ping_url: str = ""
+    claim: HomeClaim | None = None
+
+    @classmethod
+    def from_api(cls, data: object) -> Home:
+        """Parse a Home object (tolerant: missing fields become defaults)."""
+        row = _dict(data)
+        return cls(
+            id=_str(row.get("id")),
+            monitor_id=_str(row.get("monitor_id")),
+            state=_str(row.get("state"), "waiting_first_report"),
+            alive_seconds=_int(row.get("alive_seconds"), 0),
+            silence_seconds=_int(row.get("silence_seconds"), 0),
+            dashboard_url=_str(row.get("dashboard_url")),
+            name=_str(row.get("name")),
+            ping_url=_str(row.get("ping_url")),
+            claim=HomeClaim.from_api(row.get("claim_result")),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class HomeRecipient:
+    """Who hears of a Safety problem (labels are masked by WatchFor)."""
+
+    kind: str
+    label: str
+
+
+@dataclass(frozen=True, slots=True)
+class HomeAlertRoute:
+    """``GET /homes/{id}/alert-route``."""
+
+    recipients: tuple[HomeRecipient, ...]
+    nobody_told: bool
+
+    @classmethod
+    def from_api(cls, data: object) -> HomeAlertRoute:
+        """Parse the answer."""
+        row = _dict(data)
+        recipients = row.get("recipients")
+        return cls(
+            recipients=tuple(
+                HomeRecipient(_str(r.get("kind"), "other"), _str(r.get("label")))
+                for r in (recipients if isinstance(recipients, list) else [])
+                if isinstance(r, Mapping)
+            ),
+            nobody_told=bool(row.get("nobody_told")),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class HomeTestResult:
+    """One channel's outcome of a test alert."""
+
+    channel_type: str
+    channel_name: str
+    ok: bool
+    error: str | None
+
+    @classmethod
+    def many(cls, data: object) -> tuple[HomeTestResult, ...]:
+        """Parse ``{"results": [...]}``."""
+        rows = _dict(data).get("results")
+        return tuple(
+            cls(
+                channel_type=_str(r.get("channel_type")),
+                channel_name=_str(r.get("channel_name")),
+                ok=bool(r.get("ok")),
+                error=_opt_str(r.get("error")),
+            )
+            for r in (rows if isinstance(rows, list) else [])
+            if isinstance(r, Mapping)
+        )

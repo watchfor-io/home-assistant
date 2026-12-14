@@ -1,0 +1,267 @@
+{
+ "description": "Homes P2 constants shared by www, the Go services and Home Assistant (generated from lib/homes/contract/*.ts; README §7).",
+ "report": {
+  "schema": "watchfor.report/v3",
+  "max_bytes": 9800,
+  "ingest_body_max_bytes": 10240,
+  "parse_max_bytes": 65536,
+  "max_checks": 64,
+  "max_items_per_check": 50,
+  "text_max_code_points": {
+   "summary": 1000,
+   "sourceName": 120,
+   "version": 40,
+   "timeZone": 64,
+   "language": 16,
+   "checkName": 120,
+   "checkSummary": 1000,
+   "lastProblemSummary": 200,
+   "itemText": 200,
+   "itemState": 40,
+   "word": 40,
+   "icon": 70,
+   "fixUrl": 300
+  },
+  "interval_seconds": {
+   "min": 60,
+   "max": 3600,
+   "default": 600
+  },
+  "check_key_pattern": "^[a-z0-9][a-z0-9_]{0,47}$",
+  "fix_url_pattern": "^https:\\/\\/my\\.home-assistant\\.io\\/[A-Za-z0-9._~%/?=&+-]{0,268}$"
+ },
+ "judge": {
+  "replay_window_seconds": 900,
+  "verdict_failing_max": 20,
+  "problem_count_metric": "home.checks.problem_count"
+ },
+ "row_keys": [
+  "unreachable",
+  "safety",
+  "devices_offline",
+  "batteries_low",
+  "batteries_critical",
+  "system",
+  "watches"
+ ],
+ "check_groups": [
+  "safety",
+  "devices_offline",
+  "batteries_low",
+  "batteries_critical",
+  "system",
+  "watches"
+ ],
+ "rows": {
+  "unreachable": {
+   "enabled": true,
+   "urgency": "critical",
+   "quiet_hours": false
+  },
+  "safety": {
+   "enabled": true,
+   "urgency": "critical",
+   "quiet_hours": true
+  },
+  "devices_offline": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": true
+  },
+  "batteries_low": {
+   "enabled": true,
+   "urgency": "digest",
+   "quiet_hours": true
+  },
+  "batteries_critical": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": false
+  },
+  "system": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": true
+  },
+  "watches": {
+   "enabled": true,
+   "urgency": "warning",
+   "quiet_hours": true
+  }
+ },
+ "groups_with_gone_rule": [
+  "safety",
+  "devices_offline",
+  "system",
+  "watches"
+ ],
+ "urgency_rules": {
+  "critical": {
+   "quiet_hours_on": {
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "quiet_hours_off": {
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   }
+  },
+  "warning": {
+   "quiet_hours_on": {
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "quiet_hours_off": {
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  "digest": {
+   "quiet_hours_on": {
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "quiet_hours_off": {
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   }
+  }
+ },
+ "gone_rules": {
+  "critical": {
+   "enabled": true,
+   "severity": "critical",
+   "delivery_mode": "immediate"
+  },
+  "warning": {
+   "enabled": true,
+   "severity": "warning",
+   "delivery_mode": "quiet"
+  },
+  "digest": {
+   "enabled": true,
+   "severity": "info",
+   "delivery_mode": "digest"
+  },
+  "off": {
+   "enabled": false,
+   "severity": "warning",
+   "delivery_mode": "immediate"
+  }
+ },
+ "check_rule_condition": {
+  "operator": ">=",
+  "value": "1",
+  "failure_threshold": 1,
+  "duration_seconds": 0,
+  "is_system": true
+ },
+ "liveness_rule": {
+  "metric": "metrics['heartbeat.missed']",
+  "operator": ">=",
+  "value": "1"
+ },
+ "home": {
+  "silence_seconds": 300,
+  "silence_margin_seconds": 60,
+  "gone_severity": "warning",
+  "digest_time": "08:00",
+  "quiet_start": null,
+  "quiet_end": null
+ },
+ "hold_windows": {
+  "settle_seconds": 120,
+  "continue_seconds": 3600
+ },
+ "presets": [
+  {
+   "key": "leak",
+   "group": "safety"
+  },
+  {
+   "key": "smoke_gas_co",
+   "group": "safety"
+  },
+  {
+   "key": "door_window",
+   "group": "safety"
+  },
+  {
+   "key": "devices_offline",
+   "group": "devices_offline"
+  },
+  {
+   "key": "zigbee",
+   "group": "devices_offline"
+  },
+  {
+   "key": "batteries_low",
+   "group": "batteries_low"
+  },
+  {
+   "key": "batteries_critical",
+   "group": "batteries_critical"
+  },
+  {
+   "key": "backups",
+   "group": "system"
+  },
+  {
+   "key": "system_health",
+   "group": "system"
+  }
+ ],
+ "watch_key_pattern": "^watch_[0-9a-f]{12}$",
+ "battery_thresholds": {
+  "low": 20,
+  "critical": 5,
+  "critical_safety": 10
+ },
+ "ingest": {
+  "headers": {
+   "priority": "X-WatchFor-Priority",
+   "aliveSeconds": "X-WatchFor-Alive-Seconds",
+   "homeState": "X-WatchFor-Home-State",
+   "coalesced": "X-WatchFor-Coalesced",
+   "retryAfter": "Retry-After"
+  },
+  "status": {
+   "published": 200,
+   "coalesced": 202,
+   "retired": 410,
+   "rate_limited": 429,
+   "unknown_token": 404,
+   "unavailable": 503
+  },
+  "home_states": [
+   "waiting_first_report",
+   "active",
+   "waiting_for_slot",
+   "paused"
+  ],
+  "channel_budget_per_minute": {
+   "reportsPerMinute": 30,
+   "safetyReserve": 6,
+   "alivePerMinute": 6,
+   "valuesPerMinute": 30,
+   "legacyTokenPerMinute": 120
+  },
+  "client_budget": {
+   "generalReportsPerMinute": 20,
+   "safetyReportsPerMinute": 4,
+   "changeDebounceSeconds": 3,
+   "minChangeGapSeconds": 5,
+   "refreshSeconds": 600
+  },
+  "alive_seconds": {
+   "min": 60,
+   "max": 3600
+  }
+ }
+}

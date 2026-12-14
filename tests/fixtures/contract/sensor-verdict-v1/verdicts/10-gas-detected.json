@@ -1,0 +1,28 @@
+{
+ "v": 1,
+ "at": 1765533605,
+ "interval": 300,
+ "stale": false,
+ "units": "metric",
+ "groups": {
+  "smoke_gas_co": {
+   "level": 2,
+   "failing": 1,
+   "pending": 0,
+   "sensors": 5,
+   "fp": "e8178f11",
+   "more": 0,
+   "items": [
+    {
+     "k": "3f9a1c2e5b7d006f",
+     "n": "Kitchen gas",
+     "lvl": 2,
+     "cond": "state",
+     "st": "on",
+     "since": 1765533500,
+     "cls": "gas"
+    }
+   ]
+  }
+ }
+}

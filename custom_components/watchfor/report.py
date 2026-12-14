@@ -121,6 +121,12 @@ class ReportItem:
     value: float | str | None = None
     unit: str | None = None
     threshold: float | None = None
+    # Batteries (0.6.0): "ok", "low" or "critical", and whether a Safety
+    # watch watches its device (its own critical limit).
+    level: str | None = None
+    safety: bool | None = None
+    # The battery level as the home report sends it (0–100, one decimal).
+    pct: float | int | None = None
     since: datetime | None = None
     icon: str | None = None
     device_class: str | None = None
@@ -149,6 +155,8 @@ class ReportItem:
             "value",
             "unit",
             "threshold",
+            "level",
+            "safety",
             "since",
             "icon",
             "device_class",

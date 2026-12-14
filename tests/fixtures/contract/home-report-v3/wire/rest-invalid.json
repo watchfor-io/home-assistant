@@ -1,0 +1,651 @@
+{
+ "create_home_request": [
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ],
+   "extra": true
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ]
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Mars/Olympus_Mons",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ]
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    },
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    }
+   ]
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak'] || true",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    }
+   ]
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ],
+   "claim": {
+    "legacy_monitor_ids": {
+     "not_a_check": "11111111-2222-4333-8444-555555555501"
+    }
+   }
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ],
+   "claim": {
+    "legacy_monitor_ids": {
+     "leak": "11111111-2222-4333-8444-555555555501",
+     "backups": "11111111-2222-4333-8444-555555555501"
+    }
+   }
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ],
+   "claim": {
+    "alive_monitor_id": "11111111-2222-4333-8444-555555555501",
+    "legacy_monitor_ids": {
+     "leak": "11111111-2222-4333-8444-555555555501"
+    }
+   }
+  },
+  {
+   "platform": "openhab",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ]
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "  ",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ]
+  }
+ ],
+ "update_home_request": [
+  {
+   "quiet_start": "22:00"
+  },
+  {
+   "quiet_start": "22:00",
+   "quiet_end": null
+  },
+  {
+   "digest_time": "8:00"
+  },
+  {
+   "silence_seconds": 60
+  },
+  {
+   "gone_severity": "info"
+  }
+ ],
+ "patch_home_alerting_request": [
+  {
+   "rows": [
+    {
+     "row_key": "safety"
+    },
+    {
+     "row_key": "safety",
+     "enabled": false
+    }
+   ]
+  },
+  {
+   "rows": [
+    {
+     "row_key": "batteries",
+     "urgency": "warning"
+    }
+   ]
+  },
+  {
+   "overrides": [
+    {
+     "key": "leak",
+     "clear": false
+    }
+   ]
+  },
+  {
+   "overrides": [
+    {
+     "key": "leak",
+     "clear": true,
+     "urgency": "warning"
+    }
+   ]
+  },
+  {
+   "rows": [
+    {
+     "row_key": "safety",
+     "urgency": "off"
+    }
+   ]
+  }
+ ],
+ "home_test_alert_request": [
+  {
+   "row": "devices"
+  },
+  {}
+ ],
+ "home_alert_route_request": [
+  {
+   "kind": "sms"
+  }
+ ]
+}

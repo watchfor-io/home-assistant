@@ -1,0 +1,31 @@
+{
+ "v": 1,
+ "at": 1765533605,
+ "interval": 300,
+ "stale": false,
+ "units": "metric",
+ "groups": {
+  "leak": {
+   "level": 1,
+   "failing": 1,
+   "pending": 0,
+   "sensors": 3,
+   "fp": "b5ee09ea",
+   "more": 0,
+   "items": [
+    {
+     "k": "3f9a1c2e5b7d0001",
+     "n": "Kitchen leak",
+     "a": "Kitchen",
+     "lvl": 1,
+     "cond": "stale",
+     "rep": 1765440005,
+     "th": 90000,
+     "since": 1765530005,
+     "cls": "moisture",
+     "dev": "c91e000000000001"
+    }
+   ]
+  }
+ }
+}

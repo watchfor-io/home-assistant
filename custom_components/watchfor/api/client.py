@@ -34,6 +34,9 @@ from .exceptions import (
 from .models import (
     AlertRule,
     ExpiryInfo,
+    Home,
+    HomeAlertRoute,
+    HomeTestResult,
     Host,
     Incident,
     JsonDict,
@@ -126,20 +129,29 @@ class WatchForClient:
         params: Mapping[str, str | int] | None = None,
         json_body: Any = None,
         expect_json: bool = True,
+        headers: Mapping[str, str] | None = None,
     ) -> Any:
-        """Send a request with retries and map errors to exceptions."""
+        """Send a request with retries and map errors to exceptions.
+
+        A POST carrying an ``Idempotency-Key`` header is retried like a GET:
+        WatchFor answers a repeat with the first answer.
+        """
         method = method.upper()
         url = f"{self.base_url}{path}"
         attempt = 0
+        idempotent = method in IDEMPOTENT_METHODS or bool(
+            headers and "Idempotency-Key" in headers
+        )
         while True:
             attempt += 1
-            headers = {
+            sent = {
                 "Authorization": await self._authorization(),
                 "Accept": "application/json" if expect_json else "text/plain",
                 "User-Agent": self._user_agent,
+                **(headers or {}),
             }
             if self.organization_id and not isinstance(self._auth, str):
-                headers["X-WatchFor-Organization"] = self.organization_id
+                sent["X-WatchFor-Organization"] = self.organization_id
             try:
                 self.request_count += 1
                 async with self._session.request(
@@ -147,7 +159,7 @@ class WatchForClient:
                     url,
                     params=params,
                     json=json_body,
-                    headers=headers,
+                    headers=sent,
                     timeout=self._timeout,
                 ) as resp:
                     self._track_rate_limit(resp)
@@ -162,7 +174,7 @@ class WatchForClient:
                     retry_after = _retry_after(resp)
                     status = resp.status
             except (TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
-                if attempt <= self._max_retries and method in IDEMPOTENT_METHODS:
+                if attempt <= self._max_retries and idempotent:
                     await asyncio.sleep(self._backoff(attempt, None))
                     continue
                 raise WatchForConnectionError(
@@ -170,7 +182,7 @@ class WatchForClient:
                 ) from err
 
             may_retry = status in SAFE_RETRY_STATUSES or (
-                status in RETRY_STATUSES and method in IDEMPOTENT_METHODS
+                status in RETRY_STATUSES and idempotent
             )
             if may_retry and attempt <= self._max_retries:
                 wait = self._backoff(attempt, retry_after)
@@ -588,6 +600,70 @@ class WatchForClient:
         """Run one live check against a public target."""
         data = await self.request(
             "POST", f"/diagnostics/{quote(slug, safe='')}", json_body=dict(body)
+        )
+        return data if isinstance(data, dict) else {}
+
+    # ------------------------------------------------------------------ homes
+
+    async def create_home(
+        self, body: Mapping[str, Any], *, idempotency_key: str
+    ) -> Home:
+        """Register (or find) this install's home (``POST /homes``).
+
+        A 404 means WatchFor has no homes for this organization (yet): the
+        caller keeps a monitor per watch.
+        """
+        data = await self.request(
+            "POST",
+            "/homes",
+            json_body=dict(body),
+            headers={"Idempotency-Key": idempotency_key},
+        )
+        return Home.from_api(data)
+
+    async def get_home(self, home_id: str) -> Home:
+        """Read one home (``GET /homes/{id}``)."""
+        return Home.from_api(
+            await self.request("GET", f"/homes/{quote(home_id, safe='')}")
+        )
+
+    async def delete_home(self, home_id: str) -> None:
+        """Delete a home (``DELETE /homes/{id}``)."""
+        await self.request(
+            "DELETE", f"/homes/{quote(home_id, safe='')}", expect_json=False
+        )
+
+    async def put_home_checks(self, home_id: str, checks: list[dict[str, Any]]) -> None:
+        """Tell WatchFor the complete list of checks (``PUT /homes/{id}/checks``)."""
+        await self.request(
+            "PUT",
+            f"/homes/{quote(home_id, safe='')}/checks",
+            json_body={"checks": checks},
+        )
+
+    async def home_test_alert(
+        self, home_id: str, row: str = "safety"
+    ) -> tuple[HomeTestResult, ...]:
+        """Send a test alert through a row's channels (``POST …/test-alert``)."""
+        data = await self.request(
+            "POST",
+            f"/homes/{quote(home_id, safe='')}/test-alert",
+            json_body={"row": row},
+        )
+        return HomeTestResult.many(data)
+
+    async def get_home_alert_route(self, home_id: str) -> HomeAlertRoute:
+        """Who would be told of a Safety problem (``GET …/alert-route``)."""
+        return HomeAlertRoute.from_api(
+            await self.request("GET", f"/homes/{quote(home_id, safe='')}/alert-route")
+        )
+
+    async def start_home_alert_route(self, home_id: str, kind: str) -> JsonDict:
+        """Route alerts to email, Telegram or the app (``POST …/alert-route``)."""
+        data = await self.request(
+            "POST",
+            f"/homes/{quote(home_id, safe='')}/alert-route",
+            json_body={"kind": kind},
         )
         return data if isinstance(data, dict) else {}
 
