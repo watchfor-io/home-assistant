@@ -1,0 +1,104 @@
+{
+ "description": "Sequence 16 from a sender that breaks the start-report rule (review #555): the same restart shorter than silence_seconds and the same long grace, but no report until the grace ends at 23 min. The restart is no resumption, so the safety net counts from the report at 0: 'checks not reporting' (home.reports.stale = 1) fires at 1,320 s (> max(1,200, 2 × 600 + 60) = 1,260 s) and the report at 1,380 s resolves it. A conforming sender (sequences/16) never gets here.",
+ "opts": {
+  "silence_seconds": 300
+ },
+ "steps": [
+  {
+   "received_ms": 1797274205000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274204000,\"seq\":7,\"boot\":\"bootA00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"devices_offline\",\"group\":\"devices_offline\",\"name\":\"Devices offline\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797274265000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274325000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274385000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274445000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274505000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274565000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274625000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274685000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274745000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274865000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274925000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797274985000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275045000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275105000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275165000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275225000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275285000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275345000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275405000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275465000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275525000,
+   "body": ""
+  },
+  {
+   "received_ms": 1797275585000,
+   "body": "{\"summary\":\"Home\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797275584000,\"seq\":2,\"boot\":\"bootB00000000000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.6.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"checks\":[{\"key\":\"leak\",\"group\":\"safety\",\"name\":\"Water leak\",\"status\":\"ok\"},{\"key\":\"devices_offline\",\"group\":\"devices_offline\",\"name\":\"Devices offline\",\"status\":\"ok\"}]}"
+  },
+  {
+   "received_ms": 1797275645000,
+   "body": ""
+  }
+ ]
+}

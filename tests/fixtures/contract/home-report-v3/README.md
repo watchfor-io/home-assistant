@@ -8,7 +8,7 @@ implementation: www `lib/homes/contract/` (`report-v3.ts`, `trim.ts`, `judge.ts`
 deferred claims, boot ids, raw-at replay dedup, pruning, competing instances. v3.1: private mode (§10),
 level-only batteries, Home Assistant's behaviour per home state (§9), claim settings, pause / resume,
 the "checks not reporting" safety net, URL patterns and the 409 reasons of POST /homes (§5, §7, §8).
-v3.1 review rounds: the stored private setting changes only through REST (§2.4, §7), fixed vocabularies
+v3.1 review rounds: the stored private setting is Home Assistant's, set only by POST /homes (§2.4, §7), fixed vocabularies
 for private items, a report within 60 s of every start (§3.1), 413 for an over-cap body on a home
 token (§9).
 
@@ -23,7 +23,7 @@ No repo edits its copy alone: every copy is pinned by `../MANIFEST.sha256`.
 | `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (42 cases, §12). 12 and 13 are trim outputs. |
 | `expected/NN-name.json` | Everything derived from that body (generated, §1). |
 | `trim/NN-name.input.json` / `.output.json` | A builder's untrimmed report and the reference trim of it (§3.1). |
-| `sequences/inputs/NN.json` / `sequences/expected/NN.json` | 16 sequences of ordered steps — `{received_ms, body}`, `{received_ms, home_checks_removed: [...]}` or `{received_ms, home_reset}` — and what the judge does at each (§5). |
+| `sequences/inputs/NN.json` / `sequences/expected/NN.json` | 17 sequences of ordered steps — `{received_ms, body}`, `{received_ms, home_checks_removed: [...]}` or `{received_ms, home_reset}` — and what the judge does at each (§5). |
 | `schema.json` | The sender contract as JSON Schema draft 2020-12 (generated from zod, §3). |
 | `defaults.json` | Every constant: limits, patterns, Cf ranges, rows, urgency → rule, budgets, headers, Valkey keys (§8). |
 | `battery-levels.json` | Home Assistant's battery level table with the default thresholds (§8). |
@@ -137,11 +137,11 @@ Nothing else of an item is kept: `value`, `unit`, `threshold` (v1 fields) never 
 ### 2.4 Private mode (`source.private: true`, §10)
 
 **Which mode applies**: a report is private when the home's STORED setting says so **or** its
-`source.private` is `true`. The stored setting (www `home.private`, `Home.private`) changes **only through
-REST**: POST /homes `private` (Home Assistant re-sends it when the user changes the option) or a user's
-PATCH /homes/{id} `private` (§7). **A report never changes it**: `source.private: true` makes that one
-report private (a report can raise the mode for itself), and `false` or no flag never lowers the stored
-setting. Every reader that knows the stored setting passes it as `parseHomeReportV3(…, {private})`: www
+`source.private` is `true`. The stored setting (www `home.private`, `Home.private`) is **Home Assistant's
+choice** (asked in its setup and options; owner decision) and is set **only by POST /homes `private`**
+(Home Assistant re-sends it when the user changes the option, §7) — there is no PATCH for it. **A report
+never changes it**: `source.private: true` makes that one report private (a report can raise the mode for
+itself), and `false` or no flag never lowers the stored setting. Every reader that knows the stored setting passes it as `parseHomeReportV3(…, {private})`: www
 always; alerting and the writer through their read-only DSN (`SELECT (monitor_id, private) ON home`, §5).
 A reader without it relies on the report flag. Residual risk: a sender that leaves private mode without
 telling WatchFor, read by a reader without the stored setting, sends names that this reader keeps; the
@@ -226,7 +226,7 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
   grace: every check is listed, a check still in its grace as `status: "unknown"` (no metrics, so its
   rules keep their state). The safety net counts from this report (§5 step 7): a restart shorter than
   `silence_seconds` is no resumption, so a sender that reports only after its grace fires "checks not
-  reporting" (`sequences/16`).
+  reporting" (`sequences/17`; `16` is the conforming sender).
 - A retry re-sends only the newest report built (or rebuilds one with a new `seq`); never an older `seq`.
 - Device health is three checks (plan §8.5–8.6): `devices_offline`, `batteries_low` (`low` batteries as
   problems, `ok` batteries as OK items) and `batteries_critical` (`critical` batteries only).
@@ -362,8 +362,8 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
    grace as `unknown` (§3.1). `sequences/16`: the last report at 0, alive pings to 9 min, a 120 s restart,
    the start report 30 s later, only alive pings through the grace, the next report at 23 min — nothing
    fires. A sender that breaks the rule (no report until its grace ends at 23 min) **would fire** "checks
-   not reporting" at 22 min (1,320 s > 1,260 s since the report at 0) and resolve it a minute later; the
-   contract test pins that too. **Pause and resume** reset the clock: www publishes `alerting.homes.reset`
+   not reporting" at 22 min (1,320 s > 1,260 s since the report at 0) and resolve it a minute later:
+   `sequences/17`, the same steps without the start report. **Pause and resume** reset the clock: www publishes `alerting.homes.reset`
    `{organization_id, scheduler_id, reason: "paused" | "resumed"}` (www NATS user only, granted explicitly;
    alerting checks the job's organization) and the judge clears `last_report_ms`, `last_ping_ms` and
    `alive_resumed_ms` (`homeReportClockReset`). The rule: `defaults.json` `reports_stale_rule` (§8).
@@ -437,23 +437,24 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
 - `POST /homes/claim-preview`: the POST /homes body as a dry run — read scope, no Idempotency-Key, the same
   ownership checks, nothing written; answers `{claim_result, liveness: {before, after, override} | null,
   checks: [{key, before, after, override}]}` (`liveness` = the "Home Assistant unreachable" row).
-- **Private mode, stored setting** (§2.4). `Home.private` is the home's stored setting and changes **only
-  through REST**; a report never changes it.
-  - `POST /homes` `private` (chosen in Home Assistant's setup, off by default): its checks then obey
-    `homePrivateCheckOk` (preset keys; custom watches `watch_<n>` / `watch_<12 hex>` named `Watch <n>`),
-    else 400. The first POST stores it (absent = false); a re-POST for an existing home replaces it
-    (absent = unchanged). Home Assistant re-sends POST /homes with `private` when the user changes the
-    option and leaves it out otherwise, so a choice made in WatchFor stands until the option changes in
-    Home Assistant.
-  - `PATCH /homes/{id}` `private`: a user turning it on or off in WatchFor.
-  - Turning it **on** for an existing home (re-POST or PATCH) needs every registered check to pass
-    `homePrivateCheckOk`, else **409 `checks_not_private`** and nothing changes — a reader that knows the
-    setting drops any other key from every report (§2.4), so that check would go quiet. Home Assistant
-    sends `PUT /checks` with the private list first, then POST /homes; turning it off needs nothing.
+- **Private mode, stored setting** (§2.4). `Home.private` is the home's stored setting: **Home
+  Assistant's choice** (asked in its setup and options, off by default), set **only by POST /homes
+  `private`**. No PATCH sets it — a WatchFor-side switch would leave Home Assistant in standard mode,
+  its new custom watches would then fail `PUT /checks` (a silent miss) and names would still leave the
+  house — and a report never changes it.
+  - `POST /homes` `private`: its checks then obey `homePrivateCheckOk` (preset keys; custom watches
+    `watch_<n>` / `watch_<12 hex>` named `Watch <n>`), else 400. The first POST stores it (absent =
+    false); a re-POST for an existing home replaces it (absent = unchanged). Home Assistant re-sends
+    POST /homes with `private` whenever the user changes the option.
+  - Turning it **on** for an existing home needs every registered check to pass `homePrivateCheckOk`,
+    else **409 `checks_not_private`** and nothing changes — a reader that knows the setting drops any
+    other key from every report (§2.4), so that check would go quiet. Home Assistant sends `PUT /checks`
+    with the private list first, then POST /homes; turning it off needs nothing.
   - www shows "Names stay in Home Assistant" and an "Open in Home Assistant" button while `Home.private`
-    is on or the newest stored report was private (its slim header's `private`).
-- `PUT /homes/{id}/checks` carries **no counts** (counts travel only in reports); while `Home.private` is on,
-  www refuses (400) a check that fails `homePrivateCheckOk`.
+    is on — it can only come from Home Assistant, so the names really stay there.
+- `PUT /homes/{id}/checks` carries **no counts** (counts travel only in reports); while `Home.private` is on
+  (Home Assistant is in private mode, so it registers only private checks), www refuses (400) a check that
+  fails `homePrivateCheckOk`.
 - REST names (`name`, check names) follow the report's text rule exactly: the cap counts code points **as
   sent** (before cleaning), the value is cleaned (§2) and stored cleaned, empty once cleaned is a 400;
   nothing re-caps the cleaned value. Request bodies are strict (unknown field = 400).
@@ -563,10 +564,9 @@ during setup; **private mode is off by default** (owner decision 2026-12-14).
   kinds and device classes) or battery % (level only); custom watches are named "Watch 3" with
   non-identifying keys (`watch_<n>` / random `watch_<12 hex>`); fix links without a query. WatchFor does
   not keep the home's own name from the report (the registered name is used). Receivers enforce all of it
-  (§2.4) even if a sender leaks, and also when private mode was turned on only in WatchFor (PATCH): Home
-  Assistant then still sends the standard fields, and receivers that know the stored setting strip them. WatchFor shows "Names stay in Home Assistant", numbered items ("Item 1") and lines
-  built from counts ("Water leak · 1 sensor reports a problem"), with an "Open in Home Assistant" button
-  (Home Assistant's own My links) for the details.
+  (§2.4) even if a sender leaks. WatchFor shows "Names stay in Home Assistant", numbered items ("Item 1")
+  and lines built from counts ("Water leak · 1 sensor reports a problem"), with an "Open in Home
+  Assistant" button (Home Assistant's own My links) for the details.
 
 ## 11. Changing the contract, mirroring it
 

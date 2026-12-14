@@ -1,5 +1,5 @@
 {
- "description": "A restart shorter than silence_seconds, then a long start-up grace (review #555 P2-B): the last report at 0, alive pings every 60 s to 9 min, a 120 s restart gap (no resumption: under silence_seconds), the new boot's start report 30 s after it is back (the sender rule: within 60 s of every start, checks still in grace as unknown), only alive pings through the grace, the first report after it at 23 min. Nothing fires: the net counts from the start report. A sender that skipped the start report would fire 'checks not reporting' at 22 min (1,320 s > 1,260 s since the report at 0); the contract test pins that variant.",
+ "description": "A restart shorter than silence_seconds, then a long start-up grace (review #555 P2-B): the last report at 0, alive pings every 60 s to 9 min, a 120 s restart gap (no resumption: under silence_seconds), the new boot's start report 30 s after it is back (the sender rule: within 60 s of every start, checks still in grace as unknown), only alive pings through the grace, the first report after it at 23 min. Nothing fires: the net counts from the start report. A sender that skipped the start report would fire 'checks not reporting' at 22 min (1,320 s > 1,260 s since the report at 0); sequences/17 is that variant.",
  "opts": {
   "silence_seconds": 300
  },

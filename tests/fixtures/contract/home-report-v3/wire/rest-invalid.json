@@ -1157,22 +1157,7 @@
    "gone_severity": "info"
   },
   {
-   "private": "yes"
-  }
- ],
- "update_home_conflict": [
-  {
-   "error": {
-    "code": "conflict",
-    "message": "x",
-    "reason": "claim_blocked"
-   }
-  },
-  {
-   "error": {
-    "code": "conflict",
-    "reason": "checks_not_private"
-   }
+   "private": true
   }
  ],
  "patch_home_alerting_request": [

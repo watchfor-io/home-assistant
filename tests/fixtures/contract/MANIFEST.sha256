@@ -1,7 +1,7 @@
 b35b93f9aada7958a2ee7426d72a5b01460ce06efb04ee928569f3f9bb722546  README.md
 eca445e3c4251fe775a5d97058cf0cab234a27e6900c5db030a11c00c5439b90  go-redact/redact_cases.json
 9b448cb509120519a6755b128f765f0d0006cc4ed063a2110535530ca3f5c988  go-redact/text.go
-80e0475632c9e9a36b4b5cd5299399ddf99d05745cb7ececf8aff98d17297d4b  home-report-v3/README.md
+7d5946aabfc7947e8e1ef20c066dfa3fb83f7d1f3186821ed2b22e271cd4fc1c  home-report-v3/README.md
 9d7827cb2915d7736356784e7913c0cd2fa05edbd24ea9b0716132c1f94afe44  home-report-v3/battery-levels.json
 b7137df12df642d63951d3e3d4f7f4d6bd1d42de74d31030330e1cd8b9a9b70c  home-report-v3/bodies/01-minimal.json
 0c03763ac6a9ecb3607fcf3d63b6b0bc7218e40cee236a19a868229dcf489331  home-report-v3/bodies/02-all-ok-refresh.json
@@ -106,6 +106,7 @@ c54078b663cf20165a2952a59ab7a6e40dec65cc194b17eb83b45737241dde1c  home-report-v3
 26b046bcc70e5d5e7e5a86416b5d4a0b4d5171c8f9e74404d5afffdbc97108ed  home-report-v3/sequences/expected/14-outage-slow-first-report.json
 fffe6a94775cdc43af1bbc37c31677931205cbba5e32ed1578cd108c8273d7fd  home-report-v3/sequences/expected/15-interval-3600.json
 c68ae4d4e1bb72c4b2e314792b5315c9907565822537c8c902c2a5bf5a2314c5  home-report-v3/sequences/expected/16-restart-grace.json
+3bcae4a21b5f46c6be2478b1515ec72b10099d6aa98a87afc08984d7214388c1  home-report-v3/sequences/expected/17-restart-grace-no-start-report.json
 22675e4c42a1593dbbb5ecf5afe87d6fa93742cf6da75d722be1ba34591fa53f  home-report-v3/sequences/inputs/01-order-guard.json
 e367cab1ad6a5d6eadfcac5fdee6890d51c02b7f0a8d954a6aaa5c252db93f10  home-report-v3/sequences/inputs/02-boot-change.json
 d3d2873b8e122782b75f757e640be64b0fb1878781e7cc45f0837a5b77cdb650  home-report-v3/sequences/inputs/03-replay-dedup.json
@@ -121,7 +122,8 @@ aa1e0478aab895d200485eb52ebed4e6e2640d37a4662503f9e85bfce5c44035  home-report-v3
 0b7098c73ef5f844715a411f33d839bebd293ea0fb6e06899866be13daf43e91  home-report-v3/sequences/inputs/13-resume-after-pause.json
 4461be4e303d62fd082d44047c1a418765414b85094bc1ce059162841806c54f  home-report-v3/sequences/inputs/14-outage-slow-first-report.json
 0c6e20915ccf2da54e8501692c505715a39bcdc532bac50349aa74532dbf0804  home-report-v3/sequences/inputs/15-interval-3600.json
-1b780ec73490bf051d8b1b9971530cf82369aa87f39086361723c6177bfc4a16  home-report-v3/sequences/inputs/16-restart-grace.json
+f92f2a512896f8a75036476250c92099a67d5ab7948a3355e2a1511c451f8248  home-report-v3/sequences/inputs/16-restart-grace.json
+46db15b2d2eeded4adbaa1683d93191dd93b4f310aa7d688cdb6f9c9b1be76c9  home-report-v3/sequences/inputs/17-restart-grace-no-start-report.json
 2c49e493d4b976d7f1543d92f8ae0757206c7d235fb15f8468489b57957ed7e6  home-report-v3/trim/01-big-home.input.json
 364a83b18e74a8ca1304f598a92865b9fd3b4ddbe50ce372613ea5ce32c1886f  home-report-v3/trim/01-big-home.output.json
 6ae0677f2c403acaabcd0bf701bb9bd018166b94035dc3bdb369f5cd53fcfa21  home-report-v3/trim/02-long-names.input.json
@@ -133,8 +135,8 @@ f30bafff55344fc6f4900367488e0c4e5ef8e389f891f5b7e1d7913221f1f007  home-report-v3
 1d450d24c8b2df178738ddba8e43ae6ddf29127cd413a50b83aec02fba68fe32  home-report-v3/wire/ingest-responses.json
 8b2a6f8de791169bb75db0753e767bd115a7b2f4222a35ddaa3e82d6fffb1864  home-report-v3/wire/nats-invalid.json
 d5dabbd9ff294441110c813dd271326dd0db70655c68ff227bb322f7894f57a9  home-report-v3/wire/nats.json
-2c8d0fd79fb55f06b6e6e9add61af34a3ffa2c8ce6203faa55127eb45c5a50b4  home-report-v3/wire/rest-invalid.json
-a3123f153a1b82ad47ededfd10bba427f7ae97a634f82d5581ac9d93a85f4636  home-report-v3/wire/rest.json
+accf36d2f6690fcd257ab8eb4df16fab3def2cd9027e3ad273326571dde2cacc  home-report-v3/wire/rest-invalid.json
+c6090710f302b00898f26683cb0993eefd98bf24df9bf511828fb7550933a903  home-report-v3/wire/rest.json
 3a81898525fc725c6cd272fbf1cd45ec9ce1fa166dca49cf1263782ac06477d6  sensor-report-v2/bodies/01-minimal-values.json
 86584b41c7416fbb015f7e247d237da342272c3d102b3b82f16a6af92e0ea30a  sensor-report-v2/bodies/02-design-example.json
 3a92511d775110c4ccd5e5cd71b1d9b505839332019c5e8d29747a7a72a8e1e9  sensor-report-v2/bodies/03-fahrenheit-home.json
