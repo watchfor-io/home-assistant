@@ -119,6 +119,8 @@ class DashboardExtras:
     def _save(self) -> None:
         self._store.async_delay_save(lambda: self.data, EXTRAS_SAVE_DELAY)
 
+    save = _save
+
 
 def automation_usage(hass: HomeAssistant, device_ids: set[str]) -> dict[str, bool]:
     """Automations that react to WatchFor, and whether any flashes or speaks.

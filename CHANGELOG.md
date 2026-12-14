@@ -4,6 +4,124 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.5.0 — 2026-12-14
+
+### Fixed
+
+- **A watch said "all OK" about sensors that were gone.** After a move from
+  ZHA to Zigbee2MQTT, watches over the old sensors reported "1 watched, all
+  OK" for hours, and sent that to WatchFor. The 15 minutes a sensor had to
+  be gone before it counted started over at every reload (any change from
+  the dashboard, any options change) and every restart, and meanwhile a
+  sensor that wasn't there counted as checked. Now the clock is kept across
+  reloads and restarts, and a sensor Home Assistant doesn't have is never
+  counted as OK: the watch says "Not in Home Assistant right now" and sends
+  nothing until it is back or counted as gone. The same for watches judged
+  by WatchFor's sensor groups, which also no longer send gone sensors as
+  offline members.
+- **Turning an integration off doesn't silence a watch.** A sensor whose
+  integration (or its device) is switched off can't report; that stays a
+  problem ("ZHA is turned off") and never reports "OK", also in a watch over
+  an area, device, label or integration (Home Assistant leaves such sensors
+  out of those, so the watch remembers them). Only a sensor you turned off
+  yourself is left out quietly.
+- **A watch never says "OK" about a sensor that can't report.** While a
+  sensor is unavailable for less than 15 minutes the watch waits; it
+  reports neither a problem nor "OK" for it. That note ("Can't report right
+  now") is shown on the card only, so a sensor that drops out for a minute
+  now and then never sends WatchFor a new report, and a watch whose only
+  sensor drops out keeps showing its last state instead of flickering to
+  unknown.
+- **A watch over an area, device, label or integration never says "nothing
+  to check" when its sensors were deleted.** Once everything it covered is
+  gone from Home Assistant, it works like a watch whose named sensors are
+  gone: an open incident is closed with "removed from Home Assistant", then
+  the to-do (or the wait) follows, and Repairs says the area is empty. It
+  stops waiting by itself once the area or device has a sensor again.
+- **Nothing is sent to a paused monitor.** A watch whose WatchFor monitor is
+  paused (by you, or by Home Assistant while the watch waits for a sensor)
+  sends no report of any kind until the monitor is resumed. The monitor's
+  status is read from WatchFor.
+- **Deleted devices leave the ignore lists.** A device or entity deleted
+  from Home Assistant drops out of *Ignored*, *until back online* and *Count
+  it anyway* by itself.
+
+### Changed
+
+- **A sensor that can't report is a problem in every custom watch.** A watch
+  now reports a problem at its own severity when one of its sensors has
+  been unavailable for 15 minutes or more (never longer, whatever the
+  watch's own "for"), with the integration that isn't running; a reload
+  doesn't start the 15 minutes over. Before, a "state is
+  on" watch (water leak, smoke, door) treated an unavailable sensor as
+  fine. Not in the first 15 minutes after a restart, and not while a
+  Zigbee2MQTT restart started from WatchFor is under way.
+
+### Added
+
+- **When a sensor disappears, you're told what happened and what to do.**
+  "Water leak detector is no longer in Home Assistant (deleted, renamed or
+  re-paired). WatchFor stopped checking it." A renamed entity is followed by
+  itself. A sensor that is still there but unavailable for 15 minutes is a
+  problem, with the integration that isn't running ("Zigbee2MQTT isn't
+  running"); a sensor you turned off is not an alarm.
+- **The same three fixes everywhere a gone sensor shows**: on the watch in
+  the dashboard, in *Needs attention*, in *Repairs* (a **Fix** button, one
+  issue per watch) and in *Configure › Edit or remove watches*.
+  **Replace…** offers sensors of the same kind, the best match first: the
+  same Zigbee device re-paired under another integration, or a Wi-Fi device
+  re-added, is one click. **Remove from this watch.** **Wait for a sensor**
+  keeps the watch quiet with its WatchFor monitor paused and its history
+  kept, and resumes when a sensor is picked; an empty watch can exist this
+  way.
+- **A move is one issue.** Three or more sensors of one integration gone
+  together give a single Repairs issue ("12 sensors from ZHA are gone.
+  Moved to Zigbee2MQTT?") that matches them by their Zigbee address and
+  fixes them in one step.
+- **When sensors disappear** (*Configure*): every sensor of a watch gone →
+  a warning incident (default), a critical incident, or a Home Assistant
+  notification only; some gone → a notice (default) or a warning incident;
+  a waiting watch that sees the same device again → ask (default) or use
+  it. A watch can set its own choice (*Critical* for your only smoke
+  detector). The incident works as a to-do: one incident, open until you
+  replace the sensor, remove it or let the watch wait. Resolving it in
+  WatchFor counts as "wait for a sensor" (once WatchFor confirms it is
+  resolved, not merely gone from the open list): the watch waits quietly
+  with its monitor paused, and no new incident opens. With "notification only" the
+  watch waits at once, with one notification and one Repairs issue. A
+  warning incident doesn't count against uptime; no gone sensor is ever
+  announced on a speaker or flashes the lights (the `watchfor_incident`
+  event carries `cause: sensors_gone`, and the blueprints skip it). A real
+  problem never folds into a gone-sensors incident: that one is closed
+  first. Reports carry `cause: sensors_gone`, the requested severity and
+  the Repairs link.
+- **Watches from before 0.5.0** whose sensors were already deleted get
+  their names and Zigbee addresses back from what Home Assistant's registry
+  keeps, so a move from ZHA to Zigbee2MQTT is matched by address there too.
+  The one-click suggestion needs the same device or clearly alike names; a
+  sensor that is merely new is only offered in Replace…. A kind guessed
+  from an old entity ID only words the message; it never narrows the
+  offers and is never sent to WatchFor.
+- **The very sensor back.** A watch waiting for a sensor that comes back
+  under its old entity ID (re-paired with the same address) offers it
+  first ("Water leak 2 is back in Home Assistant"), or takes it with *Use
+  it automatically*.
+- **Removing a waiting watch says what happens to its monitor**: delete it,
+  or keep it paused with its history.
+- **Ignored & paused**: a card below *Needs attention* lists everything
+  silenced (muted until back online, ignored for good, waiting for a sensor,
+  paused in WatchFor) with since when and one action each, and *Needs
+  attention* reminds you once when something has been silenced for 30 days,
+  or a muted device is still offline after 7.
+- **Zigbee2MQTT Availability tip.** With Availability off, a dead battery
+  sensor never turns unavailable and looks OK for good. When it's off and
+  you have such a sensor from Zigbee2MQTT, a calm tip (and a Repairs issue)
+  offers to turn it on, only when you click it; Zigbee2MQTT then needs a
+  restart, which WatchFor treats as planned (no alert, no announcement).
+  Only the answers to its own two requests are listened to.
+- **A deleted monitor's repair can remove the watch** instead of creating
+  the monitor again.
+
 ## 0.4.6 — 2026-12-13
 
 ### Fixed

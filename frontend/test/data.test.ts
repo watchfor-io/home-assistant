@@ -302,7 +302,8 @@ describe("dashboard strategy (v2)", () => {
 
   it("builds hero, attention+home health, monitors, servers on a 4-column full-width view", () => {
     const cfg = buildDashboard({ type: "custom:watchfor" }, p(3), "en");
-    expect(parts(cfg)).toEqual(["hero", "incidents", "row:attention+watches", "monitors", "hosts"]);
+    // 0.5.0: Ignored & paused sits below the pair (it renders nothing while empty).
+    expect(parts(cfg)).toEqual(["hero", "incidents", "row:attention+watches", "silenced", "monitors", "hosts"]);
     expect(view(cfg).max_columns).toBe(4);
     expect(view(cfg).sections.every((s) => s.column_span === 4)).toBe(true);
     expect(cfg.views).toHaveLength(1);

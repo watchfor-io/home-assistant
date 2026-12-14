@@ -46,6 +46,7 @@ from homeassistant.core import (
     State,
     callback,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -104,6 +105,7 @@ from .const import (
     PRESET_DEVICE_HEALTH,
     PRESET_SYSTEM_HEALTH,
     PRESET_ZIGBEE,
+    REPAIRS_URL,
     REPORT_SOON_MIN_GAP_SECONDS,
     REPORT_SOON_SECONDS,
     SIGNAL_PLAN_UPDATED,
@@ -117,8 +119,10 @@ from .const import (
     WATCH_GRACE_SECONDS,
     WATCH_KEEPALIVE_SECONDS,
 )
-from .report import build_report, card_items
+from .gone import GoneSensors
+from .report import CAUSE_SENSORS_GONE, build_report, card_items
 from .sensor_groups import Capabilities, ValuesSender, refused_backoff, timestamp
+from .sensors import GONE, sensor_status
 from .values import Envelope, home_name, sendable, units_system
 from .watches import (
     BackupEvaluator,
@@ -133,9 +137,9 @@ from .watches import (
     describe_rule,
     integration_name,
     memory_key,
-    missing_entities,
     watch_icon,
 )
+from .z2m import Z2mAvailability
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -163,8 +167,6 @@ ICON_HINTS_MDI: Final = {
     "custom": "mdi:eye-check-outline",
 }
 RESTART_WINDOW_SUFFIX: Final = "Home Assistant restart"
-# Repairs: a watch names entities Home Assistant no longer has.
-MISSING_ISSUE_PREFIX: Final = "watch_missing"
 # A heartbeat period WatchFor refused, with no minimum in its message: try this.
 INTERVAL_FALLBACK_SECONDS: Final = 300
 # "Check interval must be at least 3 min for heartbeat monitors on your plan."
@@ -491,13 +493,28 @@ class Runner:
     values_blocked_until: float = 0.0
     values_backoff: float = 0.0
     values_warned: bool = False
+    # 0.5.0: the open problem WatchFor has is only about gone sensors (maybe
+    # at another severity), and until when a rule change settles in WatchFor.
+    gone_fail_open: bool = False
+    settle_until: float | None = None
 
     @property
     def state(self) -> str:
         """ok, failing or unknown (for the card and diagnostics)."""
-        if self.result is None or self.result.ok is None:
+        ok = self.shown_ok
+        if ok is None:
             return "unknown"
-        return "ok" if self.result.ok else "failing"
+        return "ok" if ok else "failing"
+
+    @property
+    def shown_ok(self) -> bool | None:
+        """The outcome to show: a moment's doubt keeps what WatchFor was told."""
+        result = self.result
+        if result is None:
+            return None
+        if result.ok is None and result.hold:
+            return self.sent_ok
+        return result.ok
 
 
 # Options whose change doesn't reload the entry (nothing that runs uses them).
@@ -562,8 +579,13 @@ class HeartbeatManager:
         self._reconcile_failed: datetime | None = None
         self.booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
         self._reading_groups = False
-        # Missing entities per watch as last raised in Repairs.
-        self._missing_seen: dict[str, tuple[str, ...]] = {}
+        # Sensors that left Home Assistant (0.5.0).
+        self.gone = GoneSensors(self)
+        # A planned outage (a Zigbee2MQTT restart started from here): until
+        # then a new problem isn't reported (the last report stands).
+        self.quiet_until: datetime | None = None
+        # The Zigbee2MQTT Availability tip (0.5.0).
+        self.z2m = Z2mAvailability(hass, entry.entry_id)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -586,6 +608,7 @@ class HeartbeatManager:
             if self.booted_at is not None:
                 # Starting: integrations bring their entities late.
                 custom.missing_after += self.restart_grace
+            self.gone.configure(custom)
             return custom
         if key == PRESET_BACKUPS:
             return BackupEvaluator(self.hass, key, name, options)
@@ -735,44 +758,6 @@ class HeartbeatManager:
         self._notify()
 
     @callback
-    def _sync_missing(self, runner: Runner, evaluator: CustomEvaluator) -> None:
-        """A Repairs issue while a watch names entities Home Assistant lacks."""
-        missing = tuple(evaluator.missing)
-        if self._missing_seen.get(runner.key, ()) == missing:
-            return
-        self._missing_seen[runner.key] = missing
-        issue_id = f"{MISSING_ISSUE_PREFIX}_{self.entry.entry_id}_{runner.key}"
-        if not missing:
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-            return
-        shown = ", ".join(missing[:5]) + (" …" if len(missing) > 5 else "")
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            issue_id,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key="watch_entities_missing",
-            translation_placeholders={
-                "watch": runner.name,
-                "count": str(len(missing)),
-                "entities": shown,
-            },
-        )
-
-    @callback
-    def _drop_stale_missing_issues(self) -> None:
-        """Issues of watches removed since, or whose entities are all back."""
-        prefix = f"{MISSING_ISSUE_PREFIX}_{self.entry.entry_id}_"
-        keys = self._enabled_keys()
-        for domain, issue_id in list(ir.async_get(self.hass).issues):
-            if domain != DOMAIN or not issue_id.startswith(prefix):
-                continue
-            spec = keys.get(issue_id.removeprefix(prefix))
-            if spec is None or not missing_entities(self.hass, spec):
-                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-
-    @callback
     def _issue_heartbeat_failed(self, err: WatchForError, *, plan_limit: bool) -> None:
         ir.async_create_issue(
             self.hass,
@@ -806,7 +791,8 @@ class HeartbeatManager:
                 data={**self.entry.data, CONF_SENSOR_KEY_SALT: self.sensor_salt},
             )
         await self.async_provision_missing()
-        self._drop_stale_missing_issues()
+        await self.gone.async_load()
+        self.gone.drop_stale_issues()
         # The plan may have changed (an upgrade, a downgrade): fit the online
         # monitor's period now and whenever the plan is read again.
         self._plan_changed()
@@ -878,6 +864,16 @@ class HeartbeatManager:
             )
         )
         self._remove_stale_watch_entities()
+        self.gone.async_start()
+        if coordinator is not None:
+            coordinator.quiet_monitor = self.gone.quiet_monitor
+            coordinator.gone_monitor = self.gone.gone_monitor
+            coordinator.on_incident_resolved = self.gone.incident_resolved
+        try:
+            await self.z2m.async_start()
+        except HomeAssistantError as err:
+            # MQTT loaded but not set up (yet): the tip waits; WatchFor runs.
+            LOGGER.debug("Zigbee2MQTT tip not started: %s", err)
         self._notify()
         self._unsubs.append(async_at_started(self.hass, self._on_started))
 
@@ -922,13 +918,19 @@ class HeartbeatManager:
         except TimeoutError:
             LOGGER.debug("Sensor groups not read in time; the last answer stands")
             self._sync_all_values()
-        for runner in self.runners.values():
-            if runner.evaluator is None or runner.values is not None:
-                continue
-            if runner.evaluator.sends_keepalive:
-                await self._evaluate_and_ping(runner, force=True)
-            else:
-                await self._arm(runner)
+        self.gone.batching = True
+        try:
+            for runner in self.runners.values():
+                if runner.evaluator is None or runner.values is not None:
+                    continue
+                if runner.evaluator.sends_keepalive:
+                    await self._evaluate_and_ping(runner, force=True)
+                else:
+                    await self._arm(runner)
+        finally:
+            self.gone.batching = False
+        if not self._stopping:
+            self.gone.sync_round()
 
     async def _arm(self, runner: Runner) -> None:
         """Arm a "must happen by" schedule without counting as a check-in.
@@ -937,7 +939,7 @@ class HeartbeatManager:
         arms the schedule but is not a check-in, so a daily deadline alerts
         even if the event never happened yet.
         """
-        if runner.missing:
+        if runner.missing or await self.gone.async_paused(runner):
             return
         try:
             await send_ping(
@@ -993,6 +995,8 @@ class HeartbeatManager:
         self._stopping = True
         while self._unsubs:
             self._unsubs.pop()()
+        self.gone.async_stop()
+        self.z2m.async_stop()
         if self._hold_release is not None:
             self._hold_release()
             self._hold_release = None
@@ -1117,11 +1121,19 @@ class HeartbeatManager:
 
     async def _tick(self, now: datetime) -> None:
         self._background(self._refresh_sensor_groups(), "watchfor sensor groups")
-        for runner in list(self.runners.values()):
-            evaluator = runner.evaluator
-            if evaluator is None or not evaluator.sends_keepalive:
-                continue
-            await self._evaluate_and_ping(runner)
+        # Every watch first, then Repairs (a move is one issue, never a flash
+        # of per-watch ones).
+        self.gone.batching = True
+        try:
+            for runner in list(self.runners.values()):
+                evaluator = runner.evaluator
+                if evaluator is None or not evaluator.sends_keepalive:
+                    continue
+                await self._evaluate_and_ping(runner)
+        finally:
+            self.gone.batching = False
+        if not self._stopping:
+            self.gone.sync_round()
 
     async def _evaluate_and_ping(self, runner: Runner, *, force: bool = False) -> None:
         evaluator = runner.evaluator
@@ -1129,17 +1141,32 @@ class HeartbeatManager:
             return
         now = dt_util.utcnow()
         result = evaluator.evaluate(now)
-        changed = runner.result != result
+        if (
+            self.quiet_until is not None
+            and now < self.quiet_until
+            and result.ok is False
+            and (runner.result is None or runner.result.ok is not False)
+        ):
+            # A planned outage started from here (a Zigbee2MQTT restart): its
+            # offline devices are no news; the last result and report stand.
+            return
+        changed = runner.result != result or (
+            runner.result is not None and runner.result.note != result.note
+        )
         runner.result = result
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
             self._rearm(evaluator)
         if isinstance(evaluator, CustomEvaluator):
-            self._sync_missing(runner, evaluator)
+            self.gone.after_evaluate(runner, evaluator)
         if changed:
             self._notify()
         if runner.values is not None:
             # WatchFor judges this watch from the values; no v1 report.
+            return
+        if isinstance(
+            evaluator, CustomEvaluator
+        ) and not await self.gone.async_before_report(runner, result):
             return
         since_last = (
             (now - runner.last_ping).total_seconds() if runner.last_ping else None
@@ -1183,6 +1210,10 @@ class HeartbeatManager:
         self, runner: Runner, *, ok: bool, summary: str, again: bool = False
     ) -> str:
         """The structured ``watchfor.report/v1`` body of a ping."""
+        result = runner.result
+        gone = result is not None and (
+            result.gone_only or (result.silent and result.gone == "all")
+        )
         return build_report(
             source_name=(self.hass.config.location_name or "Home").strip() or "Home",
             version=VERSION,
@@ -1194,6 +1225,9 @@ class HeartbeatManager:
             include_ok=bool(self.entry.options.get(CONF_REPORT_OK_ITEMS, True)),
             instance=self.instance or None,
             values_capable=self.values_capable(runner),
+            cause=CAUSE_SENSORS_GONE if gone else None,
+            severity=result.severity if result and result.gone_only else None,
+            fix_url=REPAIRS_URL if gone else None,
         )
 
     async def _ping(
@@ -1201,9 +1235,11 @@ class HeartbeatManager:
     ) -> bool:
         """Send ``body`` (the summary line) as a structured report.
 
-        ``again`` repeats the last report (same state and summary).
+        ``again`` repeats the last report (same state and summary). Nothing
+        goes to a monitor paused in WatchFor (by a person, or by Home
+        Assistant while the watch waits for a sensor) until it is resumed.
         """
-        if runner.missing:
+        if runner.missing or await self.gone.async_paused(runner):
             return False
         try:
             await send_ping(
@@ -1240,7 +1276,53 @@ class HeartbeatManager:
             else (runner.result.reason if runner.result else None)
         )
         runner.last_error = None
+        if isinstance(runner.evaluator, CustomEvaluator) and not again:
+            self.gone.after_report(runner, ok=ok, result=runner.result)
         return True
+
+    # For GoneSensors (0.5.0).
+    ping = _ping
+
+    def issue_missing(self, runner: Runner) -> None:
+        """The monitor is gone from WatchFor: the recreate repair."""
+        self._issue_missing(runner)
+
+    def enabled_specs(self) -> dict[str, WatchSpec | None]:
+        """Enabled watches by key (None for built-in ones)."""
+        return self._enabled_keys()
+
+    def severity_of(self, runner: Runner) -> str:
+        """Critical or warning: the watch's own severity."""
+        return self._severity(runner)
+
+    @callback
+    def evaluate_later(self, runner: Runner, wait: float) -> None:
+        """Evaluate and report again in ``wait`` seconds (once)."""
+        if runner.timer is not None:
+            return
+
+        @callback
+        def later(_: datetime) -> None:
+            runner.timer = None
+            self._background(
+                self._evaluate_and_ping(runner), f"watchfor evaluate {runner.key}"
+            )
+
+        runner.timer = async_call_later(self.hass, wait, later)
+
+    @callback
+    def plan_quiet(self, until: datetime) -> None:
+        """A planned outage until then: devices going offline are no news."""
+        self.quiet_until = until
+        for runner in self.runners.values():
+            if isinstance(runner.evaluator, CustomEvaluator):
+                runner.evaluator.quiet_until = until
+
+    @callback
+    def update_options_quietly(self, options: dict[str, Any]) -> None:
+        """Change options that nothing running uses: no hold, no reload."""
+        self._options_at_start = dict(options)
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
 
     @callback
     def _issue_missing(self, runner: Runner) -> None:
@@ -1293,7 +1375,15 @@ class HeartbeatManager:
         evaluator = self._custom_watch(runner)
         if evaluator is None:
             return []
-        return sorted(e for e in evaluator.entity_ids if sendable(self.hass, e))
+        return sorted(e for e in self._present(evaluator) if sendable(self.hass, e))
+
+    def _present(self, evaluator: CustomEvaluator) -> list[str]:
+        """What a watch covers minus sensors gone from Home Assistant.
+
+        A gone sensor is never sent as a member (WatchFor would show it
+        offline for good); it is the watch's business (Repairs, the card).
+        """
+        return [e for e in evaluator.entity_ids if sensor_status(self.hass, e) != GONE]
 
     def values_blockers(self, runner: Runner) -> list[str]:
         """Entities that keep a custom watch from sensor groups (sorted ids).
@@ -1303,7 +1393,7 @@ class HeartbeatManager:
         evaluator = self._custom_watch(runner)
         if evaluator is None:
             return []
-        return sorted(e for e in evaluator.entity_ids if not sendable(self.hass, e))
+        return sorted(e for e in self._present(evaluator) if not sendable(self.hass, e))
 
     def values_capable(self, runner: Runner) -> bool:
         """Could WatchFor judge this whole watch from values (told in v1)?
@@ -1313,9 +1403,10 @@ class HeartbeatManager:
         part would be judged by nobody.
         """
         evaluator = self._custom_watch(runner)
-        if evaluator is None or not evaluator.entity_ids:
+        if evaluator is None or evaluator.spec.waiting:
             return False
-        return all(sendable(self.hass, e) for e in evaluator.entity_ids)
+        present = self._present(evaluator)
+        return bool(present) and all(sendable(self.hass, e) for e in present)
 
     def values_envelope(self, interval: int) -> Envelope:
         """Who sends: this home, this version, this instance."""
@@ -1699,6 +1790,9 @@ class HeartbeatManager:
         result: list[dict[str, Any]] = []
         for runner in self.runners.values():
             reason = runner.result.reason if runner.result else None
+            if runner.result is not None and runner.result.note:
+                # Can't report right now: told on the card only.
+                reason = ". ".join(filter(None, (reason, runner.result.note)))
             result.append(
                 {
                     "id": runner.key,
@@ -1727,6 +1821,7 @@ class HeartbeatManager:
                     **self._scope_facts(runner),
                     **self._backup_facts(runner),
                     "sensor_groups": self.sensor_groups_facts(runner),
+                    **self.gone.facts(runner),
                 }
             )
         return result

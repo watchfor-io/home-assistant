@@ -6,9 +6,11 @@ from collections.abc import AsyncGenerator, Generator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import itertools
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -65,6 +67,7 @@ CUSTOM_WATCH: dict[str, Any] = {
     "severity": "critical",
 }
 
+FREEZER_ENTITY = "sensor.freezer_temperature"
 HEARTBEATS: dict[str, dict[str, str]] = {
     key: {
         "monitor_id": f"hb_{key}",
@@ -562,7 +565,14 @@ def mock_config_entry() -> MockConfigEntry:
 
 
 async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> MockConfigEntry:
-    """Set up an entry and let the first heartbeat round finish."""
+    """Set up an entry and let the first heartbeat round finish.
+
+    The default custom watch's freezer sensor is there (0.5.0: a sensor that
+    isn't in Home Assistant is never reported as OK); a test that wants it
+    gone or different sets it first.
+    """
+    if hass.states.get(FREEZER_ENTITY) is None:
+        hass.states.async_set(FREEZER_ENTITY, "-18", {"unit_of_measurement": "°C"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -578,3 +588,49 @@ async def init_integration(
 ) -> MockConfigEntry:
     """Set up the integration with the fake organization."""
     return await setup_entry(hass, mock_config_entry)
+
+
+# 0.5.0: Home Assistant's MQTT helpers as the Zigbee2MQTT tip uses them.
+class FakeMqtt:
+    """Home Assistant's MQTT helpers, as far as the tip uses them."""
+
+    def __init__(self) -> None:
+        self.subs: dict[str, list[Any]] = {}
+        self.published: list[tuple[str, str]] = []
+
+    async def subscribe(
+        self, hass: HomeAssistant, topic: str, callback: Any, *a: Any, **kw: Any
+    ) -> Any:
+        self.subs.setdefault(topic, []).append(callback)
+        return lambda: self.subs[topic].remove(callback)
+
+    async def publish(
+        self, hass: HomeAssistant, topic: str, payload: str, *a: Any, **kw: Any
+    ) -> None:
+        self.published.append((topic, payload))
+
+    def fire(self, topic: str, payload: str) -> None:
+        for pattern, callbacks in list(self.subs.items()):
+            if pattern == topic or (
+                pattern.endswith("/#") and topic.startswith(pattern[:-1])
+            ):
+                for callback in list(callbacks):
+                    callback(SimpleNamespace(payload=payload, topic=topic))
+
+
+@pytest.fixture
+def fake_mqtt(hass: HomeAssistant) -> Generator[FakeMqtt]:
+    from homeassistant.components import mqtt  # noqa: PLC0415
+
+    fake = FakeMqtt()
+    mqtt_entry = MockConfigEntry(domain="mqtt")
+    mqtt_entry.add_to_hass(hass)
+    mqtt_entry.mock_state(hass, ConfigEntryState.LOADED)
+    hass.config.components.add("mqtt")
+    with (
+        patch.object(mqtt, "async_subscribe", fake.subscribe),
+        patch.object(mqtt, "async_publish", fake.publish),
+    ):
+        yield fake
+    # Not a real MQTT entry: nothing to unload.
+    mqtt_entry.mock_state(hass, ConfigEntryState.NOT_LOADED)

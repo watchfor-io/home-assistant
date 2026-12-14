@@ -61,8 +61,13 @@ from .coordinator import WatchForConfigEntry, WatchForCoordinator
 from .dashboard import async_remove_dashboard, async_sync_dashboard
 from .entity import device_model, org_device_name
 from .extras import DashboardExtras, async_remove_extras
-from .heartbeats import (
+from .gone import (
     MISSING_ISSUE_PREFIX,
+    MOVED_ISSUE_PREFIX,
+    NEW_SENSOR_ISSUE_PREFIX,
+    WAITING_ISSUE_PREFIX,
+)
+from .heartbeats import (
     HeartbeatManager,
     async_delete_entry_monitors,
     async_ensure_alive_pinger,
@@ -70,10 +75,13 @@ from .heartbeats import (
 )
 from .runtime import WatchForRuntime
 from .sensor import ENABLED_SINCE_0_2_0
+from .sensors import async_remove_shared_memory
+from .sensors_ws import async_setup_sensors_ws
 from .services import async_setup_services
 from .settings import async_setup_settings
 from .watches import async_remove_memory
 from .websocket import async_setup_websocket
+from .z2m import ISSUE_PREFIX as Z2M_ISSUE_PREFIX
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -89,6 +97,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_setup_websocket(hass)
     async_setup_settings(hass)
+    async_setup_sensors_ws(hass)
     await async_register_card(hass)
     return True
 
@@ -273,12 +282,29 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     """
     async_stop_alive_pinger(hass, entry.entry_id)
     async_delete_issues(hass, entry.entry_id)
+    prefixes = tuple(
+        f"{prefix}_{entry.entry_id}_"
+        for prefix in (
+            MISSING_ISSUE_PREFIX,
+            MOVED_ISSUE_PREFIX,
+            NEW_SENSOR_ISSUE_PREFIX,
+            WAITING_ISSUE_PREFIX,
+        )
+    )
+    others = [
+        e
+        for e in hass.config_entries.async_entries(DOMAIN)
+        if e.entry_id != entry.entry_id
+    ]
     for domain, issue_id in list(ir.async_get(hass).issues):
-        if domain == DOMAIN and issue_id.startswith(
-            f"{MISSING_ISSUE_PREFIX}_{entry.entry_id}_"
+        if domain == DOMAIN and (
+            issue_id.startswith(prefixes)
+            # One Zigbee2MQTT tip per install: it goes with the last entry.
+            or (not others and issue_id.startswith(f"{Z2M_ISSUE_PREFIX}_"))
         ):
             ir.async_delete_issue(hass, DOMAIN, issue_id)
     await async_remove_memory(hass, entry.entry_id)
+    await async_remove_shared_memory(hass, entry.entry_id)
     await async_remove_extras(hass, entry.entry_id)
     await async_remove_dashboard(hass, entry)
     heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})

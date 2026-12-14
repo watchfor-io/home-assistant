@@ -468,6 +468,70 @@ export function ownerEntries(variant = "") {
         url: "https://watchfor.io/dashboard/organization/monitors/hb-door?tab=alerting",
       };
   }
+  // 0.5.0: sensors gone from Home Assistant (the owner's ZHA → Zigbee2MQTT move), a watch waiting for a sensor,
+  // one paused in WatchFor, the Zigbee2MQTT Availability tip and Ignored & paused with its reminder.
+  if (variant.startsWith("gone050")) {
+    const set = (id, fields) => {
+      const w = watchList.find((x) => x.id === id);
+      if (w) Object.assign(w, fields);
+    };
+    const lt = new URLSearchParams(location.search).get("lang") === "lt";
+    const leakName = lt ? "Vonios nuotėkio jutiklis" : "Water leak detector";
+    set("water", {
+      state: "failing",
+      severity: "warning",
+      problems: 1,
+      items: [{ kind: "removed", name: leakName, state: "removed", since: iso(t - 41 * MIN), entity_id: "binary_sensor.lumi_lumi_sensor_wleak_aq1_ias_zone" }],
+      reason: `${leakName} was removed from Home Assistant (deleted, renamed or re-paired). WatchFor stopped checking it.`,
+      missing: ["binary_sensor.lumi_lumi_sensor_wleak_aq1_ias_zone"],
+      sensors_gone: [
+        {
+          entity_id: "binary_sensor.lumi_lumi_sensor_wleak_aq1_ias_zone",
+          name: leakName,
+          since: iso(t - 41 * MIN),
+          safety: "leak",
+          suggestion: { entity_id: "binary_sensor.water_leak_2_water_leak", name: lt ? "Vandens nuotėkis 2" : "Water leak 2", reason: "same_device", strong: true, integration: "mqtt" },
+        },
+      ],
+      gone_mode: "warning",
+    });
+    set("smoke", {
+      state: "unknown",
+      reason: "Waiting for a sensor: pair one and pick it in this watch",
+      problems: 0,
+      items: [],
+      waiting: true,
+      waiting_for: [{ entity_id: "binary_sensor.smoke_detector_1_smoke", name: lt ? "Dūmų detektorius 1" : "Smoke detector 1" }],
+      sensors_gone: [],
+    });
+    set("door", {
+      state: "ok",
+      reason: "2 watched, all OK. No longer in Home Assistant (1): Motion sensor PIR 1",
+      problems: 0,
+      items: [],
+      missing: ["binary_sensor.motionsensorpir1_opening"],
+      sensors_gone: [{ entity_id: "binary_sensor.motionsensorpir1_opening", name: lt ? "Judesio jutiklis PIR 1" : "Motion sensor PIR 1", since: iso(t - 38 * MIN), safety: null, suggestion: null }],
+    });
+    set("appliance", { state: "ok", paused_in_watchfor: true, sensors_gone: [] });
+    const D = 86_400_000;
+    extras = { ...(extras ?? {}) };
+    const entryFields = {
+      z2m_availability: { state: variant === "gone050-restart" ? "restart" : "off", dismissed: false, hours: 25, sensors: 3, url: "/hassio/ingress/45df7312_zigbee2mqtt" },
+      silenced: {
+        rows: [
+          { group: "muted", kind: "device", key: "dev:garage", name: lt ? "Garažo durų jutiklis" : "Garage door sensor", action: "unsnooze_device", id: "dev-garage", since: iso(t - 12 * D), offline_since: iso(t - 12 * D), still_offline: true, stale: true },
+          { group: "muted", kind: "battery", key: "bat:lock", name: lt ? "Spynos baterija" : "Front door lock battery", action: "unsnooze_battery", id: "sensor.lock_battery", since: iso(t - 2 * D), stale: false },
+          { group: "ignored", kind: "device", key: "exd:plug", name: lt ? "Senas virtuvės kištukas" : "Old kitchen plug", action: "include_device", id: "dev-old", since: iso(t - 45 * D), by: "Anna", stale: true },
+          { group: "ignored", kind: "media", key: "med:tv", name: "Samsung Q77AA 75 TV", action: "count_media_device", id: "dev-tv", since: iso(t - 6 * D), hint: "tv", stale: false },
+          { group: "waiting", kind: "watch", key: "wait:smoke", name: lt ? "Dūmai, dujos ar CO" : "Smoke, gas or CO alarm", action: "pick", watch: "smoke", since: iso(t - 3 * 3_600_000), stale: false },
+          { group: "paused", kind: "monitor", key: "mon:appliance", name: lt ? "Prietaisas praneša apie problemą" : "Appliance reports a problem", action: "resume", watch: "appliance", monitor_id: "hb-appliance", since: iso(t - 33 * D), stale: true },
+        ],
+        reminder: { count: 3, signature: "demo" },
+      },
+    };
+    const out = [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: 0, open_incidents: incidents.length, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras, ...entryFields }];
+    return out;
+  }
   if (variant === "nohosts") hostList = [];
   if (variant === "nomonitors") {
     mlist = mlist.filter((m) => m.id === "hb-devices");
@@ -717,6 +781,24 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         });
       }
       if (msg.type === "watchfor/status") return Promise.resolve(payload());
+      if (msg.type === "watchfor/sensors/candidates") {
+        return new Promise((res) =>
+          setTimeout(
+            () =>
+              res({
+                candidates: [
+                  { entity_id: "binary_sensor.water_leak_2_water_leak", name: "Water leak 2", reason: "same_device", strong: true, integration: "mqtt" },
+                  { entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak", reason: "new", strong: false, integration: "mqtt" },
+                  { entity_id: "binary_sensor.kitchen_leak_water_leak", name: "Kitchen leak", reason: "similar_name", strong: false, integration: "mqtt" },
+                ],
+              }),
+            150,
+          ),
+        );
+      }
+      if (msg.type === "watchfor/sensors/fix") return new Promise((res) => setTimeout(() => res({ changed: [`${msg.watch}: ${msg.action}`] }), 200));
+      if (msg.type === "watchfor/z2m/availability") return new Promise((res) => setTimeout(() => res({ restart_required: msg.action === "enable" }), 200));
+      if (msg.type === "watchfor/silenced/dismiss") return Promise.resolve({ dismissed: msg.signature });
       if (msg.type === "watchfor/tips/dismiss") {
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
         state.dismissed = [...(state.dismissed ?? []), msg.tip];

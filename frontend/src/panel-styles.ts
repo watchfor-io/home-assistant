@@ -733,6 +733,76 @@ export const panelStyles = css`
     gap: 2px;
     flex: none;
   }
+  /* 0.5.0: Ignored & paused. */
+  .sil-group {
+    margin-top: 10px;
+  }
+  .sil-group .xh {
+    margin: 0 0 4px;
+  }
+  .sil-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .sil-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 10px;
+  }
+  .sil-row.stale {
+    background: color-mix(in srgb, var(--wf-warn) 8%, transparent);
+  }
+  .sil-text {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 1px;
+  }
+  .sil-name {
+    font-weight: var(--wf-fw-medium);
+    overflow-wrap: anywhere;
+  }
+  .sil-side {
+    color: var(--secondary-text-color);
+    font-size: var(--wf-fs-s);
+  }
+  .sil-stale {
+    color: color-mix(in srgb, var(--wf-warn) 60%, var(--wf-text));
+    font-size: var(--wf-fs-s);
+  }
+  .xtip.sil-rem {
+    margin: 8px 0 0;
+    background: color-mix(in srgb, var(--wf-text) 4%, transparent);
+    border-color: color-mix(in srgb, var(--wf-text) 12%, transparent);
+  }
+  /* 0.5.0: a watch's gone sensors and their fixes, under its attention row. */
+  .dev-gone {
+    margin: 0 8px 10px 56px;
+  }
+  @media (max-width: 520px) {
+    .dev-gone {
+      margin-inline-start: 12px;
+    }
+  }
+  /* The Zigbee2MQTT tip sits under the problems too, not only when all is clear. */
+  .xtip.z2m {
+    margin: 8px 0 0;
+    flex-wrap: wrap;
+  }
+  .xtip.z2m .xt {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .xtip.z2m .xa {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-inline-start: 34px;
+  }
   .dev-list {
     margin: 0 8px 10px 56px;
     padding: 4px 12px;

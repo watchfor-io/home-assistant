@@ -155,7 +155,8 @@
           "devices": "Device health and Zigbee",
           "monitors": "Monitors shown in Home Assistant",
           "ai": "Connect AI assistants",
-          "advanced": "Advanced settings"
+          "advanced": "Advanced settings",
+          "gone": "When sensors disappear"
         },
         "menu_option_descriptions": {
           "add_watch": "Alert from outside when something in your home is wrong — a leak, a door left open, a freezer too warm.",
@@ -165,7 +166,8 @@
           "devices": "Which integrations device health watches, leftovers to ignore, Zigbee coordinators.",
           "monitors": "Which WatchFor monitors become devices here, and the sidebar dashboard.",
           "ai": "Ask an AI assistant “What's down?” or let it acknowledge incidents.",
-          "advanced": "Timings, thresholds, ignored devices and what happens on removal."
+          "advanced": "Timings, thresholds, ignored devices and what happens on removal.",
+          "gone": "What a watch does when a sensor is deleted, renamed or re-paired."
         }
       },
       "add_watch": {
@@ -195,7 +197,8 @@
           "for_minutes": "Lasts at least",
           "stale_hours": "Silent for more than",
           "stale_basis": "Count as a sign of life",
-          "severity": "How urgent"
+          "severity": "How urgent",
+          "gone_action": "If every sensor of this watch is gone"
         },
         "data_description": {
           "below_value": "A number in the entity's own unit, e.g. 20 for 20 %.",
@@ -205,7 +208,8 @@
           "attribute": "As shown under Attributes in the entity's details.",
           "for_minutes": "Ignore short blips: alert only when it lasts this long.",
           "stale_basis": "What counts as the entity still being alive.",
-          "severity": "Critical alerts can page you; warnings are quieter."
+          "severity": "Critical alerts can page you; warnings are quieter.",
+          "gone_action": "For example Critical for your only smoke detector."
         }
       },
       "watch_schedule": {
@@ -379,6 +383,43 @@
           "extra_tags": "Added to every WatchFor monitor this Home Assistant creates, e.g. to group several homes.",
           "remove_mode": "What happens to the WatchFor monitors this Home Assistant created."
         }
+      },
+      "gone": {
+        "title": "When sensors disappear",
+        "description": "A sensor can leave Home Assistant: a device removed, an integration replaced (ZHA → Zigbee2MQTT), an entity renamed. A renamed one is followed by itself; for the others you choose here.\n\nAn incident works as a to-do: it stays open until you replace the sensor, remove it from the watch or let the watch wait for a sensor. Resolving it in WatchFor counts as \"wait for a sensor\": the watch then waits, quietly, with its WatchFor monitor paused. With \"notification only\" the watch waits for a sensor at once, and Repairs asks you what to do.",
+        "data": {
+          "gone_all": "Every sensor of a watch is gone",
+          "gone_some": "Some sensors of a watch are gone",
+          "gone_new_sensor": "A waiting watch finds the same sensor again"
+        },
+        "data_description": {
+          "gone_all": "The watch protects nothing until you act. A warning incident is visible in WatchFor and doesn't count against uptime; a removed sensor is never announced on a speaker.",
+          "gone_some": "The watch keeps checking the others.",
+          "gone_new_sensor": "The same device re-paired (same Zigbee or network address)."
+        }
+      },
+      "sensor": {
+        "title": "“{name}” is no longer in Home Assistant",
+        "description": "“{watch}” watched **{name}** (`{entity_id}`). It was deleted, renamed or re-paired, so WatchFor stopped checking it.\n\nWhat should the watch do?",
+        "menu_options": {
+          "use_suggestion": "Use {suggestion} instead",
+          "replace": "Replace it with another sensor…",
+          "remove": "Remove it from this watch",
+          "wait": "Wait for a sensor"
+        },
+        "menu_option_descriptions": {
+          "use_suggestion": "{suggestion_id} looks like the same sensor, re-paired or added recently.",
+          "replace": "Pick the sensor that takes its place.",
+          "remove": "The watch keeps checking its other sensors. If none is left, it waits for one.",
+          "wait": "Keep the watch quiet until a new sensor is picked or the same one comes back. Its WatchFor monitor is paused, its history kept."
+        }
+      },
+      "replace": {
+        "title": "Replace “{name}”",
+        "description": "Pick the sensor “{watch}” watches instead of {name}. Sensors of the same kind are offered; the best match is filled in.",
+        "data": {
+          "replacement": "New sensor"
+        }
       }
     },
     "error": {
@@ -392,7 +433,9 @@
       "ai_done": "Nothing changed. WatchFor's tools stay available to your AI assistant.",
       "mcp_ready": "Ready. Now add the Model Context Protocol integration (Settings › Devices & services › Add integration, or [this link]({start_url})), paste {mcp_url}, choose **WatchFor** when asked for credentials and approve access. Then enable it under your conversation agent's settings.",
       "mcp_failed": "Couldn't prepare the sign-in: {error}",
-      "not_loaded": "WatchFor isn't running right now (check the connection), so watches can't be changed."
+      "not_loaded": "WatchFor isn't running right now (check the connection), so watches can't be changed.",
+      "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+      "failed": "Couldn't change the watch: {error}"
     }
   },
   "selector": {
@@ -448,7 +491,8 @@
         "edit": "Edit",
         "remove_delete": "Remove and delete its WatchFor monitor",
         "remove_pause": "Remove and pause its WatchFor monitor (keep history)",
-        "remove_keep": "Remove, keep the WatchFor monitor"
+        "remove_keep": "Remove, keep the WatchFor monitor",
+        "fix_sensors": "Fix missing sensors"
       }
     },
     "remove_mode": {
@@ -456,6 +500,33 @@
         "delete": "Delete the monitors it created",
         "pause": "Pause them (keep history)",
         "keep": "Keep them running"
+      }
+    },
+    "gone_all": {
+      "options": {
+        "critical": "Critical incident",
+        "warning": "Warning incident",
+        "notify": "Home Assistant notification only"
+      }
+    },
+    "gone_some": {
+      "options": {
+        "notice": "A notice on the watch and in Repairs",
+        "warning": "Warning incident"
+      }
+    },
+    "gone_new_sensor": {
+      "options": {
+        "ask": "Ask me",
+        "auto": "Use it automatically"
+      }
+    },
+    "gone_action": {
+      "options": {
+        "default": "As set in “When sensors disappear”",
+        "critical": "Critical incident",
+        "warning": "Warning incident",
+        "notify": "Home Assistant notification only"
       }
     }
   },
@@ -815,6 +886,14 @@
           "confirm": {
             "title": "Create it again?",
             "description": "The WatchFor monitor behind “{watch}” no longer exists, so this watch can't alert. Create a new one?"
+          },
+          "init": {
+            "title": "The WatchFor monitor of “{watch}” was deleted",
+            "description": "The WatchFor monitor behind “{watch}” no longer exists, so this watch can't alert.",
+            "menu_options": {
+              "confirm": "Create the monitor again",
+              "remove_watch": "Remove the watch"
+            }
           }
         },
         "abort": {
@@ -837,6 +916,249 @@
         },
         "abort": {
           "failed": "Couldn't change it: {error}"
+        }
+      }
+    },
+    "watch_sensors_gone": {
+      "title": "{watch}: “{entities}” is no longer in Home Assistant",
+      "fix_flow": {
+        "step": {
+          "sensor": {
+            "title": "“{name}” is no longer in Home Assistant",
+            "description": "“{watch}” watched **{name}** (`{entity_id}`). It was deleted, renamed or re-paired, so WatchFor stopped checking it.\n\nWhat should the watch do?",
+            "menu_options": {
+              "use_suggestion": "Use {suggestion} instead",
+              "replace": "Replace it with another sensor…",
+              "remove": "Remove it from this watch",
+              "wait": "Wait for a sensor"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} looks like the same sensor, re-paired or added recently.",
+              "replace": "Pick the sensor that takes its place.",
+              "remove": "The watch keeps checking its other sensors. If none is left, it waits for one.",
+              "wait": "Keep the watch quiet until a new sensor is picked or the same one comes back. Its WatchFor monitor is paused, its history kept."
+            }
+          },
+          "replace": {
+            "title": "Replace “{name}”",
+            "description": "Pick the sensor “{watch}” watches instead of {name}. Sensors of the same kind are offered; the best match is filled in.",
+            "data": {
+              "replacement": "New sensor"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+          "failed": "Couldn't change the watch: {error}"
+        }
+      }
+    },
+    "watch_sensors_gone_many": {
+      "title": "{watch}: {count} sensors are no longer in Home Assistant",
+      "fix_flow": {
+        "step": {
+          "sensor": {
+            "title": "“{name}” is no longer in Home Assistant",
+            "description": "“{watch}” watched **{name}** (`{entity_id}`). It was deleted, renamed or re-paired, so WatchFor stopped checking it.\n\nWhat should the watch do?",
+            "menu_options": {
+              "use_suggestion": "Use {suggestion} instead",
+              "replace": "Replace it with another sensor…",
+              "remove": "Remove it from this watch",
+              "wait": "Wait for a sensor"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} looks like the same sensor, re-paired or added recently.",
+              "replace": "Pick the sensor that takes its place.",
+              "remove": "The watch keeps checking its other sensors. If none is left, it waits for one.",
+              "wait": "Keep the watch quiet until a new sensor is picked or the same one comes back. Its WatchFor monitor is paused, its history kept."
+            }
+          },
+          "replace": {
+            "title": "Replace “{name}”",
+            "description": "Pick the sensor “{watch}” watches instead of {name}. Sensors of the same kind are offered; the best match is filled in.",
+            "data": {
+              "replacement": "New sensor"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+          "failed": "Couldn't change the watch: {error}"
+        }
+      }
+    },
+    "watch_waiting": {
+      "title": "{watch} is waiting for a sensor",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{watch} is waiting for a sensor",
+            "description": "Every sensor of “{watch}” left Home Assistant, so it waits for a sensor: nothing is checked, its WatchFor monitor is paused and its history kept.",
+            "menu_options": {
+              "pick": "Pick a sensor…",
+              "keep_waiting": "Keep waiting (no more reminders)",
+              "remove_delete": "Remove and delete its WatchFor monitor",
+              "remove_pause": "Remove and pause its WatchFor monitor (keep history)"
+            },
+            "menu_option_descriptions": {
+              "pick": "The watch checks it from now on; its WatchFor monitor is resumed.",
+              "keep_waiting": "For when you'll pair a new sensor later."
+            }
+          },
+          "pick": {
+            "title": "Pick a sensor for {watch}",
+            "description": "Sensors of the same kind are offered.",
+            "data": {
+              "replacement": "Sensor"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+          "failed": "Couldn't change the watch: {error}"
+        }
+      }
+    },
+    "sensors_moved": {
+      "title": "{count} sensors from {from} are gone. Moved to {to}?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{count} sensors from {from} are gone",
+            "description": "Looks like you moved them to {to}. WatchFor found the same device for {matched} of them:\n\n{rows}\n\nUse these, go through them one by one, or let the watches wait for sensors.",
+            "menu_options": {
+              "use_matches": "Use the matches (the others wait)",
+              "one_by_one": "One by one…",
+              "wait_all": "Wait for sensors"
+            }
+          },
+          "sensor": {
+            "title": "“{name}” is no longer in Home Assistant",
+            "description": "“{watch}” watched **{name}** (`{entity_id}`). It was deleted, renamed or re-paired, so WatchFor stopped checking it.\n\nWhat should the watch do?",
+            "menu_options": {
+              "use_suggestion": "Use {suggestion} instead",
+              "replace": "Replace it with another sensor…",
+              "remove": "Remove it from this watch",
+              "wait": "Wait for a sensor"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} looks like the same sensor, re-paired or added recently.",
+              "replace": "Pick the sensor that takes its place.",
+              "remove": "The watch keeps checking its other sensors. If none is left, it waits for one.",
+              "wait": "Keep the watch quiet until a new sensor is picked or the same one comes back. Its WatchFor monitor is paused, its history kept."
+            }
+          },
+          "replace": {
+            "title": "Replace “{name}”",
+            "description": "Pick the sensor “{watch}” watches instead of {name}. Sensors of the same kind are offered; the best match is filled in.",
+            "data": {
+              "replacement": "New sensor"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+          "failed": "Couldn't change the watch: {error}"
+        }
+      }
+    },
+    "new_sensor": {
+      "title": "“{watch}” can use {new} instead of {old}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Use the new sensor?",
+            "description": "`{entity_id}` looks like the same device the watch waits for. Use it? The watch starts checking it and its WatchFor monitor is resumed."
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+          "failed": "Couldn't change the watch: {error}"
+        }
+      }
+    },
+    "sensor_back": {
+      "title": "“{watch}”: {old} is back in Home Assistant",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Check {old} again?",
+            "description": "`{entity_id}` is the very sensor this watch waits for, back in Home Assistant. Check it again? The watch starts checking it and its WatchFor monitor is resumed."
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nothing to fix: the sensors are back, or the watch changed.",
+          "failed": "Couldn't change the watch: {error}"
+        }
+      }
+    },
+    "z2m_availability": {
+      "title": "Zigbee2MQTT won't tell when a battery sensor goes silent",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Turn on Availability in Zigbee2MQTT?",
+            "description": "Zigbee2MQTT doesn't report when a battery sensor goes silent, so a dead leak sensor would still look OK. {count} of your sensors depend on this.\n\nTurn on Availability?",
+            "menu_options": {
+              "turn_on": "Turn on",
+              "in_z2m": "I'll do it in Zigbee2MQTT",
+              "not_now": "Not now"
+            }
+          },
+          "turn_on": {
+            "title": "Turn on Availability",
+            "description": "WatchFor asks Zigbee2MQTT to turn on Availability. Then a device that stops reporting shows as unavailable, and your watches notice it.\n\n- Battery devices that check in rarely may show as offline after about {hours} hours. You can change that time in Zigbee2MQTT (Settings › Availability).\n- Zigbee2MQTT needs a restart for this to take effect."
+          },
+          "restart": {
+            "title": "Restart Zigbee2MQTT?",
+            "description": "Zigbee2MQTT needs a restart for Availability to take effect (about 30 s without Zigbee). WatchFor treats it as planned: no alerts, no announcements.",
+            "menu_options": {
+              "restart_now": "Restart now",
+              "later": "Later"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT isn't reachable from Home Assistant right now. Try again once it runs.",
+          "z2m_failed": "Zigbee2MQTT didn't accept it: {error}",
+          "z2m_restart_later": "Availability is turned on and takes effect when Zigbee2MQTT restarts.",
+          "z2m_in_z2m": "Open Zigbee2MQTT ([{url}]({url})) › Settings › Availability, and turn it on. This notice goes away once it is on.",
+          "z2m_not_now": "OK, not now. WatchFor won't bring it up again."
+        }
+      }
+    },
+    "z2m_restart": {
+      "title": "Zigbee2MQTT needs a restart for Availability to take effect",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Turn on Availability in Zigbee2MQTT?",
+            "description": "Zigbee2MQTT doesn't report when a battery sensor goes silent, so a dead leak sensor would still look OK. {count} of your sensors depend on this.\n\nTurn on Availability?",
+            "menu_options": {
+              "turn_on": "Turn on",
+              "in_z2m": "I'll do it in Zigbee2MQTT",
+              "not_now": "Not now"
+            }
+          },
+          "turn_on": {
+            "title": "Turn on Availability",
+            "description": "WatchFor asks Zigbee2MQTT to turn on Availability. Then a device that stops reporting shows as unavailable, and your watches notice it.\n\n- Battery devices that check in rarely may show as offline after about {hours} hours. You can change that time in Zigbee2MQTT (Settings › Availability).\n- Zigbee2MQTT needs a restart for this to take effect."
+          },
+          "restart": {
+            "title": "Restart Zigbee2MQTT?",
+            "description": "Zigbee2MQTT needs a restart for Availability to take effect (about 30 s without Zigbee). WatchFor treats it as planned: no alerts, no announcements.",
+            "menu_options": {
+              "restart_now": "Restart now",
+              "later": "Later"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT isn't reachable from Home Assistant right now. Try again once it runs.",
+          "z2m_failed": "Zigbee2MQTT didn't accept it: {error}",
+          "z2m_restart_later": "Availability is turned on and takes effect when Zigbee2MQTT restarts.",
+          "z2m_in_z2m": "Open Zigbee2MQTT ([{url}]({url})) › Settings › Availability, and turn it on. This notice goes away once it is on.",
+          "z2m_not_now": "OK, not now. WatchFor won't bring it up again."
         }
       }
     }

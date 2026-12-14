@@ -138,6 +138,47 @@ export interface WfWatch {
   missing?: string[] | null;
   /** Backups (0.4.5+): when the last successful backup was. */
   last_success_at?: string | null;
+  /** 0.5.0+: sensors gone from Home Assistant (counted), with the best replacement found. */
+  sensors_gone?: WfGoneSensor[] | null;
+  /** 0.5.0+: sensors turned off by the person (not checked). */
+  sensors_off?: { entity_id: string; name: string }[] | null;
+  /** 0.5.0+: sensors that can't report, with the integration that isn't running (if known). */
+  cant_report?: { entity_id: string; name: string; integration?: string | null; turned_off?: boolean | null }[] | null;
+  /** 0.5.0+: waiting for a sensor (its monitor paused, history kept), and the sensors it waits to replace. */
+  waiting?: boolean | null;
+  waiting_for?: { entity_id: string; name: string }[] | null;
+  /** 0.5.0+: its monitor was paused in WatchFor by a person (Home Assistant sends nothing). */
+  paused_in_watchfor?: boolean | null;
+  /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
+  gone_mode?: string | null;
+  fix_url?: string | null;
+}
+
+export interface WfCandidate {
+  entity_id: string;
+  name: string;
+  /** same_sensor | same_device | similar_name | new | same_kind */
+  reason?: string | null;
+  strong?: boolean | null;
+  integration?: string | null;
+}
+
+export interface WfGoneSensor {
+  entity_id: string;
+  name: string;
+  since?: string | null;
+  /** leak or smoke: nothing protects that spot now. */
+  safety?: "leak" | "smoke" | string | null;
+  suggestion?: WfCandidate | null;
+}
+
+/** 0.5.0+: Zigbee2MQTT's Availability is off (or waiting for a restart) and a sensor here would miss it. */
+export interface WfZ2mAvailability {
+  state: "off" | "restart" | "on" | string;
+  dismissed?: boolean | null;
+  hours?: number | null;
+  sensors?: number | null;
+  url?: string | null;
 }
 
 /** What "Needs attention" adds when all is clear (integration 0.4.5+): only data the integration already has. */
@@ -217,6 +258,28 @@ export interface WfEntry {
   hosts?: WfHost[] | null;
   watches?: WfWatch[] | null;
   extras?: WfExtras | null;
+  /** 0.5.0+: the Zigbee2MQTT Availability tip (null when there's nothing to offer). */
+  z2m_availability?: WfZ2mAvailability | null;
+  /** 0.5.0+: Ignored & paused, and the "silenced for a while" reminder. */
+  silenced?: { rows?: WfSilencedRow[] | null; reminder?: { count: number; signature: string } | null } | null;
+}
+
+export interface WfSilencedRow {
+  group: "muted" | "ignored" | "waiting" | "paused" | string;
+  kind: "device" | "battery" | "entity" | "media" | "watch" | "monitor" | string;
+  key: string;
+  name: string;
+  /** unsnooze_device | unsnooze_battery | include_device | include_entity | count_media_device | pick | resume */
+  action: string;
+  id?: string | null;
+  watch?: string | null;
+  monitor_id?: string | null;
+  since?: string | null;
+  by?: string | null;
+  offline_since?: string | null;
+  still_offline?: boolean | null;
+  stale?: boolean | null;
+  hint?: string | null;
 }
 
 export interface StatusPayload {

@@ -458,7 +458,11 @@ async def test_repair_of_custom_watch(
     client = await hass_client()
     issue_id = f"heartbeat_missing_{leak_entry.entry_id}_watch_leak1"
     flow = await start_repair_fix_flow(client, DOMAIN, issue_id)
+    # 0.5.0: a watch's monitor: create it again, or remove the watch.
+    assert flow["type"] == "menu"
+    assert flow["menu_options"] == ["confirm", "remove_watch"]
     mock_client.create_heartbeat.reset_mock()
+    await process_repair_fix_flow(client, flow["flow_id"], {"next_step_id": "confirm"})
     await process_repair_fix_flow(client, flow["flow_id"])
     await hass.async_block_till_done(wait_background_tasks=True)
     assert mock_client.create_heartbeat.await_args.args[0].endswith("· Leak")
@@ -486,6 +490,7 @@ async def test_repair_failures(
     else:
         await hass.config_entries.async_unload(leak_entry.entry_id)
         expected = "not loaded"
+    await process_repair_fix_flow(client, flow["flow_id"], {"next_step_id": "confirm"})
     result = await process_repair_fix_flow(client, flow["flow_id"])
     assert result["type"] == "abort"
     assert result["reason"] == "failed"

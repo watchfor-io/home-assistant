@@ -763,12 +763,14 @@ async def test_happens_by_door_opened_with_ui_word(hass: HomeAssistant) -> None:
 
 
 async def test_custom_missing_entity_unavailable(hass: HomeAssistant) -> None:
-    """An entity without a state counts as unavailable (since unknown)."""
+    """0.5.0: an entity Home Assistant doesn't have is not judged yet (never OK)."""
     evaluator, _, _ = await started(
         CustomEvaluator(hass, spec(condition="unavailable"))
     )
-    assert (
-        evaluator.evaluate(NOW).reason == "Problems (1): sensor.t unavailable (since ?)"
+    result = evaluator.evaluate(NOW)
+    assert (result.ok, result.reason) == (
+        None,
+        "Not in Home Assistant right now (1): T",
     )
 
 
@@ -848,7 +850,8 @@ async def test_custom_target_without_matches(
         CustomEvaluator(hass, spec(target={"area_id": empty.id}))
     )
     assert evaluator.entity_ids == set()
-    assert evaluator.evaluate(NOW) == WatchResult(True, "0 watched, all OK")
+    # 0.5.0: nothing to check is never "all OK"; nothing is reported.
+    assert evaluator.evaluate(NOW) == WatchResult(None, "Nothing to check", silent=True)
     evaluator.stop()
 
 
@@ -888,7 +891,7 @@ async def test_custom_without_any_target(hass: HomeAssistant) -> None:
     """A spec with neither target nor integration subscribes to nothing."""
     evaluator, _, _ = await started(CustomEvaluator(hass, spec(target={})))
     assert evaluator._unsubs == []
-    assert evaluator.evaluate(NOW) == WatchResult(True, "0 watched, all OK")
+    assert evaluator.evaluate(NOW) == WatchResult(None, "Nothing to check", silent=True)
 
 
 # ---------------------------------------------------------------- happens by

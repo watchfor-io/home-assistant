@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.4.6"
+VERSION: Final = "0.5.0"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -124,6 +124,25 @@ CONF_IGNORE_MEDIA: Final = "ignore_media_devices"
 DEFAULT_IGNORE_MEDIA: Final = True
 # "Count it anyway": media devices counted as offline although that switch is on.
 CONF_MEDIA_COUNTED: Final = "media_counted_devices"
+# When sensors disappear (0.5.0): what a watch does when every sensor it
+# names is gone from Home Assistant, when only some are, and whether a
+# waiting watch takes a new matching sensor by itself.
+CONF_GONE_ALL: Final = "gone_all"
+CONF_GONE_SOME: Final = "gone_some"
+CONF_GONE_NEW_SENSOR: Final = "gone_new_sensor"
+GONE_CRITICAL: Final = "critical"
+GONE_WARNING: Final = "warning"
+GONE_NOTIFY: Final = "notify"
+GONE_NOTICE: Final = "notice"
+GONE_ALL_MODES: Final = (GONE_CRITICAL, GONE_WARNING, GONE_NOTIFY)
+GONE_SOME_MODES: Final = (GONE_NOTICE, GONE_WARNING)
+DEFAULT_GONE_ALL: Final = GONE_WARNING
+DEFAULT_GONE_SOME: Final = GONE_NOTICE
+NEW_SENSOR_ASK: Final = "ask"
+NEW_SENSOR_AUTO: Final = "auto"
+DEFAULT_GONE_NEW_SENSOR: Final = NEW_SENSOR_ASK
+# Where a person fixes it (Home Assistant's generic Repairs link).
+REPAIRS_URL: Final = "https://my.home-assistant.io/redirect/repairs/"
 
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30

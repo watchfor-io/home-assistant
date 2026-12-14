@@ -804,5 +804,215 @@ S = {
     },
 }
 
+# ---------------------------------------------------------------- 0.5.0
+# Sensors gone from Home Assistant; the Zigbee2MQTT Availability tip.
+sensor_steps = {
+    "sensor": {
+        "title": "‘{name}’ staat niet meer in Home Assistant",
+        "description": "‘{watch}’ bewaakte **{name}** (`{entity_id}`). Die sensor is verwijderd, hernoemd of opnieuw gekoppeld, dus WatchFor controleert hem niet meer.\n\nWat moet de bewaking doen?",
+        "menu_options": {
+            "use_suggestion": "In plaats daarvan {suggestion} gebruiken",
+            "replace": "Vervangen door een andere sensor…",
+            "remove": "Uit deze bewaking verwijderen",
+            "wait": "Wachten op een sensor",
+        },
+        "menu_option_descriptions": {
+            "use_suggestion": "{suggestion_id} lijkt dezelfde sensor, opnieuw gekoppeld of pas toegevoegd.",
+            "replace": "Kies de sensor die zijn plaats inneemt.",
+            "remove": "De bewaking blijft haar andere sensoren controleren. Is er geen meer over, dan wacht ze op een nieuwe.",
+            "wait": "De bewaking blijft stil tot er een nieuwe sensor is gekozen of dezelfde terugkomt. Haar WatchFor-monitor wordt gepauzeerd, de geschiedenis blijft bewaard.",
+        },
+    },
+    "replace": {
+        "title": "‘{name}’ vervangen",
+        "description": "Kies de sensor die ‘{watch}’ bewaakt in plaats van {name}. Sensoren van dezelfde soort worden aangeboden; de beste match is al ingevuld.",
+        "data": {"replacement": "Nieuwe sensor"},
+    },
+}
+sensor_aborts = {
+    "nothing_gone": "Niets te herstellen: de sensoren zijn terug, of de bewaking is gewijzigd.",
+    "failed": "Kon de bewaking niet wijzigen: {error}",
+}
+z2m_flow = {
+    "step": {
+        "init": {
+            "title": "Beschikbaarheid aanzetten in Zigbee2MQTT?",
+            "description": "Zigbee2MQTT meldt niet wanneer een sensor op batterij stil wordt, dus een dode lekmelder zou er nog steeds goed uitzien. {count} van je sensoren hangen hiervan af.\n\nBeschikbaarheid aanzetten?",
+            "menu_options": {
+                "turn_on": "Aanzetten",
+                "in_z2m": "Ik doe het in Zigbee2MQTT",
+                "not_now": "Nu niet",
+            },
+        },
+        "turn_on": {
+            "title": "Beschikbaarheid aanzetten",
+            "description": "WatchFor vraagt Zigbee2MQTT om Beschikbaarheid aan te zetten. Een apparaat dat niets meer meldt, wordt dan als niet beschikbaar getoond, en je bewakingen merken het op.\n\n- Apparaten op batterij die zich zelden melden, kunnen na ongeveer {hours} uur als offline verschijnen. Die tijd kun je in Zigbee2MQTT wijzigen (Instellingen › Beschikbaarheid).\n- Zigbee2MQTT moet hiervoor opnieuw opstarten.",
+        },
+        "restart": {
+            "title": "Zigbee2MQTT opnieuw opstarten?",
+            "description": "Zigbee2MQTT moet opnieuw opstarten voordat Beschikbaarheid werkt (ongeveer 30 s zonder Zigbee). WatchFor behandelt dat als gepland: geen meldingen, geen aankondigingen.",
+            "menu_options": {"restart_now": "Nu opnieuw opstarten", "later": "Later"},
+        },
+    },
+    "abort": {
+        "z2m_unknown": "Zigbee2MQTT is nu niet bereikbaar vanuit Home Assistant. Probeer het opnieuw zodra het draait.",
+        "z2m_failed": "Zigbee2MQTT heeft het niet geaccepteerd: {error}",
+        "z2m_restart_later": "Beschikbaarheid staat aan en werkt zodra Zigbee2MQTT opnieuw opstart.",
+        "z2m_in_z2m": "Open Zigbee2MQTT ([{url}]({url})) › Instellingen › Beschikbaarheid en zet het aan. Deze melding verdwijnt zodra het aan staat.",
+        "z2m_not_now": "Oké, nu niet. WatchFor begint er niet meer over.",
+    },
+}
+
+S["options"]["step"]["init"]["menu_options"]["gone"] = "Als sensoren verdwijnen"
+S["options"]["step"]["init"]["menu_option_descriptions"]["gone"] = (
+    "Wat een bewaking doet als een sensor wordt verwijderd, hernoemd of opnieuw gekoppeld."
+)
+S["options"]["step"]["gone"] = {
+    "title": "Als sensoren verdwijnen",
+    "description": "Een sensor kan uit Home Assistant verdwijnen: een apparaat verwijderd, een integratie vervangen (ZHA → Zigbee2MQTT), een entiteit hernoemd. Een hernoemde sensor wordt vanzelf gevolgd; voor de andere gevallen kies je hier.\n\nEen incident werkt als een taak: het blijft open tot je de sensor vervangt, uit de bewaking verwijdert of de bewaking op een sensor laat wachten. Het incident in WatchFor oplossen telt als ‘Wachten op een sensor’: de bewaking wacht dan stil, met haar WatchFor-monitor gepauzeerd. Met ‘Alleen een melding in Home Assistant’ wacht de bewaking meteen op een sensor, en Reparaties vraagt je wat je wilt doen.",
+    "data": {
+        "gone_all": "Alle sensoren van een bewaking zijn weg",
+        "gone_some": "Sommige sensoren van een bewaking zijn weg",
+        "gone_new_sensor": "Een wachtende bewaking vindt dezelfde sensor terug",
+    },
+    "data_description": {
+        "gone_all": "De bewaking beschermt niets tot je iets doet. Een waarschuwingsincident is zichtbaar in WatchFor en telt niet mee voor de uptime; een verwijderde sensor wordt nooit via een speaker aangekondigd.",
+        "gone_some": "De bewaking blijft de andere controleren.",
+        "gone_new_sensor": "Hetzelfde apparaat opnieuw gekoppeld (zelfde Zigbee- of netwerkadres).",
+    },
+}
+S["options"]["step"]["watch_details"]["data"]["gone_action"] = (
+    "Als alle sensoren van deze bewaking weg zijn"
+)
+S["options"]["step"]["watch_details"]["data_description"]["gone_action"] = (
+    "Bijvoorbeeld ‘Kritiek incident’ voor je enige rookmelder."
+)
+S["options"]["step"].update(sensor_steps)
+S["options"]["abort"].update(sensor_aborts)
+S["selector"]["watch_action"]["options"]["fix_sensors"] = (
+    "Ontbrekende sensoren herstellen"
+)
+S["selector"]["gone_all"] = {
+    "options": {
+        "critical": "Kritiek incident",
+        "warning": "Waarschuwingsincident",
+        "notify": "Alleen een melding in Home Assistant",
+    }
+}
+S["selector"]["gone_some"] = {
+    "options": {
+        "notice": "Een melding bij de bewaking en in Reparaties",
+        "warning": "Waarschuwingsincident",
+    }
+}
+S["selector"]["gone_new_sensor"] = {
+    "options": {"ask": "Vraag het mij", "auto": "Automatisch gebruiken"}
+}
+S["selector"]["gone_action"] = {
+    "options": {
+        "default": "Zoals ingesteld bij ‘Als sensoren verdwijnen’",
+        "critical": "Kritiek incident",
+        "warning": "Waarschuwingsincident",
+        "notify": "Alleen een melding in Home Assistant",
+    }
+}
+S["issues"]["heartbeat_missing"]["fix_flow"]["step"]["init"] = {
+    "title": "De WatchFor-monitor van ‘{watch}’ is verwijderd",
+    "description": "De WatchFor-monitor achter ‘{watch}’ bestaat niet meer, dus deze bewaking kan niet waarschuwen.",
+    "menu_options": {
+        "confirm": "De monitor opnieuw aanmaken",
+        "remove_watch": "De bewaking verwijderen",
+    },
+}
+S["issues"]["watch_sensors_gone"] = {
+    "title": "{watch}: ‘{entities}’ staat niet meer in Home Assistant",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_sensors_gone_many"] = {
+    "title": "{watch}: {count} sensoren staan niet meer in Home Assistant",
+    "fix_flow": {"step": dict(sensor_steps), "abort": dict(sensor_aborts)},
+}
+S["issues"]["watch_waiting"] = {
+    "title": "{watch} wacht op een sensor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{watch} wacht op een sensor",
+                "description": "Alle sensoren van ‘{watch}’ zijn uit Home Assistant verdwenen, dus de bewaking wacht op een sensor: er wordt niets gecontroleerd, haar WatchFor-monitor is gepauzeerd en de geschiedenis blijft bewaard.",
+                "menu_options": {
+                    "pick": "Kies een sensor…",
+                    "keep_waiting": "Blijven wachten (geen herinneringen meer)",
+                    "remove_delete": S["selector"]["watch_action"]["options"][
+                        "remove_delete"
+                    ],
+                    "remove_pause": S["selector"]["watch_action"]["options"][
+                        "remove_pause"
+                    ],
+                },
+                "menu_option_descriptions": {
+                    "pick": "De bewaking controleert hem vanaf nu; haar WatchFor-monitor wordt hervat.",
+                    "keep_waiting": "Voor als je later een nieuwe sensor koppelt.",
+                },
+            },
+            "pick": {
+                "title": "Kies een sensor voor {watch}",
+                "description": "Sensoren van dezelfde soort worden aangeboden.",
+                "data": {"replacement": "Sensor"},
+            },
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensors_moved"] = {
+    "title": "{count} sensoren van {from} zijn weg. Verhuisd naar {to}?",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{count} sensoren van {from} zijn weg",
+                "description": "Het lijkt erop dat je ze naar {to} hebt verhuisd. Voor {matched} ervan vond WatchFor hetzelfde apparaat:\n\n{rows}\n\nGebruik deze, loop ze een voor een door, of laat de bewakingen op sensoren wachten.",
+                "menu_options": {
+                    "use_matches": "De matches gebruiken (de rest wacht)",
+                    "one_by_one": "Een voor een…",
+                    "wait_all": "Wachten op sensoren",
+                },
+            },
+            **sensor_steps,
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["new_sensor"] = {
+    "title": "‘{watch}’ kan {new} gebruiken in plaats van {old}",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "De nieuwe sensor gebruiken?",
+                "description": "`{entity_id}` lijkt hetzelfde apparaat waar de bewaking op wacht. Gebruiken? De bewaking gaat het dan controleren en haar WatchFor-monitor wordt hervat.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["sensor_back"] = {
+    "title": "‘{watch}’: {old} is terug in Home Assistant",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "{old} weer controleren?",
+                "description": "`{entity_id}` is precies de sensor waar de bewaking op wacht, terug in Home Assistant. Weer controleren? De bewaking gaat hem dan controleren en haar WatchFor-monitor wordt hervat.",
+            }
+        },
+        "abort": dict(sensor_aborts),
+    },
+}
+S["issues"]["z2m_availability"] = {
+    "title": "Zigbee2MQTT meldt niet wanneer een sensor op batterij stil wordt",
+    "fix_flow": z2m_flow,
+}
+S["issues"]["z2m_restart"] = {
+    "title": "Zigbee2MQTT moet opnieuw opstarten voordat Beschikbaarheid werkt",
+    "fix_flow": z2m_flow,
+}
+
 if __name__ == "__main__":
     write_language("nl", S)

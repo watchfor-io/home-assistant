@@ -155,7 +155,8 @@
           "devices": "Prietaisų būklė ir Zigbee",
           "monitors": "Home Assistant rodomi monitoriai",
           "ai": "Prijungti AI asistentus",
-          "advanced": "Išplėstiniai nustatymai"
+          "advanced": "Išplėstiniai nustatymai",
+          "gone": "Kai dingsta jutikliai"
         },
         "menu_option_descriptions": {
           "add_watch": "Įspėjimas iš išorės, kai namuose kas nors negerai – nuotėkis, paliktos atviros durys, per šiltas šaldiklis.",
@@ -165,7 +166,8 @@
           "devices": "Kurių integracijų prietaisus stebėti, kokių likučių nepaisyti, Zigbee koordinatoriai.",
           "monitors": "Kurie WatchFor monitoriai čia tampa prietaisais, ir skydelis šoninėje juostoje.",
           "ai": "Paklauskite AI asistento „Kas neveikia?“ arba leiskite jam perimti incidentus.",
-          "advanced": "Laikai, ribos, ignoruojami prietaisai ir kas nutinka pašalinus integraciją."
+          "advanced": "Laikai, ribos, ignoruojami prietaisai ir kas nutinka pašalinus integraciją.",
+          "gone": "Ką daro patikra, kai jutiklis ištrinamas, pervadinamas ar iš naujo susiejamas."
         }
       },
       "add_watch": {
@@ -195,7 +197,8 @@
           "for_minutes": "Trunka bent",
           "stale_hours": "Tyli ilgiau nei",
           "stale_basis": "Gyvybės ženklu laikyti",
-          "severity": "Skubumas"
+          "severity": "Skubumas",
+          "gone_action": "Jei dingo visi šios patikros jutikliai"
         },
         "data_description": {
           "below_value": "Skaičius subjekto matavimo vienetais, pvz., 20, jei 20 %.",
@@ -205,7 +208,8 @@
           "attribute": "Kaip rodoma subjekto informacijos skiltyje „Atributai“.",
           "for_minutes": "Neįspėti dėl trumpų šuolių: įspėti tik tada, kai trunka tiek laiko.",
           "stale_basis": "Kas rodo, kad subjektas vis dar gyvas.",
-          "severity": "Kritiniai įspėjimai gali jus pažadinti; perspėjimai – tylesni."
+          "severity": "Kritiniai įspėjimai gali jus pažadinti; perspėjimai – tylesni.",
+          "gone_action": "Pavyzdžiui, „Kritinis incidentas“, jei tai vienintelis dūmų detektorius."
         }
       },
       "watch_schedule": {
@@ -379,6 +383,43 @@
           "extra_tags": "Pridedama prie kiekvieno šio Home Assistant sukurto WatchFor monitoriaus, pvz., kelių namų grupavimui.",
           "remove_mode": "Kas nutinka šio Home Assistant sukurtiems WatchFor monitoriams."
         }
+      },
+      "gone": {
+        "title": "Kai dingsta jutikliai",
+        "description": "Jutiklis gali dingti iš Home Assistant: pašalinus prietaisą, pakeitus integraciją (ZHA → Zigbee2MQTT), pervadinus subjektą. Pervadintą jutiklį patikra seka savaime; kitais atvejais pasirinkite čia.\n\nIncidentas veikia kaip užduotis: jis lieka atviras, kol pakeisite jutiklį, pašalinsite jį iš patikros arba leisite patikrai laukti jutiklio. Jei incidentą išspręsite WatchFor, tai prilygsta pasirinkimui „Laukti jutiklio“: patikra tada tyliai laukia, o jos WatchFor monitorius pristabdytas. Pasirinkus „Tik Home Assistant pranešimas“, patikra iš karto laukia jutiklio, o skiltyje „Remontai“ jūsų paklausiama, ką daryti.",
+        "data": {
+          "gone_all": "Dingo visi patikros jutikliai",
+          "gone_some": "Dingo dalis patikros jutiklių",
+          "gone_new_sensor": "Laukianti patikra vėl randa tą patį jutiklį"
+        },
+        "data_description": {
+          "gone_all": "Kol nieko nepadarysite, patikra nieko nesaugo. Perspėjimo lygio incidentas matomas WatchFor ir neįskaičiuojamas į pasiekiamumą; apie pašalintą jutiklį garsiakalbiu niekada nepranešama.",
+          "gone_some": "Patikra toliau tikrina kitus.",
+          "gone_new_sensor": "Tas pats prietaisas susietas iš naujo (tas pats Zigbee ar tinklo adresas)."
+        }
+      },
+      "sensor": {
+        "title": "„{name}“ nebėra Home Assistant",
+        "description": "Patikra „{watch}“ stebėjo **{name}** (`{entity_id}`). Jutiklis buvo ištrintas, pervadintas arba iš naujo susietas, todėl WatchFor jo nebetikrina.\n\nKą turėtų daryti patikra?",
+        "menu_options": {
+          "use_suggestion": "Vietoj jo naudoti {suggestion}",
+          "replace": "Pakeisti kitu jutikliu…",
+          "remove": "Pašalinti jį iš šios patikros",
+          "wait": "Laukti jutiklio"
+        },
+        "menu_option_descriptions": {
+          "use_suggestion": "{suggestion_id} atrodo kaip tas pats jutiklis, iš naujo susietas arba neseniai pridėtas.",
+          "replace": "Pasirinkite jutiklį, kuris užims jo vietą.",
+          "remove": "Patikra toliau tikrins kitus savo jutiklius. Jei neliks nė vieno, ji lauks naujo.",
+          "wait": "Patikra tylės, kol bus pasirinktas naujas jutiklis arba sugrįš tas pats. Jos WatchFor monitorius pristabdomas, istorija išsaugoma."
+        }
+      },
+      "replace": {
+        "title": "Pakeisti „{name}“",
+        "description": "Pasirinkite jutiklį, kurį patikra „{watch}“ stebės vietoj {name}. Siūlomi tos pačios rūšies jutikliai; tinkamiausias jau parinktas.",
+        "data": {
+          "replacement": "Naujas jutiklis"
+        }
       }
     },
     "error": {
@@ -392,7 +433,9 @@
       "ai_done": "Nieko nepakeista. WatchFor įrankiai lieka pasiekiami jūsų AI asistentui.",
       "mcp_ready": "Paruošta. Dabar pridėkite Model Context Protocol integraciją (Nustatymai › Prietaisai ir paslaugos › Pridėti integraciją arba [ši nuoroda]({start_url})), įklijuokite {mcp_url}, paklausus prisijungimo duomenų pasirinkite **WatchFor** ir leiskite prieigą. Tada įjunkite ją pokalbių agento nustatymuose.",
       "mcp_failed": "Nepavyko paruošti prisijungimo: {error}",
-      "not_loaded": "WatchFor dabar neveikia (patikrinkite ryšį), todėl patikrų keisti negalima."
+      "not_loaded": "WatchFor dabar neveikia (patikrinkite ryšį), todėl patikrų keisti negalima.",
+      "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+      "failed": "Nepavyko pakeisti patikros: {error}"
     }
   },
   "selector": {
@@ -448,7 +491,8 @@
         "edit": "Keisti",
         "remove_delete": "Pašalinti ir ištrinti jos WatchFor monitorių",
         "remove_pause": "Pašalinti ir pristabdyti jos WatchFor monitorių (išsaugoti istoriją)",
-        "remove_keep": "Pašalinti, WatchFor monitorių palikti"
+        "remove_keep": "Pašalinti, WatchFor monitorių palikti",
+        "fix_sensors": "Sutvarkyti dingusius jutiklius"
       }
     },
     "remove_mode": {
@@ -456,6 +500,33 @@
         "delete": "Ištrinti jos sukurtus monitorius",
         "pause": "Pristabdyti juos (išsaugoti istoriją)",
         "keep": "Palikti veikiančius"
+      }
+    },
+    "gone_all": {
+      "options": {
+        "critical": "Kritinis incidentas",
+        "warning": "Perspėjimo lygio incidentas",
+        "notify": "Tik Home Assistant pranešimas"
+      }
+    },
+    "gone_some": {
+      "options": {
+        "notice": "Pranešimas patikroje ir skiltyje „Remontai“",
+        "warning": "Perspėjimo lygio incidentas"
+      }
+    },
+    "gone_new_sensor": {
+      "options": {
+        "ask": "Klausti manęs",
+        "auto": "Naudoti automatiškai"
+      }
+    },
+    "gone_action": {
+      "options": {
+        "default": "Kaip nustatyta skiltyje „Kai dingsta jutikliai“",
+        "critical": "Kritinis incidentas",
+        "warning": "Perspėjimo lygio incidentas",
+        "notify": "Tik Home Assistant pranešimas"
       }
     }
   },
@@ -815,6 +886,14 @@
           "confirm": {
             "title": "Sukurti iš naujo?",
             "description": "WatchFor monitoriaus, susieto su patikra „{watch}“, nebėra, todėl ši patikra negali įspėti. Sukurti naują?"
+          },
+          "init": {
+            "title": "Patikros „{watch}“ WatchFor monitorius ištrintas",
+            "description": "WatchFor monitoriaus, susieto su patikra „{watch}“, nebėra, todėl ši patikra negali įspėti.",
+            "menu_options": {
+              "confirm": "Sukurti monitorių iš naujo",
+              "remove_watch": "Pašalinti patikrą"
+            }
           }
         },
         "abort": {
@@ -837,6 +916,249 @@
         },
         "abort": {
           "failed": "Nepavyko pakeisti: {error}"
+        }
+      }
+    },
+    "watch_sensors_gone": {
+      "title": "{watch}: „{entities}“ nebėra Home Assistant",
+      "fix_flow": {
+        "step": {
+          "sensor": {
+            "title": "„{name}“ nebėra Home Assistant",
+            "description": "Patikra „{watch}“ stebėjo **{name}** (`{entity_id}`). Jutiklis buvo ištrintas, pervadintas arba iš naujo susietas, todėl WatchFor jo nebetikrina.\n\nKą turėtų daryti patikra?",
+            "menu_options": {
+              "use_suggestion": "Vietoj jo naudoti {suggestion}",
+              "replace": "Pakeisti kitu jutikliu…",
+              "remove": "Pašalinti jį iš šios patikros",
+              "wait": "Laukti jutiklio"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} atrodo kaip tas pats jutiklis, iš naujo susietas arba neseniai pridėtas.",
+              "replace": "Pasirinkite jutiklį, kuris užims jo vietą.",
+              "remove": "Patikra toliau tikrins kitus savo jutiklius. Jei neliks nė vieno, ji lauks naujo.",
+              "wait": "Patikra tylės, kol bus pasirinktas naujas jutiklis arba sugrįš tas pats. Jos WatchFor monitorius pristabdomas, istorija išsaugoma."
+            }
+          },
+          "replace": {
+            "title": "Pakeisti „{name}“",
+            "description": "Pasirinkite jutiklį, kurį patikra „{watch}“ stebės vietoj {name}. Siūlomi tos pačios rūšies jutikliai; tinkamiausias jau parinktas.",
+            "data": {
+              "replacement": "Naujas jutiklis"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+          "failed": "Nepavyko pakeisti patikros: {error}"
+        }
+      }
+    },
+    "watch_sensors_gone_many": {
+      "title": "{watch}: Home Assistant nebėra kelių jutiklių ({count})",
+      "fix_flow": {
+        "step": {
+          "sensor": {
+            "title": "„{name}“ nebėra Home Assistant",
+            "description": "Patikra „{watch}“ stebėjo **{name}** (`{entity_id}`). Jutiklis buvo ištrintas, pervadintas arba iš naujo susietas, todėl WatchFor jo nebetikrina.\n\nKą turėtų daryti patikra?",
+            "menu_options": {
+              "use_suggestion": "Vietoj jo naudoti {suggestion}",
+              "replace": "Pakeisti kitu jutikliu…",
+              "remove": "Pašalinti jį iš šios patikros",
+              "wait": "Laukti jutiklio"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} atrodo kaip tas pats jutiklis, iš naujo susietas arba neseniai pridėtas.",
+              "replace": "Pasirinkite jutiklį, kuris užims jo vietą.",
+              "remove": "Patikra toliau tikrins kitus savo jutiklius. Jei neliks nė vieno, ji lauks naujo.",
+              "wait": "Patikra tylės, kol bus pasirinktas naujas jutiklis arba sugrįš tas pats. Jos WatchFor monitorius pristabdomas, istorija išsaugoma."
+            }
+          },
+          "replace": {
+            "title": "Pakeisti „{name}“",
+            "description": "Pasirinkite jutiklį, kurį patikra „{watch}“ stebės vietoj {name}. Siūlomi tos pačios rūšies jutikliai; tinkamiausias jau parinktas.",
+            "data": {
+              "replacement": "Naujas jutiklis"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+          "failed": "Nepavyko pakeisti patikros: {error}"
+        }
+      }
+    },
+    "watch_waiting": {
+      "title": "{watch} laukia jutiklio",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{watch} laukia jutiklio",
+            "description": "Visi patikros „{watch}“ jutikliai dingo iš Home Assistant, todėl ji laukia jutiklio: niekas netikrinama, jos WatchFor monitorius pristabdytas, istorija išsaugota.",
+            "menu_options": {
+              "pick": "Pasirinkti jutiklį…",
+              "keep_waiting": "Toliau laukti (be priminimų)",
+              "remove_delete": "Pašalinti ir ištrinti jos WatchFor monitorių",
+              "remove_pause": "Pašalinti ir pristabdyti jos WatchFor monitorių (išsaugoti istoriją)"
+            },
+            "menu_option_descriptions": {
+              "pick": "Nuo šiol patikra tikrins jį; jos WatchFor monitorius vėl veiks.",
+              "keep_waiting": "Jei naują jutiklį susiesite vėliau."
+            }
+          },
+          "pick": {
+            "title": "Pasirinkti jutiklį patikrai {watch}",
+            "description": "Siūlomi tos pačios rūšies jutikliai.",
+            "data": {
+              "replacement": "Jutiklis"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+          "failed": "Nepavyko pakeisti patikros: {error}"
+        }
+      }
+    },
+    "sensors_moved": {
+      "title": "Dingo {from} jutiklių: {count}. Perkėlėte į {to}?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Dingo {from} jutiklių: {count}",
+            "description": "Atrodo, perkėlėte juos į {to}. Tą patį prietaisą WatchFor rado {matched} iš jų:\n\n{rows}\n\nNaudokite atitikmenis, peržiūrėkite juos po vieną arba leiskite patikroms laukti jutiklių.",
+            "menu_options": {
+              "use_matches": "Naudoti atitikmenis (kiti lauks)",
+              "one_by_one": "Po vieną…",
+              "wait_all": "Laukti jutiklių"
+            }
+          },
+          "sensor": {
+            "title": "„{name}“ nebėra Home Assistant",
+            "description": "Patikra „{watch}“ stebėjo **{name}** (`{entity_id}`). Jutiklis buvo ištrintas, pervadintas arba iš naujo susietas, todėl WatchFor jo nebetikrina.\n\nKą turėtų daryti patikra?",
+            "menu_options": {
+              "use_suggestion": "Vietoj jo naudoti {suggestion}",
+              "replace": "Pakeisti kitu jutikliu…",
+              "remove": "Pašalinti jį iš šios patikros",
+              "wait": "Laukti jutiklio"
+            },
+            "menu_option_descriptions": {
+              "use_suggestion": "{suggestion_id} atrodo kaip tas pats jutiklis, iš naujo susietas arba neseniai pridėtas.",
+              "replace": "Pasirinkite jutiklį, kuris užims jo vietą.",
+              "remove": "Patikra toliau tikrins kitus savo jutiklius. Jei neliks nė vieno, ji lauks naujo.",
+              "wait": "Patikra tylės, kol bus pasirinktas naujas jutiklis arba sugrįš tas pats. Jos WatchFor monitorius pristabdomas, istorija išsaugoma."
+            }
+          },
+          "replace": {
+            "title": "Pakeisti „{name}“",
+            "description": "Pasirinkite jutiklį, kurį patikra „{watch}“ stebės vietoj {name}. Siūlomi tos pačios rūšies jutikliai; tinkamiausias jau parinktas.",
+            "data": {
+              "replacement": "Naujas jutiklis"
+            }
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+          "failed": "Nepavyko pakeisti patikros: {error}"
+        }
+      }
+    },
+    "new_sensor": {
+      "title": "„{watch}“ gali naudoti {new} vietoj {old}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Naudoti naują jutiklį?",
+            "description": "`{entity_id}` atrodo kaip tas pats prietaisas, kurio laukia patikra. Naudoti jį? Patikra pradės jį tikrinti, o jos WatchFor monitorius vėl veiks."
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+          "failed": "Nepavyko pakeisti patikros: {error}"
+        }
+      }
+    },
+    "sensor_back": {
+      "title": "„{watch}“: {old} vėl yra Home Assistant",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Vėl tikrinti {old}?",
+            "description": "`{entity_id}` yra būtent tas jutiklis, kurio laukia patikra, ir jis vėl yra Home Assistant. Vėl jį tikrinti? Patikra pradės jį tikrinti, o jos WatchFor monitorius vėl veiks."
+          }
+        },
+        "abort": {
+          "nothing_gone": "Nėra ką taisyti: jutikliai sugrįžo arba patikra pasikeitė.",
+          "failed": "Nepavyko pakeisti patikros: {error}"
+        }
+      }
+    },
+    "z2m_availability": {
+      "title": "Zigbee2MQTT nepraneša, kai jutiklis su baterija nutyla",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Įjungti Zigbee2MQTT funkciją „Availability“?",
+            "description": "Zigbee2MQTT nepraneša, kai jutiklis su baterija nutyla, todėl išsikrovęs nuotėkio jutiklis vis tiek atrodytų tvarkingas. Nuo to priklauso jūsų jutiklių: {count}.\n\nĮjungti „Availability“?",
+            "menu_options": {
+              "turn_on": "Įjungti",
+              "in_z2m": "Padarysiu tai Zigbee2MQTT",
+              "not_now": "Ne dabar"
+            }
+          },
+          "turn_on": {
+            "title": "Įjungti „Availability“",
+            "description": "WatchFor paprašys Zigbee2MQTT įjungti „Availability“. Tada nebepranešantis prietaisas bus rodomas kaip nepasiekiamas, ir jūsų patikros tai pastebės.\n\n- Retai prisijungiantys prietaisai su baterijomis gali būti rodomi kaip atsijungę maždaug po {hours} val. Šį laiką galite pakeisti Zigbee2MQTT (Settings › Availability).\n- Kad tai įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo."
+          },
+          "restart": {
+            "title": "Paleisti Zigbee2MQTT iš naujo?",
+            "description": "Kad „Availability“ įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo (apie 30 s be Zigbee). WatchFor tai laiko planiniu darbu: jokių įspėjimų, jokių garsinių pranešimų.",
+            "menu_options": {
+              "restart_now": "Paleisti iš naujo dabar",
+              "later": "Vėliau"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT šiuo metu nepasiekiamas iš Home Assistant. Bandykite dar kartą, kai jis veiks.",
+          "z2m_failed": "Zigbee2MQTT to nepriėmė: {error}",
+          "z2m_restart_later": "„Availability“ įjungta ir įsigalios, kai Zigbee2MQTT bus paleistas iš naujo.",
+          "z2m_in_z2m": "Atidarykite Zigbee2MQTT ([{url}]({url})) › Settings › Availability ir įjunkite. Šis pranešimas dings, kai tai bus įjungta.",
+          "z2m_not_now": "Gerai, ne dabar. WatchFor apie tai daugiau neprimins."
+        }
+      }
+    },
+    "z2m_restart": {
+      "title": "Kad „Availability“ įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Įjungti Zigbee2MQTT funkciją „Availability“?",
+            "description": "Zigbee2MQTT nepraneša, kai jutiklis su baterija nutyla, todėl išsikrovęs nuotėkio jutiklis vis tiek atrodytų tvarkingas. Nuo to priklauso jūsų jutiklių: {count}.\n\nĮjungti „Availability“?",
+            "menu_options": {
+              "turn_on": "Įjungti",
+              "in_z2m": "Padarysiu tai Zigbee2MQTT",
+              "not_now": "Ne dabar"
+            }
+          },
+          "turn_on": {
+            "title": "Įjungti „Availability“",
+            "description": "WatchFor paprašys Zigbee2MQTT įjungti „Availability“. Tada nebepranešantis prietaisas bus rodomas kaip nepasiekiamas, ir jūsų patikros tai pastebės.\n\n- Retai prisijungiantys prietaisai su baterijomis gali būti rodomi kaip atsijungę maždaug po {hours} val. Šį laiką galite pakeisti Zigbee2MQTT (Settings › Availability).\n- Kad tai įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo."
+          },
+          "restart": {
+            "title": "Paleisti Zigbee2MQTT iš naujo?",
+            "description": "Kad „Availability“ įsigaliotų, Zigbee2MQTT reikia paleisti iš naujo (apie 30 s be Zigbee). WatchFor tai laiko planiniu darbu: jokių įspėjimų, jokių garsinių pranešimų.",
+            "menu_options": {
+              "restart_now": "Paleisti iš naujo dabar",
+              "later": "Vėliau"
+            }
+          }
+        },
+        "abort": {
+          "z2m_unknown": "Zigbee2MQTT šiuo metu nepasiekiamas iš Home Assistant. Bandykite dar kartą, kai jis veiks.",
+          "z2m_failed": "Zigbee2MQTT to nepriėmė: {error}",
+          "z2m_restart_later": "„Availability“ įjungta ir įsigalios, kai Zigbee2MQTT bus paleistas iš naujo.",
+          "z2m_in_z2m": "Atidarykite Zigbee2MQTT ([{url}]({url})) › Settings › Availability ir įjunkite. Šis pranešimas dings, kai tai bus įjungta.",
+          "z2m_not_now": "Gerai, ne dabar. WatchFor apie tai daugiau neprimins."
         }
       }
     }

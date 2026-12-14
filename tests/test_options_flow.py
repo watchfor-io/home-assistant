@@ -91,6 +91,7 @@ async def test_menu(hass: HomeAssistant, init_integration: MockConfigEntry) -> N
         "presets",
         "devices",
         "monitors",
+        "gone",
         "ai",
         "advanced",
     ]
@@ -109,6 +110,7 @@ async def test_menu_without_watches(
         "presets",
         "devices",
         "monitors",
+        "gone",
         "ai",
         "advanced",
     ]
@@ -227,7 +229,8 @@ async def test_add_watch_conditions(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "watch_details"
-    assert set(_schema(result)) == set(details)
+    # 0.5.0: every watch also says what it does when its sensors are gone.
+    assert set(_schema(result)) == set(details) | {"gone_action"}
     result = await _configure(hass, result, details)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "watch_confirm"
@@ -339,7 +342,7 @@ async def test_door_watch_picks_real_states(
     )
     assert result["step_id"] == "watch_details"
     schema = _schema(result)
-    assert set(schema) == {"state", "for_minutes", "severity"}
+    assert set(schema) == {"state", "for_minutes", "severity", "gone_action"}
     picker = result["data_schema"].schema[schema["state"]]
     # Bound to the picked entity: the UI lists its real states, translated.
     assert picker.serialize()["selector"]["state"]["entity_id"] == (

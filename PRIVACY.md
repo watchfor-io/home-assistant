@@ -22,6 +22,10 @@ integrations that fail to load (e.g. "Philips Hue", never the account name or
 e-mail shown on the integration); for *Zigbee coordinator* the bridge or ZHA.
 A row holds the name, area, entity id, state or value (and its unit and your
 limit), since when, an icon name, the device class and the integration domain.
+A sensor removed from Home Assistant is reported with the same fields as
+it had (its row says "removed"), and a report about removed sensors also
+says so (`cause`), the severity Home Assistant asks for and the generic
+Home Assistant Repairs link (`https://my.home-assistant.io/redirect/repairs/`).
 Rows for things that are fine are included by default so WatchFor can show
 the whole picture; turn off *Configure › Advanced settings › Include healthy
 sensors in reports* to send only the problems and the counts. Attributes are

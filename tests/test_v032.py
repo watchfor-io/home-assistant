@@ -188,6 +188,7 @@ async def test_rearm_updates_the_options_once(
     plug = _device(hass, zha, "Plug")
     plug_switch = _entity(hass, "switch", "plug", plug)
     lamp = _device(hass, zha, "Lamp")
+    other = _device(hass, zha, "Other")
     battery = _entity(hass, "sensor", "bat", lamp, original_device_class="battery")
     hass.states.async_set(plug_switch, "on")
     hass.states.async_set(battery, "90")
@@ -195,7 +196,7 @@ async def test_rearm_updates_the_options_once(
         hass,
         make_config_entry(
             options=entry_options(
-                snoozed_devices={plug.id: "until_online", "other": "until_online"},
+                snoozed_devices={plug.id: "until_online", other.id: "until_online"},
                 snoozed_batteries={battery: "until_replaced"},
             )
         ),
@@ -208,14 +209,14 @@ async def test_rearm_updates_the_options_once(
         )  # states are fresh: nothing yet
         assert entry.options["snoozed_devices"] == {
             plug.id: "until_online",
-            "other": "until_online",
+            other.id: "until_online",
         }
         evaluator = runner.evaluator
         assert isinstance(evaluator, DeviceHealthEvaluator)
         evaluator.evaluate(dt_util.utcnow() + timedelta(minutes=6))
         manager._rearm(evaluator)
         reload.assert_not_called()
-    assert entry.options["snoozed_devices"] == {"other": "until_online"}
+    assert entry.options["snoozed_devices"] == {other.id: "until_online"}
     assert "snoozed_batteries" not in entry.options
     assert manager._held is False
     # Nothing left to drop: no write.
@@ -402,7 +403,7 @@ async def test_ignore_facts_in_the_payload(
         hass,
         make_config_entry(
             options=entry_options(
-                exclude_devices=["a"],
+                exclude_devices=[_device(hass, zha, "Spare").id],
                 exclude_entities=["sensor.b"],
                 snoozed_batteries={"sensor.c": "until_replaced"},
                 ignore_media_devices=True,
