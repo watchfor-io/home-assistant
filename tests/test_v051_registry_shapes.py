@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections import Counter
-
 from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
