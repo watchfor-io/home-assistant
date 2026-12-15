@@ -43,6 +43,7 @@ from custom_components.watchfor.const import (
     VERSION,
 )
 from custom_components.watchfor.home import (
+    MIN_GAP_SECONDS,
     MODE_HOME,
     MODE_LEGACY,
     check_defs,
@@ -456,10 +457,34 @@ async def leak_home(
     entry = await setup_entry(
         hass, make_config_entry(data=home_entry_data(**home), options=options)
     )
-    # The first report, then past the 5 s between two reports.
+    # The first report, then past the 5 s between two reports. The long
+    # jump may fire a report right at its end; the steps after it wait that
+    # gap out, so a change right after this goes within the test's window.
     await settle(hass, freezer, 3)
     await settle(hass, freezer, 10)
+    await passes(hass, freezer, 6)
+    home = entry.runtime_data.heartbeats.home
+    assert time.monotonic() - home._last_attempt >= MIN_GAP_SECONDS
     return entry
+
+
+async def test_no_report_while_new_options_load(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Held (new options loading): nothing goes, the next try waits the gap."""
+    entry = await leak_home(hass, freezer)
+    manager = entry.runtime_data.heartbeats
+    home = manager.home
+    count = len(sent(home_ping))
+    manager._held = True
+    await home._async_run()
+    assert len(sent(home_ping)) == count
+    assert home._wait_until == pytest.approx(time.monotonic() + MIN_GAP_SECONDS)
+    manager._held = False
 
 
 async def test_a_leak_goes_at_once_with_safety_priority(
