@@ -730,7 +730,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} neveikia",
-                        "description": "{name} nepavyksta paleisti {since}, todėl {counted}. Jei šiuos įrenginius perkėlėte į kitą integraciją (pavyzdžiui, Zigbee2MQTT), išjunkite arba ištrinkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei {name} turėtų veikti, peržiūrėkite jo žurnalus.\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
+                        "description": "{name} nepavyksta paleisti {since}, todėl {counted}. {moved} (pavyzdžiui, Zigbee2MQTT), išjunkite arba ištrinkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei {name} turėtų veikti, peržiūrėkite jo žurnalus.\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
                         "menu_options": {
                             "stop_watching": "Nebestebėti {name} įrenginių",
                         },

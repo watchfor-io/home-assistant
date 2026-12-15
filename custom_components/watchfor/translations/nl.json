@@ -984,7 +984,7 @@
         "step": {
           "init": {
             "title": "{name} draait niet",
-            "description": "{name} start {since} niet, dus {counted}. Heb je deze apparaten naar een andere integratie verhuisd (bijvoorbeeld Zigbee2MQTT), schakel {name} dan uit of verwijder het via **Instellingen › Apparaten & diensten** ([openen](/config/integrations/integration/{domain})) en de melding sluit. Hoort {name} te draaien, bekijk dan de logboeken.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
+            "description": "{name} start {since} niet, dus {counted}. {moved} (bijvoorbeeld Zigbee2MQTT), schakel {name} dan uit of verwijder het via **Instellingen › Apparaten & diensten** ([openen](/config/integrations/integration/{domain})) en de melding sluit. Hoort {name} te draaien, bekijk dan de logboeken.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
             "menu_options": {
               "stop_watching": "Apparaten van {name} niet meer bewaken"
             }

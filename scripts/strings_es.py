@@ -738,7 +738,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} no está funcionando",
-                        "description": "{name} no se inicia {since}, así que {counted}. Si has movido estos dispositivos a otra integración (por ejemplo, Zigbee2MQTT), desactiva o elimina {name} en **Ajustes › Dispositivos y servicios** ([abrir](/config/integrations/integration/{domain})) y la alerta se cerrará. Si {name} debería estar funcionando, revisa sus registros.\n\nO deja de vigilar sus dispositivos aquí (se deshace en Configurar).",
+                        "description": "{name} no se inicia {since}, así que {counted}. {moved} (por ejemplo, Zigbee2MQTT), desactiva o elimina {name} en **Ajustes › Dispositivos y servicios** ([abrir](/config/integrations/integration/{domain})) y la alerta se cerrará. Si {name} debería estar funcionando, revisa sus registros.\n\nO deja de vigilar sus dispositivos aquí (se deshace en Configurar).",
                         "menu_options": {
                             "stop_watching": "Dejar de vigilar los dispositivos de {name}",
                         },

@@ -984,7 +984,7 @@
         "step": {
           "init": {
             "title": "{name} não está em execução",
-            "description": "{name} não inicia {since}, então {counted}. Se você moveu esses dispositivos para outra integração (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
+            "description": "{name} não inicia {since}, então {counted}. {moved} (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
             "menu_options": {
               "stop_watching": "Parar de monitorar os dispositivos de {name}"
             }

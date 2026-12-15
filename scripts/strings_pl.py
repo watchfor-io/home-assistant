@@ -731,7 +731,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} nie działa",
-                        "description": "Integracja {name} nie uruchamia się {since}, więc {counted}. Jeśli te urządzenia zostały przeniesione do innej integracji (na przykład Zigbee2MQTT), wyłącz lub usuń {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli {name} powinna działać, sprawdź jej logi.\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
+                        "description": "Integracja {name} nie uruchamia się {since}, więc {counted}. {moved} (na przykład Zigbee2MQTT), wyłącz lub usuń {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli {name} powinna działać, sprawdź jej logi.\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
                         "menu_options": {
                             "stop_watching": "Przestań obserwować urządzenia integracji {name}",
                         },

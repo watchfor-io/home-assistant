@@ -739,7 +739,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} isn't running",
-                        "description": "{name} has failed to start {since}, so {counted}. If you moved these devices to another integration (for example Zigbee2MQTT), disable or delete {name} in **Settings › Devices & services** ([open it](/config/integrations/integration/{domain})) and the alert closes. If {name} should be running, check its logs.\n\nOr stop watching its devices here (undo it under Configure).",
+                        "description": "{name} has failed to start {since}, so {counted}. {moved} (for example Zigbee2MQTT), disable or delete {name} in **Settings › Devices & services** ([open it](/config/integrations/integration/{domain})) and the alert closes. If {name} should be running, check its logs.\n\nOr stop watching its devices here (undo it under Configure).",
                         "menu_options": {
                             "stop_watching": "Stop watching {name}'s devices",
                         },

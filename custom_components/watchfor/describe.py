@@ -1855,6 +1855,11 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "WatchFor counts its {n} device as offline",
             "other": "WatchFor counts its {n} devices as offline",
         },
+        "moved_devices": {
+            "=1": "If you moved this device to another integration",
+            "one": "If you moved these {n} devices to another integration",
+            "other": "If you moved these {n} devices to another integration",
+        },
         "battery_device": {
             "one": "{n} battery-powered device",
             "other": "{n} battery-powered devices",
@@ -1897,6 +1902,12 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "WatchFor laiko jo {n} įrenginį neprisijungusiu",
             "few": "WatchFor laiko jo {n} įrenginius neprisijungusiais",
             "other": "WatchFor laiko jo {n} įrenginių neprisijungusiais",
+        },
+        "moved_devices": {
+            "=1": "Jei šį įrenginį perkėlėte į kitą integraciją",
+            "one": "Jei {n} įrenginį perkėlėte į kitą integraciją",
+            "few": "Jei {n} įrenginius perkėlėte į kitą integraciją",
+            "other": "Jei {n} įrenginių perkėlėte į kitą integraciją",
         },
         "battery_device": {
             "one": "{n} prietaisas su baterija",
@@ -1943,6 +1954,11 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "zählt WatchFor sein {n} Gerät als offline",
             "other": "zählt WatchFor seine {n} Geräte als offline",
         },
+        "moved_devices": {
+            "=1": "Wenn du dieses Gerät in eine andere Integration umgezogen hast",
+            "one": "Wenn du dieses {n} Gerät in eine andere Integration umgezogen hast",
+            "other": "Wenn du diese {n} Geräte in eine andere Integration umgezogen hast",
+        },
         "battery_device": {
             "one": "{n} batteriebetriebenes Gerät",
             "other": "{n} batteriebetriebene Geräte",
@@ -1976,6 +1992,11 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "telt WatchFor het {n} apparaat ervan als offline",
             "other": "telt WatchFor de {n} apparaten ervan als offline",
         },
+        "moved_devices": {
+            "=1": "Heb je dit apparaat naar een andere integratie verhuisd",
+            "one": "Heb je dit {n} apparaat naar een andere integratie verhuisd",
+            "other": "Heb je deze {n} apparaten naar een andere integratie verhuisd",
+        },
         "battery_device": {
             "one": "{n} apparaat op batterij",
             "other": "{n} apparaten op batterij",
@@ -2008,6 +2029,11 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "=1": "WatchFor compte donc son appareil comme hors ligne",
             "one": "WatchFor compte donc ses {n} appareils comme hors ligne",
             "other": "WatchFor compte donc ses {n} appareils comme hors ligne",
+        },
+        "moved_devices": {
+            "=1": "Si vous avez déplacé cet appareil vers une autre intégration",
+            "one": "Si vous avez déplacé ces {n} appareils vers une autre intégration",
+            "other": "Si vous avez déplacé ces {n} appareils vers une autre intégration",
         },
         "battery_device": {
             "one": "{n} appareil sur batterie",
@@ -2047,6 +2073,12 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "WatchFor liczy jego {n} urządzenie jako offline",
             "few": "WatchFor liczy jego {n} urządzenia jako offline",
             "many": "WatchFor liczy jego {n} urządzeń jako offline",
+        },
+        "moved_devices": {
+            "=1": "Jeśli to urządzenie zostało przeniesione do innej integracji",
+            "one": "Jeśli {n} urządzenie zostało przeniesione do innej integracji",
+            "few": "Jeśli te {n} urządzenia zostały przeniesione do innej integracji",
+            "many": "Jeśli tych {n} urządzeń zostało przeniesionych do innej integracji",
         },
         "battery_device": {
             "one": "{n} urządzenie na baterie",
@@ -2093,6 +2125,11 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "WatchFor cuenta su {n} dispositivo como desconectado",
             "other": "WatchFor cuenta sus {n} dispositivos como desconectados",
         },
+        "moved_devices": {
+            "=1": "Si has movido este dispositivo a otra integración",
+            "one": "Si has movido este {n} dispositivo a otra integración",
+            "other": "Si has movido estos {n} dispositivos a otra integración",
+        },
         "battery_device": {
             "one": "{n} dispositivo con batería",
             "other": "{n} dispositivos con batería",
@@ -2129,6 +2166,11 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "o WatchFor conta o seu {n} dispositivo como offline",
             "other": "o WatchFor conta os seus {n} dispositivos como offline",
         },
+        "moved_devices": {
+            "=1": "Se moveu este dispositivo para outra integração",
+            "one": "Se moveu este {n} dispositivo para outra integração",
+            "other": "Se moveu estes {n} dispositivos para outra integração",
+        },
         "battery_device": {
             "one": "{n} dispositivo a bateria",
             "other": "{n} dispositivos a bateria",
@@ -2164,6 +2206,11 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "=1": "o WatchFor conta o dispositivo dele como offline",
             "one": "o WatchFor conta os {n} dispositivos dele como offline",
             "other": "o WatchFor conta os {n} dispositivos dele como offline",
+        },
+        "moved_devices": {
+            "=1": "Se você moveu esse dispositivo para outra integração",
+            "one": "Se você moveu esses {n} dispositivos para outra integração",
+            "other": "Se você moveu esses {n} dispositivos para outra integração",
         },
         "battery_device": {
             "one": "dispositivos com bateria: {n}",

@@ -531,6 +531,7 @@ async def test_a_stuck_integration_says_what_to_do(
     assert placeholders["devices"] == "1 device"
     # One device: "its device", not "its 1 device".
     assert placeholders["counted"] == "WatchFor counts its device as offline"
+    assert placeholders["moved"] == "If you moved this device to another integration"
     assert placeholders["since"].startswith("since ")
     offline = _checks(home_ping)["devices_offline"]
     assert offline["status"] == "problem"

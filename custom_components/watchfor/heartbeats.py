@@ -2092,6 +2092,7 @@ class HeartbeatManager:
                         "counted_entry" if i.label else "counted_integration",
                         i.count,
                     ),
+                    describe.plural(lang, "moved_devices", i.count),
                 )
                 for d, i in evaluator.stuck.items()
             },
