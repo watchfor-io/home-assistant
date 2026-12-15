@@ -961,6 +961,23 @@
         }
       }
     },
+    "entry_down": {
+      "title": "{name} startet nicht: {devices} ohne Verbindung",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} startet nicht",
+            "description": "{name} startet {since} nicht, daher zählt WatchFor seine Geräte als offline ({devices}). Wenn du dieses Gerät entfernt hast, lösche seinen Eintrag unter **Einstellungen › Geräte & Dienste** ([{integration} öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn es laufen sollte, prüfe Stromversorgung und Netzwerk.\n\nOder beende hier die Überwachung: nur seine Geräte werden ausgelassen (rückgängig unter „Konfigurieren“ › „Erweiterte Einstellungen“ › „Diese Geräte ignorieren“).",
+            "menu_options": {
+              "stop_watching": "{name} nicht mehr überwachen"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Konnte nicht geändert werden: {error}"
+        }
+      }
+    },
     "integration_down": {
       "title": "{name} läuft nicht: {devices} ohne Verbindung",
       "fix_flow": {

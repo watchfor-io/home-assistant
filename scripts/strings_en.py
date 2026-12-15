@@ -718,6 +718,21 @@ S = {
                 "abort": {"failed": "Couldn't create it: {error}"},
             },
         },
+        "entry_down": {
+            "title": "{name} hasn't started: {devices} can't report",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} hasn't started",
+                        "description": "{name} hasn't started {since}, so WatchFor counts its {devices} as offline. If you removed this device, delete its entry in **Settings › Devices & services** ([open {integration}](/config/integrations/integration/{domain})) and the alert closes. If it should be running, check that it has power and is online.\n\nOr stop watching it here: only its devices are left out (undo it under Configure › Advanced settings › Ignore these devices).",
+                        "menu_options": {
+                            "stop_watching": "Stop watching {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "Couldn't change it: {error}"},
+            },
+        },
         "integration_down": {
             "title": "{name} isn't running: {devices} can't report",
             "fix_flow": {

@@ -100,11 +100,14 @@ def async_sync_stuck_issues(
     stuck: Mapping[str, StuckIntegration],
     texts: Mapping[str, tuple[str, str]],
 ) -> None:
-    """One issue per integration that ran lately and keeps failing.
+    """One issue per integration (or entry) that ran lately and keeps failing.
 
     Gone by itself when it runs again, is disabled, deleted or left out of
-    device health. ``texts``: per domain, "since 14:02" and "12 devices" in
-    Home Assistant's language.
+    device health. ``stuck`` and ``texts`` are keyed by the issue
+    (``StuckIntegration.key``); ``texts``: "since 14:02" and "12 devices" in
+    Home Assistant's language. An entry of an integration with several (one
+    per device) gets its own issue, and "Stop watching" leaves out only its
+    devices.
     """
     registry = ir.async_get(hass)
     prefix = f"{STUCK_ISSUE_PREFIX}_{entry_id}_"
@@ -112,23 +115,32 @@ def async_sync_stuck_issues(
         if domain_key == DOMAIN and existing.startswith(prefix):
             if existing.removeprefix(prefix) not in stuck:
                 ir.async_delete_issue(hass, DOMAIN, existing)
-    for domain, info in stuck.items():
-        since, devices = texts[domain]
+    for key, info in stuck.items():
+        since, devices = texts[key]
+        name = f"{info.name} · {info.label}" if info.label else info.name
+        data: dict[str, Any] = {
+            "entry_id": entry_id,
+            "domain": info.domain,
+            "name": name,
+        }
+        if info.label:
+            data["devices"] = list(info.device_ids)
         ir.async_create_issue(
             hass,
             DOMAIN,
-            f"{prefix}{domain}",
+            f"{prefix}{key}",
             is_fixable=True,
             is_persistent=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key="integration_down",
+            translation_key="entry_down" if info.label else "integration_down",
             translation_placeholders={
-                "name": info.name,
+                "name": name,
+                "integration": info.name,
                 "devices": devices,
                 "since": since,
-                "domain": domain,
+                "domain": info.domain,
             },
-            data={"entry_id": entry_id, "domain": domain, "name": info.name},
+            data=data,
         )
 
 

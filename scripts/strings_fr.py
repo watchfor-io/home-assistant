@@ -712,6 +712,21 @@ S = {
                 "abort": {"failed": "Impossible de le créer : {error}"},
             },
         },
+        "entry_down": {
+            "title": "{name} ne démarre pas : {devices} sans connexion",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} ne démarre pas",
+                        "description": "{name} ne démarre plus {since}, WatchFor compte donc ses appareils comme hors ligne ({devices}). Si vous avez retiré cet appareil, supprimez son entrée dans **Paramètres › Appareils et services** ([ouvrir {integration}](/config/integrations/integration/{domain})) et l'alerte se ferme. S'il doit fonctionner, vérifiez qu'il est alimenté et en ligne.\n\nOu arrêtez ici de le surveiller : seuls ses appareils sont exclus (annulable dans Configurer › Paramètres avancés › Ignorer ces appareils).",
+                        "menu_options": {
+                            "stop_watching": "Ne plus surveiller {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "Impossible d'appliquer ce choix : {error}"},
+            },
+        },
         "integration_down": {
             "title": "{name} ne fonctionne pas : {devices} sans connexion",
             "fix_flow": {

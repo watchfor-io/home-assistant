@@ -421,10 +421,15 @@ RENAME_REFUSED: Final = "refused"
 RENAME_FAILED: Final = "failed"
 
 
-def _stuck_url(evaluator: object) -> str | None:
-    """Where to fix device health's first failing integration, if any."""
+def _stuck_url(evaluator: object, *, private: bool = False) -> str | None:
+    """Where to fix device health's first failing integration, if any.
+
+    Private: the page without the integration (PRIVACY.md), as in a home's
+    report.
+    """
     if isinstance(evaluator, DeviceHealthEvaluator) and evaluator.stuck:
-        return integration_url(min(evaluator.stuck))
+        url = integration_url(min(i.domain for i in evaluator.stuck.values()))
+        return url.partition("?")[0] if private else url
     return None
 
 
@@ -1511,7 +1516,9 @@ class HeartbeatManager:
             values_capable=self.values_capable(runner),
             cause=CAUSE_SENSORS_GONE if gone else None,
             severity=result.severity if result and result.gone_only else None,
-            fix_url=REPAIRS_URL if gone else _stuck_url(runner.evaluator),
+            fix_url=REPAIRS_URL
+            if gone
+            else _stuck_url(runner.evaluator, private=is_private(self.entry.options)),
         )
 
     async def _ping(

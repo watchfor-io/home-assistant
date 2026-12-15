@@ -1706,7 +1706,7 @@ class HomeChannel:
                     items=tuple(offline),
                     # A failing integration: its page (disable or delete it).
                     fix_url=(
-                        integration_url(min(evaluator.stuck))
+                        integration_url(min(i.domain for i in evaluator.stuck.values()))
                         if problem and evaluator.stuck
                         else ""
                     ),

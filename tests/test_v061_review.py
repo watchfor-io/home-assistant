@@ -629,3 +629,155 @@ async def test_a_stamp_from_the_future_proves_nothing(hass: HomeAssistant) -> No
     evaluator.stop()
     failing.mock_state(hass, ConfigEntryState.NOT_LOADED)
     running.mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+
+async def test_one_stuck_shelly_is_named_and_left_out_alone(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """One entry per device (Shelly): one plug's entry fails, not the integration.
+
+    The line and the issue name that entry; "Stop watching" leaves out only
+    its device (Ignore these devices), the other plugs stay watched.
+    """
+    from custom_components.watchfor.repairs import (  # noqa: PLC0415
+        EntryDownFlow,
+        async_create_fix_flow,
+    )
+
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    plugs: dict[str, tuple[MockConfigEntry, str, str]] = {}
+    for name in ("kitchen", "garage", "office"):
+        owner = MockConfigEntry(domain="shelly", title=f"Shelly {name}")
+        owner.add_to_hass(hass)
+        owner.mock_state(hass, ConfigEntryState.LOADED)
+        device = devices.async_get_or_create(
+            config_entry_id=owner.entry_id,
+            identifiers={("shelly", name)},
+            name=f"{name} plug",
+        )
+        switch = entities.async_get_or_create(
+            "switch", "shelly", name, device_id=device.id, config_entry=owner
+        ).entity_id
+        hass.states.async_set(switch, "on")
+        plugs[name] = (owner, switch, device.id)
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=home_entry_data(), options=entry_options(**DEVICE_OPTIONS)
+        ),
+    )
+    await settle(hass, freezer, 120)
+    garage, switch, garage_device = plugs["garage"]
+    garage.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    hass.states.async_set(switch, "unavailable", {"restored": True})
+    for _ in range(17):
+        await settle(hass, freezer, 60)
+    issue_id = f"integration_down_{entry.entry_id}_shelly_{garage.entry_id}"
+    issues = [
+        i
+        for (d, i) in issue_registry.issues
+        if d == DOMAIN and i.startswith("integration_down")
+    ]
+    assert issues == [issue_id]
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_key == "entry_down"
+    placeholders = issue.translation_placeholders or {}
+    assert placeholders["name"] == "shelly · garage plug"
+    assert placeholders["integration"] == "shelly"
+    assert placeholders["devices"] == "1 device"
+    offline = _checks(home_ping)["devices_offline"]
+    assert offline["status"] == "problem"
+    assert offline["summary"].startswith("shelly · garage plug hasn't started since ")
+    assert offline["summary"].endswith(
+        "(1 device can't report). Removed it? Delete this entry in Settings › "
+        "Devices & services"
+    )
+    assert offline["fix_url"].endswith("?domain=shelly")
+
+    flow = await async_create_fix_flow(hass, issue_id, issue.data)
+    assert isinstance(flow, EntryDownFlow)
+    flow.hass = hass
+    menu = await flow.async_step_init()
+    assert menu["menu_options"] == ["stop_watching"]
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await flow.async_step_stop_watching({})
+    assert result["type"] == "create_entry"
+    reload.assert_called_once_with(entry.entry_id)
+    assert entry.options["exclude_devices"] == [garage_device]
+    assert not entry.options.get("device_integrations_excluded")
+    for owner, _, _ in plugs.values():
+        owner.mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+
+async def test_an_entry_down_flow_without_its_entry(hass: HomeAssistant) -> None:
+    """The WatchFor entry went away meanwhile: nothing to change."""
+    from custom_components.watchfor.repairs import EntryDownFlow  # noqa: PLC0415
+
+    flow = EntryDownFlow("gone", "shelly", "shelly · garage plug", ["d1"])
+    flow.hass = hass
+    result = await flow.async_step_stop_watching({})
+    assert result["type"] == "abort"
+    assert result["reason"] == "failed"
+
+
+async def test_how_an_entry_is_named(hass: HomeAssistant) -> None:
+    """A hub has no label; an entry: its device, its title, never an e-mail."""
+    from custom_components.watchfor.watches import (  # noqa: PLC0415
+        DeviceHealthEvaluator,
+    )
+
+    devices = dr.async_get(hass)
+    evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    hub = MockConfigEntry(domain="zha", title="ZHA")
+    hub.add_to_hass(hass)
+    assert evaluator._entry_label(hub.entry_id, "zha", {"d"}) == ""
+
+    def entry(title: str, *names: str | None) -> tuple[str, set[str]]:
+        owner = MockConfigEntry(domain="hue", title=title)
+        owner.add_to_hass(hass)
+        made = {
+            devices.async_get_or_create(
+                config_entry_id=owner.entry_id,
+                identifiers={("hue", f"{title}-{n}")},
+                name=name,
+            ).id
+            for n, name in enumerate(names)
+        }
+        return owner.entry_id, made
+
+    one, one_devices = entry("Bridge A", "Hallway bridge")
+    many, many_devices = entry("Upstairs bridge", "Lamp 1", "Lamp 2")
+    account, account_devices = entry("me@example.com", "Lamp 3", "Lamp 4")
+    unnamed, unnamed_devices = entry("Attic bridge", None)
+    hidden, hidden_devices = entry("you@example.com", None)
+    assert evaluator._entry_label(one, "hue", one_devices) == "Hallway bridge"
+    assert evaluator._entry_label(many, "hue", many_devices) == "Upstairs bridge"
+    assert evaluator._entry_label(account, "hue", account_devices) == "Lamp 3"
+    assert evaluator._entry_label(unnamed, "hue", unnamed_devices) == "Attic bridge"
+    assert evaluator._entry_label(hidden, "hue", hidden_devices) == "hue"
+
+
+async def test_a_private_legacy_report_links_no_integration(
+    hass: HomeAssistant,
+) -> None:
+    """Without a home, private mode: the integration page without its name."""
+    from custom_components.watchfor.heartbeats import _stuck_url  # noqa: PLC0415
+    from custom_components.watchfor.watches import (  # noqa: PLC0415
+        DeviceHealthEvaluator,
+        StuckIntegration,
+    )
+
+    evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
+    evaluator.stuck = {
+        "zha": StuckIntegration("zha", "Zigbee Home Automation", 3, dt_util.utcnow())
+    }
+    assert _stuck_url(evaluator, private=True) == (
+        "https://my.home-assistant.io/redirect/integration/"
+    )

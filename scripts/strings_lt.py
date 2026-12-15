@@ -709,6 +709,21 @@ S = {
                 "abort": {"failed": "Nepavyko sukurti: {error}"},
             },
         },
+        "entry_down": {
+            "title": "{name} nepasileidžia: {devices} negali pranešti",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} nepasileidžia",
+                        "description": "{name} nepasileidžia {since}, todėl WatchFor laiko jo įrenginius neprisijungusiais ({devices}). Jei šį įrenginį pašalinote, ištrinkite jo įrašą skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti {integration}](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei jis turėtų veikti, patikrinkite, ar jis maitinamas ir prisijungęs prie tinklo.\n\nArba nebestebėkite jo čia: praleidžiami tik jo įrenginiai (atšaukti galite skiltyje „Konfigūruoti“ › „Išplėstiniai nustatymai“ › „Ignoruoti šiuos prietaisus“).",
+                        "menu_options": {
+                            "stop_watching": "Nebestebėti {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "Nepavyko pakeisti: {error}"},
+            },
+        },
         "integration_down": {
             "title": "{name} neveikia: {devices} negali pranešti",
             "fix_flow": {

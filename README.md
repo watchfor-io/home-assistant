@@ -522,7 +522,9 @@ An integration that ran in the last week and keeps failing to start for the
 running (12 devices can't report)", with what to do (disable or delete it
 after a move) and a link to its page. Repairs then offers to stop watching
 its devices (undo under *Configure*), and the issue goes by itself once it
-runs again. An entry that hasn't run for a week (left behind after a move)
+runs again. Where an integration has one entry per device (Shelly, ESPHome,
+Hue, Sonos), only that device's entry counts and is named ("Shelly · Garage
+plug hasn't started…"), and stopping leaves out only that device. An entry that hasn't run for a week (left behind after a move)
 is ignored, and so is a short retry.
 
 More WatchFor dashboards: *Settings › Dashboards › Add dashboard ›

@@ -710,6 +710,21 @@ S = {
                 "abort": {"failed": "Nie udało się go utworzyć: {error}"},
             },
         },
+        "entry_down": {
+            "title": "{name} nie uruchamia się (bez połączenia: {devices})",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} nie uruchamia się",
+                        "description": "{name} nie uruchamia się {since}, więc WatchFor liczy jego urządzenia jako offline (bez połączenia: {devices}). Jeśli to urządzenie zostało usunięte, usuń jego wpis w **Ustawienia › Urządzenia oraz usługi** ([otwórz {integration}](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli powinno działać, sprawdź zasilanie i połączenie z siecią.\n\nMożesz też tutaj przestać je obserwować: pominięte zostaną tylko jego urządzenia (cofniesz to w Konfiguruj › Ustawienia zaawansowane › Ignoruj te urządzenia).",
+                        "menu_options": {
+                            "stop_watching": "Przestań obserwować {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "Nie udało się tego zmienić: {error}"},
+            },
+        },
         "integration_down": {
             "title": "{name} nie działa (bez połączenia: {devices})",
             "fix_flow": {

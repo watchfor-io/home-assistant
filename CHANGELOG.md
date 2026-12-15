@@ -41,8 +41,13 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   integration? Disable or delete ZHA in Settings › Devices & services"),
   WatchFor links the integration's page, and Repairs offers **Stop watching
   ZHA's devices** (undo under Configure); the issue goes by itself once ZHA
-  runs again. An entry left behind after a move (ZHA to Zigbee2MQTT) that
-  hasn't run for a week is still ignored, and a short retry raises nothing.
+  runs again. Where an integration has one entry per device (Shelly,
+  ESPHome, Hue, Sonos), only the failing device's entry counts ("Shelly ·
+  Garage plug hasn't started since 19:19 (1 device can't report). Removed
+  it? Delete this entry in Settings › Devices & services"), and **Stop
+  watching** leaves out only that device. An entry left behind after a move
+  (ZHA to Zigbee2MQTT) that hasn't run for a week is still ignored, and a
+  short retry raises nothing.
 - **Restart windows over more than this install's monitors stay.** Only a
   "Home Assistant restart" window over this install's monitors alone is
   removed; one that also covers, say, your router is yours too.

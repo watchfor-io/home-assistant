@@ -654,12 +654,26 @@ class AbandonedIntegration:
 
 @dataclass(frozen=True, slots=True)
 class StuckIntegration:
-    """An integration that ran lately and keeps failing to start."""
+    """An integration that ran lately and keeps failing to start.
+
+    Per config entry. Where an integration has one entry per device (Shelly,
+    ESPHome, Hue, Sonos), ``label`` names that one ("Garage plug") and
+    ``device_ids`` are what "Stop watching" leaves out; a hub with one entry
+    (ZHA, MQTT, Z-Wave JS) has no label and is left out as a whole.
+    """
 
     domain: str
     name: str
     count: int
     since: datetime
+    entry_id: str = ""
+    label: str = ""
+    device_ids: tuple[str, ...] = ()
+
+    @property
+    def key(self) -> str:
+        """Its Repairs issue: the integration, or the integration's entry."""
+        return f"{self.domain}_{self.entry_id}" if self.label else self.domain
 
 
 # After a restart, a watch waiting for devices or integrations to come back
@@ -1060,6 +1074,31 @@ class DeviceHealthEvaluator(Evaluator):
         )
         return _recent_run(at, now)
 
+    def _entry_label(self, entry_id: str, domain: str, device_ids: set[str]) -> str:
+        """Name one entry of an integration with several ("" for a hub).
+
+        Its device's name; for an entry with several devices its title. Never
+        something that looks like an account (an e-mail address): Home
+        Assistant names a device without a name after its entry's title.
+        """
+        entries = self.hass.config_entries.async_entries(domain, include_ignore=False)
+        if len(entries) <= 1:
+            return ""
+        devices = dr.async_get(self.hass)
+        names = sorted(
+            name
+            for device_id in device_ids
+            if (device := devices.async_get(device_id)) is not None
+            and (name := device.name_by_user or device.name)
+            # A device without a name of its own is named after the entry.
+            and "@" not in name
+        )
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        title = entry.title if entry is not None else ""
+        if len(device_ids) > 1 and title and "@" not in title:
+            return title
+        return names[0] if names else ("" if "@" in title else title) or domain
+
     def _stuck(self, entry_id: str | None, now: datetime) -> bool:
         """Lost, and failing for the "gone after" time (a retry is no news)."""
         return (
@@ -1128,8 +1167,9 @@ class DeviceHealthEvaluator(Evaluator):
         # Integrations that ran lately and keep failing to start: their
         # devices can't report, which is a problem, said as such.
         self._track_integrations(now)
+        # Per failing config entry: its devices and integration.
         stuck: dict[str, set[str]] = {}
-        stuck_since: dict[str, datetime] = {}
+        stuck_domain: dict[str, str] = {}
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
             if not self._usable(entry_id, state):
@@ -1138,11 +1178,8 @@ class DeviceHealthEvaluator(Evaluator):
                 if self._starting(entry_id, now):
                     devices_waiting = True
                 elif self._stuck(entry_id, now):
-                    stuck.setdefault(platform, set()).add(device_id)
-                    failing = self._failing_since[str(entry_id)]
-                    stuck_since[platform] = min(
-                        stuck_since.get(platform, failing), failing
-                    )
+                    stuck.setdefault(str(entry_id), set()).add(device_id)
+                    stuck_domain[str(entry_id)] = platform
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
                 skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
@@ -1233,29 +1270,52 @@ class DeviceHealthEvaluator(Evaluator):
             )
         unavailable.sort()
         self.stuck = {}
-        for platform, stuck_devices in sorted(stuck.items()):
-            integration = integration_name(hass, platform)
-            self.stuck[platform] = StuckIntegration(
-                platform, integration, len(stuck_devices), stuck_since[platform]
+        found_stuck = [
+            StuckIntegration(
+                stuck_domain[entry_id],
+                integration_name(hass, stuck_domain[entry_id]),
+                len(stuck_devices),
+                self._failing_since[entry_id],
+                entry_id,
+                self._entry_label(entry_id, stuck_domain[entry_id], stuck_devices),
+                tuple(sorted(stuck_devices)),
             )
+            for entry_id, stuck_devices in stuck.items()
+        ]
+        for failed in sorted(
+            found_stuck, key=lambda i: (i.domain, i.label, i.entry_id)
+        ):
+            self.stuck[failed.key] = failed
+            count = describe.plural(self.lang, "device", failed.count)
             # What to do about it, in the line itself: a move leaves the old
-            # integration behind, and only its owner can retire it.
+            # integration behind, a removed device its entry, and only the
+            # owner can retire them.
             stuck_parts.append(
                 describe.text(
                     self.lang,
-                    "integration_stuck",
-                    integration=integration,
-                    count=describe.plural(self.lang, "device", len(stuck_devices)),
+                    "entry_stuck",
+                    integration=failed.name,
+                    entry=failed.label,
+                    since=describe.text(
+                        self.lang, "since", time=describe.format_time(failed.since, now)
+                    ),
+                    count=count,
+                )
+                if failed.label
+                else describe.text(
+                    self.lang, "integration_stuck", integration=failed.name, count=count
                 )
             )
-            stuck_count += len(stuck_devices)
+            stuck_count += failed.count
             items.append(
                 ReportItem(
                     kind=KIND_INTEGRATION,
                     ok=False,
-                    name=integration,
+                    name=f"{failed.name} · {failed.label}"
+                    if failed.label
+                    else failed.name,
                     state="down",
-                    integration=platform,
+                    integration=failed.domain,
                 )
             )
         abandoned = self._abandoned(unavailable, platform_of, per_device)
