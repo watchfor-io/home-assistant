@@ -65,6 +65,7 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .abandoned import async_sync_issues, async_sync_stuck_issues, suggestions
 from .api import (
+    MaintenanceWindow,
     Monitor,
     WatchForClient,
     WatchForConflictError,
@@ -1964,10 +1965,16 @@ class HeartbeatManager:
                 if isinstance(ref, Mapping) and ref.get("monitor_id")
             }
         try:
-            windows = await self.client.list_maintenance_windows(
-                state="active", max_items=50
-            )
-            for window in windows:
+            # Active, and upcoming: WatchFor shows a window that has just
+            # begun as upcoming for up to a minute, which is when a 0.5.x
+            # restart's window meets the claim at the upgrade.
+            windows: dict[str, MaintenanceWindow] = {}
+            for state in ("active", "upcoming"):
+                for window in await self.client.list_maintenance_windows(
+                    state=state, max_items=50
+                ):
+                    windows.setdefault(window.id, window)
+            for window in windows.values():
                 covered = set(window.monitor_ids)
                 if window.name not in names or not covered or not covered <= ours:
                     continue
@@ -2080,6 +2087,11 @@ class HeartbeatManager:
                         lang, "since", time=describe.format_time(i.since, now)
                     ),
                     describe.plural(lang, "device", i.count),
+                    describe.plural(
+                        lang,
+                        "counted_entry" if i.label else "counted_integration",
+                        i.count,
+                    ),
                 )
                 for d, i in evaluator.stuck.items()
             },

@@ -727,7 +727,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} não inicia",
-                        "description": "{name} não inicia {since}, então o WatchFor conta os dispositivos dele como offline ({devices}). Se você removeu este dispositivo, exclua a entrada dele em **Configurações › Dispositivos e serviços** ([abrir {integration}](/config/integrations/integration/{domain})) e o alerta fecha. Se ele deveria estar funcionando, verifique a energia e a conexão.\n\nOu pare de monitorá-lo aqui: só os dispositivos dele ficam de fora (dá para desfazer em Configurar › Configurações avançadas › Ignorar estes dispositivos).",
+                        "description": "{name} não inicia {since}, então {counted}. Se você removeu este dispositivo, exclua a entrada dele em **Configurações › Dispositivos e serviços** ([abrir {integration}](/config/integrations/integration/{domain})) e o alerta fecha. Se ele deveria estar funcionando, verifique a energia e a conexão.\n\nOu pare de monitorá-lo aqui: só os dispositivos dele ficam de fora (dá para desfazer em Configurar › Configurações avançadas › Ignorar estes dispositivos).",
                         "menu_options": {
                             "stop_watching": "Parar de monitorar {name}",
                         },
@@ -742,7 +742,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} não está em execução",
-                        "description": "{name} não inicia {since}, então o WatchFor conta os dispositivos dela como offline ({devices}). Se você moveu esses dispositivos para outra integração (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
+                        "description": "{name} não inicia {since}, então {counted}. Se você moveu esses dispositivos para outra integração (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
                         "menu_options": {
                             "stop_watching": "Parar de monitorar os dispositivos de {name}",
                         },

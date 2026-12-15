@@ -967,7 +967,7 @@
         "step": {
           "init": {
             "title": "{name} startet nicht",
-            "description": "{name} startet {since} nicht, daher zählt WatchFor seine Geräte als offline ({devices}). Wenn du dieses Gerät entfernt hast, lösche seinen Eintrag unter **Einstellungen › Geräte & Dienste** ([{integration} öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn es laufen sollte, prüfe Stromversorgung und Netzwerk.\n\nOder beende hier die Überwachung: nur seine Geräte werden ausgelassen (rückgängig unter „Konfigurieren“ › „Erweiterte Einstellungen“ › „Diese Geräte ignorieren“).",
+            "description": "{name} startet {since} nicht, daher {counted}. Wenn du dieses Gerät entfernt hast, lösche seinen Eintrag unter **Einstellungen › Geräte & Dienste** ([{integration} öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn es laufen sollte, prüfe Stromversorgung und Netzwerk.\n\nOder beende hier die Überwachung: nur seine Geräte werden ausgelassen (rückgängig unter „Konfigurieren“ › „Erweiterte Einstellungen“ › „Diese Geräte ignorieren“).",
             "menu_options": {
               "stop_watching": "{name} nicht mehr überwachen"
             }
@@ -984,7 +984,7 @@
         "step": {
           "init": {
             "title": "{name} läuft nicht",
-            "description": "{name} startet {since} nicht, daher zählt WatchFor seine Geräte als offline ({devices}). Wenn du diese Geräte in eine andere Integration umgezogen hast (zum Beispiel Zigbee2MQTT), deaktiviere oder lösche {name} unter **Einstellungen › Geräte & Dienste** ([öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn {name} laufen sollte, prüfe seine Protokolle.\n\nOder beende hier die Überwachung seiner Geräte (rückgängig unter „Konfigurieren“).",
+            "description": "{name} startet {since} nicht, daher {counted}. Wenn du diese Geräte in eine andere Integration umgezogen hast (zum Beispiel Zigbee2MQTT), deaktiviere oder lösche {name} unter **Einstellungen › Geräte & Dienste** ([öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn {name} laufen sollte, prüfe seine Protokolle.\n\nOder beende hier die Überwachung seiner Geräte (rückgängig unter „Konfigurieren“).",
             "menu_options": {
               "stop_watching": "Geräte von {name} nicht mehr überwachen"
             }

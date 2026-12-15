@@ -718,7 +718,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} ne démarre pas",
-                        "description": "{name} ne démarre plus {since}, WatchFor compte donc ses appareils comme hors ligne ({devices}). Si vous avez retiré cet appareil, supprimez son entrée dans **Paramètres › Appareils et services** ([ouvrir {integration}](/config/integrations/integration/{domain})) et l'alerte se ferme. S'il doit fonctionner, vérifiez qu'il est alimenté et en ligne.\n\nOu arrêtez ici de le surveiller : seuls ses appareils sont exclus (annulable dans Configurer › Paramètres avancés › Ignorer ces appareils).",
+                        "description": "{name} ne démarre plus {since}, {counted}. Si vous avez retiré cet appareil, supprimez son entrée dans **Paramètres › Appareils et services** ([ouvrir {integration}](/config/integrations/integration/{domain})) et l'alerte se ferme. S'il doit fonctionner, vérifiez qu'il est alimenté et en ligne.\n\nOu arrêtez ici de le surveiller : seuls ses appareils sont exclus (annulable dans Configurer › Paramètres avancés › Ignorer ces appareils).",
                         "menu_options": {
                             "stop_watching": "Ne plus surveiller {name}",
                         },
@@ -733,7 +733,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} ne fonctionne pas",
-                        "description": "{name} ne démarre plus {since}, WatchFor compte donc ses appareils comme hors ligne ({devices}). Si vous avez déplacé ces appareils vers une autre intégration (par exemple Zigbee2MQTT), désactivez ou supprimez {name} dans **Paramètres › Appareils et services** ([l'ouvrir](/config/integrations/integration/{domain})) et l'alerte se ferme. Si {name} doit fonctionner, consultez ses journaux.\n\nOu arrêtez ici de surveiller ses appareils (annulable dans Configurer).",
+                        "description": "{name} ne démarre plus {since}, {counted}. Si vous avez déplacé ces appareils vers une autre intégration (par exemple Zigbee2MQTT), désactivez ou supprimez {name} dans **Paramètres › Appareils et services** ([l'ouvrir](/config/integrations/integration/{domain})) et l'alerte se ferme. Si {name} doit fonctionner, consultez ses journaux.\n\nOu arrêtez ici de surveiller ses appareils (annulable dans Configurer).",
                         "menu_options": {
                             "stop_watching": "Ne plus surveiller les appareils de {name}",
                         },

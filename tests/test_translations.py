@@ -128,8 +128,12 @@ def test_plural_forms(lang: str) -> None:
     """Exactly the CLDR categories the language uses for whole numbers."""
     assert set(describe._PLURALS[lang]) == set(describe._PLURALS["en"])
     for forms in describe._PLURALS[lang].values():
-        assert set(forms) == CATEGORIES.get(lang, {"one", "other"})
-        assert all(_placeholders(form) == {"n"} for form in forms.values())
+        # Besides the categories, an optional exact "=1" worded without n.
+        assert set(forms) - {"=1"} == CATEGORIES.get(lang, {"one", "other"})
+        assert all(
+            _placeholders(form) == (set() if kind == "=1" else {"n"})
+            for kind, form in forms.items()
+        )
 
 
 @pytest.mark.parametrize(

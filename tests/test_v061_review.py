@@ -19,7 +19,7 @@ from homeassistant.helpers import (
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.repairs import (
     process_repair_fix_flow,
     start_repair_fix_flow,
@@ -529,6 +529,8 @@ async def test_a_stuck_integration_says_what_to_do(
     placeholders = raised.translation_placeholders or {}
     assert placeholders["name"] == "fake_zigbee"
     assert placeholders["devices"] == "1 device"
+    # One device: "its device", not "its 1 device".
+    assert placeholders["counted"] == "WatchFor counts its device as offline"
     assert placeholders["since"].startswith("since ")
     offline = _checks(home_ping)["devices_offline"]
     assert offline["status"] == "problem"
@@ -692,6 +694,7 @@ async def test_one_stuck_shelly_is_named_and_left_out_alone(
     assert placeholders["name"] == "shelly · garage plug"
     assert placeholders["integration"] == "shelly"
     assert placeholders["devices"] == "1 device"
+    assert placeholders["counted"] == "WatchFor counts its device as offline"
     offline = _checks(home_ping)["devices_offline"]
     assert offline["status"] == "problem"
     assert offline["summary"].startswith("shelly · garage plug hasn't started since ")
@@ -781,3 +784,174 @@ async def test_a_private_legacy_report_links_no_integration(
     assert _stuck_url(evaluator, private=True) == (
         "https://my.home-assistant.io/redirect/integration/"
     )
+
+
+async def test_an_upcoming_restart_window_goes_at_the_claim(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The 0.5.x restart window, still "upcoming" in WatchFor, goes at the claim.
+
+    WatchFor shows a window that has just begun as upcoming for up to a
+    minute: at an upgrade that is exactly when the claim converts. The same
+    rules: our name, over this install's monitors only.
+    """
+    entry = await legacy_setup(hass)
+    await settle(hass, freezer, 1)
+    manager = entry.runtime_data.heartbeats
+    name = manager._restart_window_name()
+    by_state = {
+        "active": [],
+        "upcoming": [
+            _win(name, ["hb_alive", "hb_backups"], "w-upcoming"),
+            _win(name, ["hb_alive", "router"], "w-mixed"),
+            _win("Router firmware", ["hb_alive"], "w-theirs"),
+        ],
+    }
+
+    async def windows(*, state: str | None = None, **kw: Any) -> list[Any]:
+        return list(by_state.get(str(state), []))
+
+    mock_client.list_maintenance_windows.side_effect = windows
+    mock_client.create_home.side_effect = None
+    mock_client.create_home.return_value = make_home(claim="linked")
+    await manager.home.async_register(force=True)
+    deleted = [c.args[0] for c in mock_client.delete_maintenance_window.await_args_list]
+    assert deleted == ["w-upcoming"]
+    states = {
+        c.kwargs.get("state")
+        for c in mock_client.list_maintenance_windows.await_args_list
+    }
+    assert {"active", "upcoming"} <= states
+
+
+async def test_the_state_shown_follows_the_first_report(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Waiting for the first report: once it is in, "active" within seconds.
+
+    The report's own answer still says waiting (WatchFor activates the home
+    right after); an alive ping 5 s later brings the new state to the card
+    and diagnostics, not a whole alive period later. Once only.
+    """
+    from custom_components.watchfor.api import HomePingAnswer  # noqa: PLC0415
+
+    served = {"state": "waiting_first_report"}
+
+    async def ping(session: Any, url: str, body: Any, **kw: Any) -> HomePingAnswer:
+        answer = HomePingAnswer(200, 600, served["state"])
+        if body:
+            # The report is in: the next answer says active.
+            served["state"] = "active"
+        return answer
+
+    home_ping.side_effect = ping
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=home_entry_data(state="waiting_first_report", alive_seconds=600),
+            options=entry_options(**DEVICE_OPTIONS),
+        ),
+    )
+    home = entry.runtime_data.heartbeats.home
+    await settle(hass, freezer, 3)
+    assert home.diagnostics()["state"] == "waiting_first_report"
+    alive_before = sum(1 for c in home_ping.call_args_list if not c.args[2])
+    await settle(hass, freezer, 6)
+    assert home.diagnostics()["state"] == "active"
+    assert home.facts() is not None
+    assert home.facts()["state"] == "active"  # type: ignore[index]
+    alive = sum(1 for c in home_ping.call_args_list if not c.args[2])
+    assert alive == alive_before + 1
+    # Paused and resumed later: waiting again, asked again after that report.
+    served["state"] = "waiting_first_report"
+    home._state_heard("waiting_first_report")
+    assert home._state_asked is False
+
+
+async def test_soon_does_nothing_for_a_stopped_or_missing_pinger(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """No early ping from a pinger that is stopped or whose home is missing."""
+    from custom_components.watchfor.home import async_get_home_pinger  # noqa: PLC0415
+
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=home_entry_data(), options=entry_options(**DEVICE_OPTIONS)
+        ),
+    )
+    await settle(hass, freezer, 3)
+    pinger = async_get_home_pinger(hass, entry.entry_id)
+    assert pinger is not None
+    timer = pinger._timer
+    pinger.missing = True
+    pinger.soon(5)
+    assert pinger._timer is timer
+    pinger.missing = False
+
+
+async def test_an_evaluation_during_a_send_is_no_second_report(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A verdict seen while a report is on its way is compared with that report.
+
+    The same verdict: no change report after it (it used to go 5 s later,
+    identical). A different one: a change report as always.
+    """
+    from custom_components.watchfor.api import HomePingAnswer  # noqa: PLC0415
+
+    from .test_home import LEAK, leak_home, passes  # noqa: PLC0415
+
+    entry = await leak_home(hass, freezer)
+    home = entry.runtime_data.heartbeats.home
+    runner = entry.runtime_data.heartbeats.runners["watch_aaaaaaaaaaaa"]
+    gate = asyncio.Event()
+    seen: dict[str, Any] = {}
+
+    async def slow(*args: Any, **kw: Any) -> HomePingAnswer:
+        if args[2]:
+            seen["sending"] = dict(home._sending_fp or {})
+            await gate.wait()
+        return HomePingAnswer(200, 60, "active")
+
+    home_ping.side_effect = slow
+    count = len(home_ping.call_args_list)
+    home.request_refresh()
+    for _ in range(40):
+        # Time on, without waiting for the held send.
+        freezer.tick(timedelta(seconds=0.25))
+        async_fire_time_changed(hass)
+        for _ in range(5):
+            await asyncio.sleep(0)
+        if seen:
+            break
+    assert seen["sending"]
+    # The same verdict while the report is held mid-send: nothing new.
+    home.observe(runner)
+    assert home._change_at is None
+    gate.set()
+    await settle(hass, freezer, 7)
+    reports = [c for c in home_ping.call_args_list[count:] if c.args[2]]
+    assert len(reports) == 1
+    assert home._sending_fp is None
+    # A different verdict: a change report, as always.
+    hass.states.async_set(LEAK, "on")
+    await passes(hass, freezer, 4)
+    reports = [c for c in home_ping.call_args_list[count:] if c.args[2]]
+    assert len(reports) == 2

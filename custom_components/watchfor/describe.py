@@ -1845,6 +1845,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "en": {
         "entity": {"one": "{n} entity", "other": "{n} entities"},
         "device": {"one": "{n} device", "other": "{n} devices"},
+        "counted_integration": {
+            "=1": "WatchFor counts its device as offline",
+            "one": "WatchFor counts its {n} device as offline",
+            "other": "WatchFor counts its {n} devices as offline",
+        },
+        "counted_entry": {
+            "=1": "WatchFor counts its device as offline",
+            "one": "WatchFor counts its {n} device as offline",
+            "other": "WatchFor counts its {n} devices as offline",
+        },
         "battery_device": {
             "one": "{n} battery-powered device",
             "other": "{n} battery-powered devices",
@@ -1875,6 +1885,18 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} prietaisas",
             "few": "{n} prietaisai",
             "other": "{n} prietaisų",
+        },
+        "counted_integration": {
+            "=1": "WatchFor laiko jo įrenginį neprisijungusiu",
+            "one": "WatchFor laiko jo {n} įrenginį neprisijungusiu",
+            "few": "WatchFor laiko jo {n} įrenginius neprisijungusiais",
+            "other": "WatchFor laiko jo {n} įrenginių neprisijungusiais",
+        },
+        "counted_entry": {
+            "=1": "WatchFor laiko jo įrenginį neprisijungusiu",
+            "one": "WatchFor laiko jo {n} įrenginį neprisijungusiu",
+            "few": "WatchFor laiko jo {n} įrenginius neprisijungusiais",
+            "other": "WatchFor laiko jo {n} įrenginių neprisijungusiais",
         },
         "battery_device": {
             "one": "{n} prietaisas su baterija",
@@ -1911,6 +1933,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "de": {
         "entity": {"one": "{n} Entität", "other": "{n} Entitäten"},
         "device": {"one": "{n} Gerät", "other": "{n} Geräte"},
+        "counted_integration": {
+            "=1": "zählt WatchFor sein Gerät als offline",
+            "one": "zählt WatchFor sein {n} Gerät als offline",
+            "other": "zählt WatchFor seine {n} Geräte als offline",
+        },
+        "counted_entry": {
+            "=1": "zählt WatchFor sein Gerät als offline",
+            "one": "zählt WatchFor sein {n} Gerät als offline",
+            "other": "zählt WatchFor seine {n} Geräte als offline",
+        },
         "battery_device": {
             "one": "{n} batteriebetriebenes Gerät",
             "other": "{n} batteriebetriebene Geräte",
@@ -1934,6 +1966,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "nl": {
         "entity": {"one": "{n} entiteit", "other": "{n} entiteiten"},
         "device": {"one": "{n} apparaat", "other": "{n} apparaten"},
+        "counted_integration": {
+            "=1": "telt WatchFor het apparaat ervan als offline",
+            "one": "telt WatchFor het {n} apparaat ervan als offline",
+            "other": "telt WatchFor de {n} apparaten ervan als offline",
+        },
+        "counted_entry": {
+            "=1": "telt WatchFor het apparaat ervan als offline",
+            "one": "telt WatchFor het {n} apparaat ervan als offline",
+            "other": "telt WatchFor de {n} apparaten ervan als offline",
+        },
         "battery_device": {
             "one": "{n} apparaat op batterij",
             "other": "{n} apparaten op batterij",
@@ -1957,6 +1999,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "fr": {
         "entity": {"one": "{n} entité", "other": "{n} entités"},
         "device": {"one": "{n} appareil", "other": "{n} appareils"},
+        "counted_integration": {
+            "=1": "WatchFor compte donc son appareil comme hors ligne",
+            "one": "WatchFor compte donc ses {n} appareils comme hors ligne",
+            "other": "WatchFor compte donc ses {n} appareils comme hors ligne",
+        },
+        "counted_entry": {
+            "=1": "WatchFor compte donc son appareil comme hors ligne",
+            "one": "WatchFor compte donc ses {n} appareils comme hors ligne",
+            "other": "WatchFor compte donc ses {n} appareils comme hors ligne",
+        },
         "battery_device": {
             "one": "{n} appareil sur batterie",
             "other": "{n} appareils sur batterie",
@@ -1983,6 +2035,18 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} urządzenie",
             "few": "{n} urządzenia",
             "many": "{n} urządzeń",
+        },
+        "counted_integration": {
+            "=1": "WatchFor liczy jej urządzenie jako offline",
+            "one": "WatchFor liczy jej {n} urządzenie jako offline",
+            "few": "WatchFor liczy jej {n} urządzenia jako offline",
+            "many": "WatchFor liczy jej {n} urządzeń jako offline",
+        },
+        "counted_entry": {
+            "=1": "WatchFor liczy jego urządzenie jako offline",
+            "one": "WatchFor liczy jego {n} urządzenie jako offline",
+            "few": "WatchFor liczy jego {n} urządzenia jako offline",
+            "many": "WatchFor liczy jego {n} urządzeń jako offline",
         },
         "battery_device": {
             "one": "{n} urządzenie na baterie",
@@ -2019,6 +2083,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "es": {
         "entity": {"one": "{n} entidad", "other": "{n} entidades"},
         "device": {"one": "{n} dispositivo", "other": "{n} dispositivos"},
+        "counted_integration": {
+            "=1": "WatchFor cuenta su dispositivo como desconectado",
+            "one": "WatchFor cuenta su {n} dispositivo como desconectado",
+            "other": "WatchFor cuenta sus {n} dispositivos como desconectados",
+        },
+        "counted_entry": {
+            "=1": "WatchFor cuenta su dispositivo como desconectado",
+            "one": "WatchFor cuenta su {n} dispositivo como desconectado",
+            "other": "WatchFor cuenta sus {n} dispositivos como desconectados",
+        },
         "battery_device": {
             "one": "{n} dispositivo con batería",
             "other": "{n} dispositivos con batería",
@@ -2045,6 +2119,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "pt": {
         "entity": {"one": "{n} entidade", "other": "{n} entidades"},
         "device": {"one": "{n} dispositivo", "other": "{n} dispositivos"},
+        "counted_integration": {
+            "=1": "o WatchFor conta o seu dispositivo como offline",
+            "one": "o WatchFor conta o seu {n} dispositivo como offline",
+            "other": "o WatchFor conta os seus {n} dispositivos como offline",
+        },
+        "counted_entry": {
+            "=1": "o WatchFor conta o seu dispositivo como offline",
+            "one": "o WatchFor conta o seu {n} dispositivo como offline",
+            "other": "o WatchFor conta os seus {n} dispositivos como offline",
+        },
         "battery_device": {
             "one": "{n} dispositivo a bateria",
             "other": "{n} dispositivos a bateria",
@@ -2071,6 +2155,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "pt-BR": {
         "entity": {"one": "{n}", "other": "{n}"},
         "device": {"one": "{n} dispositivo", "other": "{n} dispositivos"},
+        "counted_integration": {
+            "=1": "o WatchFor conta o dispositivo dela como offline",
+            "one": "o WatchFor conta os {n} dispositivos dela como offline",
+            "other": "o WatchFor conta os {n} dispositivos dela como offline",
+        },
+        "counted_entry": {
+            "=1": "o WatchFor conta o dispositivo dele como offline",
+            "one": "o WatchFor conta os {n} dispositivos dele como offline",
+            "other": "o WatchFor conta os {n} dispositivos dele como offline",
+        },
         "battery_device": {
             "one": "dispositivos com bateria: {n}",
             "other": "dispositivos com bateria: {n}",
@@ -2125,7 +2219,9 @@ def plural(lang: str, key: str, n: int) -> str:
     if lang not in _PLURALS:
         lang = "en"
     forms = _PLURALS[lang][key]
-    form = forms.get(plural_category(lang, n)) or forms["other"]
+    # "=1": exactly one, worded without the number ("its device"), as ICU's
+    # =1; the categories cover the rest (Lithuanian "one" is also 21, 31 …).
+    form = forms.get(f"={n}") or forms.get(plural_category(lang, n)) or forms["other"]
     return form.format(n=n)
 
 

@@ -967,7 +967,7 @@
         "step": {
           "init": {
             "title": "{name} nepasileidžia",
-            "description": "{name} nepasileidžia {since}, todėl WatchFor laiko jo įrenginius neprisijungusiais ({devices}). Jei šį įrenginį pašalinote, ištrinkite jo įrašą skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti {integration}](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei jis turėtų veikti, patikrinkite, ar jis maitinamas ir prisijungęs prie tinklo.\n\nArba nebestebėkite jo čia: praleidžiami tik jo įrenginiai (atšaukti galite skiltyje „Konfigūruoti“ › „Išplėstiniai nustatymai“ › „Ignoruoti šiuos prietaisus“).",
+            "description": "{name} nepasileidžia {since}, todėl {counted}. Jei šį įrenginį pašalinote, ištrinkite jo įrašą skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti {integration}](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei jis turėtų veikti, patikrinkite, ar jis maitinamas ir prisijungęs prie tinklo.\n\nArba nebestebėkite jo čia: praleidžiami tik jo įrenginiai (atšaukti galite skiltyje „Konfigūruoti“ › „Išplėstiniai nustatymai“ › „Ignoruoti šiuos prietaisus“).",
             "menu_options": {
               "stop_watching": "Nebestebėti {name}"
             }
@@ -984,7 +984,7 @@
         "step": {
           "init": {
             "title": "{name} neveikia",
-            "description": "{name} nepavyksta paleisti {since}, todėl WatchFor laiko jo įrenginius neprisijungusiais ({devices}). Jei šiuos įrenginius perkėlėte į kitą integraciją (pavyzdžiui, Zigbee2MQTT), išjunkite arba ištrinkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei {name} turėtų veikti, peržiūrėkite jo žurnalus.\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
+            "description": "{name} nepavyksta paleisti {since}, todėl {counted}. Jei šiuos įrenginius perkėlėte į kitą integraciją (pavyzdžiui, Zigbee2MQTT), išjunkite arba ištrinkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei {name} turėtų veikti, peržiūrėkite jo žurnalus.\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
             "menu_options": {
               "stop_watching": "Nebestebėti {name} įrenginių"
             }

@@ -156,6 +156,10 @@ CHECKS_NOT_PRIVATE: Final = "checks_not_private"
 STATE_WAITING_FIRST_REPORT: Final = "waiting_first_report"
 # The home states in which the monitors per watch are retired.
 SWITCH_STATES: Final = (STATE_ACTIVE, STATE_WAITING_FIRST_REPORT)
+# A report delivered while the home waits for its first one: WatchFor makes
+# it active right after, so the state shown is asked again this soon (not a
+# whole alive period later).
+STATE_REFRESH_SECONDS: Final = 5.0
 # Claim refusals: monitors WatchFor no longer has are left out and the claim
 # sent again; the others are explained in Repairs.
 DROPPABLE_REASONS: Final = frozenset({"not_found", "retired"})
@@ -851,6 +855,10 @@ class HomeChannel:
         # Sending.
         self._change_at: float | None = None
         self._last_attempt = 0.0
+        # The checks of the report being built and sent (None otherwise).
+        self._sending_fp: dict[str, tuple[Any, ...]] | None = None
+        # Asked for the home's state again after a report while waiting.
+        self._state_asked = False
         self._last_delivered: float | None = None
         self._wait_until = 0.0
         self._backoff = 0.0
@@ -1242,6 +1250,8 @@ class HomeChannel:
         before = self.data.get("state")
         if state != before:
             self._set_data(state=state)
+            # Waiting again later (a resume): asked again after that report.
+            self._state_asked = False
         self._sync_issues(state)
         if not self.active and state in SWITCH_STATES:
             self.manager.background(self._async_confirm_active(), "watchfor home")
@@ -1903,7 +1913,8 @@ class HomeChannel:
         for check in self.checks_of(runner, now):
             tracked = self._track(check, now)
             self._latest[check.key] = tracked
-            if self._fingerprint(tracked) != self._sent_fp.get(check.key):
+            sent = self._sent_fp if self._sending_fp is None else self._sending_fp
+            if self._fingerprint(tracked) != sent.get(check.key):
                 self.request_change()
 
     def current_checks(self, now: datetime) -> list[Check]:
@@ -2141,6 +2152,7 @@ class HomeChannel:
         )
         mode = MODE_CHANGE if change else MODE_REFRESH
         utc = dt_util.utcnow()
+
         # At most 4 safety reports a minute: more safety news goes plain.
         priority = (
             change
@@ -2154,73 +2166,89 @@ class HomeChannel:
         self._change_at = None
         (self._safety if priority else self._general).append(now)
         self._last_attempt = now
-        body, checks = await self.async_build(mode, priority, utc)
+        # What goes out now: an evaluation while it is built and sent compares
+        # with this, not with the report before (no second, identical report).
+        self._sending_fp = {
+            c.key: self._fingerprint(c) for c in self.current_checks(utc)
+        }
         try:
-            answer = await send_home_ping(
-                self.manager.session,
-                ping_url,
-                body,
-                priority=priority,
-                user_agent=USER_AGENT,
-            )
-        except WatchForRateLimitError as err:
-            self._not_sent("rate_limited", now, err.retry_after or RATE_LIMIT_SECONDS)
-            return
-        except WatchForConnectionError:
-            self._not_sent("connection", now, RETRY_SECONDS)
-            return
-        except WatchForError as err:
-            if err.status == 413:
-                # Over 10,240 bytes (never meant to happen: the budget is
-                # 9,800): dropped, never sent again; the next report is
-                # trimmed as usual.
-                LOGGER.warning(
-                    "WatchFor refused a home report as too large (%d checks, %d bytes)",
-                    len(checks),
-                    len(body.encode()),
+            body, checks = await self.async_build(mode, priority, utc)
+            try:
+                answer = await send_home_ping(
+                    self.manager.session,
+                    ping_url,
+                    body,
+                    priority=priority,
+                    user_agent=USER_AGENT,
                 )
-                self.last_error = "too_large"
-                self.last_result = "not_sent"
+            except WatchForRateLimitError as err:
+                self._not_sent(
+                    "rate_limited", now, err.retry_after or RATE_LIMIT_SECONDS
+                )
+                return
+            except WatchForConnectionError:
+                self._not_sent("connection", now, RETRY_SECONDS)
+                return
+            except WatchForError as err:
+                if err.status == 413:
+                    # Over 10,240 bytes (never meant to happen: the budget is
+                    # 9,800): dropped, never sent again; the next report is
+                    # trimmed as usual.
+                    LOGGER.warning(
+                        "WatchFor refused a home report as too large (%d checks, %d bytes)",
+                        len(checks),
+                        len(body.encode()),
+                    )
+                    self.last_error = "too_large"
+                    self.last_result = "not_sent"
+                    self._backoff = min(
+                        max(self._backoff * 2, RETRY_SECONDS), REFUSED_BACKOFF_MAX
+                    )
+                    self._wait_until = now + self._backoff
+                    if change and self._change_at is None:
+                        # The news it carried goes in the rebuilt report.
+                        self._change_at = now
+                    return
+                if err.status in (404, 410):
+                    self._not_sent(str(err.status), now, RETRY_SECONDS)
+                    async_dispatcher_send(
+                        self.hass, SIGNAL_HOME_STATE.format(self.entry.entry_id), "gone"
+                    )
+                    return
+                if err.status is None or err.status >= 500:
+                    self._not_sent(str(err.status), now, RETRY_SECONDS)
+                    return
                 self._backoff = min(
                     max(self._backoff * 2, RETRY_SECONDS), REFUSED_BACKOFF_MAX
                 )
-                self._wait_until = now + self._backoff
-                if change and self._change_at is None:
-                    # The news it carried goes in the rebuilt report.
-                    self._change_at = now
+                self._not_sent(str(err.status), now, self._backoff)
+                LOGGER.warning("WatchFor refused the home report (HTTP %s)", err.status)
                 return
-            if err.status in (404, 410):
-                self._not_sent(str(err.status), now, RETRY_SECONDS)
-                async_dispatcher_send(
-                    self.hass, SIGNAL_HOME_STATE.format(self.entry.entry_id), "gone"
-                )
-                return
-            if err.status is None or err.status >= 500:
-                self._not_sent(str(err.status), now, RETRY_SECONDS)
-                return
-            self._backoff = min(
-                max(self._backoff * 2, RETRY_SECONDS), REFUSED_BACKOFF_MAX
-            )
-            self._not_sent(str(err.status), now, self._backoff)
-            LOGGER.warning("WatchFor refused the home report (HTTP %s)", err.status)
-            return
-        self._backoff = 0.0
-        self.reports_sent += 1
-        self.last_error = None
-        self.last_report_at = utc
-        self._last_delivered = now
-        self._sent_fp = {c.key: self._fingerprint(c) for c in checks}
-        self._sent_status = {c.key: c.status for c in checks}
-        if answer.coalesced:
-            # Kept by WatchFor and published at its window's end (newest wins).
-            self.coalesced += 1
-            self.last_result = "coalesced"
-            self._wait_until = now + (answer.retry_after or MIN_GAP_SECONDS)
-        else:
-            self.last_result = "published"
-        pinger = async_get_home_pinger(self.hass, self.entry.entry_id)
-        if pinger is not None:
-            pinger.heard(answer.alive_seconds, answer.home_state)
+            self._backoff = 0.0
+            self.reports_sent += 1
+            self.last_error = None
+            self.last_report_at = utc
+            self._last_delivered = now
+            self._sent_fp = {c.key: self._fingerprint(c) for c in checks}
+            self._sent_status = {c.key: c.status for c in checks}
+            if answer.coalesced:
+                # Kept by WatchFor and published at its window's end (newest wins).
+                self.coalesced += 1
+                self.last_result = "coalesced"
+                self._wait_until = now + (answer.retry_after or MIN_GAP_SECONDS)
+            else:
+                self.last_result = "published"
+            pinger = async_get_home_pinger(self.hass, self.entry.entry_id)
+            if pinger is not None:
+                pinger.heard(answer.alive_seconds, answer.home_state)
+                waiting = answer.home_state or self.data.get("state")
+                if waiting == STATE_WAITING_FIRST_REPORT and not self._state_asked:
+                    # The first report (after setup or a resume) is in: the
+                    # card and diagnostics show "active" seconds later.
+                    self._state_asked = True
+                    pinger.soon(STATE_REFRESH_SECONDS)
+        finally:
+            self._sending_fp = None
 
     def _not_sent(self, error: str, now: float, wait: float) -> None:
         """Not delivered: the newest report goes after ``wait`` (nothing lost)."""
@@ -2321,6 +2349,13 @@ class HomeAlivePinger:
     @callback
     def _on_stop(self, _: Event[Any]) -> None:
         self.stop()
+
+    @callback
+    def soon(self, wait: float) -> None:
+        """The next alive ping within ``wait`` (a new state is expected)."""
+        if self._stopped or self.missing:
+            return
+        self._schedule(wait)
 
     @callback
     def _schedule(self, wait: float) -> None:

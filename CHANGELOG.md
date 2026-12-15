@@ -51,6 +51,17 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Restart windows over more than this install's monitors stay.** Only a
   "Home Assistant restart" window over this install's monitors alone is
   removed; one that also covers, say, your router is yours too.
+- **Right after the upgrade, home alerts were still held for about 90
+  seconds.** WatchFor lists a maintenance window that has just begun as
+  "upcoming" for up to a minute, so the 0.5 restart window was missed when
+  the home took over and only removed later. Upcoming windows of ours are
+  removed too now, at once.
+- **The card said "waiting for the first report" for up to a minute after
+  it.** After setup or a resume, Home Assistant asks for the home's state
+  again a few seconds after the first report, and shows "active".
+- **A second, identical report could follow the first.** A watch judged
+  while a report was on its way counted as news; it is compared with that
+  report now.
 - **"End maintenance" with no window ID ended other installs' windows.** It
   now ends only maintenance Home Assistant started for this install: over
   its monitors, or by the "home-assistant" tag under its name. Not any

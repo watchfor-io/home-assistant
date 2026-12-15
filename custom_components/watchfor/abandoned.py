@@ -98,14 +98,15 @@ def async_sync_stuck_issues(
     hass: HomeAssistant,
     entry_id: str,
     stuck: Mapping[str, StuckIntegration],
-    texts: Mapping[str, tuple[str, str]],
+    texts: Mapping[str, tuple[str, str, str]],
 ) -> None:
     """One issue per integration (or entry) that ran lately and keeps failing.
 
     Gone by itself when it runs again, is disabled, deleted or left out of
     device health. ``stuck`` and ``texts`` are keyed by the issue
-    (``StuckIntegration.key``); ``texts``: "since 14:02" and "12 devices" in
-    Home Assistant's language. An entry of an integration with several (one
+    (``StuckIntegration.key``); ``texts``: "since 14:02", "12 devices" and
+    "WatchFor counts its 12 devices as offline" (singular or plural) in Home
+    Assistant's language. An entry of an integration with several (one
     per device) gets its own issue, and "Stop watching" leaves out only its
     devices.
     """
@@ -116,7 +117,7 @@ def async_sync_stuck_issues(
             if existing.removeprefix(prefix) not in stuck:
                 ir.async_delete_issue(hass, DOMAIN, existing)
     for key, info in stuck.items():
-        since, devices = texts[key]
+        since, devices, counted = texts[key]
         name = f"{info.name} · {info.label}" if info.label else info.name
         data: dict[str, Any] = {
             "entry_id": entry_id,
@@ -137,6 +138,7 @@ def async_sync_stuck_issues(
                 "name": name,
                 "integration": info.name,
                 "devices": devices,
+                "counted": counted,
                 "since": since,
                 "domain": info.domain,
             },

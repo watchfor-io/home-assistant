@@ -716,7 +716,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} nie uruchamia się",
-                        "description": "{name} nie uruchamia się {since}, więc WatchFor liczy jego urządzenia jako offline (bez połączenia: {devices}). Jeśli to urządzenie zostało usunięte, usuń jego wpis w **Ustawienia › Urządzenia oraz usługi** ([otwórz {integration}](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli powinno działać, sprawdź zasilanie i połączenie z siecią.\n\nMożesz też tutaj przestać je obserwować: pominięte zostaną tylko jego urządzenia (cofniesz to w Konfiguruj › Ustawienia zaawansowane › Ignoruj te urządzenia).",
+                        "description": "{name} nie uruchamia się {since}, więc {counted}. Jeśli to urządzenie zostało usunięte, usuń jego wpis w **Ustawienia › Urządzenia oraz usługi** ([otwórz {integration}](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli powinno działać, sprawdź zasilanie i połączenie z siecią.\n\nMożesz też tutaj przestać je obserwować: pominięte zostaną tylko jego urządzenia (cofniesz to w Konfiguruj › Ustawienia zaawansowane › Ignoruj te urządzenia).",
                         "menu_options": {
                             "stop_watching": "Przestań obserwować {name}",
                         },
@@ -731,7 +731,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} nie działa",
-                        "description": "Integracja {name} nie uruchamia się {since}, więc WatchFor liczy jej urządzenia jako offline (bez połączenia: {devices}). Jeśli te urządzenia zostały przeniesione do innej integracji (na przykład Zigbee2MQTT), wyłącz lub usuń {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli {name} powinna działać, sprawdź jej logi.\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
+                        "description": "Integracja {name} nie uruchamia się {since}, więc {counted}. Jeśli te urządzenia zostały przeniesione do innej integracji (na przykład Zigbee2MQTT), wyłącz lub usuń {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli {name} powinna działać, sprawdź jej logi.\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
                         "menu_options": {
                             "stop_watching": "Przestań obserwować urządzenia integracji {name}",
                         },
