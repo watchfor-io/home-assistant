@@ -310,6 +310,10 @@ export interface HomeHealth {
   worst: Item | null;
   /** Failing watches WatchFor treats as critical (red); the rest are warnings (amber). */
   critical: number;
+  /** Neither OK nor failing, by why (their names, so the counts say which): not checked yet, waiting for a sensor, paused in WatchFor. */
+  pending: string[];
+  waiting: string[];
+  paused: string[];
 }
 
 /**
@@ -317,7 +321,7 @@ export interface HomeHealth {
  * disagree. Every watch counts — "Home Assistant online" too: the panel shows it and the KPI filter selects it.
  */
 export function homeHealth(items: readonly Item[]): HomeHealth {
-  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null };
+  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], paused: [] };
   for (const i of items) {
     if (i.kind !== "watches") continue;
     h.total++;
@@ -327,6 +331,9 @@ export function homeHealth(items: readonly Item[]): HomeHealth {
       const worst = h.worst as Extract<Item, { kind: "watches" }> | null;
       if (!worst || (isAliveWatch(worst.w) && !isAliveWatch(i.w))) h.worst = i;
     } else if (i.watchState === "ok") h.ok++;
+    else if (i.w.waiting) h.waiting.push(i.name);
+    else if (i.w.paused_in_watchfor) h.paused.push(i.name);
+    else h.pending.push(i.name);
   }
   return h;
 }
@@ -334,7 +341,8 @@ export function homeHealth(items: readonly Item[]): HomeHealth {
 export interface Kpis {
   ha: { state: "ok" | "failing" | "unknown" | "none"; item: Item | null };
   health: HomeHealth;
-  monitors: { up: number; down: number; warn: number; paused: number; total: number };
+  /** ``pending``: the names of monitors not checked yet (neither up nor down). */
+  monitors: { up: number; down: number; warn: number; paused: number; total: number; pending: string[] };
   hosts: { online: number; offline: number; total: number };
   incidents: { open: number; acked: number };
   expiring: Expiry | null;
@@ -344,7 +352,7 @@ export function computeKpis(base: Base): Kpis {
   const k: Kpis = {
     ha: { state: "none", item: null },
     health: homeHealth(base.items),
-    monitors: { up: 0, down: 0, warn: 0, paused: 0, total: 0 },
+    monitors: { up: 0, down: 0, warn: 0, paused: 0, total: 0, pending: [] },
     hosts: { online: 0, offline: 0, total: 0 },
     incidents: { open: base.summary.incidents, acked: base.summary.acked },
     expiring: base.expiries.find((e) => isExpiringSoon(e.days)) ?? null,
@@ -360,6 +368,7 @@ export function computeKpis(base: Base): Kpis {
       else if (i.severity === "warning") k.monitors.warn++;
       else if (i.severity === "paused") k.monitors.paused++;
       else if (i.severity === "ok") k.monitors.up++;
+      else k.monitors.pending.push(i.name);
     } else {
       k.hosts.total++;
       if (i.status === "down") k.hosts.offline++;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { strings } from "../src/i18n";
 import { baseFor, collectIncidents, computeKpis, FILTER_PANELS, homeHealth, itemIncidents, kpiMatch, panelInFilter, pulseState, stillFailing, visibleFor } from "../src/overview";
 import { heroAttached, heroCount, heroDetached, resetViewState, viewState } from "../src/viewstate";
+import { notJudged, pendingLabel, summarize, waitingLabel, type Item } from "../src/model";
 import type { StatusPayload } from "../src/types";
 
 const t = strings("en");
@@ -75,7 +76,39 @@ describe("overview model", () => {
     const failingAlive = { ...alive, watchState: "failing" } as typeof alive;
     expect(homeHealth([failingAlive, ...b.items.filter((i) => i !== alive)]).worst?.name).toBe("Device health");
     expect(homeHealth([failingAlive]).worst?.name).toBe("Home Assistant online");
-    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, critical: 0, total: 0, worst: null });
+    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], paused: [] });
+  });
+  it("0.6.4: the counts agree and name what isn't checked yet", () => {
+    // A watch not judged yet: "5 of 6 OK" never comes with "all OK".
+    const waiting = { ...b.items.find((i) => i.kind === "watches" && i.watchState === "ok")!, name: "Zigbee coordinator", watchState: "unknown", severity: "neutral" } as Item;
+    const h = homeHealth([...b.items, waiting]);
+    expect(h.pending).toContain("Zigbee coordinator");
+    // Waiting for a sensor and paused in WatchFor are counted, and named for what they are.
+    const sensorless = { ...waiting, key: "w:smoke", name: "Smoke alarm", w: { ...(waiting as Extract<Item, { kind: "watches" }>).w, waiting: true } } as Item;
+    const held = { ...waiting, key: "w:door", name: "Door open", w: { ...(waiting as Extract<Item, { kind: "watches" }>).w, paused_in_watchfor: true } } as Item;
+    const h2 = homeHealth([...b.items, waiting, sensorless, held]);
+    expect([h2.pending, h2.waiting, h2.paused]).toEqual([["Zigbee coordinator"], ["Smoke alarm"], ["Door open"]]);
+    expect(h2.ok + h2.failing + h2.pending.length + h2.waiting.length + h2.paused.length).toBe(h2.total);
+    expect([waiting, sensorless, held].map(notJudged)).toEqual(["pending", "waiting", "paused"]);
+    expect(notJudged(b.items.find((i) => i.severity === "ok")!)).toBeNull();
+    expect(waitingLabel("en", ["Smoke alarm"])).toBe("waiting for a sensor: Smoke alarm");
+    expect(waitingLabel("de", ["A", "B", "C"])).toBe("wartet auf einen Sensor: 3");
+    // The headline: no "waiting for first check" for a watch that waits for a sensor.
+    const s = summarize([...b.items.filter((i) => i.severity === "ok"), waiting, sensorless, held], undefined, { tagsOrTypesFiltered: false }, t);
+    expect(s.detail).toContain("1 waiting for first check (Zigbee coordinator)");
+    expect(s.detail).toContain("waiting for a sensor: Smoke alarm");
+    expect(s.detail).toContain("1 paused");
+    expect(h.ok + h.failing + h.pending.length).toBe(h.total);
+    // A monitor not checked yet: counted apart from "up".
+    const mon = b.items.find((i) => i.kind === "monitors")!;
+    const fresh = { ...mon, key: "monitors:fresh", id: "fresh", name: "New API", severity: "neutral" } as Item;
+    const k = computeKpis({ ...b, items: [...b.items, fresh] });
+    expect(k.monitors.pending).toEqual(["New API"]);
+    expect(k.monitors.up + k.monitors.down + k.monitors.warn + k.monitors.paused + k.monitors.pending.length).toBe(k.monitors.total);
+    // Which ones, when there are one or two; the count alone beyond that.
+    expect(pendingLabel(t, ["New API"])).toBe("1 waiting for first check (New API)");
+    expect(pendingLabel(t, ["A", "B"])).toBe("2 waiting for first check (A, B)");
+    expect(pendingLabel(t, ["A", "B", "C"])).toBe("3 waiting for first check");
   });
   it("watch details are precomputed", () => {
     const dh = b.items.find((i) => i.name === "Device health")!;

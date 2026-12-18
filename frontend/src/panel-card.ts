@@ -32,7 +32,7 @@ import {
   type PanelId,
   type Visible,
 } from "./overview";
-import { hasResponseTime, isRecovering, itemIncident, needsAttention, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, type Item, type MonitorItem } from "./model";
+import { hasResponseTime, isRecovering, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem } from "./model";
 import { panelStyles } from "./panel-styles";
 import { blueprintImportPath, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
 import { highlightRanges, search, type Query, type SearchResult } from "./search";
@@ -837,19 +837,35 @@ export class WatchforPanelCard extends LitElement {
         path: k.health.worst ? WATCH_ICONS[watchIconKey((k.health.worst as Extract<Item, { kind: "watches" }>).w)] : WATCH_ICONS.generic,
         title: t.kpiHealth,
         value: k.health.failing ? t.problems(k.health.failing) : t.kpiHealthOk(k.health.ok, k.health.total),
-        sub: k.health.failing ? (d ? `${k.health.worst!.name}: ${detailSummary(d, t)}` : k.health.worst!.name) : t.kpiHealthSub(k.health.total),
+        // "All OK" only when every watch is; else which ones and why (5 of 6 OK said "6 watches · all OK").
+        sub: k.health.failing
+          ? d
+            ? `${k.health.worst!.name}: ${detailSummary(d, t)}`
+            : k.health.worst!.name
+          : k.health.ok < k.health.total
+            ? [
+                t.watchesN(k.health.total),
+                k.health.pending.length ? pendingLabel(t, k.health.pending) : null,
+                k.health.waiting.length ? waitingLabel(this._lang, k.health.waiting) : null,
+                k.health.paused.length ? t.paused(k.health.paused.length) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : t.kpiHealthSub(k.health.total),
       });
     }
     if (k.monitors.total) {
       const m = k.monitors;
-      const rest = m.total - m.down - m.warn - m.paused;
+      // "38 up" and "all 39 monitors up" disagreed: one not checked yet. Up is up; the rest are named.
+      const busy = m.down || m.warn || m.paused;
+      const counts = busy ? t.kpiMonitorsSub(m.down, m.warn, m.up, m.paused, m.total) : m.pending.length ? t.monitorsN(m.total) : t.kpiMonitorsSub(0, 0, m.up, 0, m.total);
       tiles.push({
         id: "monitors",
         tone: m.down ? "error" : m.warn ? "warning" : "success",
         path: ICONS.pulse,
         title: t.kpiMonitors,
         value: m.down ? t.kpiDown(m.down) : t.kpiUp(m.up),
-        sub: t.kpiMonitorsSub(m.down, m.warn, rest, m.paused, m.total),
+        sub: m.pending.length ? `${counts} · ${pendingLabel(t, m.pending)}` : counts,
       });
     }
     if (k.hosts.total) {
@@ -902,7 +918,7 @@ export class WatchforPanelCard extends LitElement {
       (x) => html`<button class="kpi tone-${x.tone} ${f === x.id ? "on" : ""}" aria-pressed=${f === x.id ? "true" : "false"} @click=${() => this._setFilter(x.id)}>
         <span class="k-top"><span class="k-icon">${icon(x.path)}</span><span class="k-title">${x.title}</span>${x.live ?? nothing}</span>
         <span class="k-value">${x.value}</span>
-        <span class="k-sub">${x.sub}</span>
+        <span class="k-sub" title=${x.sub}>${x.sub}</span>
       </button>`,
     );
   }

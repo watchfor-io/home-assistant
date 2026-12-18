@@ -384,6 +384,17 @@ export function ownerEntries(variant = "") {
       sensor_groups_offer: null,
     };
   }
+  if (variant === "allclear-pending") {
+    // 0.6.4: a new monitor not checked yet, and a watch not judged yet (the counts must agree and say which).
+    mlist = mlist.map((m) => (m.id === "shop-api" ? { ...m, status: "pending", response_time_ms: null } : m));
+    watchList = watchList.map((w) =>
+      w.id === "system_health"
+        ? { ...w, state: "unknown", reason: null }
+        : w.id === "smoke"
+          ? { ...w, state: "unknown", reason: "Waiting for a sensor: pair one and pick it in this watch", waiting: true, waiting_for: [{ entity_id: "binary_sensor.smoke_detector_1_smoke", name: "Smoke detector 1" }] }
+          : w,
+    );
+  }
   if (variant === "allclear-many") {
     const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
     watchList = [...watchList, ...more.map((name, i) => ({ id: `extra${i}`, name, kind: "custom", state: "ok", reason: null, monitor_id: null }))];

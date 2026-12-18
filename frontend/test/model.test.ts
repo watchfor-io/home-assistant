@@ -231,6 +231,17 @@ describe("sections (folding + paging)", () => {
     expect(s.remaining).toBe(210);
     expect(s.remainingKind).toBe("attention");
   });
+  it("0.6.4: a folded watch waiting for a sensor isn't 'waiting for first check'", () => {
+    const none = new Map();
+    const items = [
+      watchItem("e", { id: "a", name: "Smoke alarm", state: "unknown", waiting: true } as never, none),
+      watchItem("e", { id: "b", name: "Door open", state: "unknown", paused_in_watchfor: true } as never, none),
+      watchItem("e", { id: "c", name: "New one", state: "unknown" } as never, none),
+      watchItem("e", { id: "d", name: "Water", state: "ok" } as never, none),
+    ];
+    const s = buildSection("watches", items, 0, ui, "problems_first");
+    expect(s.folded).toEqual({ ok: 1, paused: 1, neutral: 1, waiting: ["Smoke alarm"], total: 4 });
+  });
   it("max_rows 0 always folds", () => {
     const s = buildSection("monitors", many(3), 0, ui, "problems_first");
     expect(s.rows).toHaveLength(0);

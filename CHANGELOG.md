@@ -18,6 +18,25 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **A device known only by its address reads "Unnamed device (0xa4c1…)".**
   The full address is in its tooltip.
 
+### Fixed
+
+- **WatchFor still showed the old version after an update.** It learns the
+  integration's and Home Assistant's versions when Home Assistant registers
+  the home, which a home already set up didn't do again at a start. A start
+  with another version than the one WatchFor was last told tells it again
+  (nothing else changes: the home's name and WatchFor's own settings stay).
+- **A planned restart opened a System health incident for a minute.** A
+  repair from before the restart came back before its integration loaded
+  and cleared it, and counted at once. Nothing in System health counts in
+  the first minutes after a start now; what is still there afterwards does.
+- **The dashboard's counts disagreed.** "38 up" next to "all 39 monitors
+  up", and "5 of 6 OK" next to "6 watches · all OK": a monitor or watch not
+  checked yet was counted as fine. They are counted apart now and named, in
+  the headline and on the tiles: "1 waiting for first check (Shop API)".
+  A watch waiting for a sensor was also called "waiting for first check";
+  it says "waiting for a sensor: Smoke, gas or CO alarm" now, and a watch
+  paused in WatchFor counts as paused.
+
 ## 0.6.3 — unreleased
 
 ### Fixed
