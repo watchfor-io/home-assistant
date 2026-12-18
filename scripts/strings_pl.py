@@ -719,7 +719,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} nie uruchamia się",
-                        "description": "{name} nie uruchamia się {since}, więc {counted}. Jeśli to urządzenie zostało usunięte, usuń jego wpis w **Ustawienia › Urządzenia oraz usługi** ([otwórz {integration}](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli powinno działać, sprawdź zasilanie i połączenie z siecią.\n\nMożesz też tutaj przestać je obserwować: pominięte zostaną tylko jego urządzenia (cofniesz to w Konfiguruj › Ustawienia zaawansowane › Ignoruj te urządzenia).",
+                        "description": "{name} nie uruchamia się {since}, więc {counted}. Jeśli to urządzenie zostało usunięte, usuń jego wpis w **Ustawienia › Urządzenia oraz usługi** ([otwórz {integration}]({entry_url})), a alert się zamknie. Jeśli powinno działać, sprawdź zasilanie i połączenie z siecią.\n\nMożesz też tutaj przestać je obserwować: pominięte zostaną tylko jego urządzenia (cofniesz to w Konfiguruj › Ustawienia zaawansowane › Ignoruj te urządzenia).",
                         "menu_options": {
                             "stop_watching": "Przestań obserwować {name}",
                         },
@@ -734,7 +734,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} nie działa",
-                        "description": "Integracja {name} nie uruchamia się {since}, więc {counted}. {moved} (na przykład Zigbee2MQTT), wyłącz lub usuń {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz](/config/integrations/integration/{domain})), a alert się zamknie. Jeśli {name} powinna działać, sprawdź jej logi.\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
+                        "description": "Integracja {name} nie uruchamia się {since}, więc {counted}. {moved} (na przykład Zigbee2MQTT), wyłącz lub usuń {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz]({entry_url})), a alert się zamknie. Jeśli {name} powinna działać, sprawdź jej logi.\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
                         "menu_options": {
                             "stop_watching": "Przestań obserwować urządzenia integracji {name}",
                         },
@@ -894,6 +894,7 @@ z2m_flow = {
         "z2m_failed": "Zigbee2MQTT tego nie przyjął: {error}",
         "z2m_restart_later": "Dostępność jest włączona i zadziała po ponownym uruchomieniu Zigbee2MQTT.",
         "z2m_in_z2m": "Otwórz Zigbee2MQTT ([{url}]({url})) › Ustawienia › Dostępność i włącz ją. Ten komunikat zniknie, gdy będzie włączona.",
+        "z2m_in_z2m_no_link": "Otwórz Zigbee2MQTT › Ustawienia › Dostępność i włącz ją. Ten komunikat zniknie, gdy będzie włączona.",
         "z2m_not_now": "OK, nie teraz. WatchFor nie będzie już o to pytać.",
     },
 }

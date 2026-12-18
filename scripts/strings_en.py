@@ -727,7 +727,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} hasn't started",
-                        "description": "{name} hasn't started {since}, so {counted}. If you removed this device, delete its entry in **Settings › Devices & services** ([open {integration}](/config/integrations/integration/{domain})) and the alert closes. If it should be running, check that it has power and is online.\n\nOr stop watching it here: only its devices are left out (undo it under Configure › Advanced settings › Ignore these devices).",
+                        "description": "{name} hasn't started {since}, so {counted}. If you removed this device, delete its entry in **Settings › Devices & services** ([open {integration}]({entry_url})) and the alert closes. If it should be running, check that it has power and is online.\n\nOr stop watching it here: only its devices are left out (undo it under Configure › Advanced settings › Ignore these devices).",
                         "menu_options": {
                             "stop_watching": "Stop watching {name}",
                         },
@@ -742,7 +742,7 @@ S = {
                 "step": {
                     "init": {
                         "title": "{name} isn't running",
-                        "description": "{name} has failed to start {since}, so {counted}. {moved} (for example Zigbee2MQTT), disable or delete {name} in **Settings › Devices & services** ([open it](/config/integrations/integration/{domain})) and the alert closes. If {name} should be running, check its logs.\n\nOr stop watching its devices here (undo it under Configure).",
+                        "description": "{name} has failed to start {since}, so {counted}. {moved} (for example Zigbee2MQTT), disable or delete {name} in **Settings › Devices & services** ([open it]({entry_url})) and the alert closes. If {name} should be running, check its logs.\n\nOr stop watching its devices here (undo it under Configure).",
                         "menu_options": {
                             "stop_watching": "Stop watching {name}'s devices",
                         },
@@ -899,6 +899,7 @@ z2m_flow = {
         "z2m_failed": "Zigbee2MQTT didn't accept it: {error}",
         "z2m_restart_later": "Availability is turned on and takes effect when Zigbee2MQTT restarts.",
         "z2m_in_z2m": "Open Zigbee2MQTT ([{url}]({url})) › Settings › Availability, and turn it on. This notice goes away once it is on.",
+        "z2m_in_z2m_no_link": "Open Zigbee2MQTT › Settings › Availability, and turn it on. This notice goes away once it is on.",
         "z2m_not_now": "OK, not now. WatchFor won't bring it up again.",
     },
 }
