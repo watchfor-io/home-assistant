@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import shutil
 
 from homeassistant.components.blueprint import models, schemas
@@ -121,3 +122,29 @@ def test_iphone_critical_alerts_are_opt_in() -> None:
         "input"
     ]
     assert inputs["critical_alert"]["default"] is False
+
+
+def test_readme_imports_are_the_release_tag() -> None:
+    """0.6.7: the README's import buttons fetch this release, never main."""
+    from urllib.parse import parse_qs, unquote, urlsplit  # noqa: PLC0415
+
+    version = json.loads(MANIFEST.read_text())["version"]
+    readme = (Path(__file__).parents[1] / "README.md").read_text()
+    urls = [
+        unquote(parse_qs(urlsplit(link).query)["blueprint_url"][0])
+        for link in re.findall(
+            r"https://my\.home-assistant\.io/redirect/blueprint_import/\?[^)\s]+",
+            readme,
+        )
+    ]
+    assert len(urls) == len(list(SOURCE.glob("*.yaml"))), (
+        "one import button per blueprint"
+    )
+    for url in urls:
+        assert url.startswith(
+            f"https://raw.githubusercontent.com/watchfor-io/home-assistant/v{version}/blueprints/"
+        ), url
+    # Nowhere in what ships or documents an import: a blueprint from main.
+    for text in (readme, *(p.read_text() for p in SOURCE.glob("*.yaml"))):
+        assert "/main/blueprints" not in text
+        assert "%2Fmain%2Fblueprints" not in text

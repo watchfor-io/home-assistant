@@ -838,7 +838,7 @@ export class WatchforPanelCard extends LitElement {
         aria-controls="wf-results"
         aria-autocomplete="list"
         aria-activedescendant=${open ? `wf-r-${active}` : ""}
-        placeholder=${t.searchPlaceholder}
+        placeholder=${this._base && this._monitorsHidden(this._base) ? goneStrings(this._lang).searchHomeOnly : t.searchPlaceholder}
         .value=${this._vs.query}
         @input=${this._onInput}
         @keydown=${this._onSearchKey}

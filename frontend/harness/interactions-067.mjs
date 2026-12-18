@@ -25,6 +25,8 @@ for (const [q, hidden] of [["scenario=owner&admin=0&monitorshidden=1", true], ["
     check("…Home Assistant and Home health stay", kpis.includes("Home Assistant") && kpis.includes("Home health"), kpis.join(","));
     check("…one line says why", /Only Home Assistant administrators can see this organization/.test((await note.textContent()) ?? ""));
     check("…the watches are all there", (await pg.locator("watchfor-panel-card").nth(2).locator("button.wtile").count()) > 0);
+    const ph = (await hero.locator("input[type=search], input.search, input").first().getAttribute("placeholder")) ?? "";
+    check("…search doesn't promise monitors", ph === "Search watches and devices…", ph);
   } else {
     check("everyone: the tiles as before, no note", kpis.some((k) => /Open incidents/.test(k)) && (await note.count()) === 0, kpis.join(","));
   }
