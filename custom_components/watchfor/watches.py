@@ -2969,7 +2969,9 @@ def sensor_names(
             continue
         device = devices.async_get(entry.device_id)
         name = (device.name_by_user or device.name) if device else None
-        if name and full[entity_id].startswith(name):
+        # Made from the device's name: the device's, then a space (a
+        # "Hallway closet leak" on a device called "Hall" is not "Hall …").
+        if name and (full[entity_id] == name or full[entity_id].startswith(f"{name} ")):
             on_device[entity_id] = (entry.device_id, name)
     per_device: dict[str, int] = {}
     for device_id, _ in on_device.values():
