@@ -991,7 +991,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         recipient, nobody = await self._route_text()
         # Email, Telegram and the app are set up from here only where WatchFor
         # says it can (its features list "alert_route"); elsewhere in WatchFor.
-        routes = self._home is not None and ALERT_ROUTE in self._home.features
+        routes = self._home is not None and ALERT_ROUTE in (self._home.features or ())
         if nobody and not routes:
             recipient = describe.text(
                 describe.language(self.hass), "home_nobody_watchfor"

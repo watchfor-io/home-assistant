@@ -20,6 +20,8 @@ from custom_components.watchfor.home_report import (
     Battery,
     BatteryThresholds,
     Check,
+    HostLimits,
+    HostReading,
     Item,
     LastProblem,
     Source,
@@ -96,6 +98,27 @@ def check_of(raw: dict[str, Any]) -> Check:
         else None,
         items=tuple(item_of(i) for i in raw.get("items", [])),
         truncated=raw.get("truncated", False),
+        pending=raw.get("pending", ""),
+        pending_until=_time(raw.get("pending_until")),
+    )
+
+
+def host_of(raw: dict[str, Any] | None) -> HostReading | None:
+    if raw is None:
+        return None
+    limits = raw.get("limits")
+    return HostReading(
+        cpu_pct=raw["cpu_pct"],
+        mem_pct=raw["mem_pct"],
+        disk_pct=raw["disk_pct"],
+        disk_free_bytes=raw["disk_free_bytes"],
+        disk_total_bytes=raw["disk_total_bytes"],
+        mem_used_bytes=raw["mem_used_bytes"],
+        mem_total_bytes=raw["mem_total_bytes"],
+        source=raw["source"],
+        sampled_at=_time(raw["sampled_at"]),  # type: ignore[arg-type]
+        db_bytes=raw.get("db_bytes"),
+        limits=HostLimits(**limits) if limits else None,
     )
 
 
@@ -119,6 +142,8 @@ def rebuild(doc: dict[str, Any]) -> str:
         checks=[check_of(c) for c in doc["checks"]],
         priority=doc.get("priority") == "safety",
         interval=doc["interval"],
+        host=host_of(doc.get("host")),
+        host_unavailable=doc.get("host_unavailable", ""),
     )
 
 
@@ -128,6 +153,10 @@ def sender_order(doc: dict[str, Any]) -> dict[str, Any]:
         doc["checks"],
         key=lambda c: (c["status"] != "problem", GROUP_ORDER.index(c["group"])),
     )
+    for check in checks:
+        if until := check.get("pending_until"):
+            # Times always go in UTC (v3.2 accepts an offset).
+            check["pending_until"] = iso_time(_time(until))  # type: ignore[arg-type]
     text = json.dumps({**doc, "checks": checks}).replace("+00:00", "Z")
     return json.loads(text)
 
@@ -155,7 +184,11 @@ def trim_case(name: str, part: str) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize(
-    "name", ["01-big-home", "02-long-names", "03-fits", "04-pathological"]
+    "name",
+    sorted(
+        p.name.removesuffix(".input.json")
+        for p in (CONTRACT / "trim").glob("*.input.json")
+    ),
 )
 def test_trim_goldens_byte_for_byte(name: str) -> None:
     """``trim_home_report`` is ``trimHomeReportV3``: the same bytes."""

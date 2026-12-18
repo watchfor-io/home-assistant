@@ -1222,6 +1222,16 @@ S["issues"]["screenshot_refused"] = {
         "WatchFor podał Home Assistant link do zrzutu ekranu dla {monitor}, który nie jest w magazynie WatchFor ({host}), więc Home Assistant go nie otworzył i nadal pokazuje ostatni zrzut. Ta informacja zniknie, gdy wczyta się zrzut ekranu."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "Procesor"},
+        "host_memory": {"name": "Pamięć"},
+        "host_disk": {"name": "Dysk"},
+        "host_disk_free": {"name": "Wolne miejsce na dysku"},
+        "host_database": {"name": "Rozmiar bazy danych"},
+    }
+)
 
 if __name__ == "__main__":
     write_language("pl", S)

@@ -84,6 +84,26 @@ instead of one per watch. Compared with the per-watch report it adds:
   names and areas of sensors that are fine are sent too and kept in the
   home's history in WatchFor; with it off, only problem rows and counts.
 
+### The machine Home Assistant runs on (0.7)
+
+When WatchFor says it takes them, a home's report also carries:
+
+- **CPU, memory and disk:** CPU and memory in use (%), the data disk in use
+  (%), its free and total space, memory in use and installed, the database's
+  size when Home Assistant keeps it in its own SQLite file, where the numbers
+  came from (the Supervisor or psutil), when they were read, and the limits
+  you set. With them goes a check, "Home Assistant host resources", with OK
+  or a problem per resource (CPU, memory, disk, database).
+- **Why a check has no verdict yet:** fixed words such as "starting" or
+  "waiting for a sensor", and for "starting" when it will be judged.
+
+These are numbers about the machine and fixed words, with no names, so
+private mode sends them too. When Home Assistant can't read them, the report
+says why instead (no source, access refused, reading failed). Switch the
+alerts off under the dashboard's *Settings › Host limits*: then no numbers
+are sent. The five sensors (CPU, memory, disk, free disk space, database
+size) stay in Home Assistant either way.
+
 The setup's optional steps (*Send me a test alert*, Telegram, the WatchFor
 app, email) talk to WatchFor only when you click them; they send nothing
 about your home. Home Assistant opens only WatchFor's own links there: a

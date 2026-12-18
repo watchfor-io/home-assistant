@@ -1227,6 +1227,16 @@ S["issues"]["screenshot_refused"] = {
         "O WatchFor deu ao Home Assistant uma ligação para uma captura de ecrã de {monitor} que não está no armazenamento do WatchFor ({host}), por isso o Home Assistant não a abriu e continua a mostrar a última captura. Este aviso desaparece quando uma captura for carregada."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "CPU"},
+        "host_memory": {"name": "Memória"},
+        "host_disk": {"name": "Disco"},
+        "host_disk_free": {"name": "Espaço livre em disco"},
+        "host_database": {"name": "Tamanho da base de dados"},
+    }
+)
 
 if __name__ == "__main__":
     write_language("pt", S)

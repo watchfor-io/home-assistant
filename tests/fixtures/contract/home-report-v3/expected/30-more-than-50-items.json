@@ -58,6 +58,8 @@
      "ok": 47
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "device.d1",
@@ -715,6 +717,8 @@
    }
   ]
  },
+ "host": null,
+ "host_unavailable": "",
  "judge": {
   "judged": true,
   "metrics": {

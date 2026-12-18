@@ -14,10 +14,14 @@ import { goneStrings, type GoneStrings } from "./gone-i18n";
 import { languageOf, navigate, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS } from "./icons";
+import { gbText } from "./host";
+import { hostStrings } from "./host-i18n";
+import { hostChanges, hostDraft, hostDraftDirty, hostDraftValid, renderHostSettings, SYSTEM_MONITOR_ADD, type HostDraft, type HostSettings } from "./host-settings";
+import { numberLocale } from "./format";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 
-export type SettingsSection = "menu" | "device_health" | "monitors" | "system_health" | "watches" | "add_watch";
+export type SettingsSection = "menu" | "device_health" | "monitors" | "system_health" | "watches" | "add_watch" | "host";
 
 /** A watch in the dialog's list ("Your watches"): its name, its state in words, and where its settings are. */
 export interface WatchRow {
@@ -72,6 +76,8 @@ export interface SettingsPayload {
     integration_grace_minutes: number;
     ignored: { id: string; name: string; until: string | null }[];
   };
+  /** 0.7+: the limits of the machine Home Assistant runs on. */
+  host?: HostSettings;
 }
 
 /** The integration's page with this WatchFor entry highlighted (Configure is on that row). */
@@ -152,6 +158,7 @@ export function settingsDraft(d: SettingsPayload): SettingsDraft {
     scope: d.monitors.scope,
     tags: [...d.monitors.tags],
     hosts: d.monitors.show_hosts,
+    host: d.host ? hostDraft(d.host) : null,
   };
 }
 
@@ -188,6 +195,7 @@ export class WatchforSettings extends LitElement {
     offlineAfter: number | null;
     media: boolean | null;
     updateDays: number | null;
+    host: HostDraft | null;
   } | null;
   declare _busy: boolean;
   /** Lines changed right here, with their Undo (null when there is nothing to undo). */
@@ -327,6 +335,8 @@ export class WatchforSettings extends LitElement {
         return { monitor_scope: dr.scope, monitor_tags: dr.tags, show_hosts: dr.hosts };
       case "system_health":
         return { update_days: dr.updateDays ?? d.system_health?.update_days ?? 7 };
+      case "host":
+        return dr.host && hostDraftValid(dr.host) ? hostChanges(dr.host) : null;
       default:
         return null;
     }
@@ -345,6 +355,8 @@ export class WatchforSettings extends LitElement {
         return dr.scope !== base.scope || !same(dr.tags, base.tags) || dr.hosts !== base.hosts || this._tag.trim() !== "";
       case "system_health":
         return dr.updateDays !== base.updateDays;
+      case "host":
+        return !!dr.host && !!base.host && hostDraftDirty(dr.host, base.host);
       default:
         return false;
     }
@@ -606,9 +618,40 @@ export class WatchforSettings extends LitElement {
       case "watches":
       case "add_watch":
         return this._watchesSection(this._section === "add_watch");
+      case "host":
+        return this._data?.host ? this._hostSection() : this._menu();
       default:
         return this._menu();
     }
+  }
+
+  /** 0.7: the limits of the machine Home Assistant runs on (or why there is nothing to read here). */
+  private _hostSection(): TemplateResult {
+    const t = this.t;
+    const hs = hostStrings(languageOf(this.hass));
+    const data = this._data!.host!;
+    const dr = this._draft!;
+    const numLoc = numberLocale(this.hass?.locale, languageOf(this.hass));
+    const form = renderHostSettings({
+      hs,
+      data,
+      draft: dr.host ?? hostDraft(data),
+      busy: this._busy,
+      set: (next) => (this._draft = { ...dr, host: next }),
+      gb: (bytes) => gbText(bytes, numLoc),
+      addSystemMonitor: () => {
+        this.close();
+        navigate(SYSTEM_MONITOR_ADD);
+      },
+    });
+    if (!data.available) return form;
+    const changes = this._changes();
+    return html`${form}
+      <div class="actions">
+        <button class="btn outline" @click=${this._all}>${t.allSettings}</button>
+        <span class="spacer"></span>
+        <button class="btn" ?disabled=${this._busy || !changes} @click=${() => changes && this._save(changes)}>${this._busy ? t.saving : t.save}</button>
+      </div>`;
   }
 
   /** System health (0.6.5): what it counts, after how many days an update counts, and the integrations left out. */
@@ -710,6 +753,7 @@ export class WatchforSettings extends LitElement {
       ${item(t.settingsWatchesTitle, `${this.g.foundInHome} · ${this.g.builtInOff}`, () => this._go("watches"))}
       ${item(t.settingsHealthTitle, t.settingsHealthSub, () => this._go("device_health"))}
       ${this._data?.system_health ? item(this.g.systemTitle, this.g.settingsSystemSub, () => this._go("system_health")) : nothing}
+      ${this._data?.host ? item(hostStrings(languageOf(this.hass)).settingsTitle, hostStrings(languageOf(this.hass)).settingsSub, () => this._go("host")) : nothing}
       ${item(t.settingsMonitorsTitle, t.settingsMonitorsSub, () => this._go("monitors"))}
       ${item(t.allSettings, t.allSettingsSub, this._all)}
     </div>`;
@@ -725,6 +769,7 @@ export class WatchforSettings extends LitElement {
       system_health: g.systemTitle,
       watches: g.watchesTitle,
       add_watch: g.addWatchTitle,
+      host: hostStrings(languageOf(this.hass)).settingsTitle,
     };
     const title = titles[this._section];
     // "‹" only when there is somewhere to go back to: a step before this one, or the dialog it came from.
@@ -906,6 +951,25 @@ export class WatchforSettings extends LitElement {
         background: transparent;
         color: var(--wf-text);
         font: inherit;
+      }
+      /* 0.7: a limit per line ("Alert at 90 % for 15 min"); wraps on a phone. */
+      .hrow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 16px;
+        font-size: var(--wf-fs-s);
+      }
+      .hin {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .hin .check {
+        min-height: 0;
+      }
+      .num input:disabled {
+        opacity: 0.5;
       }
       /* 0.6.6: leaving with unsaved edits asks here, never silently. */
       .unsaved {

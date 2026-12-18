@@ -780,6 +780,21 @@
       },
       "last_seen": {
         "name": "Paskutinį kartą matytas"
+      },
+      "host_cpu": {
+        "name": "Procesorius"
+      },
+      "host_memory": {
+        "name": "Atmintis"
+      },
+      "host_disk": {
+        "name": "Diskas"
+      },
+      "host_disk_free": {
+        "name": "Laisva vieta diske"
+      },
+      "host_database": {
+        "name": "Duomenų bazės dydis"
       }
     },
     "switch": {

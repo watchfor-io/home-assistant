@@ -1232,6 +1232,16 @@ S["issues"]["screenshot_refused"] = {
         "O WatchFor deu ao Home Assistant um link de captura de tela de {monitor} que não está no armazenamento do WatchFor ({host}), então o Home Assistant não o abriu e continua mostrando a última captura. Este aviso some quando uma captura for carregada."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "CPU"},
+        "host_memory": {"name": "Memória"},
+        "host_disk": {"name": "Disco"},
+        "host_disk_free": {"name": "Espaço livre em disco"},
+        "host_database": {"name": "Tamanho do banco de dados"},
+    }
+)
 
 if __name__ == "__main__":
     write_language("pt-BR", S)

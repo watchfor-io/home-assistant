@@ -44,6 +44,8 @@
   "duplicate_checks": 0,
   "checks": []
  },
+ "host": null,
+ "host_unavailable": "",
  "judge": {
   "judged": false,
   "metrics": {},

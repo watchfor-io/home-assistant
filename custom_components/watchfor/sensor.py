@@ -38,6 +38,7 @@ from .coordinator import (
     monitor_expiry,
 )
 from .entity import HostEntity, MonitorEntity, OrgEntity, async_add_dynamic
+from .host_sensor import async_setup_host_sensors
 
 PARALLEL_UPDATES = 0
 
@@ -259,6 +260,8 @@ async def async_setup_entry(
     async_add_dynamic(
         entry, async_add_entities, monitor_factory=monitors, host_factory=hosts
     )
+    # 0.7: the machine Home Assistant runs on (CPU, memory, disk, database).
+    async_setup_host_sensors(hass, entry, async_add_entities)
 
 
 class OrgSensor(OrgEntity, SensorEntity):

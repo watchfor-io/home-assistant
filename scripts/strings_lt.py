@@ -1237,6 +1237,16 @@ S["issues"]["screenshot_refused"] = {
         "WatchFor davė Home Assistant {monitor} ekrano nuotraukos nuorodą, kuri nėra WatchFor saugykloje ({host}), todėl Home Assistant jos neatvėrė ir toliau rodo paskutinę nuotrauką. Šis pranešimas dings, kai įsikels nauja ekrano nuotrauka."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "Procesorius"},
+        "host_memory": {"name": "Atmintis"},
+        "host_disk": {"name": "Diskas"},
+        "host_disk_free": {"name": "Laisva vieta diske"},
+        "host_database": {"name": "Duomenų bazės dydis"},
+    }
+)
 
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():

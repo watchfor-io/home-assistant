@@ -34,6 +34,7 @@ from .device_automation import resolve_device
 from .device_trigger import available_triggers
 from .extras import TIP_IDS, upcoming_maintenance
 from .history import async_get_history, async_watch_incidents
+from .host_sensor import host_sensor_ids
 from .latest import async_get_latest
 from .silenced import silenced_payload
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
@@ -339,6 +340,11 @@ def build_entry_payload(
         "watches": watches,
         # 0.6.0: the home in WatchFor (None before it is registered).
         "home": runtime.heartbeats.home.facts(),
+        # 0.7: the machine Home Assistant runs on (the Host tile and dialog).
+        "host": {
+            **runtime.heartbeats.host.card(),
+            "sensors": host_sensor_ids(hass, runtime.organization_id),
+        },
         # 0.5.0: Zigbee2MQTT's Availability is off and a sensor here would
         # miss it (the card's calm tip); None when there's nothing to offer.
         "z2m_availability": runtime.heartbeats.z2m.facts(),

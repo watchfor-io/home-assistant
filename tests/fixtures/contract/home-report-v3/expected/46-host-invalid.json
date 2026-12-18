@@ -1,0 +1,224 @@
+{
+ "fixture": "46-host-invalid.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 820,
+  "schema_valid": true,
+  "issues": [
+   "host_inconsistent",
+   "host_number_form"
+  ],
+  "sender_ok": false
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · all 2 checks OK"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · all 2 checks OK",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.7.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": false
+  },
+  "sent_at": 1797274203123,
+  "seq": 45,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "host_resources",
+    "group": "system",
+    "status": "ok",
+    "name": "Home Assistant host resources",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "name": "Backups",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "host": null,
+ "host_unavailable": "",
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.host_resources.problem": 0,
+   "home.check.host_resources.gone": 0,
+   "home.check.backups.problem": 0,
+   "home.check.backups.gone": 0,
+   "home.checks.problem_count": 0
+  },
+  "checks": [
+   {
+    "key": "host_resources",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "host_resources": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Home Assistant host resources",
+     "group": "system",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "backups": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Backups",
+     "group": "system",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "host_resources",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.host_resources.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.host_resources.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "backups",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.backups.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.backups.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · all 2 checks OK",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 2,
+   "problems": 0,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 45,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.7.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

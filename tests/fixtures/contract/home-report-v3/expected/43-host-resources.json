@@ -1,0 +1,363 @@
+{
+ "fixture": "43-host-resources.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 1478,
+  "schema_valid": true,
+  "issues": [],
+  "sender_ok": true
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · all 3 checks OK"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · all 3 checks OK",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.7.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": false
+  },
+  "sent_at": 1797274203123,
+  "seq": 42,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "name": "Backups",
+    "origin": "preset",
+    "since": null,
+    "summary": "Last backup 6 h ago",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "ok",
+    "name": "System health",
+    "origin": "preset",
+    "since": null,
+    "summary": "No repairs",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "host_resources",
+    "group": "system",
+    "status": "ok",
+    "name": "Home Assistant host resources",
+    "origin": "preset",
+    "since": "2026-12-13T07:12:00Z",
+    "summary": "CPU, memory, disk and database within limits",
+    "cause": "",
+    "severity": "warning",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 4
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [
+     {
+      "id": "",
+      "name": "CPU",
+      "area": "",
+      "kind": "host_cpu",
+      "ok": true,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "Memory",
+      "area": "",
+      "kind": "host_memory",
+      "ok": true,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "Disk",
+      "area": "",
+      "kind": "host_disk",
+      "ok": true,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "Database",
+      "area": "",
+      "kind": "host_database",
+      "ok": true,
+      "state": "",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "host": {
+  "cpu_pct": 12.4,
+  "mem_pct": 41.3,
+  "disk_pct": 63.2,
+  "disk_free_bytes": 11400000000,
+  "disk_total_bytes": 31000000000,
+  "mem_used_bytes": 3300000000,
+  "mem_total_bytes": 8000000000,
+  "db_bytes": 1200000000,
+  "source": "supervisor",
+  "sampled_at": "2026-12-14T18:49:58Z",
+  "limits": {
+   "cpu_pct": 90,
+   "cpu_for_s": 900,
+   "mem_pct": 90,
+   "mem_for_s": 900,
+   "disk_pct": 90,
+   "disk_free_min_bytes": 2000000000,
+   "db_max_bytes": 5000000000
+  }
+ },
+ "host_unavailable": "",
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.backups.problem": 0,
+   "home.check.backups.gone": 0,
+   "home.check.system_health.problem": 0,
+   "home.check.system_health.gone": 0,
+   "home.check.host_resources.problem": 0,
+   "home.check.host_resources.gone": 0,
+   "home.checks.problem_count": 0
+  },
+  "checks": [
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   },
+   {
+    "key": "host_resources",
+    "group": "system",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "backups": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Backups",
+     "group": "system",
+     "sum": "Last backup 6 h ago",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "system_health": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "System health",
+     "group": "system",
+     "sum": "No repairs",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "host_resources": {
+     "s": "ok",
+     "cause": "",
+     "sev": "warning",
+     "name": "Home Assistant host resources",
+     "group": "system",
+     "sum": "CPU, memory, disk and database within limits",
+     "since": "2026-12-13T07:12:00Z",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "backups",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.backups.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.backups.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "system_health",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.system_health.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.system_health.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "host_resources",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.host_resources.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.host_resources.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · all 3 checks OK",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 3,
+   "problems": 0,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 42,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.7.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

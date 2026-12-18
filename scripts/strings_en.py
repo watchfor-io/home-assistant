@@ -1227,6 +1227,16 @@ S["issues"]["screenshot_refused"] = {
         "WatchFor gave Home Assistant a screenshot link for {monitor} that isn't on WatchFor's own storage ({host}), so Home Assistant didn't open it and keeps showing the last screenshot. This note goes away when a screenshot loads."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "CPU"},
+        "host_memory": {"name": "Memory"},
+        "host_disk": {"name": "Disk"},
+        "host_disk_free": {"name": "Free disk space"},
+        "host_database": {"name": "Database size"},
+    }
+)
 
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():

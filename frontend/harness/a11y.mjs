@@ -12,7 +12,17 @@ const browser = await chromium.launch();
 let total = 0;
 // 0.6.5: failing integrations (rows open, Ignore menu open), System health's settings, the Watches dialog, the start grace.
 const V065 = { v2unsaved: "&scenario=owner&variant=sysint", v2sysinc: "&scenario=owner&variant=sysint", v2sysint: "&scenario=owner&variant=sysint", v2sysmenu: "&scenario=owner&variant=sysint", v2system: "&scenario=owner&variant=sysint", v2watches: "&scenario=owner&variant=sysint", v2start: "&scenario=owner&variant=sysint-start" };
-for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)]) {
+// 0.7: the Host tile (OK, a disk over its limit, CPU past it), its dialog, Settings › Host limits (and without a source).
+const V070 = {
+  v2hostok: "&scenario=owner&variant=allok&host=ok",
+  v2hostdisk: "&scenario=owner&variant=allok&host=disk",
+  v2hostdialog: "&scenario=owner&variant=allok&host=cpu",
+  v2hostdenied: "&scenario=owner&variant=allok&host=denied",
+  v2hostlimits: "&scenario=owner&variant=allok&host=disk",
+  v2hostnone: "&scenario=owner&variant=allok&host=none",
+};
+Object.assign(V065, V070);
+for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     if (V065[view]) await page.goto(`${base}?view=v2${V065[view]}&theme=${theme}&push=0`);
@@ -82,6 +92,20 @@ for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "
     if (view === "v2start") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
       await page.waitForTimeout(600);
+    }
+    if (view === "v2hostdialog" || view === "v2hostlimits") {
+      await page.locator("watchfor-panel-card").first().locator("button.host-tile").click();
+      await page.waitForTimeout(500);
+      if (view === "v2hostlimits") {
+        await page.locator("watchfor-panel-card").first().locator("watchfor-host-dialog").getByRole("button", { name: "Change limits" }).click();
+        await page.waitForTimeout(400);
+      }
+    }
+    if (view === "v2hostnone") {
+      await page.locator("watchfor-panel-card").first().getByRole("button", { name: "WatchFor settings" }).click();
+      await page.waitForTimeout(300);
+      await page.locator("watchfor-panel-card").first().locator("watchfor-settings .mi", { hasText: "Host limits" }).click();
+      await page.waitForTimeout(300);
     }
     if (view === "v2resolve") {
       await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: / }).first().click();

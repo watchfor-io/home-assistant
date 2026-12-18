@@ -14,7 +14,7 @@
     "soak": "node build.mjs && node harness/soak.mjs",
     "a11y": "node build.mjs && node harness/a11y.mjs",
     "check": "tsc --noEmit -p tsconfig.json && vitest run && node build.mjs",
-    "interactions": "node build.mjs && node harness/interactions.mjs && node harness/interactions-v2.mjs && node harness/interactions-065.mjs && node harness/interactions-066.mjs && node harness/interactions-067.mjs && node harness/overflow.mjs",
+    "interactions": "node build.mjs && node harness/interactions.mjs && node harness/interactions-v2.mjs && node harness/interactions-065.mjs && node harness/interactions-066.mjs && node harness/interactions-067.mjs && node harness/interactions-070-host.mjs && node harness/overflow.mjs",
     "soak:v2": "node build.mjs && SOAK_VIEW=v2 node harness/soak.mjs"
   },
   "devDependencies": {

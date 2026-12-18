@@ -484,6 +484,17 @@ def build_client_mocks() -> dict[str, AsyncMock]:
     }
 
 
+@pytest.fixture(autouse=True)
+def no_host_source() -> Generator[None]:
+    """0.7: no psutil unless a test brings one (host resources read nothing).
+
+    The machine running the tests is no Home Assistant host; tests of host
+    resources patch in a fake psutil (tests/test_v070_host.py).
+    """
+    with patch("custom_components.watchfor.host._load_psutil", return_value=None):
+        yield
+
+
 @pytest.fixture
 def mock_client() -> Generator[MockClient]:
     """Patch every network method of the WatchFor client."""

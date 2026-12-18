@@ -271,6 +271,8 @@ export interface WfEntry {
   extras?: WfExtras | null;
   /** 0.5.0+: the Zigbee2MQTT Availability tip (null when there's nothing to offer). */
   z2m_availability?: WfZ2mAvailability | null;
+  /** 0.7+: the machine Home Assistant runs on (the Host tile and dialog). */
+  host?: WfHaHost | null;
   /** 0.6.0+: the home in WatchFor; 0.6.5+ also its monitor (a home-mode watch's incidents are that monitor's). */
   home?: { mode?: string | null; state?: string | null; url?: string | null; last_report_at?: string | null; monitor_id?: string | null } | null;
   /** 0.6.5+: integrations Device health can't reach for a long time (a gentle nudge, never an alert). */
@@ -279,6 +281,46 @@ export interface WfEntry {
   monitors_hidden?: boolean | null;
   /** 0.5.0+: Ignored & paused, and the "silenced for a while" reminder. */
   silenced?: { rows?: WfSilencedRow[] | null; reminder?: { count: number; signature: string } | null } | null;
+}
+
+/** 0.7+: the machine Home Assistant runs on: readings, limits, verdicts and its sensors. */
+export interface WfHaHost {
+  /** supervisor | psutil; null: no source on this install. */
+  source?: string | null;
+  /** no_source | permission | error (why there is no reading now). */
+  unavailable?: string | null;
+  /** Switched off in the settings: the check is paused, the numbers still show. */
+  enabled?: boolean | null;
+  /** The host_resources check: ok | problem | unknown | paused. */
+  status?: string | null;
+  installation?: string | null;
+  /** Settings › System › Hardware (Home Assistant OS only). */
+  hardware_page?: string | null;
+  limits?: {
+    cpu_pct: number;
+    cpu_for_s: number;
+    mem_pct: number;
+    mem_for_s: number;
+    disk_pct: number;
+    disk_free_min_bytes: number;
+    db_max_bytes?: number | null;
+  } | null;
+  /** Per resource (host_cpu, host_memory, host_disk, host_database): ok | over (not long enough yet) | problem. */
+  verdicts?: Record<string, string> | null;
+  over_since?: Record<string, string> | null;
+  reading?: {
+    cpu_pct: number;
+    mem_pct: number;
+    disk_pct: number;
+    disk_free_bytes: number;
+    disk_total_bytes: number;
+    mem_used_bytes: number;
+    mem_total_bytes: number;
+    db_bytes?: number | null;
+    sampled_at?: string | null;
+  } | null;
+  /** The sensors' entity ids by key (host_cpu, host_memory, host_disk, host_disk_free, host_database). */
+  sensors?: Record<string, string | null> | null;
 }
 
 /** 0.6.5+: an integration whose device has been out of reach for long (Device health's "remove it or fix it?"). */

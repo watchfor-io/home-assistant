@@ -337,6 +337,10 @@
   {
    "key": "system_health",
    "group": "system"
+  },
+  {
+   "key": "host_resources",
+   "group": "system"
   }
  ],
  "watch_key_pattern": "^watch_[0-9a-f]{12}$",
@@ -355,7 +359,8 @@
    "batteries_low",
    "batteries_critical",
    "backups",
-   "system_health"
+   "system_health",
+   "host_resources"
   ],
   "watch_key_pattern": "^watch_(?:[0-9]{1,3}|[0-9a-f]{12})$",
   "watch_name_pattern": "^Watch [0-9]{1,3}$",
@@ -385,6 +390,10 @@
    "coordinator",
    "device_offline",
    "event_missing",
+   "host_cpu",
+   "host_database",
+   "host_disk",
+   "host_memory",
    "integration_failed",
    "low_battery",
    "repair",
@@ -505,6 +514,59 @@
   ],
   "head_pattern": "\"private\"[ \\t\\n\\r]*:[ \\t\\n\\r]*true"
  },
+ "host": {
+  "check_key": "host_resources",
+  "check_group": "system",
+  "sources": [
+   "supervisor",
+   "psutil"
+  ],
+  "item_kinds": [
+   "host_cpu",
+   "host_memory",
+   "host_disk",
+   "host_database"
+  ],
+  "max_age_seconds": 900,
+  "sender_max_age_seconds": 600,
+  "pct_decimals": 1,
+  "max_bytes": 9007199254740991,
+  "unavailable": [
+   "no_source",
+   "permission",
+   "error"
+  ],
+  "limit_for_max_seconds": 86400,
+  "item_names": {
+   "host_cpu": "CPU",
+   "host_memory": "Memory",
+   "host_disk": "Disk",
+   "host_database": "Database"
+  },
+  "problem_words": {
+   "host_cpu": "CPU over its limit",
+   "host_memory": "Memory over its limit",
+   "host_disk": "Disk nearly full",
+   "host_database": "Database over its limit"
+  }
+ },
+ "pending": {
+  "reasons": [
+   "starting",
+   "first_check",
+   "waiting_for_sensor",
+   "not_seen_yet",
+   "sensors_unavailable",
+   "nothing_to_check",
+   "sensors_gone",
+   "schedule",
+   "zigbee_waiting"
+  ]
+ },
+ "features": [
+  "host_resources",
+  "check_pending"
+ ],
  "claim_block_reasons": [
   "not_found",
   "not_heartbeat",

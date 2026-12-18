@@ -55,6 +55,9 @@ import {
 } from "./silenced";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, stopCheckingChanges, stoppedCheckingText, UNDO_MS, withGhosts, type Ghost } from "./ignore";
 import { entryTarget } from "./entry-row";
+import { hostMatches, hostNeedsAttention, hostProblemSub, hostProblemText, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
+import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
+import { hostStrings } from "./host-i18n";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
@@ -169,6 +172,7 @@ export class WatchforPanelCard extends LitElement {
     super();
     this.addEventListener("watchfor-detail-closed", () => this._syncHidden());
     this.addEventListener("watchfor-confirm-closed", () => this._syncHidden());
+    this.addEventListener("watchfor-host-closed", () => this._syncHidden());
     this._snap = { status: "loading", receivedAt: 0 };
     this._vs = viewState.state;
     this._now = Date.now();
@@ -189,7 +193,7 @@ export class WatchforPanelCard extends LitElement {
     this._still = false;
   }
 
-  static override styles = [baseStyles, panelStyles];
+  static override styles = [baseStyles, panelStyles, hostStyles];
 
   static async getConfigElement(): Promise<HTMLElement> {
     await ensureHaForm();
@@ -338,6 +342,7 @@ export class WatchforPanelCard extends LitElement {
   protected override updated(): void {
     if (this._has("monitors")) this._syncPins();
     this._refreshDetail();
+    this.renderRoot.querySelector<WatchforHostDialog>("watchfor-host-dialog")?.refresh(this._hass, this._base?.entries ?? []);
     if (this._confirming && this._base && !this._base.incidents.some((r) => String(r.id) === this._confirming)) {
       this.renderRoot.querySelector<WatchforConfirm>("watchfor-confirm")?.cancel();
     }
@@ -365,7 +370,8 @@ export class WatchforPanelCard extends LitElement {
     const dialogOpen =
       [...this.renderRoot.querySelectorAll<WatchforDetail>("watchfor-detail")].some((d) => d.isOpen) ||
       [...this.renderRoot.querySelectorAll<WatchforConfirm>("watchfor-confirm")].some((d) => d.isOpen) ||
-      [...this.renderRoot.querySelectorAll<WatchforSettings>("watchfor-settings")].some((d) => d.isOpen);
+      [...this.renderRoot.querySelectorAll<WatchforSettings>("watchfor-settings")].some((d) => d.isOpen) ||
+      [...this.renderRoot.querySelectorAll<WatchforHostDialog>("watchfor-host-dialog")].some((d) => d.isOpen);
     const empty = !dialogOpen && !this.renderRoot.querySelector(".panel");
     if (empty === this.hasAttribute("hidden")) return;
     this.style.display = empty ? "none" : "";
@@ -420,6 +426,21 @@ export class WatchforPanelCard extends LitElement {
     d.show(i, this._hass, this._incidentsOf(i), { homeMonitorId: home?.mode === "home" ? (home.monitor_id ?? null) : null });
     return d;
   }
+
+  /** 0.7: the machine Home Assistant runs on (the Host tile and its Needs attention line). */
+  private _host(b: Base): HostView | null {
+    return hostViewOf(b.entries, this._hass);
+  }
+
+  private _openHost = (): void => {
+    const hass = this._hass;
+    const b = this._base;
+    if (!hass || !b) return;
+    this._hoverOut();
+    const view = this._host(b);
+    const limits = this._admin && view ? () => openSettings(this.renderRoot, hass, view.entryId, "host", [], this._openHost) : null;
+    openHostDialog(this.renderRoot, hass, b.entries, limits);
+  };
 
   /** Acknowledge exactly this incident (a monitor can have several open at once, one per rule). */
   private async _ack(ev: Event, id: number | string, entryId: string | null | undefined): Promise<void> {
@@ -691,15 +712,27 @@ export class WatchforPanelCard extends LitElement {
     const incidents = b.incidents.filter((r) => !r.recovering);
     const acked = incidents.filter((r) => r.acknowledged).length;
     const incText = incidents.length === 1 ? t.headIncident(acked === 1) : incidents.length ? t.headIncidents(incidents.length, acked) : "";
+    // 0.7: a crossed host limit ("1 needs attention: Disk 92% full" · "Home Assistant host · 2.4 GB free").
+    const host = this._host(b);
+    const hostNews = hostNeedsAttention(host) ? host : null;
+    const hs = hostStrings(this._lang);
+    if (hostNews && !attention.length) {
+      return { text: `${t.needAttention(1)}${t.colon}${hostProblemText(hostNews, hs, this._numLoc, this._lang)}`, sub: [hostProblemSub(hostNews, hs, this._numLoc), incText].filter(Boolean).join(" · ") };
+    }
+    if (hostNews && !problems.length) {
+      const names = [...lead.map((i) => i.name), hs.title];
+      const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` ${t.andMore(names.length - 3)}` : "");
+      return { text: `${t.needAttention(names.length)}${t.colon}${shown}`, sub: incText };
+    }
     if (lead.length === 1) {
       const i = lead[0]!;
       const text = problems.length ? t.headOne(i.name, this._what(i)) : `${t.needAttention(1)}${t.colon}${i.name}${this._what(i) ? ` — ${this._what(i)}` : ""}`;
       // Every open incident of this item, not only the monitor's current one.
       const own = itemIncidents(b, i);
       const inc = own ? (own.count > 1 ? t.headIncidents(own.count, own.ackedCount) : t.headIncident(own.acked)) : incText;
-      const others = attention.filter((x) => x !== i);
+      const others = [...attention.filter((x) => x !== i).map((x) => x.name), ...(hostNews ? [hs.title] : [])];
       const sub = [
-        others.length ? t.alsoAttention(others.slice(0, 3).map((x) => x.name).join(", ") + (others.length > 3 ? ` ${t.andMore(others.length - 3)}` : "")) : null,
+        others.length ? t.alsoAttention(others.slice(0, 3).join(", ") + (others.length > 3 ? ` ${t.andMore(others.length - 3)}` : "")) : null,
         own && incidents.length > own.count ? t.headIncidents(incidents.length, acked) : null,
       ]
         .filter(Boolean)
@@ -751,7 +784,8 @@ export class WatchforPanelCard extends LitElement {
     const k = computeKpis(b);
     const head = this._headline(b);
     const available = this._snap.status !== "error" && !this._snap.data?.entries?.some((e) => e.available === false);
-    const p = pulseState(b, available);
+    const pulse = pulseState(b, available);
+    const p = hostNeedsAttention(this._host(b)) && (pulse.state === "ok" || pulse.state === "none" || pulse.state === "acked") ? { state: "warning" as const, ping: true } : pulse;
     const tone = p.state === "problem" ? "error" : p.state === "warning" ? "warning" : p.state === "ok" ? "success" : p.state === "acked" ? "work" : "neutral";
     const updated = relativeTime(b.updatedAt, this._now, t);
     const showSearch = this._config?.show_search !== false;
@@ -773,7 +807,7 @@ export class WatchforPanelCard extends LitElement {
           ? html`<button class="icon-btn gear" aria-label=${t.settingsOpen} title=${t.settingsOpen} @click=${() => this._settings("menu")}>${icon(ICONS.settings)}</button>`
           : nothing}
       </div>
-      <div class="kpis" role="group" aria-label=${t.overview}>${this._kpiTiles(k, f, b)}</div>
+      ${((tiles) => html`<div class="kpis n${tiles.length}" role="group" aria-label=${t.overview}>${tiles}</div>`)(this._kpiTiles(k, f, b))}
       ${this._monitorsHidden(b) ? html`<div class="hidden-note" role="note">${icon(ICONS.hide)}<span>${goneStrings(this._lang).monitorsAdminsOnly}</span></div>` : nothing}
       ${f || (vis?.q && !vis.q.empty)
         ? html`<div class="active-filter" role="status">
@@ -977,13 +1011,17 @@ export class WatchforPanelCard extends LitElement {
         sub: t.kpiExpiringSub(k.expiring.name),
       });
     }
-    return tiles.map(
+    const out: TemplateResult[] = tiles.map(
       (x) => html`<button class="kpi tone-${x.tone} ${f === x.id ? "on" : ""}" aria-pressed=${f === x.id ? "true" : "false"} @click=${() => this._setFilter(x.id)}>
         <span class="k-top"><span class="k-icon">${icon(x.path)}</span><span class="k-title">${x.title}</span>${x.live ?? nothing}</span>
         <span class="k-value">${x.value}</span>
         ${x.sub ? html`<span class="k-sub" title=${x.sub}>${x.sub}</span>` : html`<span class="k-sub" aria-hidden="true"></span>`}
       </button>`,
     );
+    // 0.7: the Host tile after Home Assistant and Home health (it opens its dialog; it is no filter).
+    const host = this._host(b);
+    if (host) out.splice(tiles.filter((x) => x.id === "ha" || x.id === "health").length, 0, renderHostTile(host, hostStrings(this._lang), this._numLoc, this._lang, this._openHost));
+    return out;
   }
 
   /**
@@ -1118,16 +1156,25 @@ export class WatchforPanelCard extends LitElement {
       .sort((a, c) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[c.severity] || a.name.localeCompare(c.name));
     // Rows kept only for an Undo don't count: nothing there needs attention any more.
     const settled = (i: Item) => !needsAttention(i) && (!itemIncident(i) || isRecovering(i));
-    const count = rows.filter((i) => !settled(i)).length;
+    // 0.7: a crossed host limit (not under a tile filter; under a search when it matches).
+    const hv = this._host(b);
+    const hs = hostStrings(this._lang);
+    const hostRow =
+      hostNeedsAttention(hv) && !this._vs.filter && hostMatches(hv, this._vis?.active ? this._vis.q.words : [], hs)
+        ? renderHostAttRow(hv, hs, this._numLoc, this._lang, t.details, this._openHost)
+        : null;
+    const count = rows.filter((i) => !settled(i)).length + (hostRow ? 1 : 0);
     if (!panelInFilter("attention", this._vs.filter)) return html``;
     // Under a tile filter or a search the panel shows only what matched — or steps aside.
-    if (!rows.length && (this._vs.filter || this._vis?.active)) return html``;
+    if (!rows.length && !hostRow && (this._vs.filter || this._vis?.active)) return html``;
     // The first problem with a device list opens by itself when only a few things need attention.
     const firstExpandable = rows.find((r) => r.kind === "watches" && (this._base?.details.get(r.key)?.items.length ?? 0) > 0);
     return html`<section class="panel att-panel" aria-labelledby="wf-att">
       ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${rows.some((r) => r.severity === "problem") ? "error" : "warning"}">${count}</span>` : nothing, count ? "error" : "success")}
-      ${rows.length
-        ? html`<ul class="att">${rows.map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}</ul>`
+      ${rows.length || hostRow
+        ? html`<ul class="att">${rows.filter((i) => i.severity === "problem").map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${hostRow ?? nothing}${rows
+            .filter((i) => i.severity !== "problem")
+            .map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}</ul>`
         : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>
             ${this._extras(b)}`}
       ${this._longOffline(b)}

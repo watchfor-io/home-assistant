@@ -780,6 +780,21 @@
       },
       "last_seen": {
         "name": "Last seen"
+      },
+      "host_cpu": {
+        "name": "CPU"
+      },
+      "host_memory": {
+        "name": "Memory"
+      },
+      "host_disk": {
+        "name": "Disk"
+      },
+      "host_disk_free": {
+        "name": "Free disk space"
+      },
+      "host_database": {
+        "name": "Database size"
       }
     },
     "switch": {

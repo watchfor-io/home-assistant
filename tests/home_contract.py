@@ -29,6 +29,16 @@ _PCT_NOT_MINIMAL = re.compile(
     r'"pct"[ \t\n\r]*:[ \t\n\r]*-?[0-9]+(?:\.[0-9]*)?[eE]'
     r'|"pct"[ \t\n\r]*:[ \t\n\r]*-?[0-9]+\.0+(?![0-9])'
 )
+# v3.2: the host's numbers in their minimal form (HOME_HOST_NUMBER_NOT_MINIMAL_RE).
+_WS = "[ \t\n\r]*"
+_HOST_NOT_MINIMAL = re.compile(
+    rf'"(?:cpu|mem|disk)_pct"{_WS}:{_WS}-?[0-9]+(?:\.[0-9]*)?[eE]'
+    rf'|"(?:cpu|mem|disk)_pct"{_WS}:{_WS}-?[0-9]+\.(?:0+(?![0-9])|[0-9]{{2,}})'
+    rf'|"(?:disk_free|disk_total|mem_used|mem_total|db|disk_free_min|db_max)_bytes"'
+    rf"{_WS}:{_WS}-?[0-9]+[.eE]"
+    rf'|"(?:cpu|mem)_for_s"{_WS}:{_WS}-?[0-9]+[.eE]'
+)
+_HOST_SENDER_MAX_AGE = 600
 
 
 def _head(body: str) -> str:
@@ -87,6 +97,8 @@ def sender_issues(body: str) -> list[str]:
         issues.append("header_after_checks")
     if _PCT_NOT_MINIMAL.search(body):
         issues.append("battery_pct_form")
+    if _HOST_NOT_MINIMAL.search(body):
+        issues.append("host_number_form")
     try:
         doc = json.loads(body.removeprefix("﻿"))
     except ValueError:
@@ -105,6 +117,18 @@ def sender_issues(body: str) -> list[str]:
         issues.append("priority_on_refresh")
     if doc.get("priority") and not _PRIORITY_KEY.search(head):
         issues.append("header_after_checks")
+    if host := doc.get("host"):
+        if (
+            host["disk_free_bytes"] > host["disk_total_bytes"]
+            or host["mem_used_bytes"] > host["mem_total_bytes"]
+        ):
+            issues.append("host_inconsistent")
+        sampled = int(_seconds(host["sampled_at"]))
+        sent = doc["sent_at"] // 1000
+        if sampled > sent or sampled < sent - _HOST_SENDER_MAX_AGE:
+            issues.append("host_stale")
+    if doc.get("host") and doc.get("host_unavailable"):
+        issues.append("host_with_unavailable")
     private = doc["source"].get("private") is True
     if private and not _PRIVATE_HEAD.search(head):
         issues.append("header_after_checks")
@@ -131,6 +155,10 @@ def sender_issues(body: str) -> list[str]:
                 issues.append("private_fix_url")
         if check.get("cause") and check["status"] != "problem":
             issues.append("cause_without_problem")
+        if check.get("pending") and check["status"] != "unknown":
+            issues.append("pending_without_unknown")
+        if "pending_until" in check and check.get("pending") != "starting":
+            issues.append("pending_until_without_starting")
         if check["group"] in _BATTERY_GROUPS and (
             check.get("cause") or (check.get("last_problem") or {}).get("cause")
         ):

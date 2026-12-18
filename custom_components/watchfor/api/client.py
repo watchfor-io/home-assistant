@@ -790,10 +790,12 @@ class WatchForClient:
             await self.request("GET", f"/homes/{quote(home_id, safe='')}")
         )
 
-    async def rename_home(self, home_id: str, name: str) -> None:
+    async def rename_home(self, home_id: str, name: str) -> Home:
         """Change a home's name (``PATCH /homes/{id}``)."""
-        await self.request(
-            "PATCH", f"/homes/{quote(home_id, safe='')}", json_body={"name": name}
+        return Home.from_api(
+            await self.request(
+                "PATCH", f"/homes/{quote(home_id, safe='')}", json_body={"name": name}
+            )
         )
 
     async def resume_home(self, home_id: str) -> Home:
@@ -814,12 +816,14 @@ class WatchForClient:
             return False
         return True
 
-    async def pause_home(self, home_id: str) -> None:
+    async def pause_home(self, home_id: str) -> Home:
         """Pause a home: no alerts, history and slot kept (``POST …/pause``)."""
-        await self.request(
-            "POST",
-            f"/homes/{quote(home_id, safe='')}/pause",
-            json_body={"reason": "integration_removed"},
+        return Home.from_api(
+            await self.request(
+                "POST",
+                f"/homes/{quote(home_id, safe='')}/pause",
+                json_body={"reason": "integration_removed"},
+            )
         )
 
     async def delete_home(self, home_id: str) -> None:

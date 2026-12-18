@@ -149,6 +149,7 @@ from .home import (
     spec_family,
 )
 from .home_report import GROUP_DEVICES_OFFLINE, GROUP_WATCHES, Check
+from .host import HostMonitor
 from .report import CAUSE_SENSORS_GONE, build_report, card_items
 from .safety import SafetySensors
 from .sensor_groups import Capabilities, ValuesSender, refused_backoff, timestamp
@@ -684,6 +685,8 @@ class HeartbeatManager:
         self.home = HomeChannel(self)
         # Newly paired leak, smoke and door sensors join their watch (0.6.0).
         self.safety = SafetySensors(hass, entry)
+        # Host resources (0.7): CPU, memory, disk and database of this machine.
+        self.host = HostMonitor(hass, entry, self.home.host_changed)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -1005,6 +1008,9 @@ class HeartbeatManager:
         self._notify()
         self._unsubs.append(async_at_started(self.hass, self._on_started))
         self._background(self._async_sync_private_names(), "watchfor private names")
+        # Host resources (0.7): read in the background (the first CPU reading
+        # takes half a second); the home picks the check up when it comes.
+        self._background(self.host.async_start(), "watchfor host resources")
 
     async def _async_sync_private_names(self) -> None:
         """Private mode switched: this install's monitors renamed to match.
@@ -1268,6 +1274,7 @@ class HeartbeatManager:
         while self._unsubs:
             self._unsubs.pop()()
         self.home.stop()
+        self.host.stop()
         self.safety.stop()
         self.gone.async_stop()
         self.z2m.async_stop()

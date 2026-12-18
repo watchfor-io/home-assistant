@@ -59,6 +59,8 @@
      "ok": 1
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "backup.automatic",
@@ -79,6 +81,8 @@
    }
   ]
  },
+ "host": null,
+ "host_unavailable": "",
  "judge": {
   "judged": true,
   "metrics": {

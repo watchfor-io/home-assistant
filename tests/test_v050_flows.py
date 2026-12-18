@@ -168,7 +168,9 @@ async def test_repairs_replace_with_another(
         assert (await flow2.async_step_use_suggestion())["step_id"] == "replace"
     # Nothing gone (any more): nothing to fix; an unknown entry fails.
     hass.states.async_set(SMOKE, "off")
-    await tick(hass, freezer, 1)
+    # Two minutes: the evaluation after the options change's hold (timers due
+    # at the same second run in no fixed order).
+    await tick(hass, freezer, 2)
     flow3 = SensorsGoneFlow(entry.entry_id, WATCH_KEY)
     flow3.hass, flow3.flow_id, flow3.handler = hass, "h", DOMAIN
     assert (await flow3.async_step_init())["reason"] == "nothing_gone"

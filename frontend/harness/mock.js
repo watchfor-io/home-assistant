@@ -727,6 +727,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const userData = {};
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
   let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries(variant) : demoEntries(scenario);
+  // 0.7: the machine Home Assistant runs on (?host=ok|disk|cpu|none|off|denied).
+  const hostKind = typeof location !== "undefined" ? new URLSearchParams(location.search).get("host") : null;
+  if (hostKind) for (const e of entries) e.host = hostFor(hostKind);
   // 0.6.7: "Administrators only" and a user who isn't one: the integration sends the home's health only.
   const hidden = new URLSearchParams(location.search).get("monitorshidden") === "1";
   const healthOnly = (e) => ({ ...e, organization: null, open_incidents: 0, monitors_total: 0, expiry_pending: 0, monitors: [], hosts: [], incidents: [], expiring: [], monitors_hidden: true });
@@ -849,6 +852,18 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         state.settings = [...(state.settings ?? []), msg];
         if (new URLSearchParams(location.search).get("nosettings") === "1") return unknown();
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        if (msg.type === "watchfor/settings/set" && msg.changes.host_resources) {
+          // 0.7: the host's limits; the entry reloads and the card follows.
+          const c = msg.changes.host_resources;
+          for (const e of entries) {
+            if (!e.host) continue;
+            e.host.enabled = c.enabled;
+            e.host.limits = { cpu_pct: c.cpu_pct, cpu_for_s: c.cpu_for_min * 60, mem_pct: c.mem_pct, mem_for_s: c.mem_for_min * 60, disk_pct: c.disk_pct, disk_free_min_bytes: c.disk_free_min_gb * GIB, db_max_bytes: c.db_max_gb === null ? null : c.db_max_gb * GIB };
+          }
+          entries = JSON.parse(JSON.stringify(entries));
+          setTimeout(() => listeners.forEach((l) => l()), 300);
+          return new Promise((res) => setTimeout(() => res({ changed: ["host_resources"], undo: { restore_if: { host_resources: { expect: {}, value: null } } }, skipped: [] }), 200));
+        }
         if (msg.type === "watchfor/settings/set") {
           // The list's own lines (0.4.5): each has its way back.
           const back = {
@@ -895,9 +910,16 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
               { id: "ent-tado", name: "Tado (tado°)", until: "until_loaded" },
             ],
           },
+          ...(hostKind ? { host: hostSettingsFor(hostKind, entries[0]?.host) } : {}),
         });
       }
       if (msg.type === "watchfor/status") return Promise.resolve(payload());
+      // 0.7: Home Assistant's own 5-minute statistics of the host sensors.
+      if (msg.type === "recorder/statistics_during_period") {
+        state.statistics = [...(state.statistics ?? []), msg];
+        if (new URLSearchParams(location.search).get("nostats") === "1") return Promise.resolve({});
+        return new Promise((res) => setTimeout(() => res(hostStats(msg.statistic_ids, hostKind)), 120));
+      }
       // 0.6.5: the watches dialog.
       if (msg.type === "watchfor/watches/catalog") {
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
@@ -1024,6 +1046,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     hass.states["media_player.living_room"] = { entity_id: "media_player.living_room", state: "idle", attributes: { friendly_name: "Living room speaker" } };
     hass.states["sensor.front_door_battery"] = { entity_id: "sensor.front_door_battery", state: "76", attributes: { device_class: "battery", friendly_name: "Front door battery" } };
   }
+  if (hostKind) Object.assign(hass.states, hostSensorStates(entries[0]?.host));
   for (const e of entries) {
     for (const m of e.monitors) if (m.entity_id) {
       hass.states[m.entity_id] = { entity_id: m.entity_id, state: m.status === "down" ? "on" : "off", attributes: { friendly_name: m.name } };
@@ -1031,4 +1054,105 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
   }
   return { hass, state, push: () => { mutate(); listeners.forEach((l) => l()); } };
+}
+
+/* ------------------------------------------------------------------ */
+/* 0.7: the machine Home Assistant runs on (the integration's websocket.py `host` and its sensors). */
+
+const GIB = 1024 ** 3;
+const HOST_SENSORS = {
+  host_cpu: "sensor.home_assistant_host_cpu",
+  host_memory: "sensor.home_assistant_host_memory",
+  host_disk: "sensor.home_assistant_host_disk",
+  host_disk_free: "sensor.home_assistant_host_free_disk_space",
+  host_database: "sensor.home_assistant_host_database_size",
+};
+
+/** ok: all within limits; disk: 92 % full (a problem); cpu: 96 % for 6 min (past it, not long enough);
+ *  none: no source (no tile); off: switched off; denied: Home Assistant can't read them; container: psutil. */
+export function hostFor(kind) {
+  const t = now();
+  const disk = kind === "disk";
+  const cpu = kind === "cpu" ? 96.2 : 12.4;
+  const base = {
+    source: "supervisor",
+    unavailable: null,
+    enabled: kind !== "off",
+    status: kind === "off" ? "paused" : disk ? "problem" : kind === "denied" ? "unknown" : "ok",
+    installation: "Home Assistant OS",
+    hardware_page: "/config/hardware",
+    limits: { cpu_pct: 90, cpu_for_s: 900, mem_pct: 90, mem_for_s: 900, disk_pct: 90, disk_free_min_bytes: 2 * GIB, db_max_bytes: null },
+    verdicts: { host_cpu: kind === "cpu" ? "over" : "ok", host_memory: "ok", host_disk: disk ? "problem" : "ok" },
+    over_since: kind === "cpu" ? { host_cpu: iso(t - 6 * 60_000) } : disk ? { host_disk: iso(t - 42 * 60_000) } : {},
+    reading: {
+      cpu_pct: cpu,
+      mem_pct: disk ? 44.1 : 41.3,
+      disk_pct: disk ? 92.3 : 63.2,
+      disk_free_bytes: Math.round((disk ? 2.4 : 11.4) * GIB),
+      disk_total_bytes: 31 * GIB,
+      mem_used_bytes: Math.round((disk ? 3.53 : 3.3) * GIB),
+      mem_total_bytes: 8 * GIB,
+      db_bytes: Math.round(1.2 * GIB),
+      sampled_at: iso(t - 40_000),
+    },
+    sensors: { ...HOST_SENSORS },
+  };
+  if (kind === "none") return { source: null, unavailable: "no_source", enabled: true, status: null, installation: "Home Assistant Core", hardware_page: null, limits: base.limits, verdicts: {}, over_since: {}, reading: null, sensors: {} };
+  if (kind === "denied") return { ...base, unavailable: "permission", verdicts: {}, reading: null };
+  // Container or Core: psutil, no Hardware page to open.
+  if (kind === "container") return { ...base, source: "psutil", installation: "Home Assistant Container", hardware_page: null };
+  return base;
+}
+
+export function hostSettingsFor(kind, host) {
+  const l = host?.limits ?? {};
+  return {
+    enabled: host?.enabled !== false,
+    available: kind !== "none",
+    unavailable: host?.unavailable ?? null,
+    cpu_pct: l.cpu_pct ?? 90,
+    cpu_for_min: Math.round((l.cpu_for_s ?? 900) / 60),
+    mem_pct: l.mem_pct ?? 90,
+    mem_for_min: Math.round((l.mem_for_s ?? 900) / 60),
+    disk_pct: l.disk_pct ?? 90,
+    disk_free_min_gb: Math.round((l.disk_free_min_bytes ?? 2 * GIB) / GIB),
+    db_max_gb: l.db_max_bytes ? Math.round(l.db_max_bytes / GIB) : null,
+    db_bytes: host?.reading?.db_bytes ?? null,
+  };
+}
+
+/** The sensors as Home Assistant shows them (free space in GiB, the database in MiB). */
+export function hostSensorStates(host) {
+  const r = host?.reading;
+  if (!r) return {};
+  const st = (id, state, unit, extra = {}) => ({ entity_id: id, state: String(state), attributes: { unit_of_measurement: unit, state_class: "measurement", ...extra } });
+  return {
+    [HOST_SENSORS.host_cpu]: st(HOST_SENSORS.host_cpu, r.cpu_pct, "%"),
+    [HOST_SENSORS.host_memory]: st(HOST_SENSORS.host_memory, r.mem_pct, "%", { total_bytes: r.mem_total_bytes }),
+    [HOST_SENSORS.host_disk]: st(HOST_SENSORS.host_disk, r.disk_pct, "%", { total_bytes: r.disk_total_bytes }),
+    [HOST_SENSORS.host_disk_free]: st(HOST_SENSORS.host_disk_free, (r.disk_free_bytes / GIB).toFixed(2), "GiB"),
+    [HOST_SENSORS.host_database]: st(HOST_SENSORS.host_database, (r.db_bytes / 1024 ** 2).toFixed(1), "MiB"),
+  };
+}
+
+/** 24 hours of 5-minute buckets: a calm CPU with one peak, a flat memory, a disk that fills slowly. */
+export function hostStats(ids, kind) {
+  const t = now();
+  const start = Math.floor((t - 86_400_000) / 300_000) * 300_000;
+  const out = {};
+  for (const id of ids ?? []) {
+    const r = rng(hash(id));
+    const rows = [];
+    for (let i = 0; i < 288; i++) {
+      const at = start + i * 300_000;
+      let mean;
+      if (id.endsWith("_cpu")) mean = 9 + r() * 6 + (i > 170 && i < 176 ? 22 : 0) + (kind === "cpu" && i > 280 ? 80 : 0);
+      else if (id.endsWith("_memory")) mean = 40 + r() * 2.5;
+      else mean = (kind === "disk" ? 88 : 62) + (i / 288) * (kind === "disk" ? 4.3 : 1.2) + r() * 0.2;
+      mean = Math.min(99.5, mean);
+      rows.push({ start: at, end: at + 300_000, mean: +mean.toFixed(1), max: +(mean + r() * 3).toFixed(1) });
+    }
+    out[id] = rows;
+  }
+  return out;
 }

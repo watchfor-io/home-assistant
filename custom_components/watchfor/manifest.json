@@ -9,7 +9,8 @@
     "hassio",
     "llm",
     "lovelace",
-    "mqtt"
+    "mqtt",
+    "recorder"
   ],
   "categories": [
     "computers_network.monitoring"

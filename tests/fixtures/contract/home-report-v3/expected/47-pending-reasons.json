@@ -1,0 +1,747 @@
+{
+ "fixture": "47-pending-reasons.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 1705,
+  "schema_valid": true,
+  "issues": [],
+  "sender_ok": true
+ },
+ "p0": {
+  "structured": true,
+  "line": "Home · 9 checks waiting to be judged"
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "Home · 9 checks waiting to be judged",
+  "mode": "refresh",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "Home",
+   "version": "0.7.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": false
+  },
+  "sent_at": 1797274203123,
+  "seq": 1,
+  "boot": "r7Kd2PqW9xZ4mN8vB1cT6A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "unknown",
+    "name": "Water leak",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "starting",
+    "pending_until": "2026-12-14T19:02:00Z",
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "smoke_gas_co",
+    "group": "safety",
+    "status": "unknown",
+    "name": "Smoke, gas & CO",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "first_check",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "door_window",
+    "group": "safety",
+    "status": "unknown",
+    "name": "Doors & windows",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "waiting_for_sensor",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "devices_offline",
+    "group": "devices_offline",
+    "status": "unknown",
+    "name": "Devices offline",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "not_seen_yet",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "zigbee",
+    "group": "devices_offline",
+    "status": "unknown",
+    "name": "Zigbee coordinator",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "zigbee_waiting",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "unknown",
+    "name": "Backups",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "schedule",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "unknown",
+    "name": "System health",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "sensors_unavailable",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_3f9a1c2e5b7d",
+    "group": "watches",
+    "status": "unknown",
+    "name": "Freezer door",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "nothing_to_check",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "watch_9c41d2e07a6b",
+    "group": "safety",
+    "status": "unknown",
+    "name": "Basement sump",
+    "origin": "watch",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "sensors_gone",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "ok",
+    "name": "Low batteries",
+    "origin": "preset",
+    "since": null,
+    "summary": "",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "host": null,
+ "host_unavailable": "",
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.batteries_low.problem": 0,
+   "home.check.batteries_low.gone": 0,
+   "home.checks.problem_count": 0
+  },
+  "checks": [
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "smoke_gas_co",
+    "group": "safety",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "door_window",
+    "group": "safety",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "devices_offline",
+    "group": "devices_offline",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "zigbee",
+    "group": "devices_offline",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "watch_3f9a1c2e5b7d",
+    "group": "watches",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "watch_9c41d2e07a6b",
+    "group": "safety",
+    "status": "unknown",
+    "problem": null,
+    "gone": null
+   },
+   {
+    "key": "batteries_low",
+    "group": "batteries_low",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "refresh",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "leak": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Water leak",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "smoke_gas_co": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Smoke, gas & CO",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "door_window": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Doors & windows",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "devices_offline": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Devices offline",
+     "group": "devices_offline",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "zigbee": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Zigbee coordinator",
+     "group": "devices_offline",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "backups": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Backups",
+     "group": "system",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "system_health": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "System health",
+     "group": "system",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_3f9a1c2e5b7d": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Freezer door",
+     "group": "watches",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "watch_9c41d2e07a6b": {
+     "s": "unknown",
+     "cause": "",
+     "sev": "",
+     "name": "Basement sump",
+     "group": "safety",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    },
+    "batteries_low": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "Low batteries",
+     "group": "batteries_low",
+     "sum": "",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "leak",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.leak.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.leak.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "smoke_gas_co",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.smoke_gas_co.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.smoke_gas_co.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "door_window",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.door_window.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.door_window.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "devices_offline",
+   "group": "devices_offline",
+   "board_group": "devices",
+   "row": "devices_offline",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.devices_offline.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.devices_offline.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "zigbee",
+   "group": "devices_offline",
+   "board_group": "devices",
+   "row": "devices_offline",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.zigbee.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.zigbee.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "backups",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.backups.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.backups.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "system_health",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.system_health.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.system_health.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_3f9a1c2e5b7d",
+   "group": "watches",
+   "board_group": "watches",
+   "row": "watches",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_3f9a1c2e5b7d.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_3f9a1c2e5b7d.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "watch_9c41d2e07a6b",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.watch_9c41d2e07a6b.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.watch_9c41d2e07a6b.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  },
+  {
+   "key": "batteries_low",
+   "group": "batteries_low",
+   "board_group": "devices",
+   "row": "batteries_low",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "info",
+    "delivery_mode": "digest"
+   },
+   "gone": null
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "Home · 9 checks waiting to be judged",
+   "schema": "watchfor.report/v3",
+   "mode": "refresh",
+   "checks": 10,
+   "problems": 0,
+   "boot": "r7Kd2PqW9xZ4mN8vB1cT6A",
+   "seq": 1,
+   "source": {
+    "kind": "home-assistant",
+    "name": "Home",
+    "version": "0.7.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

@@ -60,6 +60,7 @@ from .const import (
 )
 from .coordinator import WatchForConfigEntry
 from .describe import entity_name
+from .host import CONF_HOST, HOST_CHANGES_SCHEMA, HOST_STORED_SCHEMA, apply_host_changes
 from .options_flow import (
     QUICK_ALL,
     QUICK_KEEP,
@@ -130,6 +131,8 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         probatio.Optional(CONF_UPDATE_DAYS): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=365)
         ),
+        # 0.7: the host's limits (and on/off), as the card's Settings › Host.
+        probatio.Optional(CONF_HOST): HOST_CHANGES_SCHEMA,
         # Undo of "stop checking all <integration> devices".
         probatio.Optional("include_device_integration"): cv.string,
         probatio.Optional("include_battery_integration"): cv.string,
@@ -150,6 +153,10 @@ CHANGES_SCHEMA: Final = probatio.Schema(
                     probatio.Required("expect"): probatio.Any(None, _MINUTES),
                     probatio.Required("value"): probatio.Any(None, _MINUTES),
                 },
+                probatio.Optional(CONF_HOST): {
+                    probatio.Required("expect"): probatio.Any(None, HOST_STORED_SCHEMA),
+                    probatio.Required("value"): probatio.Any(None, HOST_STORED_SCHEMA),
+                },
             }
         ),
     }
@@ -160,6 +167,7 @@ UNDO_SCALARS: Final = (
     CONF_BATTERY_THRESHOLD,
     CONF_IGNORE_MEDIA,
     CONF_UNAVAILABLE_MINUTES,
+    CONF_HOST,
 )
 
 
@@ -301,6 +309,8 @@ def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[st
             "tags": list(options.get(CONF_MONITOR_TAGS) or [TAG_HOME_ASSISTANT]),
             "show_hosts": bool(options.get(CONF_SHOW_HOSTS, True)),
         },
+        # 0.7: the machine Home Assistant runs on (its limits, in % / min / GB).
+        "host": entry.runtime_data.heartbeats.host.settings(),
     }
 
 
@@ -395,6 +405,8 @@ def ws_settings_set(
         options[CONF_BATTERY_THRESHOLD] = changes[CONF_BATTERY_THRESHOLD]
     if CONF_UPDATE_DAYS in changes:
         options[CONF_UPDATE_DAYS] = changes[CONF_UPDATE_DAYS]
+    if CONF_HOST in changes:
+        options[CONF_HOST] = apply_host_changes(options, changes[CONF_HOST])
     for key in ("exclude_config_entry", "snooze_config_entry"):
         if key in changes and hass.config_entries.async_get_entry(changes[key]) is None:
             connection.send_error(msg["id"], "not_found", "Unknown integration")

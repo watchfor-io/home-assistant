@@ -1224,6 +1224,16 @@ S["issues"]["screenshot_refused"] = {
         "WatchFor gaf Home Assistant een link naar een schermafbeelding van {monitor} die niet op WatchFors eigen opslag staat ({host}), dus Home Assistant heeft die niet geopend en toont de laatste schermafbeelding. Deze melding verdwijnt zodra er een schermafbeelding laadt."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "CPU"},
+        "host_memory": {"name": "Geheugen"},
+        "host_disk": {"name": "Schijf"},
+        "host_disk_free": {"name": "Vrije schijfruimte"},
+        "host_database": {"name": "Databasegrootte"},
+    }
+)
 
 if __name__ == "__main__":
     write_language("nl", S)

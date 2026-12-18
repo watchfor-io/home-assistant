@@ -124,6 +124,7 @@ from .home_report import (
     iso_time,
     order_checks,
 )
+from .host import FEATURE_HOST, FEATURE_PENDING, HOST_CHECK_KEY
 from .report import (
     KIND_BATTERY,
     KIND_COORDINATOR,
@@ -472,13 +473,25 @@ def release_stale_presets(hass: HomeAssistant, watches: list[dict[str, Any]]) ->
     return changed
 
 
-def check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[CheckDef]:
+def check_defs(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    extra: Sequence[CheckDef] = (),
+) -> list[CheckDef]:
     """Every check of the enabled watches (at most 64), in a stable order."""
-    return all_check_defs(hass, options)[:MAX_CHECKS]
+    return all_check_defs(hass, options, extra)[:MAX_CHECKS]
 
 
-def all_check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[CheckDef]:
-    """Every check of the enabled watches, however many (the first 64 report)."""
+def all_check_defs(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    extra: Sequence[CheckDef] = (),
+) -> list[CheckDef]:
+    """Every check of the enabled watches, however many (the first 64 report).
+
+    ``extra``: checks judged outside the watches (0.7: host resources), after
+    the built-in ones.
+    """
     lang = describe.language(hass)
     presets = options.get(CONF_PRESETS) or {}
     defs: list[CheckDef] = []
@@ -515,6 +528,7 @@ def all_check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[Chec
                 ORIGIN_PRESET,
             )
         )
+    defs += extra
     from .discovery import kind_label  # noqa: PLC0415
 
     private = is_private(options)
@@ -576,6 +590,7 @@ def registration_body(
     claim: Mapping[str, Any] | None = None,
     *,
     private: bool | None = None,
+    extra: Sequence[CheckDef] = (),
 ) -> dict[str, Any]:
     """The body of ``POST /homes`` (strict on the server: known fields only)."""
     body: dict[str, Any] = {
@@ -586,7 +601,7 @@ def registration_body(
         "integration_version": VERSION,
         "time_zone": str(hass.config.time_zone),
         "language": hass.config.language or "en",
-        "checks": [d.registration() for d in check_defs(hass, options)],
+        "checks": [d.registration() for d in check_defs(hass, options, extra)],
     }
     if claim:
         body["claim"] = dict(claim)
@@ -660,7 +675,7 @@ def legacy_claim(
 
 def home_data(home: Home, *, mode: str, previous: Mapping[str, Any]) -> dict[str, Any]:
     """What the entry keeps about its home (never the ping URL in logs)."""
-    return {
+    data = {
         **previous,
         "id": home.id,
         "monitor_id": home.monitor_id,
@@ -676,6 +691,12 @@ def home_data(home: Home, *, mode: str, previous: Mapping[str, Any]) -> dict[str
         "claim": home.claim.status if home.claim else str(previous.get("claim") or ""),
         "mode": mode,
     }
+    # v3.2: the newest answer's list (none from an older server: nothing new
+    # is sent).
+    data.pop("features", None)
+    if home.features is not None:
+        data["features"] = list(home.features)
+    return data
 
 
 def is_home_mode(entry: ConfigEntry[Any]) -> bool:
@@ -904,6 +925,9 @@ class HomeChannel:
         self.last_result: str | None = None
         self.last_report_at: datetime | None = None
         self.last_error: str | None = None
+        # 0.7: host resources are observed once the history is loaded.
+        self._host_ready = False
+        self._host_registered = False
 
     # ------------------------------------------------------------ lifecycle
 
@@ -949,6 +973,9 @@ class HomeChannel:
             )
         )
         self._sync_limit_issue()
+        self._host_ready = True
+        self._host_registered = bool(self._extra_defs())
+        self.host_changed()
         if self.active:
             self._sync_issues(str(self.data.get("state") or ""))
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
@@ -974,7 +1001,7 @@ class HomeChannel:
     def _sync_limit_issue(self) -> None:
         """More than 64 checks: Repairs says which stay outside the home."""
         issue_id = f"{ISSUE_TOO_MANY_CHECKS}_{self.entry.entry_id}"
-        count = len(all_check_defs(self.hass, self.entry.options))
+        count = len(all_check_defs(self.hass, self.entry.options, self._extra_defs()))
         if count <= MAX_CHECKS or not self.active:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return
@@ -1146,7 +1173,9 @@ class HomeChannel:
     async def _async_register(
         self, now: datetime, *, dropped_again: bool = False
     ) -> None:
-        body = registration_body(self.hass, self.instance, self.entry.options)
+        body = registration_body(
+            self.hass, self.instance, self.entry.options, extra=self._extra_defs()
+        )
         claim = legacy_claim(
             self.entry.data,
             body["checks"],
@@ -1266,6 +1295,7 @@ class HomeChannel:
             LOGGER.debug("Could not read the home: %s", err)
             return False
         self._set_data(state=home.state)
+        self._heard(home)
         self._sync_issues(home.state)
         if home.state in SWITCH_STATES:
             return self._switch(MODE_HOME, "the home is active")
@@ -1331,6 +1361,7 @@ class HomeChannel:
             return
         if home.state != self.data.get("state"):
             self._set_data(state=home.state)
+        self._heard(home)
         self._sync_issues(home.state)
 
     async def _async_gone_if_token_gone(self) -> None:
@@ -1499,7 +1530,10 @@ class HomeChannel:
         await self._async_put_checks()
 
     async def _async_put_checks(self, *, force: bool = False) -> bool:
-        defs = [d.with_pause() for d in check_defs(self.hass, self.entry.options)]
+        defs = [
+            d.with_pause()
+            for d in check_defs(self.hass, self.entry.options, self._extra_defs())
+        ]
         signature = hashlib.sha256(
             json.dumps(defs, sort_keys=True).encode()
         ).hexdigest()[:16]
@@ -1539,15 +1573,18 @@ class HomeChannel:
         before that). A refusal is tried again at the next start.
         """
         now = dt_util.utcnow()
-        body = registration_body(self.hass, self.instance, self.entry.options)
+        body = registration_body(
+            self.hass, self.instance, self.entry.options, extra=self._extra_defs()
+        )
         try:
-            await self.manager.client.create_home(
+            home = await self.manager.client.create_home(
                 body, idempotency_key=self._idempotency_key(body, now)
             )
         except WatchForError as err:
             LOGGER.debug("Versions not sent to WatchFor: %s %s", err.status, err.reason)
             return
         self._set_data(sent_facts=install_facts())
+        self._heard(home)
 
     async def _async_post_private(self, private: bool, *, again: bool = True) -> bool:
         """POST /homes again with the new private setting (README §7).
@@ -1557,10 +1594,14 @@ class HomeChannel:
         """
         now = dt_util.utcnow()
         body = registration_body(
-            self.hass, self.instance, self.entry.options, private=private
+            self.hass,
+            self.instance,
+            self.entry.options,
+            private=private,
+            extra=self._extra_defs(),
         )
         try:
-            await self.manager.client.create_home(
+            home = await self.manager.client.create_home(
                 body, idempotency_key=self._idempotency_key(body, now)
             )
         except WatchForError as err:
@@ -1575,14 +1616,17 @@ class HomeChannel:
             self._checks_later()
             return False
         self._set_data(private_sent=private, sent_facts=install_facts())
+        self._heard(home)
         # A home already in WatchFor keeps its stored name; the alert titles
         # carry it, so it follows the mode too (best effort).
         try:
-            await self.manager.client.rename_home(
+            home = await self.manager.client.rename_home(
                 self.home_id, home_name(self.hass, self.entry.options)
             )
         except WatchForError as err:
             LOGGER.debug("Home name not changed: %s", err.status)
+        else:
+            self._heard(home)
         return True
 
     @callback
@@ -1620,7 +1664,10 @@ class HomeChannel:
         return devices
 
     def _defs(self) -> dict[str, CheckDef]:
-        return {d.key: d for d in check_defs(self.hass, self.entry.options)}
+        return {
+            d.key: d
+            for d in check_defs(self.hass, self.entry.options, self._extra_defs())
+        }
 
     def _include_ok(self) -> bool:
         return bool(self.entry.options.get(CONF_REPORT_OK_ITEMS, True))
@@ -1661,7 +1708,7 @@ class HomeChannel:
             return [self._schedule_check(base, evaluator.spec, now)]
         result = runner.result
         if result is None:
-            return [base]
+            return [replace(base, pending=self._not_judged_yet())]
         if result.waiting:
             return [replace(base, status=STATUS_PAUSED, summary=result.reason)]
         severity = ""
@@ -1678,7 +1725,15 @@ class HomeChannel:
         if result.silent:
             ok = True
         if ok is None:
-            return [replace(base, status=STATUS_UNKNOWN, summary=result.reason)]
+            return [
+                replace(
+                    base,
+                    status=STATUS_UNKNOWN,
+                    summary=result.reason,
+                    pending=result.pending,
+                    pending_until=result.until,
+                )
+            ]
         rows = _rows(result)
         items = [_plain(i) for i in rows if not i.ok or self._include_ok()]
         gone = not ok and (result.gone_only or (result.silent and result.gone == "all"))
@@ -1725,6 +1780,10 @@ class HomeChannel:
         low = [b for i, b in batteries if i.level != LEVEL_CRITICAL]
         critical = [b for i, b in batteries if i.level == LEVEL_CRITICAL]
         undecided = result is None or (split.hold and result.ok is not False)
+        # Why they are unknown (v3.2): the watch's own reason, else starting.
+        pending = (
+            result.pending if result is not None else ""
+        ) or self._not_judged_yet()
 
         def status(problems: bool, hold: bool = False) -> str:
             # Not reported since the start (integration still loading, no
@@ -1744,6 +1803,7 @@ class HomeChannel:
                     name=d.name,
                     origin=d.origin,
                     status=status(problem, split.devices_hold),
+                    pending=pending,
                     severity="warning" if problem else "",
                     summary=". ".join(
                         [*split.offline, *split.notes]
@@ -1786,6 +1846,7 @@ class HomeChannel:
                     name=d.name,
                     origin=d.origin,
                     status=status(problem, split.batteries_hold),
+                    pending=pending,
                     severity="warning" if problem else "",
                     summary=summary,
                     counts=(
@@ -1808,6 +1869,7 @@ class HomeChannel:
                     name=d.name,
                     origin=d.origin,
                     status=status(problem, split.batteries_hold),
+                    pending=pending,
                     severity="critical" if problem else "",
                     summary=describe.join_problems(lang, list(split.critical))
                     if problem
@@ -1950,11 +2012,17 @@ class HomeChannel:
         """A watch was evaluated: remember its verdicts; send a change soon."""
         now = dt_util.utcnow()
         for check in self.checks_of(runner, now):
-            tracked = self._track(check, now)
-            self._latest[check.key] = tracked
-            sent = self._sent_fp if self._sending_fp is None else self._sending_fp
-            if self._fingerprint(tracked) != sent.get(check.key):
-                self.request_change()
+            self.observe_check(check, now)
+
+    @callback
+    def observe_check(self, check: Check, now: datetime | None = None) -> None:
+        """A verdict (a watch's, or one judged outside them): a change soon."""
+        now = now or dt_util.utcnow()
+        tracked = self._track(check, now)
+        self._latest[check.key] = tracked
+        sent = self._sent_fp if self._sending_fp is None else self._sending_fp
+        if self._fingerprint(tracked) != sent.get(check.key):
+            self.request_change()
 
     def current_checks(self, now: datetime) -> list[Check]:
         """Every configured check as known now (unknown until evaluated)."""
@@ -1968,6 +2036,7 @@ class HomeChannel:
                     name=definition.name,
                     status=STATUS_PAUSED if definition.paused else STATUS_UNKNOWN,
                     origin=definition.origin,
+                    pending="" if definition.paused else self._not_judged_yet(),
                 )
             elif check.last_problem is not None and (
                 (now - check.last_problem.cleared_at).total_seconds()
@@ -2165,6 +2234,9 @@ class HomeChannel:
         (up to a few hundred ms for a huge home) run in the executor.
         """
         checks = self.current_checks(now)
+        if not self.feature(FEATURE_PENDING):
+            # An older server: no reasons (v3.2, README §7.1).
+            checks = [replace(c, pending="", pending_until=None) for c in checks]
         self.seq += 1
         body = await self.hass.async_add_executor_job(
             partial(
@@ -2177,6 +2249,7 @@ class HomeChannel:
                 priority=priority,
                 boot=self.boot,
                 seq=self.seq,
+                **self._host_fields(now),
             )
         )
         return body, checks
@@ -2304,6 +2377,87 @@ class HomeChannel:
         self._wait_until = now + wait
         if self._change_at is None:
             self._change_at = now
+
+    # ------------------------------------------- 0.7: features, host resources
+
+    def feature(self, name: str) -> bool:
+        """WatchFor's newest Home answer lists ``name`` (README §7.1)."""
+        features = self.data.get("features")
+        return isinstance(features, list) and name in features
+
+    @callback
+    def _heard(self, home: Home) -> None:
+        """A Home answer: keep its features; the host check follows them."""
+        if not isinstance(home, Home):
+            # An answer without a body (a server that sent none).
+            return
+        features = list(home.features) if home.features is not None else None
+        if features == self.data.get("features"):
+            return
+        data = {k: v for k, v in self.data.items() if k != "features"}
+        if features is not None:
+            data["features"] = features
+        self.hass.config_entries.async_update_entry(
+            self.entry, data={**self.entry.data, CONF_HOME: data}
+        )
+        self.host_changed()
+
+    def _extra_defs(self) -> list[CheckDef]:
+        """The host resources check, while WatchFor takes it and a source exists.
+
+        Switched off in the options: still registered, paused (its history
+        and rules stay). No source on this install: not registered at all.
+        """
+        host = getattr(self.manager, "host", None)
+        if host is None or not host.available or not self.feature(FEATURE_HOST):
+            return []
+        lang = describe.language(self.hass)
+        return [
+            CheckDef(
+                HOST_CHECK_KEY,
+                GROUP_SYSTEM,
+                describe.text(lang, "host_check_name"),
+                ORIGIN_PRESET,
+                paused=not host.enabled,
+            )
+        ]
+
+    @callback
+    def host_changed(self) -> None:
+        """Host resources were read (or WatchFor's features changed)."""
+        if not self._host_ready or self._stopped:
+            return
+        registered = bool(self._extra_defs())
+        if registered != self._host_registered:
+            # It came or went (a source found, the feature listed): the list.
+            self._host_registered = registered
+            self._sync_limit_issue()
+            if self.active and self.home_id:
+                self.manager.background(
+                    self.async_sync_checks(), "watchfor home checks"
+                )
+        if not registered:
+            self._latest.pop(HOST_CHECK_KEY, None)
+            return
+        check = self.manager.host.check(describe.language(self.hass))
+        if check is not None and self.active:
+            self.observe_check(check)
+
+    def _host_fields(self, now: datetime) -> dict[str, Any]:
+        """``host`` (or ``host_unavailable``) for the report, as WatchFor allows."""
+        host = getattr(self.manager, "host", None)
+        if host is None or not self.feature(FEATURE_HOST) or not host.enabled:
+            return {}
+        if not host.available:
+            return {"host_unavailable": "no_source"}
+        reading = host.fresh_reading(now)
+        if reading is None:
+            return {"host_unavailable": host.unavailable} if host.unavailable else {}
+        return {"host": replace(reading, limits=host.limits)}
+
+    def _not_judged_yet(self) -> str:
+        """Why a watch has no verdict yet: Home Assistant just started, else new."""
+        return "starting" if self.manager.booted_at is not None else "first_check"
 
     # ------------------------------------------------------------ inspection
 

@@ -221,7 +221,11 @@
    "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
    "created_at": "2026-12-14T18:40:00Z",
    "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
-   "claim_result": null
+   "claim_result": null,
+   "features": [
+    "host_resources",
+    "check_pending"
+   ]
   },
   {
    "object": "home",
@@ -278,7 +282,11 @@
      }
     ],
     "blocked": []
-   }
+   },
+   "features": [
+    "host_resources",
+    "check_pending"
+   ]
   },
   {
    "object": "home",
@@ -311,7 +319,11 @@
     "resolved_quietly": 0,
     "not_carried": [],
     "blocked": []
-   }
+   },
+   "features": [
+    "host_resources",
+    "check_pending"
+   ]
   }
  ],
  "home": [
@@ -338,7 +350,11 @@
    "checks_count": 8,
    "problems_count": 0,
    "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-   "created_at": "2026-12-14T18:40:00Z"
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "host_resources",
+    "check_pending"
+   ]
   },
   {
    "object": "home",
@@ -363,7 +379,146 @@
    "checks_count": 8,
    "problems_count": 2,
    "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-   "created_at": "2026-12-14T18:40:00Z"
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "host_resources",
+    "check_pending"
+   ]
+  }
+ ],
+ "home_detail": [
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "host_resources",
+    "check_pending"
+   ],
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 92.3,
+    "disk_free_bytes": 2400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "received_at": "2026-12-14T18:50:05Z",
+    "status": "problem",
+    "over_limit": [
+     "disk"
+    ],
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": null
+    }
+   },
+   "host_unavailable": null
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "host_resources",
+    "check_pending"
+   ],
+   "host": null,
+   "host_unavailable": "no_source"
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "host_resources",
+    "check_pending"
+   ],
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 92.3,
+    "disk_free_bytes": 2400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "received_at": "2026-12-14T18:50:05Z",
+    "status": "unknown",
+    "over_limit": [],
+    "limits": null
+   },
+   "host_unavailable": "error"
   }
  ],
  "home_list": [
@@ -393,7 +548,11 @@
      "checks_count": 8,
      "problems_count": 0,
      "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-     "created_at": "2026-12-14T18:40:00Z"
+     "created_at": "2026-12-14T18:40:00Z",
+     "features": [
+      "host_resources",
+      "check_pending"
+     ]
     }
    ],
    "has_more": false,

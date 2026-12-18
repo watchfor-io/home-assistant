@@ -712,15 +712,17 @@ class Home:
     created_at: datetime | None = None
     # POST /homes answered 201: that request made it (200: it existed).
     created: bool = False
-    # What this server offers beyond v3.1 (0.6.7 reads "alert_route": setting
-    # up email/Telegram/app from Home Assistant).
-    features: tuple[str, ...] = ()
+    # What this server accepts beyond v3.1 ("host_resources", "check_pending",
+    # "alert_route", …); None when the answer has no list (an older server).
+    features: tuple[str, ...] | None = None
 
     @classmethod
     def from_api(cls, data: object) -> Home:
         """Parse a Home object (tolerant: missing fields become defaults)."""
         row = _dict(data)
+        features = row.get("features")
         return cls(
+            features=_str_list(features) if isinstance(features, list) else None,
             id=_str(row.get("id")),
             monitor_id=_str(row.get("monitor_id")),
             state=_str(row.get("state"), "waiting_first_report"),
@@ -731,13 +733,7 @@ class Home:
             ping_url=_str(row.get("ping_url")),
             claim=HomeClaim.from_api(row.get("claim_result")),
             created_at=parse_datetime(row.get("created_at")),
-            features=_features(row.get("features")),
         )
-
-
-def _features(raw: object) -> tuple[str, ...]:
-    """A Home answer's ``features`` (strings only; none from an older server)."""
-    return tuple(f for f in raw if isinstance(f, str)) if isinstance(raw, list) else ()
 
 
 @dataclass(frozen=True, slots=True)

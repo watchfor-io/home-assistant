@@ -252,5 +252,5 @@ def test_home_features_are_read() -> None:
     assert Home.from_api({"features": ["alert_route", 3, None]}).features == (
         "alert_route",
     )
-    assert Home.from_api({"features": "alert_route"}).features == ()
-    assert Home.from_api({}).features == ()
+    assert Home.from_api({"features": "alert_route"}).features is None
+    assert Home.from_api({}).features is None

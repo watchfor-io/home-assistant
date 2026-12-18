@@ -1220,6 +1220,16 @@ S["issues"]["screenshot_refused"] = {
         "WatchFor hat Home Assistant für {monitor} einen Link zu einem Bildschirmfoto gegeben, der nicht auf WatchFors eigenem Speicher liegt ({host}). Home Assistant hat ihn deshalb nicht geöffnet und zeigt weiter das letzte Bildschirmfoto. Dieser Hinweis verschwindet, sobald ein Bildschirmfoto lädt."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "CPU"},
+        "host_memory": {"name": "Arbeitsspeicher"},
+        "host_disk": {"name": "Datenträger"},
+        "host_disk_free": {"name": "Freier Speicherplatz"},
+        "host_database": {"name": "Datenbankgröße"},
+    }
+)
 
 if __name__ == "__main__":
     write_language("de", S)

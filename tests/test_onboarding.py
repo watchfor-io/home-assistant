@@ -54,7 +54,11 @@ def homes(mock_client: MockClient) -> MockClient:
     mock_client.create_home.side_effect = None
     # Made by this setup's POST (201).
     mock_client.create_home.return_value = make_home(
-        state="waiting_first_report", created_at=NEW, created=True
+        state="waiting_first_report",
+        created_at=NEW,
+        created=True,
+        # It sets up email, Telegram and the app from here (0.6.7).
+        features=("alert_route",),
     )
     mock_client.get_home_alert_route.side_effect = None
     mock_client.get_home_alert_route.return_value = HomeAlertRoute(

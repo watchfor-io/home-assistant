@@ -780,6 +780,21 @@
       },
       "last_seen": {
         "name": "Laatst gezien"
+      },
+      "host_cpu": {
+        "name": "CPU"
+      },
+      "host_memory": {
+        "name": "Geheugen"
+      },
+      "host_disk": {
+        "name": "Schijf"
+      },
+      "host_disk_free": {
+        "name": "Vrije schijfruimte"
+      },
+      "host_database": {
+        "name": "Databasegrootte"
       }
     },
     "switch": {

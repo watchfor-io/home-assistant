@@ -104,7 +104,12 @@ def make_home(**fields: Any) -> Home:
         claim=HomeClaim(claim) if claim else None,
         created_at=fields.pop("created_at", None),
         created=fields.pop("created", False),
-        features=tuple(fields.pop("features", ("alert_route",))),
+        # None: an older server's answer (no list); a test passes what it needs.
+        features=(
+            tuple(features)
+            if (features := fields.pop("features", None)) is not None
+            else None
+        ),
     )
 
 
