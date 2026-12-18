@@ -195,7 +195,7 @@ Before 0.6.0 (and while WatchFor has no homes for your organization), each
 watch is one WatchFor heartbeat monitor named `<your home> · <watch>`.
 Every ping carries a small structured report (`watchfor.report/v1`, JSON,
 ≤ 10 KB): a plain-language summary first
-(`Offline devices (1): Front door unavailable (since 22:01)`), counts, and one
+(`Front door: offline`), counts, and one
 row per watched sensor or device — problems first, then (optional) the ones
 that are fine — so WatchFor can show a table of what is wrong. When a watch
 breaks, WatchFor alerts you through your WatchFor notification channels.
@@ -666,7 +666,7 @@ is wrong:
 
 - a heartbeat every minute (an empty request to your private ping URL), and a
   short report per watch every 10 minutes and on changes: a summary line
-  (`Offline devices (1): Front door unavailable (since 22:01)`), counts and a
+  (`Front door: offline`), counts and a
   row per watched sensor/device (name, area, state or value, since, icon,
   integration). Healthy rows are optional (*Configure › Advanced settings ›
   Include healthy sensors in reports*); attributes are never sent;

@@ -277,13 +277,12 @@ async def test_device_health(
     # Just went unavailable: not yet reported.
     result = evaluator.evaluate(NOW)
     assert evaluator.watched_count == 3
-    assert result.reason == ("Low batteries (2): Hall sensor battery low, Lamp 10 %")
+    assert result.reason == "Hall sensor: battery low · Lamp: 10 %"
     later = NOW + timedelta(minutes=11)
     result = evaluator.evaluate(later)
     assert result == WatchResult(
         False,
-        "Offline devices (1): Plug unavailable (since 12:00). "
-        "Low batteries (2): Hall sensor battery low, Lamp 10 %",
+        "Plug: offline. Hall sensor: battery low · Lamp: 10 %",
         3,
     )
 
@@ -321,10 +320,7 @@ async def test_device_health_unknown_counts(
     options = {"include_unknown": True, "unavailable_minutes": 1}
     evaluator = DeviceHealthEvaluator(hass, "device_health", "x", options)
     result = evaluator.evaluate(NOW + timedelta(days=2))
-    assert (
-        result.reason
-        == "Offline devices (1): Sensor unavailable (since 2026-12-11 12:00)"
-    )
+    assert result.reason == "Sensor: offline"
     # Without a state at all the device is not judged.
     hass.states.async_remove(entity_id)
     assert evaluator.evaluate(NOW).ok is True
@@ -370,7 +366,7 @@ async def test_device_health_after_a_restart(
     assert evaluator.evaluate(start + timedelta(minutes=10)).ok is None
     result = evaluator.evaluate(start + timedelta(minutes=16))
     assert result.ok is False
-    assert result.reason.startswith("Offline devices (1): TV unavailable")
+    assert result.reason.startswith("TV: offline")
 
     # Set up while running (a reload): no hold, the usual OK meanwhile.
     reloaded = DeviceHealthEvaluator(
@@ -434,8 +430,8 @@ async def test_device_health_many_items(
     evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
     result = evaluator.evaluate(NOW + timedelta(hours=1))
     assert result.problems == 7
-    assert result.reason.startswith("Neprisijungę prietaisai (7): D0 – nėra ryšio")
-    assert result.reason.endswith("ir dar 2")
+    # Each by name, as many as fit (all seven here).
+    assert result.reason == " · ".join(f"D{n}: neprisijungęs" for n in range(7))
 
 
 # ------------------------------------------------------------- system health
@@ -606,10 +602,10 @@ async def test_system_health_after_a_restart(
             {"condition": "above", "value": "10"},
             "12.345",
             {"unit_of_measurement": "°C"},
-            "T is 12.35 °C",
+            "T: 12.35 °C",
         ),
         ({"condition": "above", "value": "10"}, "9", {}, None),
-        ({"condition": "below", "value": "10"}, "9", {}, "T is 9"),
+        ({"condition": "below", "value": "10"}, "9", {}, "T: 9"),
         ({"condition": "below", "value": "x"}, "9", {}, None),
         ({"condition": "below", "value": "10"}, "abc", {}, None),
         ({"condition": "state_is", "value": "open, on"}, "ON", {}, "T: ON"),
@@ -632,7 +628,7 @@ async def test_system_health_after_a_restart(
             {"condition": "unavailable"},
             "unavailable",
             {},
-            "T unavailable (since 12:00)",
+            "T: unavailable (since 12:00)",
         ),
         ({"condition": "unavailable"}, "on", {}, None),
         ({"condition": "above", "value": "1"}, "unknown", {}, None),
@@ -653,7 +649,7 @@ async def test_custom_conditions(
     if reason is None:
         assert result == WatchResult(True, "1 watched, all OK")
     else:
-        assert result == WatchResult(False, f"Problems (1): {reason}", 1)
+        assert result == WatchResult(False, reason, 1)
     evaluator.stop()
 
 
@@ -675,7 +671,7 @@ async def test_custom_state_label_translated(hass: HomeAssistant) -> None:
             ),
         )
     )
-    assert evaluator.evaluate(NOW).reason == "Problems (1): Leak: Wet"
+    assert evaluator.evaluate(NOW).reason == "Leak: wet"
     evaluator.stop()
 
 
@@ -705,9 +701,7 @@ async def test_door_left_open_with_ui_word(hass: HomeAssistant) -> None:
     )
     await hass.async_block_till_done()
     on_change.assert_called()
-    assert evaluator.evaluate(NOW) == WatchResult(
-        False, "Problems (1): Front door: Open", 1
-    )
+    assert evaluator.evaluate(NOW) == WatchResult(False, "Front door: open", 1)
     # The preview shows the UI word, not the stored state.
     assert describe_rule(hass, door) == "Alert me if Front door is open"
     assert describe_rule(hass, replace(door, value="on")) == (
@@ -730,9 +724,9 @@ async def test_reason_follows_system_language_change(hass: HomeAssistant) -> Non
     evaluator, _, _ = await started(
         CustomEvaluator(hass, spec(condition="below", value="10"))
     )
-    assert evaluator.evaluate(NOW).reason == "Problems (1): T is 9"
+    assert evaluator.evaluate(NOW).reason == "T: 9"
     hass.config.language = "lt"
-    assert evaluator.evaluate(NOW).reason == "Problemos (1): T yra 9"
+    assert evaluator.evaluate(NOW).reason == "T: 9"
     evaluator.stop()
 
 
@@ -810,7 +804,7 @@ async def test_custom_stale(
     assert evaluator.evaluate(NOW + timedelta(hours=1)).ok is True
     result = evaluator.evaluate(NOW + timedelta(hours=3))
     assert result.ok is not stale
-    assert result.reason == "Problems (1): T silent since 12:00"
+    assert result.reason == "T: silent since 12:00"
 
 
 async def test_custom_area_target_follows_registry(
@@ -1138,4 +1132,4 @@ async def test_device_health_watched_count_keeps_batteries(
     hass.states.async_set(battery, "5")
     evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
     assert evaluator.watched_count == 1
-    assert evaluator.evaluate(NOW).reason == "Low batteries (1): Remote 5 %"
+    assert evaluator.evaluate(NOW).reason == "Remote: 5 %"

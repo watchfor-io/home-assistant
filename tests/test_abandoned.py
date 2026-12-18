@@ -109,7 +109,7 @@ async def test_detected_and_grouped(
     info = evaluator.abandoned["zha"]
     assert (info.count, info.since) == (23, NOW)
     # One line for ZHA; the single MQTT device is listed as usual.
-    assert result.reason.startswith("Offline devices (1): mqtt device 0 unavailable")
+    assert result.reason.startswith("mqtt device 0: offline")
     assert "zha: 23 devices offline (since" in result.reason
     assert result.problems == 2
     report = json.loads(
@@ -154,7 +154,7 @@ async def test_not_abandoned(
         hass.states.async_set(entity_id, "on")
     evaluator, result = _evaluate(hass, timedelta(minutes=60))
     assert evaluator.abandoned == {}
-    assert result.reason.startswith(f"Offline devices ({offline})")
+    assert result.reason.startswith("zha device 0: offline · zha device 1: offline")
 
 
 @pytest.fixture

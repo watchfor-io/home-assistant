@@ -554,7 +554,7 @@ async def test_a_problem_never_reported_still_reaches_watchfor(
     doc = last_report(home_ping)
     leak = check(doc, "watch_aaaaaaaaaaaa")
     assert leak["status"] == "ok"
-    assert leak["last_problem"]["summary"].startswith("Problems (1)")
+    assert leak["last_problem"]["summary"] == "Kitchen leak: on"
 
 
 async def test_answers_of_the_ingest(

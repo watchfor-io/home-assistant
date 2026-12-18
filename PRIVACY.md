@@ -9,7 +9,7 @@ needs to alert you from outside.
 | What | When | Example |
 |---|---|---|
 | A heartbeat ("still here") | every minute (or the period WatchFor sets for your plan), only if *This Home Assistant is online* is on — in a WatchFor home always | an empty request to your private ping URL |
-| A short report for each watch (before 0.6.0, or while WatchFor has no homes for your organization) | when it changes and every 10 minutes | summary `Offline devices (1): Front door unavailable (since 22:01)`, plus one row per watched sensor or device (see below) |
+| A short report for each watch (before 0.6.0, or while WatchFor has no homes for your organization) | when it changes and every 10 minutes | summary `Front door: offline`, plus one row per watched sensor or device (see below) |
 | One report for the whole home (0.6.0, a WatchFor home) | a few seconds after a change and every 10 minutes | summary `Home · problems (1): Water leak`, plus one block per watch (see "A WatchFor home" below) |
 | Your home's registration (0.6.0) | at setup, on upgrade, and when watches are added or removed | a hash of Home Assistant's instance id, the home's name, the Home Assistant and integration versions, time zone, language, the list of watches (key, name, group), whether private mode is on and, on upgrade, your silence limit and how loud removed sensors alert |
 | The names of the watches and monitors it creates | at setup and when you add a watch | `Test Home · Water leak` |

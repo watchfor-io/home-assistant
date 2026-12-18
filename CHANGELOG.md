@@ -4,6 +4,24 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.2 — unreleased
+
+### Changed
+
+- **A watch's problem reads like a sentence.** "Bathroom leak sensor: wet"
+  instead of "Problems (1): Bathroom leak sensor Water leak: Wet": each
+  sensor by its device's name (its own full name when two are on one
+  device, it has no device or you renamed it), and the state as Home
+  Assistant words it, in lowercase. Several sensors are listed as
+  "Bathroom leak sensor: wet · Kitchen leak sensor: wet", as many as fit,
+  then "+3 more". Private mode is unchanged (counts only).
+- **Device health and batteries read the same way.** "Hallway motion:
+  offline" and "Hallway motion: 15 %" instead of "Offline devices (1): …"
+  and "Low batteries (1): Hallway motion 15 %", with the same budget and
+  "+N more"; a watch's numbers, silent and unreachable sensors too
+  ("Freezer: -5 °C", "Door: silent since 14:02", "Leak sensor: can't
+  report (since 14:02)").
+
 ## 0.6.1 — unreleased
 
 ### Fixed

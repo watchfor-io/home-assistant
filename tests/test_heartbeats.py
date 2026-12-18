@@ -229,7 +229,7 @@ async def test_change_is_debounced_and_spaced(
     # 3 s after the last ping: wait until 10 s have passed.
     assert pings(mock_send_ping) == []
     await advance(hass, freezer, 7)
-    assert pings(mock_send_ping) == [("leak-secret", "fail", "Problems (1): Leak: On")]
+    assert pings(mock_send_ping) == [("leak-secret", "fail", "Leak: on")]
     assert hass.states.get("binary_sensor.watchfor_acme_home_leak").state == "on"
 
     mock_send_ping.reset_mock()
@@ -259,7 +259,7 @@ async def test_reason_change_while_failing(
             options=entry_options(presets=NO_PRESETS, watches=[watch]),
         ),
     )
-    assert pings(mock_send_ping) == [("leak-secret", "fail", "Problems (1): A: On")]
+    assert pings(mock_send_ping) == [("leak-secret", "fail", "A: on")]
     mock_send_ping.reset_mock()
     await advance(hass, freezer, 30)
     hass.states.async_set("binary_sensor.b", "on", {"friendly_name": "B"})
@@ -267,9 +267,7 @@ async def test_reason_change_while_failing(
     # Less than a minute since the last fail ping: no new ping yet.
     assert pings(mock_send_ping) == []
     await advance(hass, freezer, 30)
-    assert pings(mock_send_ping) == [
-        ("leak-secret", "fail", "Problems (2): A: On, B: On")
-    ]
+    assert pings(mock_send_ping) == [("leak-secret", "fail", "A: on · B: on")]
 
 
 @pytest.mark.parametrize(

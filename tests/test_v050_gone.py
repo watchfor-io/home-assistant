@@ -402,7 +402,7 @@ async def test_a_real_problem_reopens_at_the_watch_severity(
     )
     await tick(hass, freezer, 2)
     assert pings(mock_send_ping)[-1][0] == "fail"
-    assert pings(mock_send_ping)[-1][1]["summary"].startswith("Problems (1)")
+    assert pings(mock_send_ping)[-1][1]["summary"].startswith("Leak a: on")
     # The rule couldn't be set: a gone-only failure is not sent at all.
     mock_client.update_alert_rule.side_effect = WatchForError("nope")
     hass.states.async_set("binary_sensor.leak_a", "off")
@@ -736,7 +736,7 @@ async def test_cant_report_and_turned_off(
     )
     later = evaluator.evaluate(now + timedelta(minutes=16))
     assert later.ok is False
-    assert later.reason.startswith("Problems (1): Water leak detector can't report")
+    assert later.reason.startswith("Water leak detector: can't report")
     assert later.reason.endswith("zha isn't running (1 can't report)")
     manager(entry).plan_quiet(now + timedelta(minutes=30))
     assert evaluator.evaluate(now + timedelta(minutes=16)).ok is None

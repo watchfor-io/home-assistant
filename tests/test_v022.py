@@ -101,7 +101,7 @@ async def test_battery_scope(hass: HomeAssistant) -> None:
             "battery_integrations_excluded": ["mobile_app"],
         },
     )
-    assert reason == "Low batteries (1): Door 3 %"
+    assert reason == "Door: 3 %"
     assert scope == {"integrations": 3, "watched": 2, "batteries": 1}
 
 

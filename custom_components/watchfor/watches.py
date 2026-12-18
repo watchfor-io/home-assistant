@@ -1519,23 +1519,14 @@ class DeviceHealthEvaluator(Evaluator):
                     )
                 )
         if unavailable:
-            texts = [
-                describe.text(
-                    self.lang,
-                    "item_unavailable",
-                    name=name,
-                    since=describe.text(
-                        self.lang, "since", time=describe.format_time(since, now)
-                    ),
-                )
-                for since, name, _ in unavailable
-            ]
+            # "Hallway motion: offline · Shelly plug: offline · +2 more".
             parts.append(
-                describe.text(
+                describe.join_problems(
                     self.lang,
-                    "devices_unavailable",
-                    count=len(texts),
-                    items=describe.join_items(self.lang, texts),
+                    [
+                        describe.text(self.lang, "item_offline", name=name)
+                        for _, name, _ in unavailable
+                    ],
                 )
             )
         for info, _ in abandoned:
@@ -1565,14 +1556,8 @@ class DeviceHealthEvaluator(Evaluator):
             )
         offline_parts = list(parts)
         if low:
-            parts.append(
-                describe.text(
-                    self.lang,
-                    "batteries_low",
-                    count=len(low),
-                    items=describe.join_items(self.lang, sorted(low)),
-                )
-            )
+            # "Hallway motion: 15 % · Front door: 12 %".
+            parts.append(describe.join_problems(self.lang, sorted(low)))
         booted = self._booted_at
         starting = booted is not None and now - booted < self._start_hold
         waiting = waiting or devices_waiting or batteries_waiting
@@ -2527,6 +2512,8 @@ class CustomEvaluator(Evaluator):
         self.pending = sorted(absent - set(self.missing))
         self.disabled = sorted(e for e, s in status.items() if s == DISABLED)
         checked = {e for e, s in status.items() if s in (PRESENT, STATUS_UNAVAILABLE)}
+        # "Bathroom leak sensor: wet": the sensor by its device's name.
+        names = sensor_names(self.hass, checked, self.name_of)
         items: list[str] = []
         report: list[ReportItem] = []
         current: set[str] = set()
@@ -2535,7 +2522,7 @@ class CustomEvaluator(Evaluator):
         quiet: list[str] = []
         for entity_id in sorted(checked):
             state = self.hass.states.get(entity_id)
-            item = self._check(entity_id, state, now)
+            item = self._check(entity_id, state, now, names[entity_id])
             if (
                 item is None
                 and status[entity_id] == STATUS_UNAVAILABLE
@@ -2562,7 +2549,7 @@ class CustomEvaluator(Evaluator):
                     describe.text(
                         lang,
                         "item_cant_report",
-                        name=self.name_of(entity_id),
+                        name=names[entity_id],
                         since=describe.text(
                             lang, "since", time=describe.format_time(since, now)
                         ),
@@ -2588,15 +2575,23 @@ class CustomEvaluator(Evaluator):
             if item is None:
                 self._since.pop(entity_id, None)
                 self.unavailable_since.pop(entity_id, None)
-                report.append(self._report_item(entity_id, state, ok=True))
+                report.append(
+                    self._report_item(entity_id, state, ok=True, name=names[entity_id])
+                )
                 continue
             current.add(entity_id)
             since = self._since.setdefault(entity_id, _since_default(spec, state, now))
             if now - since < timedelta(minutes=spec.for_minutes):
-                report.append(self._report_item(entity_id, state, ok=True))
+                report.append(
+                    self._report_item(entity_id, state, ok=True, name=names[entity_id])
+                )
                 continue
             items.append(item)
-            report.append(self._report_item(entity_id, state, ok=False, since=since))
+            report.append(
+                self._report_item(
+                    entity_id, state, ok=False, since=since, name=names[entity_id]
+                )
+            )
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
         for entity_id in set(self.unavailable_since) - set(cant) - set(quiet):
@@ -2673,12 +2668,8 @@ class CustomEvaluator(Evaluator):
             )
         gone = "some" if self.missing else ""
         if items:
-            reason = describe.text(
-                lang,
-                "reason_entities",
-                count=len(items),
-                items=describe.join_items(lang, items),
-            )
+            # "Bathroom leak sensor: wet · Kitchen leak sensor: wet · +2 more".
+            reason = describe.join_problems(lang, items)
             return WatchResult(
                 False,
                 ". ".join(filter(None, (reason, *notes))),
@@ -2834,10 +2825,11 @@ class CustomEvaluator(Evaluator):
         *,
         ok: bool,
         since: datetime | None = None,
+        name: str | None = None,
     ) -> ReportItem:
         """The entity's row in the report (no details for people/places)."""
         spec = self.spec
-        name = describe.entity_name(self.hass, entity_id)
+        name = name or describe.entity_name(self.hass, entity_id)
         kind = {
             CONDITION_ABOVE: KIND_THRESHOLD,
             CONDITION_BELOW: KIND_THRESHOLD,
@@ -2865,11 +2857,12 @@ class CustomEvaluator(Evaluator):
             self.hass, entity_id, kind=kind, ok=ok, name=name, ha_state=state, **fields
         )
 
-    def _check(self, entity_id: str, state: State | None, now: datetime) -> str | None:
+    def _check(
+        self, entity_id: str, state: State | None, now: datetime, name: str
+    ) -> str | None:
         """Return a problem description for one entity, or None when fine."""
         spec = self.spec
         lang = self.lang
-        name = describe.entity_name(self.hass, entity_id)
         if spec.condition == CONDITION_UNAVAILABLE:
             if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                 since = state.last_changed if state else None
@@ -2921,7 +2914,7 @@ class CustomEvaluator(Evaluator):
                     lang,
                     "item_state",
                     name=name,
-                    value=describe.state_label(self.hass, state),
+                    value=describe.lower_state(describe.state_label(self.hass, state)),
                 )
             return None
         if spec.condition == CONDITION_STATE_NOT:
@@ -2932,7 +2925,7 @@ class CustomEvaluator(Evaluator):
                     lang,
                     "item_state",
                     name=name,
-                    value=describe.state_label(self.hass, state),
+                    value=describe.lower_state(describe.state_label(self.hass, state)),
                 )
             return None
         if spec.condition == CONDITION_ATTRIBUTE_IS:
@@ -2949,6 +2942,46 @@ class CustomEvaluator(Evaluator):
                 )
             return None
         return None
+
+
+def sensor_names(
+    hass: HomeAssistant,
+    entity_ids: Iterable[str],
+    full_name: Callable[[str], str] | None = None,
+) -> dict[str, str]:
+    """The name a person knows each sensor by, as in "Bathroom leak sensor: wet".
+
+    Its device's name ("Bathroom leak sensor", not "… Water leak"); its own
+    full name when it has no device, when the user renamed it, when its name
+    isn't made from the device's, or when two of them are on one device.
+    ``full_name``: the full name (default: the live one); a watch passes the
+    one it remembers for sensors that are gone or turned off.
+    """
+    entities = er.async_get(hass)
+    devices = dr.async_get(hass)
+    ids = list(entity_ids)
+    named = full_name or (lambda entity_id: describe.entity_name(hass, entity_id))
+    full = {entity_id: named(entity_id) for entity_id in ids}
+    on_device: dict[str, tuple[str, str]] = {}
+    for entity_id in ids:
+        entry = entities.async_get(entity_id)
+        if entry is None or entry.device_id is None or entry.name:
+            continue
+        device = devices.async_get(entry.device_id)
+        name = (device.name_by_user or device.name) if device else None
+        # Made from the device's name: the device's, then a space (a
+        # "Hallway closet leak" on a device called "Hall" is not "Hall …").
+        if name and (full[entity_id] == name or full[entity_id].startswith(f"{name} ")):
+            on_device[entity_id] = (entry.device_id, name)
+    per_device: dict[str, int] = {}
+    for device_id, _ in on_device.values():
+        per_device[device_id] = per_device.get(device_id, 0) + 1
+    return {
+        entity_id: on_device[entity_id][1]
+        if entity_id in on_device and per_device[on_device[entity_id][0]] == 1
+        else full[entity_id]
+        for entity_id in ids
+    }
 
 
 def _state_matches(state: str, value: str, domain: str = "") -> bool:
