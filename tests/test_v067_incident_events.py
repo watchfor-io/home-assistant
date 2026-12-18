@@ -125,6 +125,10 @@ async def test_logbook_follows_visibility(
             "name": "WatchFor · API",
             "message": "incident opened (critical): HTTP 500 from origin",
         }
-    # An event of an organization that is gone reads as before.
+    # An event of an entry that is gone (removed, set up again): its choice
+    # isn't known any more, so it names nothing (fails closed).
     gone = _describer(hass)(Event(EVENT_INCIDENT, {**data, "config_entry_id": "x"}))
-    assert gone["name"] == "WatchFor · API"
+    assert gone == {
+        "name": "WatchFor · monitor",
+        "message": "incident opened (critical)",
+    }

@@ -652,7 +652,13 @@ async def ws_watch_incidents(
         connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
         return
     # Only the home monitor's incidents of this watch: home health, which
-    # stays everyone's with "Administrators only" too (0.6.7).
-    connection.send_result(
-        msg["id"], await async_watch_incidents(hass, entries[0], msg["watch"])
-    )
+    # stays everyone's with "Administrators only" too (0.6.7), without the
+    # links into WatchFor (as in home_health_only).
+    result = await async_watch_incidents(hass, entries[0], msg["watch"])
+    if not monitors_visible(entries[0], connection.user):
+        result = {
+            **result,
+            "all_url": None,
+            "incidents": [{**i, "url": None} for i in result.get("incidents", [])],
+        }
+    connection.send_result(msg["id"], result)

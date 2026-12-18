@@ -347,7 +347,9 @@ the history of the home's own monitors — in the WatchFor card, the sidebar
 dashboard and Assist: no other monitors, hosts, incidents, expiring items or
 organization. The logbook and the incident event entities then name no
 monitor and carry no incident title (automations still get the full
-`watchfor_incident` event; only administrators can listen to it).
+`watchfor_incident` event; only administrators can listen to it). Switching
+to *Administrators only* applies to what comes next: logbook lines and
+history Home Assistant recorded before keep what they said.
 
 Home Assistant has no per-user entity permissions, so WatchFor's devices stay
 readable by every Home Assistant user in both modes: each monitor and server

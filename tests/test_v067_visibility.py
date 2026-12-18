@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import PropertyMock, patch
+from unittest.mock import AsyncMock, PropertyMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -134,6 +134,28 @@ async def test_history_latest_and_watch_incidents(
     assert answer["success"]
     assert answer["result"]["watch"] == "alive"
     assert "monitors_hidden" not in answer["result"]
+
+    # With links into WatchFor: none for those who may not see its monitors.
+    listed = {
+        "watch": "system_health",
+        "supported": True,
+        "total": 1,
+        "all_url": "https://watchfor.io/dashboard/organization/homes/h?tab=incidents",
+        "incidents": [{"id": 1, "url": "https://watchfor.io/dashboard/x/1"}],
+    }
+    with patch(
+        "custom_components.watchfor.websocket.async_watch_incidents",
+        new=AsyncMock(return_value=listed),
+    ):
+        await client.send_json_auto_id(
+            {"type": "watchfor/watch/incidents", "watch": "system_health"}
+        )
+        result = (await client.receive_json())["result"]
+    if hidden:
+        assert result["all_url"] is None
+        assert result["incidents"] == [{"id": 1, "url": None}]
+    else:
+        assert result == listed
 
 
 @pytest.mark.parametrize("visible_to", ["everyone", "admins"])

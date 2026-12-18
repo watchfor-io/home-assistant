@@ -86,6 +86,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **What leaves your home** (PRIVACY.md) now describes the sensor values
   sent for WatchFor's sensor groups.
 
+### Fixed
+
+- **Home health said "waiting for first check" for watches whose sensors
+  are unavailable.** The tile now names each watch's own reason: "sensor
+  unavailable: Freezer, Water leak", "waiting for a sensor: Smoke alarm".
+
 ## 0.6.6 — unreleased
 
 ### Fixed

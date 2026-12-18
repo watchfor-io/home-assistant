@@ -48,9 +48,11 @@ def async_describe_events(
         entry = hass.config_entries.async_get_entry(
             str(data.get("config_entry_id") or "")
         )
-        if entry is not None and admins_only(entry):
+        if entry is None or admins_only(entry):
             # 0.6.7: every user reads the logbook; with "Administrators
             # only" it names no monitor and says nothing of what happened.
+            # Nor for an entry that is gone (removed, set up again): the
+            # recorder keeps its events for days, and its choice is unknown.
             detail = ""
             monitor = texts.text(lang, "monitor")
         message = f"{verb} ({severity})"

@@ -139,7 +139,12 @@ def _describer(hass: HomeAssistant) -> Any:
 
 
 async def test_logbook(hass: HomeAssistant) -> None:
-    """Incidents read nicely in the activity log."""
+    """An event of an entry that is gone names no monitor and no detail (0.6.7).
+
+    The recorder keeps events for days after an entry is removed: who may see
+    its monitors isn't known any more, so the line stays generic. An entry
+    that exists and lets everyone see them: see test_v067_incident_events.
+    """
     describe = _describer(hass)
     opened = describe(
         Event(
@@ -150,12 +155,13 @@ async def test_logbook(hass: HomeAssistant) -> None:
                 "severity": "critical",
                 "detected": "HTTP 500",
                 "message": "ignored",
+                "config_entry_id": "gone",
             },
         )
     )
     assert opened == {
-        "name": "WatchFor · API",
-        "message": "incident opened (critical): HTTP 500",
+        "name": "WatchFor · monitor",
+        "message": "incident opened (critical)",
     }
     acknowledged = describe(
         Event(
@@ -163,7 +169,7 @@ async def test_logbook(hass: HomeAssistant) -> None:
             {"type": "incident_acknowledged", "monitor_name": "API", "message": "down"},
         )
     )
-    assert acknowledged["message"] == "incident acknowledged (critical): down"
+    assert acknowledged["message"] == "incident acknowledged (critical)"
     resolved = describe(
         Event(EVENT_INCIDENT, {"type": "incident_resolved", "severity": "warning"})
     )
@@ -185,7 +191,7 @@ async def test_logbook_lithuanian(hass: HomeAssistant) -> None:
     )
     assert opened == {
         "name": "WatchFor · monitorius",
-        "message": "atidarytas incidentas (perspėjimas): Šlapia",
+        "message": "atidarytas incidentas (perspėjimas)",
     }
     taken = describe(
         Event(
