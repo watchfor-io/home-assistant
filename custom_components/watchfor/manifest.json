@@ -6,6 +6,7 @@
     "backup",
     "cloud",
     "frontend",
+    "hassio",
     "llm",
     "lovelace",
     "mqtt"
