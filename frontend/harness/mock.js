@@ -427,12 +427,15 @@ export function ownerEntries(variant = "") {
         : starting
           ? { ...w, state: w.id === "alive" ? "ok" : "ok", reason: null, problems: 0, items: [] }
           : w.id === "system_health"
-        ? { ...w, state: "failing", severity: "warning", reason: "Integrations not loading: Philips Hue (failed to set up)", problems: 1, items: [hue], monitor_id: null, check_names: ["System health"] }
+        ? // The owner's shape (0.6.6): the per-watch monitor it had before the home is still named (retired).
+          { ...w, state: "failing", severity: "warning", reason: "Integrations not loading: Philips Hue (failed to set up)", problems: 1, items: [hue], monitor_id: "hb-system-retired", check_names: ["System health"] }
         : w.id === "device_health"
           ? { ...w, state: "failing", severity: "warning", reason: "Shelly · Kitchen plug hasn't started since 17:58 (1 device can't report)", problems: 1, items: [shelly], monitor_id: null }
           : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
     exp = [];
+    // As the integration sends them in home mode: every watch's check names but the home's own ("online").
+    watchList = watchList.map((w) => (w.id === "alive" || w.check_names ? w : { ...w, check_names: [w.name] }));
     // 0.6.5: a home (the watches' incidents are its monitor's), an integration out of reach for long, and
     // integrations ignored for good / until they're back in Ignored & paused.
     sysFields = {
@@ -898,6 +901,22 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "watchfor/watches/add") {
         state.watchesAdd = [...(state.watchesAdd ?? []), msg];
         return new Promise((res) => setTimeout(() => res({ added: msg.suggestion ?? msg.preset }), 150));
+      }
+      // 0.6.6: a home watch's own incidents (the owner's day: two System health warnings, one still open).
+      if (msg.type === "watchfor/watch/incidents") {
+        const DASH = "https://watchfor.io/dashboard/organization/incidents/";
+        const home = entries.find((e) => e.home?.mode === "home")?.home;
+        if (!home) return Promise.resolve({ watch: msg.watch, supported: false, incidents: [], total: 0 });
+        const tNow = now();
+        const rows =
+          msg.watch === "system_health"
+            ? [
+                { id: 6256, title: "System health", rule_name: "System health", reason: "1 integration failing", severity: "warning", status: "firing", started_at: iso(tNow - 52 * 60_000), resolved_at: null, url: `${DASH}6256` },
+                { id: 6248, title: "System health", rule_name: "System health", reason: "1 update waiting", severity: "warning", status: "resolved", started_at: iso(tNow - 9 * 3_600_000), resolved_at: iso(tNow - 9 * 3_600_000 + 445 * 60_000), url: `${DASH}6248` },
+              ]
+            : [];
+        state.watchIncidents = [...(state.watchIncidents ?? []), msg];
+        return new Promise((res) => setTimeout(() => res({ watch: msg.watch, supported: true, incidents: rows, total: rows.length, all_url: `${home.url}?tab=incidents` }), 80));
       }
       if (msg.type === "blueprint/list") {
         return Promise.resolve(

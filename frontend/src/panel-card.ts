@@ -607,7 +607,8 @@ export class WatchforPanelCard extends LitElement {
     if (!this._hass) return;
     // Home health's settings belong to the entry with the watches (one organization of several: its own).
     const entry = entryId ?? (section === "monitors" || section === "menu" ? this._entryId : this._watchEntryId);
-    const watches = section === "watches" || section === "add_watch" ? this._watchRows(entry) : [];
+    // The menu leads to the watches too: the list goes along whichever step opens first.
+    const watches = section === "monitors" ? [] : this._watchRows(section === "menu" ? this._watchEntryId : entry);
     openSettings(this.renderRoot, this._hass, entry, section, watches);
   }
 

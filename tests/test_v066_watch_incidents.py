@@ -1,0 +1,214 @@
+"""0.6.6: a home watch's own incidents (warnings too), from the home monitor's list."""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+from unittest.mock import AsyncMock
+
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant.typing import WebSocketGenerator
+
+from custom_components.watchfor.api import WatchForError
+from custom_components.watchfor.api.models import Incident
+from custom_components.watchfor.const import CONF_PRIVATE_MODE
+from custom_components.watchfor.history import DATA_BUDGET, FETCHES_PER_MINUTE
+
+from .conftest import (
+    WATCH_ID,
+    MockClient,
+    entry_options,
+    make_config_entry,
+    setup_entry,
+)
+from .test_home import home_entry_data, home_ping  # noqa: F401
+
+
+def _incident(
+    incident_id: int,
+    rule: str,
+    *,
+    severity: str = "warning",
+    started: str,
+    resolved: str | None = None,
+    reason: str = "",
+) -> Incident:
+    return Incident.from_api(
+        {
+            "id": incident_id,
+            "status": "resolved" if resolved else "firing",
+            "severity": severity,
+            "message": rule,
+            "monitor": {"id": "hb_alive", "name": "Home"},
+            "rule": {"name": rule, "severity": severity},
+            "started_at": started,
+            "resolved_at": resolved,
+            "reported_reason": reason,
+        }
+    )
+
+
+# The owner's day: System health warned twice (one still open); the freezer
+# had a critical one and its sensors went once.
+OWNER = [
+    _incident(
+        6256,
+        "System health",
+        started="2026-12-18T17:52:00Z",
+        reason="1 integration failing",
+    ),
+    _incident(6250, "Freezer", severity="critical", started="2026-12-18T15:00:00Z"),
+    _incident(
+        6248,
+        "System health",
+        started="2026-12-18T06:10:00Z",
+        resolved="2026-12-18T13:35:00Z",
+        reason="1 update waiting",
+    ),
+    _incident(6201, "Freezer: sensors gone", started="2026-12-16T08:00:00Z"),
+]
+
+
+async def _ws(client: Any, msg: dict[str, Any]) -> dict[str, Any]:
+    await client.send_json_auto_id(msg)
+    return await client.receive_json()
+
+
+async def _setup(hass: HomeAssistant, **options: Any) -> None:
+    await setup_entry(
+        hass,
+        make_config_entry(data=home_entry_data(), options=entry_options(**options)),
+    )
+
+
+async def test_system_health_lists_its_own_warnings_newest_first(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Warnings too, newest first, with a link each and one to all of them."""
+    await _setup(hass)
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = OWNER
+    client = await hass_ws_client(hass)
+    answer = (
+        await _ws(
+            client, {"type": "watchfor/watch/incidents", "watch": "system_health"}
+        )
+    )["result"]
+    assert answer["supported"] is True
+    assert answer["total"] == 2
+    assert [(i["id"], i["severity"], i["status"]) for i in answer["incidents"]] == [
+        (6256, "warning", "firing"),
+        (6248, "warning", "resolved"),
+    ]
+    first, second = answer["incidents"]
+    assert first["resolved_at"] is None
+    assert first["reason"] == "1 integration failing"
+    assert second["resolved_at"].startswith("2026-12-18T13:35")
+    assert first["url"].endswith("/incidents/6256")
+    assert answer["all_url"].endswith("tab=incidents")
+    # One read of the home monitor, the last 30 days.
+    kwargs = mock_client.list_incidents.call_args.kwargs
+    assert kwargs["monitor_id"] == "hb_alive"
+    assert kwargs["since"] is not None
+
+
+async def test_a_watch_keeps_its_gone_rule_and_the_read_is_shared(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """ "Freezer" and "Freezer: sensors gone"; a second watch reads the cache."""
+    await _setup(hass)
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = OWNER
+    client = await hass_ws_client(hass)
+    await _ws(client, {"type": "watchfor/watch/incidents", "watch": "system_health"})
+    reads = mock_client.list_incidents.await_count
+    answer = (
+        await _ws(
+            client, {"type": "watchfor/watch/incidents", "watch": f"watch_{WATCH_ID}"}
+        )
+    )["result"]
+    assert [i["id"] for i in answer["incidents"]] == [6250, 6201]
+    assert mock_client.list_incidents.await_count == reads
+    # A watch with no check of its own (the home itself), or none at all.
+    answer = (
+        await _ws(client, {"type": "watchfor/watch/incidents", "watch": "alive"})
+    )["result"]
+    assert (answer["supported"], answer["incidents"]) == (True, [])
+
+
+async def test_private_names_match_too(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Private mode: the rule is "Watch 1", as registered."""
+    await _setup(hass, **{CONF_PRIVATE_MODE: True})
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = [
+        _incident(1, "Watch 1", started="2026-12-18T10:00:00Z"),
+        _incident(2, "Watch 2", started="2026-12-18T11:00:00Z"),
+    ]
+    client = await hass_ws_client(hass)
+    answer = (
+        await _ws(
+            client, {"type": "watchfor/watch/incidents", "watch": f"watch_{WATCH_ID}"}
+        )
+    )["result"]
+    assert [i["id"] for i in answer["incidents"]] == [1]
+
+
+async def test_errors_budget_and_legacy(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """An API error and an empty budget say so; nothing loaded is not found."""
+    await _setup(hass)
+    mock_client.list_incidents.side_effect = WatchForError("down", code="unavailable")
+    client = await hass_ws_client(hass)
+    answer = (
+        await _ws(
+            client, {"type": "watchfor/watch/incidents", "watch": "system_health"}
+        )
+    )["result"]
+    assert (answer["error"], answer["incidents"]) == ("unavailable", [])
+    hass.data[DATA_BUDGET] = [time.monotonic()] * FETCHES_PER_MINUTE
+    answer = (
+        await _ws(
+            client, {"type": "watchfor/watch/incidents", "watch": "system_health"}
+        )
+    )["result"]
+    assert answer["error"] == "rate_limited"
+    answer = await _ws(
+        client,
+        {
+            "type": "watchfor/watch/incidents",
+            "watch": "system_health",
+            "entry_id": "nope",
+        },
+    )
+    assert answer["error"]["code"] == "not_found"
+
+
+async def test_not_a_home(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Without an active home: nothing to list here."""
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    [entry] = hass.config_entries.async_entries("watchfor")
+    entry.runtime_data.heartbeats.home.active = False
+    msg = {"type": "watchfor/watch/incidents", "watch": "system_health"}
+    answer = (await _ws(client, msg))["result"]
+    assert (answer["supported"], answer["incidents"]) == (False, [])

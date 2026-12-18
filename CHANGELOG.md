@@ -4,6 +4,28 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.6 — unreleased
+
+### Fixed
+
+- **A watch's "Recent incidents" listed nothing.** System health said "No
+  downtime in the last 30 days" on a day with two System health warnings.
+  A watch that once had a monitor of its own still named it after its home
+  took over, and the dialog read that retired monitor. A home's watch now
+  lists its own incidents of the last 30 days, warnings too, newest first
+  (at most 5): how bad, what happened, when, how long or "open", and a
+  link to each in WatchFor, plus "All incidents" (the home's list).
+- **"‹" went to the wrong place.** Watches › System health › "‹" opened the
+  settings menu. Every "‹" now returns to the step you came from, and to a
+  watch's Details when you came from there; a dialog opened straight from
+  the dashboard has no "‹". Closing closes every step.
+- **Dialogs closed in different ways.** Every dialog on the dashboard now
+  closes on a click outside it and on Escape. With changes you haven't
+  saved, it asks first, in the dialog: "Unsaved changes · Discard · Save";
+  so do × and "‹".
+- **An OK watch said "What's wrong".** It says "What's checked" now; "What's
+  wrong" only when something is.
+
 ## 0.6.5 — unreleased
 
 ### Changed
