@@ -15,6 +15,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Assistant words it, in lowercase. Several sensors are listed as
   "Bathroom leak sensor: wet · Kitchen leak sensor: wet", as many as fit,
   then "+3 more". Private mode is unchanged (counts only).
+- **Device health and batteries read the same way.** "Hallway motion:
+  offline" and "Hallway motion: 15 %" instead of "Offline devices (1): …"
+  and "Low batteries (1): Hallway motion 15 %", with the same budget and
+  "+N more"; a watch's numbers, silent and unreachable sensors too
+  ("Freezer: -5 °C", "Door: silent since 14:02", "Leak sensor: can't
+  report (since 14:02)").
 
 ## 0.6.1 — unreleased
 

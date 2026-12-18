@@ -736,7 +736,7 @@ async def test_cant_report_and_turned_off(
     )
     later = evaluator.evaluate(now + timedelta(minutes=16))
     assert later.ok is False
-    assert later.reason.startswith("Water leak detector can't report")
+    assert later.reason.startswith("Water leak detector: can't report")
     assert later.reason.endswith("zha isn't running (1 can't report)")
     manager(entry).plan_quiet(now + timedelta(minutes=30))
     assert evaluator.evaluate(now + timedelta(minutes=16)).ok is None

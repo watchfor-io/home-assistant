@@ -1725,12 +1725,8 @@ class HomeChannel:
         if (d := defs.get(GROUP_BATTERIES_LOW)) is not None:
             problem = bool(split.low) and result is not None
             if problem:
-                summary = describe.text(
-                    lang,
-                    "batteries_low",
-                    count=len(split.low),
-                    items=describe.join_items(lang, list(split.low)),
-                )
+                # "Hallway motion: 15 % · Front door: 12 %".
+                summary = describe.join_problems(lang, list(split.low))
             elif split.batteries:
                 summary = describe.text(lang, "batteries_ok", count=split.batteries)
             else:
@@ -1765,12 +1761,7 @@ class HomeChannel:
                     origin=d.origin,
                     status=status(problem, split.batteries_hold),
                     severity="critical" if problem else "",
-                    summary=describe.text(
-                        lang,
-                        "batteries_critical",
-                        count=len(split.critical),
-                        items=describe.join_items(lang, list(split.critical)),
-                    )
+                    summary=describe.join_problems(lang, list(split.critical))
                     if problem
                     else describe.text(lang, "batteries_none_critical"),
                     counts=(

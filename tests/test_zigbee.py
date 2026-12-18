@@ -386,10 +386,7 @@ async def test_device_health_skips_devices_of_offline_bridge(
     result = evaluator.evaluate(later)
     assert result.ok is False
     # The door still reports its battery, so only the plug is gone.
-    assert result.reason == (
-        "Offline devices (1): Kitchen plug unavailable (since 12:00). "
-        "Low batteries (1): Front door 5 %"
-    )
+    assert result.reason == "Kitchen plug: offline. Front door: 5 %"
     evaluator.stop()
 
 
@@ -471,9 +468,7 @@ async def test_device_health_leftovers_and_scope(
     default = DeviceHealthEvaluator(hass, "device_health", "Device health", {})
     await default.async_start(MagicMock())
     # ZHA never seen running (lately): a leftover, ignored.
-    assert default.evaluate(later).reason == (
-        "Offline devices (1): Shelly plug unavailable (since 12:00)"
-    )
+    assert default.evaluate(later).reason == "Shelly plug: offline"
     default.stop()
 
     scoped = DeviceHealthEvaluator(
@@ -499,7 +494,7 @@ async def test_device_health_leftovers_and_scope(
     )
     reason = everything.evaluate(later).reason
     assert "ZHA offline (since 12:00), devices unreachable: 1" in reason
-    assert "Restored unavailable" in reason
+    assert "Restored: offline" in reason
     everything.stop()
 
 

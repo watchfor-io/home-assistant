@@ -1519,23 +1519,14 @@ class DeviceHealthEvaluator(Evaluator):
                     )
                 )
         if unavailable:
-            texts = [
-                describe.text(
-                    self.lang,
-                    "item_unavailable",
-                    name=name,
-                    since=describe.text(
-                        self.lang, "since", time=describe.format_time(since, now)
-                    ),
-                )
-                for since, name, _ in unavailable
-            ]
+            # "Hallway motion: offline · Shelly plug: offline · +2 more".
             parts.append(
-                describe.text(
+                describe.join_problems(
                     self.lang,
-                    "devices_unavailable",
-                    count=len(texts),
-                    items=describe.join_items(self.lang, texts),
+                    [
+                        describe.text(self.lang, "item_offline", name=name)
+                        for _, name, _ in unavailable
+                    ],
                 )
             )
         for info, _ in abandoned:
@@ -1565,14 +1556,8 @@ class DeviceHealthEvaluator(Evaluator):
             )
         offline_parts = list(parts)
         if low:
-            parts.append(
-                describe.text(
-                    self.lang,
-                    "batteries_low",
-                    count=len(low),
-                    items=describe.join_items(self.lang, sorted(low)),
-                )
-            )
+            # "Hallway motion: 15 % · Front door: 12 %".
+            parts.append(describe.join_problems(self.lang, sorted(low)))
         booted = self._booted_at
         starting = booted is not None and now - booted < self._start_hold
         waiting = waiting or devices_waiting or batteries_waiting

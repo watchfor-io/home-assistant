@@ -92,7 +92,7 @@ async def test_explicit_off_is_respected(
     assert runner.evaluator is not None
     result = runner.evaluator.evaluate(dt_util.utcnow() + timedelta(hours=1))
     assert result.ok is False
-    assert result.reason.startswith("Offline devices (1): Samsung Q77AA 75 TV")
+    assert result.reason == "Samsung Q77AA 75 TV: offline"
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "watchfor/settings/get"})
     assert (await client.receive_json())["result"]["device_health"][
