@@ -97,6 +97,8 @@ CONF_BATTERY_CRITICAL: Final = "battery_critical"
 CONF_BATTERY_CRITICAL_SAFETY: Final = "battery_critical_safety"
 CONF_EXCLUDE_ENTITIES: Final = "exclude_entities"
 CONF_EXCLUDE_DEVICES: Final = "exclude_devices"
+# 0.6.5: integrations (config entries) System health doesn't count.
+CONF_EXCLUDE_CONFIG_ENTRIES: Final = "exclude_config_entries"
 CONF_UPDATE_DAYS: Final = "update_days"
 CONF_BACKUP_MAX_AGE_HOURS: Final = "backup_max_age_hours"
 CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
@@ -136,6 +138,9 @@ CONF_SNOOZED_DEVICES: Final = "snoozed_devices"
 CONF_SNOOZED_BATTERIES: Final = "snoozed_batteries"
 SNOOZE_UNTIL_ONLINE: Final = "until_online"
 SNOOZE_UNTIL_REPLACED: Final = "until_replaced"
+# 0.6.5: an integration (config entry) left out until it is loaded again.
+CONF_SNOOZED_ENTRIES: Final = "snoozed_config_entries"
+SNOOZE_UNTIL_LOADED: Final = "until_loaded"
 # Device health: TVs, speakers and consoles switched off are not offline.
 CONF_IGNORE_MEDIA: Final = "ignore_media_devices"
 # On unless someone turned it off (0.3.3; absent = on, new and older installs).

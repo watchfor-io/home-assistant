@@ -2,9 +2,10 @@
 
 One list for the dashboard's "Ignored & paused" card, in four groups:
 
-* **muted**: "until back online" devices and "until replaced" batteries;
-* **ignored**: devices and entities left out for good, and TVs, speakers
-  and consoles the switch doesn't count;
+* **muted**: "until back online" devices and "until replaced" batteries,
+  and integrations left out until they're back or for some hours (0.6.5);
+* **ignored**: devices, entities and integrations left out for good, and
+  TVs, speakers and consoles the switch doesn't count;
 * **waiting**: watches waiting for a sensor;
 * **paused**: WatchFor monitors behind watches that are paused there.
 
@@ -28,15 +29,17 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_EXCLUDE_CONFIG_ENTRIES,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_SNOOZED_BATTERIES,
     CONF_SNOOZED_DEVICES,
+    CONF_SNOOZED_ENTRIES,
     CONF_WATCHES,
     PRESET_DEVICE_HEALTH,
 )
 from .describe import entity_name
-from .watches import CustomEvaluator, DeviceHealthEvaluator
+from .watches import CustomEvaluator, DeviceHealthEvaluator, entry_display_name
 
 if TYPE_CHECKING:
     from .coordinator import WatchForConfigEntry
@@ -185,6 +188,26 @@ def silenced_payload(
             entity_name(hass, entity_id),
             "unsnooze_battery",
             id=entity_id,
+        )
+    for entry_id, until in (options.get(CONF_SNOOZED_ENTRIES) or {}).items():
+        row(
+            GROUP_MUTED,
+            "integration",
+            f"sni:{entry_id}",
+            entry_display_name(hass, entry_id),
+            "unsnooze_config_entry",
+            id=entry_id,
+            # "until_loaded", or when the hours are over.
+            until=until,
+        )
+    for entry_id in options.get(CONF_EXCLUDE_CONFIG_ENTRIES) or []:
+        row(
+            GROUP_IGNORED,
+            "integration",
+            f"exi:{entry_id}",
+            entry_display_name(hass, entry_id),
+            "include_config_entry",
+            id=entry_id,
         )
     for device_id in options.get(CONF_EXCLUDE_DEVICES) or []:
         row(

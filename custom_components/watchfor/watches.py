@@ -17,10 +17,15 @@ from datetime import datetime, timedelta
 import re
 from typing import Any, Final, override
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntry,
+    ConfigEntryState,
+)
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_UNIT_OF_MEASUREMENT,
+    EVENT_HOMEASSISTANT_STARTED,
     EVENT_STATE_CHANGED,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -56,6 +61,7 @@ from .const import (
     CONF_BATTERY_THRESHOLD,
     CONF_COORDINATORS_EXCLUDED,
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
+    CONF_EXCLUDE_CONFIG_ENTRIES,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_IGNORE_MEDIA,
@@ -66,6 +72,7 @@ from .const import (
     CONF_RESTART_GRACE_MINUTES,
     CONF_SNOOZED_BATTERIES,
     CONF_SNOOZED_DEVICES,
+    CONF_SNOOZED_ENTRIES,
     CONF_UNAVAILABLE_MINUTES,
     CONF_UPDATE_DAYS,
     COORDINATOR_GRACE,
@@ -83,6 +90,7 @@ from .const import (
     GONE_NOTIFY,
     GONE_WARNING,
     REPAIRS_URL,
+    SNOOZE_UNTIL_LOADED,
 )
 from .home_report import (
     LEVEL_CRITICAL,
@@ -280,6 +288,8 @@ MEDIA_KINDS: Final = (
                 "soundtouch",
                 "linkplay",
                 "squeezebox",
+                # Internet radios (Philips, Roberts, Hama…): switched off too.
+                "frontier_silicon",
             }
         ),
     ),
@@ -377,6 +387,33 @@ class WatchResult:
     # Undecided only for a moment (a sensor can't report right now): the
     # watch keeps showing what WatchFor was told last.
     hold: bool = False
+    # Why it is undecided (0.6.5: never a bare "Unknown"), one of PENDING_*,
+    # and when that ends if known. For the card; the reason says it in words.
+    pending: str = field(default="", compare=False)
+    until: datetime | None = field(default=None, compare=False)
+
+
+# Why a watch is undecided (0.6.5).
+PENDING_STARTING: Final = "starting"
+PENDING_FIRST_CHECK: Final = "first_check"
+PENDING_WAITING_SENSOR: Final = "waiting_for_sensor"
+PENDING_NOT_SEEN: Final = "not_seen_yet"
+PENDING_UNAVAILABLE: Final = "sensors_unavailable"
+PENDING_NOTHING: Final = "nothing_to_check"
+PENDING_SCHEDULE: Final = "schedule"
+PENDING_ZIGBEE: Final = "zigbee_waiting"
+PENDING_GONE: Final = "sensors_gone"
+PENDING_REASONS: Final = (
+    PENDING_STARTING,
+    PENDING_FIRST_CHECK,
+    PENDING_WAITING_SENSOR,
+    PENDING_NOT_SEEN,
+    PENDING_UNAVAILABLE,
+    PENDING_NOTHING,
+    PENDING_SCHEDULE,
+    PENDING_ZIGBEE,
+    PENDING_GONE,
+)
 
 
 class Evaluator(ABC):
@@ -564,6 +601,188 @@ class BackupEvaluator(Evaluator):
             0,
             self._item(True, "ok", last_success),
         )
+
+
+# ------------------------------------------------------ failing integrations
+# 0.6.5: who owns a config entry that fails, and the user's decisions.
+
+# Can't reach its device (Device health's "Devices offline", with its delay
+# and its Ignore): retrying, or not set up at all.
+UNREACHABLE_STATES: Final = (ConfigEntryState.SETUP_RETRY, ConfigEntryState.NOT_LOADED)
+# Failing to start, as System health counts it.
+FAILING_STATES: Final = (
+    ConfigEntryState.SETUP_ERROR,
+    ConfigEntryState.SETUP_RETRY,
+    ConfigEntryState.MIGRATION_ERROR,
+)
+ENTRY_UNREACHABLE: Final = "unreachable"
+ENTRY_RETRYING: Final = "retrying"
+ENTRY_REAUTH: Final = "reauth"
+ENTRY_SETUP_ERROR: Final = "setup_error"
+ENTRY_MIGRATION_ERROR: Final = "migration_error"
+
+
+@dataclass(frozen=True, slots=True)
+class EntryDecisions:
+    """What the user decided that matters for a failing integration.
+
+    Devices ignored for good, TVs, speakers and consoles the switch doesn't
+    count (device health's settings), and integrations ignored for good or
+    until they load again. ``snoozed_entries`` is the evaluator's own copy
+    (it ends a snooze when the entry loads).
+    """
+
+    exclude_devices: frozenset[str] = frozenset()
+    ignore_media: bool = DEFAULT_IGNORE_MEDIA
+    media_counted: frozenset[str] = frozenset()
+    excluded_entries: frozenset[str] = frozenset()
+
+    @classmethod
+    def from_options(cls, options: Mapping[str, Any]) -> EntryDecisions:
+        """From the entry's options."""
+        return cls(
+            exclude_devices=frozenset(options.get(CONF_EXCLUDE_DEVICES) or []),
+            ignore_media=bool(options.get(CONF_IGNORE_MEDIA, DEFAULT_IGNORE_MEDIA)),
+            media_counted=frozenset(options.get(CONF_MEDIA_COUNTED) or []),
+            excluded_entries=frozenset(options.get(CONF_EXCLUDE_CONFIG_ENTRIES) or []),
+        )
+
+
+def entry_devices(hass: HomeAssistant, entry_id: str) -> list[dr.DeviceEntry]:
+    """The devices a config entry backs (not those disabled)."""
+    return [
+        device
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id)
+        if device.disabled_by is None
+    ]
+
+
+def _cloud(hass: HomeAssistant, domain: str) -> bool:
+    """A cloud integration (its devices are fine when the service is down)."""
+    try:
+        iot_class = async_get_loaded_integration(hass, domain).iot_class
+    except IntegrationNotLoaded:
+        return False
+    return bool(iot_class) and str(iot_class).startswith("cloud")
+
+
+def device_backed(
+    hass: HomeAssistant, entry: ConfigEntry, devices: list[dr.DeviceEntry]
+) -> bool:
+    """A device on the network behind it (not a service, not a cloud)."""
+    return any(d.entry_type is None for d in devices) and not _cloud(hass, entry.domain)
+
+
+def needs_reauth(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Home Assistant asks to sign in again."""
+    return any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+def media_device(hass: HomeAssistant, device: dr.DeviceEntry, platform: str) -> bool:
+    """A TV, speaker or console (people switch those off)."""
+    entities = [
+        e.entity_id
+        for e in er.async_entries_for_device(er.async_get(hass), device.id)
+        if e.disabled_by is None
+    ]
+    return media_hint(device, entities, platform) is not None
+
+
+def device_left_out(
+    hass: HomeAssistant,
+    device: dr.DeviceEntry,
+    platform: str,
+    decisions: EntryDecisions,
+) -> bool:
+    """Ignored for good, or a TV, speaker or console the switch doesn't count."""
+    if device.id in decisions.exclude_devices:
+        return True
+    return (
+        decisions.ignore_media
+        and device.id not in decisions.media_counted
+        and media_device(hass, device, platform)
+    )
+
+
+def entry_left_out(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    devices: list[dr.DeviceEntry],
+    decisions: EntryDecisions,
+) -> bool:
+    """The user's decision: the integration ignored, or every device it backs.
+
+    An entry without devices is the integration itself: only its own Ignore.
+    """
+    if entry.entry_id in decisions.excluded_entries:
+        return True
+    return bool(devices) and all(
+        device_left_out(hass, device, entry.domain, decisions) for device in devices
+    )
+
+
+def entry_state_key(
+    hass: HomeAssistant, entry: ConfigEntry, devices: list[dr.DeviceEntry]
+) -> str:
+    """Why it fails, in one word the card turns into plain words."""
+    if needs_reauth(hass, entry):
+        return ENTRY_REAUTH
+    if entry.state is ConfigEntryState.MIGRATION_ERROR:
+        return ENTRY_MIGRATION_ERROR
+    if entry.state in UNREACHABLE_STATES:
+        return (
+            ENTRY_UNREACHABLE if device_backed(hass, entry, devices) else ENTRY_RETRYING
+        )
+    return ENTRY_SETUP_ERROR
+
+
+def entry_display_name(hass: HomeAssistant, entry_id: str) -> str:
+    """The card's name for an entry: "Philips TAM6805 (Frontier Silicon)".
+
+    Local only (the title is the user's own name for it).
+    """
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None:
+        return entry_id
+    name = integration_name(hass, entry.domain)
+    title = (entry.title or "").strip()
+    return f"{title} ({name})" if title and title != name else name
+
+
+def rearm_entries(
+    hass: HomeAssistant, snoozed: dict[str, str], now: datetime
+) -> set[str]:
+    """End the integrations' snoozes that are over (0.6.5).
+
+    "Until it's back" ends when it loads again; "for 24 h" at its time; any
+    snooze of an integration that was removed. Drops them from ``snoozed``
+    and returns them: the next failure counts.
+    """
+    done: set[str] = set()
+    for entry_id, until in list(snoozed.items()):
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if until == SNOOZE_UNTIL_LOADED:
+            over = entry is None or entry.state is ConfigEntryState.LOADED
+        else:
+            ends = dt_util.parse_datetime(until)
+            over = entry is None or ends is None or now >= ends
+        if over:
+            del snoozed[entry_id]
+            done.add(entry_id)
+    return done
+
+
+def entry_card_facts(
+    entry: ConfigEntry, why: str, devices: list[dr.DeviceEntry]
+) -> dict[str, Any]:
+    """What the card shows about a failing integration (never in a report)."""
+    return {
+        "entry_id": entry.entry_id,
+        "title": entry.title or None,
+        "entry_state": why,
+        "detail": entry.reason or None,
+        "device_ids": tuple(d.id for d in devices),
+    }
 
 
 def config_entry_usable(hass: HomeAssistant, entry_id: str | None) -> bool:
@@ -799,6 +1018,11 @@ class DeviceHealthEvaluator(Evaluator):
         self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
         # Since when each integration has been failing to start (this run).
         self._failing_since: dict[str, datetime] = {}
+        # 0.6.5: an integration that can't reach its device is counted here
+        # (as its devices), with the user's decisions about it.
+        self.decisions = EntryDecisions.from_options(options)
+        self.snoozed_entries = dict(options.get(CONF_SNOOZED_ENTRIES) or {})
+        self.rearmed_entries: set[str] = set()
 
     @override
     async def _async_subscribe(self) -> None:
@@ -1048,7 +1272,7 @@ class DeviceHealthEvaluator(Evaluator):
                 ):
                     loaded[entry_id] = now.isoformat()
                     changed = True
-            elif state in (ConfigEntryState.SETUP_RETRY, ConfigEntryState.SETUP_ERROR):
+            elif state in (*UNREACHABLE_STATES, ConfigEntryState.SETUP_ERROR):
                 self._failing_since.setdefault(entry_id, now)
             else:
                 self._failing_since.pop(entry_id, None)
@@ -1166,10 +1390,27 @@ class DeviceHealthEvaluator(Evaluator):
         devices_waiting = False
         # Integrations that ran lately and keep failing to start: their
         # devices can't report, which is a problem, said as such.
+        self.rearmed_entries |= rearm_entries(hass, self.snoozed_entries, now)
         self._track_integrations(now)
         # Per failing config entry: its devices and integration.
         stuck: dict[str, set[str]] = {}
         stuck_domain: dict[str, str] = {}
+        # 0.6.5: only one that can't reach its device is counted here (as its
+        # devices); a setup error, a sign-in or a cloud service is System
+        # health's.
+        unreachable: dict[str, bool] = {}
+
+        def cant_reach(entry_id: str) -> bool:
+            if entry_id not in unreachable:
+                entry = hass.config_entries.async_get_entry(entry_id)
+                unreachable[entry_id] = (
+                    entry is not None
+                    and entry.state in UNREACHABLE_STATES
+                    and entry_state_key(hass, entry, entry_devices(hass, entry_id))
+                    == ENTRY_UNREACHABLE
+                )
+            return unreachable[entry_id]
+
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
             if not self._usable(entry_id, state):
@@ -1177,7 +1418,15 @@ class DeviceHealthEvaluator(Evaluator):
                 # yet (never a leftover, never "fine").
                 if self._starting(entry_id, now):
                     devices_waiting = True
-                elif self._stuck(entry_id, now):
+                elif (
+                    self._stuck(entry_id, now)
+                    # Ignored (for good or until it's back), or this device
+                    # muted until it's back online (0.6.5).
+                    and str(entry_id) not in self.snoozed_entries
+                    and str(entry_id) not in self.decisions.excluded_entries
+                    and device_id not in self.snoozed_devices
+                    and cant_reach(str(entry_id))
+                ):
                     stuck.setdefault(str(entry_id), set()).add(device_id)
                     stuck_domain[str(entry_id)] = platform
                 continue
@@ -1270,6 +1519,40 @@ class DeviceHealthEvaluator(Evaluator):
             )
         unavailable.sort()
         self.stuck = {}
+        # TVs, speakers and consoles the switch doesn't count: listed quietly,
+        # as when only they are offline (0.6.5).
+        for entry_id, stuck_devices in list(stuck.items()):
+            platform = stuck_domain[entry_id]
+            for device_id in sorted(stuck_devices):
+                device = devices.async_get(device_id)
+                if (
+                    device is None
+                    or not self.ignore_media
+                    or device_id in self.media_counted
+                ):
+                    continue
+                entities = [
+                    e.entity_id
+                    for e in er.async_entries_for_device(er.async_get(hass), device_id)
+                    if e.disabled_by is None
+                ]
+                if hint := media_hint(device, entities, platform):
+                    stuck_devices.discard(device_id)
+                    name = device_name(device_id, device_id)
+                    self.media_left_out.append((device_id, name, hint))
+                    items.append(
+                        ReportItem(
+                            kind=KIND_DEVICE,
+                            ok=True,
+                            name=name,
+                            since=self._failing_since[entry_id],
+                            device_id=device_id,
+                            hint=hint,
+                            quiet=True,
+                        )
+                    )
+            if not stuck_devices:
+                del stuck[entry_id]
         found_stuck = [
             StuckIntegration(
                 stuck_domain[entry_id],
@@ -1307,6 +1590,7 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
             stuck_count += failed.count
+            entry = hass.config_entries.async_get_entry(failed.entry_id)
             items.append(
                 ReportItem(
                     kind=KIND_INTEGRATION,
@@ -1315,7 +1599,17 @@ class DeviceHealthEvaluator(Evaluator):
                     if failed.label
                     else failed.name,
                     state="down",
+                    since=failed.since,
                     integration=failed.domain,
+                    **(
+                        entry_card_facts(
+                            entry,
+                            ENTRY_UNREACHABLE,
+                            entry_devices(hass, failed.entry_id),
+                        )
+                        if entry is not None
+                        else {}
+                    ),
                 )
             )
         abandoned = self._abandoned(unavailable, platform_of, per_device)
@@ -1579,7 +1873,19 @@ class DeviceHealthEvaluator(Evaluator):
         if holding:
             # Just restarted and devices are still coming back: no OK yet,
             # which would close an open incident only to reopen it.
-            return WatchResult(None, "", 0, tuple(items))
+            ends = (booted + self._start_hold) if booted is not None else None
+            return WatchResult(
+                None,
+                describe.text(
+                    self.lang,
+                    "checking_devices_after_start",
+                    time=describe.format_time(ends, now),
+                ),
+                0,
+                tuple(items),
+                pending=PENDING_STARTING,
+                until=ends,
+            )
         reason = describe.text(
             self.lang,
             "devices_ok",
@@ -1591,6 +1897,10 @@ class DeviceHealthEvaluator(Evaluator):
 # A repair counts once it has been open this long (reloads raise and clear
 # some within seconds).
 REPAIR_GRACE: Final = timedelta(minutes=10)
+# System health after a start (0.6.5): judged 5 minutes after Home Assistant
+# reports it has started. Its retries (5, 10, 20, 40, 80 s) have tried several
+# times by then; a big install that starts slowly gets more time by itself.
+START_GRACE: Final = timedelta(minutes=5)
 # "Restart required" (the Marketplace after an update, HACS, others) asks for
 # a restart; nothing is broken.
 RESTART_REQUIRED: Final = "restart_required"
@@ -1605,10 +1915,10 @@ def _restart_notice(issue: ir.IssueEntry) -> bool:
 class SystemHealthEvaluator(Evaluator):
     """System health: old pending updates, open repairs, failing integrations.
 
-    After Home Assistant starts, repairs raised and integrations failing
-    during start-up count only once the restart grace is over; until then
-    the watch reports nothing (neither OK, which would close an open
-    incident, nor a problem).
+    After a start nothing counts until 5 minutes after Home Assistant says it
+    has started (0.6.5); until then the watch says it is checking and when it
+    judges (neither OK, which would close an open incident, nor a problem).
+    Set up while Home Assistant already runs (a reload): no hold.
     """
 
     def __init__(
@@ -1632,8 +1942,16 @@ class SystemHealthEvaluator(Evaluator):
                 options.get(CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES)
             )
         )
-        # Set up while Home Assistant starts (not a reload): start-up grace.
-        self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
+        # Set up while Home Assistant starts (not a reload): judged START_GRACE
+        # after it has started (when that is, the started event tells).
+        self._starting_up = hass.state is not CoreState.running
+        self._started_at: datetime | None = None
+        # The user's decisions (0.6.5): integrations ignored for good or until
+        # they load again, and devices ignored or not counted.
+        self.decisions = EntryDecisions.from_options(options)
+        self.snoozed_entries = dict(options.get(CONF_SNOOZED_ENTRIES) or {})
+        # Snoozes that ended (loaded again, 24 h over); the manager drops them.
+        self.rearmed_entries: set[str] = set()
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -1659,6 +1977,35 @@ class SystemHealthEvaluator(Evaluator):
                 ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, self._changed
             )
         )
+        if self._starting_up:
+            self._unsubs.append(
+                # Not "once": a listener that fired can't be removed at stop.
+                self.hass.bus.async_listen(
+                    EVENT_HOMEASSISTANT_STARTED, self._ha_started
+                )
+            )
+
+    @callback
+    def _ha_started(self, _: Event[Any]) -> None:
+        self.ha_started(dt_util.utcnow())
+        self._changed()
+
+    @callback
+    def ha_started(self, at: datetime) -> None:
+        """Home Assistant has started: judged START_GRACE later."""
+        if self._starting_up and self._started_at is None:
+            self._started_at = at
+
+    def judged_from(self) -> datetime | None:
+        """When the start grace ends (None: not known yet, or no grace)."""
+        return self._started_at + START_GRACE if self._started_at else None
+
+    def _start_hold(self, now: datetime) -> bool:
+        """Still starting: Home Assistant not started yet, or within the grace."""
+        if not self._starting_up:
+            return False
+        ends = self.judged_from()
+        return ends is None or now < ends
 
     @override
     def evaluate(self, now: datetime) -> WatchResult:
@@ -1670,10 +2017,9 @@ class SystemHealthEvaluator(Evaluator):
         # come back from storage before their integrations load and look
         # again, integrations retry, update entities restore (a planned
         # restart once opened a System health incident for a minute).
-        booted = self._booted_at
-        hold = min(self.restart_grace, STARTUP_HOLD_MAX)
-        starting = booted is not None and now - booted < hold
-        pending = False
+        starting = self._start_hold(now)
+        # Something held back by the start grace (nothing at all: OK).
+        held = False
 
         updates: list[str] = []
         # When each update first showed up: a restart resets last_changed,
@@ -1701,7 +2047,7 @@ class SystemHealthEvaluator(Evaluator):
             if now - first < self.update_age:
                 continue
             if starting:
-                pending = True
+                held = True
                 continue
             title = str(
                 state.attributes.get("title")
@@ -1749,13 +2095,10 @@ class SystemHealthEvaluator(Evaluator):
                 continue
             if starting:
                 # Also one from before the restart (its "created" is old).
-                pending = True
+                held = True
                 continue
             counts_from = issue.created + REPAIR_GRACE
-            if booted is not None and issue.created >= booted:
-                counts_from = max(counts_from, booted + hold)
             if now < counts_from:
-                pending = True
                 continue
             domain = issue.issue_domain or issue.domain
             repairs.append(domain)
@@ -1784,21 +2127,30 @@ class SystemHealthEvaluator(Evaluator):
 
         failing: list[str] = []
         seen: set[str] = set()
+        self.rearmed_entries |= rearm_entries(self.hass, self.snoozed_entries, now)
         for entry in self.hass.config_entries.async_entries():
             if entry.disabled_by is not None or entry.domain == DOMAIN:
                 continue
-            if entry.state not in (
-                ConfigEntryState.SETUP_ERROR,
-                ConfigEntryState.SETUP_RETRY,
-                ConfigEntryState.MIGRATION_ERROR,
+            if entry.state not in FAILING_STATES:
+                continue
+            devices = entry_devices(self.hass, entry.entry_id)
+            why = entry_state_key(self.hass, entry, devices)
+            if (
+                # A device it can't reach: Device health's "Devices offline"
+                # (its delay, its Ignore), never an integration problem here.
+                why == ENTRY_UNREACHABLE
+                or entry.entry_id in self.snoozed_entries
+                or entry_left_out(self.hass, entry, devices, self.decisions)
             ):
                 continue
             seen.add(entry.entry_id)
             since = self._failing_since.setdefault(entry.entry_id, now)
             if now - since < self.integration_grace or starting:
-                pending = True
+                held = held or starting
                 continue
-            state_key = f"state_{entry.state.value}"
+            state_key = (
+                "state_reauth" if why == ENTRY_REAUTH else f"state_{entry.state.value}"
+            )
             name = integration_name(self.hass, entry.domain)
             state_text = describe.text(self.lang, state_key)
             failing.append(
@@ -1815,6 +2167,7 @@ class SystemHealthEvaluator(Evaluator):
                     since=since,
                     icon="mdi:puzzle-remove",
                     integration=entry.domain,
+                    **entry_card_facts(entry, why, devices),
                 )
             )
         for entry_id in set(self._failing_since) - seen:
@@ -1830,8 +2183,21 @@ class SystemHealthEvaluator(Evaluator):
             )
         if parts:
             return WatchResult(False, ". ".join(parts), problems, tuple(items))
-        if pending and starting:
-            return WatchResult(None, "")
+        if held:
+            # Never a bare "unknown": what it does, and until when.
+            ends = self.judged_from()
+            return WatchResult(
+                None,
+                describe.text(
+                    self.lang,
+                    "checking_after_start",
+                    time=describe.format_time(ends, now),
+                )
+                if ends
+                else describe.text(self.lang, "checking_ha_starting"),
+                pending=PENDING_STARTING,
+                until=ends,
+            )
         return WatchResult(True, describe.text(self.lang, "system_ok"))
 
 
@@ -1961,7 +2327,11 @@ class ZigbeeEvaluator(Evaluator):
         if problems:
             return WatchResult(False, ". ".join(problems), len(problems), tuple(items))
         if not running:
-            return WatchResult(None, describe.text(self.lang, "zigbee_waiting"))
+            return WatchResult(
+                None,
+                describe.text(self.lang, "zigbee_waiting"),
+                pending=PENDING_ZIGBEE,
+            )
         return WatchResult(
             True,
             describe.text(
@@ -2503,7 +2873,10 @@ class CustomEvaluator(Evaluator):
     def evaluate(self, now: datetime) -> WatchResult:
         spec = self.spec
         if spec.is_schedule:
-            return WatchResult(None, "")
+            # WatchFor judges it (on time or not); here only what it waits for.
+            return WatchResult(
+                None, describe_rule(self.hass, spec), pending=PENDING_SCHEDULE
+            )
         lang = self.lang
         if spec.waiting:
             self.missing, self.pending, self.disabled, self.cant_report = (
@@ -2515,7 +2888,10 @@ class CustomEvaluator(Evaluator):
             self.quiet = []
             self.covered_gone, self.covered_off = set(), set()
             return WatchResult(
-                None, describe.text(lang, "waiting_for_sensor"), waiting=True
+                None,
+                describe.text(lang, "waiting_for_sensor"),
+                waiting=True,
+                pending=PENDING_WAITING_SENSOR,
             )
         self._update_covered()
         status = {e: sensor_status(self.hass, e) for e in self.watched()}
@@ -2636,7 +3012,13 @@ class CustomEvaluator(Evaluator):
             reason = self.gone_reason(lang, every=True)
             if self.gone_all_mode == GONE_NOTIFY:
                 return WatchResult(
-                    None, reason, len(self.missing), removed, gone="all", silent=True
+                    None,
+                    reason,
+                    len(self.missing),
+                    removed,
+                    gone="all",
+                    silent=True,
+                    pending=PENDING_GONE,
                 )
             return WatchResult(
                 False,
@@ -2651,7 +3033,7 @@ class CustomEvaluator(Evaluator):
             if quiet and not self.pending:
                 # Only sensors that can't report, not for long yet: undecided
                 # (what WatchFor was told last stands, also on the card).
-                return WatchResult(None, note, hold=True)
+                return WatchResult(None, note, hold=True, pending=PENDING_UNAVAILABLE)
             if self.pending:
                 # Not seen yet (just started, being re-added): undecided,
                 # never "all OK" about sensors that aren't there.
@@ -2666,6 +3048,7 @@ class CustomEvaluator(Evaluator):
                         ),
                     ),
                     note=note,
+                    pending=PENDING_NOT_SEEN,
                 )
             # Everything left is turned off (or nothing is picked): quiet.
             return WatchResult(
@@ -2677,6 +3060,7 @@ class CustomEvaluator(Evaluator):
                 gone="some" if self.missing else "",
                 silent=True,
                 note=note,
+                pending=PENDING_NOTHING,
             )
         gone = "some" if self.missing else ""
         if items:

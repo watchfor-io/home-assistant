@@ -100,6 +100,7 @@ from .const import (
     CONF_SILENCE_MINUTES,
     CONF_SNOOZED_BATTERIES,
     CONF_SNOOZED_DEVICES,
+    CONF_SNOOZED_ENTRIES,
     CONF_WATCHES,
     DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_SILENCE_MINUTES,
@@ -149,6 +150,7 @@ from .sensor_groups import Capabilities, ValuesSender, refused_backoff, timestam
 from .sensors import GONE, sensor_status
 from .values import Envelope, sendable, units_system
 from .watches import (
+    PENDING_FIRST_CHECK,
     BackupEvaluator,
     CustomEvaluator,
     DeviceHealthEvaluator,
@@ -1415,6 +1417,8 @@ class HeartbeatManager:
             self._sync_abandoned(evaluator, now)
             self._sync_stuck(evaluator, now)
             self._rearm(evaluator)
+        if isinstance(evaluator, (DeviceHealthEvaluator, SystemHealthEvaluator)):
+            self._rearm_entries(evaluator)
         if isinstance(evaluator, CustomEvaluator):
             self.gone.after_evaluate(runner, evaluator)
         if changed:
@@ -2098,6 +2102,31 @@ class HeartbeatManager:
         # One options update, no reload (device health has dropped them).
         self.hass.config_entries.async_update_entry(self.entry, options=options)
 
+    @callback
+    def _rearm_entries(
+        self, evaluator: DeviceHealthEvaluator | SystemHealthEvaluator
+    ) -> None:
+        """Drop the integrations' snoozes that ended (loaded again, 24 h over)."""
+        done = evaluator.rearmed_entries
+        if not done:
+            return
+        evaluator.rearmed_entries = set()
+        options = dict(self.entry.options)
+        left = {
+            k: v
+            for k, v in (options.get(CONF_SNOOZED_ENTRIES) or {}).items()
+            if k not in done
+        }
+        if left == (options.get(CONF_SNOOZED_ENTRIES) or {}):
+            return
+        if left:
+            options[CONF_SNOOZED_ENTRIES] = left
+        else:
+            options.pop(CONF_SNOOZED_ENTRIES, None)
+        LOGGER.debug("Integrations count again: %s", sorted(done))
+        # No reload: the evaluators have dropped them.
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
+
     def _sync_stuck(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
         """Repairs: an integration that ran lately and keeps failing (on change)."""
         signature = tuple(
@@ -2230,6 +2259,9 @@ class HeartbeatManager:
                     "icon_hint": runner.icon,
                     "problems": runner.result.problems if runner.result else 0,
                     "items": card_items(runner.result.items) if runner.result else [],
+                    # Undecided (0.6.5): why, and until when if known, so the
+                    # card never shows a bare "Unknown".
+                    **self._pending_facts(runner),
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
                     **self._backup_facts(runner),
@@ -2238,6 +2270,19 @@ class HeartbeatManager:
                 }
             )
         return result
+
+    @staticmethod
+    def _pending_facts(runner: Runner) -> dict[str, Any]:
+        """Why a watch shows no verdict, and until when (if known)."""
+        if runner.state != "unknown":
+            return {}
+        result = runner.result
+        if result is None:
+            return {"pending": PENDING_FIRST_CHECK}
+        return {
+            "pending": result.pending or PENDING_FIRST_CHECK,
+            "pending_until": result.until.isoformat() if result.until else None,
+        }
 
     def _backup_facts(self, runner: Runner) -> dict[str, Any]:
         """Backups: when the last successful backup was ("Recently" on the card)."""

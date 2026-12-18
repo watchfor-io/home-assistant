@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.watchfor.api import WatchForError
 from custom_components.watchfor.const import CONF_HOME, VERSION
 from custom_components.watchfor.home import install_facts
-from custom_components.watchfor.watches import SystemHealthEvaluator, WatchResult
+from custom_components.watchfor.watches import SystemHealthEvaluator
 
 from .conftest import MockClient, make_config_entry, setup_entry
 from .test_home import home_entry_data, home_ping, legacy_setup, make_home, settle  # noqa: F401
@@ -87,7 +87,7 @@ async def test_registering_remembers_the_versions(
 
 
 async def test_an_old_update_waits_out_a_restart(hass: HomeAssistant) -> None:
-    """Pending for weeks: not counted in the first minutes after a start."""
+    """Pending for weeks: not counted until 5 minutes after the start (0.6.5)."""
     start = dt_util.utcnow()
     hass.states.async_set("update.core", "on", {"latest_version": "2027.1.0"})
     hass.set_state(CoreState.starting)
@@ -95,13 +95,16 @@ async def test_an_old_update_waits_out_a_restart(hass: HomeAssistant) -> None:
         evaluator = SystemHealthEvaluator(hass, "system_health", "System", {})
     finally:
         hass.set_state(CoreState.running)
+    evaluator.ha_started(start)
     evaluator.memory.data["updates"] = {
         "update.core": {
             "version": "2027.1.0",
             "since": (start - timedelta(days=40)).isoformat(),
         }
     }
-    assert evaluator.evaluate(start + timedelta(minutes=1)) == WatchResult(None, "")
-    later = evaluator.evaluate(start + timedelta(minutes=16))
+    held = evaluator.evaluate(start + timedelta(minutes=1))
+    assert held.ok is None
+    assert held.until == start + timedelta(minutes=5)
+    later = evaluator.evaluate(start + timedelta(minutes=6))
     assert later.ok is False
     assert "2027.1.0" in later.reason

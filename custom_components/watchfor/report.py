@@ -141,6 +141,17 @@ class ReportItem:
     hint: str | None = None
     # For the card only: listed but not counted (a TV left out by the switch).
     quiet: bool = False
+    # For the card only (0.6.5), a failing integration: its config entry, the
+    # entry's title, why it fails in plain words ("unreachable", "retrying",
+    # "reauth", "setup_error", "migration_error") and Home Assistant's own
+    # reason. Never in a report: the title is the user's own name and the
+    # reason can hold an internal address.
+    entry_id: str | None = None
+    title: str | None = None
+    entry_state: str | None = None
+    detail: str | None = None
+    # ... and the devices it backs ("Open device").
+    device_ids: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         """Compact JSON object (no empty fields, strings clipped)."""
@@ -300,6 +311,11 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
                 "threshold": item.threshold,
                 "hint": item.hint,
                 "quiet": item.quiet or None,
+                "entry_id": item.entry_id,
+                "title": item.title[:MAX_FIELD] if item.title else None,
+                "entry_state": item.entry_state,
+                "detail": item.detail[: MAX_FIELD * 2] if item.detail else None,
+                "device_ids": list(item.device_ids[:20]) or None,
             }.items()
             if value is not None
         }

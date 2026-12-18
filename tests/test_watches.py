@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
-from homeassistant.const import EntityCategory
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EntityCategory
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import (
     area_registry as ar,
@@ -356,7 +356,10 @@ async def test_device_health_after_a_restart(
     # Offline, not yet for 15 minutes; a battery not reported yet: nothing.
     held = evaluator.evaluate(start + timedelta(minutes=5))
     assert held.ok is None
-    assert held.reason == ""
+    # Never a bare "unknown" (0.6.5): checking, and from when it judges.
+    assert held.reason.startswith("Checking: Home Assistant just started")
+    assert held.pending == "starting"
+    assert held.until is not None
     # Back in time: OK, even within the grace.
     hass.states.async_set(tv, "on")
     hass.states.async_set(battery, "80")
@@ -407,8 +410,11 @@ async def test_startup_hold_is_capped(
         hass.set_state(CoreState.running)
     assert health.evaluate(start + timedelta(minutes=39)).ok is None
     assert health.evaluate(start + timedelta(minutes=41)).ok is True
-    assert system.evaluate(start + timedelta(minutes=39)).ok is None
-    assert system.evaluate(start + timedelta(minutes=41)).ok is False
+    # System health (0.6.5): 5 minutes after Home Assistant has started,
+    # whatever the restart grace says.
+    system.ha_started(start)
+    assert system.evaluate(start + timedelta(minutes=4)).ok is None
+    assert system.evaluate(start + timedelta(minutes=6)).ok is False
     failing.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
@@ -560,12 +566,12 @@ async def test_system_health_after_a_restart(
     frozen: FrozenDateTimeFactory,
     issue_registry: ir.IssueRegistry,
 ) -> None:
-    """Start-up hiccups wait out the restart grace, older repairs too (0.6.4).
+    """Judged 5 minutes after Home Assistant has started (0.6.5).
 
     A planned restart opened a System health incident for a minute: a repair
     from before the restart came back from storage before its integration
-    loaded and cleared it. Nothing counts until the grace is over; then what
-    is still there does.
+    loaded and cleared it. Nothing counts until Home Assistant has started
+    and 5 more minutes passed; the watch says so (never a bare "unknown").
     """
     ir.async_create_issue(
         hass, "zha", "old", is_fixable=False, severity="error", translation_key="x"
@@ -577,30 +583,75 @@ async def test_system_health_after_a_restart(
         evaluator = SystemHealthEvaluator(hass, "system_health", "System", {})
     finally:
         hass.set_state(CoreState.running)
-    # A repair from before the restart: held too (no OK that would close an
-    # open incident, no new one).
-    assert evaluator.evaluate(start) == WatchResult(None, "")
+    # Still starting (no "started" yet): held, said in words, no time yet.
+    held = evaluator.evaluate(start + timedelta(minutes=20))
+    assert held.ok is None
+    assert held.pending == "starting"
+    assert held.until is None
+    assert held.reason.startswith("Checking: Home Assistant is still starting")
+    # Started at +2 min: judged from +7 min.
+    evaluator.ha_started(start + timedelta(minutes=2))
+    evaluator.ha_started(start + timedelta(minutes=9))  # only the first counts
+    assert evaluator.judged_from() == start + timedelta(minutes=7)
+    held = evaluator.evaluate(start + timedelta(minutes=6))
+    assert held.ok is None
+    assert held.until == start + timedelta(minutes=7)
+    assert "judged from" in held.reason
     # Still there once the grace is over: it counts.
-    assert evaluator.evaluate(start + timedelta(minutes=15)).reason == (
+    assert evaluator.evaluate(start + timedelta(minutes=7)).reason == (
         "Open repairs (1): zha ×1"
     )
     ir.async_delete_issue(hass, "zha", "old")
-    # Raised and failing during start-up: nothing is reported (no OK that
-    # would close an open incident) until the 15 minutes are over.
+    # Nothing held: OK even within the grace (no "checking" for nothing).
+    fresh_start = dt_util.utcnow()
+    hass.set_state(CoreState.starting)
+    try:
+        quiet = SystemHealthEvaluator(hass, "system_health", "System", {})
+    finally:
+        hass.set_state(CoreState.running)
+    quiet.ha_started(fresh_start)
+    assert quiet.evaluate(fresh_start + timedelta(minutes=1)).ok is True
+    # A restart in the middle of the grace: a new evaluator, a new grace.
     ir.async_create_issue(
         hass, "mqtt", "new", is_fixable=False, severity="error", translation_key="x"
     )
     failing = MockConfigEntry(domain="hue")
     failing.add_to_hass(hass)
-    failing.mock_state(hass, ConfigEntryState.SETUP_RETRY)
-    assert evaluator.evaluate(start + timedelta(minutes=14)) == WatchResult(None, "")
-    result = evaluator.evaluate(start + timedelta(minutes=15))
+    failing.mock_state(hass, ConfigEntryState.SETUP_ERROR)
+    assert quiet.evaluate(fresh_start + timedelta(minutes=4)).ok is None
+    hass.set_state(CoreState.starting)
+    try:
+        again = SystemHealthEvaluator(hass, "system_health", "System", {})
+    finally:
+        hass.set_state(CoreState.running)
+    again.ha_started(fresh_start + timedelta(minutes=4))
+    assert again.evaluate(fresh_start + timedelta(minutes=8)).ok is None
+    result = again.evaluate(fresh_start + timedelta(minutes=25))
     assert result.ok is False
     assert result.reason.startswith("Open repairs (1): mqtt ×1")
-    # Cleared during the grace: OK once it is over.
+    # Cleared: OK.
     ir.async_delete_issue(hass, "mqtt", "new")
     failing.mock_state(hass, ConfigEntryState.NOT_LOADED)
-    assert evaluator.evaluate(start + timedelta(minutes=16)).ok is True
+    assert again.evaluate(fresh_start + timedelta(minutes=26)).ok is True
+
+
+async def test_system_health_hears_home_assistant_start(hass: HomeAssistant) -> None:
+    """The started event starts the grace; a reload while running has none."""
+    hass.set_state(CoreState.starting)
+    try:
+        evaluator = SystemHealthEvaluator(hass, "system_health", "System", {})
+    finally:
+        hass.set_state(CoreState.running)
+    on_change = MagicMock()
+    await evaluator.async_start(on_change)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    assert evaluator.judged_from() is not None
+    on_change.assert_called()
+    evaluator.stop()
+    running = SystemHealthEvaluator(hass, "system_health", "System", {})
+    assert running.judged_from() is None
+    assert running._start_hold(dt_util.utcnow()) is False
 
 
 # -------------------------------------------------------------------- custom
@@ -919,7 +970,11 @@ async def test_happens_by_state(hass: HomeAssistant) -> None:
     assert evaluator.sends_keepalive is False
     assert evaluator.tick_interval is None
     on_change.reset_mock()
-    assert evaluator.evaluate(NOW) == WatchResult(None, "")
+    # WatchFor judges it; the watch says what it waits for (never bare).
+    waits = evaluator.evaluate(NOW)
+    assert waits.ok is None
+    assert waits.pending == "schedule"
+    assert waits.reason == "Alert me if Ran has not become “on” by 07:00 every day"
     hass.states.async_set("input_boolean.ran", "off", {"friendly_name": "Ran", "a": 1})
     hass.states.async_set("input_boolean.ran", "unavailable")
     hass.states.async_set("input_boolean.ran", "idle")
