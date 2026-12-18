@@ -7,7 +7,7 @@ depending on aiohttp internals.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 import json as jsonlib
 import re
@@ -23,6 +23,7 @@ class CallbackResult:
     payload: Any = None
     body: str | None = None
     headers: dict[str, str] = field(default_factory=dict)
+    raw: bytes | None = None
 
 
 @dataclass
@@ -35,16 +36,40 @@ class _Mock:
     repeat: bool
 
 
+class FakeContent:
+    """The body as aiohttp streams it (``iter_chunked``), counting what was read."""
+
+    def __init__(self, data: bytes) -> None:
+        self._data = data
+        self.read_bytes = 0
+
+    async def iter_chunked(self, n: int) -> AsyncIterator[bytes]:
+        for start in range(0, len(self._data), n):
+            chunk = self._data[start : start + n]
+            self.read_bytes += len(chunk)
+            yield chunk
+
+
 class FakeResponse:
     def __init__(self, result: CallbackResult) -> None:
         self.status = result.status
         self.headers = CIMultiDict(result.headers)
-        if result.body is not None:
-            self._text = result.body
+        if result.raw is not None:
+            data = result.raw
+        elif result.body is not None:
+            data = result.body.encode()
         elif result.payload is not None:
-            self._text = jsonlib.dumps(result.payload)
+            data = jsonlib.dumps(result.payload).encode()
         else:
-            self._text = ""
+            data = b""
+        self._text = data.decode(errors="replace")
+        self.content = FakeContent(data)
+        content_type = self.headers.get("Content-Type", "").lower()
+        self.charset = (
+            content_type.split("charset=")[1].split(";")[0].strip()
+            if "charset=" in content_type
+            else None
+        )
 
     async def text(self) -> str:
         return self._text
@@ -60,6 +85,7 @@ class FakeSession:
     def __init__(self) -> None:
         self._mocks: list[_Mock] = []
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
+        self.responses: list[FakeResponse] = []
 
     def _add(self, method: str, url: Any, **kw: Any) -> None:
         self._mocks.append(
@@ -71,6 +97,7 @@ class FakeSession:
                     payload=kw.get("payload"),
                     body=kw.get("body"),
                     headers=kw.get("headers") or {},
+                    raw=kw.get("raw"),
                 ),
                 exception=kw.get("exception"),
                 callback=kw.get("callback"),
@@ -116,5 +143,7 @@ class FakeSession:
             result = mock.result
             if mock.callback is not None:
                 result = mock.callback(full, **kwargs)
-            return FakeResponse(result)
+            response = FakeResponse(result)
+            self.responses.append(response)
+            return response
         raise AssertionError(f"No mock for {method} {full}")

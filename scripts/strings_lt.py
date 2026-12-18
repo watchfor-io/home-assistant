@@ -332,15 +332,17 @@ S = {
                     "monitor_tags": "Žyma",
                     "show_hosts": "Rodyti serverius",
                     "sidebar_dashboard": "Rodyti WatchFor šoninėje juostoje",
+                    "monitors_visible_to": "Kas mato monitorius ir incidentus",
                 },
                 "data_description": {
                     "monitor_tags": "Naudojama, kai rodomi tik monitoriai su šiomis žymomis.",
                     "sidebar_dashboard": "WatchFor skydelis, kurį pridėjo ši integracija. Išjungus jis pašalinamas; jūsų pačių sukurti skydeliai niekada neliečiami.",
+                    "monitors_visible_to": "Tik administratoriai: kiti Home Assistant naudotojai ir balso asistentai WatchFor kortelėje, šoninės juostos skydelyje ir Assist mato tik namų būklę (stebėjimus ir jų būsenas), o žurnale ir incidentų įvykiuose monitoriai nevardijami. Home Assistant negali paslėpti objektų nuo dalies naudotojų, todėl WatchFor prietaisai lieka matomi visiems: kiekvienas čia rodomas monitorius ir serveris, taip pat organizacija su pavadinimu, skaičiais, incidentų įvykiais ir priežiūros kalendoriumi. Aukščiau pasirinkus „Jokių“, monitorių ir serverių neliks.",
                 },
             },
             "ai": {
                 "title": "Prijungti AI asistentus",
-                "description": "**Jau veikia:** jūsų AI asistentas ({agents}) gali naudotis WatchFor – paklauskite „Kas neveikia?“ arba „Ar veikia mano svetainė?“. Perimti incidentus ar pradėti priežiūrą jam gali leisti tik Home Assistant administratoriai, o prieš ką nors keisdamas jis paklausia.",
+                "description": "**Jau veikia:** jūsų AI asistentas ({agents}) gali skaityti WatchFor – paklauskite „Kas neveikia?“ arba „Ar veikia mano svetainė?“. Kad jis galėtų perimti incidentus, pradėti priežiūrą ar sukurti stebėjimus, išplėstiniuose nustatymuose įjunkite **Assist gali keisti WatchFor**. Net ir tada tai gali tik Home Assistant administratoriai, o asistentas pirma paklausia.",
                 "sections": {
                     "advanced": {
                         "name": "Išplėstiniai nustatymai: visi WatchFor įrankiai",
@@ -348,7 +350,7 @@ S = {
                             "prepare_mcp": "Paruošti WatchFor prisijungimą MCP klientui"
                         },
                         "data_description": {
-                            "prepare_mcp": "Prijungia WatchFor MCP serverį ({mcp_url}) per Home Assistant „Model Context Protocol“ integraciją – tada pasiekiami visi WatchFor įrankiai. Home Assistant paruoš prisijungimą; tada pridėkite tą integraciją ir įklijuokite adresą."
+                            "prepare_mcp": "Prijungia WatchFor MCP serverį ({mcp_url}) per Home Assistant „Model Context Protocol“ integraciją. **Atsargiai:** Home Assistant AI tada gauna visus WatchFor įrankius su jūsų paskyros teisėmis, taip pat ir monitorių, įspėjimų taisyklių bei būsenos puslapių trynimą. Home Assistant šių įrankių nei sustabdo, nei klausia patvirtinimo, ir jais gali naudotis kiekvienas, kas kalba su tuo asistentu, taip pat balsu. Home Assistant paruoš prisijungimą; tada pridėkite tą integraciją ir įklijuokite adresą."
                         },
                     }
                 },
@@ -363,7 +365,7 @@ S = {
                             "prepare_mcp": "Paruošti WatchFor prisijungimą MCP klientui"
                         },
                         "data_description": {
-                            "prepare_mcp": "Prijungia WatchFor MCP serverį ({mcp_url}) per Home Assistant „Model Context Protocol“ integraciją – tada pasiekiami visi WatchFor įrankiai. Home Assistant paruoš prisijungimą; tada pridėkite tą integraciją ir įklijuokite adresą."
+                            "prepare_mcp": "Prijungia WatchFor MCP serverį ({mcp_url}) per Home Assistant „Model Context Protocol“ integraciją. **Atsargiai:** Home Assistant AI tada gauna visus WatchFor įrankius su jūsų paskyros teisėmis, taip pat ir monitorių, įspėjimų taisyklių bei būsenos puslapių trynimą. Home Assistant šių įrankių nei sustabdo, nei klausia patvirtinimo, ir jais gali naudotis kiekvienas, kas kalba su tuo asistentu, taip pat balsu. Home Assistant paruoš prisijungimą; tada pridėkite tą integraciją ir įklijuokite adresą."
                         },
                     }
                 },
@@ -371,6 +373,7 @@ S = {
             "advanced": {
                 "title": "Išplėstiniai nustatymai",
                 "data": {
+                    "assist_actions": "Assist gali keisti WatchFor",
                     "voice_acknowledge": "Balsu galima perimti incidentus",
                     "report_ok_items": "Ataskaitose rodyti ir tvarkingus jutiklius",
                     "send_entity_ids": "Siųsti subjektų ID kartu su jutiklių reikšmėmis",
@@ -388,6 +391,7 @@ S = {
                     "remove_mode": "Pašalinus šią integraciją",
                 },
                 "data_description": {
+                    "assist_actions": "Leidžia AI asistentui perimti incidentus, pradėti priežiūrą ir sukurti stebėjimus, kai to paprašo Home Assistant administratorius. Prieš veikdamas jis paklausia, bet WatchFor tekstas gali jį suklaidinti, todėl įjunkite tik jei reikia. Išjungta: jis WatchFor gali tik skaityti.",
                     "voice_acknowledge": "Balso asistentai nežino, kas kalba, todėl numatytai gali tik skaityti WatchFor. Įjunkite, kad jie galėtų ir perimti incidentus – nieko daugiau.",
                     "report_ok_items": "Kiekviena ataskaita WatchFor išvardija stebimus jutiklius su problema; įjungus – ir tvarkingus (pavadinimas, sritis, būsena), iki 10 KB. Išjungus – tik problemos ir skaičiai.",
                     "send_entity_ids": "Tik patikroms, kurias vertina WatchFor (jutiklių grupės): ataskaitose yra kiekvieno jutiklio subjekto ID (pvz., binary_sensor.kitchen_leak) – tai padeda pagalbai. Išjungus – tik neatsekamas raktas (pavadinimai vis tiek siunčiami).",
@@ -427,6 +431,12 @@ S = {
                 "only_mqtt": "Tik MQTT (Zigbee2MQTT)",
                 "none": "Jokių (nei atsijungusių prietaisų, nei baterijų)",
                 "all": "Visos integracijos",
+            }
+        },
+        "monitors_visible_to": {
+            "options": {
+                "everyone": "Visi",
+                "admins": "Tik administratoriai",
             }
         },
         "monitor_scope": {
@@ -1206,6 +1216,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "Šio jutiklio ar stebėjimo nebėra.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Nepavyksta nuskaityti WatchFor veikimo skaičių",
+    "description": (
+        "Home Assistant nepavyko nuskaityti iš WatchFor {organization} veikimo, atsako laiko ir galiojimo pabaigos skaičių: {error}\n\nVisa kita veikia toliau, o šie skaičiai lieka tokie, kokie buvo nuskaityti paskutinį kartą. Home Assistant bando iš naujo kas 5 minutes; šis pranešimas dings, kai pavyks."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "Home Assistant nebesiunčia gyvybės signalo į WatchFor",
+    "description": (
+        "WatchFor davė {organization} gyvybės signalo adresą, kuris nėra WatchFor serveryje, su kuriuo nustatyta ši integracija ({server}), todėl Home Assistant ten nieko nesiuntė. Kol tai nesutvarkyta, WatchFor negauna iš šių namų nei gyvybės signalo, nei ataskaitos ir gali įspėti, kad jie neprisijungę.\n\nJei {server} yra teisingas serveris, pašalinkite WatchFor integraciją ir pridėkite ją iš naujo, kad WatchFor duotų naują adresą. Šis pranešimas dings, kai tik išeis gyvybės signalas."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "Ekrano nuotrauka iš WatchFor neįkelta",
+    "description": (
+        "WatchFor davė Home Assistant {monitor} ekrano nuotraukos nuorodą, kuri nėra WatchFor saugykloje ({host}), todėl Home Assistant jos neatvėrė ir toliau rodo paskutinę nuotrauką. Šis pranešimas dings, kai įsikels nauja ekrano nuotrauka."
+    ),
 }
 
 if __name__ == "__main__":

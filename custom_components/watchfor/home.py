@@ -62,6 +62,8 @@ from .api import (
     WatchForForbiddenError,
     WatchForNotFoundError,
     WatchForRateLimitError,
+    clamp_alive,
+    normalize_server,
     send_home_ping,
 )
 from .const import (
@@ -73,6 +75,7 @@ from .const import (
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
     CONF_REPORT_OK_ITEMS,
+    CONF_SERVER,
     CONF_SILENCE_MINUTES,
     CONF_WATCHES,
     DEFAULT_GONE_ALL,
@@ -87,7 +90,9 @@ from .const import (
     REPAIRS_URL,
     USER_AGENT,
     VERSION,
+    home_url,
     integration_url,
+    markdown_text,
 )
 from .home_report import (
     CAUSE_SENSORS_GONE,
@@ -218,6 +223,10 @@ ISSUE_BLOCKED: Final = "home_claim_blocked"
 ISSUE_UNMERGED: Final = "home_unmerged"
 ISSUE_TOO_MANY_CHECKS: Final = "home_too_many_checks"
 ISSUE_PAUSED: Final = "home_paused"
+# 0.6.7: a ping address outside the WatchFor server, so nothing was sent.
+ISSUE_PING_REFUSED: Final = "ping_refused"
+PING_URL_REFUSED: Final = "ping_url_refused"
+DATA_PING_REFUSED: Final = f"{DOMAIN}_ping_refused"
 
 # The legacy "Device health" monitor carries over to "devices offline"
 # (low and critical batteries start fresh, plan §3.6).
@@ -657,8 +666,11 @@ def home_data(home: Home, *, mode: str, previous: Mapping[str, Any]) -> dict[str
         "monitor_id": home.monitor_id,
         "ping_url": home.ping_url or str(previous.get("ping_url") or ""),
         "state": home.state,
-        "alive_seconds": home.alive_seconds
-        or int(previous.get("alive_seconds") or ALIVE_PERIOD_SECONDS),
+        # Believed within 60–3600 s only (a period WatchFor echoes on a ping
+        # is held to the same bounds).
+        "alive_seconds": clamp_alive(
+            home.alive_seconds or previous.get("alive_seconds"), ALIVE_PERIOD_SECONDS
+        ),
         "silence_seconds": home.silence_seconds,
         "dashboard_url": home.dashboard_url,
         "claim": home.claim.status if home.claim else str(previous.get("claim") or ""),
@@ -909,6 +921,11 @@ class HomeChannel:
     def monitor_id(self) -> str:
         """The home monitor (the restart window covers it)."""
         return str(self.data.get("monitor_id") or "")
+
+    @property
+    def url(self) -> str:
+        """The home's page in WatchFor, on this entry's server only (0.6.7)."""
+        return home_url(self.manager.client.server, self.data)
 
     async def async_start(self) -> None:
         """Load the history; in home mode sync the checks and start reporting."""
@@ -1329,6 +1346,7 @@ class HomeChannel:
                 self.manager.session,
                 str(self.data.get("ping_url") or ""),
                 None,
+                server=self.manager.client.server,
                 user_agent=USER_AGENT,
             )
         except WatchForError as err:
@@ -1357,7 +1375,7 @@ class HomeChannel:
             is_fixable=True,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_UNMERGED,
-            translation_placeholders={"organization": self.entry.title},
+            translation_placeholders={"organization": markdown_text(self.entry.title)},
             data={"entry_id": self.entry.entry_id},
         )
         ir.async_delete_issue(
@@ -1405,9 +1423,8 @@ class HomeChannel:
                 severity=ir.IssueSeverity.WARNING,
                 translation_key=ISSUE_PAUSED,
                 translation_placeholders={
-                    "organization": self.entry.title,
-                    "url": str(self.data.get("dashboard_url") or "")
-                    or self.manager.client.dashboard_url("/homes"),
+                    "organization": markdown_text(self.entry.title),
+                    "url": self.url,
                 },
             )
         else:
@@ -1423,7 +1440,7 @@ class HomeChannel:
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_WAITING_FOR_SLOT,
-            translation_placeholders={"organization": self.entry.title},
+            translation_placeholders={"organization": markdown_text(self.entry.title)},
             learn_more_url="https://watchfor.io/pricing",
         )
 
@@ -2200,6 +2217,7 @@ class HomeChannel:
                     self.manager.session,
                     ping_url,
                     body,
+                    server=self.manager.client.server,
                     priority=priority,
                     user_agent=USER_AGENT,
                 )
@@ -2212,6 +2230,13 @@ class HomeChannel:
                 self._not_sent("connection", now, RETRY_SECONDS)
                 return
             except WatchForError as err:
+                if err.code == PING_URL_REFUSED:
+                    # Never sent: the same address the alive ping refuses.
+                    async_ping_refused(
+                        self.hass, self.entry.entry_id, "home", refused=True
+                    )
+                    self._not_sent(PING_URL_REFUSED, now, RETRY_SECONDS)
+                    return
                 if err.status == 413:
                     # Over 10,240 bytes (never meant to happen: the budget is
                     # 9,800): dropped, never sent again; the next report is
@@ -2310,7 +2335,7 @@ class HomeChannel:
         return {
             "mode": MODE_HOME if self.active else MODE_LEGACY,
             "state": self.data.get("state"),
-            "url": self.data.get("dashboard_url") or None,
+            "url": self.url,
             "last_report_at": self.last_report_at.isoformat()
             if self.last_report_at
             else None,
@@ -2357,6 +2382,8 @@ class HomeAlivePinger:
     entry_id: str
     ping_url: str
     period: int = ALIVE_PERIOD_SECONDS
+    # The entry's WatchFor server: a ping URL elsewhere is never pinged.
+    server: str = ""
     session: aiohttp.ClientSession | None = None
     pings_sent: int = 0
     last_ping: datetime | None = None
@@ -2440,7 +2467,9 @@ class HomeAlivePinger:
             retry_after = err.retry_after or 0.0
         except WatchForError as err:
             self.last_error = err.code or str(err.status)
-            if err.status in (404, 410):
+            if err.code == PING_URL_REFUSED:
+                async_ping_refused(self.hass, self.entry_id, "home", refused=True)
+            elif err.status in (404, 410):
                 self.missing = True
                 self._gone_backoff = min(
                     max(self._gone_backoff * 2, ALIVE_GONE_RETRY_SECONDS),
@@ -2455,6 +2484,7 @@ class HomeAlivePinger:
         else:
             self.missing = False
             self._gone_backoff = 0.0
+            async_ping_refused(self.hass, self.entry_id, "home", refused=False)
         finally:
             # Whatever happened, the next ping is planned (until stop()), at
             # the period as of this answer (X-WatchFor-Alive-Seconds).
@@ -2466,7 +2496,11 @@ class HomeAlivePinger:
     async def _ping(self) -> None:
         assert self.session is not None
         answer = await send_home_ping(
-            self.session, self.ping_url, None, user_agent=USER_AGENT
+            self.session,
+            self.ping_url,
+            None,
+            server=normalize_server(self.server),
+            user_agent=USER_AGENT,
         )
         self.pings_sent += 1
         self.last_ping = dt_util.utcnow()
@@ -2518,10 +2552,56 @@ def async_ensure_home_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> No
             hass,
             entry.entry_id,
             ping_url,
-            period=int(data.get("alive_seconds") or ALIVE_PERIOD_SECONDS),
+            period=clamp_alive(data.get("alive_seconds"), ALIVE_PERIOD_SECONDS),
+            server=str(entry.data.get(CONF_SERVER) or ""),
         )
         pingers[entry.entry_id] = pinger
         pinger.start()
+
+
+@callback
+def async_ping_refused(
+    hass: HomeAssistant, entry_id: str, source: str, *, refused: bool
+) -> None:
+    """Pings refused for their address: one Repairs note per entry (0.6.7).
+
+    The client sends nothing to an address outside the WatchFor server the
+    entry is set up with (``ping_url_refused``). Repairs says so in plain
+    words, never with the address (it holds the token). ``source`` is the
+    pinger ("home", "alive" or a watch's key); the note goes once every
+    refused one has delivered again.
+    """
+    refused_by: dict[str, set[str]] = hass.data.setdefault(DATA_PING_REFUSED, {})
+    sources = refused_by.setdefault(entry_id, set())
+    issue_id = f"{ISSUE_PING_REFUSED}_{entry_id}"
+    if not refused:
+        if source in sources:
+            sources.discard(source)
+            if not sources:
+                ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    first = not sources
+    sources.add(source)
+    if not first:
+        return
+    entry = hass.config_entries.async_get_entry(entry_id)
+    server = normalize_server(str((entry.data if entry else {}).get(CONF_SERVER) or ""))
+    LOGGER.warning(
+        "WatchFor gave a ping address outside %s: nothing was sent to it", server
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=ISSUE_PING_REFUSED,
+        translation_placeholders={
+            "organization": markdown_text(entry.title if entry else "WatchFor"),
+            "server": markdown_text(server),
+        },
+    )
 
 
 @callback

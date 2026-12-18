@@ -62,7 +62,7 @@ prepare_mcp_section = {
         "prepare_mcp": "Preparar o início de sessão do WatchFor para o cliente MCP"
     },
     "data_description": {
-        "prepare_mcp": "Liga o servidor MCP do próprio WatchFor ({mcp_url}) através da integração Model Context Protocol do Home Assistant, para ter todas as ferramentas do WatchFor. O Home Assistant prepara o início de sessão; depois, adicione essa integração e cole o endereço."
+        "prepare_mcp": "Liga o servidor MCP do próprio WatchFor ({mcp_url}) através da integração Model Context Protocol do Home Assistant. **Atenção:** a IA do Home Assistant recebe então todas as ferramentas do WatchFor com as permissões da sua conta, incluindo apagar monitores, regras de alerta e páginas de estado. O Home Assistant não trava estas ferramentas nem pede confirmação, e qualquer pessoa que fale com esse assistente, também por voz, as pode usar. O Home Assistant prepara o início de sessão; depois, adicione essa integração e cole o endereço."
     },
 }
 created_tail = "Os alertas vão para onde vão as suas notificações do WatchFor (por e-mail, por predefinição). No [painel do WatchFor]({dashboard_url}) pode adicionar Slack, Telegram, Discord, ntfy ou outro dos 16 tipos de canal. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher áreas, pode simplesmente premir **Saltar e terminar**."
@@ -365,15 +365,17 @@ S = {
                     "monitor_tags": "Etiquetas",
                     "show_hosts": "Mostrar servidores (hosts)",
                     "sidebar_dashboard": "Mostrar o WatchFor na barra lateral",
+                    "monitors_visible_to": "Quem vê monitores e incidentes",
                 },
                 "data_description": {
                     "monitor_tags": "Usadas quando só se mostram monitores com etiquetas.",
                     "sidebar_dashboard": "O painel do WatchFor que esta integração adicionou. Desativar remove esse painel; os painéis que criou nunca são alterados.",
+                    "monitors_visible_to": "Apenas administradores: os outros utilizadores do Home Assistant e os assistentes de voz só veem o estado da sua casa (as monitorizações e os seus estados) no cartão do WatchFor, no painel da barra lateral e no Assist, e o registo e os eventos de incidentes não nomeiam nenhum monitor. O Home Assistant não consegue esconder entidades de alguns utilizadores, por isso os dispositivos do WatchFor continuam visíveis para todos: cada monitor e servidor mostrado aqui, e a organização com o nome, as contagens, os eventos de incidentes e o calendário de manutenção. «Nenhum» acima retira os monitores e os servidores.",
                 },
             },
             "ai": {
                 "title": "Ligar assistentes de IA",
-                "description": "**Já funciona:** o seu assistente de IA ({agents}) pode usar o WatchFor — pergunte-lhe «O que está a falhar?» ou «O meu site está a funcionar?». Só os administradores do Home Assistant podem deixá-lo assumir incidentes ou iniciar manutenções, e ele pergunta antes de alterar seja o que for.",
+                "description": "**Já funciona:** o seu assistente de IA ({agents}) pode ler o WatchFor — pergunte-lhe «O que está a falhar?» ou «O meu site está a funcionar?». Para que possa assumir incidentes, iniciar manutenções ou criar monitorizações, ative **O Assist pode fazer alterações** nas definições avançadas. Mesmo assim, só os administradores do Home Assistant o podem fazer, e o assistente pergunta primeiro.",
                 "sections": {"advanced": prepare_mcp_section},
             },
             "ai_no_agent": {
@@ -384,6 +386,7 @@ S = {
             "advanced": {
                 "title": "Definições avançadas",
                 "data": {
+                    "assist_actions": "O Assist pode fazer alterações",
                     "voice_acknowledge": "A voz pode assumir incidentes",
                     "report_ok_items": "Incluir sensores sem problemas nos relatórios",
                     "send_entity_ids": "Enviar os IDs de entidade com os valores dos sensores",
@@ -401,6 +404,7 @@ S = {
                     "remove_mode": "Quando esta integração for removida",
                 },
                 "data_description": {
+                    "assist_actions": "Permite que um assistente de IA assuma incidentes, inicie manutenções e crie monitorizações quando um administrador do Home Assistant lho pedir. Pergunta antes de agir, mas um texto do WatchFor pode enganá-lo, por isso ative isto apenas se precisar. Desligado: só pode ler o WatchFor.",
                     "voice_acknowledge": "Os assistentes de voz não sabem quem está a falar, por isso, por predefinição, só podem ler o WatchFor. Ative isto para os deixar também assumir incidentes — e mais nada.",
                     "report_ok_items": "Cada relatório enviado ao WatchFor lista os sensores monitorizados com problemas; com isto ativo, lista também os que estão bem (nome, área, estado), até 10 KB. Desativado: só problemas e contagens.",
                     "send_entity_ids": "Apenas para as monitorizações que o WatchFor avalia (grupos de sensores): os relatórios incluem o ID de entidade de cada sensor (p. ex. binary_sensor.kitchen_leak), útil para o suporte. Desativado: apenas uma chave que não pode ser rastreada (os nomes continuam a ser enviados).",
@@ -440,6 +444,12 @@ S = {
                 "only_mqtt": "Só MQTT (Zigbee2MQTT)",
                 "none": "Nenhuma (sem dispositivos offline nem baterias)",
                 "all": "Todas as integrações",
+            }
+        },
+        "monitors_visible_to": {
+            "options": {
+                "everyone": "Todos",
+                "admins": "Apenas administradores",
             }
         },
         "monitor_scope": {
@@ -1196,6 +1206,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "Esse sensor ou essa verificação já não existe.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Não é possível ler os números de disponibilidade do WatchFor",
+    "description": (
+        "O Home Assistant não conseguiu ler do WatchFor os números de disponibilidade, tempo de resposta e expiração de {organization}: {error}\n\nTudo o resto continua a funcionar, e esses números ficam como foram lidos da última vez. O Home Assistant tenta de novo a cada 5 minutos; este aviso desaparece quando funcionar."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "O Home Assistant deixou de enviar sinais de vida ao WatchFor",
+    "description": (
+        "O WatchFor deu a {organization} um endereço de sinal de vida que não está no servidor WatchFor com que esta integração foi configurada ({server}), por isso o Home Assistant não enviou nada para lá. Até isto ser resolvido, o WatchFor não recebe sinal de vida nem relatório desta casa e pode alertar que está offline.\n\nSe {server} for o servidor certo, remova a integração WatchFor e adicione-a de novo, para que o WatchFor dê um endereço novo. Este aviso desaparece assim que sair um sinal de vida."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "Uma captura de ecrã do WatchFor não foi carregada",
+    "description": (
+        "O WatchFor deu ao Home Assistant uma ligação para uma captura de ecrã de {monitor} que não está no armazenamento do WatchFor ({host}), por isso o Home Assistant não a abriu e continua a mostrar a última captura. Este aviso desaparece quando uma captura for carregada."
+    ),
 }
 
 if __name__ == "__main__":

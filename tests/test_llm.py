@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from unittest.mock import patch
 
@@ -16,6 +17,13 @@ from custom_components.watchfor import llm as watchfor_llm
 from custom_components.watchfor.api import WatchForError
 
 from .conftest import MockClient, make_incident, make_plan
+
+
+def allow_changes(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """An administrator turned on "Assist may make changes" (0.6.7)."""
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "assist_actions": True}
+    )
 
 
 def context(user: User | None) -> llm.LLMContext:
@@ -80,23 +88,41 @@ async def test_status_tool(
     result = await run(hass, watchfor_llm.StatusTool())
     assert result.error is False
     org = result.data["organizations"][0]
-    assert org["organization"] == "Acme Home"
+    # 0.6.7: every name and title sits in untrusted_text, nowhere else.
+    assert org["untrusted_text"] == {"organization": "Acme Home"}
     assert org["monitors_total"] == 5
     assert org["monitors_down"] == 1
     assert org["health_score"] == 80
     assert org["problem_monitors"] == [
-        {"name": "API", "status": "down", "target": "https://api.example.com/health"}
+        {
+            "status": "down",
+            "untrusted_text": {
+                "name": "API",
+                "target": "https://api.example.com/health",
+            },
+        }
     ]
     assert org["open_incidents"] == [
         {
             "id": 101,
-            "title": "API: Status code",
             "severity": "critical",
             "status": "firing",
             "started_at": "2026-12-11T09:00:00+00:00",
+            "untrusted_text": {"title": "API: Status code"},
         }
     ]
     assert len(org["home_assistant_watches"]) == 5
+    alive = org["home_assistant_watches"][0]
+    assert alive == {
+        "kind": "preset",
+        "state": alive["state"],
+        "severity": "critical",
+        "problems": 0,
+        "untrusted_text": {
+            "name": "Home Assistant online",
+            "reason": alive["untrusted_text"]["reason"],
+        },
+    }
 
     init_integration.runtime_data.coordinator.data = None
     result = await run(hass, watchfor_llm.StatusTool())
@@ -111,19 +137,30 @@ async def test_find_monitor_tool(
     assert result.data == {
         "monitors": [
             {
-                "name": "Website",
-                "target": "https://example.com",
                 "type": "http",
                 "status": "up",
                 "uptime_30d_pct": 99.95,
                 "response_time_ms": 123,
                 "open_incident": None,
+                "untrusted_text": {
+                    "name": "Website",
+                    "target": "https://example.com",
+                    "open_incident_rule": None,
+                },
             }
         ]
     }
     mock_client.list_monitors.reset_mock()
     result = await run(hass, watchfor_llm.FindMonitorTool(), {"query": "api.example"})
-    assert result.data["monitors"][0]["open_incident"] == "HTTP 500"
+    # 0.6.7: the rule and its status, never the incident's free-text message.
+    found = result.data["monitors"][0]
+    assert found["open_incident"] == {
+        "id": 101,
+        "severity": "critical",
+        "status": "firing",
+    }
+    assert found["untrusted_text"]["open_incident_rule"] == "Status code"
+    assert "HTTP 500" not in json.dumps(result.data)
     mock_client.list_monitors.assert_not_called()
 
     # Not in Home Assistant: ask WatchFor once, then answer from the cache.
@@ -165,6 +202,7 @@ async def test_acknowledge_tool(
 ) -> None:
     """Asks first; then the only open incident is acknowledged without its id."""
     tool = watchfor_llm.AcknowledgeTool()
+    allow_changes(hass, init_integration)
     result = await run(hass, tool, {}, hass_admin_user)
     assert result.data["done"] is False
     assert result.data["ask_the_user"] == "Acknowledge WatchFor incident 101?"
@@ -174,8 +212,8 @@ async def test_acknowledge_tool(
     assert result.error is False
     assert result.data == {
         "acknowledged": 101,
-        "title": "API: Status code",
         "status": "acknowledged",
+        "untrusted_text": {"title": "API: Status code"},
     }
     mock_client.acknowledge_incident.assert_awaited_once_with(101)
 
@@ -190,7 +228,10 @@ async def test_acknowledge_tool(
         hass, tool, {"incident_id": 101, "confirmed": True}, hass_admin_user
     )
     assert result.error is True
-    assert result.data == {"error": "Already resolved"}
+    assert result.data == {
+        "error": "WatchFor refused the request or could not be reached.",
+        "untrusted_text": {"code": None, "message": "Already resolved"},
+    }
 
     data = init_integration.runtime_data.coordinator.data
     data.incidents[102] = make_incident(incident_id=102)
@@ -234,12 +275,15 @@ async def test_maintenance_tool(
 ) -> None:
     """Asks first; maintenance for the monitors in Home Assistant, 5–240 min."""
     tool = watchfor_llm.MaintenanceTool()
+    allow_changes(hass, init_integration)
     result = await run(hass, tool, {"minutes": 600}, hass_admin_user)
     assert result.data["ask_the_user"] == "Silence WatchFor alerts for 240 minutes?"
     mock_client.create_maintenance_window.assert_not_called()
     result = await run(hass, tool, {"minutes": 2, "confirmed": True}, hass_admin_user)
     assert result.data == {
-        "started": [{"window_id": "mw_new", "minutes": 5, "monitors": 5}]
+        "started": [
+            {"minutes": 5, "monitors": 5, "untrusted_text": {"window_id": "mw_new"}}
+        ]
     }
     call = mock_client.create_maintenance_window.await_args
     assert call.args == ("test home · Maintenance",)
@@ -251,18 +295,23 @@ async def test_maintenance_tool(
         hass, tool, {"minutes": 5000, "confirmed": True}, hass_admin_user
     )
     assert result.data["started"][0] == {
-        "window_id": "mw_new",
         "minutes": 240,
         "monitors": 0,
+        "untrusted_text": {"window_id": "mw_new"},
     }
     assert mock_client.create_maintenance_window.await_args.kwargs["monitor_tags"] == [
         "home-assistant"
     ]
 
-    mock_client.create_maintenance_window.side_effect = WatchForError("Plan limit")
+    mock_client.create_maintenance_window.side_effect = WatchForError(
+        "Plan limit", code="plan_limit"
+    )
     result = await run(hass, tool, {"minutes": 30, "confirmed": True}, hass_admin_user)
     assert result.error is True
-    assert result.data == {"error": "Plan limit"}
+    assert result.data["untrusted_text"] == {
+        "code": "plan_limit",
+        "message": "Plan limit",
+    }
 
 
 async def test_starter_package_not_connected(hass: HomeAssistant) -> None:
@@ -308,6 +357,13 @@ async def test_starter_package_propose_and_confirm(
     with pytest.raises(HomeAssistantError, match="administrator"):
         await run(hass, tool, {"confirmed": True}, hass_read_only_user)
 
+    # 0.6.7: nothing is created until an administrator allowed changes.
+    result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
+    assert result.error is True
+    assert "Assist may make changes" in result.data["error"]
+    assert entry.options["presets"] == {"alive": True, "backups": False}
+    allow_changes(hass, entry)
+
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
         result = await run(
             hass,
@@ -335,6 +391,7 @@ async def test_starter_package_limits(
 ) -> None:
     """Plan slots and read-only connections are respected."""
     tool = watchfor_llm.StarterPackageTool()
+    allow_changes(hass, init_integration)
     coordinator = init_integration.runtime_data.coordinator
     coordinator.plan = make_plan(max_monitors=5)
     result = await run(

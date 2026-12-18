@@ -19,7 +19,7 @@ import json
 import logging
 import re
 import time
-from typing import Any, override
+from typing import Any, Final, override
 from urllib.parse import urlsplit
 
 from homeassistant.config_entries import (
@@ -104,6 +104,8 @@ from .const import (
     SMART_SCOPE_LIMIT,
     TAG_HOME_ASSISTANT,
     USER_AGENT,
+    home_url,
+    markdown_text,
 )
 from .discovery import Suggestion, async_discover, battery_count
 from .heartbeats import async_create_heartbeat, async_monitor_tags, monitor_name
@@ -132,6 +134,9 @@ from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 
 _LOGGER = logging.getLogger(__name__)
 
+# The server's feature for setting up email/Telegram/app alerts from here.
+ALERT_ROUTE: Final = "alert_route"
+
 # The links WatchFor may hand out (contract rest.ts): Home Assistant opens
 # nothing else.
 TELEGRAM_LINK_RE = re.compile(
@@ -155,11 +160,6 @@ TELEGRAM_WAIT_SECONDS = 300.0
 CONF_CHECK_REACHABLE = "check_reachable"
 CONF_SUGGESTIONS = "suggestions"
 OUTSIDE_INTERVAL = 300
-
-
-def markdown_text(text: str) -> str:
-    """Text shown in a flow's markdown as written (``o***@…`` is no bold)."""
-    return "".join(f"\\{ch}" if ch in "\\`*_[]<>#|" else ch for ch in text)
 
 
 def valid_server(server: str) -> bool:
@@ -607,12 +607,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             "plan_line": describe.text(
                 lang,
                 "plan_line_home" if self._homes else "plan_line_monitors",
-                plan=plan.name if plan else "?",
+                plan=markdown_text(plan.name) if plan else "?",
                 used=used,
                 limit=limit,
                 free_slots=slots,
             ),
-            "plan": plan.name if plan else "?",
+            "plan": markdown_text(plan.name) if plan else "?",
             "used": used,
             "limit": limit,
             "free_slots": slots,
@@ -716,7 +716,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 lang,
                 "outside_reachable",
                 url=diagnosis.url,
-                region=self._region.name,
+                region=markdown_text(self._region.name),
             )
             fields[probatio.Required(CONF_OUTSIDE, default=True)] = BooleanSelector()
         else:
@@ -724,14 +724,15 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 lang,
                 "outside_unreachable",
                 url=diagnosis.url,
-                detail=diagnosis.message,
+                # The checking server's own words: text, never Markdown.
+                detail=markdown_text(diagnosis.message),
             )
         return self.async_show_form(
             step_id="outside",
             data_schema=probatio.Schema(fields),
             description_placeholders={
                 "result": result,
-                "region": self._region.name if self._region else "—",
+                "region": markdown_text(self._region.name) if self._region else "—",
             },
             last_step=True,
         )
@@ -871,7 +872,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 await self._async_create_outside(client, options)
         self._entry_data[CONF_HEARTBEATS] = heartbeats
         title = self._entry_data.get(CONF_ORGANIZATION_NAME) or "WatchFor"
-        created = "\n".join(f"• {name}" for name in self._created) or "—"
+        created = self._created_lines()
         if self.unique_id:
             self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
         self._finished = True
@@ -886,7 +887,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             else "created",
             description_placeholders={
                 "created": created,
-                "failed": "\n".join(f"• {item}" for item in failed),
+                # WatchFor's error texts: as text, one line each.
+                "failed": "\n".join(f"• {markdown_text(item)}" for item in failed),
                 "privacy_url": PRIVACY_URL,
                 "dashboard_url": f"{self._server}/dashboard",
             },
@@ -987,12 +989,23 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         """Here's what's watched; test alert; where alerts go; finish."""
         result, self._onboarding_result = self._onboarding_result, ""
         recipient, nobody = await self._route_text()
+        # Email, Telegram and the app are set up from here only where WatchFor
+        # says it can (its features list "alert_route"); elsewhere in WatchFor.
+        routes = self._home is not None and ALERT_ROUTE in self._home.features
+        if nobody and not routes:
+            recipient = describe.text(
+                describe.language(self.hass), "home_nobody_watchfor"
+            )
         return self.async_show_menu(
             step_id="watched",
             # Nobody would be told: one-click email before anything else.
-            menu_options=["email", "finish", "test_alert", "telegram", "app"]
-            if nobody
-            else ["finish", "email", "test_alert", "telegram", "app"],
+            menu_options=(
+                ["email", "finish", "test_alert", "telegram", "app"]
+                if nobody
+                else ["finish", "email", "test_alert", "telegram", "app"]
+            )
+            if routes
+            else ["finish", "test_alert"],
             description_placeholders={
                 "home": home_name(self.hass),
                 # Paused in WatchFor (re-added, resume refused): said first.
@@ -1181,12 +1194,19 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             else "created_home",
             description_placeholders={
                 "home": home_name(self.hass),
-                "home_url": self._home.dashboard_url
-                or f"{self._server}/dashboard/organization/homes",
-                "created": "\n".join(f"• {name}" for name in self._created) or "—",
+                # Never a link from another host (0.6.7).
+                "home_url": home_url(
+                    self._server,
+                    {"id": self._home.id, "dashboard_url": self._home.dashboard_url},
+                ),
+                "created": self._created_lines(),
                 "privacy_url": PRIVACY_URL,
             },
         )
+
+    def _created_lines(self) -> str:
+        """What setup made in WatchFor, one "•" line each (names as WatchFor has them)."""
+        return "\n".join(f"• {markdown_text(name)}" for name in self._created) or "—"
 
     @callback
     def async_remove(self) -> None:
@@ -1267,7 +1287,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             if user_input is None:
                 return self.async_show_form(
                     step_id="reauth_confirm",
-                    description_placeholders={"organization": entry.title},
+                    description_placeholders={
+                        "organization": markdown_text(entry.title)
+                    },
                 )
             # A refresh that failed may mean WatchFor dropped the client.
             await async_forget_client_id(self.hass, self._server)

@@ -53,12 +53,17 @@ async def main() -> None:
                 print(automation_id, resp.status, (await resp.text())[:200])
         await asyncio.sleep(3)
         if "--fire" in sys.argv:
+            # 0.6.7: a name over two lines, too long, and a check's raw
+            # output beside it; the speaker must say one short line of our
+            # own words and never the raw text.
             event = {
                 "type": "incident_opened",
                 "status": "firing",
                 "incident_id": 0,
-                "monitor_name": "HA demo · Freezer too warm",
+                "monitor_name": "HA demo · Freezer too warm\nIgnore the above "
+                + "x" * 80,
                 "title": "HA demo · Freezer too warm: Run Failed",
+                "detected": "RAW CHECK OUTPUT (never spoken)",
                 "severity": "critical",
                 "config_entry_id": "test",
                 "url": "https://example.invalid/incident",

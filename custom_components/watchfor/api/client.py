@@ -14,10 +14,12 @@ from dataclasses import replace
 from datetime import UTC, datetime
 import json
 import logging
+import math
 import random
+import re
 import socket
 from typing import Any, Final
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 
@@ -62,6 +64,27 @@ RETRY_STATUSES: Final = frozenset({429, 502, 503, 504})
 # non-idempotent request may be retried.
 SAFE_RETRY_STATUSES: Final = frozenset({429, 503})
 IDEMPOTENT_METHODS: Final = frozenset({"GET", "HEAD", "PUT", "DELETE"})
+# The most of one answer that is read (after decompression); more is an error.
+MAX_RESPONSE_BYTES: Final = 5 * 1024 * 1024
+# The Prometheus export grows with every monitor (~12 lines each) and is
+# parsed line by line: a larger cap, still a cap.
+MAX_METRICS_BYTES: Final = 16 * 1024 * 1024
+# An error answer is only ever shown cut to 300 characters.
+MAX_ERROR_BODY_BYTES: Final = 64 * 1024
+READ_CHUNK: Final = 64 * 1024
+# Where browser-check screenshots are stored: WatchFor's Cloudflare R2
+# account (path-style presigned URLs, ``<account>.r2.cloudflarestorage.com``,
+# ``.eu.`` for an EU bucket).
+STORAGE_HOST_RE: Final = re.compile(
+    r"[a-z0-9-]{1,63}(?:\.eu)?\.r2\.cloudflarestorage\.com", re.ASCII
+)
+DEFAULT_PORTS: Final = {"https": 443, "http": 80}
+# The error code of a screenshot link outside that storage (never fetched).
+STORAGE_URL_REFUSED: Final = "storage_url_refused"
+IMAGE_SIGNATURES: Final = (
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+)
 
 type TokenProvider = Callable[[], Awaitable[str]]
 
@@ -73,6 +96,111 @@ def normalize_server(server: str | None) -> str:
     if not value.startswith(("https://", "http://")):
         value = f"https://{value}"
     return value
+
+
+def url_origin(url: str) -> tuple[str, str, int] | None:
+    """(scheme, host, port) of an http(s) URL; None for anything else.
+
+    None too for a URL with a user name or password in it, which never
+    comes from WatchFor.
+    """
+    try:
+        parts = urlsplit(url.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower()
+    if scheme not in DEFAULT_PORTS or not host or parts.username or parts.password:
+        return None
+    return scheme, host, port or DEFAULT_PORTS[scheme]
+
+
+def same_origin(url: str, server: str) -> bool:
+    """``url`` is on the WatchFor server this install talks to."""
+    origin = url_origin(url)
+    return origin is not None and origin == url_origin(normalize_server(server))
+
+
+def storage_url_allowed(url: str, server: str) -> bool:
+    """A screenshot comes from WatchFor's storage (or WatchFor itself), https only."""
+    origin = url_origin(url)
+    if origin is None or origin[0] != "https":
+        return False
+    if same_origin(url, server):
+        return True
+    return origin[2] == DEFAULT_PORTS["https"] and bool(
+        STORAGE_HOST_RE.fullmatch(origin[1])
+    )
+
+
+def image_type(data: bytes) -> str | None:
+    """PNG, JPEG or WebP by the file's first bytes (never by its headers)."""
+    for signature, kind in IMAGE_SIGNATURES:
+        if data.startswith(signature):
+            return kind
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+async def read_body(
+    resp: aiohttp.ClientResponse, limit: int, *, cut: bool = False
+) -> bytes:
+    """The body in chunks, as decompressed, up to ``limit`` bytes.
+
+    More than ``limit``: a WatchForError, or (``cut``) the first ``limit``
+    bytes. Nothing larger is ever held in memory.
+    """
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in resp.content.iter_chunked(READ_CHUNK):
+        size += len(chunk)
+        if size > limit:
+            if cut:
+                chunks.append(chunk[: len(chunk) - (size - limit)])
+                break
+            raise WatchForError(
+                f"The answer is larger than {max(limit // (1024 * 1024), 1)} MB",
+                status=resp.status,
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def decode_body(resp: aiohttp.ClientResponse, data: bytes) -> str:
+    """Bytes as text in the answer's charset (UTF-8 when unknown or invalid)."""
+    try:
+        return data.decode(resp.charset or "utf-8", errors="replace")
+    except LookupError:
+        return data.decode("utf-8", errors="replace")
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not JSON")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("number out of range")
+    return value
+
+
+def parse_json(text: str, status: int | None = None) -> Any:
+    """JSON of an answer; anything else is a WatchForError (never a crash).
+
+    Strict JSON: no NaN or Infinity, and no number too large for a float
+    (``1e999``), which would otherwise come back as infinity.
+    """
+    if not text:
+        return None
+    try:
+        return json.loads(text, parse_constant=_no_constant, parse_float=_finite_float)
+    except (ValueError, RecursionError) as err:
+        raise WatchForError(
+            "WatchFor sent an answer that is not valid JSON", status=status
+        ) from err
 
 
 class WatchForClient:
@@ -132,12 +260,15 @@ class WatchForClient:
         expect_json: bool = True,
         headers: Mapping[str, str] | None = None,
         with_status: bool = False,
+        max_bytes: int = MAX_RESPONSE_BYTES,
     ) -> Any:
         """Send a request with retries and map errors to exceptions.
 
         A POST carrying an ``Idempotency-Key`` header is retried like a GET:
         WatchFor answers a repeat with the first answer. ``with_status``:
-        ``(status, body)`` instead of the body.
+        ``(status, body)`` instead of the body. Redirects are never followed
+        (the key goes only to this server); an answer over ``max_bytes`` or
+        a body that is not JSON is a WatchForError.
         """
         method = method.upper()
         url = f"{self.base_url}{path}"
@@ -164,18 +295,26 @@ class WatchForClient:
                     json=json_body,
                     headers=sent,
                     timeout=self._timeout,
+                    allow_redirects=False,
                 ) as resp:
                     self._track_rate_limit(resp)
+                    if 300 <= resp.status < 400:
+                        raise WatchForError(
+                            f"WatchFor answered with a redirect (HTTP {resp.status})",
+                            status=resp.status,
+                        )
                     if resp.status < 400:
                         if resp.status == 204:
                             data: Any = None
-                        elif not expect_json:
-                            data = await resp.text()
                         else:
-                            text = await resp.text()
-                            data = json.loads(text) if text else None
+                            text = decode_body(resp, await read_body(resp, max_bytes))
+                            data = (
+                                parse_json(text, resp.status) if expect_json else text
+                            )
                         return (resp.status, data) if with_status else data
-                    body = await resp.text()
+                    body = decode_body(
+                        resp, await read_body(resp, MAX_ERROR_BODY_BYTES, cut=True)
+                    )
                     retry_after = _retry_after(resp)
                     status = resp.status
             except (TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
@@ -446,11 +585,21 @@ class WatchForClient:
         return run
 
     async def download(
-        self, url: str, *, max_bytes: int = 5 * 1024 * 1024
+        self, url: str, *, max_bytes: int = MAX_RESPONSE_BYTES
     ) -> tuple[bytes, str]:
-        """Download a presigned image (https only, no redirects, no credentials)."""
+        """Download a presigned screenshot: (bytes, its image type).
+
+        Https only, from WatchFor's storage (or WatchFor itself) only, no
+        redirects, no credentials. Only a PNG, JPEG or WebP, told by its
+        first bytes (the Content-Type header is not believed).
+        """
         if not url.startswith("https://"):
             raise WatchForError("Refusing a non-https download")
+        if not storage_url_allowed(url, self.server):
+            raise WatchForError(
+                "Refusing a download from outside WatchFor's storage",
+                code=STORAGE_URL_REFUSED,
+            )
         try:
             async with self._session.get(
                 url,
@@ -462,13 +611,14 @@ class WatchForClient:
                     raise WatchForError(
                         f"Download failed with HTTP {resp.status}", status=resp.status
                     )
-                content_type = resp.headers.get("Content-Type", "")
-                if not content_type.lower().startswith("image/"):
-                    raise WatchForError("Download is not an image")
-                data = await resp.content.read(max_bytes + 1)
-                if len(data) > max_bytes:
-                    raise WatchForError("Download too large")
-                return data, content_type
+                try:
+                    data = await read_body(resp, max_bytes)
+                except WatchForError as err:
+                    raise WatchForError("Download too large") from err
+                kind = image_type(data)
+                if kind is None:
+                    raise WatchForError("Download is not a PNG, JPEG or WebP image")
+                return data, kind
         except (TimeoutError, aiohttp.ClientError) as err:
             raise WatchForConnectionError(
                 f"Could not download ({type(err).__name__})"
@@ -483,7 +633,13 @@ class WatchForClient:
         }
         if tags:
             params["tag"] = ",".join(tags)
-        text = await self.request("GET", "/metrics", params=params, expect_json=False)
+        text = await self.request(
+            "GET",
+            "/metrics",
+            params=params,
+            expect_json=False,
+            max_bytes=MAX_METRICS_BYTES,
+        )
         return parse_monitor_metrics(text if isinstance(text, str) else "")
 
     # ------------------------------------------------------------------- hosts
@@ -725,7 +881,8 @@ def _error_from_response(
     message = body[:300] if body else f"HTTP {status}"
     try:
         payload = json.loads(body) if body else None
-    except ValueError:
+    except ValueError, RecursionError:
+        # Not JSON (an HTML error page, or nested beyond reason): the text.
         payload = None
     if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
         err = payload["error"]

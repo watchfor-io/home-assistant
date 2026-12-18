@@ -586,7 +586,8 @@ async def test_history_incident_titles(
         {
             "id": 101,
             "title": "Status code",
-            "reason": "Internal Server Error",
+            # 0.6.7: WatchFor's own words only (the raw response body never).
+            "reason": "HTTP 500 from origin",
             "rule_name": "Status code",
             "started_at": iso(NOW - timedelta(hours=3)),
             "resolved_at": None,

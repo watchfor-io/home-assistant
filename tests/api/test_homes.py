@@ -27,6 +27,7 @@ from .fake_http import CallbackResult, FakeSession
 
 BASE = "https://watchfor.example/api/v1"
 PING = "https://ingest.example/p/home-token"
+SERVER = "https://example"
 WIRE = Path(__file__).parents[1] / "fixtures" / "contract" / "home-report-v3" / "wire"
 
 
@@ -176,15 +177,15 @@ async def test_home_ping_answers_from_the_contract() -> None:
         body = None if case["request"]["kind"] == "alive" else '{"summary":"x"}'
         if case["status"] == 429:
             with pytest.raises(WatchForRateLimitError) as info:
-                await send_home_ping(fake, PING, body)
+                await send_home_ping(fake, PING, body, server=SERVER)
             assert info.value.retry_after == float(case["headers"]["Retry-After"])
             continue
         if case["status"] >= 400:
             with pytest.raises(WatchForError) as error:
-                await send_home_ping(fake, PING, body)
+                await send_home_ping(fake, PING, body, server=SERVER)
             assert error.value.status == case["status"]
             continue
-        answer = await send_home_ping(fake, PING, body, priority=True)
+        answer = await send_home_ping(fake, PING, body, server=SERVER, priority=True)
         headers = case["headers"]
         assert answer.status == case["status"]
         assert answer.alive_seconds == int(headers["X-WatchFor-Alive-Seconds"])
@@ -205,7 +206,7 @@ async def test_home_ping_odd_headers_and_errors() -> None:
             "Retry-After": "soon",
         },
     )
-    answer = await send_home_ping(fake, PING)
+    answer = await send_home_ping(fake, PING, server=SERVER)
     assert answer.alive_seconds is None
     assert answer.retry_after is None
     assert answer.home_state is None
@@ -214,10 +215,10 @@ async def test_home_ping_odd_headers_and_errors() -> None:
         status=200,
         headers={"Retry-After": "-3", "X-WatchFor-Alive-Seconds": "abc"},
     )
-    assert (await send_home_ping(fake, PING)).retry_after is None
+    assert (await send_home_ping(fake, PING, server=SERVER)).retry_after is None
     fake.post(PING, exception=ClientConnectionError(f"cannot connect to {PING}"))
     with pytest.raises(WatchForConnectionError) as info:
-        await send_home_ping(fake, PING)
+        await send_home_ping(fake, PING, server=SERVER)
     assert "home-token" not in str(info.value)
 
 
@@ -242,3 +243,14 @@ async def test_create_home_says_whether_it_made_the_home() -> None:
         fake.post(f"{BASE}/homes", status=status, payload=rest("home")[0])
         home = await make_client(fake).create_home({}, idempotency_key="k")
         assert home.created is made
+
+
+def test_home_features_are_read() -> None:
+    """0.6.7: the server's features (strings only); none from an older one."""
+    from custom_components.watchfor.api.models import Home  # noqa: PLC0415
+
+    assert Home.from_api({"features": ["alert_route", 3, None]}).features == (
+        "alert_route",
+    )
+    assert Home.from_api({"features": "alert_route"}).features == ()
+    assert Home.from_api({}).features == ()

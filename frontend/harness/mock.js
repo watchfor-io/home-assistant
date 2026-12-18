@@ -452,6 +452,17 @@ export function ownerEntries(variant = "") {
       },
     };
   }
+  if (variant === "unavail") {
+    // 0.6.7 (seen on a real home): three watches whose sensors are unavailable, nothing failing.
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
+    exp = [];
+    watchList = watches.map((w) =>
+      ["door", "leak", "smoke"].includes(w.id)
+        ? { ...w, state: "unknown", reason: "Can't report right now (1): a sensor", problems: 0, items: [], pending: "sensors_unavailable" }
+        : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant === "allclear-many") {
     const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
     watchList = [...watchList, ...more.map((name, i) => ({ id: `extra${i}`, name, kind: "custom", state: "ok", reason: null, monitor_id: null }))];
@@ -716,7 +727,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const userData = {};
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
   let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries(variant) : demoEntries(scenario);
-  const payload = () => ({ entries });
+  // 0.6.7: "Administrators only" and a user who isn't one: the integration sends the home's health only.
+  const hidden = new URLSearchParams(location.search).get("monitorshidden") === "1";
+  const healthOnly = (e) => ({ ...e, organization: null, open_incidents: 0, monitors_total: 0, expiry_pending: 0, monitors: [], hosts: [], incidents: [], expiring: [], monitors_hidden: true });
+  const payload = () => ({ entries: hidden ? entries.map(healthOnly) : entries });
   // "Ignore" in the harness: the reload drops the lines (Undo puts them back); the last one
   // gone, Home Assistant reports OK and WatchFor closes the incident a moment later.
   let ignoredLines = [];
@@ -921,7 +935,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "blueprint/list") {
         return Promise.resolve(
           new URLSearchParams(location.search).get("blueprints") === "1"
-            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/flash_lights.yaml" } } }
+            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.6.7/blueprints/automation/watchfor/flash_lights.yaml" } } }
             : {},
         );
       }

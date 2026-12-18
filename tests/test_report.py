@@ -388,6 +388,7 @@ async def test_send_ping_content_type(aioclient_mock: AiohttpClientMocker) -> No
             "https://ingest.example/p/t",
             "fail",
             '{"summary":"x"}',
+            server="https://example",
             content_type="application/json",
         )
         await mock_session.close()

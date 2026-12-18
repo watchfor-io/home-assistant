@@ -190,6 +190,9 @@ describe("links and settings (0.6.5)", () => {
       "watchfor-io/flash_lights.yaml": { metadata: { source_url: "https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/flash_lights.yaml" } },
     };
     expect(importedBlueprint(list, "flash_lights")).toBe("watchfor-io/flash_lights.yaml");
+    // 0.6.7: imported from a release tag, it is still ours.
+    const pinned = { "watchfor-io/announce_incidents.yaml": { metadata: { source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.6.7/blueprints/automation/watchfor/announce_incidents.yaml" } } };
+    expect(importedBlueprint(pinned, "announce_incidents")).toBe("watchfor-io/announce_incidents.yaml");
     expect(importedBlueprint(list, "announce_incidents")).toBeNull();
     expect(importedBlueprint({ "someone/flash_lights.yaml": { metadata: { source_url: "https://example.com/flash_lights.yaml" } } }, "flash_lights")).toBeNull();
     expect(importedBlueprint(null, "flash_lights")).toBeNull();

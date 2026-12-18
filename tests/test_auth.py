@@ -83,6 +83,11 @@ async def test_forget_client_id(
         {"json": {"client_secret": "nope"}},
         {"json": ["not", "a", "dict"]},
         {"json": {"client_id": ""}},
+        # 0.6.7: a redirect is never followed; an answer that isn't JSON or
+        # is far too large is a refusal, not a crash.
+        {"status": 302, "headers": {"Location": "https://evil.example/"}},
+        {"text": "<html>Sign in</html>"},
+        {"text": '{"client_id": "' + "x" * 70_000 + '"}'},
     ],
 )
 async def test_register_errors(

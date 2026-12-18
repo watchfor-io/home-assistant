@@ -3,7 +3,8 @@
 ``watchfor/status`` returns one snapshot; ``watchfor/subscribe_status``
 pushes the same payload whenever it changes (coordinator update or a watch
 changing state). Both are readable by any logged-in user — the data is
-already visible to them through the entities.
+already visible to them through the entities. With "Administrators only"
+(0.6.7), other users get the home's health only: see ``home_health_only``.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import json
 from typing import Any, Final
 from urllib.parse import quote
 
+from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
@@ -34,6 +36,7 @@ from .extras import TIP_IDS, upcoming_maintenance
 from .history import async_get_history, async_watch_incidents
 from .latest import async_get_latest
 from .silenced import silenced_payload
+from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 
 # Open incidents listed for the card (unacknowledged first, newest first).
 MAX_CARD_INCIDENTS: Final = 50
@@ -396,6 +399,88 @@ def build_payload(hass: HomeAssistant, entry_id: str | None) -> dict[str, Any]:
     }
 
 
+# ------------------------------------------- who sees monitors (0.6.7)
+
+# What a user who may not see the organization's monitors gets instead.
+_HIDDEN: Final[dict[str, Any]] = {
+    "organization": None,
+    "open_incidents": 0,
+    "health_score": None,
+    "monitors_total": 0,
+    "monitors_truncated": False,
+    "expiry_pending": 0,
+}
+_HIDDEN_LISTS: Final = ("expiring", "monitors", "incidents", "hosts")
+
+
+def home_health_only(payload: dict[str, Any]) -> dict[str, Any]:
+    """An entry's card payload with the home's health only.
+
+    The watches, their states and Ignored & paused stay; monitors, hosts,
+    incidents, expiring items, the organization and WatchFor links go.
+    """
+    home = payload.get("home")
+    return {
+        **payload,
+        **_HIDDEN,
+        **{key: [] for key in _HIDDEN_LISTS},
+        "home": {**home, "url": None} if home else None,
+        "extras": {
+            **payload["extras"],
+            "maintenance": [],
+            "last_resolved": None,
+            "sensor_groups_offer": None,
+        },
+        "monitors_hidden": True,
+    }
+
+
+def build_payload_for(
+    hass: HomeAssistant, entry_id: str | None, user: User | None
+) -> dict[str, Any]:
+    """The payload as ``user`` may see it (home health only where admins-only)."""
+    return {
+        "entries": [
+            build_entry_payload(hass, entry)
+            if monitors_visible(entry, user)
+            else home_health_only(build_entry_payload(hass, entry))
+            for entry in _loaded_entries(hass, entry_id)
+        ]
+    }
+
+
+def _home_monitor_ids(entry: WatchForConfigEntry) -> set[str]:
+    """The home's own monitors (the home's and its watches'): home health."""
+    heartbeats = entry.runtime_data.heartbeats
+    ids = {runner.monitor_id or "" for runner in heartbeats.runners.values()}
+    ids.add(heartbeats.home.monitor_id)
+    ids.discard("")
+    return ids
+
+
+def _monitor_entries(
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entries: list[WatchForConfigEntry],
+) -> list[WatchForConfigEntry] | None:
+    """The entries whose monitor the user sees; None after "admins only".
+
+    The home's own monitors are home health: everyone's in both modes.
+    """
+    visible = [
+        entry
+        for entry in entries
+        if monitors_visible(entry, connection.user)
+        or msg["monitor_id"] in _home_monitor_ids(entry)
+    ]
+    if entries and not visible:
+        connection.send_error(
+            msg["id"], websocket_api.ERR_UNAUTHORIZED, ADMINS_ONLY_NOTE
+        )
+        return None
+    return visible
+
+
 @websocket_api.require_admin
 @websocket_api.websocket_command(
     {
@@ -437,7 +522,9 @@ def ws_status(
     msg: dict[str, Any],
 ) -> None:
     """Return the current status payload."""
-    connection.send_result(msg["id"], build_payload(hass, msg.get("entry_id")))
+    connection.send_result(
+        msg["id"], build_payload_for(hass, msg.get("entry_id"), connection.user)
+    )
 
 
 @websocket_api.websocket_command(
@@ -458,7 +545,7 @@ def ws_subscribe_status(
 
     @callback
     def push() -> None:
-        payload = build_payload(hass, entry_id)
+        payload = build_payload_for(hass, entry_id, connection.user)
         if not payload["entries"] and _reloading(hass, entry_id):
             # An options change reloads the entry: keep the last payload on
             # screen instead of flashing "not set up".
@@ -504,7 +591,11 @@ async def ws_history(
     msg: dict[str, Any],
 ) -> None:
     """Return downsampled response times and uptime bars for one monitor."""
-    entries = _loaded_entries(hass, msg.get("entry_id"))
+    entries = _monitor_entries(
+        connection, msg, _loaded_entries(hass, msg.get("entry_id"))
+    )
+    if entries is None:
+        return
     for entry in entries:
         if _knows_monitor(entry, msg["monitor_id"]) or len(entries) == 1:
             result = await async_get_history(
@@ -529,7 +620,12 @@ async def ws_latest(
     msg: dict[str, Any],
 ) -> None:
     """Return the headline numbers of one monitor's latest check (on demand)."""
-    for entry in _loaded_entries(hass, msg.get("entry_id")):
+    entries = _monitor_entries(
+        connection, msg, _loaded_entries(hass, msg.get("entry_id"))
+    )
+    if entries is None:
+        return
+    for entry in entries:
         if _knows_monitor(entry, msg["monitor_id"]):
             result = await async_get_latest(hass, entry, msg["monitor_id"])
             connection.send_result(msg["id"], result)
@@ -555,6 +651,14 @@ async def ws_watch_incidents(
     if not entries:
         connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
         return
-    connection.send_result(
-        msg["id"], await async_watch_incidents(hass, entries[0], msg["watch"])
-    )
+    # Only the home monitor's incidents of this watch: home health, which
+    # stays everyone's with "Administrators only" too (0.6.7), without the
+    # links into WatchFor (as in home_health_only).
+    result = await async_watch_incidents(hass, entries[0], msg["watch"])
+    if not monitors_visible(entries[0], connection.user):
+        result = {
+            **result,
+            "all_url": None,
+            "incidents": [{**i, "url": None} for i in result.get("incidents", [])],
+        }
+    connection.send_result(msg["id"], result)

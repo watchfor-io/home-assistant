@@ -118,6 +118,9 @@ export interface GoneStrings {
   settingsSystemSub: string;
   offlineLongNoDays: string;
   ignoreForGoodBtn: string;
+  // 0.6.7: "Administrators only"
+  monitorsAdminsOnly: string;
+  searchHomeOnly: string;
   // 0.6.6: an OK watch's heading, a home watch's incidents, unsaved edits in a dialog
   whatsChecked: string;
   allIncidents: string;
@@ -260,6 +263,8 @@ const en: GoneStrings = {
   settingsSystemSub: "Updates, repairs and the integrations it leaves out",
   offlineLongNoDays: "Offline for a while: remove it or fix it?",
   ignoreForGoodBtn: "Ignore for good",
+  monitorsAdminsOnly: "Only Home Assistant administrators can see this organization's WatchFor monitors and incidents here.",
+  searchHomeOnly: "Search watches and devices…",
   whatsChecked: "What's checked",
   allIncidents: "All incidents",
   openNow: "open",
@@ -401,6 +406,8 @@ const lt: GoneStrings = {
   settingsSystemSub: "Atnaujinimai, taisymai ir nepaisomos integracijos",
   offlineLongNoDays: "Jau kurį laiką neprisijungęs: pašalinti ar sutvarkyti?",
   ignoreForGoodBtn: "Nepaisyti visam laikui",
+  monitorsAdminsOnly: "Šios organizacijos WatchFor monitorius ir incidentus čia mato tik Home Assistant administratoriai.",
+  searchHomeOnly: "Ieškoti patikrų ir prietaisų…",
   whatsChecked: "Kas tikrinama",
   allIncidents: "Visi incidentai",
   openNow: "atviras",
@@ -544,6 +551,8 @@ const de: GoneStrings = {
   settingsSystemSub: "Updates, Reparaturen und ausgelassene Integrationen",
   offlineLongNoDays: "Seit Längerem offline: entfernen oder reparieren?",
   ignoreForGoodBtn: "Dauerhaft ignorieren",
+  monitorsAdminsOnly: "Nur Home-Assistant-Administratoren sehen hier die WatchFor-Monitore und -Vorfälle dieser Organisation.",
+  searchHomeOnly: "Wächter und Geräte suchen…",
   whatsChecked: "Was geprüft wird",
   allIncidents: "Alle Vorfälle",
   openNow: "offen",
@@ -687,6 +696,8 @@ const nl: GoneStrings = {
   settingsSystemSub: "Updates, reparaties en weggelaten integraties",
   offlineLongNoDays: "Al een tijd offline: verwijderen of repareren?",
   ignoreForGoodBtn: "Voorgoed negeren",
+  monitorsAdminsOnly: "Alleen Home Assistant-beheerders zien hier de WatchFor-monitors en -incidenten van deze organisatie.",
+  searchHomeOnly: "Zoek bewakingen en apparaten…",
   whatsChecked: "Wat wordt gecontroleerd",
   allIncidents: "Alle incidenten",
   openNow: "open",
@@ -830,6 +841,8 @@ const fr: GoneStrings = {
   settingsSystemSub: "Mises à jour, réparations et intégrations ignorées",
   offlineLongNoDays: "Hors ligne depuis un moment : le supprimer ou le réparer ?",
   ignoreForGoodBtn: "Ignorer définitivement",
+  monitorsAdminsOnly: "Seuls les administrateurs de Home Assistant voient ici les moniteurs et incidents WatchFor de cette organisation.",
+  searchHomeOnly: "Surveillances et appareils…",
   whatsChecked: "Ce qui est vérifié",
   allIncidents: "Tous les incidents",
   openNow: "ouvert",
@@ -983,6 +996,8 @@ const pl: GoneStrings = {
   settingsSystemSub: "Aktualizacje, naprawy i pominięte integracje",
   offlineLongNoDays: "Od dłuższego czasu offline: usunąć czy naprawić?",
   ignoreForGoodBtn: "Ignoruj na stałe",
+  monitorsAdminsOnly: "Tylko administratorzy Home Assistant widzą tu monitory i incydenty WatchFor tej organizacji.",
+  searchHomeOnly: "Obserwacje i urządzenia…",
   whatsChecked: "Co jest sprawdzane",
   allIncidents: "Wszystkie incydenty",
   openNow: "otwarty",
@@ -1127,6 +1142,8 @@ const es: GoneStrings = {
   settingsSystemSub: "Actualizaciones, reparaciones e integraciones excluidas",
   offlineLongNoDays: "Sin conexión desde hace tiempo: ¿eliminarlo o arreglarlo?",
   ignoreForGoodBtn: "Ignorar para siempre",
+  monitorsAdminsOnly: "Solo los administradores de Home Assistant ven aquí los monitores e incidentes de WatchFor de esta organización.",
+  searchHomeOnly: "Buscar vigilancias y dispositivos…",
   whatsChecked: "Qué se comprueba",
   allIncidents: "Todos los incidentes",
   openNow: "abierto",
@@ -1272,6 +1289,8 @@ const pt: GoneStrings = {
   settingsSystemSub: "Atualizações, reparações e integrações excluídas",
   offlineLongNoDays: "Offline há algum tempo: removê-lo ou repará-lo?",
   ignoreForGoodBtn: "Ignorar de vez",
+  monitorsAdminsOnly: "Só os administradores do Home Assistant veem aqui os monitores e incidentes do WatchFor desta organização.",
+  searchHomeOnly: "Procurar monitorizações e dispositivos…",
   whatsChecked: "O que é verificado",
   allIncidents: "Todos os incidentes",
   openNow: "aberto",
@@ -1417,6 +1436,8 @@ const ptBR: GoneStrings = {
   settingsSystemSub: "Atualizações, reparos e integrações excluídas",
   offlineLongNoDays: "Offline há algum tempo: remover ou consertar?",
   ignoreForGoodBtn: "Ignorar de vez",
+  monitorsAdminsOnly: "Só os administradores do Home Assistant veem aqui os monitores e incidentes do WatchFor desta organização.",
+  searchHomeOnly: "Pesquisar verificações e dispositivos…",
   whatsChecked: "O que é verificado",
   allIncidents: "Todos os incidentes",
   openNow: "aberto",

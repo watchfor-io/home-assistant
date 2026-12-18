@@ -234,6 +234,11 @@ export class WatchforPanelCard extends LitElement {
     return this._config?.part ?? "hero";
   }
 
+  /** 0.6.7: an administrator chose "Administrators only" and this user isn't one (the integration left them out). */
+  private _monitorsHidden(b: Base): boolean {
+    return b.entries.some((e) => !!e.monitors_hidden);
+  }
+
   /** The page shows the summary tiles (the hero): panel headers then leave the counts to them (0.6.5). */
   private get _tiles(): boolean {
     return this._has("hero") || heroCount() > 0;
@@ -769,6 +774,7 @@ export class WatchforPanelCard extends LitElement {
           : nothing}
       </div>
       <div class="kpis" role="group" aria-label=${t.overview}>${this._kpiTiles(k, f, b)}</div>
+      ${this._monitorsHidden(b) ? html`<div class="hidden-note" role="note">${icon(ICONS.hide)}<span>${goneStrings(this._lang).monitorsAdminsOnly}</span></div>` : nothing}
       ${f || (vis?.q && !vis.q.empty)
         ? html`<div class="active-filter" role="status">
             ${f ? html`<span class="chip tone-neutral">${t.filterLabel[f]}</span>` : nothing}
@@ -832,7 +838,7 @@ export class WatchforPanelCard extends LitElement {
         aria-controls="wf-results"
         aria-autocomplete="list"
         aria-activedescendant=${open ? `wf-r-${active}` : ""}
-        placeholder=${t.searchPlaceholder}
+        placeholder=${this._base && this._monitorsHidden(this._base) ? goneStrings(this._lang).searchHomeOnly : t.searchPlaceholder}
         .value=${this._vs.query}
         @input=${this._onInput}
         @keydown=${this._onSearchKey}
@@ -937,7 +943,8 @@ export class WatchforPanelCard extends LitElement {
     const acked = b.incidents.length ? b.incidents.filter((r) => r.acknowledged).length : k.incidents.acked;
     const closing = b.incidents.filter((r) => r.recovering && !r.acknowledged).length;
     const first = b.incidents[0];
-    tiles.push({
+    // 0.6.7: "Administrators only" hides the organization's incidents from this user: no "None" that isn't true.
+    if (!this._monitorsHidden(b)) tiles.push({
       id: "incidents",
       // Not acknowledged and not being closed → red; only acknowledged ones → blue; only closing → green.
       tone:
@@ -988,14 +995,21 @@ export class WatchforPanelCard extends LitElement {
     const g = goneStrings(this._lang);
     const starting: string[] = [];
     const firstCheck: string[] = [];
+    // 0.6.7: each reason as the watches themselves say it ("sensor unavailable: Freezer, Water leak"), never
+    // "waiting for first check" for a watch whose sensors are unavailable (seen on a real home).
+    const other = new Map<string, string[]>();
     for (const i of b.items) {
       if (i.kind !== "watches" || !h.pending.includes(i.name)) continue;
       const note = pendingTileNote(i.w, i.name, g, this._hass?.locale, this._now);
+      const code = i.w.pending ?? "";
       if (note) starting.push(note);
-      else firstCheck.push(i.name);
+      else if (!code || code === "first_check" || !g.pendShort[code]) firstCheck.push(i.name);
+      else other.set(code, [...(other.get(code) ?? []), i.name]);
     }
+    const lower = (s: string) => `${s.charAt(0).toLocaleLowerCase(this._lang)}${s.slice(1)}`;
     return [
       ...starting,
+      ...[...other].map(([code, names]) => `${lower(g.pendShort[code]!)}: ${names.length <= 2 ? names.join(", ") : names.length}`),
       firstCheck.length ? pendingLabel(t, firstCheck) : null,
       h.waiting.length ? waitingLabel(this._lang, h.waiting) : null,
       h.paused.length ? t.paused(h.paused.length) : null,

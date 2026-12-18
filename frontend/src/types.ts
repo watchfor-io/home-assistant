@@ -275,6 +275,8 @@ export interface WfEntry {
   home?: { mode?: string | null; state?: string | null; url?: string | null; last_report_at?: string | null; monitor_id?: string | null } | null;
   /** 0.6.5+: integrations Device health can't reach for a long time (a gentle nudge, never an alert). */
   long_offline?: WfLongOffline[] | null;
+  /** 0.6.7+: "Administrators only" and this user isn't one: monitors, hosts and incidents are left out. */
+  monitors_hidden?: boolean | null;
   /** 0.5.0+: Ignored & paused, and the "silenced for a while" reminder. */
   silenced?: { rows?: WfSilencedRow[] | null; reminder?: { count: number; signature: string } | null } | null;
 }

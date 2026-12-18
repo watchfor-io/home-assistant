@@ -209,8 +209,9 @@ async def test_incident_events(
         "monitor_name": "API",
         "title": "API: Status code",
         "message": "HTTP 500",
-        "detected": "Internal Server Error",
-        "reason": "Internal Server Error",
+        # 0.6.7: the raw response body is never passed on.
+        "detected": "HTTP 500 from origin",
+        "reason": None,
         "severity": "critical",
         "started_at": "2026-12-11T09:00:00+00:00",
         "url": "https://watchfor.io/dashboard/organization/incidents/101",

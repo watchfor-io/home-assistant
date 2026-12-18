@@ -1,6 +1,6 @@
 """WatchFor API client (pure asyncio; no Home Assistant imports)."""
 
-from .client import DEFAULT_SERVER, WatchForClient, normalize_server
+from .client import DEFAULT_SERVER, WatchForClient, normalize_server, same_origin
 from .exceptions import (
     WatchForAuthenticationError,
     WatchForConflictError,
@@ -12,7 +12,14 @@ from .exceptions import (
     WatchForServerError,
     WatchForValidationError,
 )
-from .heartbeat import HomePingAnswer, send_home_ping, send_ping, truncate_body
+from .heartbeat import (
+    HomePingAnswer,
+    clamp_alive,
+    ping_url_allowed,
+    send_home_ping,
+    send_ping,
+    truncate_body,
+)
 from .models import (
     AlertRule,
     CurrentIncident,
@@ -69,9 +76,12 @@ __all__ = [
     "WatchForRateLimitError",
     "WatchForServerError",
     "WatchForValidationError",
+    "clamp_alive",
     "normalize_server",
     "parse_datetime",
     "parse_monitor_metrics",
+    "ping_url_allowed",
+    "same_origin",
     "send_home_ping",
     "send_ping",
     "truncate_body",

@@ -104,6 +104,7 @@ def make_home(**fields: Any) -> Home:
         claim=HomeClaim(claim) if claim else None,
         created_at=fields.pop("created_at", None),
         created=fields.pop("created", False),
+        features=tuple(fields.pop("features", ("alert_route",))),
     )
 
 

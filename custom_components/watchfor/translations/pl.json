@@ -353,16 +353,18 @@
           "monitor_scope": "Pokaż",
           "monitor_tags": "Tagi",
           "show_hosts": "Pokaż serwery (hosty)",
-          "sidebar_dashboard": "Pokaż WatchFor na pasku bocznym"
+          "sidebar_dashboard": "Pokaż WatchFor na pasku bocznym",
+          "monitors_visible_to": "Kto widzi monitory i incydenty"
         },
         "data_description": {
           "monitor_tags": "Używane, gdy wyświetlane są tylko monitory z tagami.",
-          "sidebar_dashboard": "Panel WatchFor dodany przez tę integrację. Wyłączenie usuwa ten panel; panele utworzone przez ciebie nigdy nie są zmieniane."
+          "sidebar_dashboard": "Panel WatchFor dodany przez tę integrację. Wyłączenie usuwa ten panel; panele utworzone przez ciebie nigdy nie są zmieniane.",
+          "monitors_visible_to": "Tylko administratorzy: inni użytkownicy Home Assistant i asystenci głosowi widzą na karcie WatchFor, w panelu na pasku bocznym i w Assist tylko stan twojego domu (obserwacje i ich stany), a dziennik i zdarzenia incydentów nie podają nazw monitorów. Home Assistant nie potrafi ukryć encji przed częścią użytkowników, więc urządzenia WatchFor pozostają widoczne dla wszystkich: każdy pokazany tu monitor i serwer oraz organizacja z nazwą, licznikami, zdarzeniami incydentów i kalendarzem konserwacji. „Żadne” wyżej usuwa monitory i serwery."
         }
       },
       "ai": {
         "title": "Połącz asystentów AI",
-        "description": "**Już działa:** twój asystent AI ({agents}) może korzystać z WatchFor – zapytaj go „Co nie działa?” albo „Czy moja strona działa?”. Tylko administratorzy Home Assistant mogą pozwolić mu potwierdzać incydenty lub rozpoczynać konserwację, a przed każdą zmianą asystent pyta o zgodę.",
+        "description": "**Już działa:** twój asystent AI ({agents}) może odczytywać WatchFor – zapytaj go „Co nie działa?” albo „Czy moja strona działa?”. Aby mógł potwierdzać incydenty, rozpoczynać konserwację lub tworzyć obserwacje, włącz **Assist może wprowadzać zmiany** w ustawieniach zaawansowanych. Nawet wtedy mogą to robić tylko administratorzy Home Assistant, a asystent najpierw pyta.",
         "sections": {
           "advanced": {
             "name": "Zaawansowane: wszystkie narzędzia WatchFor",
@@ -370,7 +372,7 @@
               "prepare_mcp": "Przygotuj logowanie WatchFor dla klienta MCP"
             },
             "data_description": {
-              "prepare_mcp": "Łączy własny serwer MCP WatchFor ({mcp_url}) przez integrację Model Context Protocol w Home Assistant, dając dostęp do wszystkich narzędzi WatchFor. Home Assistant przygotuje logowanie; potem dodajesz tę integrację i wklejasz adres."
+              "prepare_mcp": "Łączy własny serwer MCP WatchFor ({mcp_url}) przez integrację Model Context Protocol w Home Assistant. **Uwaga:** AI w Home Assistant dostaje wtedy wszystkie narzędzia WatchFor z uprawnieniami twojego konta, także do usuwania monitorów, reguł alertów i stron statusu. Home Assistant nie blokuje tych narzędzi ani nie prosi o potwierdzenie, a może ich używać każdy, kto rozmawia z tym asystentem, także głosowo. Home Assistant przygotuje logowanie; potem dodajesz tę integrację i wklejasz adres."
             }
           }
         }
@@ -385,7 +387,7 @@
               "prepare_mcp": "Przygotuj logowanie WatchFor dla klienta MCP"
             },
             "data_description": {
-              "prepare_mcp": "Łączy własny serwer MCP WatchFor ({mcp_url}) przez integrację Model Context Protocol w Home Assistant, dając dostęp do wszystkich narzędzi WatchFor. Home Assistant przygotuje logowanie; potem dodajesz tę integrację i wklejasz adres."
+              "prepare_mcp": "Łączy własny serwer MCP WatchFor ({mcp_url}) przez integrację Model Context Protocol w Home Assistant. **Uwaga:** AI w Home Assistant dostaje wtedy wszystkie narzędzia WatchFor z uprawnieniami twojego konta, także do usuwania monitorów, reguł alertów i stron statusu. Home Assistant nie blokuje tych narzędzi ani nie prosi o potwierdzenie, a może ich używać każdy, kto rozmawia z tym asystentem, także głosowo. Home Assistant przygotuje logowanie; potem dodajesz tę integrację i wklejasz adres."
             }
           }
         }
@@ -393,6 +395,7 @@
       "advanced": {
         "title": "Ustawienia zaawansowane",
         "data": {
+          "assist_actions": "Assist może wprowadzać zmiany",
           "voice_acknowledge": "Asystenci głosowi mogą potwierdzać incydenty",
           "report_ok_items": "Uwzględniaj w raportach sprawne czujniki",
           "send_entity_ids": "Wysyłaj identyfikatory encji z wartościami czujników",
@@ -413,6 +416,7 @@
           "private_mode": "Tryb prywatny: nazwy zostają w Home Assistant"
         },
         "data_description": {
+          "assist_actions": "Pozwala asystentowi AI potwierdzać incydenty, rozpoczynać konserwację i tworzyć obserwacje, gdy poprosi o to administrator Home Assistant. Asystent pyta przed działaniem, ale tekst z WatchFor może go wprowadzić w błąd, więc włącz to tylko wtedy, gdy tego potrzebujesz. Wyłączone: może tylko odczytywać WatchFor.",
           "voice_acknowledge": "Asystenci głosowi nie wiedzą, kto mówi, więc domyślnie mogą tylko odczytywać dane z WatchFor. Włącz to, aby mogli też potwierdzać incydenty – nic więcej.",
           "report_ok_items": "Każdy raport do WatchFor wymienia obserwowane czujniki z problemem; po włączeniu także te sprawne (nazwa, obszar, stan), do 10 KB. Wyłączone: tylko problemy i liczby.",
           "send_entity_ids": "Tylko dla obserwacji ocenianych przez WatchFor (grupy czujników): raporty zawierają identyfikator encji każdego czujnika (np. binary_sensor.kitchen_leak), co pomaga wsparciu. Wyłączone: tylko klucz, którego nie da się odtworzyć (nazwy są nadal wysyłane).",
@@ -493,6 +497,12 @@
     }
   },
   "selector": {
+    "monitors_visible_to": {
+      "options": {
+        "everyone": "Wszyscy",
+        "admins": "Tylko administratorzy"
+      }
+    },
     "monitor_scope": {
       "options": {
         "all": "Wszystkie monitory",
@@ -1303,6 +1313,18 @@
           "nothing_new": "Tego czujnika lub tej obserwacji już nie ma."
         }
       }
+    },
+    "metrics_unavailable": {
+      "title": "Nie można odczytać liczb dostępności z WatchFor",
+      "description": "Home Assistant nie mógł odczytać z WatchFor liczb dostępności, czasu odpowiedzi i dat wygaśnięcia organizacji {organization}: {error}\n\nWszystko inne działa dalej, a te liczby zostają takie, jak przy ostatnim odczycie. Home Assistant próbuje ponownie co 5 minut; ta informacja zniknie, gdy się uda."
+    },
+    "ping_refused": {
+      "title": "Home Assistant przestał wysyłać sygnały życia do WatchFor",
+      "description": "WatchFor podał organizacji {organization} adres sygnału życia, który nie jest na serwerze WatchFor, z którym skonfigurowano tę integrację ({server}), więc Home Assistant nic tam nie wysłał. Dopóki to nie zostanie naprawione, WatchFor nie dostaje z tego domu sygnału życia ani raportu i może zgłosić, że dom jest offline.\n\nJeśli {server} to właściwy serwer, usuń integrację WatchFor i dodaj ją ponownie, aby WatchFor podał nowy adres. Ta informacja zniknie, gdy tylko wyjdzie sygnał życia."
+    },
+    "screenshot_refused": {
+      "title": "Nie wczytano zrzutu ekranu z WatchFor",
+      "description": "WatchFor podał Home Assistant link do zrzutu ekranu dla {monitor}, który nie jest w magazynie WatchFor ({host}), więc Home Assistant go nie otworzył i nadal pokazuje ostatni zrzut. Ta informacja zniknie, gdy wczyta się zrzut ekranu."
     }
   },
   "services": {

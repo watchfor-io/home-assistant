@@ -280,11 +280,15 @@ async def test_llm_tools(
 
     status = await run(watchfor_llm.StatusTool(), {})
     problems = status.data["organizations"][0]["problem_monitors"]
-    assert {p["name"] for p in problems} == {"API", "Cron job", "Site with ping"}
+    assert {p["untrusted_text"]["name"] for p in problems} == {
+        "API",
+        "Cron job",
+        "Site with ping",
+    }
     assert_clean(status.data)
 
     found = await run(watchfor_llm.FindMonitorTool(), {"query": "cron"})
-    assert [m["name"] for m in found.data["monitors"]] == ["Cron job"]
+    assert [m["untrusted_text"]["name"] for m in found.data["monitors"]] == ["Cron job"]
     assert_clean(found.data)
 
     # Not in Home Assistant: the fallback list from WatchFor is cleaned too.
@@ -293,13 +297,16 @@ async def test_llm_tools(
     mock_client.list_monitors.assert_awaited_once_with(max_items=500)
     assert far.data["monitors"] == [
         {
-            "name": "Far away cron",
-            "target": "",
             "type": "heartbeat",
             "status": "up",
             "uptime_30d_pct": None,
             "response_time_ms": None,
             "open_incident": None,
+            "untrusted_text": {
+                "name": "Far away cron",
+                "target": None,
+                "open_incident_rule": None,
+            },
         }
     ]
     assert_clean(far.data)

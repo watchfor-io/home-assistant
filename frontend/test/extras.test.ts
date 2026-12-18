@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import manifest from "../../custom_components/watchfor/manifest.json" with { type: "json" };
 import { blueprintImportPath, comingUp, MAX_COMING, pickTip, recently, tipContext, type TipContext } from "../src/extras";
 import type { Expiry } from "../src/groups";
 import { watchItem } from "../src/model";
 import type { HomeAssistant, WfEntry, WfWatch } from "../src/types";
+
+const MANIFEST_VERSION: string = manifest.version;
 
 const NOW = Date.UTC(2026, 11, 13, 10, 0, 0);
 const DAY = 86_400_000;
@@ -151,9 +154,12 @@ describe("one tip", () => {
     expect(tipContext(undefined, [], [own])).toMatchObject({ admin: false, lights: false, batteryWatched: true });
   });
 
-  it("imports our blueprints through Home Assistant's own page", () => {
+  it("imports our blueprints through Home Assistant's own page, from this release's tag", () => {
+    // 0.6.7: the file of the release the card came with, never `main`.
+    const tag = `v${MANIFEST_VERSION}`;
     expect(blueprintImportPath("flash_lights")).toBe(
-      "/_my_redirect/blueprint_import?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml",
+      `/_my_redirect/blueprint_import?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2F${tag}%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml`,
     );
+    expect(blueprintImportPath("announce_incidents")).not.toContain("%2Fmain%2F");
   });
 });

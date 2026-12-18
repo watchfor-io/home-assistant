@@ -2,12 +2,13 @@ blueprint:
   name: Announce WatchFor incidents on a speaker
   description: >-
     When WatchFor opens an incident (a website is down, the freezer is too warm,
-    a backup failed…), say it out loud on your speakers or a voice assistant.
+    a backup failed…), say it out loud on your speakers or a voice assistant:
+    "WatchFor alert: Freezer has a problem."
     With a voice satellite (for example the Home Assistant Voice PE) it can also
     ask "Acknowledge?" and acknowledge the incident when you say yes.
   domain: automation
   author: WatchFor
-  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/announce_incidents.yaml
+  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.6.7/blueprints/automation/watchfor/announce_incidents.yaml
   homeassistant:
     min_version: "2026.12.0"
   input:
@@ -87,7 +88,10 @@ blueprint:
             boolean:
         message:
           name: What to say
-          default: "WatchFor alert. {{ title }}."
+          description: >-
+            {{ monitor }} is the monitor's name; {{ title }} is WatchFor's title
+            for the incident (the monitor and what happened).
+          default: "WatchFor alert: {{ monitor }} has a problem."
           selector:
             text:
               multiline: true
@@ -101,7 +105,16 @@ triggers:
 
 variables:
   event: "{{ trigger.event.data }}"
-  title: "{{ event.title }}"
+  # Text from WatchFor as one short line: no control characters, cut to a
+  # length a speaker reads out in a breath.
+  monitor: >-
+    {{ (event.monitor_name or 'a monitor') | string
+       | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+       | truncate(60, false, '…', 0) | default('a monitor', true) }}
+  title: >-
+    {{ (event.title or 'Incident') | string
+       | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+       | truncate(120, false, '…', 0) | default('Incident', true) }}
   incident_id: "{{ event.incident_id }}"
   entry_id: "{{ event.config_entry_id }}"
   severity_filter: !input severity
@@ -113,7 +126,7 @@ variables:
   ask_to_acknowledge: !input ask_to_acknowledge
   opened_message: !input message
   message: >-
-    {% if event.type == 'incident_resolved' %}WatchFor: resolved. {{ title }}.{% else %}{{ opened_message }}{% endif %}
+    {% if event.type == 'incident_resolved' %}WatchFor: {{ monitor }} is OK again.{% else %}{{ opened_message }}{% endif %}
 
 conditions:
   - condition: template

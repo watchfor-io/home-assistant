@@ -21,12 +21,16 @@ from homeassistant.helpers.config_entry_oauth2_flow import (
 )
 from homeassistant.helpers.storage import Store
 
+from .api import WatchForError
+from .api.client import decode_body, parse_json, read_body
 from .const import DOMAIN, LOGGER, USER_AGENT
 
 OAUTH_SCOPES: Final = "read write offline_access"
 STORAGE_KEY: Final = f"{DOMAIN}.oauth_clients"
 STORAGE_VERSION: Final = 1
 CLIENT_NAME: Final = "Home Assistant"
+# A registration answer is a few hundred bytes; never read more than this.
+REGISTER_ANSWER_MAX: Final = 64 * 1024
 
 
 class OAuthUnavailableError(Exception):
@@ -119,13 +123,20 @@ async def _async_register_client(
             json=body,
             headers={"User-Agent": USER_AGENT},
             timeout=aiohttp.ClientTimeout(total=20),
+            # Only this server: a redirect is a refusal, never followed.
+            allow_redirects=False,
         ) as resp:
-            if resp.status >= 400:
+            if resp.status >= 300:
                 LOGGER.debug("Client registration refused: HTTP %s", resp.status)
                 raise OAuthUnavailableError(f"HTTP {resp.status}")
-            data = await resp.json(content_type=None)
+            data = parse_json(
+                decode_body(resp, await read_body(resp, REGISTER_ANSWER_MAX))
+            )
     except (TimeoutError, aiohttp.ClientError) as err:
         raise OAuthUnavailableError(repr(err)) from err
+    except WatchForError as err:
+        # Not JSON, or far larger than a registration answer.
+        raise OAuthUnavailableError(err.message) from err
     client_id = data.get("client_id") if isinstance(data, dict) else None
     if not isinstance(client_id, str) or not client_id:
         raise OAuthUnavailableError("no client_id in registration response")

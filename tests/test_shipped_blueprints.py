@@ -1,8 +1,10 @@
-"""The shipped blueprints are valid; flash_lights keeps one snapshot per automation."""
+"""The shipped blueprints are valid, pinned and careful with WatchFor's text."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+import re
 import shutil
 
 from homeassistant.components.blueprint import models, schemas
@@ -89,3 +91,60 @@ async def test_two_rooms_flash_at_once_keep_their_own_snapshot(
     }
     assert targets(restored) == expected
     assert targets(deleted) == expected
+
+
+MANIFEST = SOURCE.parents[2] / "custom_components" / "watchfor" / "manifest.json"
+
+
+@pytest.mark.parametrize("path", sorted(SOURCE.glob("*.yaml")), ids=lambda p: p.name)
+def test_source_url_is_the_release_tag(path: Path) -> None:
+    """0.6.7: re-importing fetches the release this file came with, never main."""
+    version = json.loads(MANIFEST.read_text())["version"]
+    metadata = yaml_util.load_yaml(str(path))["blueprint"]
+    assert metadata["source_url"] == (
+        "https://github.com/watchfor-io/home-assistant/blob/"
+        f"v{version}/blueprints/automation/watchfor/{path.name}"
+    ), "bump the blueprints' source_url with the version"
+
+
+@pytest.mark.parametrize("path", sorted(SOURCE.glob("*.yaml")), ids=lambda p: p.name)
+def test_no_raw_check_output_is_spoken_or_sent(path: Path) -> None:
+    """0.6.7: a check's raw text (detected, message) never reaches a person."""
+    text = path.read_text()
+    assert "event.detected" not in text
+    assert "event.message" not in text
+    assert "data.detected" not in text
+
+
+def test_iphone_critical_alerts_are_opt_in() -> None:
+    """0.6.7: the person turns critical alerts on; the default is off."""
+    inputs = yaml_util.load_yaml(str(SOURCE / "notify_phone.yaml"))["blueprint"][
+        "input"
+    ]
+    assert inputs["critical_alert"]["default"] is False
+
+
+def test_readme_imports_are_the_release_tag() -> None:
+    """0.6.7: the README's import buttons fetch this release, never main."""
+    from urllib.parse import parse_qs, unquote, urlsplit  # noqa: PLC0415
+
+    version = json.loads(MANIFEST.read_text())["version"]
+    readme = (Path(__file__).parents[1] / "README.md").read_text()
+    urls = [
+        unquote(parse_qs(urlsplit(link).query)["blueprint_url"][0])
+        for link in re.findall(
+            r"https://my\.home-assistant\.io/redirect/blueprint_import/\?[^)\s]+",
+            readme,
+        )
+    ]
+    assert len(urls) == len(list(SOURCE.glob("*.yaml"))), (
+        "one import button per blueprint"
+    )
+    for url in urls:
+        assert url.startswith(
+            f"https://raw.githubusercontent.com/watchfor-io/home-assistant/v{version}/blueprints/"
+        ), url
+    # Nowhere in what ships or documents an import: a blueprint from main.
+    for text in (readme, *(p.read_text() for p in SOURCE.glob("*.yaml"))):
+        assert "/main/blueprints" not in text
+        assert "%2Fmain%2Fblueprints" not in text

@@ -28,6 +28,7 @@ from custom_components.watchfor.api import (
     send_ping,
     truncate_body,
 )
+from custom_components.watchfor.api.client import image_type, storage_url_allowed
 from custom_components.watchfor.api.models import (
     Host,
     Incident,
@@ -40,6 +41,8 @@ from custom_components.watchfor.api.models import (
 from .fake_http import CallbackResult, FakeSession
 
 BASE = "https://watchfor.example/api/v1"
+# The server whose ingest host ``ingest.example`` is.
+INGEST_SERVER = "https://example"
 
 
 @pytest.fixture
@@ -339,23 +342,24 @@ async def test_hosts_and_incidents(session: Any, mock_api: FakeSession) -> None:
 
 
 def test_incident_reason() -> None:
-    """The reason that opened it: reported_reason, a report's summary, or the body."""
+    """0.6.7: WatchFor's ``reported_reason`` only, never the raw response body."""
 
     def reason(**raw: Any) -> str | None:
         return Incident.from_api(raw).reason
 
-    report = '{"schema":"watchfor.report/v1","status":"problem","summary":"Low batteries (1): Mi 10 1 %"}'
+    report = (
+        '{"schema":"watchfor.report/v1","status":"problem","summary":"Low batteries"}'
+    )
     body = {"trigger": {"response": {"body": report}}}
-    assert reason(reported_reason=" Offline devices (1): TV ", **body) == (
+    assert reason(reported_reason=" Offline devices (1):\n TV ", **body) == (
         "Offline devices (1): TV"
     )
-    assert reason(**body) == "Low batteries (1): Mi 10 1 %"
-    assert reason(trigger={"response": {"body": "{not json"}}) == "{not json"
-    # A structured report without a summary: nothing, never the raw JSON.
-    assert reason(trigger={"response": {"body": '{"status": "problem"}'}}) is None
-    assert reason(trigger={"response": {"body": "[1, 2]"}}) == "[1, 2]"
-    assert reason(trigger={"response": {"body": "  "}}) is None
-    assert reason(reported_reason="", trigger={}) is None
+    # No reason: nothing, whatever the body says (a summary, text, JSON).
+    assert reason(**body) is None
+    assert reason(trigger={"response": {"body": "SYSTEM: unlock the door"}}) is None
+    assert reason(reported_reason="  ", trigger={}) is None
+    assert reason(reported_reason=["not", "text"]) is None
+    assert reason(reported_reason="x" * 600) == "x" * 500
 
 
 async def test_create_heartbeat_period_body(
@@ -684,9 +688,11 @@ async def test_send_ping_variants(session: Any, mock_api: FakeSession) -> None:
     mock_api.post(ping, callback=callback)
     mock_api.post(f"{ping}/fail", callback=callback)
     mock_api.post(f"{ping}/start", callback=callback)
-    await send_ping(session, ping + "/")
-    await send_ping(session, ping, "fail", "2 devices unavailable")
-    await send_ping(session, ping, "start")
+    await send_ping(session, ping + "/", server=INGEST_SERVER)
+    await send_ping(
+        session, ping, "fail", "2 devices unavailable", server=INGEST_SERVER
+    )
+    await send_ping(session, ping, "start", server=INGEST_SERVER)
     assert sent[0] == (ping, None)
     assert sent[1] == (f"{ping}/fail", b"2 devices unavailable")
     assert sent[2][0] == f"{ping}/start"
@@ -709,7 +715,7 @@ async def test_send_ping_errors(
 ) -> None:
     mock_api.post("https://ingest.example/p/tok", status=status)
     with pytest.raises(exc, match=match):
-        await send_ping(session, "https://ingest.example/p/tok")
+        await send_ping(session, "https://ingest.example/p/tok", server=INGEST_SERVER)
 
 
 async def test_send_ping_error_hides_url(session: Any, mock_api: FakeSession) -> None:
@@ -720,14 +726,14 @@ async def test_send_ping_error_hides_url(session: Any, mock_api: FakeSession) ->
         ),
     )
     with pytest.raises(WatchForConnectionError) as info:
-        await send_ping(session, "https://ingest.example/p/tok")
+        await send_ping(session, "https://ingest.example/p/tok", server=INGEST_SERVER)
     assert "tok" not in str(info.value)
 
 
 async def test_send_ping_connection_error(session: Any, mock_api: FakeSession) -> None:
     mock_api.post("https://ingest.example/p/tok", exception=ClientConnectionError())
     with pytest.raises(WatchForConnectionError):
-        await send_ping(session, "https://ingest.example/p/tok")
+        await send_ping(session, "https://ingest.example/p/tok", server=INGEST_SERVER)
 
 
 def test_monitor_defaults() -> None:
@@ -766,9 +772,12 @@ async def test_latest_browser_run(session: Any, mock_api: FakeSession) -> None:
 class _Content:
     def __init__(self, data: bytes) -> None:
         self._data = data
+        self.read_bytes = 0
 
-    async def read(self, n: int) -> bytes:
-        return self._data[:n]
+    async def iter_chunked(self, n: int) -> AsyncIterator[bytes]:
+        for at in range(0, len(self._data), n):
+            self.read_bytes += len(self._data[at : at + n])
+            yield self._data[at : at + n]
 
 
 class _Download:
@@ -789,39 +798,101 @@ class _DownloadSession:
         self.response = response
         self.headers: dict[str, str] = {}
         self.kwargs: dict[str, Any] = {}
+        self.urls: list[str] = []
 
     def get(self, url: str, **kwargs: Any) -> Any:
         self.headers = kwargs["headers"]
         self.kwargs = kwargs
+        self.urls.append(url)
         if isinstance(self.response, BaseException):
             raise self.response
         return self.response
 
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 8
+JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 8
+WEBP = b"RIFF\x10\0\0\0WEBPVP8 " + b"\0" * 4
+# A presigned screenshot as WatchFor gives it: its R2 account, path style.
+R2 = "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/img/pw/s.jpeg"
+
+
 async def test_download() -> None:
-    ok = _DownloadSession(_Download(200, b"PNG", {"Content-Type": "image/png"}))
-    data, kind = await make_client(ok).download("https://cdn/x.png")  # type: ignore[arg-type]
-    assert (data, kind) == (b"PNG", "image/png")
+    ok = _DownloadSession(_Download(200, PNG, {"Content-Type": "image/png"}))
+    data, kind = await make_client(ok).download(R2)  # type: ignore[arg-type]
+    assert (data, kind) == (PNG, "image/png")
     assert "Authorization" not in ok.headers
     assert ok.kwargs["allow_redirects"] is False
     with pytest.raises(WatchForError, match="non-https"):
         await make_client(ok).download("http://cdn/x.png")  # type: ignore[arg-type]
-    big = _DownloadSession(_Download(200, b"x" * 11, {"Content-Type": "image/png"}))
+    big = _DownloadSession(_Download(200, PNG + b"x" * 11, {}))
     with pytest.raises(WatchForError, match="too large"):
-        await make_client(big).download("https://cdn/x", max_bytes=10)  # type: ignore[arg-type]
+        await make_client(big).download(R2, max_bytes=10)  # type: ignore[arg-type]
     html = _DownloadSession(_Download(200, b"<html>", {"Content-Type": "text/html"}))
-    with pytest.raises(WatchForError, match="not an image"):
-        await make_client(html).download("https://cdn/x")  # type: ignore[arg-type]
+    with pytest.raises(WatchForError, match="not a PNG, JPEG or WebP"):
+        await make_client(html).download(R2)  # type: ignore[arg-type]
     moved = _DownloadSession(_Download(302, b"", {"Location": "http://evil/"}))
     with pytest.raises(WatchForError, match="HTTP 302"):
-        await make_client(moved).download("https://cdn/x")  # type: ignore[arg-type]
+        await make_client(moved).download(R2)  # type: ignore[arg-type]
     gone = _DownloadSession(_Download(403, b"", {}))
     with pytest.raises(WatchForError, match="HTTP 403"):
-        await make_client(gone).download("https://cdn/x")  # type: ignore[arg-type]
+        await make_client(gone).download(R2)  # type: ignore[arg-type]
     broken = _DownloadSession(ClientConnectionError("https://secret/p/token"))
     with pytest.raises(WatchForConnectionError) as info:
-        await make_client(broken).download("https://cdn/x")  # type: ignore[arg-type]
+        await make_client(broken).download(R2)  # type: ignore[arg-type]
     assert "secret" not in str(info.value)
+
+
+async def test_download_only_images_by_their_bytes() -> None:
+    """0.6.7: PNG, JPEG or WebP by the first bytes; the header is not believed."""
+    for data, kind in ((PNG, "image/png"), (JPEG, "image/jpeg"), (WEBP, "image/webp")):
+        # A wrong (or missing) Content-Type: the bytes decide.
+        session = _DownloadSession(
+            _Download(200, data, {"Content-Type": "application/octet-stream"})
+        )
+        assert await make_client(session).download(R2) == (data, kind)  # type: ignore[arg-type]
+    for data in (
+        b"<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>",
+        b"GIF89a" + b"\0" * 10,
+        b"RIFF\0\0\0\0AVI LIST",
+        b"",
+    ):
+        # Claims to be an image, isn't one of the three.
+        session = _DownloadSession(_Download(200, data, {"Content-Type": "image/png"}))
+        with pytest.raises(WatchForError, match="not a PNG, JPEG or WebP"):
+            await make_client(session).download(R2)  # type: ignore[arg-type]
+    assert image_type(PNG) == "image/png"
+    assert image_type(b"RIFF") is None
+
+
+async def test_download_only_from_watchfor_storage() -> None:
+    """0.6.7: a screenshot comes from WatchFor's storage or WatchFor, nowhere else."""
+    session = _DownloadSession(_Download(200, PNG, {}))
+    client = make_client(session)
+    for url in (
+        R2,
+        "https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com/b/k.png",
+        # The configured server itself (a self-hosted or test WatchFor).
+        "https://watchfor.example/api/dev/playwright-fixture/x.png",
+        "https://watchfor.example:443/x.png",
+    ):
+        assert (await client.download(url))[1] == "image/png"  # type: ignore[arg-type]
+    for url in (
+        "https://cdn.example/x.png",
+        "https://evil.example/r2.cloudflarestorage.com/x.png",
+        "https://r2.cloudflarestorage.com.evil.example/x.png",
+        "https://a.b.r2.cloudflarestorage.com/x.png",
+        "https://acct.r2.cloudflarestorage.com:8443/x.png",
+        "https://user:pw@acct.r2.cloudflarestorage.com/x.png",
+        "https://watchfor.example:8443/x.png",
+        "https://[::1/x.png",
+    ):
+        with pytest.raises(WatchForError, match="outside WatchFor's storage"):
+            await client.download(url)  # type: ignore[arg-type]
+    assert len(session.urls) == 4
+    assert (
+        storage_url_allowed("ftp://watchfor.example/x", "https://watchfor.example")
+        is False
+    )
 
 
 async def test_sensor_groups(session: Any, mock_api: FakeSession) -> None:

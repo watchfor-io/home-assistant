@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import timedelta
 import logging
-from typing import Final
+import re
+from typing import Any, Final
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from homeassistant.const import Platform
 
+from .api.client import normalize_server, same_origin
+
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.6.6"
+VERSION: Final = "0.6.7"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -104,6 +108,14 @@ CONF_UPDATE_DAYS: Final = "update_days"
 CONF_BACKUP_MAX_AGE_HOURS: Final = "backup_max_age_hours"
 CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
 CONF_VOICE_ACKNOWLEDGE: Final = "voice_acknowledge"
+# 0.6.7: Assist may change WatchFor (acknowledge, maintenance, set up) — for
+# administrators, and only once an administrator turned this on.
+CONF_ASSIST_ACTIONS: Final = "assist_actions"
+# 0.6.7: who sees the organization's monitors, hosts and incidents in the
+# card, the sidebar dashboard and Assist. Home health is everyone's.
+CONF_MONITORS_VISIBLE_TO: Final = "monitors_visible_to"
+VISIBLE_EVERYONE: Final = "everyone"
+VISIBLE_ADMINS: Final = "admins"
 # Structured reports also list the sensors that are fine (within 10 KB).
 CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
 # Private mode (0.6.0, off unless chosen): reports carry verdicts and counts
@@ -197,6 +209,85 @@ def with_query(url: str, **params: str) -> str:
     query = dict(parse_qsl(parts.query, keep_blank_values=True))
     query.update(params)
     return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+# Text from WatchFor (names, reasons, errors) inside a Markdown description:
+# escaped, one line, cut, and never a bare address that becomes a link.
+# Brackets are escaped, so "(" and ")" can't make a link and stay as they are;
+# "@" is, so an e-mail address is never a mailto: link (0.6.7).
+_MARKDOWN_SPECIAL: Final = str.maketrans({c: f"\\{c}" for c in "\\`*_[]<>#|~@"})
+_CONTROL_RE: Final = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
+_AUTOLINK_RE: Final = re.compile(r"(?i)://|www\.")
+MARKDOWN_TEXT_MAX: Final = 300
+# A link from WatchFor shown as a Markdown link: nothing that could end the
+# link early or start another one.
+_LINK_RE: Final = re.compile(r"[A-Za-z0-9._~:/?#@!$&+,;=%-]{1,2000}", re.ASCII)
+
+
+def markdown_text(value: object, limit: int = MARKDOWN_TEXT_MAX) -> str:
+    """Text shown in a Markdown description exactly as written (0.6.7).
+
+    ``o***@…`` is no bold and ``[x](y)`` no link: every Markdown character
+    is escaped, line breaks and control characters become a space (no new
+    heading, list or quote), ``https://…`` and ``www.…`` stay text, and at
+    most ``limit`` characters are shown.
+    """
+    text = _CONTROL_RE.sub(" ", str(value)).strip()
+    if len(text) > limit:
+        text = f"{text[: limit - 1].rstrip()}…"
+    text = text.translate(_MARKDOWN_SPECIAL)
+    return _AUTOLINK_RE.sub(
+        lambda m: m.group().replace("/", "\\/").replace(".", "\\."), text
+    )
+
+
+def link_safe(url: str) -> bool:
+    """Only characters that keep a Markdown link (and an href) what it says."""
+    return bool(_LINK_RE.fullmatch(url))
+
+
+def page_link(url: str) -> str | None:
+    """An http(s) address or a path of Home Assistant itself, else None.
+
+    Never ``javascript:`` or another scheme, never ``//host`` (another
+    site), never a character that could end the Markdown link it goes into.
+    """
+    if url.startswith("/") and not url.startswith("//"):
+        return url if link_safe(url) else None
+    try:
+        parts = urlsplit(url)
+        parts.port  # noqa: B018 - raises on a broken port or IPv6 address
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
+        return None
+    return url if link_safe(url) and "@" not in parts.netloc else None
+
+
+def server_link(url: object, server: str, built: str) -> str:
+    """A link WatchFor sent, used only when it is on this install's server.
+
+    Another host or scheme, or a character that would break the Markdown
+    link it goes into: ``built``, the same page's link made here.
+    """
+    text = str(url or "")
+    if text and same_origin(text, server) and link_safe(text):
+        return text
+    return built
+
+
+def home_url(server: str, home: Mapping[str, Any] | None) -> str:
+    """The home's page in WatchFor (0.6.7: never a link from another host).
+
+    WatchFor's ``dashboard_url`` when it is on the entry's server (it may
+    carry the organization in its query), else built here from the home id;
+    the homes list without one.
+    """
+    home = home or {}
+    base = f"{normalize_server(server)}/dashboard/organization/homes"
+    home_id = str(home.get("id") or "")
+    built = f"{base}/{quote(home_id, safe='')}" if home_id else base
+    return server_link(home.get("dashboard_url"), server, built)
 
 
 DEFAULT_POLL_INTERVAL: Final = 60

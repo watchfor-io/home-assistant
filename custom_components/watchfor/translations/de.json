@@ -353,16 +353,18 @@
           "monitor_scope": "Anzeigen",
           "monitor_tags": "Tags",
           "show_hosts": "Server anzeigen (Hosts)",
-          "sidebar_dashboard": "WatchFor in der Seitenleiste anzeigen"
+          "sidebar_dashboard": "WatchFor in der Seitenleiste anzeigen",
+          "monitors_visible_to": "Wer Monitore und Vorfälle sieht"
         },
         "data_description": {
           "monitor_tags": "Gilt, wenn nur Monitore mit diesen Tags angezeigt werden.",
-          "sidebar_dashboard": "Das WatchFor-Dashboard, das diese Integration hinzugefügt hat. Ausschalten entfernt dieses Dashboard; selbst erstellte Dashboards werden nie angerührt."
+          "sidebar_dashboard": "Das WatchFor-Dashboard, das diese Integration hinzugefügt hat. Ausschalten entfernt dieses Dashboard; selbst erstellte Dashboards werden nie angerührt.",
+          "monitors_visible_to": "Nur Administratoren: Andere Home-Assistant-Benutzer und Sprachassistenten sehen in der WatchFor-Karte, im Seitenleisten-Dashboard und in Assist nur den Zustand deines Zuhauses (die Wächter und ihre Zustände), und Logbuch und Vorfallereignisse nennen keinen Monitor. Home Assistant kann Entitäten nicht vor einzelnen Benutzern verbergen, daher bleiben die WatchFor-Geräte für alle sichtbar: jeder hier angezeigte Monitor und Server sowie die Organisation mit Name, Zahlen, Vorfallereignissen und Wartungskalender. „Keine“ oben entfernt die Monitore und Server."
         }
       },
       "ai": {
         "title": "KI-Assistenten verbinden",
-        "description": "**Funktioniert bereits:** Dein KI-Assistent ({agents}) kann WatchFor nutzen – frag ihn „Was ist ausgefallen?“ oder „Ist meine Website online?“. Nur Home-Assistant-Administratoren können ihm erlauben, Vorfälle zu quittieren oder Wartungen zu starten, und er fragt nach, bevor er etwas ändert.",
+        "description": "**Funktioniert bereits:** Dein KI-Assistent ({agents}) kann WatchFor lesen – frag ihn „Was ist ausgefallen?“ oder „Ist meine Website online?“. Damit er Vorfälle quittieren, Wartungen starten oder Wächter einrichten kann, schalte unter „Erweiterte Einstellungen“ **Assist darf Änderungen vornehmen** ein. Auch dann können das nur Home-Assistant-Administratoren, und der Assistent fragt vorher nach.",
         "sections": {
           "advanced": {
             "name": "Erweitert: alle WatchFor-Tools",
@@ -370,7 +372,7 @@
               "prepare_mcp": "WatchFor-Anmeldung für den MCP-Client vorbereiten"
             },
             "data_description": {
-              "prepare_mcp": "Verbindet den eigenen MCP-Server von WatchFor ({mcp_url}) über die Home-Assistant-Integration „Model Context Protocol“ – für alle WatchFor-Tools. Home Assistant bereitet die Anmeldung vor; danach fügst du diese Integration hinzu und trägst die Adresse ein."
+              "prepare_mcp": "Verbindet den eigenen MCP-Server von WatchFor ({mcp_url}) über die Home-Assistant-Integration „Model Context Protocol“. **Vorsicht:** Die KI von Home Assistant bekommt dann alle WatchFor-Tools mit den Rechten deines Kontos, auch zum Löschen von Monitoren, Alarmregeln und Statusseiten. Home Assistant hält diese Tools weder auf noch fragt es nach, und jeder, der mit diesem Assistenten spricht – auch per Sprache –, kann sie nutzen. Home Assistant bereitet die Anmeldung vor; danach fügst du diese Integration hinzu und trägst die Adresse ein."
             }
           }
         }
@@ -385,7 +387,7 @@
               "prepare_mcp": "WatchFor-Anmeldung für den MCP-Client vorbereiten"
             },
             "data_description": {
-              "prepare_mcp": "Verbindet den eigenen MCP-Server von WatchFor ({mcp_url}) über die Home-Assistant-Integration „Model Context Protocol“ – für alle WatchFor-Tools. Home Assistant bereitet die Anmeldung vor; danach fügst du diese Integration hinzu und trägst die Adresse ein."
+              "prepare_mcp": "Verbindet den eigenen MCP-Server von WatchFor ({mcp_url}) über die Home-Assistant-Integration „Model Context Protocol“. **Vorsicht:** Die KI von Home Assistant bekommt dann alle WatchFor-Tools mit den Rechten deines Kontos, auch zum Löschen von Monitoren, Alarmregeln und Statusseiten. Home Assistant hält diese Tools weder auf noch fragt es nach, und jeder, der mit diesem Assistenten spricht – auch per Sprache –, kann sie nutzen. Home Assistant bereitet die Anmeldung vor; danach fügst du diese Integration hinzu und trägst die Adresse ein."
             }
           }
         }
@@ -393,6 +395,7 @@
       "advanced": {
         "title": "Erweiterte Einstellungen",
         "data": {
+          "assist_actions": "Assist darf Änderungen vornehmen",
           "voice_acknowledge": "Sprachassistenten dürfen Vorfälle quittieren",
           "report_ok_items": "Fehlerfreie Sensoren in Berichte aufnehmen",
           "send_entity_ids": "Entitäts-IDs mit den Sensorwerten senden",
@@ -413,6 +416,7 @@
           "private_mode": "Privater Modus: Namen bleiben in Home Assistant"
         },
         "data_description": {
+          "assist_actions": "Erlaubt einem KI-Assistenten, Vorfälle zu quittieren, Wartungen zu starten und Wächter einzurichten, wenn ein Home-Assistant-Administrator darum bittet. Er fragt vorher nach, aber Text aus WatchFor könnte ihn täuschen – schalte das nur ein, wenn du es brauchst. Aus: Er kann WatchFor nur lesen.",
           "voice_acknowledge": "Sprachassistenten wissen nicht, wer spricht, daher können sie WatchFor standardmäßig nur lesen. Schalte das ein, damit sie auch Vorfälle quittieren können – sonst nichts.",
           "report_ok_items": "Jeder Bericht an WatchFor listet die überwachten Sensoren mit Problem auf; ist das an, auch die fehlerfreien (Name, Bereich, Zustand), bis 10 KB. Aus: nur Probleme und Anzahlen.",
           "send_entity_ids": "Nur für Wächter, die WatchFor bewertet (Sensorgruppen): Die Berichte enthalten die Entitäts-ID jedes Sensors (z. B. binary_sensor.kitchen_leak), das hilft dem Support. Aus: nur ein nicht rückverfolgbarer Schlüssel (Namen werden weiter gesendet).",
@@ -499,6 +503,12 @@
         "only_mqtt": "Nur MQTT (Zigbee2MQTT)",
         "none": "Keine (keine Offline-Geräte, keine Batterien)",
         "all": "Alle Integrationen"
+      }
+    },
+    "monitors_visible_to": {
+      "options": {
+        "everyone": "Alle",
+        "admins": "Nur Administratoren"
       }
     },
     "monitor_scope": {
@@ -1303,6 +1313,18 @@
           "nothing_new": "Dieser Sensor oder diese Überwachung ist nicht mehr da."
         }
       }
+    },
+    "metrics_unavailable": {
+      "title": "Verfügbarkeitszahlen von WatchFor nicht lesbar",
+      "description": "Home Assistant konnte die Zahlen zu Verfügbarkeit, Antwortzeit und Ablaufdaten von {organization} nicht von WatchFor lesen: {error}\n\nAlles andere funktioniert weiter, und diese Zahlen bleiben auf dem zuletzt gelesenen Stand. Home Assistant versucht es alle 5 Minuten erneut; dieser Hinweis verschwindet, sobald es klappt."
+    },
+    "ping_refused": {
+      "title": "Home Assistant sendet keine Heartbeats mehr an WatchFor",
+      "description": "WatchFor hat {organization} eine Heartbeat-Adresse gegeben, die nicht auf dem WatchFor-Server liegt, mit dem diese Integration eingerichtet ist ({server}). Deshalb hat Home Assistant nichts dorthin gesendet. Bis das behoben ist, bekommt WatchFor von diesem Zuhause weder Heartbeat noch Bericht und meldet es womöglich als offline.\n\nWenn {server} der richtige Server ist, entferne die WatchFor-Integration und füge sie neu hinzu, damit WatchFor eine neue Adresse vergibt. Dieser Hinweis verschwindet, sobald ein Heartbeat rausgeht."
+    },
+    "screenshot_refused": {
+      "title": "Ein Bildschirmfoto von WatchFor wurde nicht geladen",
+      "description": "WatchFor hat Home Assistant für {monitor} einen Link zu einem Bildschirmfoto gegeben, der nicht auf WatchFors eigenem Speicher liegt ({host}). Home Assistant hat ihn deshalb nicht geöffnet und zeigt weiter das letzte Bildschirmfoto. Dieser Hinweis verschwindet, sobald ein Bildschirmfoto lädt."
     }
   },
   "services": {

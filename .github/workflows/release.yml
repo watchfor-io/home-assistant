@@ -1,8 +1,10 @@
 name: Release
 
 # Builds watchfor.zip (the manual-install archive) from the tagged commit and
-# attaches it to the GitHub release. The Marketplace itself installs
-# custom_components/watchfor/ straight from the tag and does not use the zip.
+# attaches it to the GitHub release, with a build provenance attestation
+# (check it with `gh attestation verify watchfor.zip --repo watchfor-io/home-assistant`).
+# The Marketplace itself installs custom_components/watchfor/ straight from
+# the tag and does not use the zip.
 on:
   release:
     types: [published]
@@ -22,6 +24,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      # The provenance attestation: an OIDC token to sign it, and the right
+      # to store it with the repository.
+      id-token: write
+      attestations: write
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -38,6 +44,10 @@ jobs:
           fi
       - name: Build the archive
         run: python3 scripts/build_zip.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Attest where the archive was built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/watchfor.zip
       - name: Attach it to the release (never replaces an existing asset)
         env:
           GH_TOKEN: ${{ github.token }}

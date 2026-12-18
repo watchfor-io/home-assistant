@@ -318,15 +318,17 @@ S = {
                     "monitor_tags": "Tags",
                     "show_hosts": "Show servers (hosts)",
                     "sidebar_dashboard": "Show WatchFor in the sidebar",
+                    "monitors_visible_to": "Who sees monitors and incidents",
                 },
                 "data_description": {
                     "monitor_tags": "Used when showing tagged monitors only.",
                     "sidebar_dashboard": "The WatchFor dashboard this integration added. Turning it off removes that dashboard; dashboards you made yourself are never touched.",
+                    "monitors_visible_to": "Administrators only: other Home Assistant users, and voice, see only your home's health (the watches and their states) in the WatchFor card, the sidebar dashboard and Assist, and the logbook and incident events name no monitor. Home Assistant can't hide entities from some users, so WatchFor's devices stay visible to everyone: each monitor and server shown here, and the organization with its name, counts, incident events and maintenance calendar. “None” above removes the monitors and servers.",
                 },
             },
             "ai": {
                 "title": "Connect AI assistants",
-                "description": "**Already working:** your AI assistant ({agents}) can use WatchFor — ask it “What's down?” or “Is my website up?”. Only Home Assistant administrators can let it acknowledge incidents or start maintenance, and it asks before changing anything.",
+                "description": "**Already working:** your AI assistant ({agents}) can read WatchFor — ask it “What's down?” or “Is my website up?”. To let it acknowledge incidents, start maintenance or set up watches, turn on **Assist may make changes** under Advanced settings. Even then only Home Assistant administrators can, and the assistant asks first.",
                 "sections": {
                     "advanced": {
                         "name": "Advanced: all WatchFor tools",
@@ -334,7 +336,7 @@ S = {
                             "prepare_mcp": "Prepare WatchFor sign-in for the MCP client"
                         },
                         "data_description": {
-                            "prepare_mcp": "Connects WatchFor's own MCP server ({mcp_url}) through Home Assistant's Model Context Protocol integration, for every WatchFor tool. Home Assistant prepares the sign-in; you then add that integration and paste the address."
+                            "prepare_mcp": "Connects WatchFor's own MCP server ({mcp_url}) through Home Assistant's Model Context Protocol integration. **Careful:** Home Assistant's AI then gets WatchFor's full tool set with your account's access, including deleting monitors, alert rules and status pages. Home Assistant doesn't stop or confirm these tools, and anyone who can talk to that assistant, also by voice, can use them. Home Assistant prepares the sign-in; you then add that integration and paste the address."
                         },
                     }
                 },
@@ -349,7 +351,7 @@ S = {
                             "prepare_mcp": "Prepare WatchFor sign-in for the MCP client"
                         },
                         "data_description": {
-                            "prepare_mcp": "Connects WatchFor's own MCP server ({mcp_url}) through Home Assistant's Model Context Protocol integration, for every WatchFor tool. Home Assistant prepares the sign-in; you then add that integration and paste the address."
+                            "prepare_mcp": "Connects WatchFor's own MCP server ({mcp_url}) through Home Assistant's Model Context Protocol integration. **Careful:** Home Assistant's AI then gets WatchFor's full tool set with your account's access, including deleting monitors, alert rules and status pages. Home Assistant doesn't stop or confirm these tools, and anyone who can talk to that assistant, also by voice, can use them. Home Assistant prepares the sign-in; you then add that integration and paste the address."
                         },
                     }
                 },
@@ -357,6 +359,7 @@ S = {
             "advanced": {
                 "title": "Advanced settings",
                 "data": {
+                    "assist_actions": "Assist may make changes",
                     "voice_acknowledge": "Voice may acknowledge incidents",
                     "report_ok_items": "Include healthy sensors in reports",
                     "send_entity_ids": "Send entity IDs with sensor values",
@@ -374,6 +377,7 @@ S = {
                     "remove_mode": "When this integration is removed",
                 },
                 "data_description": {
+                    "assist_actions": "Lets an AI assistant acknowledge incidents, start maintenance and set up watches when a Home Assistant administrator asks it to. It asks before acting, but text from WatchFor could mislead it, so turn this on only if you need it. Off: it can only read WatchFor.",
                     "voice_acknowledge": "Voice assistants don't know who is speaking, so by default they can only read WatchFor. Turn this on to let them acknowledge incidents too — nothing else.",
                     "report_ok_items": "Each report to WatchFor lists the watched sensors with a problem; with this on it also lists the ones that are fine (name, area, state), up to 10 KB. Off: problems and counts only.",
                     "send_entity_ids": "Only for watches WatchFor judges (sensor groups): their reports include each sensor's entity ID (e.g. binary_sensor.kitchen_leak), which helps support. Off: only a key that can't be traced back (names are still sent).",
@@ -413,6 +417,12 @@ S = {
                 "only_mqtt": "Only MQTT (Zigbee2MQTT)",
                 "none": "None (no offline devices, no batteries)",
                 "all": "Every integration",
+            }
+        },
+        "monitors_visible_to": {
+            "options": {
+                "everyone": "Everyone",
+                "admins": "Administrators only",
             }
         },
         "monitor_scope": {
@@ -1196,6 +1206,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "That sensor or watch is no longer there.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Uptime numbers from WatchFor can't be read",
+    "description": (
+        "Home Assistant couldn't read the uptime, response-time and expiry numbers of {organization} from WatchFor: {error}\n\nEverything else keeps working, and those numbers stay as they were last read. Home Assistant tries again every 5 minutes; this note goes away when it works."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "Home Assistant stopped sending heartbeats to WatchFor",
+    "description": (
+        "WatchFor gave {organization} a heartbeat address that isn't on the WatchFor server this integration is set up with ({server}), so Home Assistant sent nothing there. Until that is fixed, WatchFor gets no heartbeat or report from this home and may alert that it is offline.\n\nIf {server} is the right server, remove the WatchFor integration and add it again, so WatchFor hands out a new address. This note goes away as soon as a heartbeat goes out."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "A screenshot from WatchFor was not loaded",
+    "description": (
+        "WatchFor gave Home Assistant a screenshot link for {monitor} that isn't on WatchFor's own storage ({host}), so Home Assistant didn't open it and keeps showing the last screenshot. This note goes away when a screenshot loads."
+    ),
 }
 
 if __name__ == "__main__":

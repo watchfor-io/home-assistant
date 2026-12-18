@@ -75,6 +75,7 @@ from .api import (
     WatchForNotFoundError,
     WatchForRateLimitError,
     WatchForValidationError,
+    normalize_server,
     send_ping,
 )
 from .const import (
@@ -96,6 +97,7 @@ from .const import (
     CONF_SEND_ENTITY_IDS,
     CONF_SENSOR_GROUPS,
     CONF_SENSOR_KEY_SALT,
+    CONF_SERVER,
     CONF_SIDEBAR_DASHBOARD,
     CONF_SILENCE_MINUTES,
     CONF_SNOOZED_BATTERIES,
@@ -128,13 +130,16 @@ from .const import (
     WATCH_GRACE_SECONDS,
     WATCH_KEEPALIVE_SECONDS,
     integration_url,
+    markdown_text,
 )
 from .gone import GoneSensors
 from .home import (
+    PING_URL_REFUSED,
     PRIVATE_HOME_NAME,
     HomeChannel,
     async_ensure_home_pinger,
     async_get_home_pinger,
+    async_ping_refused,
     async_stop_home_pinger,
     home_name,
     is_home_mode,
@@ -880,8 +885,8 @@ class HeartbeatManager:
             severity=ir.IssueSeverity.ERROR,
             translation_key="plan_limit" if plan_limit else "heartbeat_failed",
             translation_placeholders={
-                "organization": self.entry.title,
-                "error": err.message[:200],
+                "organization": markdown_text(self.entry.title),
+                "error": markdown_text(err.message, 200),
             },
             learn_more_url="https://watchfor.io/pricing" if plan_limit else None,
         )
@@ -1204,10 +1209,16 @@ class HeartbeatManager:
             return
         try:
             await send_ping(
-                self.session, runner.ping_url, "start", None, user_agent=USER_AGENT
+                self.session,
+                runner.ping_url,
+                "start",
+                None,
+                server=self.client.server,
+                user_agent=USER_AGENT,
             )
         except WatchForError as err:
             runner.last_error = err.code or str(err.status)
+            self.ping_refused(runner.key, err)
             LOGGER.debug("Could not arm %s: %s", runner.key, err)
 
     @callback
@@ -1566,6 +1577,7 @@ class HeartbeatManager:
                 runner.ping_url,
                 "success" if ok else "fail",
                 self._report(runner, ok=ok, summary=body or "", again=again),
+                server=self.client.server,
                 user_agent=USER_AGENT,
                 content_type="application/json",
             )
@@ -1578,6 +1590,7 @@ class HeartbeatManager:
             return False
         except WatchForError as err:
             runner.last_error = err.code or str(err.status)
+            self.ping_refused(runner.key, err)
             if err.status == 404:
                 runner.missing = True
                 self._issue_missing(runner)
@@ -1593,6 +1606,7 @@ class HeartbeatManager:
         elif not ok:
             runner.ok_reported_at = None
         runner.sent_ok = ok
+        self.ping_refused(runner.key, None)
         runner.sent_reason = (
             body
             if not ok or again
@@ -1602,6 +1616,16 @@ class HeartbeatManager:
         if isinstance(runner.evaluator, CustomEvaluator) and not again:
             self.gone.after_report(runner, ok=ok, result=runner.result)
         return True
+
+    @callback
+    def ping_refused(self, source: str, err: WatchForError | None) -> None:
+        """A watch's ping refused for its address (Repairs), or delivered."""
+        async_ping_refused(
+            self.hass,
+            self.entry.entry_id,
+            source,
+            refused=err is not None and err.code == PING_URL_REFUSED,
+        )
 
     # For GoneSensors (0.5.0).
     ping = _ping
@@ -2348,11 +2372,14 @@ class AlivePinger:
     disabled.
     """
 
-    def __init__(self, hass: HomeAssistant, entry_id: str, ping_url: str) -> None:
-        """Remember where to ping."""
+    def __init__(
+        self, hass: HomeAssistant, entry_id: str, ping_url: str, server: str
+    ) -> None:
+        """Remember where to ping (only ever on ``server`` or its ingest host)."""
         self.hass = hass
         self.entry_id = entry_id
         self.ping_url = ping_url
+        self.server = normalize_server(server)
         self.session: aiohttp.ClientSession = async_get_clientsession(hass)
         self.pings_sent = 0
         self.last_ping: datetime | None = None
@@ -2404,10 +2431,17 @@ class AlivePinger:
             return
         try:
             await send_ping(
-                self.session, self.ping_url, "success", None, user_agent=USER_AGENT
+                self.session,
+                self.ping_url,
+                "success",
+                None,
+                server=self.server,
+                user_agent=USER_AGENT,
             )
         except WatchForError as err:
             self.last_error = err.code or str(err.status)
+            if err.code == PING_URL_REFUSED:
+                async_ping_refused(self.hass, self.entry_id, "alive", refused=True)
             if err.status == 404:
                 self.missing = True
                 entry = self.hass.config_entries.async_get_entry(self.entry_id)
@@ -2435,6 +2469,7 @@ class AlivePinger:
         self.pings_sent += 1
         self.last_ping = dt_util.utcnow()
         self.last_error = None
+        async_ping_refused(self.hass, self.entry_id, "alive", refused=False)
 
 
 @callback
@@ -2458,7 +2493,12 @@ def async_ensure_alive_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> N
     if (old := pingers.pop(entry.entry_id, None)) is not None:
         old.stop()
     if ping_url:
-        pinger = AlivePinger(hass, entry.entry_id, str(ping_url))
+        pinger = AlivePinger(
+            hass,
+            entry.entry_id,
+            str(ping_url),
+            str(entry.data.get(CONF_SERVER) or ""),
+        )
         pingers[entry.entry_id] = pinger
         pinger.start()
 

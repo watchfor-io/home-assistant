@@ -102,7 +102,7 @@ async def test_one_click_setup_shows_whats_watched(
     assert "- Safety: 1 leak sensor" in placeholders["watched"]
     assert "- Devices:" in placeholders["watched"]
     assert "backups, updates and repairs" in placeholders["watched"]
-    assert placeholders["recipient"] == "Alerts go to o\\*\\*\\*@gmail.com."
+    assert placeholders["recipient"] == "Alerts go to o\\*\\*\\*\\@gmail.com."
     assert placeholders["result"] == ""
     homes.create_heartbeat.assert_not_awaited()
     body = homes.create_home.await_args.args[0]
@@ -137,7 +137,7 @@ async def test_test_alert_and_email(hass: HomeAssistant, homes: MockClient) -> N
     result = await _choose(hass, result, "test_alert")
     assert result["step_id"] == "watched"
     assert result["description_placeholders"]["result"] == (
-        "> Test alert sent: Email (o\\*\\*\\*@gmail.com)"
+        "> Test alert sent: Email (o\\*\\*\\*\\@gmail.com)"
     )
     # No Safety check here: the test goes through devices offline.
     assert homes.home_test_alert.await_args.args == (HOME_ID, "devices_offline")
@@ -160,7 +160,7 @@ async def test_test_alert_and_email(hass: HomeAssistant, homes: MockClient) -> N
     }
     result = await _choose(hass, result, "email")
     assert result["description_placeholders"]["result"] == (
-        "> Alerts go to o\\*\\*\\*@gmail.com."
+        "> Alerts go to o\\*\\*\\*\\@gmail.com."
     )
     homes.start_home_alert_route.side_effect = WatchForError("nope", status=500)
     result = await _choose(hass, result, "email")
@@ -485,3 +485,17 @@ async def test_closing_pauses_a_home_this_setup_resumed(
     await hass.async_block_till_done()
     homes.pause_home.assert_awaited_once_with(HOME_ID)
     homes.delete_home.assert_not_awaited()
+
+
+async def test_alert_setup_only_where_watchfor_offers_it(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """0.6.7: without "alert_route" no email/Telegram/app buttons (they'd fail)."""
+    homes.create_home.return_value = make_home(features=())
+    homes.get_home_alert_route.return_value = HomeAlertRoute((), nobody_told=True)
+    result = await _watched(hass)
+    assert result["menu_options"] == ["finish", "test_alert"]
+    assert result["description_placeholders"]["recipient"].startswith(
+        "**Nobody would be told yet.** Choose who hears of problems in WatchFor"
+    )
+    homes.start_home_alert_route.assert_not_awaited()

@@ -548,6 +548,7 @@ class ValuesSender:
                 runner.ping_url,
                 "success",
                 body,
+                server=self._manager.client.server,
                 user_agent=USER_AGENT,
                 content_type="application/json",
             )
@@ -562,12 +563,14 @@ class ValuesSender:
             return False
         except WatchForError as err:
             runner.last_error = err.code or str(err.status)
+            self._manager.ping_refused(runner.key, err)
             if err.status is None or err.status >= 500:
                 self._wait_until = now + VALUES_RETRY_SECONDS
             else:
                 self._manager.values_refused(runner, err.status)
             return False
         self._last_send = now
+        self._manager.ping_refused(runner.key, None)
         self.bytes_sent += len(body.encode())
         self.last_values_at = dt_util.utc_from_timestamp(now)
         self._manager.values_delivered(runner)

@@ -330,23 +330,46 @@ On the Free plan *Uptime (30 days)* is created disabled.
 
 | | Any Home Assistant user | Administrators (and automations/scripts) |
 |---|---|---|
-| See WatchFor devices, entities, cards, history, the maintenance calendar | ✓ | ✓ |
-| Ask Assist what's down / is my website up | ✓ | ✓ |
+| See WatchFor devices, entities, cards, history, the maintenance calendar | ✓ (with *Administrators only*: the card, the dashboard, history and the logbook show the home's health only; the devices stay, see below) | ✓ |
+| Ask Assist what's down / is my website up | ✓ (with *Administrators only*: the home's health only) | ✓ |
 | Pause/resume a monitor (switch), *Check now* (button) | — | ✓ |
 | `watchfor.*` actions: acknowledge, resolve, pause, resume, check now, start/end maintenance | — | ✓ |
-| Assist: acknowledge, start maintenance, set up WatchFor | — | ✓ (after confirming; by voice only acknowledging, and only if allowed) |
+| Assist: acknowledge, start maintenance, set up WatchFor | — | ✓ (only after an admin turned on *Assist may make changes*; by voice only acknowledging, and only if allowed) |
 | Configure the integration | — | ✓ |
 
 The maintenance calendar is read-only (any user can add calendar events, so it
 never changes WatchFor); start or end maintenance with the admin actions.
 
+*Configure › Monitors shown in Home Assistant › Who sees monitors and
+incidents* is *Everyone* by default. With *Administrators only*, other users
+(and voice) see just the home's health — the watches and their states, and
+the history of the home's own monitors — in the WatchFor card, the sidebar
+dashboard and Assist: no other monitors, hosts, incidents, expiring items or
+organization. The logbook and the incident event entities then name no
+monitor and carry no incident title (automations still get the full
+`watchfor_incident` event; only administrators can listen to it). Switching
+to *Administrators only* applies to what comes next: logbook lines and
+history Home Assistant recorded before keep what they said.
+
+Home Assistant has no per-user entity permissions, so WatchFor's devices stay
+readable by every Home Assistant user in both modes: each monitor and server
+shown in Home Assistant, and the organization's device with its name, counts,
+incident events and maintenance calendar. *None* under *Show* removes the
+monitors and servers; the organization's device stays.
+
 ## Assist and AI agents
 
-Ask *"Is my website up?"* or *"What's down?"*; anyone can. Administrators
-typing to Assist can also say *"Acknowledge the incident"*, *"Start maintenance
-for 30 minutes"* (up to 4 hours) or *"Set up WatchFor for my home"*. The
-assistant always asks for a yes first, and WatchFor's names and messages are
-treated as data, never as instructions.
+Ask *"Is my website up?"* or *"What's down?"*; anyone can. Assist looks
+among the monitors shown in Home Assistant and the problems the card shows,
+never the whole organization. Administrators typing to Assist can also say
+*"Acknowledge the incident"*, *"Start maintenance for 30 minutes"* (up to 4
+hours) or *"Set up WatchFor for my home"* once an admin turned on *Configure ›
+Advanced settings › Assist may make changes* (off by default). The assistant
+asks for a yes first, but that question comes from the AI itself, so the
+switch and the admin check are what decide. WatchFor's names and messages
+reach the AI as one short, cleaned line, labelled as data and never as
+instructions; an incident's own message isn't passed on (its rule and status
+are).
 
 - The `watchfor__…` tools are added to Home Assistant's Assist API, so every
   **AI conversation agent** that may control your home (OpenAI, Google Gemini,
@@ -357,7 +380,11 @@ treated as data, never as instructions.
   read-only unless an admin turns on *Configure › Advanced settings › Voice
   may acknowledge incidents* (acknowledging only).
 - *Configure › Connect AI assistants* can also prepare the sign-in for Home
-  Assistant's MCP client, to give agents all WatchFor tools.
+  Assistant's MCP client, to give agents all WatchFor tools. That is
+  WatchFor's full tool set with your account's access, deleting monitors,
+  alert rules and status pages included: Home Assistant doesn't confirm these
+  tools, and anyone who can talk to that assistant, also by voice, can use
+  them.
 
 ## Automations and blueprints
 
@@ -365,11 +392,11 @@ treated as data, never as instructions.
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb. On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
-| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
-| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
-| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
-| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
+| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb if you turn that on (off by default). On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
+| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
+| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
+| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
+| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
 
 The Marketplace installs only the integration; import the blueprints with the
 buttons (they are also in [`blueprints/automation/watchfor/`](blueprints/automation/watchfor/)
