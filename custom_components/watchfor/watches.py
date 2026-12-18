@@ -1666,6 +1666,15 @@ class SystemHealthEvaluator(Evaluator):
         problems = 0
         items: list[ReportItem] = []
 
+        # Just started: nothing counts until the start grace is over. Repairs
+        # come back from storage before their integrations load and look
+        # again, integrations retry, update entities restore (a planned
+        # restart once opened a System health incident for a minute).
+        booted = self._booted_at
+        hold = min(self.restart_grace, STARTUP_HOLD_MAX)
+        starting = booted is not None and now - booted < hold
+        pending = False
+
         updates: list[str] = []
         # When each update first showed up: a restart resets last_changed,
         # so it is remembered (per version).
@@ -1690,6 +1699,9 @@ class SystemHealthEvaluator(Evaluator):
                 first_seen[state.entity_id] = record
                 dirty = True
             if now - first < self.update_age:
+                continue
+            if starting:
+                pending = True
                 continue
             title = str(
                 state.attributes.get("title")
@@ -1729,15 +1741,15 @@ class SystemHealthEvaluator(Evaluator):
                 )
             )
 
-        booted = self._booted_at
-        hold = min(self.restart_grace, STARTUP_HOLD_MAX)
-        starting = booted is not None and now - booted < hold
-        pending = False
         repairs: list[str] = []
         for issue in ir.async_get(self.hass).issues.values():
             if not issue.active or issue.dismissed_version is not None:
                 continue
             if issue.domain == DOMAIN or _restart_notice(issue):
+                continue
+            if starting:
+                # Also one from before the restart (its "created" is old).
+                pending = True
                 continue
             counts_from = issue.created + REPAIR_GRACE
             if booted is not None and issue.created >= booted:

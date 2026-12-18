@@ -555,6 +555,11 @@ def home_name(hass: HomeAssistant, options: Mapping[str, Any] | None = None) -> 
     return clean_text(hass.config.location_name or "", 120) or "Home"
 
 
+def install_facts() -> list[str]:
+    """What WatchFor shows about this install and learns only from POST /homes."""
+    return [VERSION, ha_version[:40]]
+
+
 def registration_body(
     hass: HomeAssistant,
     instance: str,
@@ -930,6 +935,10 @@ class HomeChannel:
         if self.active:
             self._sync_issues(str(self.data.get("state") or ""))
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
+            if self.data.get("sent_facts") != install_facts():
+                # Updated (the integration or Home Assistant): WatchFor shows
+                # the versions it was last told, so they go again.
+                self.manager.background(self._async_post_facts(), "watchfor home facts")
             # A report within 60 s of every load, in every state, even while
             # Home Assistant is still starting (checks not judged yet go as
             # unknown): WatchFor's "checks not reporting" counts from it.
@@ -1190,6 +1199,7 @@ class HomeChannel:
         self._set_data(
             registered=self._registered_with(str(c["key"]) for c in body["checks"]),
             private_sent=self.private,
+            sent_facts=install_facts(),
         )
         self._sync_issues(home.state)
         if claim is None or (status == CLAIM_LINKED and home.state in SWITCH_STATES):
@@ -1504,6 +1514,24 @@ class HomeChannel:
         """Every key this home ever registered (a preset key is never reused)."""
         return sorted({*(self.data.get("registered") or []), *keys})
 
+    async def _async_post_facts(self) -> None:
+        """POST /homes again (no claim): the versions, time zone and language.
+
+        Idempotent per install; WatchFor keeps the home's name and, once a
+        claim is linked, its own settings (it applies a claim's settings only
+        before that). A refusal is tried again at the next start.
+        """
+        now = dt_util.utcnow()
+        body = registration_body(self.hass, self.instance, self.entry.options)
+        try:
+            await self.manager.client.create_home(
+                body, idempotency_key=self._idempotency_key(body, now)
+            )
+        except WatchForError as err:
+            LOGGER.debug("Versions not sent to WatchFor: %s %s", err.status, err.reason)
+            return
+        self._set_data(sent_facts=install_facts())
+
     async def _async_post_private(self, private: bool, *, again: bool = True) -> bool:
         """POST /homes again with the new private setting (README §7).
 
@@ -1529,7 +1557,7 @@ class HomeChannel:
             self._set_data(checks_sig="")
             self._checks_later()
             return False
-        self._set_data(private_sent=private)
+        self._set_data(private_sent=private, sent_facts=install_facts())
         # A home already in WatchFor keeps its stored name; the alert titles
         # carry it, so it follows the mode too (best effort).
         try:
