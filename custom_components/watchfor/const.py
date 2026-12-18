@@ -15,7 +15,7 @@ from .api.client import normalize_server, same_origin
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.6.7"
+VERSION: Final = "0.7.0"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
