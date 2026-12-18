@@ -31,7 +31,7 @@ from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
 from .extras import TIP_IDS, upcoming_maintenance
-from .history import async_get_history
+from .history import async_get_history, async_watch_incidents
 from .latest import async_get_latest
 from .silenced import silenced_payload
 
@@ -92,6 +92,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe_status)
     websocket_api.async_register_command(hass, ws_history)
     websocket_api.async_register_command(hass, ws_latest)
+    websocket_api.async_register_command(hass, ws_watch_incidents)
     websocket_api.async_register_command(hass, ws_dismiss_tip)
 
 
@@ -534,3 +535,26 @@ async def ws_latest(
             connection.send_result(msg["id"], result)
             return
     connection.send_error(msg["id"], "not_found", "Unknown monitor")
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/watch/incidents",
+        probatio.Required("watch"): str,
+        probatio.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_watch_incidents(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """A home watch's own incidents of the last 30 days (0.6.6)."""
+    entries = _loaded_entries(hass, msg.get("entry_id"))
+    if not entries:
+        connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
+        return
+    connection.send_result(
+        msg["id"], await async_watch_incidents(hass, entries[0], msg["watch"])
+    )

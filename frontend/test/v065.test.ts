@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { homeRuleNames } from "../src/detail";
 import { entryStateText, entryTarget } from "../src/entry-row";
 import { importedBlueprint } from "../src/extras";
 import { capitalize, clockTime } from "../src/format";
@@ -202,7 +201,4 @@ describe("links and settings (0.6.5)", () => {
     expect(repairsPath({})).toBe("/config/repairs");
   });
 
-  it("a home's watch keeps the incidents of its own checks (problem and gone rules)", () => {
-    expect(homeRuleNames(["Water leak"])).toEqual(["Water leak", "Water leak: sensors gone"]);
-  });
 });

@@ -173,6 +173,8 @@ export class WatchforSettings extends LitElement {
     _tag: { state: true },
     _catalog: { state: true },
     _added: { state: true },
+    _stack: { state: true },
+    _ask: { state: true },
   };
   declare _section: SettingsSection;
   declare _data: SettingsPayload | null;
@@ -195,6 +197,12 @@ export class WatchforSettings extends LitElement {
   declare _catalog: WatchCatalog | null;
   /** Added right here ("Water leak added"), by key. */
   declare _added: Set<string>;
+  /** 0.6.6: the steps the person came through ("‹" goes back one; closing closes them all). */
+  declare _stack: SettingsSection[];
+  /** 0.6.6: leaving with unsaved edits waits for Save or Discard ("close" or "back"). */
+  declare _ask: "close" | "back" | null;
+  /** The dialog this one was opened from (a watch's Details): "‹" on the first step returns to it. */
+  private _onBack: (() => void) | null = null;
   hass: HomeAssistant | undefined;
   private _entryId: string | null = null;
   /** The watches of this entry, for "Your watches" (from the card that opened the dialog). */
@@ -210,6 +218,8 @@ export class WatchforSettings extends LitElement {
     this._tag = "";
     this._catalog = null;
     this._added = new Set();
+    this._stack = [];
+    this._ask = null;
   }
 
   private get g(): GoneStrings {
@@ -225,8 +235,17 @@ export class WatchforSettings extends LitElement {
   }
 
   /** Opens at a section; without the settings commands it goes to the integration's page instead. */
-  async show(hass: HomeAssistant, entryId: string | null | undefined, section: SettingsSection = "menu", watches: WatchRow[] = []): Promise<void> {
+  async show(
+    hass: HomeAssistant,
+    entryId: string | null | undefined,
+    section: SettingsSection = "menu",
+    watches: WatchRow[] = [],
+    back: (() => void) | null = null,
+  ): Promise<void> {
     this.hass = hass;
+    this._stack = [];
+    this._ask = null;
+    this._onBack = back;
     this._entryId = entryId ?? null;
     this._section = section;
     this._done = new Map();
@@ -260,6 +279,8 @@ export class WatchforSettings extends LitElement {
   }
 
   private _go(section: SettingsSection): void {
+    this._stack = [...this._stack, this._section];
+    this._ask = null;
     this._section = section;
     if (section === "watches" || section === "add_watch") void this._loadCatalog();
   }
@@ -287,6 +308,94 @@ export class WatchforSettings extends LitElement {
   close(): void {
     this.renderRoot.querySelector("dialog")?.close();
   }
+
+  /** What Save sends for the step shown (null: nothing to save there). */
+  private _changes(): Record<string, unknown> | null {
+    const dr = this._draft;
+    const d = this._data;
+    if (!dr || !d) return null;
+    switch (this._section) {
+      case "device_health":
+        return {
+          device_integrations: dr.devices,
+          battery_integrations: dr.batteries.filter((b) => dr.devices.includes(b)),
+          battery_threshold: dr.threshold,
+          ...(dr.offlineAfter !== null ? { unavailable_minutes: dr.offlineAfter } : {}),
+          ...(dr.media !== null ? { ignore_media_devices: dr.media } : {}),
+        };
+      case "monitors":
+        return { monitor_scope: dr.scope, monitor_tags: dr.tags, show_hosts: dr.hosts };
+      case "system_health":
+        return { update_days: dr.updateDays ?? d.system_health?.update_days ?? 7 };
+      default:
+        return null;
+    }
+  }
+
+  /** Edits on the step shown that aren't saved (0.6.6: leaving asks first). */
+  get dirty(): boolean {
+    const dr = this._draft;
+    if (!dr || !this._data) return false;
+    const base = settingsDraft(this._data);
+    const same = (a: readonly string[], b: readonly string[]) => [...a].sort().join("\n") === [...b].sort().join("\n");
+    switch (this._section) {
+      case "device_health":
+        return !same(dr.devices, base.devices) || !same(dr.batteries, base.batteries) || dr.threshold !== base.threshold || dr.offlineAfter !== base.offlineAfter || dr.media !== base.media;
+      case "monitors":
+        return dr.scope !== base.scope || !same(dr.tags, base.tags) || dr.hosts !== base.hosts || this._tag.trim() !== "";
+      case "system_health":
+        return dr.updateDays !== base.updateDays;
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * Leave the step shown (0.6.6): "back" one step (or to the dialog this one came from), or "close" the whole
+   * dialog. With unsaved edits it asks first, in the dialog: "Unsaved changes · Discard · Save".
+   */
+  private _leave(kind: "close" | "back"): void {
+    if (this.dirty) {
+      this._ask = kind;
+      void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".unsaved .btn:not(.text)")?.focus());
+      return;
+    }
+    this._doLeave(kind);
+  }
+
+  private _doLeave(kind: "close" | "back"): void {
+    this._ask = null;
+    if (kind === "back" && this._stack.length) {
+      this._reset();
+      this._section = this._stack[this._stack.length - 1]!;
+      this._stack = this._stack.slice(0, -1);
+      return;
+    }
+    const back = kind === "back" ? this._onBack : null;
+    this.close();
+    back?.();
+  }
+
+  /** A click on the backdrop (outside the dialog's box) leaves like Escape. */
+  private _backdrop = (ev: MouseEvent): void => {
+    const d = ev.currentTarget as HTMLDialogElement;
+    if (ev.target !== d) return;
+    const r = d.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) this._leave("close");
+  };
+
+  private _escape = (ev: Event): void => {
+    ev.preventDefault();
+    this._leave("close");
+  };
+
+  private _closed = (): void => {
+    this._section = "menu";
+    this._stack = [];
+    this._ask = null;
+    this._tag = "";
+    this._reset();
+  };
 
   private _reset(): void {
     if (this._data) this._draft = settingsDraft(this._data);
@@ -438,14 +547,7 @@ export class WatchforSettings extends LitElement {
         <button class="btn outline" @click=${this._all}>${t.allSettings}</button>
         <span class="spacer"></span>
         <button class="btn" ?disabled=${this._busy || !(dr.threshold >= 1 && dr.threshold <= 99)}
-          @click=${() =>
-            this._save({
-              device_integrations: dr.devices,
-              battery_integrations: dr.batteries.filter((b) => dr.devices.includes(b)),
-              battery_threshold: dr.threshold,
-              ...(dr.offlineAfter !== null ? { unavailable_minutes: dr.offlineAfter } : {}),
-              ...(dr.media !== null ? { ignore_media_devices: dr.media } : {}),
-            })}>
+          @click=${() => this._save(this._changes()!)}>
           ${this._busy ? t.saving : t.save}
         </button>
       </div>`;
@@ -489,7 +591,7 @@ export class WatchforSettings extends LitElement {
       <div class="actions">
         <button class="btn outline" @click=${this._all}>${t.allSettings}</button>
         <span class="spacer"></span>
-        <button class="btn" ?disabled=${this._busy} @click=${() => this._save({ monitor_scope: dr.scope, monitor_tags: dr.tags, show_hosts: dr.hosts })}>${this._busy ? t.saving : t.save}</button>
+        <button class="btn" ?disabled=${this._busy} @click=${() => this._save(this._changes()!)}>${this._busy ? t.saving : t.save}</button>
       </div>`;
   }
 
@@ -532,7 +634,7 @@ export class WatchforSettings extends LitElement {
       <div class="actions">
         <button class="btn outline" @click=${this._all}>${t.allSettings}</button>
         <span class="spacer"></span>
-        <button class="btn" ?disabled=${this._busy || !(days >= 1 && days <= 365)} @click=${() => this._save({ update_days: days })}>
+        <button class="btn" ?disabled=${this._busy || !(days >= 1 && days <= 365)} @click=${() => this._save(this._changes()!)}>
           ${this._busy ? t.saving : t.save}
         </button>
       </div>`;
@@ -625,17 +727,32 @@ export class WatchforSettings extends LitElement {
       add_watch: g.addWatchTitle,
     };
     const title = titles[this._section];
-    return html`<dialog aria-labelledby="wf-s-title" @close=${() => (this._section = "menu")}>
+    // "‹" only when there is somewhere to go back to: a step before this one, or the dialog it came from.
+    const canBack = this._stack.length > 0 || !!this._onBack;
+    return html`<dialog aria-labelledby="wf-s-title" @close=${this._closed} @cancel=${this._escape} @click=${this._backdrop}>
       <header>
-        ${this._section !== "menu"
-          ? html`<button class="icon-btn" aria-label=${t.back} title=${t.back} @click=${() => {
-              this._reset();
-              this._section = "menu";
-            }}>${icon(ICONS.chevronLeft)}</button>`
+        ${canBack
+          ? html`<button class="icon-btn back" aria-label=${t.back} title=${t.back} @click=${() => this._leave("back")}>${icon(ICONS.chevronLeft)}</button>`
           : html`<span class="status-icon">${icon(ICONS.settings)}</span>`}
         <h2 id="wf-s-title">${title}</h2>
-        <button class="icon-btn" aria-label=${t.close} title=${t.close} @click=${() => this.close()}>${icon(ICONS.close)}</button>
+        <button class="icon-btn" aria-label=${t.close} title=${t.close} @click=${() => this._leave("close")}>${icon(ICONS.close)}</button>
       </header>
+      ${this._ask
+        ? html`<div class="unsaved" role="alert">
+            <span>${g.unsavedChanges}</span>
+            <span class="spacer"></span>
+            <button class="btn text sm" @click=${() => {
+              const kind = this._ask ?? "close";
+              this._reset();
+              this._tag = "";
+              this._doLeave(kind);
+            }}>${g.discard}</button>
+            <button class="btn sm" ?disabled=${this._busy} @click=${() => {
+              const c = this._changes();
+              if (c) void this._save(c);
+            }}>${this._busy ? t.saving : t.save}</button>
+          </div>`
+        : nothing}
       <div class="body" tabindex="0" role="region" aria-labelledby="wf-s-title">
         ${!this._data || !this._draft ? nothing : this._body()}
       </div>
@@ -790,6 +907,17 @@ export class WatchforSettings extends LitElement {
         color: var(--wf-text);
         font: inherit;
       }
+      /* 0.6.6: leaving with unsaved edits asks here, never silently. */
+      .unsaved {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 20px 4px;
+        padding: 8px 8px 8px 12px;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--wf-warn) 14%, transparent);
+        font-size: var(--wf-fs-s);
+      }
       .ex {
         display: flex;
         align-items: center;
@@ -889,11 +1017,12 @@ export function openSettings(
   entryId: string | null | undefined,
   section: SettingsSection = "menu",
   watches: WatchRow[] = [],
+  back: (() => void) | null = null,
 ): void {
   let el = root.querySelector("watchfor-settings") as WatchforSettings | null;
   if (!el) {
     el = document.createElement("watchfor-settings") as WatchforSettings;
     root.appendChild(el);
   }
-  void el.show(hass, entryId, section, watches);
+  void el.show(hass, entryId, section, watches, back);
 }

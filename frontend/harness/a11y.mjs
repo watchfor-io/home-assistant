@@ -11,7 +11,7 @@ const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 let total = 0;
 // 0.6.5: failing integrations (rows open, Ignore menu open), System health's settings, the Watches dialog, the start grace.
-const V065 = { v2sysint: "&scenario=owner&variant=sysint", v2sysmenu: "&scenario=owner&variant=sysint", v2system: "&scenario=owner&variant=sysint", v2watches: "&scenario=owner&variant=sysint", v2start: "&scenario=owner&variant=sysint-start" };
+const V065 = { v2unsaved: "&scenario=owner&variant=sysint", v2sysinc: "&scenario=owner&variant=sysint", v2sysint: "&scenario=owner&variant=sysint", v2sysmenu: "&scenario=owner&variant=sysint", v2system: "&scenario=owner&variant=sysint", v2watches: "&scenario=owner&variant=sysint", v2start: "&scenario=owner&variant=sysint-start" };
 for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)]) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -62,6 +62,18 @@ for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "
       await page.waitForTimeout(600);
       await page.locator("watchfor-panel-card").nth(2).locator("watchfor-detail").getByRole("button", { name: "Edit this watch" }).click();
       await page.waitForTimeout(400);
+    }
+    if (view === "v2unsaved") {
+      // 0.6.6: unsaved edits, then Escape: the dialog asks.
+      await page.locator("watchfor-panel-card").nth(2).locator(".pfoot").getByRole("button", { name: "Change" }).click();
+      await page.waitForTimeout(400);
+      await page.locator("watchfor-panel-card").nth(2).locator("watchfor-settings dialog[open]").getByRole("button", { name: "Only MQTT" }).click();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    if (view === "v2sysinc") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
+      await page.waitForTimeout(700);
     }
     if (view === "v2watches") {
       await page.locator("watchfor-panel-card").nth(2).locator(".pfoot").getByRole("button", { name: "Edit watches" }).click();

@@ -8,7 +8,7 @@ points, and keep the answer in memory for 2–10 minutes (bounded cache).
 from __future__ import annotations
 
 from collections import OrderedDict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import time
 from typing import TYPE_CHECKING, Any, Final
 
@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from . import describe
 from .api import Incident, WatchForError, parse_datetime
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, LOGGER, with_query
 
 if TYPE_CHECKING:
     from .coordinator import WatchForConfigEntry
@@ -169,6 +169,108 @@ def recent_incidents(
             }
         )
     return result
+
+
+# A home watch's incidents (0.6.6): the home monitor's of the last 30 days whose
+# rule carries one of the watch's check names, newest first.
+WATCH_INCIDENTS_DAYS: Final = 30
+WATCH_INCIDENTS_SHOWN: Final = 5
+WATCH_INCIDENTS_READ: Final = 100
+DATA_WATCH_INCIDENTS: Final = f"{DOMAIN}_watch_incidents"
+
+
+def watch_rule_names(check_names: list[str]) -> set[str]:
+    """The rules WatchFor gives a home's checks: "<name>" and "<name>: sensors gone"."""
+    return {n for name in check_names for n in (name, f"{name}: sensors gone")}
+
+
+async def async_watch_incidents(
+    hass: HomeAssistant, entry: WatchForConfigEntry, watch: str
+) -> dict[str, Any]:
+    """A home watch's own incidents, warnings too (0.6.6).
+
+    Read from the home monitor's incident list (one read a minute, shared by
+    every watch of the entry) and kept to the rules named after the watch's
+    checks: WatchFor's incidents carry the rule's name, not the check's key.
+    """
+    runtime = entry.runtime_data
+    home = runtime.heartbeats.home
+    names = home.check_names().get(watch) if home.active else None
+    home_url = str(home.data.get("dashboard_url") or "")
+    all_url = with_query(home_url, tab="incidents") if home_url else None
+    if not home.active or not home.monitor_id:
+        return {"watch": watch, "supported": False, "incidents": [], "total": 0}
+    if not names:
+        return {
+            "watch": watch,
+            "supported": True,
+            "incidents": [],
+            "total": 0,
+            "all_url": all_url,
+        }
+    cache: dict[str, tuple[float, list[Incident]]] = hass.data.setdefault(
+        DATA_WATCH_INCIDENTS, {}
+    )
+    now_mono = time.monotonic()
+    hit = cache.get(entry.entry_id)
+    if hit is not None and hit[0] > now_mono:
+        listed = hit[1]
+    else:
+        budget: list[float] = hass.data.setdefault(DATA_BUDGET, [])
+        budget[:] = [t for t in budget if now_mono - t < 60]
+        if len(budget) >= FETCHES_PER_MINUTE:
+            return {
+                "watch": watch,
+                "supported": True,
+                "error": "rate_limited",
+                "incidents": [],
+                "total": 0,
+                "all_url": all_url,
+            }
+        budget.append(now_mono)
+        try:
+            listed = await runtime.client.list_incidents(
+                monitor_id=home.monitor_id,
+                since=dt_util.utcnow() - timedelta(days=WATCH_INCIDENTS_DAYS),
+                max_items=WATCH_INCIDENTS_READ,
+            )
+        except WatchForError as err:
+            return {
+                "watch": watch,
+                "supported": True,
+                "error": err.code or "unavailable",
+                "incidents": [],
+                "total": 0,
+                "all_url": all_url,
+            }
+        cache[entry.entry_id] = (now_mono + TITLES_TTL, listed)
+    wanted = watch_rule_names(names)
+    lang = describe.language(hass)
+    mine = sorted(
+        (i for i in listed if i.rule_name in wanted),
+        key=lambda i: i.started_at or datetime.min.replace(tzinfo=UTC),
+        reverse=True,
+    )
+    return {
+        "watch": watch,
+        "supported": True,
+        "total": len(mine),
+        "all_url": all_url,
+        "incidents": [
+            {
+                "id": i.id,
+                "title": describe.incident_title(lang, i, monitor=False),
+                "rule_name": i.rule_name,
+                "reason": i.reason or i.detected or None,
+                "severity": i.severity,
+                "status": i.status,
+                "started_at": i.started_at.isoformat() if i.started_at else None,
+                "resolved_at": i.resolved_at.isoformat() if i.resolved_at else None,
+                "url": runtime.client.dashboard_url(f"/incidents/{i.id}"),
+            }
+            for i in mine[:WATCH_INCIDENTS_SHOWN]
+        ],
+    }
 
 
 async def _listed_incidents(

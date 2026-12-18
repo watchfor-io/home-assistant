@@ -22,9 +22,24 @@ import { baseStyles } from "./styles";
 import type { HistoryPayload, HomeAssistant, WfWatch } from "./types";
 import { markResolved, pinned, togglePin } from "./viewstate";
 
-/** The rule names WatchFor gives a home's checks: "Water leak", and "Water leak: sensors gone" (www alert-settings.ts). */
-export function homeRuleNames(checkNames: readonly string[]): string[] {
-  return checkNames.flatMap((n) => [n, `${n}: sensors gone`]);
+/** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
+export interface WatchIncidents {
+  watch: string;
+  supported: boolean;
+  total: number;
+  all_url?: string | null;
+  error?: string | null;
+  incidents: {
+    id: number | string;
+    title?: string | null;
+    rule_name?: string | null;
+    reason?: string | null;
+    severity?: string | null;
+    status?: string | null;
+    started_at?: string | null;
+    resolved_at?: string | null;
+    url?: string | null;
+  }[];
 }
 
 export class WatchforDetail extends LitElement {
@@ -33,6 +48,7 @@ export class WatchforDetail extends LitElement {
     _h24: { state: true },
     _h30: { state: true },
     _scoped: { state: true },
+    _wInc: { state: true },
     _busy: { state: true },
     _pins: { state: true },
     _openIncidents: { state: true },
@@ -51,6 +67,10 @@ export class WatchforDetail extends LitElement {
    * and the home's uptime isn't this watch's (not shown). Null otherwise.
    */
   declare _scoped: string[] | null;
+  /** 0.6.6, a home's watch: its incidents (undefined while reading, null when they can't be read). */
+  declare _wInc: WatchIncidents | null | undefined;
+  /** What the dialog last showed (Settings' "‹" opens it again). */
+  private _last: { item: Item; incidents: IncidentRow[]; opts: { homeMonitorId?: string | null } } | null = null;
   declare _busy: string;
   declare _pins: string[];
   hass: HomeAssistant | undefined;
@@ -110,12 +130,25 @@ export class WatchforDetail extends LitElement {
         if (this._item?.key === item.key) this._latest = p;
       });
     }
-    // A watch of a home has no monitor of its own: the home's, kept to its checks' incidents (0.6.5).
-    const own = item.kind === "monitors" ? item.id : item.kind === "watches" ? (item.w.monitor_id ?? null) : null;
+    this._last = { item, incidents, opts };
+    // A home's watch: its own incidents (warnings too) from the home monitor's list (0.6.6). The monitor a watch
+    // had before its home (retired, no history any more) is never read: it said "No downtime" all along.
     const names = item.kind === "watches" ? (item.w.check_names ?? []).filter((n) => typeof n === "string" && n) : [];
-    const home = !own && item.kind === "watches" && names.length && opts.homeMonitorId ? opts.homeMonitorId : null;
-    this._scoped = home ? homeRuleNames(names) : null;
-    const monitorId = own ?? home;
+    const home = item.kind === "watches" && names.length > 0 && !!opts.homeMonitorId;
+    this._scoped = home ? names : null;
+    this._wInc = undefined;
+    if (home && item.kind === "watches") {
+      const watch = String(item.w.id);
+      void hass
+        .callWS<WatchIncidents>({ type: "watchfor/watch/incidents", watch, ...(item.entryId ? { entry_id: item.entryId } : {}) })
+        .then((r) => {
+          if (this._item?.key === item.key) this._wInc = r;
+        })
+        .catch(() => {
+          if (this._item?.key === item.key) this._wInc = null;
+        });
+    }
+    const monitorId = item.kind === "monitors" ? item.id : item.kind === "watches" && !home ? (item.w.monitor_id ?? null) : null;
     if (monitorId && historySupported()) {
       if (item.kind === "monitors" && hasResponseTime(item.m)) {
         void fetchHistory(hass, monitorId, item.entryId, "24h").then((p) => {
@@ -131,6 +164,12 @@ export class WatchforDetail extends LitElement {
       if (d && !d.open) d.showModal();
     });
   }
+
+  /** Settings' "‹" (0.6.6): back to this dialog, as it was. */
+  private _reopen = (): void => {
+    const last = this._last;
+    if (last && this.hass) this.show(last.item, this.hass, last.incidents, last.opts);
+  };
 
   /** Fresh data for the item that is open (same key): status and incidents update, history stays. */
   refresh(item: Item, incidents: IncidentRow[]): void {
@@ -496,6 +535,26 @@ export class WatchforDetail extends LitElement {
         height: 16px;
       }
       /* 0.6.5: why a watch has no verdict yet (one sentence, readable size). */
+      .winc .all-inc {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 8px;
+        font-size: var(--wf-fs-s);
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+        text-decoration: none;
+      }
+      .winc .all-inc:hover {
+        text-decoration: underline;
+      }
+      .winc .all-inc .icon {
+        width: 14px;
+        height: 14px;
+      }
+      .open-now {
+        color: color-mix(in srgb, var(--wf-warn) 55%, var(--wf-text));
+        font-weight: var(--wf-fw-medium);
+      }
       .note.pend {
         display: flex;
         align-items: flex-start;
@@ -875,7 +934,7 @@ export class WatchforDetail extends LitElement {
     }
     return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
       this.close();
-      if (this.hass) openSettings(this.renderRoot, this.hass, i.entryId, section);
+      if (this.hass) openSettings(this.renderRoot, this.hass, i.entryId, section, [], this._reopen);
     }}>${icon(ICONS.settings)}${t.editThisWatch}</button>`;
   }
 
@@ -952,7 +1011,7 @@ export class WatchforDetail extends LitElement {
     const settings = (ev: Event) => {
       ev.preventDefault();
       this.close();
-      if (this.hass) openSettings(this.renderRoot, this.hass, this._item?.entryId, "device_health");
+      if (this.hass) openSettings(this.renderRoot, this.hass, this._item?.entryId, "device_health", [], this._reopen);
     };
     // "Ignored: 1 · Not counted: 1": left out by hand, and TVs the switch doesn't count (the list says which).
     const chip = leftOutChip(ignored, notCounted, t);
@@ -999,7 +1058,9 @@ export class WatchforDetail extends LitElement {
         const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now);
         return why ? html`<div><div class="note pend" role="note">${icon(ICONS.pending, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;
       }
-      return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
+      // 0.6.6: "What's wrong" only when something is; an OK watch says what it checks.
+      const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
+      return w.reason ? html`<div><h3>${heading}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
     }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
@@ -1099,33 +1160,64 @@ export class WatchforDetail extends LitElement {
     </div>`;
   }
 
+  /** One incident: how bad, what happened, when it started, how long (or open now), and its page in WatchFor. */
+  private _incRow(
+    x: { severity?: string | null; started_at?: string | null; resolved_at?: string | null; url?: string | null },
+    title: string,
+    why: string | null,
+    open = false,
+  ): TemplateResult {
+    const t = this.t;
+    const g = goneStrings(languageOf(this.hass));
+    const start = toMillis(x.started_at ?? null);
+    const end = toMillis(x.resolved_at ?? null);
+    const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
+    const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
+    const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
+    const url = safeUrl(x.url ?? null);
+    const when = relativeTime(x.started_at ?? null, Date.now(), t);
+    return html`<li class="inc">
+      <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
+      <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
+      <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[when, dur].filter(Boolean).join(" · ")}</span>
+      ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
+    </li>`;
+  }
+
+  /**
+   * A home's watch (0.6.6): its own incidents of the last 30 days, warnings too, newest first (at most 5), each
+   * with how bad, what happened, when, how long and its WatchFor page; "All incidents" opens the home's list.
+   */
+  private _watchIncidents(lang: string): TemplateResult | typeof nothing {
+    const t = this.t;
+    const g = goneStrings(lang);
+    const r = this._wInc;
+    if (r === undefined) return html`<div aria-busy="true"><h3>${t.recentIncidents}</h3><div class="ph" style="height:24px"></div></div>`;
+    if (r === null || !r.supported) return nothing;
+    const all = safeUrl(r.all_url ?? null);
+    const name = this._item?.name ?? "";
+    const rows = r.incidents.slice(0, 5);
+    return html`<div class="winc">
+      <h3>${t.recentIncidents}</h3>
+      ${rows.length
+        ? html`<ul class="items">${rows.map((x) => {
+            // Its own check's incident carries the watch's name: what happened leads.
+            const title = x.reason && (!x.title || x.title === name || x.rule_name === name) ? x.reason : x.title || x.reason || t.incident;
+            return this._incRow(x, title, null, !x.resolved_at);
+          })}</ul>`
+        : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
+      ${all ? html`<a class="all-inc" href=${all} target="_blank" rel="noopener noreferrer">${g.allIncidents}${r.total > rows.length ? ` (${r.total})` : ""}${icon(ICONS.open)}</a>` : nothing}
+    </div>`;
+  }
+
   private _incidents(lang: string): TemplateResult | typeof nothing {
+    if (this._scoped) return this._watchIncidents(lang);
     const t = this.t;
     const h = this._h30;
     if (!h) return nothing;
-    const scoped = this._scoped;
-    const all = h.recent_incidents ?? [];
-    const list = (scoped ? all.filter((x) => !!x.rule_name && scoped.includes(x.rule_name)) : all).slice(0, 5);
-    // A home's watch: its own incidents, warnings too ("No downtime" said nothing about them).
-    if (scoped && !list.length) return html`<div><h3>${t.recentIncidents}</h3><div class="note">${goneStrings(lang).noIncidents30d}</div></div>`;
+    const list = (h.recent_incidents ?? []).slice(0, 5);
     if (list.length) {
-      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => {
-        const start = toMillis(x.started_at ?? null);
-        const end = toMillis(x.resolved_at ?? null);
-        const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
-        const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
-        const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
-        // A home's watch: its own checks' incidents carry its name; what happened leads instead (0.6.5).
-        const own = !!scoped && !!x.reason && x.title === this._item?.name;
-        const title = own ? x.reason! : x.title || t.incident;
-        const url = safeUrl(x.url ?? null);
-        return html`<li class="inc">
-          <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
-          <span class="n">${title}${!own && x.reason && x.reason !== title ? html`<span class="why">${x.reason}</span>` : nothing}</span>
-          <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${dur ?? ""}</span>
-          ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
-        </li>`;
-      })}</ul></div>`;
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, x.reason ?? null))}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length

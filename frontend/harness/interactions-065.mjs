@@ -200,7 +200,8 @@ async function leaves(pg, name, path) {
   check("…a built-in check's Change opens its section", ((await s.locator("h2").textContent()) ?? "").trim() === "System health: what's counted");
   await s.getByRole("button", { name: "Back" }).click();
   await pg.waitForTimeout(150);
-  check("…Back returns to the menu", (await s.locator(".mi").count()) === 5);
+  // 0.6.6: back where it came from (the Watches list), not the settings menu.
+  check("…Back returns to the Watches list", ((await s.locator("h2").first().textContent()) ?? "").trim() === "Watches");
   await pg.keyboard.press("Escape");
   await hh.locator(".pfoot").getByRole("button", { name: "Add a watch" }).click();
   await pg.waitForTimeout(400);
