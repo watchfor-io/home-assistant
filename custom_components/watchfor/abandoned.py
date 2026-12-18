@@ -28,6 +28,7 @@ from .const import (
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     DOMAIN,
+    entry_page_url,
 )
 from .watches import AbandonedIntegration, StuckIntegration
 
@@ -143,6 +144,8 @@ def async_sync_stuck_issues(
                 "moved": moved,
                 "since": since,
                 "domain": info.domain,
+                # 0.6.5: that very entry, not the integration's list.
+                "entry_url": entry_page_url(info.domain, info.entry_id),
             },
             data=data,
         )

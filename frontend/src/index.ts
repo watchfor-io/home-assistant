@@ -4,6 +4,7 @@ import { MONITOR_CARD_TYPE, STATUS_CARD_TYPE } from "./config";
 import { statusSource } from "./data";
 import { WatchforConfirm } from "./confirm";
 import { WatchforDetail } from "./detail";
+import { WatchforEntryRow } from "./entry-row";
 import { WatchforGone } from "./gone";
 import { WatchforIgnore } from "./ignore";
 import { WatchforSettings } from "./settings";
@@ -36,6 +37,7 @@ define("watchfor-detail", WatchforDetail);
 define("watchfor-settings", WatchforSettings);
 define("watchfor-confirm", WatchforConfirm);
 define("watchfor-ignore", WatchforIgnore);
+define("watchfor-entry-row", WatchforEntryRow);
 define("watchfor-gone", WatchforGone);
 define("ll-strategy-dashboard-watchfor", WatchforDashboardStrategy as unknown as CustomElementConstructor);
 

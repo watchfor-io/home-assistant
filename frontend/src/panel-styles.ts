@@ -183,6 +183,18 @@ export const panelStyles = css`
     min-height: 28px;
     padding: 0 12px;
   }
+  .empty .add-int {
+    margin-top: 10px;
+  }
+  /* 0.6.5: the long-offline nudge: the name first, the question under it (calm, never an alert). */
+  .xtip.lo .xh {
+    font-size: var(--wf-fs-m);
+    color: var(--wf-text);
+  }
+  .xtip.lo .xtt {
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+  }
   .more {
     margin-top: 12px;
   }
@@ -680,6 +692,8 @@ export const panelStyles = css`
   }
   .kpi {
     display: grid;
+    /* Rows from the top: a tile without a line keeps its value level with the others (0.6.5). */
+    align-content: start;
     gap: 3px;
     min-width: 0;
     padding: 12px 14px;
@@ -951,6 +965,11 @@ export const panelStyles = css`
   .dev-list li + li {
     border-top: 1px solid var(--wf-divider);
   }
+  /* 0.6.5: a failing integration lays out its own row. */
+  .dev-list li.ent {
+    display: block;
+    padding: 8px 0;
+  }
   .dev-list .icon {
     width: 16px;
     height: 16px;
@@ -1032,6 +1051,13 @@ export const panelStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* 0.6.5: why there is no verdict yet ends in when: two lines rather than losing the time. */
+  .ws.pend {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
   .wtile.tone-error .ws {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
@@ -1632,7 +1658,7 @@ export const panelStyles = css`
       margin-left: 8px;
     }
     /* Narrow: the name keeps the width, "since …" / the hint goes under it, Ignore stays on the right. */
-    .dev-list li:not(.ghost):not(.grp):not(.more-note) {
+    .dev-list li:not(.ghost):not(.grp):not(.more-note):not(.ent) {
       grid-template-columns: 18px minmax(0, 1fr) auto;
       row-gap: 2px;
     }

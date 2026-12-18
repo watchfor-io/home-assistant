@@ -4,6 +4,85 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.5 — unreleased
+
+### Changed
+
+- **A failing integration says what's wrong and what you can do.** "System
+  health — 1 integration failing · Frontier Silicon" told nobody anything.
+  The row now reads "Hue Bridge · Philips Hue", then in plain words what
+  fails ("Failed to set up — it won't retry by itself", "Can't connect —
+  the device seems off. Home Assistant retries on its own", "Needs you to
+  sign in again"), then Home Assistant's own words on one muted line (tap
+  for all of it). One button opens its device (or the integration when it
+  has several), and Ignore offers "until it's back", "for 24 hours" or
+  "for good", each with an Undo and a row in Ignored & paused. Home
+  Assistant's words stay in Home Assistant: they can hold an address on
+  your network, and WatchFor never gets them.
+- **A device Home Assistant can't reach is a device offline, not a broken
+  integration.** An integration that retries (or isn't set up) because its
+  device on your network is off counts under Device health's "Devices
+  offline", with its delay and its Ignore. System health keeps what is
+  Home Assistant's own: setup errors, sign-ins, updates, repairs, cloud
+  services and integrations without devices. When Device health doesn't
+  watch that integration, System health still counts it.
+- **Your decisions count in System health too.** An integration whose
+  devices you all ignored for good, or that are TVs, speakers, consoles or
+  internet radios you don't count, no longer fails System health.
+- **Out of reach for a long time: a calm question, never silence.** A
+  device that hasn't worked for over a week no longer counts as a problem,
+  but it doesn't vanish either: Needs attention asks "Still offline after
+  12 days: remove it or fix it?" with Open device and Ignore for good.
+- **No more "Unknown".** A watch without a verdict says why and until when:
+  "Checking after restart, from 19:42" on its tile, and in its dialog "Home
+  Assistant just started. System health is judged from 19:42, so a restart
+  can't raise a false alarm." Also "Waiting for the first check", "Waiting
+  for a sensor", "Checked by WatchFor". System health is judged 5 minutes
+  after Home Assistant has started.
+- **Add and edit watches without leaving the dashboard.** "Add a watch"
+  opens a short list of what this home can watch in one click: sensors
+  found that nothing watches yet, and built-in checks that are off.
+  "Edit watches" lists your watches with where each one is changed; any
+  other rule is still Home Assistant's Configure › Add a watch.
+- **"Edit this watch" opens that watch's own settings.** System health has
+  its own page now (after how many days an update counts, the integrations
+  it leaves out, each with Count it again); Device health and Zigbee open
+  Device health's. A watch of your own still opens Configure (Home
+  Assistant has no link into it), and "Home Assistant online" has nothing
+  to change, so it has no Edit.
+- **A home's watch lists its own incidents.** The dialog listed "No
+  downtime in the last 30 days" while System health had two warnings. It
+  now lists the incidents of that watch's checks, warnings too, each
+  linked to WatchFor.
+- **Every fact once at the top.** "All good" says it all: no "39 monitors
+  up · 2 hosts online · 5 watches OK" under it. The tiles keep their value
+  and add a line only when it says something more ("1 down · 1 paused",
+  "System health: checking after restart, from 19:42"), not "all 39
+  monitors up", "all 2 servers online" or "All clear" under "None". The
+  green dot beside "Online" and the panel headers' counts (the tiles show
+  them) are gone, and a watch's dialog says "What's wrong" once, above its
+  list. The footer says whose scope it is: "Device health watches 5 of 7
+  integrations".
+
+### Fixed
+
+- **Links land where they say, and Back comes back.** Home Assistant's own
+  back arrow went to the Integrations or Devices list, not back to
+  WatchFor; it returns to the dashboard now, and so does the browser's
+  Back. Also: "Choose sensors" opens the sensor picker, not the top of the
+  dialog; a pinned monitor opens its Details like its tile; "Settings ›
+  Repairs" is a link; "Paused in WatchFor" has its Resume; the panel offers
+  "Add integration" when WatchFor isn't set up yet; "Ask again" stays in
+  place with an Undo; the automation tip opens a new automation when its
+  blueprint is imported already (importing it twice was a dead end); a
+  watch's "Open in Home Assistant" opens the watch, not its monitor; with
+  two organizations, Home health's links open the one with the watches.
+- **Repairs and notifications link inside Home Assistant.** "Integration
+  isn't starting" opens that very integration entry; the "sensors gone"
+  notification opens Settings › Repairs directly; the Zigbee2MQTT link is
+  offered only when the add-on is installed; the alerting link respects
+  your own WatchFor server.
+
 ## 0.6.4 — unreleased
 
 ### Changed

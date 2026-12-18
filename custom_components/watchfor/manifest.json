@@ -6,6 +6,7 @@
     "backup",
     "cloud",
     "frontend",
+    "hassio",
     "llm",
     "lovelace",
     "mqtt"
@@ -29,5 +30,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/watchfor-io/home-assistant/issues",
   "requirements": [],
-  "version": "0.6.4"
+  "version": "0.6.5"
 }

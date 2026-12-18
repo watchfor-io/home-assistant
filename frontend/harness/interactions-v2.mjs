@@ -415,7 +415,7 @@ await p3.close();
   let pg = await open();
   await pg.locator("watchfor-panel-card").first().getByRole("button", { name: "WatchFor settings" }).click();
   await pg.waitForTimeout(300);
-  check("headline gear opens the settings menu", (await dlg(pg).evaluate((d) => d.open)) && (await dlg(pg).locator(".mi").count()) === 4);
+  check("headline gear opens the settings menu (watches, device health, system health, monitors, all)", (await dlg(pg).evaluate((d) => d.open)) && (await dlg(pg).locator(".mi").count()) === 5, String(await dlg(pg).locator(".mi").count()));
   await dlg(pg).locator(".mi", { hasText: "Device health" }).click();
   await pg.waitForTimeout(200);
   check("…Device health: two lists, every integration", (await dlg(pg).locator("fieldset").first().locator("input[type=checkbox]").count()) === 5);
@@ -426,17 +426,20 @@ await p3.close();
   check("…Only MQTT + Save sends both lists and the threshold", JSON.stringify((await sent(pg))[0]) === JSON.stringify({ device_integrations: ["mqtt"], battery_integrations: ["mqtt"], battery_threshold: 20, unavailable_minutes: 15, ignore_media_devices: false }), JSON.stringify(await sent(pg)));
   check("…and closes", !(await dlg(pg).evaluate((d) => d.open)));
 
-  // Home health footer: scope + Change → device health section; Add a watch → Home Assistant's page for this entry.
+  // Home health footer: scope + Change → device health section; Add a watch → the card's own "Add a watch" (0.6.5).
   const hh = pg.locator("watchfor-panel-card").nth(2);
-  check("Home health shows what it watches", /Watching 5 of 7 integrations/.test((await hh.locator(".pfoot").textContent()) ?? ""));
+  check("Home health says whose scope it is", /Device health watches 5 of 7 integrations/.test((await hh.locator(".pfoot").textContent()) ?? ""), (await hh.locator(".pfoot").textContent()) ?? "");
   await hh.locator(".pfoot").getByRole("button", { name: "Change" }).click();
   await pg.waitForTimeout(300);
   check("…Change opens the device health settings", (await dlg(pg, 2).locator("h2").textContent())?.includes("Device health"));
   await dlg(pg, 2).getByRole("button", { name: "Ask again" }).click();
   await pg.waitForTimeout(400);
   check("…a kept integration can be suggested again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unkeep: "shelly" }));
-  await hh.locator(".pfoot").getByRole("button", { name: "Change" }).click();
-  await pg.waitForTimeout(300);
+  // 0.6.5: in place, with Undo (it used to save and close the whole dialog).
+  check("…the dialog stays open and the line offers Undo", (await dlg(pg, 2).evaluate((d) => d.open)) && /Shelly · checked again/.test((await dlg(pg, 2).textContent()) ?? ""));
+  await dlg(pg, 2).getByRole("button", { name: "Undo" }).click();
+  await pg.waitForTimeout(400);
+  check("…Undo keeps watching it again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ keep_watching: "shelly" }), JSON.stringify((await sent(pg)).at(-1)));
   await dlg(pg, 2).getByRole("button", { name: "Include again" }).first().click();
   await pg.waitForTimeout(400);
   check("…an excluded device can be included again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ include_device: "dev-old" }));
@@ -457,9 +460,9 @@ await p3.close();
   check("…and can be checked again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unsnooze_device: "dev-garage" }));
   await dlg(pg, 2).getByRole("button", { name: "Close" }).click();
   await pg.waitForTimeout(200);
-  await hh.locator(".pfoot").getByRole("link", { name: "Add a watch" }).click();
-  await pg.waitForTimeout(200);
-  check("…Add a watch goes to Home Assistant's page for this entry", (await pg.evaluate(() => location.pathname + location.hash)) === "/config/integrations/integration/watchfor#config_entry=entry_owner", await pg.evaluate(() => location.pathname + location.hash));
+  await hh.locator(".pfoot").getByRole("button", { name: "Add a watch" }).click();
+  await pg.waitForTimeout(300);
+  check("…Add a watch opens the card's own Add a watch (stays in the panel)", (await dlg(pg, 2).locator("h2").textContent())?.trim() === "Add a watch" && (await pg.evaluate(() => location.pathname)) !== "/config/integrations/integration/watchfor");
   await pg.close();
 
   // Monitors: choose what's shown, with tags.
@@ -489,9 +492,9 @@ await p3.close();
   check("detail: Ignore → stop checking a device", Object.keys((await sent(pg)).at(-1) ?? {})[0] === "exclude_device", JSON.stringify((await sent(pg)).at(-1)));
   check("detail: …the line offers Undo in place", (await det.locator("li.ghost").getByRole("button", { name: "Undo" }).count()) === 1);
   check("detail: each device opens in Home Assistant", (await det.getByRole("link", { name: /^Open in Home Assistant: / }).count()) > 0);
-  await det.getByRole("link", { name: "Edit this watch" }).click();
-  await pg.waitForTimeout(300);
-  check("detail: Edit this watch → Home Assistant's page for this entry", (await pg.evaluate(() => location.hash)) === "#config_entry=entry_owner");
+  await det.getByRole("button", { name: "Edit this watch" }).click();
+  await pg.waitForTimeout(400);
+  check("detail: Edit this watch (Device health) → its own settings here", ((await det.locator("watchfor-settings h2").textContent()) ?? "").includes("Device health"));
   await pg.close();
 
   // Without the settings commands (older integration): the gear goes to the integration page.

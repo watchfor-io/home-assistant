@@ -717,7 +717,9 @@ class Z2mAvailabilityFlow(RepairsFlow):
         return {
             "hours": str(facts.get("hours", 25)),
             "count": str(facts.get("sensors", 0)),
-            "url": str(facts.get("url") or "/hassio/ingress/45df7312_zigbee2mqtt"),
+            # Only a link that works: Zigbee2MQTT's own, or the add-on's
+            # page when that add-on is installed (0.6.5); else none.
+            "url": str(facts.get("url") or ""),
         }
 
     async def async_step_turn_on(
@@ -779,8 +781,10 @@ class Z2mAvailabilityFlow(RepairsFlow):
         tip = self._tip()
         if tip is None:
             return self.async_abort(reason="z2m_unknown")
+        placeholders = self._placeholders(tip)
         return self.async_abort(
-            reason="z2m_in_z2m", description_placeholders=self._placeholders(tip)
+            reason="z2m_in_z2m" if placeholders["url"] else "z2m_in_z2m_no_link",
+            description_placeholders=placeholders,
         )
 
     async def async_step_not_now(

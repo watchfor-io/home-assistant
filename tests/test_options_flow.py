@@ -894,7 +894,11 @@ async def test_ai_step_prepares_mcp_credentials(
         result = await _configure(hass, result, {"advanced": {"prepare_mcp": True}})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "mcp_ready"
-    assert "domain=mcp" in result["description_placeholders"]["start_url"]
+    # Home Assistant's own "add integration", no My redirect (0.6.5).
+    assert (
+        result["description_placeholders"]["start_url"]
+        == "/config/integrations/dashboard/add?domain=mcp"
+    )
     get_id.assert_awaited_once()
     domain, credential = import_credential.await_args.args[1:3]
     assert domain == "mcp"

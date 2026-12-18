@@ -89,6 +89,12 @@ export interface WfWatchItem {
   hint?: "tv" | "speaker" | "console" | string | null;
   /** 0.3.3+: listed but not counted (a TV left out by the TVs-and-speakers switch). */
   quiet?: boolean | null;
+  /** 0.6.5+, a failing integration (local only): its entry, its title, why it fails, Home Assistant's own words, its devices. */
+  entry_id?: string | null;
+  title?: string | null;
+  entry_state?: "unreachable" | "retrying" | "reauth" | "setup_error" | "migration_error" | string | null;
+  detail?: string | null;
+  device_ids?: string[] | null;
 }
 
 /** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */
@@ -149,6 +155,11 @@ export interface WfWatch {
   waiting_for?: { entity_id: string; name: string }[] | null;
   /** 0.5.0+: its monitor was paused in WatchFor by a person (Home Assistant sends nothing). */
   paused_in_watchfor?: boolean | null;
+  /** 0.6.5+: why it has no verdict (starting, first_check, waiting_for_sensor, …) and until when, if known. */
+  pending?: string | null;
+  pending_until?: string | null;
+  /** 0.6.5+, home mode: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
+  check_names?: string[] | null;
   /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
   gone_mode?: string | null;
   fix_url?: string | null;
@@ -260,17 +271,34 @@ export interface WfEntry {
   extras?: WfExtras | null;
   /** 0.5.0+: the Zigbee2MQTT Availability tip (null when there's nothing to offer). */
   z2m_availability?: WfZ2mAvailability | null;
+  /** 0.6.0+: the home in WatchFor; 0.6.5+ also its monitor (a home-mode watch's incidents are that monitor's). */
+  home?: { mode?: string | null; state?: string | null; url?: string | null; last_report_at?: string | null; monitor_id?: string | null } | null;
+  /** 0.6.5+: integrations Device health can't reach for a long time (a gentle nudge, never an alert). */
+  long_offline?: WfLongOffline[] | null;
   /** 0.5.0+: Ignored & paused, and the "silenced for a while" reminder. */
   silenced?: { rows?: WfSilencedRow[] | null; reminder?: { count: number; signature: string } | null } | null;
 }
 
+/** 0.6.5+: an integration whose device has been out of reach for long (Device health's "remove it or fix it?"). */
+export interface WfLongOffline {
+  entry_id: string;
+  name: string;
+  domain: string;
+  device_ids?: string[] | null;
+  offline_since?: string | null;
+  days?: number | null;
+}
+
 export interface WfSilencedRow {
   group: "muted" | "ignored" | "waiting" | "paused" | string;
-  kind: "device" | "battery" | "entity" | "media" | "watch" | "monitor" | string;
+  kind: "device" | "battery" | "entity" | "media" | "watch" | "monitor" | "integration" | string;
   key: string;
   name: string;
-  /** unsnooze_device | unsnooze_battery | include_device | include_entity | count_media_device | pick | resume */
+  /** unsnooze_device | unsnooze_battery | include_device | include_entity | count_media_device | pick | resume,
+   *  0.6.5: unsnooze_config_entry | include_config_entry (an integration). */
   action: string;
+  /** 0.6.5, an integration muted for a while: "until_loaded" (until it works again) or when it ends. */
+  until?: string | null;
   id?: string | null;
   watch?: string | null;
   monitor_id?: string | null;
@@ -326,6 +354,8 @@ export interface HistoryPayload {
         started_at?: string | null;
         resolved_at?: string | null;
         severity?: string | null;
+        /** 0.6.5+: the alert rule's name (a home-mode watch keeps the incidents of its own checks). */
+        rule_name?: string | null;
       }[]
     | null;
   range?: string | null;
@@ -390,7 +420,8 @@ export type ShowKind = "monitors" | "hosts" | "watches";
 export type Layout = "list" | "grid" | "compact";
 export type SortMode = "problems_first" | "name";
 export type StatusFilter = "all" | "problems" | "incidents";
-export type TapAction = "more-info" | "open-watchfor" | "none";
+/** "details" (0.6.5): a monitor pinned on the WatchFor dashboard opens its Details there, like its tile. */
+export type TapAction = "more-info" | "open-watchfor" | "none" | "details";
 
 export interface StatusCardConfig {
   type: string;

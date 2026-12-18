@@ -224,7 +224,9 @@ export function watchItem(entryId: string, w: WfWatch, monitors: Map<string, WfM
     name: str(w.name) || str(w.id),
     severity,
     status: watchState === "failing" ? "down" : watchState === "ok" ? "up" : "unknown",
-    entityId: linked?.entity_id || null,
+    // 0.6.5: the watch's own binary sensor (its more-info, its automations); the monitor's only for an older
+    // integration that doesn't send it.
+    entityId: w.entity_id || linked?.entity_id || null,
     url: linked?.dashboard_url || null,
     w,
     watchState,

@@ -968,7 +968,7 @@
         "step": {
           "init": {
             "title": "{name} não inicia",
-            "description": "{name} não inicia {since}, então {counted}. Se você removeu este dispositivo, exclua a entrada dele em **Configurações › Dispositivos e serviços** ([abrir {integration}](/config/integrations/integration/{domain})) e o alerta fecha. Se ele deveria estar funcionando, verifique a energia e a conexão.\n\nOu pare de monitorá-lo aqui: só os dispositivos dele ficam de fora (dá para desfazer em Configurar › Configurações avançadas › Ignorar estes dispositivos).",
+            "description": "{name} não inicia {since}, então {counted}. Se você removeu este dispositivo, exclua a entrada dele em **Configurações › Dispositivos e serviços** ([abrir {integration}]({entry_url})) e o alerta fecha. Se ele deveria estar funcionando, verifique a energia e a conexão.\n\nOu pare de monitorá-lo aqui: só os dispositivos dele ficam de fora (dá para desfazer em Configurar › Configurações avançadas › Ignorar estes dispositivos).",
             "menu_options": {
               "stop_watching": "Parar de monitorar {name}"
             }
@@ -985,7 +985,7 @@
         "step": {
           "init": {
             "title": "{name} não está em execução",
-            "description": "{name} não inicia {since}, então {counted}. {moved} (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
+            "description": "{name} não inicia {since}, então {counted}. {moved} (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir]({entry_url})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
             "menu_options": {
               "stop_watching": "Parar de monitorar os dispositivos de {name}"
             }
@@ -1218,6 +1218,7 @@
           "z2m_failed": "O Zigbee2MQTT não aceitou: {error}",
           "z2m_restart_later": "A disponibilidade está ativada e passa a valer quando o Zigbee2MQTT reiniciar.",
           "z2m_in_z2m": "Abra o Zigbee2MQTT ([{url}]({url})) › Configurações › Disponibilidade e ative. Esta mensagem some quando estiver ativada.",
+          "z2m_in_z2m_no_link": "Abra o Zigbee2MQTT › Configurações › Disponibilidade e ative. Esta mensagem some quando estiver ativada.",
           "z2m_not_now": "OK, agora não. O WatchFor não vai tocar mais no assunto."
         }
       }
@@ -1253,6 +1254,7 @@
           "z2m_failed": "O Zigbee2MQTT não aceitou: {error}",
           "z2m_restart_later": "A disponibilidade está ativada e passa a valer quando o Zigbee2MQTT reiniciar.",
           "z2m_in_z2m": "Abra o Zigbee2MQTT ([{url}]({url})) › Configurações › Disponibilidade e ative. Esta mensagem some quando estiver ativada.",
+          "z2m_in_z2m_no_link": "Abra o Zigbee2MQTT › Configurações › Disponibilidade e ative. Esta mensagem some quando estiver ativada.",
           "z2m_not_now": "OK, agora não. O WatchFor não vai tocar mais no assunto."
         }
       }

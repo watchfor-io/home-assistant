@@ -5,7 +5,7 @@
  * doesn't open, it falls back to the device page, whose Automations card lists the same triggers.
  */
 
-import { fire } from "./ha";
+import { fire, navigate } from "./ha";
 import type { Strings } from "./i18n";
 import type { Item } from "./model";
 
@@ -85,8 +85,7 @@ export function automationDraft(i: Item, target: AutomateTarget, o: AutomateOpti
 }
 
 export function navigatePath(path: string): void {
-  history.pushState(null, "", path);
-  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  navigate(path);
 }
 
 /** Opens the automation editor pre-filled; falls back to the device page if nothing happened. */

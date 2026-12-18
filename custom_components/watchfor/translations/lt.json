@@ -968,7 +968,7 @@
         "step": {
           "init": {
             "title": "{name} nepasileidžia",
-            "description": "{name} nepasileidžia {since}, todėl {counted}. Jei šį įrenginį pašalinote, ištrinkite jo įrašą skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti {integration}](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei jis turėtų veikti, patikrinkite, ar jis maitinamas ir prisijungęs prie tinklo.\n\nArba nebestebėkite jo čia: praleidžiami tik jo įrenginiai (atšaukti galite skiltyje „Konfigūruoti“ › „Išplėstiniai nustatymai“ › „Ignoruoti šiuos prietaisus“).",
+            "description": "{name} nepasileidžia {since}, todėl {counted}. Jei šį įrenginį pašalinote, ištrinkite jo įrašą skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti {integration}]({entry_url})) ir įspėjimas užsidarys. Jei jis turėtų veikti, patikrinkite, ar jis maitinamas ir prisijungęs prie tinklo.\n\nArba nebestebėkite jo čia: praleidžiami tik jo įrenginiai (atšaukti galite skiltyje „Konfigūruoti“ › „Išplėstiniai nustatymai“ › „Ignoruoti šiuos prietaisus“).",
             "menu_options": {
               "stop_watching": "Nebestebėti {name}"
             }
@@ -985,7 +985,7 @@
         "step": {
           "init": {
             "title": "{name} neveikia",
-            "description": "{name} nepavyksta paleisti {since}, todėl {counted}. {moved} (pavyzdžiui, Zigbee2MQTT), išjunkite arba ištrinkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti](/config/integrations/integration/{domain})) ir įspėjimas užsidarys. Jei {name} turėtų veikti, peržiūrėkite jo žurnalus.\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
+            "description": "{name} nepavyksta paleisti {since}, todėl {counted}. {moved} (pavyzdžiui, Zigbee2MQTT), išjunkite arba ištrinkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti]({entry_url})) ir įspėjimas užsidarys. Jei {name} turėtų veikti, peržiūrėkite jo žurnalus.\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
             "menu_options": {
               "stop_watching": "Nebestebėti {name} įrenginių"
             }
@@ -1218,6 +1218,7 @@
           "z2m_failed": "Zigbee2MQTT to nepriėmė: {error}",
           "z2m_restart_later": "„Availability“ įjungta ir įsigalios, kai Zigbee2MQTT bus paleistas iš naujo.",
           "z2m_in_z2m": "Atidarykite Zigbee2MQTT ([{url}]({url})) › Settings › Availability ir įjunkite. Šis pranešimas dings, kai tai bus įjungta.",
+          "z2m_in_z2m_no_link": "Atidarykite Zigbee2MQTT › Settings › Availability ir įjunkite. Šis pranešimas dings, kai tai bus įjungta.",
           "z2m_not_now": "Gerai, ne dabar. WatchFor apie tai daugiau neprimins."
         }
       }
@@ -1253,6 +1254,7 @@
           "z2m_failed": "Zigbee2MQTT to nepriėmė: {error}",
           "z2m_restart_later": "„Availability“ įjungta ir įsigalios, kai Zigbee2MQTT bus paleistas iš naujo.",
           "z2m_in_z2m": "Atidarykite Zigbee2MQTT ([{url}]({url})) › Settings › Availability ir įjunkite. Šis pranešimas dings, kai tai bus įjungta.",
+          "z2m_in_z2m_no_link": "Atidarykite Zigbee2MQTT › Settings › Availability ir įjunkite. Šis pranešimas dings, kai tai bus įjungta.",
           "z2m_not_now": "Gerai, ne dabar. WatchFor apie tai daugiau neprimins."
         }
       }

@@ -338,10 +338,15 @@ async def test_a_lost_integration_keeps_a_remembered_level(
     }
     evaluator.evaluate(now)
     assert evaluator.split.batteries_hold is True
-    # Its last run a week ago and more: a leftover (stamp forgotten).
+    # Its last run a week ago and more: a leftover. The stamp is kept (0.6.5:
+    # "still offline after 8 days"), no longer a recent run...
     later = now + timedelta(days=8)
     evaluator.evaluate(later)
     assert evaluator.split.batteries_hold is False
+    assert evaluator.memory.data["loaded"] == {owner.entry_id: now.isoformat()}
+    assert evaluator._lost(owner.entry_id, later) is False
+    # ...and forgotten after 90 days.
+    evaluator.evaluate(now + timedelta(days=91))
     assert evaluator.memory.data["loaded"] == {}
     # A failing clock of an integration no longer watched is dropped.
     evaluator._failing_since["gone_entry"] = later

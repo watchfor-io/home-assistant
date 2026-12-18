@@ -9,6 +9,7 @@ else stays in *Configure*.
 
 from __future__ import annotations
 
+from datetime import timedelta
 import logging
 from typing import Any, Final
 
@@ -17,6 +18,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
 import probatio
 
 from .abandoned import keep_watching, stop_watching, unkeep
@@ -25,9 +27,11 @@ from .const import (
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_BATTERY_THRESHOLD,
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
+    CONF_EXCLUDE_CONFIG_ENTRIES,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_IGNORE_MEDIA,
+    CONF_INTEGRATION_GRACE_MINUTES,
     CONF_MEDIA_COUNTED,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
@@ -35,16 +39,21 @@ from .const import (
     CONF_SHOW_MONITORS,
     CONF_SNOOZED_BATTERIES,
     CONF_SNOOZED_DEVICES,
+    CONF_SNOOZED_ENTRIES,
     CONF_UNAVAILABLE_MINUTES,
+    CONF_UPDATE_DAYS,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_IGNORE_MEDIA,
+    DEFAULT_INTEGRATION_GRACE_MINUTES,
     DEFAULT_UNAVAILABLE_MINUTES,
+    DEFAULT_UPDATE_DAYS,
     DOMAIN,
     PRESET_DEVICE_HEALTH,
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
     SIGNAL_STATUS_UPDATED,
+    SNOOZE_UNTIL_LOADED,
     SNOOZE_UNTIL_ONLINE,
     SNOOZE_UNTIL_REPLACED,
     TAG_HOME_ASSISTANT,
@@ -61,7 +70,7 @@ from .options_flow import (
     monitors_options,
 )
 from .silenced import SilencedMemo
-from .watches import DeviceHealthEvaluator, integration_name
+from .watches import DeviceHealthEvaluator, entry_display_name, integration_name
 
 LOGGER = logging.getLogger(__name__)
 
@@ -105,6 +114,21 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         probatio.Optional("uncount_media_device"): cv.string,
         probatio.Optional(CONF_UNAVAILABLE_MINUTES): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=1440)
+        ),
+        # A failing integration (0.6.5): ignored for good, or until it's back
+        # (loaded again) or for some hours; and the ways back.
+        probatio.Optional("exclude_config_entry"): cv.string,
+        probatio.Optional("include_config_entry"): cv.string,
+        probatio.Optional("snooze_config_entry"): cv.string,
+        probatio.Optional("snooze_hours"): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=168)
+        ),
+        # The Undo of a stop: the snooze as it was.
+        probatio.Optional("snooze_until"): cv.string,
+        probatio.Optional("unsnooze_config_entry"): cv.string,
+        # System health (0.6.5): updates count after this many days.
+        probatio.Optional(CONF_UPDATE_DAYS): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=365)
         ),
         # Undo of "stop checking all <integration> devices".
         probatio.Optional("include_device_integration"): cv.string,
@@ -247,6 +271,31 @@ def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[st
                 for d in options.get(CONF_ABANDON_DISMISSED) or []
             ],
         },
+        # 0.6.5: System health's own settings and the integrations left out.
+        "system_health": {
+            "update_days": int(options.get(CONF_UPDATE_DAYS, DEFAULT_UPDATE_DAYS)),
+            "integration_grace_minutes": int(
+                options.get(
+                    CONF_INTEGRATION_GRACE_MINUTES, DEFAULT_INTEGRATION_GRACE_MINUTES
+                )
+            ),
+            "ignored": [
+                {
+                    "id": entry_id,
+                    "name": entry_display_name(hass, entry_id),
+                    "until": None,
+                }
+                for entry_id in options.get(CONF_EXCLUDE_CONFIG_ENTRIES) or []
+            ]
+            + [
+                {
+                    "id": entry_id,
+                    "name": entry_display_name(hass, entry_id),
+                    "until": until,
+                }
+                for entry_id, until in (options.get(CONF_SNOOZED_ENTRIES) or {}).items()
+            ],
+        },
         "monitors": {
             "scope": scope,
             "tags": list(options.get(CONF_MONITOR_TAGS) or [TAG_HOME_ASSISTANT]),
@@ -344,6 +393,45 @@ def ws_settings_set(
         )
     if CONF_BATTERY_THRESHOLD in changes:
         options[CONF_BATTERY_THRESHOLD] = changes[CONF_BATTERY_THRESHOLD]
+    if CONF_UPDATE_DAYS in changes:
+        options[CONF_UPDATE_DAYS] = changes[CONF_UPDATE_DAYS]
+    for key in ("exclude_config_entry", "snooze_config_entry"):
+        if key in changes and hass.config_entries.async_get_entry(changes[key]) is None:
+            connection.send_error(msg["id"], "not_found", "Unknown integration")
+            return
+    for key, add in (("exclude_config_entry", True), ("include_config_entry", False)):
+        if key in changes:
+            ignored_entries = [
+                x
+                for x in options.get(CONF_EXCLUDE_CONFIG_ENTRIES) or []
+                if x != changes[key]
+            ]
+            if add:
+                ignored_entries.append(changes[key])
+            if ignored_entries:
+                options[CONF_EXCLUDE_CONFIG_ENTRIES] = sorted(ignored_entries)
+            else:
+                options.pop(CONF_EXCLUDE_CONFIG_ENTRIES, None)
+    if "snooze_config_entry" in changes:
+        until = changes.get("snooze_until") or (
+            (dt_util.utcnow() + timedelta(hours=changes["snooze_hours"])).isoformat()
+            if "snooze_hours" in changes
+            else SNOOZE_UNTIL_LOADED
+        )
+        options[CONF_SNOOZED_ENTRIES] = {
+            **(options.get(CONF_SNOOZED_ENTRIES) or {}),
+            changes["snooze_config_entry"]: until,
+        }
+    if "unsnooze_config_entry" in changes:
+        left_snoozed = {
+            k: v
+            for k, v in (options.get(CONF_SNOOZED_ENTRIES) or {}).items()
+            if k != changes["unsnooze_config_entry"]
+        }
+        if left_snoozed:
+            options[CONF_SNOOZED_ENTRIES] = left_snoozed
+        else:
+            options.pop(CONF_SNOOZED_ENTRIES, None)
     if any(
         k in changes for k in (CONF_MONITOR_SCOPE, CONF_MONITOR_TAGS, CONF_SHOW_HOSTS)
     ):
@@ -481,6 +569,8 @@ def ws_settings_set(
             ("exclude_entity", "exe"),
             ("snooze_device", "dev"),
             ("snooze_battery", "bat"),
+            ("exclude_config_entry", "exi"),
+            ("snooze_config_entry", "sni"),
         ):
             if key in changes and connection.user is not None:
                 memo.note_by(f"{prefix}:{changes[key]}", connection.user.name or "?")
@@ -535,6 +625,21 @@ def _undo(
     ):
         if key in changes and removed(field, changes[key]):
             undo[back] = changes[key]
+    # An integration (0.6.5): ignored for good / again, snoozed / not.
+    entry_id = changes.get("exclude_config_entry")
+    if entry_id and added(CONF_EXCLUDE_CONFIG_ENTRIES, entry_id):
+        undo["include_config_entry"] = entry_id
+    entry_id = changes.get("include_config_entry")
+    if entry_id and removed(CONF_EXCLUDE_CONFIG_ENTRIES, entry_id):
+        undo["exclude_config_entry"] = entry_id
+    snoozed_before = before.get(CONF_SNOOZED_ENTRIES) or {}
+    entry_id = changes.get("snooze_config_entry")
+    if entry_id and entry_id not in snoozed_before:
+        undo["unsnooze_config_entry"] = entry_id
+    entry_id = changes.get("unsnooze_config_entry")
+    if entry_id and entry_id in snoozed_before:
+        undo["snooze_config_entry"] = entry_id
+        undo["snooze_until"] = snoozed_before[entry_id]
     if (domain := changes.get("exclude_device_integration")) and domain in ticked:
         undo["include_device_integration"] = domain
         if domain not in (before.get(CONF_BATTERY_INTEGRATIONS_EXCLUDED) or []):

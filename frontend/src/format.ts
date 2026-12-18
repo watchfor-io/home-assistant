@@ -156,6 +156,30 @@ export function absoluteTime(
   }
 }
 
+/** "checking after restart" → "Checking after restart" (the first letter, in the text's language). */
+export function capitalize(text: string): string {
+  return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
+}
+
+/** "19:42" (today), else "Dec 19, 19:42": a time in the user's time format (0.6.5: when a watch is judged). */
+export function clockTime(value: string | number | null | undefined, locale: HassLocale | undefined, now = Date.now()): string | null {
+  const ms = toMillis(value);
+  if (ms === null) return null;
+  const tf = locale?.time_format;
+  const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+  if (tf === "12") opts.hour12 = true;
+  if (tf === "24") opts.hour12 = false;
+  if (new Date(ms).toDateString() !== new Date(now).toDateString()) {
+    opts.month = "short";
+    opts.day = "numeric";
+  }
+  try {
+    return new Intl.DateTimeFormat(locale?.language || undefined, opts).format(new Date(ms));
+  } catch {
+    return new Date(ms).toISOString().slice(11, 16);
+  }
+}
+
 /** A short date label ("Dec 11") for uptime-bar tooltips. */
 export function shortDate(isoDate: string, language: string | undefined): string {
   const ms = Date.parse(`${isoDate}T12:00:00`);

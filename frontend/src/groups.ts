@@ -111,6 +111,12 @@ export interface DetailItem {
   members?: DetailItem[];
   /** 0.4.3+: named in the watch, gone from Home Assistant. */
   missing?: boolean;
+  /** 0.6.5+, a failing integration: its entry, title, why (unreachable, retrying, reauth, …), Home Assistant's words, devices. */
+  entryId?: string | null;
+  title?: string | null;
+  entryState?: string | null;
+  detail?: string | null;
+  deviceIds?: string[];
 }
 
 export interface WatchDetails {
@@ -243,6 +249,16 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
           hint: x.hint ?? null,
         };
         if (x.state === "missing") item.missing = true;
+        if (x.entry_id) {
+          // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
+          // integration failing; the row still says what fails and offers its fixes.
+          if (x.entry_state === "unreachable") item.kind = "offline";
+          item.entryId = x.entry_id;
+          item.title = x.title ?? null;
+          item.entryState = x.entry_state ?? null;
+          item.detail = x.detail ?? null;
+          item.deviceIds = Array.isArray(x.device_ids) ? x.device_ids.filter((d): d is string => typeof d === "string") : [];
+        }
         return { item, group: x.group ?? null };
       });
     // Grouped devices sit under their summary row (one row for an integration that went offline).

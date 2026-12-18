@@ -2,6 +2,8 @@
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { hasGoneFacts } from "./gone";
+import { goneStrings } from "./gone-i18n";
+import { pendingSentence, watchStateWord } from "./pending";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
@@ -13,18 +15,24 @@ import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
-import { integrationPath, openSettings, setSettings, leftOutChip } from "./settings";
+import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection } from "./settings";
 import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
 import type { HistoryPayload, HomeAssistant, WfWatch } from "./types";
 import { markResolved, pinned, togglePin } from "./viewstate";
 
+/** The rule names WatchFor gives a home's checks: "Water leak", and "Water leak: sensors gone" (www alert-settings.ts). */
+export function homeRuleNames(checkNames: readonly string[]): string[] {
+  return checkNames.flatMap((n) => [n, `${n}: sensors gone`]);
+}
+
 export class WatchforDetail extends LitElement {
   static override properties = {
     _item: { state: true },
     _h24: { state: true },
     _h30: { state: true },
+    _scoped: { state: true },
     _busy: { state: true },
     _pins: { state: true },
     _openIncidents: { state: true },
@@ -38,6 +46,11 @@ export class WatchforDetail extends LitElement {
   declare _item: Item | null;
   declare _h24: HistoryPayload | null;
   declare _h30: HistoryPayload | null;
+  /**
+   * 0.6.5, a watch of a home: the rule names of its checks. Its incidents are the home monitor's with those names,
+   * and the home's uptime isn't this watch's (not shown). Null otherwise.
+   */
+  declare _scoped: string[] | null;
   declare _busy: string;
   declare _pins: string[];
   hass: HomeAssistant | undefined;
@@ -48,6 +61,7 @@ export class WatchforDetail extends LitElement {
     this._item = null;
     this._h24 = null;
     this._h30 = null;
+    this._scoped = null;
     this._busy = "";
     this._pins = [];
     this._openIncidents = [];
@@ -73,8 +87,15 @@ export class WatchforDetail extends LitElement {
     return strings(languageOf(this.hass));
   }
 
+  /** "Choose sensors" (0.6.5): once open, go straight to the watch's sensor picker. */
+  async focusPicker(): Promise<boolean> {
+    await this.updateComplete;
+    const gone = this.renderRoot.querySelector("watchfor-gone") as (HTMLElement & { pickFirst?: () => Promise<boolean> }) | null;
+    return gone?.pickFirst ? gone.pickFirst() : false;
+  }
+
   /** Open for an item; history (24 h + 30 d) is fetched now, only for this monitor. */
-  show(item: Item, hass: HomeAssistant, incidents: IncidentRow[] = []): void {
+  show(item: Item, hass: HomeAssistant, incidents: IncidentRow[] = [], opts: { homeMonitorId?: string | null } = {}): void {
     this.hass = hass;
     this._autoOpen = false;
     this._item = item;
@@ -89,7 +110,12 @@ export class WatchforDetail extends LitElement {
         if (this._item?.key === item.key) this._latest = p;
       });
     }
-    const monitorId = item.kind === "monitors" ? item.id : item.kind === "watches" ? (item.w.monitor_id ?? null) : null;
+    // A watch of a home has no monitor of its own: the home's, kept to its checks' incidents (0.6.5).
+    const own = item.kind === "monitors" ? item.id : item.kind === "watches" ? (item.w.monitor_id ?? null) : null;
+    const names = item.kind === "watches" ? (item.w.check_names ?? []).filter((n) => typeof n === "string" && n) : [];
+    const home = !own && item.kind === "watches" && names.length && opts.homeMonitorId ? opts.homeMonitorId : null;
+    this._scoped = home ? homeRuleNames(names) : null;
+    const monitorId = own ?? home;
     if (monitorId && historySupported()) {
       if (item.kind === "monitors" && hasResponseTime(item.m)) {
         void fetchHistory(hass, monitorId, item.entryId, "24h").then((p) => {
@@ -469,6 +495,21 @@ export class WatchforDetail extends LitElement {
         width: 16px;
         height: 16px;
       }
+      /* 0.6.5: why a watch has no verdict yet (one sentence, readable size). */
+      .note.pend {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: var(--wf-fs-m);
+        color: var(--wf-text);
+      }
+      .note.pend .icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin-top: 1px;
+        color: var(--wf-text2);
+      }
       .sg .sg-list {
         margin-top: 6px;
       }
@@ -703,7 +744,7 @@ export class WatchforDetail extends LitElement {
   ];
 
   protected override render(): TemplateResult {
-    return html`<dialog @close=${this._closed} @cancel=${this._cancel} @click=${this._backdrop} aria-labelledby="wf-d-title">
+    return html`<dialog @close=${this._closed} @cancel=${this._cancel} @click=${this._backdrop} @watchfor-leave=${() => this.close()} aria-labelledby="wf-d-title">
       ${this._item ? this._content(this._item) : nothing}
     </dialog>`;
   }
@@ -738,7 +779,11 @@ export class WatchforDetail extends LitElement {
       subtitle = sensorGroupsView(i.w)?.state === "active" ? t.sgJudged : i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     }
     const statusText =
-      i.kind === "watches" ? (t.watchState[i.watchState] ?? i.watchState) : i.kind === "hosts" ? (t.hostStatus[i.status] ?? i.status) : (t.status[i.status] ?? i.status);
+      i.kind === "watches"
+        ? watchStateWord(i.w, i.watchState, t, goneStrings(lang))
+        : i.kind === "hosts"
+          ? (t.hostStatus[i.status] ?? i.status)
+          : (t.status[i.status] ?? i.status);
     const monitorId = i.kind === "monitors" ? i.id : null;
     const isPinned = !!monitorId && this._pins.includes(monitorId);
     return html`<div class="wrap tone-${tone}">
@@ -776,7 +821,7 @@ export class WatchforDetail extends LitElement {
         ${i.kind === "watches" ? this._sensorGroups(i.w) : nothing}
         ${i.kind === "hosts" ? this._hostBars(i, numLoc, lang) : nothing}
         ${i.kind === "monitors" && hasResponseTime(i.m) ? this._spark() : nothing}
-        ${i.kind !== "hosts" ? this._uptime(numLoc, lang) : nothing}
+        ${i.kind !== "hosts" && !this._scoped ? this._uptime(numLoc, lang) : nothing}
         ${i.kind !== "hosts" ? this._incidents(lang) : nothing}
       </div>
       ${this._autoOpen && autoTarget ? this._automateMenu(i, autoTarget) : nothing}
@@ -791,13 +836,7 @@ export class WatchforDetail extends LitElement {
               this._pins = pinned();
             }}>${icon(isPinned ? ICONS.unpin : ICONS.pin)}${isPinned ? t.unpin : t.pin}</button>`
           : nothing}
-        ${i.kind === "watches" && admin
-          ? html`<a class="btn outline" href=${integrationPath(i.entryId)} @click=${(ev: Event) => {
-              ev.preventDefault();
-              this.close();
-              navigate(integrationPath(i.entryId));
-            }}>${icon(ICONS.settings)}${t.editThisWatch}</a>`
-          : nothing}
+        ${i.kind === "watches" && admin ? this._editWatch(i) : nothing}
         <span class="spacer"></span>
         ${monitorId && admin
           ? html`<button class="btn outline" ?disabled=${!!this._busy}
@@ -818,6 +857,28 @@ export class WatchforDetail extends LitElement {
     </div>`;
   }
 
+  /**
+   * "Edit this watch" (0.6.5): a built-in check opens its own settings right here (System health, Device health);
+   * a watch of your own opens Configure in Home Assistant (no link opens an options flow); "Home Assistant online"
+   * has nothing to change.
+   */
+  private _editWatch(i: Extract<Item, { kind: "watches" }>): TemplateResult | typeof nothing {
+    const t = this.t;
+    const section = watchSettingsSection(String(i.w.id));
+    if (!section) return nothing;
+    if (section === "ha") {
+      return html`<a class="btn outline" href=${integrationPath(i.entryId)} @click=${(ev: Event) => {
+        ev.preventDefault();
+        this.close();
+        navigate(integrationPath(i.entryId));
+      }}>${icon(ICONS.settings)}${t.editThisWatch}</a>`;
+    }
+    return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
+      this.close();
+      if (this.hass) openSettings(this.renderRoot, this.hass, i.entryId, section);
+    }}>${icon(ICONS.settings)}${t.editThisWatch}</button>`;
+  }
+
   private _stats(i: Item, statusText: string, numLoc: string | undefined, lang: string, now: number): TemplateResult {
     const t = this.t;
     const stats: [string, string, string][] = [[severityTone(i.severity), t.statusTitle, statusText]];
@@ -834,10 +895,8 @@ export class WatchforDetail extends LitElement {
     } else if (i.kind === "hosts") {
       const seen = relativeTime(i.h.last_seen_at, now, t);
       if (seen) stats.push(["neutral", t.lastSeenTitle, seen]);
-    } else {
-      const d = watchDetails(i.w, now);
-      if (d) stats.push([severityTone(i.severity), t.whatsWrong, detailSummary(d, t)]);
     }
+    // A watch's "What's wrong · 1 integration failing" heads its list below (0.6.5: not also a stat here).
     return html`<div class="stats">${stats.map(
       ([tone, k, v]) => html`<div class="stat tone-${tone}" title=${v}><div class="k">${k}</div><div class="v">${v}</div></div>`,
     )}</div>`;
@@ -935,6 +994,11 @@ export class WatchforDetail extends LitElement {
     if (!d) {
       if (ghosts.length || quiet.length) return html`<div><ul class="items">${ghosts.map(ghostRow)}${quietRows}</ul>${goneBlock(false)}${facts}${scope}</div>`;
       if (gone.length || facts !== nothing) return html`<div>${goneBlock(false)}${facts}${scope}</div>`;
+      // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
+      if (item?.kind === "watches" && item.watchState === "unknown") {
+        const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now);
+        return why ? html`<div><div class="note pend" role="note">${icon(ICONS.pending, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;
+      }
       return w.reason ? html`<div><h3>${t.whatsWrong}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
     }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
@@ -955,6 +1019,11 @@ export class WatchforDetail extends LitElement {
                 <ul class="items">${x.members.map((m) => html`<li>${icon(ICONS.devices)}<span class="n">${m.name}</span>
                   <span class="s">${sinceLabel(m.sinceMs, now, t, lang, h12) ?? ""}</span></li>`)}</ul>
               </details></li>`;
+          }
+          // 0.6.5: a failing integration: what fails in plain words, Open device, Ignore.
+          if (x.entryId) {
+            return html`<li class="ent"><watchfor-entry-row .hass=${this.hass} .entryId=${item?.entryId ?? null} .watchKey=${item?.key ?? ""} .item=${x}
+              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .leave=${() => this.close()}></watchfor-entry-row></li>`;
           }
           const kind = mediaKind(x.hint);
           const when = sinceLabel(x.sinceMs, now, t, lang, h12);
@@ -1034,7 +1103,11 @@ export class WatchforDetail extends LitElement {
     const t = this.t;
     const h = this._h30;
     if (!h) return nothing;
-    const list = (h.recent_incidents ?? []).slice(0, 5);
+    const scoped = this._scoped;
+    const all = h.recent_incidents ?? [];
+    const list = (scoped ? all.filter((x) => !!x.rule_name && scoped.includes(x.rule_name)) : all).slice(0, 5);
+    // A home's watch: its own incidents, warnings too ("No downtime" said nothing about them).
+    if (scoped && !list.length) return html`<div><h3>${t.recentIncidents}</h3><div class="note">${goneStrings(lang).noIncidents30d}</div></div>`;
     if (list.length) {
       return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => {
         const start = toMillis(x.started_at ?? null);
@@ -1042,11 +1115,13 @@ export class WatchforDetail extends LitElement {
         const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
         const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
         const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
-        const title = x.title || t.incident;
+        // A home's watch: its own checks' incidents carry its name; what happened leads instead (0.6.5).
+        const own = !!scoped && !!x.reason && x.title === this._item?.name;
+        const title = own ? x.reason! : x.title || t.incident;
         const url = safeUrl(x.url ?? null);
         return html`<li class="inc">
           <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
-          <span class="n">${title}${x.reason && x.reason !== title ? html`<span class="why">${x.reason}</span>` : nothing}</span>
+          <span class="n">${title}${!own && x.reason && x.reason !== title ? html`<span class="why">${x.reason}</span>` : nothing}</span>
           <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${dur ?? ""}</span>
           ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
         </li>`;

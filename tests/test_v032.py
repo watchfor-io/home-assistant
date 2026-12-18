@@ -523,6 +523,8 @@ async def test_memory_shapes_and_pruning(
                 "sensor.when": [10, "yesterday"],
             },
             "loaded": {"old_entry": iso, "bad": 5, "when": "yesterday", 3: iso},
+            # 0.6.5: since when an integration fails (the same shape).
+            "failing": {"old_entry": iso, "bad": None},
         },
     }
     system_key = memory_key("e2", "system_health")
@@ -537,6 +539,7 @@ async def test_memory_shapes_and_pruning(
     await health.async_start(lambda: None)
     assert health.memory.data == {
         "loaded": {"old_entry": iso},
+        "failing": {"old_entry": iso},
         "batteries": {battery: [55.0, iso], "sensor.gone": [10.0, iso]},
     }
     # Evaluated: the live level is remembered, a battery no longer watched goes;
@@ -545,6 +548,7 @@ async def test_memory_shapes_and_pruning(
     assert set(health.memory.data["batteries"]) == {battery}
     assert health.memory.data["batteries"][battery][0] == 60.0
     assert health.memory.data["loaded"] == {zha.entry_id: iso}
+    assert health.memory.data["failing"] == {}
     health.stop()
 
     system = SystemHealthEvaluator(hass, "system_health", "x", {})

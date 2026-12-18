@@ -5,12 +5,13 @@ from __future__ import annotations
 from datetime import timedelta
 import logging
 from typing import Final
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from homeassistant.const import Platform
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.6.4"
+VERSION: Final = "0.6.5"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -97,6 +98,8 @@ CONF_BATTERY_CRITICAL: Final = "battery_critical"
 CONF_BATTERY_CRITICAL_SAFETY: Final = "battery_critical_safety"
 CONF_EXCLUDE_ENTITIES: Final = "exclude_entities"
 CONF_EXCLUDE_DEVICES: Final = "exclude_devices"
+# 0.6.5: integrations (config entries) System health doesn't count.
+CONF_EXCLUDE_CONFIG_ENTRIES: Final = "exclude_config_entries"
 CONF_UPDATE_DAYS: Final = "update_days"
 CONF_BACKUP_MAX_AGE_HOURS: Final = "backup_max_age_hours"
 CONF_INTEGRATION_GRACE_MINUTES: Final = "integration_grace_minutes"
@@ -136,6 +139,9 @@ CONF_SNOOZED_DEVICES: Final = "snoozed_devices"
 CONF_SNOOZED_BATTERIES: Final = "snoozed_batteries"
 SNOOZE_UNTIL_ONLINE: Final = "until_online"
 SNOOZE_UNTIL_REPLACED: Final = "until_replaced"
+# 0.6.5: an integration (config entry) left out until it is loaded again.
+CONF_SNOOZED_ENTRIES: Final = "snoozed_config_entries"
+SNOOZE_UNTIL_LOADED: Final = "until_loaded"
 # Device health: TVs, speakers and consoles switched off are not offline.
 CONF_IGNORE_MEDIA: Final = "ignore_media_devices"
 # On unless someone turned it off (0.3.3; absent = on, new and older installs).
@@ -165,11 +171,32 @@ CONF_NEW_SAFETY_SENSOR: Final = "new_safety_sensor"
 DEFAULT_NEW_SAFETY_SENSOR: Final = NEW_SENSOR_AUTO
 # Where a person fixes it (Home Assistant's generic Repairs link).
 REPAIRS_URL: Final = "https://my.home-assistant.io/redirect/repairs/"
+# The same page from inside Home Assistant (0.6.5): a notification or the
+# card lands on it directly, without the My Home Assistant redirect. What
+# WatchFor gets (a report's fix link, a summary) keeps REPAIRS_URL: it is
+# opened outside Home Assistant.
+REPAIRS_PATH: Final = "/config/repairs"
 
 
 def integration_url(domain: str) -> str:
     """Home Assistant's page of one integration (its entries, enable/delete)."""
     return f"https://my.home-assistant.io/redirect/integration/?domain={domain}"
+
+
+def entry_page_url(domain: str, entry_id: str) -> str:
+    """One config entry on its integration's page, from inside Home Assistant."""
+    return (
+        f"/config/integrations/integration/{quote(domain, safe='')}"
+        f"#config_entry={quote(entry_id, safe='')}"
+    )
+
+
+def with_query(url: str, **params: str) -> str:
+    """``url`` with these query parameters (merged with any it has)."""
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query.update(params)
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 DEFAULT_POLL_INTERVAL: Final = 60

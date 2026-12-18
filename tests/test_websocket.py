@@ -139,10 +139,13 @@ async def test_status_payload(
         "extras",
         "available",
         "z2m_availability",
+        "long_offline",
         "silenced",
     }
-    # No Zigbee2MQTT here: no tip. Nothing ignored or paused.
+    # No Zigbee2MQTT here: no tip. Nothing ignored or paused, nothing left
+    # behind.
     assert entry["z2m_availability"] is None
+    assert entry["long_offline"] == []
     assert entry["silenced"] == {"rows": [], "reminder": None}
     assert entry["entry_id"] == loaded.entry_id
     assert entry["organization"] == {
@@ -584,6 +587,7 @@ async def test_history_incident_titles(
             "id": 101,
             "title": "Status code",
             "reason": "Internal Server Error",
+            "rule_name": "Status code",
             "started_at": iso(NOW - timedelta(hours=3)),
             "resolved_at": None,
             "severity": "critical",
@@ -594,6 +598,7 @@ async def test_history_incident_titles(
             "id": 900,
             "title": "Ping (Africa)",
             "reason": "The server took 145 ms to answer its status query",
+            "rule_name": "Ping (Africa)",
             "started_at": iso(NOW - timedelta(days=2)),
             "resolved_at": iso(NOW - timedelta(days=2) + timedelta(minutes=4)),
             "severity": "warning",
@@ -604,6 +609,7 @@ async def test_history_incident_titles(
             "id": 901,
             "title": None,
             "reason": None,
+            "rule_name": None,
             "started_at": iso(NOW - timedelta(days=3)),
             "resolved_at": None,
             "severity": None,

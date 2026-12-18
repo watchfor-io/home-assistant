@@ -968,7 +968,7 @@
         "step": {
           "init": {
             "title": "{name} start niet",
-            "description": "{name} start {since} niet, dus {counted}. Heb je dit apparaat verwijderd, verwijder dan de vermelding via **Instellingen › Apparaten & diensten** ([{integration} openen](/config/integrations/integration/{domain})) en de melding sluit. Hoort het te draaien, controleer dan of het stroom heeft en online is.\n\nOf stop hier met bewaken: alleen de apparaten ervan worden overgeslagen (ongedaan maken onder Configureren › Geavanceerde instellingen › Deze apparaten negeren).",
+            "description": "{name} start {since} niet, dus {counted}. Heb je dit apparaat verwijderd, verwijder dan de vermelding via **Instellingen › Apparaten & diensten** ([{integration} openen]({entry_url})) en de melding sluit. Hoort het te draaien, controleer dan of het stroom heeft en online is.\n\nOf stop hier met bewaken: alleen de apparaten ervan worden overgeslagen (ongedaan maken onder Configureren › Geavanceerde instellingen › Deze apparaten negeren).",
             "menu_options": {
               "stop_watching": "{name} niet meer bewaken"
             }
@@ -985,7 +985,7 @@
         "step": {
           "init": {
             "title": "{name} draait niet",
-            "description": "{name} start {since} niet, dus {counted}. {moved} (bijvoorbeeld Zigbee2MQTT), schakel {name} dan uit of verwijder het via **Instellingen › Apparaten & diensten** ([openen](/config/integrations/integration/{domain})) en de melding sluit. Hoort {name} te draaien, bekijk dan de logboeken.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
+            "description": "{name} start {since} niet, dus {counted}. {moved} (bijvoorbeeld Zigbee2MQTT), schakel {name} dan uit of verwijder het via **Instellingen › Apparaten & diensten** ([openen]({entry_url})) en de melding sluit. Hoort {name} te draaien, bekijk dan de logboeken.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
             "menu_options": {
               "stop_watching": "Apparaten van {name} niet meer bewaken"
             }
@@ -1218,6 +1218,7 @@
           "z2m_failed": "Zigbee2MQTT heeft het niet geaccepteerd: {error}",
           "z2m_restart_later": "Beschikbaarheid staat aan en werkt zodra Zigbee2MQTT opnieuw opstart.",
           "z2m_in_z2m": "Open Zigbee2MQTT ([{url}]({url})) › Instellingen › Beschikbaarheid en zet het aan. Deze melding verdwijnt zodra het aan staat.",
+          "z2m_in_z2m_no_link": "Open Zigbee2MQTT › Instellingen › Beschikbaarheid en zet het aan. Deze melding verdwijnt zodra het aan staat.",
           "z2m_not_now": "Oké, nu niet. WatchFor begint er niet meer over."
         }
       }
@@ -1253,6 +1254,7 @@
           "z2m_failed": "Zigbee2MQTT heeft het niet geaccepteerd: {error}",
           "z2m_restart_later": "Beschikbaarheid staat aan en werkt zodra Zigbee2MQTT opnieuw opstart.",
           "z2m_in_z2m": "Open Zigbee2MQTT ([{url}]({url})) › Instellingen › Beschikbaarheid en zet het aan. Deze melding verdwijnt zodra het aan staat.",
+          "z2m_in_z2m_no_link": "Open Zigbee2MQTT › Instellingen › Beschikbaarheid en zet het aan. Deze melding verdwijnt zodra het aan staat.",
           "z2m_not_now": "Oké, nu niet. WatchFor begint er niet meer over."
         }
       }

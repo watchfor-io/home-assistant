@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import Any, Final
+from urllib.parse import quote
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
@@ -25,7 +26,7 @@ import probatio
 
 from . import describe
 from .api import Monitor
-from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
+from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED, with_query
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
@@ -103,6 +104,21 @@ def _loaded_entries(
         if entry_id is None or entry.entry_id == entry_id
     ]
     return entries
+
+
+def _knows_monitor(entry: WatchForConfigEntry, monitor_id: str) -> bool:
+    """A monitor the entry shows, or its home's own monitor (0.6.5).
+
+    In home mode a watch has no monitor of its own: its history and
+    incidents are the home monitor's.
+    """
+    data = entry.runtime_data.coordinator.data
+    if data is not None and (
+        monitor_id in data.monitors or monitor_id in data.problem_monitors
+    ):
+        return True
+    home = entry.runtime_data.heartbeats.home.monitor_id
+    return bool(home) and monitor_id == home
 
 
 def _reloading(hass: HomeAssistant, entry_id: str | None) -> bool:
@@ -322,6 +338,9 @@ def build_entry_payload(
         # 0.5.0: Zigbee2MQTT's Availability is off and a sensor here would
         # miss it (the card's calm tip); None when there's nothing to offer.
         "z2m_availability": runtime.heartbeats.z2m.facts(),
+        # 0.6.5: integrations that can't reach their device and haven't run
+        # for a week: the card's "still offline" nudge (never sent anywhere).
+        "long_offline": runtime.heartbeats.long_offline(),
         # 0.5.0: Ignored & paused (muted, ignored, waiting, paused) and its reminder.
         "silenced": silenced_payload(hass, entry),
         "extras": _extras(hass, entry, monitors),
@@ -356,7 +375,11 @@ def _extras(
         "last_resolved": extras.last_resolved if extras else None,
         "usage": extras.usage(devices) if extras else {},
         "tips_dismissed": extras.dismissed if extras else [],
-        "sensor_groups_offer": client.dashboard_url(f"/monitors/{offer}")
+        # Its alerting tab, as "Rules in WatchFor" (0.6.5).
+        "sensor_groups_offer": with_query(
+            client.dashboard_url(f"/monitors/{quote(offer, safe='')}"),
+            tab="alerting",
+        )
         if offer
         else None,
     }
@@ -482,12 +505,7 @@ async def ws_history(
     """Return downsampled response times and uptime bars for one monitor."""
     entries = _loaded_entries(hass, msg.get("entry_id"))
     for entry in entries:
-        data = entry.runtime_data.coordinator.data
-        known = data is not None and (
-            msg["monitor_id"] in data.monitors
-            or msg["monitor_id"] in data.problem_monitors
-        )
-        if known or len(entries) == 1:
+        if _knows_monitor(entry, msg["monitor_id"]) or len(entries) == 1:
             result = await async_get_history(
                 hass, entry, msg["monitor_id"], msg["range"]
             )
@@ -511,11 +529,7 @@ async def ws_latest(
 ) -> None:
     """Return the headline numbers of one monitor's latest check (on demand)."""
     for entry in _loaded_entries(hass, msg.get("entry_id")):
-        data = entry.runtime_data.coordinator.data
-        if data is not None and (
-            msg["monitor_id"] in data.monitors
-            or msg["monitor_id"] in data.problem_monitors
-        ):
+        if _knows_monitor(entry, msg["monitor_id"]):
             result = await async_get_latest(hass, entry, msg["monitor_id"])
             connection.send_result(msg["id"], result)
             return

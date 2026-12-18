@@ -7,7 +7,8 @@
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { goneStrings, type GoneStrings } from "./gone-i18n";
-import { toast } from "./ha";
+import { confirmIn } from "./confirm";
+import { navigate, toast } from "./ha";
 import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
 import type { HomeAssistant, WfCandidate, WfGoneSensor, WfWatch } from "./types";
@@ -29,6 +30,12 @@ export function cantReportLines(w: WfWatch, g: GoneStrings): string[] {
     by.set(key, { n: cur.n + 1, off: cur.off });
   }
   return [...by].map(([key, v]) => (v.off ? g.cantReportOff(key.split("|")[0]!, v.n) : g.cantReport(key.split("|")[0]!, v.n)));
+}
+
+/** Where "Settings › Repairs" goes: the watch's own repair when the integration names one, else the list. */
+export function repairsPath(w: Pick<WfWatch, "fix_url">): string {
+  const url = w.fix_url ?? "";
+  return url.startsWith("/config/") ? url : "/config/repairs";
 }
 
 export class WatchforGone extends LitElement {
@@ -89,6 +96,40 @@ export class WatchforGone extends LitElement {
       toast(this, this._g.saved);
     } catch (err) {
       toast(this, `${this._g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
+    } finally {
+      this._busy = "";
+    }
+  }
+
+  /**
+   * "Choose sensors" from Ignored & paused (0.6.5): open the picker for the first sensor this watch waits for (or
+   * the first one gone) and bring it into view, instead of the top of the dialog.
+   */
+  async pickFirst(): Promise<boolean> {
+    const w = this.watch;
+    const first = w?.waiting_for?.[0]?.entity_id ?? w?.sensors_gone?.[0]?.entity_id;
+    if (!first || !this._admin) return false;
+    if (this._picking !== first) void this._pick(first);
+    await this.updateComplete;
+    const box = this.renderRoot.querySelector<HTMLElement>(".pick");
+    box?.scrollIntoView({ block: "nearest" });
+    box?.querySelector<HTMLElement>("button")?.focus();
+    return !!box;
+  }
+
+  /** Resume a watch's monitor someone paused in WatchFor (0.6.5: the same as in Ignored & paused). */
+  private async _resume(): Promise<void> {
+    const w = this.watch;
+    if (!this.hass || !w?.monitor_id || this._busy) return;
+    const g = this._g;
+    const ok = await confirmIn(this.renderRoot, { title: g.resumeTitle(w.name), body: g.resumeBody, confirm: g.resume, cancel: g.cancel });
+    if (!ok) return;
+    this._busy = "resume";
+    try {
+      await this.hass.callService("watchfor", "resume_monitor", { monitor_id: w.monitor_id, ...(this.entryId ? { config_entry_id: this.entryId } : {}) });
+      toast(this, g.saved);
+    } catch (err) {
+      toast(this, `${g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
     } finally {
       this._busy = "";
     }
@@ -167,7 +208,10 @@ export class WatchforGone extends LitElement {
     const lines = cantReportLines(w, g);
     return html`<div class="gone ${this.compact ? "compact" : ""}">
       ${w.paused_in_watchfor
-        ? html`<div class="box tone-neutral">${icon(ICONS.paused)}<div><div class="bt">${g.pausedTitle}</div><div class="note">${g.pausedBody}</div></div></div>`
+        ? html`<div class="box tone-neutral">${icon(ICONS.paused)}<div class="grow"><div class="bt">${g.pausedTitle}</div><div class="note">${g.pausedBody}</div>
+            ${this._admin && w.monitor_id
+              ? html`<div class="acts"><button class="btn outline sm" ?disabled=${!!this._busy} @click=${() => void this._resume()}>${g.resume}</button></div>`
+              : nothing}</div></div>`
         : nothing}
       ${w.waiting
         ? html`<div class="box tone-neutral">${icon(ICONS.pending)}<div class="grow">
@@ -191,7 +235,13 @@ export class WatchforGone extends LitElement {
         </div></div>`,
       )}
       ${lines.map((l) => html`<div class="box tone-warning">${icon(ICONS.devices)}<div class="note">${l}</div></div>`)}
-      ${gone.length && !this.compact ? html`<div class="note hint">${g.repairsHint}</div>` : nothing}
+      ${gone.length && !this.compact
+        ? html`<a class="note hint" href=${repairsPath(w)} @click=${(ev: Event) => {
+            ev.preventDefault();
+            this.dispatchEvent(new CustomEvent("watchfor-leave", { bubbles: true, composed: true }));
+            navigate(repairsPath(w));
+          }}>${g.repairsHint}</a>`
+        : nothing}
     </div>`;
   }
 
@@ -255,6 +305,12 @@ export class WatchforGone extends LitElement {
         align-items: center;
         gap: 6px;
         color: var(--wf-ok);
+      }
+      a.note.hint {
+        display: block;
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+        text-decoration: underline;
+        text-underline-offset: 2px;
       }
       .note.hint {
         font-style: italic;

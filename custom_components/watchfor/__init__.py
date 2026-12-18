@@ -90,6 +90,7 @@ from .sensors_ws import async_setup_sensors_ws
 from .services import async_setup_services
 from .settings import async_setup_settings
 from .watches import async_remove_memory
+from .watches_ws import async_setup_watches_ws
 from .websocket import async_setup_websocket
 from .z2m import ISSUE_PREFIX as Z2M_ISSUE_PREFIX
 
@@ -108,6 +109,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_websocket(hass)
     async_setup_settings(hass)
     async_setup_sensors_ws(hass)
+    async_setup_watches_ws(hass)
     await async_register_card(hass)
     return True
 

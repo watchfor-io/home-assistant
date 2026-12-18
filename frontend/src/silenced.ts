@@ -69,9 +69,11 @@ export function silencedButton(action: string): SilencedButton | null {
     case "include_device":
     case "include_entity":
     case "count_media_device":
+    case "include_config_entry":
       return "countAgain";
     case "unsnooze_device":
     case "unsnooze_battery":
+    case "unsnooze_config_entry":
       return "stopIgnoring";
     default:
       return null;

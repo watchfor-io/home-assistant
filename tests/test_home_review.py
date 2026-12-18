@@ -594,7 +594,38 @@ async def test_home_mode_options_point_to_watchfor(
         result["flow_id"], {"next_step_id": "gone"}
     )
     assert (
-        "watchfor.io/dashboard/organization/homes"
+        "watchfor.io/dashboard/organization/homes?tab=alerting"
+        in (result["description_placeholders"]["home_note"])
+    )
+    # 0.6.5: a custom server is that server's homes, and a link that has a
+    # query already keeps it (the tab is added, not glued on).
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "server": "https://wf.example.test/"}
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "gone"}
+    )
+    assert (
+        "https://wf.example.test/dashboard/organization/homes?tab=alerting"
+        in (result["description_placeholders"]["home_note"])
+    )
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            CONF_HOME: {
+                **entry.data[CONF_HOME],
+                "dashboard_url": "https://wf.example.test/h/1?org=a&tab=overview",
+            },
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "gone"}
+    )
+    assert (
+        "https://wf.example.test/h/1?org=a&tab=alerting"
         in (result["description_placeholders"]["home_note"])
     )
 

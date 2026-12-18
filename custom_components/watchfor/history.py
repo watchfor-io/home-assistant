@@ -156,6 +156,8 @@ def recent_incidents(
                 if full
                 else None,
                 "reason": (full.reason or full.detected) if full else None,
+                # 0.6.5: a home's incidents belong to its checks by rule name.
+                "rule_name": full.rule_name if full else None,
                 "started_at": incident.get("started_at"),
                 "resolved_at": incident.get("resolved_at"),
                 "severity": incident.get("severity")

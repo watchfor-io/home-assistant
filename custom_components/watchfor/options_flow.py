@@ -113,6 +113,7 @@ from .const import (
     SCOPE_NONE,
     SCOPE_TAGS,
     TAG_HOME_ASSISTANT,
+    with_query,
 )
 from .fixes import Fix, apply_fixes, forget_fixed
 from .heartbeats import (
@@ -1117,7 +1118,8 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 reason="mcp_ready",
                 description_placeholders={
                     "mcp_url": f"{server}/api/mcp",
-                    "start_url": "https://my.home-assistant.io/redirect/config_flow_start/?domain=mcp",
+                    # Inside Home Assistant: its own "add integration" (0.6.5).
+                    "start_url": "/config/integrations/dashboard/add?domain=mcp",
                 },
             )
         # Two texts: with an AI conversation agent the tools already work;
@@ -1241,10 +1243,13 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             return ""
         home = self.config_entry.data.get(CONF_HOME) or {}
         url = str(home.get("dashboard_url") or "")
-        if not url.startswith("https://"):
-            url = "https://watchfor.io/dashboard/organization/homes"
+        if not url.startswith(("https://", "http://")):
+            # The homes list on this entry's own server (0.6.5: a custom
+            # server was sent to watchfor.io).
+            server = str(self.config_entry.data.get(CONF_SERVER) or DEFAULT_SERVER)
+            url = f"{server.rstrip('/')}/dashboard/organization/homes"
         return describe.text(
-            describe.language(self.hass), key, url=f"{url}?tab=alerting"
+            describe.language(self.hass), key, url=with_query(url, tab="alerting")
         )
 
     async def async_step_advanced(

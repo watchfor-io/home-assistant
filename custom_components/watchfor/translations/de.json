@@ -968,7 +968,7 @@
         "step": {
           "init": {
             "title": "{name} startet nicht",
-            "description": "{name} startet {since} nicht, daher {counted}. Wenn du dieses Gerät entfernt hast, lösche seinen Eintrag unter **Einstellungen › Geräte & Dienste** ([{integration} öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn es laufen sollte, prüfe Stromversorgung und Netzwerk.\n\nOder beende hier die Überwachung: nur seine Geräte werden ausgelassen (rückgängig unter „Konfigurieren“ › „Erweiterte Einstellungen“ › „Diese Geräte ignorieren“).",
+            "description": "{name} startet {since} nicht, daher {counted}. Wenn du dieses Gerät entfernt hast, lösche seinen Eintrag unter **Einstellungen › Geräte & Dienste** ([{integration} öffnen]({entry_url})), dann schließt sich die Warnung. Wenn es laufen sollte, prüfe Stromversorgung und Netzwerk.\n\nOder beende hier die Überwachung: nur seine Geräte werden ausgelassen (rückgängig unter „Konfigurieren“ › „Erweiterte Einstellungen“ › „Diese Geräte ignorieren“).",
             "menu_options": {
               "stop_watching": "{name} nicht mehr überwachen"
             }
@@ -985,7 +985,7 @@
         "step": {
           "init": {
             "title": "{name} läuft nicht",
-            "description": "{name} startet {since} nicht, daher {counted}. {moved} (zum Beispiel Zigbee2MQTT), deaktiviere oder lösche {name} unter **Einstellungen › Geräte & Dienste** ([öffnen](/config/integrations/integration/{domain})), dann schließt sich die Warnung. Wenn {name} laufen sollte, prüfe seine Protokolle.\n\nOder beende hier die Überwachung seiner Geräte (rückgängig unter „Konfigurieren“).",
+            "description": "{name} startet {since} nicht, daher {counted}. {moved} (zum Beispiel Zigbee2MQTT), deaktiviere oder lösche {name} unter **Einstellungen › Geräte & Dienste** ([öffnen]({entry_url})), dann schließt sich die Warnung. Wenn {name} laufen sollte, prüfe seine Protokolle.\n\nOder beende hier die Überwachung seiner Geräte (rückgängig unter „Konfigurieren“).",
             "menu_options": {
               "stop_watching": "Geräte von {name} nicht mehr überwachen"
             }
@@ -1218,6 +1218,7 @@
           "z2m_failed": "Zigbee2MQTT hat es nicht angenommen: {error}",
           "z2m_restart_later": "Die Verfügbarkeit ist eingeschaltet und wirkt, sobald Zigbee2MQTT neu startet.",
           "z2m_in_z2m": "Öffne Zigbee2MQTT ([{url}]({url})) › Einstellungen › Verfügbarkeit und schalte sie ein. Dieser Hinweis verschwindet, sobald sie eingeschaltet ist.",
+          "z2m_in_z2m_no_link": "Öffne Zigbee2MQTT › Einstellungen › Verfügbarkeit und schalte sie ein. Dieser Hinweis verschwindet, sobald sie eingeschaltet ist.",
           "z2m_not_now": "OK, nicht jetzt. WatchFor fragt nicht noch einmal danach."
         }
       }
@@ -1253,6 +1254,7 @@
           "z2m_failed": "Zigbee2MQTT hat es nicht angenommen: {error}",
           "z2m_restart_later": "Die Verfügbarkeit ist eingeschaltet und wirkt, sobald Zigbee2MQTT neu startet.",
           "z2m_in_z2m": "Öffne Zigbee2MQTT ([{url}]({url})) › Einstellungen › Verfügbarkeit und schalte sie ein. Dieser Hinweis verschwindet, sobald sie eingeschaltet ist.",
+          "z2m_in_z2m_no_link": "Öffne Zigbee2MQTT › Einstellungen › Verfügbarkeit und schalte sie ein. Dieser Hinweis verschwindet, sobald sie eingeschaltet ist.",
           "z2m_not_now": "OK, nicht jetzt. WatchFor fragt nicht noch einmal danach."
         }
       }

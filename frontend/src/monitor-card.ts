@@ -466,6 +466,11 @@ export class WatchforMonitorCard extends LitElement {
   private _activate(item: MonitorItem): void {
     const tap = this._config?.tap ?? "more-info";
     if (tap === "none") return;
+    // Pinned on the WatchFor dashboard: the dashboard opens the same Details as the monitor's tile.
+    if (tap === "details") {
+      this.dispatchEvent(new CustomEvent("watchfor-monitor-details", { detail: { monitorId: item.id }, bubbles: true, composed: true }));
+      return;
+    }
     const url = safeUrl(item.url);
     if (tap === "more-info" && item.entityId) moreInfo(this, item.entityId);
     else if (url) openUrl(url);
