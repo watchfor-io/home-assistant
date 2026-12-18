@@ -721,10 +721,29 @@ class HeartbeatManager:
             system = SystemHealthEvaluator(self.hass, key, name, options)
             # When each pending update first showed up, across restarts.
             system.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
+            # An integration that can't reach its device is device health's
+            # only while device health watches it (0.6.5).
+            system.covers_entry = self._device_health_covers
             return system
         if key == PRESET_ZIGBEE:
             return ZigbeeEvaluator(self.hass, key, name, options)
         return None
+
+    def _device_health(self) -> DeviceHealthEvaluator | None:
+        """Device health's evaluator, when that watch is on."""
+        runner = self.runners.get(PRESET_DEVICE_HEALTH)
+        evaluator = runner.evaluator if runner is not None else None
+        return evaluator if isinstance(evaluator, DeviceHealthEvaluator) else None
+
+    def _device_health_covers(self, entry_id: str) -> bool:
+        """Whether device health watches a config entry's devices."""
+        health = self._device_health()
+        return health is not None and health.covers_entry(entry_id)
+
+    def long_offline(self) -> list[dict[str, Any]]:
+        """Leftover integrations for the card's "still offline" nudge (0.6.5)."""
+        health = self._device_health()
+        return list(health.long_offline) if health is not None else []
 
     async def async_provision_missing(self) -> list[str]:
         """Create monitors for enabled watches that have none yet."""

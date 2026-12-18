@@ -139,10 +139,13 @@ async def test_status_payload(
         "extras",
         "available",
         "z2m_availability",
+        "long_offline",
         "silenced",
     }
-    # No Zigbee2MQTT here: no tip. Nothing ignored or paused.
+    # No Zigbee2MQTT here: no tip. Nothing ignored or paused, nothing left
+    # behind.
     assert entry["z2m_availability"] is None
+    assert entry["long_offline"] == []
     assert entry["silenced"] == {"rows": [], "reminder": None}
     assert entry["entry_id"] == loaded.entry_id
     assert entry["organization"] == {

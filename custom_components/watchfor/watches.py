@@ -182,6 +182,11 @@ INTEGRATION_LOADED_MEMORY: Final = timedelta(days=7)
 INTEGRATION_LOADED_REFRESH: Final = timedelta(hours=1)
 # A stamp this far ahead (a clock set wrong once) is no proof of a recent run.
 INTEGRATION_LOADED_AHEAD_MAX: Final = timedelta(days=1)
+# The "last seen running" stamp is kept this long (0.6.5): a leftover says
+# since when it has been offline ("Still offline after 12 days").
+INTEGRATION_LOADED_KEEP: Final = timedelta(days=90)
+# A leftover's devices the card gets ("Open device").
+MAX_LONG_OFFLINE_DEVICES: Final = 20
 
 
 def _recent_run(at: datetime | None, now: datetime) -> bool:
@@ -189,6 +194,14 @@ def _recent_run(at: datetime | None, now: datetime) -> bool:
     return (
         at is not None
         and -INTEGRATION_LOADED_AHEAD_MAX <= now - at <= INTEGRATION_LOADED_MEMORY
+    )
+
+
+def _kept_run(at: datetime | None, now: datetime) -> bool:
+    """A "last seen running" stamp worth keeping (90 days, not ahead)."""
+    return (
+        at is not None
+        and -INTEGRATION_LOADED_AHEAD_MAX <= now - at <= INTEGRATION_LOADED_KEEP
     )
 
 
@@ -1023,6 +1036,21 @@ class DeviceHealthEvaluator(Evaluator):
         self.decisions = EntryDecisions.from_options(options)
         self.snoozed_entries = dict(options.get(CONF_SNOOZED_ENTRIES) or {})
         self.rearmed_entries: set[str] = set()
+        # 0.6.5: integrations that can't reach their device and haven't run
+        # for a week (leftovers): never a problem, but never silent either.
+        # For the card only ("Still offline after 12 days: remove it or fix
+        # it?"); never in a report (the name is the user's own).
+        self.long_offline: list[dict[str, Any]] = []
+
+    def covers_entry(self, entry_id: str) -> bool:
+        """Whether this watches devices of a config entry (0.6.5).
+
+        System health leaves an integration that can't reach its device to
+        device health only when device health covers it.
+        """
+        if self._dirty:
+            self._rebuild()
+        return any(e == entry_id for _, e, _ in self._entities.values())
 
     @override
     async def _async_subscribe(self) -> None:
@@ -1040,15 +1068,21 @@ class DeviceHealthEvaluator(Evaluator):
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
         batteries = data.get("batteries")
-        loaded = data.get("loaded")
-        return {
-            "loaded": {
+
+        def stamps(raw: object) -> dict[str, str]:
+            return {
                 entry_id: at
-                for entry_id, at in (loaded.items() if isinstance(loaded, dict) else ())
+                for entry_id, at in (raw.items() if isinstance(raw, dict) else ())
                 if isinstance(entry_id, str)
                 and isinstance(at, str)
                 and dt_util.parse_datetime(at) is not None
-            },
+            }
+
+        return {
+            "loaded": stamps(data.get("loaded")),
+            # 0.6.5: since when each integration has been failing (kept
+            # across restarts until it loads again or isn't watched).
+            "failing": stamps(data.get("failing")),
             "batteries": {
                 entity_id: [float(entry[0]), entry[1]]
                 for entity_id, entry in (
@@ -1248,10 +1282,13 @@ class DeviceHealthEvaluator(Evaluator):
     def _track_integrations(self, now: datetime) -> None:
         """When each watched integration last ran, and since when it fails.
 
-        The last time it was seen running is kept across restarts (a week
-        at most); the failing clock runs like a device's offline clock.
+        The last time it was seen running is kept across restarts (90 days
+        at most; it counts as a recent run for a week); the failing clock
+        runs like a device's offline clock. Since when it has been failing
+        is kept too (0.6.5), for a leftover's "still offline after 12 days".
         """
         loaded: dict[str, str] = self.memory.data.setdefault("loaded", {})
+        failing: dict[str, str] = self.memory.data.setdefault("failing", {})
         watched: set[str] = {
             entry_id
             for entry_id in [e for _, e, _ in self._entities.values()]
@@ -1264,6 +1301,8 @@ class DeviceHealthEvaluator(Evaluator):
             state = entry.state if entry is not None else None
             if state is ConfigEntryState.LOADED:
                 self._failing_since.pop(entry_id, None)
+                if failing.pop(entry_id, None) is not None:
+                    changed = True
                 at = dt_util.parse_datetime(loaded.get(entry_id) or "")
                 if (
                     at is None
@@ -1274,17 +1313,92 @@ class DeviceHealthEvaluator(Evaluator):
                     changed = True
             elif state in (*UNREACHABLE_STATES, ConfigEntryState.SETUP_ERROR):
                 self._failing_since.setdefault(entry_id, now)
+                # Not while it may still be starting (every entry is "not
+                # loaded" for a moment after a start).
+                if entry_id not in failing and not self._starting(entry_id, now):
+                    failing[entry_id] = now.isoformat()
+                    changed = True
             else:
                 self._failing_since.pop(entry_id, None)
         for entry_id in list(loaded):
             at = dt_util.parse_datetime(loaded[entry_id])
-            if entry_id not in watched or not _recent_run(at, now):
+            if entry_id not in watched or not _kept_run(at, now):
                 del loaded[entry_id]
                 changed = True
+        for entry_id in [e for e in failing if e not in watched]:
+            del failing[entry_id]
+            changed = True
         for entry_id in set(self._failing_since) - watched:
             del self._failing_since[entry_id]
         if changed:
             self.memory.save()
+
+    def _leftover(self, entry_id: str | None, now: datetime) -> bool:
+        """Failing for the "gone after" time, and no run seen within the week.
+
+        Left behind (a move, a device thrown away) or off for long: not
+        news, a gentle nudge (0.6.5).
+        """
+        return (
+            entry_id is not None
+            and entry_id in self._failing_since
+            and not self._lost(entry_id, now)
+            and now - self._failing_since[entry_id] >= self.unavailable_for
+        )
+
+    def _offline_since(self, entry_id: str) -> datetime | None:
+        """A leftover's offline clock: its last run if known, else first failure."""
+        memory = self.memory.data
+        return dt_util.parse_datetime(
+            memory.get("loaded", {}).get(entry_id) or ""
+        ) or dt_util.parse_datetime(memory.get("failing", {}).get(entry_id) or "")
+
+    def _long_offline(
+        self, leftover: dict[str, tuple[str, set[str]]], now: datetime
+    ) -> list[dict[str, Any]]:
+        """The card's nudges for leftovers (0.6.5), longest offline first.
+
+        ``leftover``: entry id → (its integration, its watched devices).
+        Devices ignored for good or TVs, speakers and consoles the switch
+        doesn't count are left out; an entry with none left has no nudge.
+        """
+        hass = self.hass
+        devices = dr.async_get(hass)
+        rows: list[dict[str, Any]] = []
+        for entry_id, (domain, device_ids) in leftover.items():
+            kept = sorted(
+                device_id
+                for device_id in device_ids
+                if (device := devices.async_get(device_id)) is not None
+                # A child device has no model to tell a TV by: kept.
+                and not (
+                    isinstance(device, dr.DeviceEntry)
+                    and device_left_out(hass, device, domain, self.decisions)
+                )
+            )
+            if not kept:
+                continue
+            since = self._offline_since(entry_id)
+            rows.append(
+                {
+                    "entry_id": entry_id,
+                    "name": entry_display_name(hass, entry_id),
+                    "domain": domain,
+                    "device_ids": kept[:MAX_LONG_OFFLINE_DEVICES],
+                    "offline_since": since.isoformat() if since else None,
+                    "days": max(0, (now - since) // timedelta(days=1))
+                    if since
+                    else None,
+                }
+            )
+        rows.sort(
+            key=lambda r: (
+                r["days"] is None,
+                -(r["days"] or 0),
+                str(r["name"]).casefold(),
+            )
+        )
+        return rows
 
     def _lost(self, entry_id: str | None, now: datetime) -> bool:
         """An integration that ran lately and now fails to start.
@@ -1395,6 +1509,9 @@ class DeviceHealthEvaluator(Evaluator):
         # Per failing config entry: its devices and integration.
         stuck: dict[str, set[str]] = {}
         stuck_domain: dict[str, str] = {}
+        # 0.6.5: one that hasn't run for a week (a leftover): the card's
+        # gentle "still offline" nudge, never counted.
+        leftover: dict[str, tuple[str, set[str]]] = {}
         # 0.6.5: only one that can't reach its device is counted here (as its
         # devices); a setup error, a sign-in or a cloud service is System
         # health's.
@@ -1419,16 +1536,20 @@ class DeviceHealthEvaluator(Evaluator):
                 if self._starting(entry_id, now):
                     devices_waiting = True
                 elif (
-                    self._stuck(entry_id, now)
                     # Ignored (for good or until it's back), or this device
                     # muted until it's back online (0.6.5).
-                    and str(entry_id) not in self.snoozed_entries
-                    and str(entry_id) not in self.decisions.excluded_entries
-                    and device_id not in self.snoozed_devices
-                    and cant_reach(str(entry_id))
+                    str(entry_id) in self.snoozed_entries
+                    or str(entry_id) in self.decisions.excluded_entries
+                    or device_id in self.snoozed_devices
                 ):
+                    pass
+                elif self._stuck(entry_id, now) and cant_reach(str(entry_id)):
                     stuck.setdefault(str(entry_id), set()).add(device_id)
                     stuck_domain[str(entry_id)] = platform
+                elif self._leftover(entry_id, now) and cant_reach(str(entry_id)):
+                    leftover.setdefault(str(entry_id), (platform, set()))[1].add(
+                        device_id
+                    )
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
                 skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
@@ -1518,6 +1639,7 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         unavailable.sort()
+        self.long_offline = self._long_offline(leftover, now)
         self.stuck = {}
         # TVs, speakers and consoles the switch doesn't count: listed quietly,
         # as when only they are offline (0.6.5).
@@ -1901,6 +2023,13 @@ REPAIR_GRACE: Final = timedelta(minutes=10)
 # reports it has started. Its retries (5, 10, 20, 40, 80 s) have tried several
 # times by then; a big install that starts slowly gets more time by itself.
 START_GRACE: Final = timedelta(minutes=5)
+
+
+def _covers_nothing(_: str) -> bool:
+    """Device health off (or not told yet): it covers no integration."""
+    return False
+
+
 # "Restart required" (the Marketplace after an update, HACS, others) asks for
 # a restart; nothing is broken.
 RESTART_REQUIRED: Final = "restart_required"
@@ -1952,6 +2081,11 @@ class SystemHealthEvaluator(Evaluator):
         self.snoozed_entries = dict(options.get(CONF_SNOOZED_ENTRIES) or {})
         # Snoozes that ended (loaded again, 24 h over); the manager drops them.
         self.rearmed_entries: set[str] = set()
+        # Whether device health watches a config entry's devices (the
+        # manager sets it). An integration that can't reach its device is
+        # device health's only then; otherwise it counts here, as it did
+        # before 0.6.5 (never nowhere).
+        self.covers_entry: Callable[[str], bool] = _covers_nothing
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2137,8 +2271,9 @@ class SystemHealthEvaluator(Evaluator):
             why = entry_state_key(self.hass, entry, devices)
             if (
                 # A device it can't reach: Device health's "Devices offline"
-                # (its delay, its Ignore), never an integration problem here.
-                why == ENTRY_UNREACHABLE
+                # (its delay, its Ignore, its "still offline" nudge), never an
+                # integration problem here - when device health watches it.
+                (why == ENTRY_UNREACHABLE and self.covers_entry(entry.entry_id))
                 or entry.entry_id in self.snoozed_entries
                 or entry_left_out(self.hass, entry, devices, self.decisions)
             ):
