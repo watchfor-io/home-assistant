@@ -73,6 +73,7 @@ from .const import (
     CONF_POLL_INTERVAL,
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
+    CONF_REMOVED_MONITORS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SEND_ENTITY_IDS,
@@ -119,6 +120,7 @@ from .heartbeats import (
     async_create_heartbeat,
     async_delete_entry_monitors,
     async_update_heartbeat,
+    removed_monitor_names,
 )
 from .home import is_home_mode
 from .repairs import SensorSteps
@@ -822,7 +824,16 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 )
             self.hass.config_entries.async_update_entry(
                 self.config_entry,
-                data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats},
+                data={
+                    **self.config_entry.data,
+                    CONF_HEARTBEATS: heartbeats,
+                    **self._removed_kept(
+                        key,
+                        ref,
+                        WatchSpec.from_dict(watch),
+                        action != "remove_delete",
+                    ),
+                },
             )
             return self.async_create_entry(
                 data={
@@ -901,6 +912,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             runtime = self.config_entry.runtime_data
             heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
             mode = user_input.pop(CONF_REMOVE_MODE, "remove_delete")
+            kept: dict[str, Any] = {}
             for key in ALL_PRESETS:
                 if key not in user_input:
                     continue
@@ -913,10 +925,15 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                             {key: ref},
                             pause_only=mode == "remove_pause",
                         )
+                    kept.update(
+                        self._removed_kept(
+                            key, ref, None, mode != "remove_delete", kept
+                        )
+                    )
                 presets[key] = enabled
             self.hass.config_entries.async_update_entry(
                 self.config_entry,
-                data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats},
+                data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats, **kept},
             )
             return self.async_create_entry(
                 data={**self.config_entry.options, CONF_PRESETS: presets}
@@ -1191,6 +1208,32 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         )
 
     # ------------------------------------------------------------ advanced
+
+    def _removed_kept(
+        self,
+        key: str,
+        ref: Mapping[str, Any] | None,
+        spec: WatchSpec | None,
+        kept: bool,
+        pending: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """A removed watch's monitor that stays (kept or paused): remembered.
+
+        Private mode renames it too ("Home · Watch 3"), and back. ``pending``:
+        what this same step remembered already.
+        """
+        monitor_id = str((ref or {}).get("monitor_id") or "")
+        if not kept or not monitor_id:
+            return {}
+        removed = dict(
+            (pending or {}).get(CONF_REMOVED_MONITORS)
+            or self.config_entry.data.get(CONF_REMOVED_MONITORS)
+            or {}
+        )
+        removed[monitor_id] = removed_monitor_names(
+            self.hass, self.config_entry.options, key, spec
+        )
+        return {CONF_REMOVED_MONITORS: removed}
 
     def _home_note(self, key: str) -> str:
         """Where a setting lives now (in a WatchFor home), else nothing."""

@@ -1,5 +1,10 @@
 """'If you no longer use <integration>…': a Repairs issue and the dashboard card.
 
+Also "<integration> isn't running": an integration that ran lately and keeps
+failing to start (``StuckIntegration``), at once when device health counts
+its devices as offline. A move (ZHA to Zigbee2MQTT) leaves the old one
+behind; disabling or deleting it, or stopping watching it, closes the alert.
+
 Device health groups an integration whose devices went offline together (see
 ``DeviceHealthEvaluator``) at once — that wording is neutral. Only after the
 devices stayed offline for ``ABANDON_SUGGEST_AFTER`` does this module suggest
@@ -24,9 +29,10 @@ from .const import (
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     DOMAIN,
 )
-from .watches import AbandonedIntegration
+from .watches import AbandonedIntegration, StuckIntegration
 
 ISSUE_PREFIX = "abandoned_integration"
+STUCK_ISSUE_PREFIX = "integration_down"
 # A real outage is short; a removed or replaced integration stays offline.
 ABANDON_SUGGEST_AFTER: Final = timedelta(hours=6)
 
@@ -81,10 +87,65 @@ def suggestions(
 @callback
 def async_delete_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Remove this entry's suggestions (entry removed or disabled)."""
-    prefix = f"{ISSUE_PREFIX}_{entry_id}_"
+    prefixes = (f"{ISSUE_PREFIX}_{entry_id}_", f"{STUCK_ISSUE_PREFIX}_{entry_id}_")
     for domain_key, existing in list(ir.async_get(hass).issues):
-        if domain_key == DOMAIN and existing.startswith(prefix):
+        if domain_key == DOMAIN and existing.startswith(prefixes):
             ir.async_delete_issue(hass, DOMAIN, existing)
+
+
+@callback
+def async_sync_stuck_issues(
+    hass: HomeAssistant,
+    entry_id: str,
+    stuck: Mapping[str, StuckIntegration],
+    texts: Mapping[str, tuple[str, str, str, str]],
+) -> None:
+    """One issue per integration (or entry) that ran lately and keeps failing.
+
+    Gone by itself when it runs again, is disabled, deleted or left out of
+    device health. ``stuck`` and ``texts`` are keyed by the issue
+    (``StuckIntegration.key``); ``texts``: "since 14:02", "12 devices" and
+    "WatchFor counts its 12 devices as offline" and "If you moved these 12
+    devices to another integration" (singular or plural) in Home
+    Assistant's language. An entry of an integration with several (one
+    per device) gets its own issue, and "Stop watching" leaves out only its
+    devices.
+    """
+    registry = ir.async_get(hass)
+    prefix = f"{STUCK_ISSUE_PREFIX}_{entry_id}_"
+    for (domain_key, existing), _ in list(registry.issues.items()):
+        if domain_key == DOMAIN and existing.startswith(prefix):
+            if existing.removeprefix(prefix) not in stuck:
+                ir.async_delete_issue(hass, DOMAIN, existing)
+    for key, info in stuck.items():
+        since, devices, counted, moved = texts[key]
+        name = f"{info.name} · {info.label}" if info.label else info.name
+        data: dict[str, Any] = {
+            "entry_id": entry_id,
+            "domain": info.domain,
+            "name": name,
+        }
+        if info.label:
+            data["devices"] = list(info.device_ids)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            f"{prefix}{key}",
+            is_fixable=True,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="entry_down" if info.label else "integration_down",
+            translation_placeholders={
+                "name": name,
+                "integration": info.name,
+                "devices": devices,
+                "counted": counted,
+                "moved": moved,
+                "since": since,
+                "domain": info.domain,
+            },
+            data=data,
+        )
 
 
 @callback

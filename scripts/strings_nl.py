@@ -714,6 +714,36 @@ S = {
                 "abort": {"failed": "Kon hem niet aanmaken: {error}"},
             },
         },
+        "entry_down": {
+            "title": "{name} start niet: {devices} zonder verbinding",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} start niet",
+                        "description": "{name} start {since} niet, dus {counted}. Heb je dit apparaat verwijderd, verwijder dan de vermelding via **Instellingen › Apparaten & diensten** ([{integration} openen](/config/integrations/integration/{domain})) en de melding sluit. Hoort het te draaien, controleer dan of het stroom heeft en online is.\n\nOf stop hier met bewaken: alleen de apparaten ervan worden overgeslagen (ongedaan maken onder Configureren › Geavanceerde instellingen › Deze apparaten negeren).",
+                        "menu_options": {
+                            "stop_watching": "{name} niet meer bewaken",
+                        },
+                    }
+                },
+                "abort": {"failed": "Kon het niet wijzigen: {error}"},
+            },
+        },
+        "integration_down": {
+            "title": "{name} draait niet: {devices} zonder verbinding",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} draait niet",
+                        "description": "{name} start {since} niet, dus {counted}. {moved} (bijvoorbeeld Zigbee2MQTT), schakel {name} dan uit of verwijder het via **Instellingen › Apparaten & diensten** ([openen](/config/integrations/integration/{domain})) en de melding sluit. Hoort {name} te draaien, bekijk dan de logboeken.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
+                        "menu_options": {
+                            "stop_watching": "Apparaten van {name} niet meer bewaken",
+                        },
+                    }
+                },
+                "abort": {"failed": "Kon het niet wijzigen: {error}"},
+            },
+        },
         "abandoned_integration": {
             "title": "Gebruik je {name} niet meer? Stop dan met bewaken",
             "fix_flow": {

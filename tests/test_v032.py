@@ -506,7 +506,9 @@ async def test_memory_shapes_and_pruning(
     now = dt_util.utcnow()
     iso = now.isoformat()
     lamp = _device(hass, zha, "Lamp")
-    battery = _entity(hass, "sensor", "bat", lamp, original_device_class="battery")
+    battery = _entity(
+        hass, "sensor", "bat", lamp, original_device_class="battery", config_entry=zha
+    )
     hass.states.async_set(battery, "60")
     health_key = memory_key("e2", "device_health")
     hass_storage[health_key] = {
@@ -519,7 +521,8 @@ async def test_memory_shapes_and_pruning(
                 "sensor.text": "low",
                 "sensor.flag": [True, iso],
                 "sensor.when": [10, "yesterday"],
-            }
+            },
+            "loaded": {"old_entry": iso, "bad": 5, "when": "yesterday", 3: iso},
         },
     }
     system_key = memory_key("e2", "system_health")
@@ -533,12 +536,15 @@ async def test_memory_shapes_and_pruning(
     health.memory = Memory(hass, health_key)
     await health.async_start(lambda: None)
     assert health.memory.data == {
-        "batteries": {battery: [55.0, iso], "sensor.gone": [10.0, iso]}
+        "loaded": {"old_entry": iso},
+        "batteries": {battery: [55.0, iso], "sensor.gone": [10.0, iso]},
     }
-    # Evaluated: the live level is remembered, a battery no longer watched goes.
+    # Evaluated: the live level is remembered, a battery no longer watched goes;
+    # so does an integration no longer watched, and ZHA (running) is stamped.
     health.evaluate(now)
     assert set(health.memory.data["batteries"]) == {battery}
     assert health.memory.data["batteries"][battery][0] == 60.0
+    assert health.memory.data["loaded"] == {zha.entry_id: iso}
     health.stop()
 
     system = SystemHealthEvaluator(hass, "system_health", "x", {})

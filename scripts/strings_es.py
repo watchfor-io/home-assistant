@@ -717,6 +717,36 @@ S = {
                 "abort": {"failed": "No se ha podido crear: {error}"},
             },
         },
+        "entry_down": {
+            "title": "{name} no se inicia: {devices} sin conexión",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} no se inicia",
+                        "description": "{name} no se inicia {since}, así que {counted}. Si has quitado este dispositivo, elimina su entrada en **Ajustes › Dispositivos y servicios** ([abrir {integration}](/config/integrations/integration/{domain})) y la alerta se cerrará. Si debería funcionar, comprueba que tiene corriente y conexión.\n\nO deja de vigilarlo aquí: solo se omiten sus dispositivos (se deshace en Configurar › Configuración avanzada › Ignorar estos dispositivos).",
+                        "menu_options": {
+                            "stop_watching": "Dejar de vigilar {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "No se ha podido cambiar: {error}"},
+            },
+        },
+        "integration_down": {
+            "title": "{name} no está funcionando: {devices} sin conexión",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} no está funcionando",
+                        "description": "{name} no se inicia {since}, así que {counted}. {moved} (por ejemplo, Zigbee2MQTT), desactiva o elimina {name} en **Ajustes › Dispositivos y servicios** ([abrir](/config/integrations/integration/{domain})) y la alerta se cerrará. Si {name} debería estar funcionando, revisa sus registros.\n\nO deja de vigilar sus dispositivos aquí (se deshace en Configurar).",
+                        "menu_options": {
+                            "stop_watching": "Dejar de vigilar los dispositivos de {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "No se ha podido cambiar: {error}"},
+            },
+        },
         "abandoned_integration": {
             "title": "Si ya no usas {name}, deja de vigilarla",
             "fix_flow": {

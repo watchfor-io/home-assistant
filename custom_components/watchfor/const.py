@@ -109,6 +109,9 @@ CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
 CONF_PRIVATE_MODE: Final = "private_mode"
 # Entry data: the mode this install's monitors were last named for.
 CONF_NAMES_PRIVATE: Final = "names_private"
+# Entry data: monitors of removed watches kept or paused (monitor id → their
+# names and descriptions in both modes), renamed with private mode.
+CONF_REMOVED_MONITORS: Final = "removed_monitors"
 # Sensor groups: send entity ids with the values (off: only opaque keys).
 CONF_SEND_ENTITY_IDS: Final = "send_entity_ids"
 # Device health scope: integrations left out (new integrations are watched)
@@ -162,6 +165,12 @@ CONF_NEW_SAFETY_SENSOR: Final = "new_safety_sensor"
 DEFAULT_NEW_SAFETY_SENSOR: Final = NEW_SENSOR_AUTO
 # Where a person fixes it (Home Assistant's generic Repairs link).
 REPAIRS_URL: Final = "https://my.home-assistant.io/redirect/repairs/"
+
+
+def integration_url(domain: str) -> str:
+    """Home Assistant's page of one integration (its entries, enable/delete)."""
+    return f"https://my.home-assistant.io/redirect/integration/?domain={domain}"
+
 
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30

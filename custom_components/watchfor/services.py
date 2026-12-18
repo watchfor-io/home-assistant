@@ -5,6 +5,7 @@ All actions change things in WatchFor, so they are admin-only.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, NoReturn
 
 from homeassistant.config_entries import ConfigEntryState
@@ -21,7 +22,7 @@ from homeassistant.helpers.service import async_register_admin_service
 import probatio
 
 from .api import WatchForConflictError, WatchForError, WatchForForbiddenError
-from .const import DOMAIN
+from .const import CONF_HEARTBEATS, CONF_HOME, CONF_OUTSIDE_MONITORS, DOMAIN
 from .coordinator import WatchForConfigEntry
 from .heartbeats import monitor_name
 
@@ -245,7 +246,7 @@ async def _start_maintenance(hass: HomeAssistant, call: ServiceCall) -> ServiceR
             name,
             duration_minutes=call.data[ATTR_DURATION],
             monitor_ids=ids or None,
-            monitor_tags=None if ids else ["home-assistant"],
+            monitor_tags=None if ids else [MAINTENANCE_TAG],
             description="Started from Home Assistant",
         )
     except WatchForError as err:
@@ -259,6 +260,23 @@ async def _start_maintenance(hass: HomeAssistant, call: ServiceCall) -> ServiceR
     }
 
 
+# The tag maintenance covers when started with no monitor list.
+MAINTENANCE_TAG = "home-assistant"
+
+
+def _install_monitors(entry: WatchForConfigEntry) -> set[str]:
+    """The monitors this install made: per watch, its home, from outside."""
+    ids = {
+        str(ref.get("monitor_id"))
+        for ref in (entry.data.get(CONF_HEARTBEATS) or {}).values()
+        if isinstance(ref, Mapping) and ref.get("monitor_id")
+    }
+    ids.update(str(m) for m in entry.data.get(CONF_OUTSIDE_MONITORS) or [])
+    if home_id := str((entry.data.get(CONF_HOME) or {}).get("monitor_id") or ""):
+        ids.add(home_id)
+    return ids
+
+
 async def _complete_maintenance(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
@@ -270,10 +288,24 @@ async def _complete_maintenance(
             await client.complete_maintenance_window(window_id)
             completed.append(window_id)
         else:
+            # Windows Home Assistant started (by name or note), and of this
+            # install only: over its monitors (by id), never another
+            # install's "Home · …" or one you planned in WatchFor.
+            ours = _install_monitors(entry)
+            prefixes = (monitor_name(hass, ""), monitor_name(hass, "", entry.options))
             for window in await client.list_maintenance_windows(state="active"):
-                if window.name.startswith(
-                    (monitor_name(hass, ""), monitor_name(hass, "", entry.options))
-                ) or (window.description == "Started from Home Assistant"):
+                named_here = window.name.startswith(prefixes)
+                started_here = named_here or (window.description or "").startswith(
+                    "Started from Home Assistant"
+                )
+                # Started by tag (WatchFor had no monitor list yet): ours by
+                # name and the tag, as it covers no monitors by id.
+                by_tag = (
+                    named_here
+                    and not window.monitor_ids
+                    and MAINTENANCE_TAG in window.monitor_tags
+                )
+                if by_tag or (started_here and set(window.monitor_ids) & ours):
                     await client.complete_maintenance_window(window.id)
                     completed.append(window.id)
     except WatchForError as err:

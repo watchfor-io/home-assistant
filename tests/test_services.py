@@ -260,9 +260,22 @@ async def test_start_maintenance(
     assert err.value.translation_key == "forbidden"
 
 
-def _window(window_id: str, name: str, description: str | None = None) -> Any:
+def _window(
+    window_id: str,
+    name: str,
+    description: str | None = None,
+    monitor_ids: list[str] | None = None,
+    monitor_tags: list[str] | None = None,
+) -> Any:
     return MaintenanceWindow.from_api(
-        {"id": window_id, "name": name, "description": description, "state": "active"}
+        {
+            "id": window_id,
+            "name": name,
+            "description": description,
+            "state": "active",
+            "monitor_ids": monitor_ids or [],
+            "monitor_tags": monitor_tags or [],
+        }
     )
 
 
@@ -275,13 +288,31 @@ async def test_complete_maintenance(
     mock_client.complete_maintenance_window.assert_awaited_once_with("mw_x")
 
     mock_client.complete_maintenance_window.reset_mock()
+    hass.config_entries.async_update_entry(
+        init_integration,
+        data={**init_integration.data, "home": {"monitor_id": "home_mon"}},
+    )
     mock_client.list_maintenance_windows.return_value = [
-        _window("a", "test home · Maintenance"),
-        _window("b", "Other", "Started from Home Assistant"),
-        _window("c", "Someone else's", "Planned"),
+        # This install's: over its home's monitor.
+        _window("h", "test home · Home Assistant restart", None, ["home_mon"]),
+        # This install's: over one of its monitors (any name).
+        _window("a", "test home · Maintenance", None, ["hb_alive", "mon_web"]),
+        _window("b", "Other", "Started from Home Assistant", ["hb_backups"]),
+        # Another install's: the same name and description, other monitors.
+        _window("c", "test home · Maintenance", "Started from Home Assistant", ["x"]),
+        _window("d", "Home · Maintenance", None, []),
+        # Planned in WatchFor over the same monitors: not Home Assistant's.
+        _window("e", "Router firmware", "Planned", ["hb_alive"]),
+        # Started by tag (no monitor list yet): ours by name and the tag.
+        _window("t", "test home · Maintenance", None, [], ["home-assistant"]),
+        # By tag, but another install's name, or our note on another's name.
+        _window("u", "Cabin · Maintenance", None, [], ["home-assistant"]),
+        _window("v", "Cabin", "Started from Home Assistant", [], ["home-assistant"]),
+        # Our name over a tag of someone else's.
+        _window("w", "test home · Maintenance", None, [], ["office"]),
     ]
     response = await call(hass, "complete_maintenance")
-    assert response == {"completed": ["a", "b"]}
+    assert response == {"completed": ["h", "a", "b", "t"]}
     mock_client.list_maintenance_windows.assert_awaited_with(state="active")
 
     mock_client.complete_maintenance_window.side_effect = WatchForError("gone")

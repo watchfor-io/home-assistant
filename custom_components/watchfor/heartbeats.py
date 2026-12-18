@@ -63,15 +63,18 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import describe
-from .abandoned import async_sync_issues, suggestions
+from .abandoned import async_sync_issues, async_sync_stuck_issues, suggestions
 from .api import (
+    MaintenanceWindow,
     Monitor,
     WatchForClient,
+    WatchForConflictError,
     WatchForConnectionError,
     WatchForError,
     WatchForForbiddenError,
     WatchForNotFoundError,
     WatchForRateLimitError,
+    WatchForValidationError,
     send_ping,
 )
 from .const import (
@@ -86,6 +89,8 @@ from .const import (
     CONF_NAMES_PRIVATE,
     CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
+    CONF_PRIVATE_MODE,
+    CONF_REMOVED_MONITORS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SEND_ENTITY_IDS,
@@ -121,6 +126,7 @@ from .const import (
     VERSION,
     WATCH_GRACE_SECONDS,
     WATCH_KEEPALIVE_SECONDS,
+    integration_url,
 )
 from .gone import GoneSensors
 from .home import (
@@ -409,6 +415,45 @@ async def async_create_heartbeat(
     return ref
 
 
+# What renaming one monitor came to.
+RENAME_DONE: Final = "done"
+RENAME_GONE: Final = "gone"
+RENAME_REFUSED: Final = "refused"
+RENAME_FAILED: Final = "failed"
+
+
+def _stuck_url(evaluator: object, *, private: bool = False) -> str | None:
+    """Where to fix device health's first failing integration, if any.
+
+    Private: the page without the integration (PRIVACY.md), as in a home's
+    report.
+    """
+    if isinstance(evaluator, DeviceHealthEvaluator) and evaluator.stuck:
+        url = integration_url(min(i.domain for i in evaluator.stuck.values()))
+        return url.partition("?")[0] if private else url
+    return None
+
+
+def removed_monitor_names(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    key: str,
+    spec: WatchSpec | None,
+) -> dict[str, str]:
+    """A kept or paused monitor of a removed watch: its names in both modes.
+
+    Kept so that turning private mode on (or off) renames it too.
+    """
+    names: dict[str, str] = {}
+    for mode, private in (("standard", False), ("private", True)):
+        name, description, _ = _heartbeat_settings(
+            hass, {**options, CONF_PRIVATE_MODE: private}, key, spec
+        )
+        names[mode] = name
+        names[f"{mode}_description"] = description
+    return names
+
+
 async def async_update_heartbeat(
     hass: HomeAssistant,
     client: WatchForClient,
@@ -601,6 +646,7 @@ class HeartbeatManager:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._stopping = False
         self._abandoned_signature: object = None
+        self._stuck_signature: object = None
         # Options changed, reload pending: no report from the old evaluators.
         self._held = False
         self._hold_release: CALLBACK_TYPE | None = None
@@ -946,50 +992,101 @@ class HeartbeatManager:
         if done == want or not self.can_write:
             return
         failed = False
-        if not self.home.active:
-            enabled = self._enabled_keys()
-            for key, ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).items():
-                monitor_id = str((ref or {}).get("monitor_id") or "")
-                if not monitor_id or key not in enabled:
-                    continue
-                name, description, _ = _heartbeat_settings(
-                    self.hass, self.entry.options, key, enabled[key]
-                )
-                failed |= not await self._async_rename(
-                    monitor_id, {"name": name, "description": description}
-                )
+        enabled = self._enabled_keys()
+        retired = self.home.active
+        home_monitor = self.home.monitor_id if retired else ""
+        # The monitors per watch: live ones, and (with a home) the retired
+        # ones that keep the history; the home's own is named by WatchFor.
+        for key, ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).items():
+            monitor_id = str((ref or {}).get("monitor_id") or "")
+            if not monitor_id or key not in enabled or monitor_id == home_monitor:
+                continue
+            name, description, _ = _heartbeat_settings(
+                self.hass, self.entry.options, key, enabled[key]
+            )
+            # A retired history holder WatchFor won't rename (409/400) is
+            # done: nothing more can be changed on it.
+            outcome = await self._async_rename(
+                monitor_id, {"name": name, "description": description}
+            )
+            failed |= outcome == RENAME_FAILED or (
+                outcome == RENAME_REFUSED and not retired
+            )
+        # Monitors of removed watches, kept or paused: their names as made
+        # (unless in use again: then named as above).
+        live = {
+            str((ref or {}).get("monitor_id") or "")
+            for ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).values()
+        }
+        mode = "private" if want else "standard"
+        removed = dict(self.entry.data.get(CONF_REMOVED_MONITORS) or {})
+        gone: list[str] = []
+        for monitor_id, names in removed.items():
+            if monitor_id in live or not isinstance(names, Mapping):
+                continue
+            if not names.get(mode):
+                continue
+            outcome = await self._async_rename(
+                str(monitor_id),
+                {"name": names[mode], "description": names.get(f"{mode}_description")},
+            )
+            if outcome == RENAME_GONE:
+                gone.append(monitor_id)
+            failed |= outcome in (RENAME_FAILED, RENAME_REFUSED)
         failed |= not await self._async_rename_outside(want)
+        if self._stopping:
+            return
+        if gone:
+            # Deleted in WatchFor since: nothing left to rename.
+            current = dict(self.entry.data.get(CONF_REMOVED_MONITORS) or {})
+            for monitor_id in gone:
+                current.pop(monitor_id, None)
+            self.hass.config_entries.async_update_entry(
+                self.entry, data={**self.entry.data, CONF_REMOVED_MONITORS: current}
+            )
         if not failed:
             self._set_names_private(want)
 
-    async def _async_rename(self, monitor_id: str, body: dict[str, Any]) -> bool:
+    async def _async_rename(self, monitor_id: str, body: dict[str, Any]) -> str:
+        """Rename one monitor: done, gone (404), refused (409/400) or failed."""
         try:
             await self.client.update_monitor(monitor_id, body)
         except WatchForNotFoundError:
-            return True
+            return RENAME_GONE
         except WatchForError as err:
             LOGGER.warning(
                 "Could not rename a WatchFor monitor for private mode (%s)",
                 err.status,
             )
-            return False
-        return True
+            if isinstance(err, (WatchForConflictError, WatchForValidationError)):
+                return RENAME_REFUSED
+            return RENAME_FAILED
+        return RENAME_DONE
 
     async def _async_rename_outside(self, private: bool) -> bool:
-        """The from-outside checks: their home part of the name swapped."""
-        runtime = getattr(self.entry, "runtime_data", None)
-        data = getattr(getattr(runtime, "coordinator", None), "data", None)
-        monitors = getattr(data, "monitors", None) or {}
+        """The from-outside checks: their home part of the name swapped.
+
+        Read from WatchFor (not the cached list, which may leave them out);
+        one that can't be read is tried again at the next start.
+        """
         place = (self.hass.config.location_name or "Home").strip() or "Home"
         old, new = (place, PRIVATE_HOME_NAME) if private else (PRIVATE_HOME_NAME, place)
         ok = True
         for monitor_id in self.entry.data.get(CONF_OUTSIDE_MONITORS) or []:
-            monitor = monitors.get(monitor_id)
-            name = str(getattr(monitor, "name", "") or "")
+            try:
+                monitor = await self.client.get_monitor(monitor_id)
+            except WatchForError as err:
+                LOGGER.debug("From-outside check not read: %s", err.status)
+                ok = False
+                continue
+            name = monitor.name or ""
             if old == new or not name.startswith(f"{old} · "):
                 continue
             renamed = f"{new} · {name.removeprefix(f'{old} · ')}"[:120]
-            ok &= await self._async_rename(monitor_id, {"name": renamed})
+            ok &= await self._async_rename(monitor_id, {"name": renamed}) in (
+                RENAME_DONE,
+                RENAME_GONE,
+            )
         return ok
 
     @callback
@@ -1028,6 +1125,11 @@ class HeartbeatManager:
     def paused(self) -> bool:
         """Stopping, or holding reports while new options load."""
         return self._stopping or self._held
+
+    @property
+    def stopping(self) -> bool:
+        """Home Assistant (or this entry) is stopping: nothing more is undone."""
+        return self._stopping
 
     async def _first_round(self) -> None:
         if self.home.active:
@@ -1307,6 +1409,7 @@ class HeartbeatManager:
         runner.result = result
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
+            self._sync_stuck(evaluator, now)
             self._rearm(evaluator)
         if isinstance(evaluator, CustomEvaluator):
             self.gone.after_evaluate(runner, evaluator)
@@ -1414,7 +1517,9 @@ class HeartbeatManager:
             values_capable=self.values_capable(runner),
             cause=CAUSE_SENSORS_GONE if gone else None,
             severity=result.severity if result and result.gone_only else None,
-            fix_url=REPAIRS_URL if gone else None,
+            fix_url=REPAIRS_URL
+            if gone
+            else _stuck_url(runner.evaluator, private=is_private(self.entry.options)),
         )
 
     async def _ping(
@@ -1839,14 +1944,15 @@ class HeartbeatManager:
     async def _cleanup_restart_windows(self, *, home: bool | None = None) -> None:
         """Remove our restart window once pings flow again.
 
-        A monitor per watch: a window of our name over our monitors only.
-        A home (``home``, default: in home mode): any window of our name
-        that covers the home's monitor or a monitor this install made before
-        0.6.0. The window a 0.5.x restart opened over its monitors per watch
-        (now retired, or the home itself) would otherwise hold every home
-        alert for its whole length after an upgrade.
+        Only a window of our name over this install's monitors alone (a
+        window that also covers someone's router is theirs too). A home
+        (``home``, default: in home mode) counts the home's monitor, the
+        monitors per watch it made before 0.6.0 (the window a 0.5.x restart
+        opened over them would hold every home alert after an upgrade) and
+        its from-outside checks. Never while stopping: the window opened
+        just now is the one that must stay.
         """
-        if not self.can_write:
+        if not self.can_write or self._stopping:
             return
         names = self._restart_window_names()
         home_mode = self.home.active if home is None else home
@@ -1859,15 +1965,22 @@ class HeartbeatManager:
                 if isinstance(ref, Mapping) and ref.get("monitor_id")
             }
         try:
-            windows = await self.client.list_maintenance_windows(
-                state="active", max_items=50
-            )
-            for window in windows:
+            # Active, and upcoming: WatchFor shows a window that has just
+            # begun as upcoming for up to a minute, which is when a 0.5.x
+            # restart's window meets the claim at the upgrade.
+            windows: dict[str, MaintenanceWindow] = {}
+            for state in ("active", "upcoming"):
+                for window in await self.client.list_maintenance_windows(
+                    state=state, max_items=50
+                ):
+                    windows.setdefault(window.id, window)
+            for window in windows.values():
                 covered = set(window.monitor_ids)
-                if window.name not in names or not covered:
+                if window.name not in names or not covered or not covered <= ours:
                     continue
-                if covered & ours if home_mode else covered <= ours:
-                    await self.client.delete_maintenance_window(window.id)
+                if self._stopping:
+                    return
+                await self.client.delete_maintenance_window(window.id)
         except WatchForError as err:
             LOGGER.debug("Could not clean up the restart window: %s", err)
 
@@ -1954,6 +2067,36 @@ class HeartbeatManager:
         LOGGER.debug("Device health checks again: %s", sorted(devices | batteries))
         # One options update, no reload (device health has dropped them).
         self.hass.config_entries.async_update_entry(self.entry, options=options)
+
+    def _sync_stuck(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
+        """Repairs: an integration that ran lately and keeps failing (on change)."""
+        signature = tuple(
+            sorted((d, i.count, i.since) for d, i in evaluator.stuck.items())
+        )
+        if signature == self._stuck_signature:
+            return
+        self._stuck_signature = signature
+        lang = describe.language(self.hass)
+        async_sync_stuck_issues(
+            self.hass,
+            self.entry.entry_id,
+            evaluator.stuck,
+            {
+                d: (
+                    describe.text(
+                        lang, "since", time=describe.format_time(i.since, now)
+                    ),
+                    describe.plural(lang, "device", i.count),
+                    describe.plural(
+                        lang,
+                        "counted_entry" if i.label else "counted_integration",
+                        i.count,
+                    ),
+                    describe.plural(lang, "moved_devices", i.count),
+                )
+                for d, i in evaluator.stuck.items()
+            },
+        )
 
     def _sync_abandoned(self, evaluator: DeviceHealthEvaluator, now: datetime) -> None:
         """Keep the Repairs suggestions in step (only when the set changes)."""

@@ -26,6 +26,52 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **A busy WatchFor looked like "no homes".** A "too many requests" answer
   during setup now asks you to submit again instead of setting up a
   monitor per watch, and later registrations wait as WatchFor says.
+- **A restart could lose its maintenance window.** When the home's
+  registration answered while Home Assistant was stopping, the window just
+  opened for the restart was removed and the restart could alert. Nothing
+  is undone while Home Assistant stops now; the next start finishes the
+  switch to the home.
+- **An integration that never came back after a restart counted as fine.**
+  When an integration that ran in the last week (ZHA, a cloud service …)
+  keeps failing to start for the "gone after" time (15 minutes by
+  default), its devices now count as offline ("Zigbee Home Automation
+  isn't running (12 devices can't report)"), and its batteries as "not
+  known" (or their last level), never as fine. Before, a 15 % battery could
+  read as OK for hours. The line says what to do ("Moved them to another
+  integration? Disable or delete ZHA in Settings › Devices & services"),
+  WatchFor links the integration's page, and Repairs offers **Stop watching
+  ZHA's devices** (undo under Configure); the issue goes by itself once ZHA
+  runs again. Where an integration has one entry per device (Shelly,
+  ESPHome, Hue, Sonos), only the failing device's entry counts ("Shelly ·
+  Garage plug hasn't started since 19:19 (1 device can't report). Removed
+  it? Delete this entry in Settings › Devices & services"), and **Stop
+  watching** leaves out only that device. An entry left behind after a move
+  (ZHA to Zigbee2MQTT) that hasn't run for a week is still ignored, and a
+  short retry raises nothing.
+- **Restart windows over more than this install's monitors stay.** Only a
+  "Home Assistant restart" window over this install's monitors alone is
+  removed; one that also covers, say, your router is yours too.
+- **Right after the upgrade, home alerts were still held for about 90
+  seconds.** WatchFor lists a maintenance window that has just begun as
+  "upcoming" for up to a minute, so the 0.5 restart window was missed when
+  the home took over and only removed later. Upcoming windows of ours are
+  removed too now, at once.
+- **The card said "waiting for the first report" for up to a minute after
+  it.** After setup or a resume, Home Assistant asks for the home's state
+  again a few seconds after the first report, and shows "active".
+- **A second, identical report could follow the first.** A watch judged
+  while a report was on its way counted as news; it is compared with that
+  report now.
+- **"End maintenance" with no window ID ended other installs' windows.** It
+  now ends only maintenance Home Assistant started for this install: over
+  its monitors, or by the "home-assistant" tag under its name. Not any
+  window named "Home · …" or with the same note, and not one you planned
+  in WatchFor.
+- **Private mode left some names behind.** The from-outside checks are read
+  from WatchFor before renaming (and one that can't be read is tried
+  again); monitors kept or paused when their watch was removed, and the
+  old monitors per watch a home keeps for history, are renamed too (one
+  WatchFor won't rename any more, or has deleted, is left alone).
 
 ### Changed
 

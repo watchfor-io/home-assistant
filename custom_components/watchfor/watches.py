@@ -167,6 +167,21 @@ MEMORY_WATCHES: Final = ("device_health", "system_health")
 # since the restart, for this long.
 BATTERY_MEMORY_MAX: Final = timedelta(days=7)
 BATTERY_MEMORY_REFRESH: Final = timedelta(hours=12)
+# An integration that fails to start counts as down (its devices can't
+# report) only if it ran within this long: an entry left behind after a
+# move (ZHA → Zigbee2MQTT) retries forever and is a leftover, not news.
+INTEGRATION_LOADED_MEMORY: Final = timedelta(days=7)
+INTEGRATION_LOADED_REFRESH: Final = timedelta(hours=1)
+# A stamp this far ahead (a clock set wrong once) is no proof of a recent run.
+INTEGRATION_LOADED_AHEAD_MAX: Final = timedelta(days=1)
+
+
+def _recent_run(at: datetime | None, now: datetime) -> bool:
+    """A "last seen running" stamp that counts: within the week, not ahead."""
+    return (
+        at is not None
+        and -INTEGRATION_LOADED_AHEAD_MAX <= now - at <= INTEGRATION_LOADED_MEMORY
+    )
 
 
 def memory_key(entry_id: str, watch: str) -> str:
@@ -637,6 +652,30 @@ class AbandonedIntegration:
     since: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class StuckIntegration:
+    """An integration that ran lately and keeps failing to start.
+
+    Per config entry. Where an integration has one entry per device (Shelly,
+    ESPHome, Hue, Sonos), ``label`` names that one ("Garage plug") and
+    ``device_ids`` are what "Stop watching" leaves out; a hub with one entry
+    (ZHA, MQTT, Z-Wave JS) has no label and is left out as a whole.
+    """
+
+    domain: str
+    name: str
+    count: int
+    since: datetime
+    entry_id: str = ""
+    label: str = ""
+    device_ids: tuple[str, ...] = ()
+
+    @property
+    def key(self) -> str:
+        """Its Repairs issue: the integration, or the integration's entry."""
+        return f"{self.domain}_{self.entry_id}" if self.label else self.domain
+
+
 # After a restart, a watch waiting for devices or integrations to come back
 # sends nothing for at most this long (WatchFor expects a report at least
 # every 10 minutes plus an hour's grace).
@@ -747,6 +786,8 @@ class DeviceHealthEvaluator(Evaluator):
         self._scope: dict[str, int] = {}
         self._integration_devices: dict[str, int] = {}
         self.abandoned: dict[str, AbandonedIntegration] = {}
+        # Integrations that ran lately and keep failing (a Repairs issue).
+        self.stuck: dict[str, StuckIntegration] = {}
         self._down_since: dict[str, datetime] = {}
         self._dirty = True
         self.restart_grace = timedelta(
@@ -756,6 +797,8 @@ class DeviceHealthEvaluator(Evaluator):
         )
         # Set up while Home Assistant starts (not a reload): start-up hold.
         self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
+        # Since when each integration has been failing to start (this run).
+        self._failing_since: dict[str, datetime] = {}
 
     @override
     async def _async_subscribe(self) -> None:
@@ -773,7 +816,15 @@ class DeviceHealthEvaluator(Evaluator):
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
         batteries = data.get("batteries")
+        loaded = data.get("loaded")
         return {
+            "loaded": {
+                entry_id: at
+                for entry_id, at in (loaded.items() if isinstance(loaded, dict) else ())
+                if isinstance(entry_id, str)
+                and isinstance(at, str)
+                and dt_util.parse_datetime(at) is not None
+            },
             "batteries": {
                 entity_id: [float(entry[0]), entry[1]]
                 for entity_id, entry in (
@@ -786,7 +837,7 @@ class DeviceHealthEvaluator(Evaluator):
                 and not isinstance(entry[0], bool)
                 and isinstance(entry[1], str)
                 and dt_util.parse_datetime(entry[1]) is not None
-            }
+            },
         }
 
     def _skipped(self, entry: er.RegistryEntry) -> bool:
@@ -943,14 +994,20 @@ class DeviceHealthEvaluator(Evaluator):
             self._rebuild()
         return len({device_id for device_id, _, _ in self._entities.values()})
 
+    @property
+    def _start_hold(self) -> timedelta:
+        """How long after a start devices may still come back unreported."""
+        return min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
+
     def _starting(self, entry_id: str | None, now: datetime) -> bool:
         """An integration not loaded YET in the first minutes after a start.
 
         At start-up most integrations load after WatchFor: their devices
-        and batteries are no leftovers then, only not reported yet.
+        and batteries are no leftovers then, only not reported yet. Only
+        within the start hold: one still retrying after it is failing.
         """
         booted = self._booted_at
-        if entry_id is None or booted is None or now - booted >= STARTUP_HOLD_MAX:
+        if entry_id is None or booted is None or now - booted >= self._start_hold:
             return False
         entry = self.hass.config_entries.async_get_entry(entry_id)
         return (
@@ -962,6 +1019,91 @@ class DeviceHealthEvaluator(Evaluator):
                 ConfigEntryState.SETUP_IN_PROGRESS,
                 ConfigEntryState.SETUP_RETRY,
             )
+        )
+
+    def _track_integrations(self, now: datetime) -> None:
+        """When each watched integration last ran, and since when it fails.
+
+        The last time it was seen running is kept across restarts (a week
+        at most); the failing clock runs like a device's offline clock.
+        """
+        loaded: dict[str, str] = self.memory.data.setdefault("loaded", {})
+        watched: set[str] = {
+            entry_id
+            for entry_id in [e for _, e, _ in self._entities.values()]
+            + [e for _, e in self._batteries.values()]
+            if entry_id is not None
+        }
+        changed = False
+        for entry_id in watched:
+            entry = self.hass.config_entries.async_get_entry(entry_id)
+            state = entry.state if entry is not None else None
+            if state is ConfigEntryState.LOADED:
+                self._failing_since.pop(entry_id, None)
+                at = dt_util.parse_datetime(loaded.get(entry_id) or "")
+                if (
+                    at is None
+                    or not _recent_run(at, now)
+                    or now - at >= INTEGRATION_LOADED_REFRESH
+                ):
+                    loaded[entry_id] = now.isoformat()
+                    changed = True
+            elif state in (ConfigEntryState.SETUP_RETRY, ConfigEntryState.SETUP_ERROR):
+                self._failing_since.setdefault(entry_id, now)
+            else:
+                self._failing_since.pop(entry_id, None)
+        for entry_id in list(loaded):
+            at = dt_util.parse_datetime(loaded[entry_id])
+            if entry_id not in watched or not _recent_run(at, now):
+                del loaded[entry_id]
+                changed = True
+        for entry_id in set(self._failing_since) - watched:
+            del self._failing_since[entry_id]
+        if changed:
+            self.memory.save()
+
+    def _lost(self, entry_id: str | None, now: datetime) -> bool:
+        """An integration that ran lately and now fails to start.
+
+        Not one that hasn't run for a week (a leftover: ignored).
+        """
+        if entry_id is None or entry_id not in self._failing_since:
+            return False
+        at = dt_util.parse_datetime(
+            self.memory.data.get("loaded", {}).get(entry_id) or ""
+        )
+        return _recent_run(at, now)
+
+    def _entry_label(self, entry_id: str, domain: str, device_ids: set[str]) -> str:
+        """Name one entry of an integration with several ("" for a hub).
+
+        Its device's name; for an entry with several devices its title. Never
+        something that looks like an account (an e-mail address): Home
+        Assistant names a device without a name after its entry's title.
+        """
+        entries = self.hass.config_entries.async_entries(domain, include_ignore=False)
+        if len(entries) <= 1:
+            return ""
+        devices = dr.async_get(self.hass)
+        names = sorted(
+            name
+            for device_id in device_ids
+            if (device := devices.async_get(device_id)) is not None
+            and (name := device.name_by_user or device.name)
+            # A device without a name of its own is named after the entry.
+            and "@" not in name
+        )
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        title = entry.title if entry is not None else ""
+        if len(device_ids) > 1 and title and "@" not in title:
+            return title
+        return names[0] if names else ("" if "@" in title else title) or domain
+
+    def _stuck(self, entry_id: str | None, now: datetime) -> bool:
+        """Lost, and failing for the "gone after" time (a retry is no news)."""
+        return (
+            self._lost(entry_id, now)
+            and now - self._failing_since[str(entry_id)] >= self.unavailable_for
         )
 
     def _usable(self, entry_id: str | None, state: State | None) -> bool:
@@ -1022,12 +1164,22 @@ class DeviceHealthEvaluator(Evaluator):
         per_device: dict[str, list[State]] = {}
         platform_of: dict[str, str] = {}
         devices_waiting = False
+        # Integrations that ran lately and keep failing to start: their
+        # devices can't report, which is a problem, said as such.
+        self._track_integrations(now)
+        # Per failing config entry: its devices and integration.
+        stuck: dict[str, set[str]] = {}
+        stuck_domain: dict[str, str] = {}
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             state = hass.states.get(entity_id)
             if not self._usable(entry_id, state):
                 # Its integration still loading after a start: not reported
                 # yet (never a leftover, never "fine").
-                devices_waiting = devices_waiting or self._starting(entry_id, now)
+                if self._starting(entry_id, now):
+                    devices_waiting = True
+                elif self._stuck(entry_id, now):
+                    stuck.setdefault(str(entry_id), set()).add(device_id)
+                    stuck_domain[str(entry_id)] = platform
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
                 skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
@@ -1037,6 +1189,8 @@ class DeviceHealthEvaluator(Evaluator):
             if state is not None:
                 bucket.append(state)
         unavailable: list[tuple[datetime, str, str]] = []
+        stuck_parts: list[str] = []
+        stuck_count = 0
         items: list[ReportItem] = []
         item_of: dict[str, int] = {}
         self.media_left_out = []
@@ -1115,6 +1269,55 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         unavailable.sort()
+        self.stuck = {}
+        found_stuck = [
+            StuckIntegration(
+                stuck_domain[entry_id],
+                integration_name(hass, stuck_domain[entry_id]),
+                len(stuck_devices),
+                self._failing_since[entry_id],
+                entry_id,
+                self._entry_label(entry_id, stuck_domain[entry_id], stuck_devices),
+                tuple(sorted(stuck_devices)),
+            )
+            for entry_id, stuck_devices in stuck.items()
+        ]
+        for failed in sorted(
+            found_stuck, key=lambda i: (i.domain, i.label, i.entry_id)
+        ):
+            self.stuck[failed.key] = failed
+            count = describe.plural(self.lang, "device", failed.count)
+            # What to do about it, in the line itself: a move leaves the old
+            # integration behind, a removed device its entry, and only the
+            # owner can retire them.
+            stuck_parts.append(
+                describe.text(
+                    self.lang,
+                    "entry_stuck",
+                    integration=failed.name,
+                    entry=failed.label,
+                    since=describe.text(
+                        self.lang, "since", time=describe.format_time(failed.since, now)
+                    ),
+                    count=count,
+                )
+                if failed.label
+                else describe.text(
+                    self.lang, "integration_stuck", integration=failed.name, count=count
+                )
+            )
+            stuck_count += failed.count
+            items.append(
+                ReportItem(
+                    kind=KIND_INTEGRATION,
+                    ok=False,
+                    name=f"{failed.name} · {failed.label}"
+                    if failed.label
+                    else failed.name,
+                    state="down",
+                    integration=failed.domain,
+                )
+            )
         abandoned = self._abandoned(unavailable, platform_of, per_device)
         if abandoned:
             grouped = {d: a for a in abandoned for d in a[1]}
@@ -1134,6 +1337,7 @@ class DeviceHealthEvaluator(Evaluator):
         levels: dict[str, list[Any]] = self.memory.data.setdefault("batteries", {})
         remembered = False
         batteries_waiting = False
+        batteries_stuck = False
         for entity_id, (device_id, entry_id) in self._batteries.items():
             state = hass.states.get(entity_id)
             last_known = False
@@ -1151,9 +1355,24 @@ class DeviceHealthEvaluator(Evaluator):
                 )
                 last_known = True
             if not self._usable(entry_id, state):
-                # Its integration still loading after a start: not reported.
-                batteries_waiting = batteries_waiting or self._starting(entry_id, now)
-                continue
+                if self._starting(entry_id, now):
+                    # Its integration still loading after a start.
+                    batteries_waiting = True
+                    continue
+                if not self._lost(entry_id, now):
+                    continue
+                # Its integration ran lately and now fails: the last known
+                # level, else unknown (never "fine" for a battery nobody can
+                # read). A leftover's batteries are ignored.
+                known = levels.get(entity_id)
+                at = dt_util.parse_datetime(known[1]) if known else None
+                if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
+                    batteries_stuck = True
+                    continue
+                state = State(
+                    entity_id, str(known[0]), state.attributes if state else {}
+                )
+                last_known = True
             if any(device_id in group for _, group in skipped.values()):
                 continue
             name = device_name(device_id, describe.entity_name(hass, entity_id))
@@ -1258,7 +1477,8 @@ class DeviceHealthEvaluator(Evaluator):
             self.memory.save()
         parts: list[str] = []
         notes: list[str] = []
-        problems = len(unavailable) + len(low)
+        problems = len(unavailable) + len(low) + stuck_count
+        parts.extend(stuck_parts)
         for coordinator_name, (since, group) in sorted(skipped.items()):
             if self.coordinator_watched or now - since < self.unavailable_for:
                 waiting = True
@@ -1354,8 +1574,7 @@ class DeviceHealthEvaluator(Evaluator):
                 )
             )
         booted = self._booted_at
-        hold = min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
-        starting = booted is not None and now - booted < hold
+        starting = booted is not None and now - booted < self._start_hold
         waiting = waiting or devices_waiting or batteries_waiting
         holding = waiting and starting
         self.split = DeviceSplit(
@@ -1368,7 +1587,7 @@ class DeviceHealthEvaluator(Evaluator):
             batteries=batteries,
             hold=holding,
             devices_hold=devices_waiting and starting,
-            batteries_hold=batteries_waiting and starting,
+            batteries_hold=(batteries_waiting and starting) or batteries_stuck,
         )
         if parts:
             return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))

@@ -961,6 +961,40 @@
         }
       }
     },
+    "entry_down": {
+      "title": "{name} não inicia: {devices} sem conexão",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} não inicia",
+            "description": "{name} não inicia {since}, então {counted}. Se você removeu este dispositivo, exclua a entrada dele em **Configurações › Dispositivos e serviços** ([abrir {integration}](/config/integrations/integration/{domain})) e o alerta fecha. Se ele deveria estar funcionando, verifique a energia e a conexão.\n\nOu pare de monitorá-lo aqui: só os dispositivos dele ficam de fora (dá para desfazer em Configurar › Configurações avançadas › Ignorar estes dispositivos).",
+            "menu_options": {
+              "stop_watching": "Parar de monitorar {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Não foi possível alterar: {error}"
+        }
+      }
+    },
+    "integration_down": {
+      "title": "{name} não está em execução: {devices} sem conexão",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} não está em execução",
+            "description": "{name} não inicia {since}, então {counted}. {moved} (por exemplo, Zigbee2MQTT), desative ou exclua {name} em **Configurações › Dispositivos e serviços** ([abrir](/config/integrations/integration/{domain})) e o alerta fecha. Se {name} deveria estar em execução, verifique os logs.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
+            "menu_options": {
+              "stop_watching": "Parar de monitorar os dispositivos de {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Não foi possível alterar: {error}"
+        }
+      }
+    },
     "abandoned_integration": {
       "title": "Se você não usa mais {name}, pare de monitorá-la",
       "fix_flow": {

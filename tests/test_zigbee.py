@@ -470,6 +470,7 @@ async def test_device_health_leftovers_and_scope(
 
     default = DeviceHealthEvaluator(hass, "device_health", "Device health", {})
     await default.async_start(MagicMock())
+    # ZHA never seen running (lately): a leftover, ignored.
     assert default.evaluate(later).reason == (
         "Offline devices (1): Shelly plug unavailable (since 12:00)"
     )

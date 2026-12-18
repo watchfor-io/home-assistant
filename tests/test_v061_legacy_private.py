@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import json
 from unittest.mock import AsyncMock
 
@@ -132,8 +131,13 @@ async def test_outside_checks_swap_their_home_part(
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """The from-outside checks: "12 Oak Street · …" ↔ "Home · …"."""
-    data = entry_data(**{CONF_OUTSIDE_MONITORS: ["mon_web", "mon_api", "nope"]})
+    """The from-outside checks, read from WatchFor: "12 Oak Street · …" ↔ "Home · …".
+
+    One that can't be read is tried again at the next start.
+    """
+    from custom_components.watchfor.api import Monitor  # noqa: PLC0415
+
+    data = entry_data(**{CONF_OUTSIDE_MONITORS: ["out_http", "out_ssl", "out_gone"]})
     entry = await setup_entry(
         hass,
         make_config_entry(
@@ -142,17 +146,30 @@ async def test_outside_checks_swap_their_home_part(
     )
     await settle(hass, freezer, 5)
     manager = entry.runtime_data.heartbeats
-    monitors = entry.runtime_data.coordinator.data.monitors
-    monitors["mon_web"] = replace(
-        monitors["mon_web"], name="12 Oak Street · Remote access (HTTPS)"
-    )
+    names = {
+        "out_http": "12 Oak Street · Remote access (HTTPS)",
+        "out_ssl": "Someone else's name",
+    }
+
+    async def get_monitor(monitor_id: str) -> Monitor:
+        if monitor_id not in names:
+            raise WatchForNotFoundError("gone", status=404)
+        return Monitor.from_api({"id": monitor_id, "name": names[monitor_id]})
+
+    mock_client.get_monitor.side_effect = get_monitor
     mock_client.update_monitor.reset_mock()
-    assert await manager._async_rename_outside(True) is True
-    assert renames(mock_client) == {"mon_web": "Home · Remote access (HTTPS)"}
-    monitors["mon_web"] = replace(monitors["mon_web"], name="Home · Remote access")
+    assert await manager._async_rename_outside(True) is False  # out_gone: again
+    assert renames(mock_client) == {"out_http": "Home · Remote access (HTTPS)"}
+    names["out_http"] = "Home · Remote access (HTTPS)"
+    del names["out_ssl"]
+    names["out_ssl"] = "Home · Certificate"
     mock_client.update_monitor.reset_mock()
+    entry.data[CONF_OUTSIDE_MONITORS].remove("out_gone")
     assert await manager._async_rename_outside(False) is True
-    assert renames(mock_client) == {"mon_web": "12 Oak Street · Remote access"}
+    assert renames(mock_client) == {
+        "out_http": "12 Oak Street · Remote access (HTTPS)",
+        "out_ssl": "12 Oak Street · Certificate",
+    }
 
 
 def test_names_by_mode(hass: HomeAssistant) -> None:

@@ -104,6 +104,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Nothing to check",
         "note_turned_off": "Turned off ({count}): {items}",
         "note_integration_down": "{integration} isn't running ({count} can't report)",
+        "integration_stuck": "{integration} isn't running ({count} can't report). Moved them to another integration? Disable or delete {integration} in Settings › Devices & services",
+        "entry_stuck": "{integration} · {entry} hasn't started {since} ({count} can't report). Removed it? Delete this entry in Settings › Devices & services",
         "note_integration_off": "{integration} is turned off ({count} can't report)",
         "cant_report_now": "Can't report right now ({count}): {items}",
         "waiting_notice": "The watch now waits for a sensor (its WatchFor monitor is paused, history kept). Pick a sensor in Repairs.",
@@ -281,6 +283,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Nėra ką tikrinti",
         "note_turned_off": "Išjungti ({count}): {items}",
         "note_integration_down": "{integration} neveikia ({count} negali pranešti)",
+        "integration_stuck": "{integration} neveikia ({count} negali pranešti). Perkėlėte juos į kitą integraciją? Išjunkite arba ištrinkite {integration} skiltyje Nustatymai › Įrenginiai ir paslaugos",
+        "entry_stuck": "{integration} · {entry} nepasileidžia {since} ({count} negali pranešti). Pašalinote jį? Ištrinkite šį įrašą skiltyje Nustatymai › Įrenginiai ir paslaugos",
         "note_integration_off": "{integration} išjungta ({count} negali pranešti)",
         "cant_report_now": "Šiuo metu negali pranešti ({count}): {items}",
         "waiting_notice": "Patikra dabar laukia jutiklio (jos WatchFor monitorius pristabdytas, istorija išsaugota). Jutiklį pasirinkite skiltyje „Remontai“.",
@@ -458,6 +462,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Nichts zu prüfen",
         "note_turned_off": "Deaktiviert ({count}): {items}",
         "note_integration_down": "{integration} läuft nicht ({count} ohne Verbindung)",
+        "integration_stuck": "{integration} läuft nicht ({count} ohne Verbindung). In eine andere Integration umgezogen? Deaktiviere oder lösche {integration} unter Einstellungen › Geräte & Dienste",
+        "entry_stuck": "{integration} · {entry} startet {since} nicht ({count} ohne Verbindung). Entfernt? Lösche diesen Eintrag unter Einstellungen › Geräte & Dienste",
         "note_integration_off": "{integration} ist ausgeschaltet ({count} ohne Verbindung)",
         "cant_report_now": "Gerade ohne Verbindung ({count}): {items}",
         "waiting_notice": "Der Wächter wartet jetzt auf einen Sensor (sein WatchFor-Monitor ist pausiert, der Verlauf bleibt). Wähle unter Reparaturen einen Sensor.",
@@ -635,6 +641,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Niets te controleren",
         "note_turned_off": "Uitgeschakeld ({count}): {items}",
         "note_integration_down": "{integration} draait niet ({count} zonder verbinding)",
+        "integration_stuck": "{integration} draait niet ({count} zonder verbinding). Naar een andere integratie verhuisd? Schakel {integration} uit of verwijder het via Instellingen › Apparaten & diensten",
+        "entry_stuck": "{integration} · {entry} start {since} niet ({count} zonder verbinding). Verwijderd? Verwijder deze vermelding via Instellingen › Apparaten & diensten",
         "note_integration_off": "{integration} staat uit ({count} zonder verbinding)",
         "cant_report_now": "Nu zonder verbinding ({count}): {items}",
         "waiting_notice": "De bewaking wacht nu op een sensor (de WatchFor-monitor is gepauzeerd, de geschiedenis blijft). Kies een sensor bij Reparaties.",
@@ -812,6 +820,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Rien à vérifier",
         "note_turned_off": "Désactivés ({count}) : {items}",
         "note_integration_down": "{integration} ne fonctionne pas ({count} sans connexion)",
+        "integration_stuck": "{integration} ne fonctionne pas ({count} sans connexion). Déplacés vers une autre intégration ? Désactivez ou supprimez {integration} dans Paramètres › Appareils et services",
+        "entry_stuck": "{integration} · {entry} ne démarre plus {since} ({count} sans connexion). Retiré ? Supprimez cette entrée dans Paramètres › Appareils et services",
         "note_integration_off": "{integration} est désactivée ({count} sans connexion)",
         "cant_report_now": "Sans connexion pour l'instant ({count}) : {items}",
         "waiting_notice": "La surveillance attend maintenant un capteur (son moniteur WatchFor est en pause, l'historique est conservé). Choisissez un capteur dans Corrections.",
@@ -989,6 +999,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Nie ma czego sprawdzać",
         "note_turned_off": "Wyłączone ({count}): {items}",
         "note_integration_down": "{integration} nie działa (bez połączenia: {count})",
+        "integration_stuck": "{integration} nie działa (bez połączenia: {count}). Przeniesione do innej integracji? Wyłącz lub usuń {integration} w Ustawienia › Urządzenia oraz usługi",
+        "entry_stuck": "{integration} · {entry} nie uruchamia się {since} (bez połączenia: {count}). Usunięte? Usuń ten wpis w Ustawienia › Urządzenia oraz usługi",
         "note_integration_off": "{integration} jest wyłączona (bez połączenia: {count})",
         "cant_report_now": "Teraz bez połączenia ({count}): {items}",
         "waiting_notice": "Obserwacja czeka teraz na czujnik (jej monitor w WatchFor jest wstrzymany, historia zostaje). Wybierz czujnik w Problemach.",
@@ -1166,6 +1178,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Nada que comprobar",
         "note_turned_off": "Desactivados ({count}): {items}",
         "note_integration_down": "{integration} no está funcionando ({count} sin conexión)",
+        "integration_stuck": "{integration} no está funcionando ({count} sin conexión). ¿Los has movido a otra integración? Desactiva o elimina {integration} en Ajustes › Dispositivos y servicios",
+        "entry_stuck": "{integration} · {entry} no se inicia {since} ({count} sin conexión). ¿Lo has quitado? Elimina esta entrada en Ajustes › Dispositivos y servicios",
         "note_integration_off": "{integration} está desactivada ({count} sin conexión)",
         "cant_report_now": "Sin conexión ahora mismo ({count}): {items}",
         "waiting_notice": "La vigilancia espera ahora un sensor (su monitor de WatchFor está en pausa y conserva el historial). Elige un sensor en Reparaciones.",
@@ -1343,6 +1357,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Nada para verificar",
         "note_turned_off": "Desativados ({count}): {items}",
         "note_integration_down": "{integration} não está a funcionar ({count} sem ligação)",
+        "integration_stuck": "{integration} não está a funcionar ({count} sem ligação). Moveu-os para outra integração? Desative ou elimine {integration} em Definições › Dispositivos e serviços",
+        "entry_stuck": "{integration} · {entry} não arranca {since} ({count} sem ligação). Removeu-o? Elimine esta entrada em Definições › Dispositivos e serviços",
         "note_integration_off": "{integration} está desligada ({count} sem ligação)",
         "cant_report_now": "Sem ligação de momento ({count}): {items}",
         "waiting_notice": "A monitorização aguarda agora um sensor (o monitor do WatchFor está em pausa, com o histórico guardado). Escolha um sensor em Correções.",
@@ -1520,6 +1536,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_check": "Nada para verificar",
         "note_turned_off": "Desativados ({count}): {items}",
         "note_integration_down": "{integration} não está em execução ({count} sem conexão)",
+        "integration_stuck": "{integration} não está em execução ({count} sem conexão). Moveu-os para outra integração? Desative ou exclua {integration} em Configurações › Dispositivos e serviços",
+        "entry_stuck": "{integration} · {entry} não inicia {since} ({count} sem conexão). Removeu? Exclua esta entrada em Configurações › Dispositivos e serviços",
         "note_integration_off": "{integration} está desligada ({count} sem conexão)",
         "cant_report_now": "Sem conexão no momento ({count}): {items}",
         "waiting_notice": "A verificação agora aguarda um sensor (o monitor do WatchFor está pausado, com o histórico mantido). Escolha um sensor em Reparos.",
@@ -1827,6 +1845,21 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "en": {
         "entity": {"one": "{n} entity", "other": "{n} entities"},
         "device": {"one": "{n} device", "other": "{n} devices"},
+        "counted_integration": {
+            "=1": "WatchFor counts its device as offline",
+            "one": "WatchFor counts its {n} device as offline",
+            "other": "WatchFor counts its {n} devices as offline",
+        },
+        "counted_entry": {
+            "=1": "WatchFor counts its device as offline",
+            "one": "WatchFor counts its {n} device as offline",
+            "other": "WatchFor counts its {n} devices as offline",
+        },
+        "moved_devices": {
+            "=1": "If you moved this device to another integration",
+            "one": "If you moved these {n} devices to another integration",
+            "other": "If you moved these {n} devices to another integration",
+        },
         "battery_device": {
             "one": "{n} battery-powered device",
             "other": "{n} battery-powered devices",
@@ -1857,6 +1890,24 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} prietaisas",
             "few": "{n} prietaisai",
             "other": "{n} prietaisų",
+        },
+        "counted_integration": {
+            "=1": "WatchFor laiko jo įrenginį neprisijungusiu",
+            "one": "WatchFor laiko jo {n} įrenginį neprisijungusiu",
+            "few": "WatchFor laiko jo {n} įrenginius neprisijungusiais",
+            "other": "WatchFor laiko jo {n} įrenginių neprisijungusiais",
+        },
+        "counted_entry": {
+            "=1": "WatchFor laiko jo įrenginį neprisijungusiu",
+            "one": "WatchFor laiko jo {n} įrenginį neprisijungusiu",
+            "few": "WatchFor laiko jo {n} įrenginius neprisijungusiais",
+            "other": "WatchFor laiko jo {n} įrenginių neprisijungusiais",
+        },
+        "moved_devices": {
+            "=1": "Jei šį įrenginį perkėlėte į kitą integraciją",
+            "one": "Jei {n} įrenginį perkėlėte į kitą integraciją",
+            "few": "Jei {n} įrenginius perkėlėte į kitą integraciją",
+            "other": "Jei {n} įrenginių perkėlėte į kitą integraciją",
         },
         "battery_device": {
             "one": "{n} prietaisas su baterija",
@@ -1893,6 +1944,21 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "de": {
         "entity": {"one": "{n} Entität", "other": "{n} Entitäten"},
         "device": {"one": "{n} Gerät", "other": "{n} Geräte"},
+        "counted_integration": {
+            "=1": "zählt WatchFor sein Gerät als offline",
+            "one": "zählt WatchFor sein {n} Gerät als offline",
+            "other": "zählt WatchFor seine {n} Geräte als offline",
+        },
+        "counted_entry": {
+            "=1": "zählt WatchFor sein Gerät als offline",
+            "one": "zählt WatchFor sein {n} Gerät als offline",
+            "other": "zählt WatchFor seine {n} Geräte als offline",
+        },
+        "moved_devices": {
+            "=1": "Wenn du dieses Gerät in eine andere Integration umgezogen hast",
+            "one": "Wenn du dieses {n} Gerät in eine andere Integration umgezogen hast",
+            "other": "Wenn du diese {n} Geräte in eine andere Integration umgezogen hast",
+        },
         "battery_device": {
             "one": "{n} batteriebetriebenes Gerät",
             "other": "{n} batteriebetriebene Geräte",
@@ -1916,6 +1982,21 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "nl": {
         "entity": {"one": "{n} entiteit", "other": "{n} entiteiten"},
         "device": {"one": "{n} apparaat", "other": "{n} apparaten"},
+        "counted_integration": {
+            "=1": "telt WatchFor het apparaat ervan als offline",
+            "one": "telt WatchFor het {n} apparaat ervan als offline",
+            "other": "telt WatchFor de {n} apparaten ervan als offline",
+        },
+        "counted_entry": {
+            "=1": "telt WatchFor het apparaat ervan als offline",
+            "one": "telt WatchFor het {n} apparaat ervan als offline",
+            "other": "telt WatchFor de {n} apparaten ervan als offline",
+        },
+        "moved_devices": {
+            "=1": "Heb je dit apparaat naar een andere integratie verhuisd",
+            "one": "Heb je dit {n} apparaat naar een andere integratie verhuisd",
+            "other": "Heb je deze {n} apparaten naar een andere integratie verhuisd",
+        },
         "battery_device": {
             "one": "{n} apparaat op batterij",
             "other": "{n} apparaten op batterij",
@@ -1939,6 +2020,21 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "fr": {
         "entity": {"one": "{n} entité", "other": "{n} entités"},
         "device": {"one": "{n} appareil", "other": "{n} appareils"},
+        "counted_integration": {
+            "=1": "WatchFor compte donc son appareil comme hors ligne",
+            "one": "WatchFor compte donc ses {n} appareils comme hors ligne",
+            "other": "WatchFor compte donc ses {n} appareils comme hors ligne",
+        },
+        "counted_entry": {
+            "=1": "WatchFor compte donc son appareil comme hors ligne",
+            "one": "WatchFor compte donc ses {n} appareils comme hors ligne",
+            "other": "WatchFor compte donc ses {n} appareils comme hors ligne",
+        },
+        "moved_devices": {
+            "=1": "Si vous avez déplacé cet appareil vers une autre intégration",
+            "one": "Si vous avez déplacé ces {n} appareils vers une autre intégration",
+            "other": "Si vous avez déplacé ces {n} appareils vers une autre intégration",
+        },
         "battery_device": {
             "one": "{n} appareil sur batterie",
             "other": "{n} appareils sur batterie",
@@ -1965,6 +2061,24 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} urządzenie",
             "few": "{n} urządzenia",
             "many": "{n} urządzeń",
+        },
+        "counted_integration": {
+            "=1": "WatchFor liczy jej urządzenie jako offline",
+            "one": "WatchFor liczy jej {n} urządzenie jako offline",
+            "few": "WatchFor liczy jej {n} urządzenia jako offline",
+            "many": "WatchFor liczy jej {n} urządzeń jako offline",
+        },
+        "counted_entry": {
+            "=1": "WatchFor liczy jego urządzenie jako offline",
+            "one": "WatchFor liczy jego {n} urządzenie jako offline",
+            "few": "WatchFor liczy jego {n} urządzenia jako offline",
+            "many": "WatchFor liczy jego {n} urządzeń jako offline",
+        },
+        "moved_devices": {
+            "=1": "Jeśli to urządzenie zostało przeniesione do innej integracji",
+            "one": "Jeśli {n} urządzenie zostało przeniesione do innej integracji",
+            "few": "Jeśli te {n} urządzenia zostały przeniesione do innej integracji",
+            "many": "Jeśli tych {n} urządzeń zostało przeniesionych do innej integracji",
         },
         "battery_device": {
             "one": "{n} urządzenie na baterie",
@@ -2001,6 +2115,21 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "es": {
         "entity": {"one": "{n} entidad", "other": "{n} entidades"},
         "device": {"one": "{n} dispositivo", "other": "{n} dispositivos"},
+        "counted_integration": {
+            "=1": "WatchFor cuenta su dispositivo como desconectado",
+            "one": "WatchFor cuenta su {n} dispositivo como desconectado",
+            "other": "WatchFor cuenta sus {n} dispositivos como desconectados",
+        },
+        "counted_entry": {
+            "=1": "WatchFor cuenta su dispositivo como desconectado",
+            "one": "WatchFor cuenta su {n} dispositivo como desconectado",
+            "other": "WatchFor cuenta sus {n} dispositivos como desconectados",
+        },
+        "moved_devices": {
+            "=1": "Si has movido este dispositivo a otra integración",
+            "one": "Si has movido este {n} dispositivo a otra integración",
+            "other": "Si has movido estos {n} dispositivos a otra integración",
+        },
         "battery_device": {
             "one": "{n} dispositivo con batería",
             "other": "{n} dispositivos con batería",
@@ -2027,6 +2156,21 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "pt": {
         "entity": {"one": "{n} entidade", "other": "{n} entidades"},
         "device": {"one": "{n} dispositivo", "other": "{n} dispositivos"},
+        "counted_integration": {
+            "=1": "o WatchFor conta o seu dispositivo como offline",
+            "one": "o WatchFor conta o seu {n} dispositivo como offline",
+            "other": "o WatchFor conta os seus {n} dispositivos como offline",
+        },
+        "counted_entry": {
+            "=1": "o WatchFor conta o seu dispositivo como offline",
+            "one": "o WatchFor conta o seu {n} dispositivo como offline",
+            "other": "o WatchFor conta os seus {n} dispositivos como offline",
+        },
+        "moved_devices": {
+            "=1": "Se moveu este dispositivo para outra integração",
+            "one": "Se moveu este {n} dispositivo para outra integração",
+            "other": "Se moveu estes {n} dispositivos para outra integração",
+        },
         "battery_device": {
             "one": "{n} dispositivo a bateria",
             "other": "{n} dispositivos a bateria",
@@ -2053,6 +2197,21 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     "pt-BR": {
         "entity": {"one": "{n}", "other": "{n}"},
         "device": {"one": "{n} dispositivo", "other": "{n} dispositivos"},
+        "counted_integration": {
+            "=1": "o WatchFor conta o dispositivo dela como offline",
+            "one": "o WatchFor conta os {n} dispositivos dela como offline",
+            "other": "o WatchFor conta os {n} dispositivos dela como offline",
+        },
+        "counted_entry": {
+            "=1": "o WatchFor conta o dispositivo dele como offline",
+            "one": "o WatchFor conta os {n} dispositivos dele como offline",
+            "other": "o WatchFor conta os {n} dispositivos dele como offline",
+        },
+        "moved_devices": {
+            "=1": "Se você moveu esse dispositivo para outra integração",
+            "one": "Se você moveu esses {n} dispositivos para outra integração",
+            "other": "Se você moveu esses {n} dispositivos para outra integração",
+        },
         "battery_device": {
             "one": "dispositivos com bateria: {n}",
             "other": "dispositivos com bateria: {n}",
@@ -2107,7 +2266,9 @@ def plural(lang: str, key: str, n: int) -> str:
     if lang not in _PLURALS:
         lang = "en"
     forms = _PLURALS[lang][key]
-    form = forms.get(plural_category(lang, n)) or forms["other"]
+    # "=1": exactly one, worded without the number ("its device"), as ICU's
+    # =1; the categories cover the rest (Lithuanian "one" is also 21, 31 …).
+    form = forms.get(f"={n}") or forms.get(plural_category(lang, n)) or forms["other"]
     return form.format(n=n)
 
 
