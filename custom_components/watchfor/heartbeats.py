@@ -2249,6 +2249,9 @@ class HeartbeatManager:
     def watches_payload(self) -> list[dict[str, Any]]:
         """The ``watches`` list of the card payload."""
         result: list[dict[str, Any]] = []
+        # Home mode (0.6.5): the names its checks have in WatchFor (and so
+        # its rules), to pick a watch's incidents from the home monitor's.
+        names = self.home.check_names() if self.home.active else {}
         for runner in self.runners.values():
             reason = runner.result.reason if runner.result else None
             if runner.result is not None and runner.result.note:
@@ -2262,6 +2265,7 @@ class HeartbeatManager:
                     "state": runner.state,
                     "reason": reason or None,
                     "monitor_id": runner.monitor_id,
+                    **({"check_names": names.get(runner.key)} if names else {}),
                     # How WatchFor alerts on it: the card colours a failing
                     # watch red (critical) or amber (warning) from this.
                     "severity": self._severity(runner),

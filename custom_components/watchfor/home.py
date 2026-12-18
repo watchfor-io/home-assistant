@@ -2314,7 +2314,31 @@ class HomeChannel:
             "last_report_at": self.last_report_at.isoformat()
             if self.last_report_at
             else None,
+            # 0.6.5: a watch's recent incidents are the home monitor's, told
+            # apart by rule name (WatchFor names a check's rule after it).
+            "monitor_id": self.monitor_id or None,
         }
+
+    def check_names(self) -> dict[str, list[str]]:
+        """Runner key → the names its checks are registered with (0.6.5).
+
+        Exactly as WatchFor got them (private names in private mode): its
+        rules are named after them, so the card can tell which of the home
+        monitor's incidents are a watch's. Device health has three checks.
+        """
+        defs = self._defs()
+        keys = key_map(self.entry.options)
+        result: dict[str, list[str]] = {}
+        for runner_key, check_key in keys.items():
+            group = (
+                (GROUP_DEVICES_OFFLINE, GROUP_BATTERIES_LOW, GROUP_BATTERIES_CRITICAL)
+                if runner_key == PRESET_DEVICE_HEALTH
+                else (check_key,)
+            )
+            names = [defs[k].registration()["name"] for k in group if k in defs]
+            if names:
+                result[runner_key] = names
+        return result
 
 
 # ------------------------------------------------------------------- alive
