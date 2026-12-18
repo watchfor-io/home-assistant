@@ -409,4 +409,4 @@ async def test_a_cancelled_home_ping_stays_cancelled() -> None:
     fake = FakeSession()
     fake.post(HOME_URL, exception=asyncio.CancelledError())
     with pytest.raises(asyncio.CancelledError):
-        await send_home_ping(fake, HOME_URL)
+        await send_home_ping(fake, HOME_URL, server="https://watchfor.io")

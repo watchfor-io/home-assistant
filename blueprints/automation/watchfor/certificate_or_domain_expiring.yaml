@@ -7,7 +7,7 @@ blueprint:
     certificate and domain. In your actions, `{{ expiring_text }}` lists what
     is expiring (one per line) and `{{ expiring_count }}` how many.
   domain: automation
-  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/certificate_or_domain_expiring.yaml
+  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.6.7/blueprints/automation/watchfor/certificate_or_domain_expiring.yaml
   author: WatchFor
   homeassistant:
     min_version: "2026.12.0"
@@ -43,12 +43,13 @@ blueprint:
       name: Actions
       description: >-
         What to do, e.g. send a notification. Use `{{ expiring_text }}` in the
-        message.
+        message (`{{ expiring_markdown }}` in a Home Assistant notification,
+        which shows Markdown).
       default:
         - action: persistent_notification.create
           data:
             title: Expiring soon
-            message: "{{ expiring_text }}"
+            message: "{{ expiring_markdown }}"
       selector:
         action: {}
 
@@ -72,12 +73,19 @@ variables:
       {%- if raw | is_number and raw | int <= days | int -%}
         {%- set left = raw | int -%}
         {%- set when = left ~ ' d' if left >= 0 else 'expired ' ~ (0 - left) ~ ' d ago' -%}
-        {%- set ns.items = ns.items + [state_attr(s, 'friendly_name') ~ ': ' ~ when] -%}
+        {%- set name = (state_attr(s, 'friendly_name') or s) | string
+             | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim | truncate(80, false, '…', 0) -%}
+        {%- set ns.items = ns.items + [name ~ ': ' ~ when] -%}
       {%- endif -%}
     {%- endfor -%}
     {{ ns.items }}
   expiring_count: "{{ expiring | count }}"
   expiring_text: '{{ expiring | join("\n") }}'
+  # The same for a Markdown notification: a name is text, never a link.
+  expiring_markdown: >-
+    {{ expiring_text | regex_replace('([\\\\`*_\\[\\]<>#|~])', '\\\\\\1')
+       | regex_replace('://', ':\\/\\/')
+       | regex_replace('([Ww][Ww][Ww])\\.', '\\1\\\\.') }}
 
 conditions:
   - condition: template

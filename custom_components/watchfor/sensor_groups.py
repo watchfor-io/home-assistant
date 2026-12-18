@@ -548,6 +548,7 @@ class ValuesSender:
                 runner.ping_url,
                 "success",
                 body,
+                server=self._manager.client.server,
                 user_agent=USER_AGENT,
                 content_type="application/json",
             )

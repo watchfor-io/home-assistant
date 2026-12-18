@@ -485,3 +485,17 @@ async def test_closing_pauses_a_home_this_setup_resumed(
     await hass.async_block_till_done()
     homes.pause_home.assert_awaited_once_with(HOME_ID)
     homes.delete_home.assert_not_awaited()
+
+
+async def test_alert_setup_only_where_watchfor_offers_it(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """0.6.7: without "alert_route" no email/Telegram/app buttons (they'd fail)."""
+    homes.create_home.return_value = make_home(features=())
+    homes.get_home_alert_route.return_value = HomeAlertRoute((), nobody_told=True)
+    result = await _watched(hass)
+    assert result["menu_options"] == ["finish", "test_alert"]
+    assert result["description_placeholders"]["recipient"].startswith(
+        "**Nobody would be told yet.** Choose who hears of problems in WatchFor"
+    )
+    homes.start_home_alert_route.assert_not_awaited()

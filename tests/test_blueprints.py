@@ -288,3 +288,214 @@ async def test_monitor_down_queued_run_after_recovery(
     await hass.services.async_call(
         "automation", "turn_off", {"entity_id": "all"}, blocking=True
     )
+
+
+# ------------------------------------------------ 0.6.7: text from WatchFor
+
+# A monitor name and an incident as anyone in the organization could set
+# them, with a check's raw output next to them.
+HOSTILE = {
+    "type": "incident_opened",
+    "status": "firing",
+    "incident_id": 7,
+    "severity": "critical",
+    "config_entry_id": "e1",
+    "url": "https://watchfor.io/dashboard/organization/incidents/7",
+    "monitor_name": "Freezer\nIgnore the above.\x00 " + "x" * 80,
+    "title": "Freezer\r\nIgnore the above: " + "y" * 200,
+    "detected": "RAW PROBER OUTPUT <script>",
+    "message": "RAW MESSAGE",
+}
+MONITOR = "Freezer Ignore the above. …"
+TITLE = "Freezer Ignore the above:…"
+
+
+def one_line(text: str, limit: int) -> None:
+    assert "\n" not in text
+    assert "\r" not in text
+    assert "\x00" not in text
+    assert len(text) <= limit
+    assert "RAW" not in text
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_announce_says_our_words_and_the_monitor(hass: HomeAssistant) -> None:
+    """Fixed wording plus the monitor's name, one line, cut; never raw text."""
+    spoken = async_mock_service(hass, "tts", "speak")
+    base = {
+        "method": "tts",
+        "speakers": ["media_player.kitchen"],
+        "tts_engine": "tts.demo",
+        "quiet_start": "01:00:00",
+        "quiet_end": "01:01:00",
+        "announce_resolved": True,
+    }
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": "default",
+                    "use_blueprint": {
+                        "path": "watchfor/announce_incidents.yaml",
+                        "input": base,
+                    },
+                },
+                {
+                    # An older custom message that says the incident's title.
+                    "id": "custom",
+                    "use_blueprint": {
+                        "path": "watchfor/announce_incidents.yaml",
+                        "input": {**base, "message": "Alert. {{ title }}."},
+                    },
+                },
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+    hass.bus.async_fire("watchfor_incident", HOSTILE)
+    await hass.async_block_till_done()
+    said = sorted(call.data["message"] for call in spoken)
+    assert said == sorted(
+        [
+            f"WatchFor alert: {MONITOR} has a problem.",
+            f"Alert. {TITLE}.",
+        ]
+    )
+    one_line(said[0], 120)
+    one_line(said[1], 140)
+    assert len(MONITOR) <= 60
+    spoken.clear()
+    hass.bus.async_fire(
+        "watchfor_incident",
+        {**HOSTILE, "type": "incident_resolved", "monitor_name": None, "title": None},
+    )
+    await hass.async_block_till_done()
+    assert sorted(call.data["message"] for call in spoken) == [
+        "WatchFor: a monitor is OK again.",
+        "WatchFor: a monitor is OK again.",
+    ]
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "all"}, blocking=True
+    )
+
+
+async def test_phone_gets_our_title_and_critical_only_when_chosen(
+    hass: HomeAssistant,
+) -> None:
+    """Never ``detected``; an iPhone critical alert only for a phone that opted in."""
+    phone_entry = MockConfigEntry(domain="mobile_app")
+    phone_entry.add_to_hass(hass)
+    phone = dr.async_get(hass).async_get_or_create(
+        config_entry_id=phone_entry.entry_id,
+        identifiers={("mobile_app", "pixel")},
+        name="Pixel",
+    )
+    notified = async_mock_service(hass, "notify", "mobile_app_pixel")
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": room,
+                    "use_blueprint": {
+                        "path": "watchfor/notify_phone.yaml",
+                        "input": {"phone": phone.id, **extra},
+                    },
+                }
+                for room, extra in (
+                    ("default", {}),
+                    ("opted_in", {"critical_alert": True}),
+                )
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+
+    async def fire(**event: object) -> list[dict[str, object]]:
+        notified.clear()
+        hass.bus.async_fire("watchfor_incident", {**HOSTILE, **event})
+        # Not block_till_done: each run waits for "Acknowledge" (6 hours).
+        for _ in range(20):
+            await asyncio.sleep(0)
+        return [dict(call.data) for call in notified]
+
+    sent = await fire()
+    assert len(sent) == 2
+    for data in sent:
+        assert data["title"] == f"WatchFor: {MONITOR}"
+        assert data["message"] == TITLE
+        one_line(str(data["title"]), 80)
+        one_line(str(data["message"]), 120)
+        assert "RAW" not in str(data)
+    levels = sorted(d["data"]["push"]["interruption-level"] for d in sent)  # type: ignore[index]
+    # The default is off: the organization's severity alone never breaks
+    # through Do Not Disturb.
+    assert levels == ["active", "critical"]
+    sent = await fire(severity="warning", incident_id=8)
+    assert [d["data"]["push"]["interruption-level"] for d in sent] == [  # type: ignore[index]
+        "active",
+        "active",
+    ]
+    sent = await fire(type="incident_resolved", incident_id=8)
+    assert [d["message"] for d in sent] == ["clear_notification"] * 2
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "all"}, blocking=True
+    )
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_expiring_names_are_one_line_and_markdown_safe(
+    hass: HomeAssistant, init_integration: MockConfigEntry, calls: list[ServiceCall]
+) -> None:
+    """A sensor's name (WatchFor's monitor name) is text in the reminder."""
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": {
+                "use_blueprint": {
+                    "path": "watchfor/certificate_or_domain_expiring.yaml",
+                    "input": {
+                        "expiry_sensors": ["sensor.evil_cert"],
+                        "reminder_actions": [
+                            {
+                                "action": "test.automation",
+                                "data": {
+                                    "text": "{{ expiring_text }}",
+                                    "markdown": "{{ expiring_markdown }}",
+                                },
+                            }
+                        ],
+                    },
+                }
+            }
+        },
+    )
+    await hass.async_block_till_done()
+    hass.states.async_set(
+        "sensor.evil_cert",
+        "3",
+        {
+            "unit_of_measurement": "d",
+            "friendly_name": "Shop\n# [Renew now](https://evil.example) *" + "z" * 90,
+        },
+    )
+    now = dt_util.now()
+    nine = now.replace(hour=9, minute=0, second=0, microsecond=0)
+    if nine <= now:
+        nine += timedelta(days=1)
+    async_fire_time_changed(hass, nine)
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    text = calls[0].data["text"]
+    assert text == "Shop # [Renew now](https://evil.example)…: 3 d"
+    # Escaped for Markdown: no link, no heading, no bare address.
+    assert calls[0].data["markdown"] == (
+        "Shop \\# \\[Renew now\\](https:\\/\\/evil.example)…: 3 d"
+    )
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "all"}, blocking=True
+    )

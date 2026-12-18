@@ -40,8 +40,16 @@ is never replaced: tags are immutable, and a fix ships as a new version.
   are redacted there too).
 - Actions that change WatchFor (acknowledge, resolve, pause, resume, check now,
   maintenance) are for Home Assistant administrators, automations and scripts
-  only. Assist asks for a confirmation first and treats names and messages
-  from WatchFor as data, never as instructions.
+  only. Assist changes WatchFor only after an administrator turned on *Assist
+  may make changes*; its "are you sure?" comes from the AI and is a courtesy,
+  not the check. Names, titles and messages from WatchFor reach Assist cleaned
+  (one short line without control, direction or invisible characters) and
+  labelled as untrusted data, never as instructions; incident messages are
+  left out.
+- *Who sees monitors and incidents › Administrators only* keeps the
+  organization's monitors, hosts, incidents and expiring items out of the
+  card, the sidebar dashboard, the card's history and Assist for other users
+  and voice; they see the home's health only.
 - No Python requirements: nothing beyond Home Assistant itself runs inside
   your Home Assistant. The card is built from the TypeScript in `frontend/`
   and CI checks that the committed bundle matches a fresh build.

@@ -27,6 +27,7 @@ from .const import (
     CONF_WATCHES,
     DOMAIN,
     SIGNAL_STATUS_UPDATED,
+    markdown_text,
 )
 from .fixes import REMOVE, REPLACE, WAIT, Fix, apply_fixes, async_save
 from .gone import (
@@ -151,7 +152,8 @@ class RecreateHeartbeatFlow(RepairsFlow):
             )
         except WatchForError as err:
             return self.async_abort(
-                reason="failed", description_placeholders={"error": err.message[:200]}
+                reason="failed",
+                description_placeholders={"error": markdown_text(err.message, 200)},
             )
         heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
         heartbeats[self.key] = ref
@@ -654,7 +656,8 @@ class WaitingWatchFlow(RepairsFlow):
             except WatchForError as err:
                 # Never a watch gone with its monitor left behind unnoticed.
                 return self.async_abort(
-                    reason="failed", description_placeholders={"error": str(err)}
+                    reason="failed",
+                    description_placeholders={"error": markdown_text(err, 200)},
                 )
         options = {
             **entry.options,
@@ -739,7 +742,8 @@ class Z2mAvailabilityFlow(RepairsFlow):
             restart = await tip.async_enable(self._who())
         except Z2mError as err:
             return self.async_abort(
-                reason="z2m_failed", description_placeholders={"error": str(err)}
+                reason="z2m_failed",
+                description_placeholders={"error": markdown_text(err, 200)},
             )
         if restart:
             return await self.async_step_restart()
@@ -764,7 +768,8 @@ class Z2mAvailabilityFlow(RepairsFlow):
             await tip.async_restart(self._who())
         except Z2mError as err:
             return self.async_abort(
-                reason="z2m_failed", description_placeholders={"error": str(err)}
+                reason="z2m_failed",
+                description_placeholders={"error": markdown_text(err, 200)},
             )
         return self.async_create_entry(data={})
 
@@ -848,7 +853,7 @@ class RegroupHomeFlow(RepairsFlow):
                 step_id="init",
                 data_schema=probatio.Schema({}),
                 description_placeholders={
-                    "organization": entry.title if entry else "WatchFor"
+                    "organization": markdown_text(entry.title) if entry else "WatchFor"
                 },
             )
         if entry is None or entry.domain != DOMAIN:

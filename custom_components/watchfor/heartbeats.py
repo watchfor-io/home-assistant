@@ -75,6 +75,7 @@ from .api import (
     WatchForNotFoundError,
     WatchForRateLimitError,
     WatchForValidationError,
+    normalize_server,
     send_ping,
 )
 from .const import (
@@ -96,6 +97,7 @@ from .const import (
     CONF_SEND_ENTITY_IDS,
     CONF_SENSOR_GROUPS,
     CONF_SENSOR_KEY_SALT,
+    CONF_SERVER,
     CONF_SIDEBAR_DASHBOARD,
     CONF_SILENCE_MINUTES,
     CONF_SNOOZED_BATTERIES,
@@ -128,6 +130,7 @@ from .const import (
     WATCH_GRACE_SECONDS,
     WATCH_KEEPALIVE_SECONDS,
     integration_url,
+    markdown_text,
 )
 from .gone import GoneSensors
 from .home import (
@@ -880,8 +883,8 @@ class HeartbeatManager:
             severity=ir.IssueSeverity.ERROR,
             translation_key="plan_limit" if plan_limit else "heartbeat_failed",
             translation_placeholders={
-                "organization": self.entry.title,
-                "error": err.message[:200],
+                "organization": markdown_text(self.entry.title),
+                "error": markdown_text(err.message, 200),
             },
             learn_more_url="https://watchfor.io/pricing" if plan_limit else None,
         )
@@ -1204,7 +1207,12 @@ class HeartbeatManager:
             return
         try:
             await send_ping(
-                self.session, runner.ping_url, "start", None, user_agent=USER_AGENT
+                self.session,
+                runner.ping_url,
+                "start",
+                None,
+                server=self.client.server,
+                user_agent=USER_AGENT,
             )
         except WatchForError as err:
             runner.last_error = err.code or str(err.status)
@@ -1566,6 +1574,7 @@ class HeartbeatManager:
                 runner.ping_url,
                 "success" if ok else "fail",
                 self._report(runner, ok=ok, summary=body or "", again=again),
+                server=self.client.server,
                 user_agent=USER_AGENT,
                 content_type="application/json",
             )
@@ -2348,11 +2357,14 @@ class AlivePinger:
     disabled.
     """
 
-    def __init__(self, hass: HomeAssistant, entry_id: str, ping_url: str) -> None:
-        """Remember where to ping."""
+    def __init__(
+        self, hass: HomeAssistant, entry_id: str, ping_url: str, server: str
+    ) -> None:
+        """Remember where to ping (only ever on ``server`` or its ingest host)."""
         self.hass = hass
         self.entry_id = entry_id
         self.ping_url = ping_url
+        self.server = normalize_server(server)
         self.session: aiohttp.ClientSession = async_get_clientsession(hass)
         self.pings_sent = 0
         self.last_ping: datetime | None = None
@@ -2404,7 +2416,12 @@ class AlivePinger:
             return
         try:
             await send_ping(
-                self.session, self.ping_url, "success", None, user_agent=USER_AGENT
+                self.session,
+                self.ping_url,
+                "success",
+                None,
+                server=self.server,
+                user_agent=USER_AGENT,
             )
         except WatchForError as err:
             self.last_error = err.code or str(err.status)
@@ -2458,7 +2475,12 @@ def async_ensure_alive_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> N
     if (old := pingers.pop(entry.entry_id, None)) is not None:
         old.stop()
     if ping_url:
-        pinger = AlivePinger(hass, entry.entry_id, str(ping_url))
+        pinger = AlivePinger(
+            hass,
+            entry.entry_id,
+            str(ping_url),
+            str(entry.data.get(CONF_SERVER) or ""),
+        )
         pingers[entry.entry_id] = pinger
         pinger.start()
 

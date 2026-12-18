@@ -3,8 +3,12 @@
 // never a bare "Unknown", the header without repeats, and every action's destination. An action that leaves the
 // panel must leave a history entry that names the panel (`from`), so Home Assistant's back arrow and the browser's
 // Back both return to it.
+import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+
+// 0.6.7: the blueprint a tip imports is this release's file (its tag), never main.
+const VERSION = JSON.parse(readFileSync(new URL("../../custom_components/watchfor/manifest.json", import.meta.url), "utf8")).version;
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -345,6 +349,12 @@ async function leaves(pg, name, path) {
   await tip2.getByRole("button", { name: "Automate…" }).click();
   await p2.waitForTimeout(300);
   check("tip, not imported: Home Assistant's import page", (await p2.evaluate(() => location.pathname)) === "/_my_redirect/blueprint_import");
+  const imported = new URLSearchParams(await p2.evaluate(() => location.search)).get("blueprint_url") ?? "";
+  check(
+    "…of this release's blueprint (its tag, never main)",
+    imported === `https://raw.githubusercontent.com/watchfor-io/home-assistant/v${VERSION}/blueprints/automation/watchfor/flash_lights.yaml`,
+    imported,
+  );
   check("…with a history entry that names the panel", (await p2.evaluate(() => history.state?.from)) === PANEL);
   await p2.close();
 }

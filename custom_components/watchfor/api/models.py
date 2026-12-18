@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-import json
 from typing import Any, Literal, cast
 
 type JsonDict = dict[str, Any]
@@ -449,7 +448,6 @@ class Incident:
         rule = _dict(data.get("rule"))
         root = _dict(data.get("root_cause"))
         trigger = _dict(data.get("trigger"))
-        response = _dict(trigger.get("response"))
         return cls(
             id=_int(data.get("id")),
             status=status,
@@ -462,7 +460,7 @@ class Incident:
             acknowledged_at=parse_datetime(data.get("acknowledged_at")),
             resolved_at=parse_datetime(data.get("resolved_at")),
             detected=_opt_str(root.get("detected")),
-            reason=_incident_reason(data.get("reported_reason"), response.get("body")),
+            reason=_incident_reason(data.get("reported_reason")),
             locations=_failing_locations(trigger),
         )
 
@@ -482,29 +480,17 @@ def _failing_locations(trigger: Mapping[str, Any]) -> tuple[str, ...]:
     )
 
 
-def _incident_reason(reported: object, body: object) -> str | None:
-    """Why the incident opened, in words.
+def _incident_reason(reported: object) -> str | None:
+    """Why the incident opened, in words: WatchFor's ``reported_reason`` only.
 
-    ``reported_reason`` is the summary of the report that opened it. Without
-    it, the raw response body: a structured report's summary, or the text.
+    WatchFor sends it as one cleaned line (at most 500 characters). The raw
+    response body is never used for anything shown, spoken or given to an
+    assistant (0.6.7): without the reason, callers say it in their own words.
     """
-    if isinstance(reported, str) and reported.strip():
-        return reported.strip()[:500]
-    if not isinstance(body, str) or not body.strip():
+    if not isinstance(reported, str):
         return None
-    text = body.strip()
-    if text.startswith("{"):
-        try:
-            parsed = json.loads(text)
-        except ValueError:
-            parsed = None
-        if isinstance(parsed, dict):
-            # A structured report: its summary, never the raw JSON.
-            summary = parsed.get("summary")
-            if isinstance(summary, str) and summary.strip():
-                return summary.strip()[:500]
-            return None
-    return text[:500]
+    text = " ".join(reported.split())
+    return text[:500] or None
 
 
 @dataclass(frozen=True, slots=True)
@@ -724,6 +710,9 @@ class Home:
     created_at: datetime | None = None
     # POST /homes answered 201: that request made it (200: it existed).
     created: bool = False
+    # What this server offers beyond v3.1 (0.6.7 reads "alert_route": setting
+    # up email/Telegram/app from Home Assistant).
+    features: tuple[str, ...] = ()
 
     @classmethod
     def from_api(cls, data: object) -> Home:
@@ -740,7 +729,13 @@ class Home:
             ping_url=_str(row.get("ping_url")),
             claim=HomeClaim.from_api(row.get("claim_result")),
             created_at=parse_datetime(row.get("created_at")),
+            features=_features(row.get("features")),
         )
+
+
+def _features(raw: object) -> tuple[str, ...]:
+    """A Home answer's ``features`` (strings only; none from an older server)."""
+    return tuple(f for f in raw if isinstance(f, str)) if isinstance(raw, list) else ()
 
 
 @dataclass(frozen=True, slots=True)

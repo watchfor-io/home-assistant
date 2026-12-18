@@ -4,6 +4,65 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.7 — unreleased
+
+### Security
+
+- **Text from WatchFor reaches Assist as data.** Monitor, organization and
+  rule names, titles and error messages go to Home Assistant's AI as one
+  short, cleaned line inside a field marked as WatchFor's data, never as
+  instructions. Incident messages and raw check output are no longer passed
+  on; an answer gives the rule's name and the status.
+- **Assist changes nothing unless an administrator allows it.** Acknowledging
+  incidents, maintenance and setting WatchFor up from Assist need an
+  administrator and the new option "Assist may make changes" (off). The
+  existing "Voice may acknowledge incidents" keeps working.
+- **Text from WatchFor stays text** in Repairs, fix flows, notifications and
+  the setup and options steps: one line, at most 300 characters, never
+  formatting, a link or a heading.
+- **Links go where they say.** A home's page opens on the WatchFor server
+  you set up; a link WatchFor sends is used only when it is on that server.
+  A Zigbee2MQTT link is a web page or a page of Home Assistant, nothing else.
+- **An incident's reason is WatchFor's own one-line summary.** The raw
+  response of a failed check is never shown, spoken or given to Assist.
+- **Speakers and phones say our words.** *Announce WatchFor incidents* says
+  "WatchFor alert: Freezer has a problem." (and "… is OK again."); the phone
+  notification shows the monitor and WatchFor's title, never a check's raw
+  output. Names are one line, cut to 60 characters, titles to 120.
+- **iPhone critical alerts are each person's choice.** In *WatchFor
+  incidents on my phone*, "critical incidents break through Do Not Disturb"
+  is now off by default. An automation you set to on keeps it; one left at
+  the old default sends ordinary notifications until you turn it on.
+- **Screenshots** of browser checks load only from WatchFor's own storage,
+  and only as a PNG, JPEG or WebP image, told by the file itself.
+- **Answers from WatchFor** are read up to 5 MB (16 MB for the metrics
+  export), never follow a redirect, and an answer that isn't JSON is an
+  error Home Assistant handles. A home's alive period is kept within 1
+  minute and 1 hour. Pings go only to the WatchFor server you set up or its
+  ingest host, and never follow a redirect.
+- **Blueprints** are imported from this release's tag, not from `main`, and
+  `watchfor.zip` comes with a build provenance attestation
+  (`gh attestation verify watchfor.zip --repo watchfor-io/home-assistant`).
+
+### Added
+
+- **Who can see WatchFor monitors and incidents:** everyone (as before) or
+  administrators only (Configure › Monitors shown in Home Assistant). With
+  administrators only, other people see the home's health and one line
+  saying why; the card, the sidebar dashboard and Assist leave the
+  organization's monitors, servers and incidents out.
+
+### Changed
+
+- **"Is my website up?"** searches only the monitors you chose to show.
+- **Connect AI** now says plainly that Home Assistant's AI gets WatchFor's
+  full tool set, deleting monitors included, and doesn't ask before using it.
+- **Setting up email, Telegram or the app alerts** from Home Assistant is
+  offered only where WatchFor supports it; otherwise the last setup step
+  says to choose who hears of problems in WatchFor.
+- **What leaves your home** (PRIVACY.md) now describes the sensor values
+  sent for WatchFor's sensor groups.
+
 ## 0.6.6 — unreleased
 
 ### Fixed

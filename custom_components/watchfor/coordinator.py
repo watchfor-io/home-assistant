@@ -68,6 +68,7 @@ from .const import (
     SCOPE_TAGS,
     SIGNAL_PLAN_UPDATED,
     TAG_HOME_ASSISTANT,
+    markdown_text,
 )
 from .report import CAUSE_SENSORS_GONE
 
@@ -577,7 +578,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 translation_placeholders={
                     "limit": str(MAX_MONITOR_DEVICES),
                     "total": str(total),
-                    "organization": self.config_entry.title,
+                    "organization": markdown_text(self.config_entry.title),
                 },
             )
         else:

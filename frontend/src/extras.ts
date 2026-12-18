@@ -9,6 +9,10 @@ import { toMillis } from "./format";
 import type { Item } from "./model";
 import type { HomeAssistant, WfEntry } from "./types";
 
+declare const __VERSION__: string;
+/** The release this card came with (build.mjs puts the manifest's version in); "vdev" only unbuilt. */
+const RELEASE_TAG = `v${typeof __VERSION__ === "string" ? __VERSION__ : "dev"}`;
+
 /** Certificates within 30 days and domains within 60 count as "coming up". */
 export const CERT_SOON_DAYS = 30;
 export const DOMAIN_SOON_DAYS = 60;
@@ -173,8 +177,11 @@ export function importedBlueprint(list: unknown, file: "flash_lights" | "announc
   return null;
 }
 
-/** Home Assistant's own "import blueprint" page for one of our blueprints. */
+/**
+ * Home Assistant's own "import blueprint" page for one of our blueprints: the file of this very release (its tag,
+ * 0.6.7), never whatever `main` holds at the moment of the click.
+ */
 export function blueprintImportPath(file: "flash_lights" | "announce_incidents"): string {
-  const url = `https://raw.githubusercontent.com/watchfor-io/home-assistant/main/blueprints/automation/watchfor/${file}.yaml`;
+  const url = `https://raw.githubusercontent.com/watchfor-io/home-assistant/${RELEASE_TAG}/blueprints/automation/watchfor/${file}.yaml`;
   return `/_my_redirect/blueprint_import?blueprint_url=${encodeURIComponent(url)}`;
 }

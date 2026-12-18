@@ -4,14 +4,15 @@ blueprint:
     Sends a notification to the Home Assistant app on your phone when WatchFor
     opens an incident, with an "Acknowledge" button (acknowledges it in
     WatchFor) and an "Open" button. The notification is removed when the
-    incident resolves. On iPhone, critical incidents can break through Do Not
-    Disturb; on Android they are sent with high priority and follow Do Not
-    Disturb unless the Home Assistant app's notification channel is allowed to
-    override it
+    incident resolves. It says the monitor and what happened, in WatchFor's
+    words for the incident. On iPhone, critical incidents can break through
+    Do Not Disturb if you turn that on below (off by default); on Android they
+    are sent with high priority and follow Do Not Disturb unless the Home
+    Assistant app's notification channel is allowed to override it
     (https://companion.home-assistant.io/docs/notifications/critical-notifications/).
   domain: automation
   author: WatchFor
-  source_url: https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/notify_phone.yaml
+  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.6.7/blueprints/automation/watchfor/notify_phone.yaml
   homeassistant:
     min_version: "2026.12.0"
   input:
@@ -33,10 +34,12 @@ blueprint:
     critical_alert:
       name: On iPhone, critical incidents break through Do Not Disturb
       description: >-
-        iPhone only (a critical alert). Android sends them with high priority;
-        they follow Do Not Disturb unless the Home Assistant app's notification
-        channel may override it.
-      default: true
+        Off by default: your choice for this phone, not the incident's. On,
+        a critical incident arrives as an iPhone critical alert, which sounds
+        even in Do Not Disturb and silent mode. Android sends them with high
+        priority either way; they follow Do Not Disturb unless the Home
+        Assistant app's notification channel may override it.
+      default: false
       selector:
         boolean:
 
@@ -53,6 +56,16 @@ variables:
   critical_alert: !input critical_alert
   notify_action: "notify.mobile_app_{{ device_attr(phone, 'name') | slugify }}"
   event: "{{ trigger.event.data }}"
+  # The monitor's name and the incident's title as text: one line (no
+  # control characters), cut to a length that fits a notification.
+  monitor: >-
+    {{ (event.monitor_name or 'a monitor') | string
+       | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+       | truncate(60, false, '…', 0) | default('a monitor', true) }}
+  incident_title: >-
+    {{ (event.title or 'Incident') | string
+       | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+       | truncate(120, false, '…', 0) | default('Incident', true) }}
   tag: "watchfor-{{ event.incident_id }}"
   ack_action: "WATCHFOR_ACK_{{ event.incident_id }}"
   loud: "{{ critical_alert and event.severity == 'critical' }}"
@@ -74,8 +87,9 @@ actions:
         sequence:
           - action: "{{ notify_action }}"
             data:
-              title: "WatchFor: {{ event.monitor_name or 'incident' }}"
-              message: "{{ event.detected or event.message or event.title }}"
+              title: "WatchFor: {{ monitor }}"
+              # WatchFor's title for the incident, never a check's raw output.
+              message: "{{ incident_title }}"
               data:
                 tag: "{{ tag }}"
                 url: "{{ event.url }}"

@@ -593,8 +593,10 @@ async def test_home_mode_options_point_to_watchfor(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "gone"}
     )
+    # 0.6.7: without WatchFor's link, the home's own page built here.
+    home_id = entry.data[CONF_HOME]["id"]
     assert (
-        "watchfor.io/dashboard/organization/homes?tab=alerting"
+        f"watchfor.io/dashboard/organization/homes/{home_id}?tab=alerting"
         in (result["description_placeholders"]["home_note"])
     )
     # 0.6.5: a custom server is that server's homes, and a link that has a
@@ -607,7 +609,7 @@ async def test_home_mode_options_point_to_watchfor(
         result["flow_id"], {"next_step_id": "gone"}
     )
     assert (
-        "https://wf.example.test/dashboard/organization/homes?tab=alerting"
+        f"https://wf.example.test/dashboard/organization/homes/{home_id}?tab=alerting"
         in (result["description_placeholders"]["home_note"])
     )
     hass.config_entries.async_update_entry(

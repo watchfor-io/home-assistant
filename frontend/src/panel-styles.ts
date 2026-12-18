@@ -183,6 +183,20 @@ export const panelStyles = css`
     min-height: 28px;
     padding: 0 12px;
   }
+  /* 0.6.7: monitors and incidents for administrators only: one plain line where the tiles would be. */
+  .hidden-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+  }
+  .hidden-note .icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
   .empty .add-int {
     margin-top: 10px;
   }

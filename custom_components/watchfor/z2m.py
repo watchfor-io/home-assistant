@@ -37,7 +37,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_WATCHES, DOMAIN, LOGGER
+from .const import CONF_WATCHES, DOMAIN, LOGGER, page_link
 from .watches import WatchSpec, explicit_entities
 from .zigbee import KIND_Z2M, async_find_coordinators
 
@@ -129,13 +129,15 @@ def local_url(url: str | None) -> str | None:
     """A link Home Assistant's frontend opens (0.6.5).
 
     The add-on gives its page as ``homeassistant://hassio/ingress/…``, which
-    only Home Assistant's own links understand: the same path, ``/…``.
+    only Home Assistant's own links understand: the same path, ``/…``. What
+    MQTT says is never trusted further (0.6.7): an http(s) page or a path
+    of Home Assistant only, else no link at all.
     """
     if not url:
         return None
     if url.startswith(HA_SCHEME):
-        return "/" + url.removeprefix(HA_SCHEME).lstrip("/")
-    return url
+        url = "/" + url.removeprefix(HA_SCHEME).lstrip("/")
+    return page_link(url)
 
 
 def addon_url(hass: HomeAssistant) -> str | None:

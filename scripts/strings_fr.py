@@ -58,7 +58,7 @@ mcp_section = {
         "name": "Avancé : tous les outils WatchFor",
         "data": {"prepare_mcp": "Préparer la connexion WatchFor pour le client MCP"},
         "data_description": {
-            "prepare_mcp": "Connecte le serveur MCP de WatchFor ({mcp_url}) via l'intégration Model Context Protocol de Home Assistant, pour disposer de tous les outils WatchFor. Home Assistant prépare la connexion ; vous ajoutez ensuite cette intégration et collez l'adresse."
+            "prepare_mcp": "Connecte le serveur MCP de WatchFor ({mcp_url}) via l'intégration Model Context Protocol de Home Assistant. **Attention :** l'IA de Home Assistant reçoit alors tous les outils WatchFor avec les droits de votre compte, y compris la suppression de moniteurs, de règles d'alerte et de pages de statut. Home Assistant ne bloque pas ces outils et ne demande pas de confirmation, et toute personne qui parle à cet assistant, même à la voix, peut les utiliser. Home Assistant prépare la connexion ; vous ajoutez ensuite cette intégration et collez l'adresse."
         },
     }
 }
@@ -362,15 +362,17 @@ S = {
                     "monitor_tags": "Tags",
                     "show_hosts": "Afficher les serveurs (hôtes)",
                     "sidebar_dashboard": "Afficher WatchFor dans la barre latérale",
+                    "monitors_visible_to": "Qui voit les moniteurs et les incidents",
                 },
                 "data_description": {
                     "monitor_tags": "Utilisé seulement si vous affichez les moniteurs par tag.",
                     "sidebar_dashboard": "Le tableau de bord WatchFor ajouté par cette intégration. Le désactiver supprime ce tableau de bord ; ceux que vous avez créés vous-même ne sont jamais modifiés.",
+                    "monitors_visible_to": "Administrateurs uniquement : les autres utilisateurs de Home Assistant et les assistants vocaux ne voient que la santé de votre maison (les surveillances et leur état) dans la carte WatchFor, le tableau de bord de la barre latérale et Assist. Les appareils des moniteurs affichés ici restent visibles par tous ; choisissez « Aucun » ci-dessus pour les retirer aussi.",
                 },
             },
             "ai": {
                 "title": "Connecter des assistants IA",
-                "description": "**Déjà opérationnel :** votre assistant IA ({agents}) peut utiliser WatchFor — demandez-lui « Qu'est-ce qui est en panne ? » ou « Mon site web est-il en ligne ? ». Seuls les administrateurs de Home Assistant peuvent lui faire acquitter des incidents ou démarrer une maintenance, et il demande confirmation avant de modifier quoi que ce soit.",
+                "description": "**Déjà opérationnel :** votre assistant IA ({agents}) peut lire WatchFor — demandez-lui « Qu'est-ce qui est en panne ? » ou « Mon site web est-il en ligne ? ». Pour qu'il puisse acquitter des incidents, démarrer une maintenance ou créer des surveillances, activez **Autoriser Assist à faire des modifications** dans les paramètres avancés. Même alors, seuls les administrateurs de Home Assistant le peuvent, et l'assistant demande d'abord confirmation.",
                 "sections": mcp_section,
             },
             "ai_no_agent": {
@@ -381,6 +383,7 @@ S = {
             "advanced": {
                 "title": "Paramètres avancés",
                 "data": {
+                    "assist_actions": "Autoriser Assist à faire des modifications",
                     "voice_acknowledge": "Autoriser l'acquittement vocal des incidents",
                     "report_ok_items": "Inclure aussi les capteurs sans problème dans les rapports",
                     "send_entity_ids": "Envoyer les ID d’entité avec les valeurs des capteurs",
@@ -398,6 +401,7 @@ S = {
                     "remove_mode": "Quand cette intégration est supprimée",
                 },
                 "data_description": {
+                    "assist_actions": "Permet à un assistant IA d'acquitter des incidents, de démarrer une maintenance et de créer des surveillances quand un administrateur de Home Assistant le lui demande. Il demande confirmation avant d'agir, mais un texte venant de WatchFor pourrait le tromper : n'activez cette option que si vous en avez besoin. Désactivée : il peut seulement lire WatchFor.",
                     "voice_acknowledge": "Les assistants vocaux ne savent pas qui parle : par défaut, ils peuvent seulement lire WatchFor. Activez cette option pour leur permettre aussi d'acquitter des incidents — rien d'autre.",
                     "report_ok_items": "Chaque rapport envoyé à WatchFor liste les capteurs surveillés qui ont un problème ; avec cette option, il liste aussi ceux qui vont bien (nom, pièce, état), jusqu'à 10 Ko. Désactivé : uniquement les problèmes et les totaux.",
                     "send_entity_ids": "Uniquement pour les surveillances que WatchFor juge (groupes de capteurs) : les rapports contiennent l’ID d’entité de chaque capteur (p. ex. binary_sensor.kitchen_leak), utile pour l’assistance. Désactivé : seulement une clé impossible à relier (les noms sont toujours envoyés).",
@@ -437,6 +441,12 @@ S = {
                 "only_mqtt": "Uniquement MQTT (Zigbee2MQTT)",
                 "none": "Aucune (ni appareils hors ligne, ni batteries)",
                 "all": "Toutes les intégrations",
+            }
+        },
+        "monitors_visible_to": {
+            "options": {
+                "everyone": "Tout le monde",
+                "admins": "Administrateurs uniquement",
             }
         },
         "monitor_scope": {

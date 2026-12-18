@@ -14,6 +14,7 @@ needs to alert you from outside.
 | Your home's registration (0.6.0) | at setup, on upgrade, and when watches are added or removed | a hash of Home Assistant's instance id, the home's name, the Home Assistant and integration versions, time zone, language, the list of watches (key, name, group), whether private mode is on and, on upgrade, your silence limit and how loud removed sensors alert |
 | The names of the watches and monitors it creates | at setup and when you add a watch | `Test Home · Water leak` |
 | Your home's public address — **only if you tick** *Check if my Home Assistant is reachable from the internet* | once, at setup (and as the target of the HTTPS/certificate checks if you keep them) | `https://ha.example.com` |
+| Sensor values for WatchFor's sensor groups — **only for a watch whose WatchFor monitor you switched sensor groups on for**, never in a WatchFor home or in private mode | while sensor groups are on: a full snapshot every 5 minutes (or your plan's minimum, if longer), leak/smoke/gas/CO changes within seconds, other changes within about 30 seconds | `Kitchen leak sensor: wet`, `Freezer: -17.5 °C` (see "Sensor values" below) |
 
 Each report (JSON, `watchfor.report/v1`, at most 10 KB) has a one-line
 summary, counts, and rows for the things the watch covers — only things **you
@@ -32,6 +33,33 @@ Rows for things that are fine are included by default so WatchFor can show
 the whole picture; turn off *Configure › Advanced settings › Include healthy
 sensors in reports* to send only the problems and the counts. Attributes are
 never sent. Nothing else from your home ever leaves it.
+
+### Sensor values (sensor groups, 0.4.0)
+
+Sensor groups are off until you switch them on in WatchFor for a watch's
+monitor (its rules in WatchFor). Home Assistant asks WatchFor every few
+minutes whether a watch has them on; only then does it send that watch's
+sensor **values** (JSON, `watchfor.report/v2`, chunks of at most 9,800
+bytes) so that WatchFor's rules judge them, and it stops judging that watch
+itself. *Configure › Sensor groups: judged by WatchFor* lists the watches
+and the very sensors that are sent. Switch sensor groups off in WatchFor
+and Home Assistant goes back to the per-watch report above, within minutes.
+
+- **Sent per sensor:** a key that can't be linked to other homes (a hash of
+  a per-install secret and the entity's registry id), the name, the entity
+  id (unless *Send entity IDs with sensor values* is off under
+  *Configure › Advanced settings*), the area, the domain and device class,
+  the value or state and its unit, whether it is online, and when it last
+  changed.
+- **Only online or not:** motion, occupancy, presence, sound and other
+  sensors without a value worth sending (no state, no time it changed).
+- **With each report:** the home's name, the integration version, the
+  hashed instance id, the unit system and how often snapshots come.
+- **Never sent:** attributes, entities other than `sensor` and
+  `binary_sensor`, people, phones, zones and location sensors (not even when
+  picked one by one).
+- **Not at all:** in a WatchFor home (0.6.0), which sends the one home
+  report instead, and in private mode, which sends no names or values.
 
 ### A WatchFor home (0.6.0)
 
@@ -143,6 +171,8 @@ WatchFor and is fetched on demand for the card.
 
 ## Turning it off
 
+- Switch sensor groups off in WatchFor (the watch's rules) — Home Assistant
+  stops sending that watch's sensor values within minutes.
 - Untick any watch under *Configure* — its WatchFor monitor is deleted (or
   paused, your choice); in a WatchFor home, its check is removed from the
   home.

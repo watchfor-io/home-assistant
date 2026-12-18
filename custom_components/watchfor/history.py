@@ -196,8 +196,8 @@ async def async_watch_incidents(
     runtime = entry.runtime_data
     home = runtime.heartbeats.home
     names = home.check_names().get(watch) if home.active else None
-    home_url = str(home.data.get("dashboard_url") or "")
-    all_url = with_query(home_url, tab="incidents") if home_url else None
+    # The home's page on this entry's server, never a link from elsewhere.
+    all_url = with_query(home.url, tab="incidents")
     if not home.active or not home.monitor_id:
         return {"watch": watch, "supported": False, "incidents": [], "total": 0}
     if not names:

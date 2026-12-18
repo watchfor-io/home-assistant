@@ -20,6 +20,11 @@ from .conftest import (
     setup_entry,
 )
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"PNGDATA"
+JPEG = b"\xff\xd8\xff\xe0" + b"NEW"
+# Presigned screenshots on WatchFor's storage (Cloudflare R2, path style).
+R2 = "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/img/pw"
+
 PLAYWRIGHT = Monitor.from_api(
     {
         "id": "mon_pw",
@@ -46,11 +51,11 @@ async def test_screenshot_image(
         "run_id": "r1",
         "timestamp": "2026-12-11T11:00:00Z",
         "screenshot_urls": {
-            "step-1": "https://cdn/a.png",
-            "final": "https://cdn/b.png",
+            "step-1": f"{R2}/a.png",
+            "final": f"{R2}/b.png",
         },
     }
-    mock_client.download.return_value = (b"PNGDATA", "image/png; charset=binary")
+    mock_client.download.return_value = (PNG, "image/png")
     entry = await setup_entry(hass, make_config_entry())
     images = [
         e
@@ -60,36 +65,43 @@ async def test_screenshot_image(
     assert [e.unique_id for e in images] == ["org_acme_monitor_mon_pw_screenshot"]
     entity = hass.data["image"].get_entity(images[0].entity_id)
 
-    assert await entity.async_image() == b"PNGDATA"
-    mock_client.download.assert_awaited_once_with("https://cdn/b.png")
+    assert await entity.async_image() == PNG
+    mock_client.download.assert_awaited_once_with(f"{R2}/b.png")
     assert entity.content_type == "image/png"
     assert entity.image_last_updated.isoformat() == "2026-12-11T11:00:00+00:00"
 
     # Cached for five minutes.
-    assert await entity.async_image() == b"PNGDATA"
+    assert await entity.async_image() == PNG
     assert mock_client.get_latest_browser_run.await_count == 1
 
     # After the cache: errors and empty runs keep the last picture.
     freezer.tick(timedelta(minutes=6))
     mock_client.get_latest_browser_run.side_effect = WatchForError("down")
-    assert await entity.async_image() == b"PNGDATA"
+    assert await entity.async_image() == PNG
     mock_client.get_latest_browser_run.side_effect = None
     mock_client.get_latest_browser_run.return_value = {
         "run_id": "r2",
         "screenshot_urls": {},
     }
-    assert await entity.async_image() == b"PNGDATA"
+    assert await entity.async_image() == PNG
     mock_client.get_latest_browser_run.return_value = None
-    assert await entity.async_image() == b"PNGDATA"
+    assert await entity.async_image() == PNG
 
     # A run without a timestamp still updates the picture.
     mock_client.get_latest_browser_run.return_value = {
         "run_id": "r3",
-        "screenshot_urls": {"final": "https://cdn/c.png"},
+        "screenshot_urls": {"final": f"{R2}/c.png"},
     }
-    mock_client.download.return_value = (b"NEW", "")
-    assert await entity.async_image() == b"NEW"
-    assert entity.content_type == "image/png"
+    # The type shown is what the bytes are, whatever the client said.
+    mock_client.download.return_value = (JPEG, "image/png")
+    assert await entity.async_image() == JPEG
+    assert entity.content_type == "image/jpeg"
+
+    # 0.6.7: anything but a PNG, JPEG or WebP keeps the last picture.
+    freezer.tick(timedelta(minutes=6))
+    mock_client.download.return_value = (b"<svg onload=alert(1)>", "image/svg+xml")
+    assert await entity.async_image() == JPEG
+    assert entity.content_type == "image/jpeg"
 
 
 async def test_screenshot_disabled_by_default(

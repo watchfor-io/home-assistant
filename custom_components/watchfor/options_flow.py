@@ -49,6 +49,7 @@ from .auth import OAuthUnavailableError, async_get_client_id
 from .const import (
     ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
+    CONF_ASSIST_ACTIONS,
     CONF_BACKUP_MAX_AGE_HOURS,
     CONF_BATTERY_CRITICAL,
     CONF_BATTERY_CRITICAL_SAFETY,
@@ -69,6 +70,7 @@ from .const import (
     CONF_INCLUDE_UNKNOWN,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
+    CONF_MONITORS_VISIBLE_TO,
     CONF_NEW_SAFETY_SENSOR,
     CONF_POLL_INTERVAL,
     CONF_PRESETS,
@@ -113,6 +115,10 @@ from .const import (
     SCOPE_NONE,
     SCOPE_TAGS,
     TAG_HOME_ASSISTANT,
+    VISIBLE_ADMINS,
+    VISIBLE_EVERYONE,
+    home_url,
+    markdown_text,
     with_query,
 )
 from .fixes import Fix, apply_fixes, forget_fixed
@@ -152,14 +158,6 @@ from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 CONF_REMOVE_MODE = "remove_mode"
 # The sensor groups step names at most this many sensors per watch.
 SENSOR_GROUPS_LISTED = 30
-_MARKDOWN_SPECIAL = str.maketrans({c: f"\\{c}" for c in "\\`*_[]()<>#|~"})
-
-
-def markdown_text(value: str) -> str:
-    """A name shown inside a Markdown description, as plain text."""
-    return value.translate(_MARKDOWN_SPECIAL)
-
-
 # Per-condition field names, so the label says "Below" / "Above" / "State"
 # instead of a generic "Value"; stored as "value" either way.
 _VALUE_FIELDS = {
@@ -1054,6 +1052,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                         user_input[CONF_SHOW_HOSTS],
                     ),
                     CONF_SIDEBAR_DASHBOARD: user_input[CONF_SIDEBAR_DASHBOARD],
+                    CONF_MONITORS_VISIBLE_TO: user_input[CONF_MONITORS_VISIBLE_TO],
                 }
             )
         scope = options.get(CONF_MONITOR_SCOPE, SCOPE_ALL)
@@ -1083,6 +1082,17 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                         CONF_SIDEBAR_DASHBOARD,
                         default=options.get(CONF_SIDEBAR_DASHBOARD, True),
                     ): BooleanSelector(),
+                    # 0.6.7: the card, the dashboard and Assist for other users.
+                    probatio.Required(
+                        CONF_MONITORS_VISIBLE_TO,
+                        default=options.get(CONF_MONITORS_VISIBLE_TO, VISIBLE_EVERYONE),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[VISIBLE_EVERYONE, VISIBLE_ADMINS],
+                            translation_key="monitors_visible_to",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
                 }
             ),
         )
@@ -1241,13 +1251,12 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         """Where a setting lives now (in a WatchFor home), else nothing."""
         if not is_home_mode(self.config_entry):
             return ""
-        home = self.config_entry.data.get(CONF_HOME) or {}
-        url = str(home.get("dashboard_url") or "")
-        if not url.startswith(("https://", "http://")):
-            # The homes list on this entry's own server (0.6.5: a custom
-            # server was sent to watchfor.io).
-            server = str(self.config_entry.data.get(CONF_SERVER) or DEFAULT_SERVER)
-            url = f"{server.rstrip('/')}/dashboard/organization/homes"
+        # The home on this entry's own server (0.6.5: a custom server was sent
+        # to watchfor.io); never a link WatchFor gave for another host (0.6.7).
+        url = home_url(
+            str(self.config_entry.data.get(CONF_SERVER) or DEFAULT_SERVER),
+            self.config_entry.data.get(CONF_HOME),
+        )
         return describe.text(
             describe.language(self.hass), key, url=with_query(url, tab="alerting")
         )
@@ -1342,6 +1351,10 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 ): BooleanSelector(),
                 probatio.Required(
                     CONF_SEND_ENTITY_IDS, default=o(CONF_SEND_ENTITY_IDS, True)
+                ): BooleanSelector(),
+                # 0.6.7: off until an administrator allows it.
+                probatio.Required(
+                    CONF_ASSIST_ACTIONS, default=o(CONF_ASSIST_ACTIONS, False)
                 ): BooleanSelector(),
                 probatio.Required(
                     CONF_VOICE_ACKNOWLEDGE, default=o(CONF_VOICE_ACKNOWLEDGE, False)
