@@ -128,7 +128,7 @@ async def test_private_reasons_hide_values(hass: HomeAssistant) -> None:
         evaluator.entity_ids = set(explicit_entities(spec.target))
         result = evaluator.evaluate(dt_util.utcnow())
         assert result.ok is False
-        assert result.reason == f"Problems (1): {name}: matches the rule"
+        assert result.reason == f"{name}: matches the rule"
         assert "work_office_42" not in result.reason
         assert "54.7" not in result.reason
     assert watch_has_sensitive(hass, cases[0][0])

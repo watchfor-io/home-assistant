@@ -163,7 +163,7 @@ async def test_some_missing_is_a_note_all_missing_a_problem(
     assert result.ok is False
     assert result.problems == 1
     assert not result.gone_only
-    assert result.reason.startswith("Problems (1): ")
+    assert result.reason.startswith("Water leak detector 1: on. ")
     assert result.reason.endswith(". No longer in Home Assistant (1): Gone")
     evaluator.stop()
 

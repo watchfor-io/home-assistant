@@ -90,13 +90,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "has {attribute} = “{value}”",
         "since": "since {time}",
         "and_more": "and {count} more",
+        "more_items": "+{count} more",
         "judged_by_watchfor": "Sensor groups: judged by WatchFor",
         "online_only": "online/offline only",
         "sg_no_sensors": "no sensor Home Assistant can send, so Home Assistant keeps judging this watch",
         "sg_refused": "WatchFor refused the values for now; Home Assistant judges this watch until it tries again",
         "sg_waiting": "waiting for WatchFor to confirm; Home Assistant judges this watch until then",
         "sg_not_eligible": "not eligible for WatchFor sensor groups: contains {entities}, which can't be sent. Home Assistant keeps judging this watch",
-        "reason_entities": "Problems ({count}): {items}",
         "reason_missing": "No longer in Home Assistant ({count}): {items}",
         "waiting_for_sensor": "Waiting for a sensor: pair one and pick it in this watch",
         "item_cant_report": "{name} can't report ({since})",
@@ -269,13 +269,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "turės {attribute} = „{value}“",
         "since": "nuo {time}",
         "and_more": "ir dar {count}",
+        "more_items": "+ dar {count}",
         "judged_by_watchfor": "Jutiklių grupės: vertina WatchFor",
         "online_only": "tik ar prisijungęs",
         "sg_no_sensors": "nėra jutiklių, kuriuos Home Assistant galėtų siųsti, todėl šią patikrą toliau vertina Home Assistant",
         "sg_refused": "WatchFor kol kas atmetė reikšmes; kol bus bandoma iš naujo, šią patikrą vertina Home Assistant",
         "sg_waiting": "laukiama WatchFor patvirtinimo; iki tol šią patikrą vertina Home Assistant",
         "sg_not_eligible": "netinka WatchFor jutiklių grupėms: joje yra {entities}, kurių negalima siųsti. Šią patikrą toliau vertina Home Assistant",
-        "reason_entities": "Problemos ({count}): {items}",
         "reason_missing": "Nebėra Home Assistant ({count}): {items}",
         "waiting_for_sensor": "Laukiama jutiklio: susiekite jį ir pasirinkite šioje patikroje",
         "item_cant_report": "{name} negali pranešti ({since})",
@@ -448,13 +448,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "das Attribut {attribute} = „{value}“ hat",
         "since": "seit {time}",
         "and_more": "und {count} weitere",
+        "more_items": "+{count} weitere",
         "judged_by_watchfor": "Sensorgruppen: WatchFor bewertet",
         "online_only": "nur online/offline",
         "sg_no_sensors": "kein Sensor, den Home Assistant senden kann – Home Assistant bewertet diesen Wächter weiter selbst",
         "sg_refused": "WatchFor hat die Werte vorerst abgelehnt – bis zum nächsten Versuch bewertet Home Assistant diesen Wächter",
         "sg_waiting": "wartet auf die Bestätigung von WatchFor – bis dahin bewertet Home Assistant diesen Wächter",
         "sg_not_eligible": "nicht für WatchFor-Sensorgruppen geeignet: enthält {entities} (kann nicht gesendet werden). Home Assistant bewertet diesen Wächter weiter selbst",
-        "reason_entities": "Probleme ({count}): {items}",
         "reason_missing": "Nicht mehr in Home Assistant ({count}): {items}",
         "waiting_for_sensor": "Wartet auf einen Sensor: kopple einen und wähle ihn in diesem Wächter",
         "item_cant_report": "{name} kann nichts melden ({since})",
@@ -627,13 +627,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "{attribute} = ‘{value}’ heeft",
         "since": "sinds {time}",
         "and_more": "en nog {count}",
+        "more_items": "+{count} meer",
         "judged_by_watchfor": "Sensorgroepen: WatchFor beoordeelt",
         "online_only": "alleen online/offline",
         "sg_no_sensors": "geen sensor die Home Assistant kan versturen, dus Home Assistant blijft deze bewaking zelf beoordelen",
         "sg_refused": "WatchFor heeft de waarden voorlopig geweigerd; tot de volgende poging beoordeelt Home Assistant deze bewaking",
         "sg_waiting": "wacht op bevestiging van WatchFor; tot dan beoordeelt Home Assistant deze bewaking",
         "sg_not_eligible": "niet geschikt voor WatchFor-sensorgroepen: bevat {entities} (kan niet worden verstuurd). Home Assistant blijft deze bewaking zelf beoordelen",
-        "reason_entities": "Problemen ({count}): {items}",
         "reason_missing": "Niet meer in Home Assistant ({count}): {items}",
         "waiting_for_sensor": "Wacht op een sensor: koppel er een en kies hem in deze bewaking",
         "item_cant_report": "{name} kan niets melden ({since})",
@@ -806,13 +806,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "a l'attribut {attribute} = « {value} »",
         "since": "depuis {time}",
         "and_more": "et {count} de plus",
+        "more_items": "+{count} autres",
         "judged_by_watchfor": "Groupes de capteurs : jugés par WatchFor",
         "online_only": "en ligne / hors ligne seulement",
         "sg_no_sensors": "aucun capteur que Home Assistant puisse envoyer : Home Assistant continue de juger cette surveillance",
         "sg_refused": "WatchFor a refusé les valeurs pour l’instant ; Home Assistant juge cette surveillance jusqu’au prochain essai",
         "sg_waiting": "en attente de la confirmation de WatchFor ; d’ici là, Home Assistant juge cette surveillance",
         "sg_not_eligible": "non éligible aux groupes de capteurs WatchFor : contient {entities} (impossible à envoyer). Home Assistant continue de juger cette surveillance",
-        "reason_entities": "Problèmes ({count}) : {items}",
         "reason_missing": "Plus dans Home Assistant ({count}) : {items}",
         "waiting_for_sensor": "En attente d'un capteur : appairez-en un et choisissez-le dans cette surveillance",
         "item_cant_report": "{name} ne peut pas communiquer ({since})",
@@ -985,13 +985,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "będzie mieć atrybut {attribute} = „{value}”",
         "since": "od {time}",
         "and_more": "i jeszcze {count}",
+        "more_items": "+{count} więcej",
         "judged_by_watchfor": "Grupy czujników: ocenia WatchFor",
         "online_only": "tylko online/offline",
         "sg_no_sensors": "brak czujników, które Home Assistant może wysłać, więc tę obserwację nadal ocenia Home Assistant",
         "sg_refused": "WatchFor na razie odrzucił wartości; do kolejnej próby tę obserwację ocenia Home Assistant",
         "sg_waiting": "czeka na potwierdzenie WatchFor; do tego czasu tę obserwację ocenia Home Assistant",
         "sg_not_eligible": "nie kwalifikuje się do grup czujników WatchFor: zawiera {entities} (nie można wysłać). Tę obserwację nadal ocenia Home Assistant",
-        "reason_entities": "Problemy ({count}): {items}",
         "reason_missing": "Nie ma już w Home Assistant ({count}): {items}",
         "waiting_for_sensor": "Czeka na czujnik: sparuj nowy i wybierz go w tej obserwacji",
         "item_cant_report": "{name}: nie może się zgłaszać ({since})",
@@ -1164,13 +1164,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "tiene {attribute} = «{value}»",
         "since": "desde {time}",
         "and_more": "y {count} más",
+        "more_items": "+{count} más",
         "judged_by_watchfor": "Grupos de sensores: los evalúa WatchFor",
         "online_only": "solo en línea / sin conexión",
         "sg_no_sensors": "ningún sensor que Home Assistant pueda enviar, así que Home Assistant sigue evaluando esta vigilancia",
         "sg_refused": "WatchFor ha rechazado los valores por ahora; Home Assistant evalúa esta vigilancia hasta el próximo intento",
         "sg_waiting": "esperando la confirmación de WatchFor; hasta entonces Home Assistant evalúa esta vigilancia",
         "sg_not_eligible": "no apta para los grupos de sensores de WatchFor: contiene {entities} (no se puede enviar). Home Assistant sigue evaluando esta vigilancia",
-        "reason_entities": "Problemas ({count}): {items}",
         "reason_missing": "Ya no están en Home Assistant ({count}): {items}",
         "waiting_for_sensor": "Esperando a un sensor: empareja uno y elígelo en esta vigilancia",
         "item_cant_report": "{name} no puede informar ({since})",
@@ -1343,13 +1343,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "tiver {attribute} = «{value}»",
         "since": "desde {time}",
         "and_more": "e mais {count}",
+        "more_items": "+{count} mais",
         "judged_by_watchfor": "Grupos de sensores: avaliados pelo WatchFor",
         "online_only": "apenas online/offline",
         "sg_no_sensors": "nenhum sensor que o Home Assistant possa enviar, por isso o Home Assistant continua a avaliar esta monitorização",
         "sg_refused": "O WatchFor recusou os valores por agora; o Home Assistant avalia esta monitorização até à próxima tentativa",
         "sg_waiting": "a aguardar a confirmação do WatchFor; até lá, o Home Assistant avalia esta monitorização",
         "sg_not_eligible": "não elegível para os grupos de sensores do WatchFor: contém {entities} (não pode ser enviado). O Home Assistant continua a avaliar esta monitorização",
-        "reason_entities": "Problemas ({count}): {items}",
         "reason_missing": "Já não existem no Home Assistant ({count}): {items}",
         "waiting_for_sensor": "A aguardar um sensor: emparelhe um e escolha-o nesta monitorização",
         "item_cant_report": "{name} não consegue comunicar ({since})",
@@ -1522,13 +1522,13 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "cond_attribute_is": "tiver {attribute} = “{value}”",
         "since": "desde {time}",
         "and_more": "e mais {count}",
+        "more_items": "+{count} mais",
         "judged_by_watchfor": "Grupos de sensores: avaliados pelo WatchFor",
         "online_only": "apenas online/offline",
         "sg_no_sensors": "nenhum sensor que o Home Assistant possa enviar, então o Home Assistant continua avaliando esta verificação",
         "sg_refused": "O WatchFor recusou os valores por enquanto; o Home Assistant avalia esta verificação até a próxima tentativa",
         "sg_waiting": "aguardando a confirmação do WatchFor; até lá, o Home Assistant avalia esta verificação",
         "sg_not_eligible": "não elegível para os grupos de sensores do WatchFor: contém {entities} (não pode ser enviado). O Home Assistant continua avaliando esta verificação",
-        "reason_entities": "Problemas ({count}): {items}",
         "reason_missing": "Não existem mais no Home Assistant ({count}): {items}",
         "waiting_for_sensor": "Aguardando um sensor: pareie um e escolha-o nesta verificação",
         "item_cant_report": "{name} não consegue se comunicar ({since})",
@@ -2306,6 +2306,35 @@ def format_time(value: datetime | None, now: datetime | None = None) -> str:
     if local.date() == today:
         return local.strftime("%H:%M")
     return local.strftime("%Y-%m-%d %H:%M")
+
+
+# A watch's problem summary: its sensors, then "+N more" past this length.
+SUMMARY_BUDGET: Final = 160
+
+
+def join_problems(lang: str, items: list[str], budget: int = SUMMARY_BUDGET) -> str:
+    """'Bathroom leak sensor: wet · Kitchen leak sensor: wet · +2 more'.
+
+    As many as fit in ``budget`` characters (always the first one).
+    """
+    shown: list[str] = []
+    used = 0
+    for item in items:
+        width = len(item) + (3 if shown else 0)
+        if shown and used + width > budget:
+            break
+        shown.append(item)
+        used += width
+    if rest := len(items) - len(shown):
+        shown.append(text(lang, "more_items", count=rest))
+    return " · ".join(shown)
+
+
+def lower_state(label: str) -> str:
+    """A state as a word in a sentence: "Wet" → "wet"; "UV", "OK" stay."""
+    if label[:2].isupper():
+        return label
+    return label[:1].lower() + label[1:]
 
 
 def join_items(lang: str, items: list[str], limit: int = MAX_LISTED) -> str:

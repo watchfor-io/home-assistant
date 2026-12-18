@@ -653,7 +653,7 @@ async def test_custom_conditions(
     if reason is None:
         assert result == WatchResult(True, "1 watched, all OK")
     else:
-        assert result == WatchResult(False, f"Problems (1): {reason}", 1)
+        assert result == WatchResult(False, reason, 1)
     evaluator.stop()
 
 
@@ -675,7 +675,7 @@ async def test_custom_state_label_translated(hass: HomeAssistant) -> None:
             ),
         )
     )
-    assert evaluator.evaluate(NOW).reason == "Problems (1): Leak: Wet"
+    assert evaluator.evaluate(NOW).reason == "Leak: wet"
     evaluator.stop()
 
 
@@ -705,9 +705,7 @@ async def test_door_left_open_with_ui_word(hass: HomeAssistant) -> None:
     )
     await hass.async_block_till_done()
     on_change.assert_called()
-    assert evaluator.evaluate(NOW) == WatchResult(
-        False, "Problems (1): Front door: Open", 1
-    )
+    assert evaluator.evaluate(NOW) == WatchResult(False, "Front door: open", 1)
     # The preview shows the UI word, not the stored state.
     assert describe_rule(hass, door) == "Alert me if Front door is open"
     assert describe_rule(hass, replace(door, value="on")) == (
@@ -730,9 +728,9 @@ async def test_reason_follows_system_language_change(hass: HomeAssistant) -> Non
     evaluator, _, _ = await started(
         CustomEvaluator(hass, spec(condition="below", value="10"))
     )
-    assert evaluator.evaluate(NOW).reason == "Problems (1): T is 9"
+    assert evaluator.evaluate(NOW).reason == "T is 9"
     hass.config.language = "lt"
-    assert evaluator.evaluate(NOW).reason == "Problemos (1): T yra 9"
+    assert evaluator.evaluate(NOW).reason == "T yra 9"
     evaluator.stop()
 
 
@@ -810,7 +808,7 @@ async def test_custom_stale(
     assert evaluator.evaluate(NOW + timedelta(hours=1)).ok is True
     result = evaluator.evaluate(NOW + timedelta(hours=3))
     assert result.ok is not stale
-    assert result.reason == "Problems (1): T silent since 12:00"
+    assert result.reason == "T silent since 12:00"
 
 
 async def test_custom_area_target_follows_registry(

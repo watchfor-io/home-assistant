@@ -362,7 +362,7 @@ async def test_pings_carry_reports(
     assert call.args[2] == "fail"
     report = json.loads(call.args[3])
     assert report["status"] == "problem"
-    assert report["summary"] == "Problems (1): Leak: On"
+    assert report["summary"] == "Leak: on"
     assert [i["ok"] for i in report["items"]] == [False, True]
 
     # Healthy sensors off: problems and counts only.
