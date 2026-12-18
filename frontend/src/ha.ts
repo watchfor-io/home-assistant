@@ -15,8 +15,13 @@ export function toast(node: EventTarget, message: string): void {
 }
 
 /** Home Assistant's in-app navigation (no reload). */
+/**
+ * Go to a Home Assistant page in the same tab, the way Home Assistant does it: a new history entry that names the
+ * page we came from (`from`). Home Assistant's own back arrow returns there only with it (else it goes "up", to
+ * the Devices or Integrations list), and the browser's Back returns to the panel either way (0.6.5).
+ */
 export function navigate(path: string): void {
-  history.pushState(null, "", path);
+  history.pushState({ from: window.location.pathname }, "", path);
   window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 }
 

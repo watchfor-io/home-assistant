@@ -26,6 +26,12 @@ class Store {
     for (const l of [...this.listeners]) l(this.state);
   }
 
+  /** Tell every panel to look again (the headline arrived or left: panel headers then show or drop counts). */
+  touch(): void {
+    this.state = { ...this.state };
+    for (const l of [...this.listeners]) l(this.state);
+  }
+
   subscribe(l: Listener): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
@@ -47,11 +53,15 @@ let heroes = 0;
 
 export function heroAttached(): void {
   heroes++;
+  if (heroes === 1) viewState.touch();
 }
 
 export function heroDetached(): void {
   heroes = Math.max(0, heroes - 1);
-  if (!heroes) viewState.set({ query: "", filter: null });
+  if (!heroes) {
+    viewState.set({ query: "", filter: null });
+    viewState.touch();
+  }
 }
 
 export function heroCount(): number {

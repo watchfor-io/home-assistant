@@ -158,6 +158,21 @@ export function pickTip(c: TipContext): TipId | null {
   return TIP_ORDER.find((id) => eligible[id] && !c.dismissed.includes(id)) ?? null;
 }
 
+/**
+ * One of our blueprints already imported (0.6.5): its path in Home Assistant, found by the file name and where it
+ * came from (`blueprint/list`), so the tip opens a new automation from it instead of importing it again.
+ */
+export function importedBlueprint(list: unknown, file: "flash_lights" | "announce_incidents"): string | null {
+  if (!list || typeof list !== "object") return null;
+  for (const [path, v] of Object.entries(list as Record<string, unknown>)) {
+    if (!path.endsWith(`/${file}.yaml`) && path !== `${file}.yaml`) continue;
+    const meta = v && typeof v === "object" && "metadata" in v ? (v as { metadata?: { source_url?: unknown } }).metadata : undefined;
+    const source = typeof meta?.source_url === "string" ? meta.source_url : "";
+    if (path.startsWith("watchfor") || source.includes("watchfor-io/home-assistant")) return path;
+  }
+  return null;
+}
+
 /** Home Assistant's own "import blueprint" page for one of our blueprints. */
 export function blueprintImportPath(file: "flash_lights" | "announce_incidents"): string {
   const url = `https://raw.githubusercontent.com/watchfor-io/home-assistant/main/blueprints/automation/watchfor/${file}.yaml`;

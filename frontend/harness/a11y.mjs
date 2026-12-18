@@ -10,10 +10,13 @@ const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 let total = 0;
-for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review"]) {
+// 0.6.5: failing integrations (rows open, Ignore menu open), System health's settings, the Watches dialog, the start grace.
+const V065 = { v2sysint: "&scenario=owner&variant=sysint", v2sysmenu: "&scenario=owner&variant=sysint", v2system: "&scenario=owner&variant=sysint", v2watches: "&scenario=owner&variant=sysint", v2start: "&scenario=owner&variant=sysint-start" };
+for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)]) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}?view=${["v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review"].includes(view) ? "v2" : view}${view === "v2allclear" ? "&scenario=owner&variant=allclear-tip" : view === "v2leftout" ? "&scenario=mediaquiet" : ""}${view === "v2review" ? "&scenario=owner&variant=gone050" : view === "v2unack" ? "&scenario=owner&variant=unack" : view === "v2resolve" ? "&scenario=owner&variant=twoinc" : view === "v2abandoned" ? "&scenario=owner&variant=abandoned" : view === "v2settings" || view === "v2automate" ? "&scenario=owner" : ""}&theme=${theme}&push=0`);
+    if (V065[view]) await page.goto(`${base}?view=v2${V065[view]}&theme=${theme}&push=0`);
+    else await page.goto(`${base}?view=${["v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review"].includes(view) ? "v2" : view}${view === "v2allclear" ? "&scenario=owner&variant=allclear-tip" : view === "v2leftout" ? "&scenario=mediaquiet" : ""}${view === "v2review" ? "&scenario=owner&variant=gone050" : view === "v2unack" ? "&scenario=owner&variant=unack" : view === "v2resolve" ? "&scenario=owner&variant=twoinc" : view === "v2abandoned" ? "&scenario=owner&variant=abandoned" : view === "v2settings" || view === "v2automate" ? "&scenario=owner" : ""}&theme=${theme}&push=0`);
     await page.waitForFunction(() => window.__wf?.ready === true);
     await page.waitForTimeout(900);
     if (view === "v2dialog") {
@@ -46,6 +49,28 @@ for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "
       await page.locator("div.ex", { hasText: "Samsung" }).getByRole("button").click();
       await page.waitForTimeout(400);
     }
+    if (view === "v2sysint" || view === "v2sysmenu") {
+      await page.locator("watchfor-panel-card").nth(2).locator("li.att-row", { hasText: "System health" }).locator("button.att-hit").click();
+      await page.waitForTimeout(300);
+      if (view === "v2sysmenu") {
+        await page.locator("watchfor-panel-card").nth(2).locator("watchfor-entry-row").first().locator("watchfor-ignore button.ign").click();
+        await page.waitForTimeout(300);
+      }
+    }
+    if (view === "v2system") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
+      await page.waitForTimeout(600);
+      await page.locator("watchfor-panel-card").nth(2).locator("watchfor-detail").getByRole("button", { name: "Edit this watch" }).click();
+      await page.waitForTimeout(400);
+    }
+    if (view === "v2watches") {
+      await page.locator("watchfor-panel-card").nth(2).locator(".pfoot").getByRole("button", { name: "Edit watches" }).click();
+      await page.waitForTimeout(500);
+    }
+    if (view === "v2start") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
+      await page.waitForTimeout(600);
+    }
     if (view === "v2resolve") {
       await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: / }).first().click();
       await page.waitForTimeout(400);
@@ -54,7 +79,7 @@ for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "
     const res = await page.evaluate(async () => {
       // Only our cards (the harness chrome is not shipped).
       const r = await window.axe.run(
-        { include: [["watchfor-status-card"], ["watchfor-monitor-card"], ["watchfor-panel-card"], ["watchfor-confirm"], ["watchfor-settings"]] },
+        { include: [["watchfor-status-card"], ["watchfor-monitor-card"], ["watchfor-panel-card"], ["watchfor-confirm"], ["watchfor-settings"], ["watchfor-detail"]] },
         { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } },
       );
       return r.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes.slice(0, 2).map((n) => n.failureSummary?.split("\n").slice(0, 2).join(" ") + " @ " + n.target.join(" ")) }));

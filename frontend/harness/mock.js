@@ -260,6 +260,8 @@ const OFFLINE = [
 const LOW_BATTERY = [["Bathroom TH sensor", 0], ["Mi T&H sensor", 1], ["Kitchen motion sensor", 4]];
 
 export function ownerEntries(variant = "") {
+  // 0.6.5 entry fields of a scenario (home, long offline, Ignored & paused rows).
+  let sysFields = {};
   const t = now();
   const since = (h) => t - h * 3_600_000;
   const pad = (n) => String(n).padStart(2, "0");
@@ -411,14 +413,41 @@ export function ownerEntries(variant = "") {
       entry_id: "ent-shelly", title: "Kitchen plug", entry_state: "unreachable",
       detail: "Could not connect to http://192.168.1.38:80/rpc", device_ids: ["dev-shelly"],
     };
+    const long = variant === "sysint-long";
+    if (long) {
+      hue.title = "Philips Hue Bridge im Wohnzimmer über der Küchentür";
+      hue.name = "Philips Hue";
+      shelly.title = "Svetainės kampinis kištukas prie televizoriaus spintelės";
+      shelly.name = "Shelly · Svetainės kampinis kištukas prie televizoriaus spintelės";
+    }
+    const starting = variant === "sysint-start";
     watchList = watches.map((w) =>
-      w.id === "system_health"
-        ? { ...w, state: "failing", severity: "warning", reason: "Integrations not loading: Philips Hue (failed to set up)", problems: 1, items: [hue] }
+      starting && w.id === "system_health"
+        ? { ...w, state: "unknown", severity: "warning", reason: "Checking: Home Assistant just started", problems: 0, items: [], monitor_id: null, pending: "starting", pending_until: iso(t + 4 * MIN), check_names: ["System health"] }
+        : starting
+          ? { ...w, state: w.id === "alive" ? "ok" : "ok", reason: null, problems: 0, items: [] }
+          : w.id === "system_health"
+        ? { ...w, state: "failing", severity: "warning", reason: "Integrations not loading: Philips Hue (failed to set up)", problems: 1, items: [hue], monitor_id: null, check_names: ["System health"] }
         : w.id === "device_health"
           ? { ...w, state: "failing", severity: "warning", reason: "Shelly · Kitchen plug hasn't started since 17:58 (1 device can't report)", problems: 1, items: [shelly], monitor_id: null }
           : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
     exp = [];
+    // 0.6.5: a home (the watches' incidents are its monitor's), an integration out of reach for long, and
+    // integrations ignored for good / until they're back in Ignored & paused.
+    sysFields = {
+      home: { mode: "home", state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "mon-home" },
+      long_offline: starting
+        ? []
+        : [{ entry_id: "ent-radio", name: long ? "Küchenradio im Erdgeschoss neben dem Kühlschrank (Frontier Silicon)" : "Philips TAM6805 (Frontier Silicon)", domain: "frontier_silicon", device_ids: ["dev-tam"], offline_since: iso(t - 12 * 86_400_000), days: 12 }],
+      silenced: {
+        rows: [
+          { group: "ignored", kind: "integration", key: "exi:ent-sonos", name: "Bedroom speaker (Sonos)", action: "include_config_entry", id: "ent-sonos", since: iso(t - 3 * 86_400_000), stale: false },
+          { group: "muted", kind: "integration", key: "sni:ent-tado", name: "Tado (tado°)", action: "unsnooze_config_entry", id: "ent-tado", until: "until_loaded", since: iso(t - 5 * 3_600_000), stale: false },
+        ],
+        reminder: null,
+      },
+    };
   }
   if (variant === "allclear-many") {
     const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
@@ -548,7 +577,7 @@ export function ownerEntries(variant = "") {
       missing: ["binary_sensor.motionsensorpir1_opening"],
       sensors_gone: [{ entity_id: "binary_sensor.motionsensorpir1_opening", name: lt ? "Judesio jutiklis PIR 1" : "Motion sensor PIR 1", since: iso(t - 38 * MIN), safety: null, suggestion: null }],
     });
-    set("appliance", { state: "ok", paused_in_watchfor: true, sensors_gone: [] });
+    set("appliance", { state: "ok", paused_in_watchfor: true, sensors_gone: [], monitor_id: "hb-appliance" });
     const D = 86_400_000;
     extras = { ...(extras ?? {}) };
     const entryFields = {
@@ -583,7 +612,7 @@ export function ownerEntries(variant = "") {
     mlist = [...mlist, ...extra];
   }
   const open = incidents.length;
-  return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras }];
+  return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras, ...sysFields }];
 }
 
 /* ------------------------------------------------------------------ */
@@ -632,7 +661,13 @@ export function demoHistory(monitorId, range = "24h") {
   const DASH = "https://watchfor.io/dashboard/organization/incidents/";
   const t0 = now();
   const recent_incidents =
-    range === "30d" && monitorId === "website"
+    range === "30d" && monitorId === "mon-home"
+      ? [
+          { id: 6256, title: "System health", reason: "1 integration failing", severity: "warning", started_at: iso(t0 - 52 * 60_000), resolved_at: null, url: `${DASH}6256`, rule_name: "System health" },
+          { id: 6250, title: "Water leak", reason: "Bathroom leak sensor: wet", severity: "critical", started_at: iso(t0 - 3 * 3_600_000), resolved_at: iso(t0 - 3 * 3_600_000 + 6 * 60_000), url: `${DASH}6250`, rule_name: "Water leak" },
+          { id: 6248, title: "System health", reason: "1 update waiting", severity: "warning", started_at: iso(t0 - 7 * 3_600_000), resolved_at: iso(t0 - 6 * 3_600_000), url: `${DASH}6248`, rule_name: "System health" },
+        ]
+      : range === "30d" && monitorId === "website"
       ? [
           { id: 4711, title: "Status code", reason: "HTTP 503 from 3 locations", severity: "critical", started_at: iso(t0 - 13 * 86_400_000), resolved_at: iso(t0 - 13 * 86_400_000 + 11 * 60_000), url: `${DASH}4711` },
           { id: 4702, title: "Response time", reason: "Above 2 s for 5 minutes", severity: "warning", started_at: iso(t0 - 21 * 86_400_000), resolved_at: iso(t0 - 21 * 86_400_000 + 7 * 60_000), url: `${DASH}4702` },
@@ -682,6 +717,19 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // "Ignore" in the harness: the reload drops the lines (Undo puts them back); the last one
   // gone, Home Assistant reports OK and WatchFor closes the incident a moment later.
   let ignoredLines = [];
+  // 0.6.5: a failing integration ignored (for good, until it's back, for 24 h): it leaves every watch.
+  const applyEntryIgnore = (changes) => {
+    const id = changes.exclude_config_entry ?? changes.snooze_config_entry;
+    if (!id) return null;
+    for (const w of entries.flatMap((e) => e.watches ?? [])) {
+      if (!Array.isArray(w.items) || !w.items.some((x) => x.entry_id === id)) continue;
+      w.items = w.items.filter((x) => x.entry_id !== id);
+      w.problems = w.items.length;
+      if (!w.items.length) w.state = "ok";
+    }
+    for (const e of entries) if (Array.isArray(e.long_offline)) e.long_offline = e.long_offline.filter((x) => x.entry_id !== id);
+    return changes.exclude_config_entry ? { include_config_entry: id } : { unsnooze_config_entry: id };
+  };
   const applyIgnore = (changes) => {
     const dh = entries.flatMap((e) => e.watches ?? []).find((w) => w.id === "device_health" && Array.isArray(w.items));
     if (!dh) return null;
@@ -786,10 +834,17 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
         if (msg.type === "watchfor/settings/set") {
           // The list's own lines (0.4.5): each has its way back.
-          const back = { include_device: "exclude_device", unsnooze_device: "snooze_device", count_media_device: "uncount_media_device", uncount_media_device: "count_media_device" };
+          const back = {
+            include_device: "exclude_device",
+            unsnooze_device: "snooze_device",
+            count_media_device: "uncount_media_device",
+            uncount_media_device: "count_media_device",
+            include_config_entry: "exclude_config_entry",
+            unsnooze_config_entry: "snooze_config_entry",
+          };
           const key = Object.keys(msg.changes).find((k) => k in back);
           if (key) return new Promise((res) => setTimeout(() => res({ changed: [key], undo: { [back[key]]: msg.changes[key] } }), 200));
-          const undo = applyIgnore(msg.changes);
+          const undo = applyEntryIgnore(msg.changes) ?? applyIgnore(msg.changes);
           return new Promise((res) => setTimeout(() => res({ changed: Object.keys(msg.changes), undo }), 200));
         }
         return Promise.resolve({
@@ -815,9 +870,42 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
             unavailable_minutes: 15,
           },
           monitors: { scope: "all", tags: ["home-assistant"], show_hosts: true },
+          system_health: {
+            update_days: 7,
+            integration_grace_minutes: 10,
+            ignored: [
+              { id: "ent-sonos", name: "Bedroom speaker (Sonos)", until: null },
+              { id: "ent-tado", name: "Tado (tado°)", until: "until_loaded" },
+            ],
+          },
         });
       }
       if (msg.type === "watchfor/status") return Promise.resolve(payload());
+      // 0.6.5: the watches dialog.
+      if (msg.type === "watchfor/watches/catalog") {
+        if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        return Promise.resolve({
+          entry_id: "entry_owner",
+          found: [
+            { key: "leak", label: "Water leak", found: "3 sensors found", preview: "Bathroom leak, Kitchen leak, Boiler room leak", count: 3 },
+            { key: "freezer", label: "Freezer temperature", found: "1 sensor found", preview: "Garage freezer", count: 1 },
+          ],
+          builtin: [{ key: "zigbee", label: "Zigbee network" }],
+          can_write: new URLSearchParams(location.search).get("readonly") !== "1",
+          plan_full: false,
+        });
+      }
+      if (msg.type === "watchfor/watches/add") {
+        state.watchesAdd = [...(state.watchesAdd ?? []), msg];
+        return new Promise((res) => setTimeout(() => res({ added: msg.suggestion ?? msg.preset }), 150));
+      }
+      if (msg.type === "blueprint/list") {
+        return Promise.resolve(
+          new URLSearchParams(location.search).get("blueprints") === "1"
+            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/main/blueprints/automation/watchfor/flash_lights.yaml" } } }
+            : {},
+        );
+      }
       if (msg.type === "watchfor/sensors/candidates") {
         return new Promise((res) =>
           setTimeout(

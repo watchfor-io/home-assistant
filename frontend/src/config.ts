@@ -60,6 +60,7 @@ export function normalizeTap(v: unknown, fallback: TapAction = "more-info"): Tap
   if (raw === "url" || raw === "open" || raw === "open-watchfor") return "open-watchfor";
   if (raw === "none") return "none";
   if (raw === "more-info") return "more-info";
+  if (raw === "details") return "details";
   return fallback;
 }
 

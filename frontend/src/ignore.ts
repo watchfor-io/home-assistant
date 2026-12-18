@@ -6,6 +6,7 @@
  */
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import type { GoneStrings } from "./gone-i18n";
 import type { DetailItem } from "./groups";
 import { toast } from "./ha";
 import type { Strings } from "./i18n";
@@ -31,7 +32,7 @@ export interface IgnoreContext {
 }
 
 export interface IgnoreChoice {
-  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery";
+  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery" | "entry_back" | "entry_24h" | "entry_good";
   label: string;
   /** A second line ("applies to all batteries"). */
   sub?: string;
@@ -62,8 +63,30 @@ export function stoppedCheckingText(x: Pick<DetailItem, "kind" | "name">, t: Str
   return x.kind === "battery" ? t.stoppedCheckingBattery(x.name) : t.stoppedChecking(x.name);
 }
 
+/** A failing integration's name as the card shows it: "Hue Bridge · Philips Hue" (its title, then what it is). */
+export function entryLabel(x: Pick<DetailItem, "name" | "title">): string {
+  const title = (x.title ?? "").trim();
+  if (!title || x.name.toLowerCase().includes(title.toLowerCase())) return x.name;
+  return `${title} · ${x.name}`;
+}
+
+/**
+ * A failing integration (0.6.5): ignored until it works again, for 24 hours, or for good. In any watch that lists it
+ * (System health or Device health); each is undone from Ignored & paused or the Undo right after.
+ */
+export function entryChoices(x: DetailItem, g: GoneStrings): IgnoreChoice[] {
+  if (!x.entryId) return [];
+  const name = entryLabel(x);
+  return [
+    { id: "entry_back", label: g.ignoreUntilBack, sub: g.ignoreUntilBackSub, changes: { snooze_config_entry: x.entryId }, done: g.ghostUntilBack(name) },
+    { id: "entry_24h", label: g.ignoreFor24h, changes: { snooze_config_entry: x.entryId, snooze_hours: 24 }, done: g.ghostFor24h(name) },
+    { id: "entry_good", label: g.ignoreForGood, sub: g.ignoreForGoodSub, changes: { exclude_config_entry: x.entryId }, done: g.ghostForGood(name) },
+  ];
+}
+
 /** The menu for one line, in the order people want them; empty when there is nothing to offer. */
-export function ignoreChoices(x: DetailItem, ctx: IgnoreContext, t: Strings): IgnoreChoice[] {
+export function ignoreChoices(x: DetailItem, ctx: IgnoreContext, t: Strings, g?: GoneStrings): IgnoreChoice[] {
+  if (x.entryId) return ctx.admin && g ? entryChoices(x, g) : [];
   if (!ctx.admin || !ctx.health || x.members) return [];
   if (x.kind === "battery") {
     if (!x.entityId) return [];
@@ -107,9 +130,9 @@ export function ignoreContext(w: { id?: unknown; integrations?: IgnoreContext["i
   };
 }
 
-/** The line's identity across reloads (its device, else its entity). */
-export function lineKey(x: Pick<DetailItem, "deviceId" | "entityId" | "name">): string {
-  return x.deviceId ? `d:${x.deviceId}` : x.entityId ? `e:${x.entityId}` : `n:${x.name}`;
+/** The line's identity across reloads (a failing integration's entry, its device, else its entity). */
+export function lineKey(x: Pick<DetailItem, "deviceId" | "entityId" | "name" | "entryId">): string {
+  return x.entryId ? `c:${x.entryId}` : x.deviceId ? `d:${x.deviceId}` : x.entityId ? `e:${x.entityId}` : `n:${x.name}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -250,6 +273,7 @@ export class WatchforIgnore extends LitElement {
     index: { attribute: false },
     ctx: { attribute: false },
     t: { attribute: false },
+    g: { attribute: false },
     _busy: { state: true },
     open: { type: Boolean, reflect: true },
   };
@@ -260,6 +284,8 @@ export class WatchforIgnore extends LitElement {
   declare index: number;
   declare ctx: IgnoreContext | undefined;
   declare t: Strings | undefined;
+  /** 0.6.5: the words for a failing integration's choices. */
+  declare g: GoneStrings | undefined;
   declare _busy: boolean;
   declare open: boolean;
 
@@ -273,7 +299,7 @@ export class WatchforIgnore extends LitElement {
   }
 
   private get _choices(): IgnoreChoice[] {
-    return this.item && this.ctx && this.t ? ignoreChoices(this.item, this.ctx, this.t) : [];
+    return this.item && this.ctx && this.t ? ignoreChoices(this.item, this.ctx, this.t, this.g) : [];
   }
 
   private _menu(): HTMLElement | null {

@@ -114,6 +114,10 @@ export interface GoneStrings {
   leftOutIntegrations: string;
   deviceHealthWatches(n: number, m: number): string;
   noIncidents30d: string;
+  // 0.6.5: the settings menu's System health item, the long-offline nudge
+  settingsSystemSub: string;
+  offlineLongNoDays: string;
+  ignoreForGoodBtn: string;
   showLess: string;
   resumeTitle(name: string): string;
   resumeBody: string;
@@ -247,6 +251,9 @@ const en: GoneStrings = {
   leftOutIntegrations: "Integrations left out",
   deviceHealthWatches: (n, m) => `Device health watches ${n} of ${m} integrations`,
   noIncidents30d: "No incidents in the last 30 days",
+  settingsSystemSub: "Updates, repairs and the integrations it leaves out",
+  offlineLongNoDays: "Offline for a while: remove it or fix it?",
+  ignoreForGoodBtn: "Ignore for good",
   showLess: "Show less",
   resumeTitle: (name) => `Resume ${name}?`,
   resumeBody: "WatchFor checks it again and alerts as before.",
@@ -380,6 +387,9 @@ const lt: GoneStrings = {
   leftOutIntegrations: "Neįtrauktos integracijos",
   deviceHealthWatches: (n, m) => `Prietaisų būklė stebi ${n} iš ${m} integracijų`,
   noIncidents30d: "Per 30 dienų incidentų nebuvo",
+  settingsSystemSub: "Atnaujinimai, taisymai ir nepaisomos integracijos",
+  offlineLongNoDays: "Jau kurį laiką neprisijungęs: pašalinti ar sutvarkyti?",
+  ignoreForGoodBtn: "Nepaisyti visam laikui",
   showLess: "Rodyti mažiau",
   resumeTitle: (name) => `Tęsti ${name}?`,
   resumeBody: "WatchFor vėl tikrins ir įspės kaip anksčiau.",
@@ -515,6 +525,9 @@ const de: GoneStrings = {
   leftOutIntegrations: "Ausgelassene Integrationen",
   deviceHealthWatches: (n, m) => `Gerätezustand überwacht ${n} von ${m} Integrationen`,
   noIncidents30d: "Keine Vorfälle in den letzten 30 Tagen",
+  settingsSystemSub: "Updates, Reparaturen und ausgelassene Integrationen",
+  offlineLongNoDays: "Seit Längerem offline: entfernen oder reparieren?",
+  ignoreForGoodBtn: "Dauerhaft ignorieren",
   showLess: "Weniger anzeigen",
   resumeTitle: (name) => `${name} fortsetzen?`,
   resumeBody: "WatchFor prüft ihn wieder und alarmiert wie zuvor.",
@@ -650,6 +663,9 @@ const nl: GoneStrings = {
   leftOutIntegrations: "Weggelaten integraties",
   deviceHealthWatches: (n, m) => `Apparaatstatus bewaakt ${n} van ${m} integraties`,
   noIncidents30d: "Geen incidenten in de laatste 30 dagen",
+  settingsSystemSub: "Updates, reparaties en weggelaten integraties",
+  offlineLongNoDays: "Al een tijd offline: verwijderen of repareren?",
+  ignoreForGoodBtn: "Voorgoed negeren",
   showLess: "Minder tonen",
   resumeTitle: (name) => `${name} hervatten?`,
   resumeBody: "WatchFor controleert hem weer en waarschuwt zoals voorheen.",
@@ -785,6 +801,9 @@ const fr: GoneStrings = {
   leftOutIntegrations: "Intégrations mises de côté",
   deviceHealthWatches: (n, m) => `L'état des appareils surveille ${n} intégrations sur ${m}`,
   noIncidents30d: "Aucun incident ces 30 derniers jours",
+  settingsSystemSub: "Mises à jour, réparations et intégrations ignorées",
+  offlineLongNoDays: "Hors ligne depuis un moment : le supprimer ou le réparer ?",
+  ignoreForGoodBtn: "Ignorer définitivement",
   showLess: "Afficher moins",
   resumeTitle: (name) => `Reprendre ${name} ?`,
   resumeBody: "WatchFor le vérifie de nouveau et alerte comme avant.",
@@ -930,6 +949,9 @@ const pl: GoneStrings = {
   leftOutIntegrations: "Pominięte integracje",
   deviceHealthWatches: (n, m) => `Stan urządzeń obserwuje ${n} z ${m} integracji`,
   noIncidents30d: "Brak incydentów w ostatnich 30 dniach",
+  settingsSystemSub: "Aktualizacje, naprawy i pominięte integracje",
+  offlineLongNoDays: "Od dłuższego czasu offline: usunąć czy naprawić?",
+  ignoreForGoodBtn: "Ignoruj na stałe",
   showLess: "Pokaż mniej",
   resumeTitle: (name) => `Wznowić ${name}?`,
   resumeBody: "WatchFor znów będzie go sprawdzać i wysyłać alerty jak wcześniej.",
@@ -1066,6 +1088,9 @@ const es: GoneStrings = {
   leftOutIntegrations: "Integraciones excluidas",
   deviceHealthWatches: (n, m) => `El estado de los dispositivos vigila ${n} de ${m} integraciones`,
   noIncidents30d: "Sin incidentes en los últimos 30 días",
+  settingsSystemSub: "Actualizaciones, reparaciones e integraciones excluidas",
+  offlineLongNoDays: "Sin conexión desde hace tiempo: ¿eliminarlo o arreglarlo?",
+  ignoreForGoodBtn: "Ignorar para siempre",
   showLess: "Mostrar menos",
   resumeTitle: (name) => `¿Reanudar ${name}?`,
   resumeBody: "WatchFor vuelve a comprobarlo y avisa como antes.",
@@ -1203,6 +1228,9 @@ const pt: GoneStrings = {
   leftOutIntegrations: "Integrações excluídas",
   deviceHealthWatches: (n, m) => `O estado dos dispositivos vigia ${n} de ${m} integrações`,
   noIncidents30d: "Sem incidentes nos últimos 30 dias",
+  settingsSystemSub: "Atualizações, reparações e integrações excluídas",
+  offlineLongNoDays: "Offline há algum tempo: removê-lo ou repará-lo?",
+  ignoreForGoodBtn: "Ignorar de vez",
   showLess: "Mostrar menos",
   resumeTitle: (name) => `Retomar ${name}?`,
   resumeBody: "O WatchFor volta a verificá-lo e alerta como antes.",
@@ -1340,6 +1368,9 @@ const ptBR: GoneStrings = {
   leftOutIntegrations: "Integrações excluídas",
   deviceHealthWatches: (n, m) => `O estado dos dispositivos vigia ${n} de ${m} integrações`,
   noIncidents30d: "Sem incidentes nos últimos 30 dias",
+  settingsSystemSub: "Atualizações, reparos e integrações excluídas",
+  offlineLongNoDays: "Offline há algum tempo: remover ou consertar?",
+  ignoreForGoodBtn: "Ignorar de vez",
   showLess: "Mostrar menos",
   resumeTitle: (name) => `Retomar ${name}?`,
   resumeBody: "O WatchFor volta a monitorá-lo e a alertar como antes.",

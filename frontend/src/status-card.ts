@@ -37,7 +37,9 @@ import {
   type Summary,
   type WatchItem,
 } from "./model";
+import { goneStrings } from "./gone-i18n";
 import { watchDetails, type WatchDetails } from "./groups";
+import { watchStateWord } from "./pending";
 import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, type Query } from "./search";
 import { baseStyles, statusCardStyles } from "./styles";
 import type { HomeAssistant, ShowKind, StatusCardConfig } from "./types";
@@ -523,7 +525,7 @@ export class WatchforStatusCard extends LitElement {
 
   private _statusLabel(i: Item): string {
     const t = this._t;
-    if (i.kind === "watches") return t.watchState[i.watchState] ?? i.watchState;
+    if (i.kind === "watches") return watchStateWord(i.w, i.watchState, t, goneStrings(t.lang));
     if (i.kind === "hosts") return String(i.h.status).toLowerCase() === "stale" ? t.hostStale : (t.hostStatus[i.status] ?? i.status);
     if (i.m.maintenance) return i.status === "up" ? `${t.status.up} · ${t.maintenance}` : t.maintenance;
     return t.status[i.status] ?? i.status;
@@ -761,7 +763,7 @@ export class WatchforStatusCard extends LitElement {
     // Use HA's client-side router instead of a full page load.
     const a = ev.currentTarget as HTMLAnchorElement;
     ev.preventDefault();
-    window.history.pushState(null, "", a.getAttribute("href") ?? "/");
+    window.history.pushState({ from: window.location.pathname }, "", a.getAttribute("href") ?? "/");
     fire(window, "location-changed", { replace: false });
   };
 

@@ -2,17 +2,50 @@
  * WatchFor settings from the dashboard (administrators). Home Assistant can't open an integration's
  * options flow at a given step from a card, so a few settings are changed here through the
  * integration's admin-only `watchfor/settings/*` commands (same rules as Configure, then a reload).
- * Everything else — watches included — stays in Configure: "All settings in Home Assistant".
+ * Everything else stays in Configure: "All settings in Home Assistant".
+ *
+ * 0.6.5: System health's own section (what it counts, the integrations it leaves out), and the watches: the list,
+ * and adding a found sensor or a built-in check in one click (any other rule is still Configure › Add a watch).
  */
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { absoluteTime } from "./format";
+import { goneStrings, type GoneStrings } from "./gone-i18n";
 import { languageOf, navigate, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 
-export type SettingsSection = "menu" | "device_health" | "monitors";
+export type SettingsSection = "menu" | "device_health" | "monitors" | "system_health" | "watches" | "add_watch";
+
+/** A watch in the dialog's list ("Your watches"): its name, its state in words, and where its settings are. */
+export interface WatchRow {
+  id: string;
+  name: string;
+  state: string;
+  /** A built-in check with its own section here; else Home Assistant's Configure (null: nothing to change). */
+  section: SettingsSection | "ha" | null;
+}
+
+/** `watchfor/watches/catalog` (0.6.5): what this home can watch in one click. */
+export interface WatchCatalog {
+  entry_id: string;
+  found: { key: string; label: string; found: string; preview: string; count: number }[];
+  builtin: { key: string; label: string }[];
+  can_write: boolean;
+  plan_full: boolean;
+}
+
+/** Where "Edit this watch" goes for a watch (0.6.5): its own section here, Configure for the rest, or nowhere. */
+export function watchSettingsSection(id: string): WatchRow["section"] {
+  if (id === "device_health" || id === "zigbee") return "device_health";
+  if (id === "system_health") return "system_health";
+  // "Home Assistant online" has nothing to change.
+  if (id === "alive") return null;
+  // A watch of your own, Backups (its age): Configure in Home Assistant (no link opens an options flow).
+  return "ha";
+}
 
 export interface SettingsPayload {
   entry_id: string;
@@ -33,6 +66,12 @@ export interface SettingsPayload {
     unavailable_minutes?: number;
   };
   monitors: { scope: "all" | "tags" | "none"; tags: string[]; show_hosts: boolean };
+  /** 0.6.5+: System health's own settings and the integrations it leaves out (until: null = for good). */
+  system_health?: {
+    update_days: number;
+    integration_grace_minutes: number;
+    ignored: { id: string; name: string; until: string | null }[];
+  };
 }
 
 /** The integration's page with this WatchFor entry highlighted (Configure is on that row). */
@@ -50,6 +89,24 @@ export interface LeftOutRow {
   action: string;
   changes: Record<string, unknown>;
   done: string;
+  /** The way back when the command doesn't say (e.g. "Ask again" → keep watching). */
+  undo?: Record<string, unknown>;
+}
+
+/** System health's left-out integrations: for good ("Count it again"), or until back / a time ("Stop ignoring"). */
+export function systemRows(d: NonNullable<SettingsPayload["system_health"]>, t: Strings, g: GoneStrings, when: (iso: string) => string): LeftOutRow[] {
+  return d.ignored.map((x) =>
+    x.until === null
+      ? { key: `xi:${x.id}`, name: x.name, reason: t.excludedByYou, action: g.countAgain, changes: { include_config_entry: x.id }, done: t.rowIncluded }
+      : {
+          key: `xs:${x.id}`,
+          name: x.name,
+          reason: x.until === "until_loaded" ? g.untilBack : g.untilTime(when(x.until)),
+          action: g.stopIgnoring,
+          changes: { unsnooze_config_entry: x.id },
+          done: t.rowIncluded,
+        },
+  );
 }
 
 /**
@@ -90,6 +147,7 @@ export function settingsDraft(d: SettingsPayload): SettingsDraft {
     batteries: [...d.device_health.batteries],
     threshold: d.device_health.battery_threshold,
     offlineAfter: typeof d.device_health.unavailable_minutes === "number" ? d.device_health.unavailable_minutes : null,
+    updateDays: d.system_health ? d.system_health.update_days : null,
     media: typeof d.device_health.ignore_media === "boolean" ? d.device_health.ignore_media : null,
     scope: d.monitors.scope,
     tags: [...d.monitors.tags],
@@ -113,6 +171,8 @@ export class WatchforSettings extends LitElement {
     _busy: { state: true },
     _done: { state: true },
     _tag: { state: true },
+    _catalog: { state: true },
+    _added: { state: true },
   };
   declare _section: SettingsSection;
   declare _data: SettingsPayload | null;
@@ -125,13 +185,20 @@ export class WatchforSettings extends LitElement {
     hosts: boolean;
     offlineAfter: number | null;
     media: boolean | null;
+    updateDays: number | null;
   } | null;
   declare _busy: boolean;
   /** Lines changed right here, with their Undo (null when there is nothing to undo). */
   declare _done: Map<string, Record<string, unknown> | null>;
   declare _tag: string;
+  /** 0.6.5: what can be added in one click (null: not read yet or not available). */
+  declare _catalog: WatchCatalog | null;
+  /** Added right here ("Water leak added"), by key. */
+  declare _added: Set<string>;
   hass: HomeAssistant | undefined;
   private _entryId: string | null = null;
+  /** The watches of this entry, for "Your watches" (from the card that opened the dialog). */
+  private _watches: WatchRow[] = [];
 
   constructor() {
     super();
@@ -141,6 +208,12 @@ export class WatchforSettings extends LitElement {
     this._busy = false;
     this._done = new Map();
     this._tag = "";
+    this._catalog = null;
+    this._added = new Set();
+  }
+
+  private get g(): GoneStrings {
+    return goneStrings(languageOf(this.hass));
   }
 
   private get t(): Strings {
@@ -152,12 +225,15 @@ export class WatchforSettings extends LitElement {
   }
 
   /** Opens at a section; without the settings commands it goes to the integration's page instead. */
-  async show(hass: HomeAssistant, entryId: string | null | undefined, section: SettingsSection = "menu"): Promise<void> {
+  async show(hass: HomeAssistant, entryId: string | null | undefined, section: SettingsSection = "menu", watches: WatchRow[] = []): Promise<void> {
     this.hass = hass;
     this._entryId = entryId ?? null;
     this._section = section;
     this._done = new Map();
     this._data = null;
+    this._watches = watches;
+    this._added = new Set();
+    this._catalog = null;
     try {
       const data = await hass.callWS<SettingsPayload>({ type: "watchfor/settings/get", ...(entryId ? { entry_id: entryId } : {}) });
       this._data = data;
@@ -167,9 +243,45 @@ export class WatchforSettings extends LitElement {
       navigate(integrationPath(entryId));
       return;
     }
+    if (section === "watches" || section === "add_watch") void this._loadCatalog();
     await this.updateComplete;
     const d = this.renderRoot.querySelector("dialog");
     if (d && !d.open) d.showModal();
+  }
+
+  private async _loadCatalog(): Promise<void> {
+    if (!this.hass || this._catalog) return;
+    try {
+      this._catalog = await this.hass.callWS<WatchCatalog>({ type: "watchfor/watches/catalog", ...(this._entryId ? { entry_id: this._entryId } : {}) });
+    } catch {
+      // An older integration: only "Something else" (Configure) is offered.
+      this._catalog = { entry_id: this._entryId ?? "", found: [], builtin: [], can_write: true, plan_full: false };
+    }
+  }
+
+  private _go(section: SettingsSection): void {
+    this._section = section;
+    if (section === "watches" || section === "add_watch") void this._loadCatalog();
+  }
+
+  /** Add a found sensor or turn a built-in check on; the entry reloads and the card follows. */
+  private async _add(kind: "suggestion" | "preset", key: string, label: string): Promise<void> {
+    if (!this.hass || this._busy) return;
+    const g = this.g;
+    this._busy = true;
+    try {
+      await this.hass.callWS({ type: "watchfor/watches/add", ...(this._entryId ? { entry_id: this._entryId } : {}), [kind]: key });
+      this._added = new Set(this._added).add(`${kind}:${key}`);
+      toast(this, g.added(label));
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
+      toast(
+        this,
+        code === "read_only" ? g.readOnly : code === "plan_full" ? g.planFull : this.t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)),
+      );
+    } finally {
+      this._busy = false;
+    }
   }
 
   close(): void {
@@ -217,7 +329,7 @@ export class WatchforSettings extends LitElement {
     this._busy = true;
     try {
       const res = await setSettings(this.hass, this._entryId, r.changes);
-      this._done = new Map(this._done).set(r.key, res.undo ?? null);
+      this._done = new Map(this._done).set(r.key, res.undo ?? r.undo ?? null);
     } catch (err) {
       toast(this, this.t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
     } finally {
@@ -316,9 +428,9 @@ export class WatchforSettings extends LitElement {
       ${d.kept?.length
         ? html`<fieldset>
             <legend>${t.settingsKept}</legend>
-            ${d.kept.map(
-              (x) => html`<div class="ex"><span>${x.name}</span>
-                <button class="btn text sm" @click=${() => this._save({ unkeep: x.domain })}>${t.askAgain}</button></div>`,
+            ${d.kept.map((x) =>
+              // 0.6.5: in place with Undo, like the other rows (it used to save and close the dialog).
+              this._row({ key: `k:${x.domain}`, name: x.name, reason: "", action: t.askAgain, changes: { unkeep: x.domain }, done: t.rowIncluded, undo: { keep_watching: x.domain } }),
             )}
           </fieldset>`
         : nothing}
@@ -381,21 +493,138 @@ export class WatchforSettings extends LitElement {
       </div>`;
   }
 
+  private _body(): TemplateResult {
+    switch (this._section) {
+      case "device_health":
+        return this._deviceHealth();
+      case "monitors":
+        return this._monitors();
+      case "system_health":
+        return this._data?.system_health ? this._systemHealth() : this._menu();
+      case "watches":
+      case "add_watch":
+        return this._watchesSection(this._section === "add_watch");
+      default:
+        return this._menu();
+    }
+  }
+
+  /** System health (0.6.5): what it counts, after how many days an update counts, and the integrations left out. */
+  private _systemHealth(): TemplateResult {
+    const t = this.t;
+    const g = this.g;
+    const d = this._data!.system_health!;
+    const dr = this._draft!;
+    const rows = systemRows(d, t, g, (iso) => absoluteTime(iso, this.hass?.locale) ?? iso);
+    const days = dr.updateDays ?? d.update_days;
+    return html`<p class="lead">${g.systemLead(d.integration_grace_minutes)}</p>
+      <label class="field">
+        <span>${g.updateDays}</span>
+        <span class="num"><input type="number" min="1" max="365" .value=${String(days)}
+          @input=${(e: Event) => (this._draft = { ...dr, updateDays: Number((e.target as HTMLInputElement).value) })} /></span>
+      </label>
+      ${rows.length
+        ? html`<fieldset>
+            <legend>${g.leftOutIntegrations}</legend>
+            ${rows.map((r) => this._row(r))}
+          </fieldset>`
+        : nothing}
+      <div class="actions">
+        <button class="btn outline" @click=${this._all}>${t.allSettings}</button>
+        <span class="spacer"></span>
+        <button class="btn" ?disabled=${this._busy || !(days >= 1 && days <= 365)} @click=${() => this._save({ update_days: days })}>
+          ${this._busy ? t.saving : t.save}
+        </button>
+      </div>`;
+  }
+
+  /**
+   * The watches (0.6.5): "Your watches" with where each one's settings are, then what can be added in one click —
+   * sensors found that nothing watches yet and built-in checks that are off — and "Something else" (Configure).
+   * "Add a watch" opens it without the list.
+   */
+  private _watchesSection(addOnly: boolean): TemplateResult {
+    const t = this.t;
+    const g = this.g;
+    const c = this._catalog;
+    const blocked = c ? (!c.can_write ? g.readOnly : c.plan_full ? g.planFull : null) : null;
+    const addRow = (kind: "suggestion" | "preset", key: string, label: string, sub: string, verb: string) => {
+      const done = this._added.has(`${kind}:${key}`);
+      return html`<div class="ex add ${done ? "done" : ""}">
+        <span><span class="xn">${label}</span>${sub ? html` <span class="until">· ${sub}</span>` : nothing}</span>
+        ${done
+          ? html`<span class="added" role="status">${icon(ICONS.check)}${g.added(label)}</span>`
+          : html`<button class="btn outline sm" ?disabled=${this._busy || !!blocked} aria-label=${`${verb}${t.colon}${label}`}
+              @click=${() => void this._add(kind, key, label)}>${verb}</button>`}
+      </div>`;
+    };
+    return html`${!addOnly && this._watches.length
+        ? html`<fieldset>
+            <legend>${g.yourWatches}</legend>
+            ${this._watches.map(
+              (w) => html`<div class="ex">
+                <span><span class="xn">${w.name}</span> <span class="until">· ${w.state}</span></span>
+                ${w.section === "ha"
+                  ? html`<a class="btn text sm" href=${integrationPath(this._entryId)} @click=${(ev: Event) => {
+                      ev.preventDefault();
+                      this._all();
+                    }} aria-label=${`${g.editInHa}${t.colon}${w.name}`} title=${g.editInHa}>${t.change}${icon(ICONS.open)}</a>`
+                  : w.section
+                    ? html`<button class="btn text sm" aria-label=${`${t.change}${t.colon}${w.name}`} @click=${() => this._go(w.section as SettingsSection)}>${t.change}</button>`
+                    : nothing}
+              </div>`,
+            )}
+          </fieldset>`
+        : nothing}
+      ${blocked ? html`<p class="lead" role="note">${blocked}</p>` : nothing}
+      <fieldset>
+        <legend>${g.foundInHome}</legend>
+        ${!c
+          ? html`<div class="ex"><span class="until">…</span></div>`
+          : c.found.length
+            ? c.found.map((x) => addRow("suggestion", x.key, x.label, [x.found, x.preview].filter(Boolean).join(" · "), g.addThis))
+            : html`<div class="ex"><span class="until">${g.nothingNew}</span></div>`}
+      </fieldset>
+      ${c?.builtin.length
+        ? html`<fieldset>
+            <legend>${g.builtInOff}</legend>
+            ${c.builtin.map((x) => addRow("preset", x.key, x.label, "", g.turnOn))}
+          </fieldset>`
+        : nothing}
+      <div class="ex else">
+        <span><span class="xn">${g.somethingElse}</span><span class="until sub">${g.somethingElseSub}</span></span>
+        <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${(ev: Event) => {
+          ev.preventDefault();
+          this._all();
+        }}>${t.openInHa}</a>
+      </div>`;
+  }
+
   private _menu(): TemplateResult {
     const t = this.t;
     const item = (label: string, sub: string, go: () => void) =>
       html`<button class="mi" @click=${go}><span><span class="mt">${label}</span><span class="ms">${sub}</span></span>${icon(ICONS.chevronRight)}</button>`;
     return html`<div class="menu">
-      ${item(t.settingsHealthTitle, t.settingsHealthSub, () => (this._section = "device_health"))}
-      ${item(t.settingsMonitorsTitle, t.settingsMonitorsSub, () => (this._section = "monitors"))}
-      ${item(t.settingsWatchesTitle, t.settingsWatchesSub, this._all)}
+      ${item(t.settingsWatchesTitle, `${this.g.foundInHome} · ${this.g.builtInOff}`, () => this._go("watches"))}
+      ${item(t.settingsHealthTitle, t.settingsHealthSub, () => this._go("device_health"))}
+      ${this._data?.system_health ? item(this.g.systemTitle, this.g.settingsSystemSub, () => this._go("system_health")) : nothing}
+      ${item(t.settingsMonitorsTitle, t.settingsMonitorsSub, () => this._go("monitors"))}
       ${item(t.allSettings, t.allSettingsSub, this._all)}
     </div>`;
   }
 
   protected override render(): TemplateResult {
     const t = this.t;
-    const title = this._section === "device_health" ? t.settingsHealthTitle : this._section === "monitors" ? t.settingsMonitorsTitle : t.settingsTitle;
+    const g = this.g;
+    const titles: Record<SettingsSection, string> = {
+      menu: t.settingsTitle,
+      device_health: t.settingsHealthTitle,
+      monitors: t.settingsMonitorsTitle,
+      system_health: g.systemTitle,
+      watches: g.watchesTitle,
+      add_watch: g.addWatchTitle,
+    };
+    const title = titles[this._section];
     return html`<dialog aria-labelledby="wf-s-title" @close=${() => (this._section = "menu")}>
       <header>
         ${this._section !== "menu"
@@ -408,7 +637,7 @@ export class WatchforSettings extends LitElement {
         <button class="icon-btn" aria-label=${t.close} title=${t.close} @click=${() => this.close()}>${icon(ICONS.close)}</button>
       </header>
       <div class="body" tabindex="0" role="region" aria-labelledby="wf-s-title">
-        ${!this._data || !this._draft ? nothing : this._section === "device_health" ? this._deviceHealth() : this._section === "monitors" ? this._monitors() : this._menu()}
+        ${!this._data || !this._draft ? nothing : this._body()}
       </div>
     </dialog>`;
   }
@@ -568,6 +797,34 @@ export class WatchforSettings extends LitElement {
         gap: 8px;
         font-size: var(--wf-fs-s);
       }
+      /* 0.6.5: the watches: a name, what it is or why, and one action. */
+      .ex.add,
+      .ex.else {
+        min-height: 40px;
+      }
+      .ex .xn {
+        color: var(--wf-text);
+        font-weight: var(--wf-fw-medium);
+      }
+      .ex .until.sub {
+        display: block;
+      }
+      .ex .added {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--wf-ok);
+        white-space: nowrap;
+      }
+      .ex .added .icon {
+        width: 16px;
+        height: 16px;
+      }
+      .ex.else {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--wf-divider);
+      }
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -626,11 +883,17 @@ export class WatchforSettings extends LitElement {
 }
 
 /** Finds or makes the settings dialog inside `root` and opens it. */
-export function openSettings(root: DocumentFragment | HTMLElement, hass: HomeAssistant, entryId: string | null | undefined, section: SettingsSection = "menu"): void {
+export function openSettings(
+  root: DocumentFragment | HTMLElement,
+  hass: HomeAssistant,
+  entryId: string | null | undefined,
+  section: SettingsSection = "menu",
+  watches: WatchRow[] = [],
+): void {
   let el = root.querySelector("watchfor-settings") as WatchforSettings | null;
   if (!el) {
     el = document.createElement("watchfor-settings") as WatchforSettings;
     root.appendChild(el);
   }
-  void el.show(hass, entryId, section);
+  void el.show(hass, entryId, section, watches);
 }
