@@ -368,7 +368,7 @@ S = {
                 "data_description": {
                     "monitor_tags": "Gilt, wenn nur Monitore mit diesen Tags angezeigt werden.",
                     "sidebar_dashboard": "Das WatchFor-Dashboard, das diese Integration hinzugefügt hat. Ausschalten entfernt dieses Dashboard; selbst erstellte Dashboards werden nie angerührt.",
-                    "monitors_visible_to": "Nur Administratoren: Andere Home-Assistant-Benutzer und Sprachassistenten sehen in der WatchFor-Karte, im Seitenleisten-Dashboard und in Assist nur den Zustand deines Zuhauses (die Wächter und ihre Zustände). Die hier angezeigten Monitor-Geräte bleiben für alle sichtbar; wähle oben „Keine“, um auch sie wegzulassen.",
+                    "monitors_visible_to": "Nur Administratoren: Andere Home-Assistant-Benutzer und Sprachassistenten sehen in der WatchFor-Karte, im Seitenleisten-Dashboard und in Assist nur den Zustand deines Zuhauses (die Wächter und ihre Zustände), und Logbuch und Vorfallereignisse nennen keinen Monitor. Home Assistant kann Entitäten nicht vor einzelnen Benutzern verbergen, daher bleiben die WatchFor-Geräte für alle sichtbar: jeder hier angezeigte Monitor und Server sowie die Organisation mit Name, Zahlen, Vorfallereignissen und Wartungskalender. „Keine“ oben entfernt die Monitore und Server.",
                 },
             },
             "ai": {
@@ -1199,6 +1199,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "Dieser Sensor oder diese Überwachung ist nicht mehr da.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Verfügbarkeitszahlen von WatchFor nicht lesbar",
+    "description": (
+        "Home Assistant konnte die Zahlen zu Verfügbarkeit, Antwortzeit und Ablaufdaten von {organization} nicht von WatchFor lesen: {error}\n\nAlles andere funktioniert weiter, und diese Zahlen bleiben auf dem zuletzt gelesenen Stand. Home Assistant versucht es alle 5 Minuten erneut; dieser Hinweis verschwindet, sobald es klappt."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "Home Assistant sendet keine Heartbeats mehr an WatchFor",
+    "description": (
+        "WatchFor hat {organization} eine Heartbeat-Adresse gegeben, die nicht auf dem WatchFor-Server liegt, mit dem diese Integration eingerichtet ist ({server}). Deshalb hat Home Assistant nichts dorthin gesendet. Bis das behoben ist, bekommt WatchFor von diesem Zuhause weder Heartbeat noch Bericht und meldet es womöglich als offline.\n\nWenn {server} der richtige Server ist, entferne die WatchFor-Integration und füge sie neu hinzu, damit WatchFor eine neue Adresse vergibt. Dieser Hinweis verschwindet, sobald ein Heartbeat rausgeht."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "Ein Bildschirmfoto von WatchFor wurde nicht geladen",
+    "description": (
+        "WatchFor hat Home Assistant für {monitor} einen Link zu einem Bildschirmfoto gegeben, der nicht auf WatchFors eigenem Speicher liegt ({host}). Home Assistant hat ihn deshalb nicht geöffnet und zeigt weiter das letzte Bildschirmfoto. Dieser Hinweis verschwindet, sobald ein Bildschirmfoto lädt."
+    ),
 }
 
 if __name__ == "__main__":

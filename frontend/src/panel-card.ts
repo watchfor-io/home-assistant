@@ -995,14 +995,21 @@ export class WatchforPanelCard extends LitElement {
     const g = goneStrings(this._lang);
     const starting: string[] = [];
     const firstCheck: string[] = [];
+    // 0.6.7: each reason as the watches themselves say it ("sensor unavailable: Freezer, Water leak"), never
+    // "waiting for first check" for a watch whose sensors are unavailable (seen on a real home).
+    const other = new Map<string, string[]>();
     for (const i of b.items) {
       if (i.kind !== "watches" || !h.pending.includes(i.name)) continue;
       const note = pendingTileNote(i.w, i.name, g, this._hass?.locale, this._now);
+      const code = i.w.pending ?? "";
       if (note) starting.push(note);
-      else firstCheck.push(i.name);
+      else if (!code || code === "first_check" || !g.pendShort[code]) firstCheck.push(i.name);
+      else other.set(code, [...(other.get(code) ?? []), i.name]);
     }
+    const lower = (s: string) => `${s.charAt(0).toLocaleLowerCase(this._lang)}${s.slice(1)}`;
     return [
       ...starting,
+      ...[...other].map(([code, names]) => `${lower(g.pendShort[code]!)}: ${names.length <= 2 ? names.join(", ") : names.length}`),
       firstCheck.length ? pendingLabel(t, firstCheck) : null,
       h.waiting.length ? waitingLabel(this._lang, h.waiting) : null,
       h.paused.length ? t.paused(h.paused.length) : null,

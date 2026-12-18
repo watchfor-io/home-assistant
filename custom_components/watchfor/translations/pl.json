@@ -359,7 +359,7 @@
         "data_description": {
           "monitor_tags": "Używane, gdy wyświetlane są tylko monitory z tagami.",
           "sidebar_dashboard": "Panel WatchFor dodany przez tę integrację. Wyłączenie usuwa ten panel; panele utworzone przez ciebie nigdy nie są zmieniane.",
-          "monitors_visible_to": "Tylko administratorzy: inni użytkownicy Home Assistant i asystenci głosowi widzą na karcie WatchFor, w panelu na pasku bocznym i w Assist tylko stan twojego domu (obserwacje i ich stany). Urządzenia monitorów pokazane tutaj pozostają widoczne dla wszystkich; wybierz wyżej „Żadne”, aby je też ukryć."
+          "monitors_visible_to": "Tylko administratorzy: inni użytkownicy Home Assistant i asystenci głosowi widzą na karcie WatchFor, w panelu na pasku bocznym i w Assist tylko stan twojego domu (obserwacje i ich stany), a dziennik i zdarzenia incydentów nie podają nazw monitorów. Home Assistant nie potrafi ukryć encji przed częścią użytkowników, więc urządzenia WatchFor pozostają widoczne dla wszystkich: każdy pokazany tu monitor i serwer oraz organizacja z nazwą, licznikami, zdarzeniami incydentów i kalendarzem konserwacji. „Żadne” wyżej usuwa monitory i serwery."
         }
       },
       "ai": {
@@ -1313,6 +1313,18 @@
           "nothing_new": "Tego czujnika lub tej obserwacji już nie ma."
         }
       }
+    },
+    "metrics_unavailable": {
+      "title": "Nie można odczytać liczb dostępności z WatchFor",
+      "description": "Home Assistant nie mógł odczytać z WatchFor liczb dostępności, czasu odpowiedzi i dat wygaśnięcia organizacji {organization}: {error}\n\nWszystko inne działa dalej, a te liczby zostają takie, jak przy ostatnim odczycie. Home Assistant próbuje ponownie co 5 minut; ta informacja zniknie, gdy się uda."
+    },
+    "ping_refused": {
+      "title": "Home Assistant przestał wysyłać sygnały życia do WatchFor",
+      "description": "WatchFor podał organizacji {organization} adres sygnału życia, który nie jest na serwerze WatchFor, z którym skonfigurowano tę integrację ({server}), więc Home Assistant nic tam nie wysłał. Dopóki to nie zostanie naprawione, WatchFor nie dostaje z tego domu sygnału życia ani raportu i może zgłosić, że dom jest offline.\n\nJeśli {server} to właściwy serwer, usuń integrację WatchFor i dodaj ją ponownie, aby WatchFor podał nowy adres. Ta informacja zniknie, gdy tylko wyjdzie sygnał życia."
+    },
+    "screenshot_refused": {
+      "title": "Nie wczytano zrzutu ekranu z WatchFor",
+      "description": "WatchFor podał Home Assistant link do zrzutu ekranu dla {monitor}, który nie jest w magazynie WatchFor ({host}), więc Home Assistant go nie otworzył i nadal pokazuje ostatni zrzut. Ta informacja zniknie, gdy wczyta się zrzut ekranu."
     }
   },
   "services": {

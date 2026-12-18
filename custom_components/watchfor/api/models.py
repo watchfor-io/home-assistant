@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+import math
 from typing import Any, Literal, cast
 
 type JsonDict = dict[str, Any]
@@ -42,7 +43,8 @@ def _int(value: object, default: int = 0) -> int:
     if isinstance(value, int):
         return value
     if isinstance(value, float):
-        return int(value)
+        # NaN and infinity have no integer (int() would raise).
+        return int(value) if math.isfinite(value) else default
     return default
 
 

@@ -223,6 +223,10 @@ ISSUE_BLOCKED: Final = "home_claim_blocked"
 ISSUE_UNMERGED: Final = "home_unmerged"
 ISSUE_TOO_MANY_CHECKS: Final = "home_too_many_checks"
 ISSUE_PAUSED: Final = "home_paused"
+# 0.6.7: a ping address outside the WatchFor server, so nothing was sent.
+ISSUE_PING_REFUSED: Final = "ping_refused"
+PING_URL_REFUSED: Final = "ping_url_refused"
+DATA_PING_REFUSED: Final = f"{DOMAIN}_ping_refused"
 
 # The legacy "Device health" monitor carries over to "devices offline"
 # (low and critical batteries start fresh, plan §3.6).
@@ -2226,6 +2230,13 @@ class HomeChannel:
                 self._not_sent("connection", now, RETRY_SECONDS)
                 return
             except WatchForError as err:
+                if err.code == PING_URL_REFUSED:
+                    # Never sent: the same address the alive ping refuses.
+                    async_ping_refused(
+                        self.hass, self.entry.entry_id, "home", refused=True
+                    )
+                    self._not_sent(PING_URL_REFUSED, now, RETRY_SECONDS)
+                    return
                 if err.status == 413:
                     # Over 10,240 bytes (never meant to happen: the budget is
                     # 9,800): dropped, never sent again; the next report is
@@ -2456,7 +2467,9 @@ class HomeAlivePinger:
             retry_after = err.retry_after or 0.0
         except WatchForError as err:
             self.last_error = err.code or str(err.status)
-            if err.status in (404, 410):
+            if err.code == PING_URL_REFUSED:
+                async_ping_refused(self.hass, self.entry_id, "home", refused=True)
+            elif err.status in (404, 410):
                 self.missing = True
                 self._gone_backoff = min(
                     max(self._gone_backoff * 2, ALIVE_GONE_RETRY_SECONDS),
@@ -2471,6 +2484,7 @@ class HomeAlivePinger:
         else:
             self.missing = False
             self._gone_backoff = 0.0
+            async_ping_refused(self.hass, self.entry_id, "home", refused=False)
         finally:
             # Whatever happened, the next ping is planned (until stop()), at
             # the period as of this answer (X-WatchFor-Alive-Seconds).
@@ -2543,6 +2557,51 @@ def async_ensure_home_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> No
         )
         pingers[entry.entry_id] = pinger
         pinger.start()
+
+
+@callback
+def async_ping_refused(
+    hass: HomeAssistant, entry_id: str, source: str, *, refused: bool
+) -> None:
+    """Pings refused for their address: one Repairs note per entry (0.6.7).
+
+    The client sends nothing to an address outside the WatchFor server the
+    entry is set up with (``ping_url_refused``). Repairs says so in plain
+    words, never with the address (it holds the token). ``source`` is the
+    pinger ("home", "alive" or a watch's key); the note goes once every
+    refused one has delivered again.
+    """
+    refused_by: dict[str, set[str]] = hass.data.setdefault(DATA_PING_REFUSED, {})
+    sources = refused_by.setdefault(entry_id, set())
+    issue_id = f"{ISSUE_PING_REFUSED}_{entry_id}"
+    if not refused:
+        if source in sources:
+            sources.discard(source)
+            if not sources:
+                ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    first = not sources
+    sources.add(source)
+    if not first:
+        return
+    entry = hass.config_entries.async_get_entry(entry_id)
+    server = normalize_server(str((entry.data if entry else {}).get(CONF_SERVER) or ""))
+    LOGGER.warning(
+        "WatchFor gave a ping address outside %s: nothing was sent to it", server
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=ISSUE_PING_REFUSED,
+        translation_placeholders={
+            "organization": markdown_text(entry.title if entry else "WatchFor"),
+            "server": markdown_text(server),
+        },
+    )
 
 
 @callback

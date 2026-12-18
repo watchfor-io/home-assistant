@@ -330,7 +330,7 @@ On the Free plan *Uptime (30 days)* is created disabled.
 
 | | Any Home Assistant user | Administrators (and automations/scripts) |
 |---|---|---|
-| See WatchFor devices, entities, cards, history, the maintenance calendar | ✓ (with *Administrators only*: the card, the dashboard and history show the home's health only) | ✓ |
+| See WatchFor devices, entities, cards, history, the maintenance calendar | ✓ (with *Administrators only*: the card, the dashboard, history and the logbook show the home's health only; the devices stay, see below) | ✓ |
 | Ask Assist what's down / is my website up | ✓ (with *Administrators only*: the home's health only) | ✓ |
 | Pause/resume a monitor (switch), *Check now* (button) | — | ✓ |
 | `watchfor.*` actions: acknowledge, resolve, pause, resume, check now, start/end maintenance | — | ✓ |
@@ -342,11 +342,18 @@ never changes WatchFor); start or end maintenance with the admin actions.
 
 *Configure › Monitors shown in Home Assistant › Who sees monitors and
 incidents* is *Everyone* by default. With *Administrators only*, other users
-(and voice) see just the home's health — the watches and their states — in
-the WatchFor card, the sidebar dashboard and Assist: no monitors, hosts,
-incidents, expiring items or organization. The monitor devices themselves
-stay readable by every Home Assistant user (Home Assistant has no per-user
-entity permissions); choose *None* under *Show* to leave them out too.
+(and voice) see just the home's health — the watches and their states, and
+the history of the home's own monitors — in the WatchFor card, the sidebar
+dashboard and Assist: no other monitors, hosts, incidents, expiring items or
+organization. The logbook and the incident event entities then name no
+monitor and carry no incident title (automations still get the full
+`watchfor_incident` event; only administrators can listen to it).
+
+Home Assistant has no per-user entity permissions, so WatchFor's devices stay
+readable by every Home Assistant user in both modes: each monitor and server
+shown in Home Assistant, and the organization's device with its name, counts,
+incident events and maintenance calendar. *None* under *Show* removes the
+monitors and servers; the organization's device stays.
 
 ## Assist and AI agents
 

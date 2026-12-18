@@ -230,8 +230,7 @@ async def test_acknowledge_tool(
     assert result.error is True
     assert result.data == {
         "error": "WatchFor refused the request or could not be reached.",
-        "code": "unknown",
-        "untrusted_text": {"message": "Already resolved"},
+        "untrusted_text": {"code": None, "message": "Already resolved"},
     }
 
     data = init_integration.runtime_data.coordinator.data
@@ -282,7 +281,9 @@ async def test_maintenance_tool(
     mock_client.create_maintenance_window.assert_not_called()
     result = await run(hass, tool, {"minutes": 2, "confirmed": True}, hass_admin_user)
     assert result.data == {
-        "started": [{"window_id": "mw_new", "minutes": 5, "monitors": 5}]
+        "started": [
+            {"minutes": 5, "monitors": 5, "untrusted_text": {"window_id": "mw_new"}}
+        ]
     }
     call = mock_client.create_maintenance_window.await_args
     assert call.args == ("test home · Maintenance",)
@@ -294,9 +295,9 @@ async def test_maintenance_tool(
         hass, tool, {"minutes": 5000, "confirmed": True}, hass_admin_user
     )
     assert result.data["started"][0] == {
-        "window_id": "mw_new",
         "minutes": 240,
         "monitors": 0,
+        "untrusted_text": {"window_id": "mw_new"},
     }
     assert mock_client.create_maintenance_window.await_args.kwargs["monitor_tags"] == [
         "home-assistant"
@@ -307,8 +308,10 @@ async def test_maintenance_tool(
     )
     result = await run(hass, tool, {"minutes": 30, "confirmed": True}, hass_admin_user)
     assert result.error is True
-    assert result.data["code"] == "plan_limit"
-    assert result.data["untrusted_text"] == {"message": "Plan limit"}
+    assert result.data["untrusted_text"] == {
+        "code": "plan_limit",
+        "message": "Plan limit",
+    }
 
 
 async def test_starter_package_not_connected(hass: HomeAssistant) -> None:

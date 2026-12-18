@@ -367,7 +367,7 @@ S = {
                 "data_description": {
                     "monitor_tags": "Utilisé seulement si vous affichez les moniteurs par tag.",
                     "sidebar_dashboard": "Le tableau de bord WatchFor ajouté par cette intégration. Le désactiver supprime ce tableau de bord ; ceux que vous avez créés vous-même ne sont jamais modifiés.",
-                    "monitors_visible_to": "Administrateurs uniquement : les autres utilisateurs de Home Assistant et les assistants vocaux ne voient que la santé de votre maison (les surveillances et leur état) dans la carte WatchFor, le tableau de bord de la barre latérale et Assist. Les appareils des moniteurs affichés ici restent visibles par tous ; choisissez « Aucun » ci-dessus pour les retirer aussi.",
+                    "monitors_visible_to": "Administrateurs uniquement : les autres utilisateurs de Home Assistant et les assistants vocaux ne voient que la santé de votre maison (les surveillances et leur état) dans la carte WatchFor, le tableau de bord de la barre latérale et Assist, et le journal et les événements d'incident ne nomment aucun moniteur. Home Assistant ne peut pas cacher des entités à certains utilisateurs : les appareils WatchFor restent donc visibles par tous, chaque moniteur et serveur affiché ici, et l'organisation avec son nom, ses compteurs, ses événements d'incident et son calendrier de maintenance. « Aucun » ci-dessus retire les moniteurs et les serveurs.",
                 },
             },
             "ai": {
@@ -1207,6 +1207,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "Ce capteur ou cette surveillance n'existe plus.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Les chiffres de disponibilité de WatchFor ne peuvent pas être lus",
+    "description": (
+        "Home Assistant n'a pas pu lire dans WatchFor les chiffres de disponibilité, de temps de réponse et d'expiration de {organization} : {error}\n\nTout le reste continue de fonctionner, et ces chiffres restent tels qu'ils ont été lus la dernière fois. Home Assistant réessaie toutes les 5 minutes ; cette note disparaît quand cela fonctionne."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "Home Assistant n'envoie plus de signal de vie à WatchFor",
+    "description": (
+        "WatchFor a donné à {organization} une adresse de signal de vie qui n'est pas sur le serveur WatchFor avec lequel cette intégration est configurée ({server}) : Home Assistant n'y a donc rien envoyé. Tant que ce n'est pas corrigé, WatchFor ne reçoit ni signal de vie ni rapport de cette maison et peut alerter qu'elle est hors ligne.\n\nSi {server} est le bon serveur, supprimez l'intégration WatchFor et ajoutez-la de nouveau pour que WatchFor donne une nouvelle adresse. Cette note disparaît dès qu'un signal de vie part."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "Une capture d'écran de WatchFor n'a pas été chargée",
+    "description": (
+        "WatchFor a donné à Home Assistant un lien de capture d'écran pour {monitor} qui n'est pas sur le stockage de WatchFor ({host}) : Home Assistant ne l'a donc pas ouvert et continue d'afficher la dernière capture. Cette note disparaît dès qu'une capture se charge."
+    ),
 }
 
 if __name__ == "__main__":

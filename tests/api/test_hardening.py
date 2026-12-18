@@ -152,9 +152,23 @@ async def test_a_ping_url_elsewhere_is_refused_before_sending() -> None:
         ("https://watchfor.io/p/t", "https://watchfor.io", True),
         ("https://ingest.watchfor.io/p/t", "https://watchfor.io", True),
         ("https://ingest.watchfor.io:443/p/t", "watchfor.io/", True),
-        # An ingest host beside the server in the same domain.
-        ("https://ingest-stage.example.com/p/t", "https://wf-stage.example.com", True),
-        ("https://ingest.example.com/p/t", "https://wf.example.com", True),
+        # An ingest host beside the server: only in WatchFor's own domains
+        # (staging's, production's), never in any other registrable domain.
+        (
+            "https://ingest-stage.innospike.com/p/t",
+            "https://watchfor-stage.innospike.com",
+            True,
+        ),
+        ("https://ingest.watchfor.io/p/t", "https://www.watchfor.io", True),
+        ("https://ingest-stage.example.com/p/t", "https://wf-stage.example.com", False),
+        ("https://ingest.example.com/p/t", "https://wf.example.com", False),
+        ("https://ingest.co.uk/p/t", "https://watchfor.co.uk", False),
+        ("https://ingest-x.innospike.com/p/t", "https://watchfor.io", False),
+        (
+            "https://www.innospike.com/p/t",
+            "https://watchfor-stage.innospike.com",
+            False,
+        ),
         # A local test server over http, same origin only.
         ("http://127.0.0.1:8123/p/t", "http://127.0.0.1:8123", True),
         ("http://127.0.0.1:9999/p/t", "http://127.0.0.1:8123", False),
@@ -189,6 +203,10 @@ def test_same_origin() -> None:
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
+        (float("nan"), 120),
+        (float("inf"), 120),
+        (float("-inf"), 120),
+        ("1e999", 120),
         (5, 60),
         (60, 60),
         (300, 300),
@@ -203,3 +221,37 @@ def test_same_origin() -> None:
 )
 def test_clamp_alive(value: Any, expected: int) -> None:
     assert clamp_alive(value, 120) == expected
+
+
+async def test_json_is_strict() -> None:
+    """NaN, Infinity and numbers beyond a float are no JSON: an error, no crash."""
+    fake = FakeSession()
+    for body in (
+        '{"monitors": {"total": NaN}}',
+        '{"monitors": {"total": Infinity}}',
+        '{"monitors": {"total": -Infinity}}',
+        '{"monitors": {"total": 1e999}}',
+    ):
+        fake.get(f"{BASE}/summary", body=body)
+        with pytest.raises(WatchForError, match="not valid JSON"):
+            await client(fake).get_summary()
+    fake.get(f"{BASE}/summary", body='{"monitors": {"total": 2.5e3}}')
+    assert (await client(fake).get_summary()).monitors_total == 2500
+
+
+async def test_an_error_page_nested_beyond_reason() -> None:
+    """A 4xx/5xx body nested too deep for JSON: its text, never RecursionError."""
+    fake = FakeSession()
+    fake.get(f"{BASE}/plan", status=500, body="[" * 100_000)
+    with pytest.raises(WatchForServerError) as info:
+        await client(fake).get_plan()
+    assert info.value.message == "[" * 300
+
+
+def test_integers_from_odd_floats() -> None:
+    """A float with no integer (NaN, infinity) is the default, never a crash."""
+    from custom_components.watchfor.api.models import _int  # noqa: PLC0415
+
+    assert _int(float("nan"), 7) == 7
+    assert _int(float("inf"), 7) == 7
+    assert _int(2.9) == 2

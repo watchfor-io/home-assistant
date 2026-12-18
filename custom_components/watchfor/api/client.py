@@ -14,6 +14,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 import json
 import logging
+import math
 import random
 import re
 import socket
@@ -78,6 +79,8 @@ STORAGE_HOST_RE: Final = re.compile(
     r"[a-z0-9-]{1,63}(?:\.eu)?\.r2\.cloudflarestorage\.com", re.ASCII
 )
 DEFAULT_PORTS: Final = {"https": 443, "http": 80}
+# The error code of a screenshot link outside that storage (never fetched).
+STORAGE_URL_REFUSED: Final = "storage_url_refused"
 IMAGE_SIGNATURES: Final = (
     (b"\x89PNG\r\n\x1a\n", "image/png"),
     (b"\xff\xd8\xff", "image/jpeg"),
@@ -173,12 +176,27 @@ def decode_body(resp: aiohttp.ClientResponse, data: bytes) -> str:
         return data.decode("utf-8", errors="replace")
 
 
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not JSON")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("number out of range")
+    return value
+
+
 def parse_json(text: str, status: int | None = None) -> Any:
-    """JSON of an answer; anything else is a WatchForError (never a crash)."""
+    """JSON of an answer; anything else is a WatchForError (never a crash).
+
+    Strict JSON: no NaN or Infinity, and no number too large for a float
+    (``1e999``), which would otherwise come back as infinity.
+    """
     if not text:
         return None
     try:
-        return json.loads(text)
+        return json.loads(text, parse_constant=_no_constant, parse_float=_finite_float)
     except (ValueError, RecursionError) as err:
         raise WatchForError(
             "WatchFor sent an answer that is not valid JSON", status=status
@@ -578,7 +596,10 @@ class WatchForClient:
         if not url.startswith("https://"):
             raise WatchForError("Refusing a non-https download")
         if not storage_url_allowed(url, self.server):
-            raise WatchForError("Refusing a download from outside WatchFor's storage")
+            raise WatchForError(
+                "Refusing a download from outside WatchFor's storage",
+                code=STORAGE_URL_REFUSED,
+            )
         try:
             async with self._session.get(
                 url,
@@ -860,7 +881,8 @@ def _error_from_response(
     message = body[:300] if body else f"HTTP {status}"
     try:
         payload = json.loads(body) if body else None
-    except ValueError:
+    except ValueError, RecursionError:
+        # Not JSON (an HTML error page, or nested beyond reason): the text.
         payload = None
     if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
         err = payload["error"]

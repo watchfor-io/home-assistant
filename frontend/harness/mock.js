@@ -452,6 +452,17 @@ export function ownerEntries(variant = "") {
       },
     };
   }
+  if (variant === "unavail") {
+    // 0.6.7 (seen on a real home): three watches whose sensors are unavailable, nothing failing.
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
+    exp = [];
+    watchList = watches.map((w) =>
+      ["door", "leak", "smoke"].includes(w.id)
+        ? { ...w, state: "unknown", reason: "Can't report right now (1): a sensor", problems: 0, items: [], pending: "sensors_unavailable" }
+        : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant === "allclear-many") {
     const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
     watchList = [...watchList, ...more.map((name, i) => ({ id: `extra${i}`, name, kind: "custom", state: "ok", reason: null, monitor_id: null }))];

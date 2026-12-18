@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from unittest.mock import PropertyMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -125,21 +126,42 @@ async def test_history_latest_and_watch_incidents(
             assert answer["success"], answer
             assert answer["result"]["monitor_id"] == "mon_web"
 
+    # A watch's own incidents are the home monitor's: home health, everyone's.
     await client.send_json_auto_id(
         {"type": "watchfor/watch/incidents", "watch": "alive"}
     )
     answer = await client.receive_json()
     assert answer["success"]
-    if hidden:
-        assert answer["result"] == {
-            "watch": "alive",
-            "supported": False,
-            "incidents": [],
-            "total": 0,
-            "monitors_hidden": True,
-        }
-    else:
-        assert "monitors_hidden" not in answer["result"]
+    assert answer["result"]["watch"] == "alive"
+    assert "monitors_hidden" not in answer["result"]
+
+
+@pytest.mark.parametrize("visible_to", ["everyone", "admins"])
+async def test_home_monitors_stay_everyones(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    ws_user: tuple[str, str],
+    visible_to: str,
+) -> None:
+    """The home's monitor and a watch's own monitor: history for everyone."""
+    _, token = ws_user
+    set_visible_to(hass, init_integration, visible_to)
+    home = init_integration.runtime_data.heartbeats.home
+    client = await hass_ws_client(hass, token)
+    with patch.object(
+        type(home), "monitor_id", new_callable=PropertyMock, return_value="mon_home"
+    ):
+        # "hb_alive": the online watch's own monitor (before its home).
+        for command, monitor_id in (
+            ("watchfor/history", "mon_home"),
+            ("watchfor/history", "hb_alive"),
+            ("watchfor/latest", "mon_home"),
+        ):
+            await client.send_json_auto_id({"type": command, "monitor_id": monitor_id})
+            answer = await client.receive_json()
+            assert answer["success"], (command, monitor_id, answer)
+            assert answer["result"]["monitor_id"] == monitor_id
 
 
 async def test_not_loaded_stays_not_found(

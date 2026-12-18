@@ -34,12 +34,17 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   is now off by default. An automation you set to on keeps it; one left at
   the old default sends ordinary notifications until you turn it on.
 - **Screenshots** of browser checks load only from WatchFor's own storage,
-  and only as a PNG, JPEG or WebP image, told by the file itself.
+  and only as a PNG, JPEG or WebP image, told by the file itself. A link
+  elsewhere is not opened, and Settings › Repairs says so.
 - **Answers from WatchFor** are read up to 5 MB (16 MB for the metrics
-  export), never follow a redirect, and an answer that isn't JSON is an
-  error Home Assistant handles. A home's alive period is kept within 1
+  export), never follow a redirect, and an answer that isn't JSON (NaN and
+  Infinity included) is an error Home Assistant handles. Uptime numbers that
+  can't be read keep their last values, with a note in Repairs, instead of
+  taking the integration offline. A home's alive period is kept within 1
   minute and 1 hour. Pings go only to the WatchFor server you set up or its
-  ingest host, and never follow a redirect.
+  ingest host, and never follow a redirect; a ping refused for its address
+  gets a note in Repairs.
+- **E-mail addresses** in Repairs and setup texts are text, never a link.
 - **Blueprints** are imported from this release's tag, not from `main`, and
   `watchfor.zip` comes with a build provenance attestation
   (`gh attestation verify watchfor.zip --repo watchfor-io/home-assistant`).
@@ -50,7 +55,25 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   administrators only (Configure › Monitors shown in Home Assistant). With
   administrators only, other people see the home's health and one line
   saying why; the card, the sidebar dashboard and Assist leave the
-  organization's monitors, servers and incidents out.
+  organization's monitors, servers and incidents out, and the logbook and
+  incident events name no monitor. Home Assistant can't hide entities from
+  some people only: the monitors' own entities stay visible to everyone
+  (choose "None" in Monitors shown to leave them out).
+
+### Behaviour changes to know
+
+- **Assist no longer changes WatchFor** (acknowledge, maintenance, setting
+  up) until an administrator turns on "Assist may make changes". "Voice may
+  acknowledge incidents" keeps working as before.
+- **iPhone critical alerts are off unless you turn them on** in *WatchFor
+  incidents on my phone*; an automation left at the old default sends
+  ordinary notifications now.
+- **Spoken and phone texts use WatchFor's title** for the incident, never a
+  check's raw output; an incident whose rule was removed reads "Incident".
+- **Pings go only to WatchFor's own servers**; one sent elsewhere is refused
+  and Settings › Repairs says so.
+- **Blueprints** imported from the README or the dashboard come from this
+  release, not from the latest code.
 
 ### Changed
 

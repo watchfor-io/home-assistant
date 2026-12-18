@@ -370,7 +370,7 @@ S = {
                 "data_description": {
                     "monitor_tags": "Usadas quando só se mostram monitores com etiquetas.",
                     "sidebar_dashboard": "O painel do WatchFor que esta integração adicionou. Desativar remove esse painel; os painéis que criou nunca são alterados.",
-                    "monitors_visible_to": "Apenas administradores: os outros utilizadores do Home Assistant e os assistentes de voz só veem o estado da sua casa (as monitorizações e os seus estados) no cartão do WatchFor, no painel da barra lateral e no Assist. Os dispositivos de monitores mostrados aqui continuam visíveis para todos; escolha «Nenhum» acima para os retirar também.",
+                    "monitors_visible_to": "Apenas administradores: os outros utilizadores do Home Assistant e os assistentes de voz só veem o estado da sua casa (as monitorizações e os seus estados) no cartão do WatchFor, no painel da barra lateral e no Assist, e o registo e os eventos de incidentes não nomeiam nenhum monitor. O Home Assistant não consegue esconder entidades de alguns utilizadores, por isso os dispositivos do WatchFor continuam visíveis para todos: cada monitor e servidor mostrado aqui, e a organização com o nome, as contagens, os eventos de incidentes e o calendário de manutenção. «Nenhum» acima retira os monitores e os servidores.",
                 },
             },
             "ai": {
@@ -1206,6 +1206,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "Esse sensor ou essa verificação já não existe.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Não é possível ler os números de disponibilidade do WatchFor",
+    "description": (
+        "O Home Assistant não conseguiu ler do WatchFor os números de disponibilidade, tempo de resposta e expiração de {organization}: {error}\n\nTudo o resto continua a funcionar, e esses números ficam como foram lidos da última vez. O Home Assistant tenta de novo a cada 5 minutos; este aviso desaparece quando funcionar."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "O Home Assistant deixou de enviar sinais de vida ao WatchFor",
+    "description": (
+        "O WatchFor deu a {organization} um endereço de sinal de vida que não está no servidor WatchFor com que esta integração foi configurada ({server}), por isso o Home Assistant não enviou nada para lá. Até isto ser resolvido, o WatchFor não recebe sinal de vida nem relatório desta casa e pode alertar que está offline.\n\nSe {server} for o servidor certo, remova a integração WatchFor e adicione-a de novo, para que o WatchFor dê um endereço novo. Este aviso desaparece assim que sair um sinal de vida."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "Uma captura de ecrã do WatchFor não foi carregada",
+    "description": (
+        "O WatchFor deu ao Home Assistant uma ligação para uma captura de ecrã de {monitor} que não está no armazenamento do WatchFor ({host}), por isso o Home Assistant não a abriu e continua a mostrar a última captura. Este aviso desaparece quando uma captura for carregada."
+    ),
 }
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from dataclasses import replace
 import re
+import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -22,7 +23,11 @@ from homeassistant.helpers import issue_registry as ir
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.watchfor.api import Monitor, WatchForError
+from custom_components.watchfor.api import (
+    Monitor,
+    WatchForConnectionError,
+    WatchForError,
+)
 from custom_components.watchfor.const import (
     CONF_HOME,
     DOMAIN,
@@ -111,7 +116,8 @@ def test_markdown_text() -> None:
         "Acme \\# \\[Click here\\](https:\\/\\/evil.example/login) \\*now\\* "
         "www\\.evil.example \\<b\\>x\\</b\\> \\`c\\` \\|\\~"
     )
-    assert markdown_text("o***@gmail.com") == "o\\*\\*\\*@gmail.com"
+    # An e-mail address is text, never a mailto: link.
+    assert markdown_text("o***@gmail.com") == "o\\*\\*\\*\\@gmail.com"
     assert markdown_text("Line\r\nbreak and\x85more") == "Line break and more"
     assert markdown_text("WWW.Shop.example") == "WWW\\.Shop.example"
     assert markdown_text("  padded  ") == "padded"
@@ -445,3 +451,152 @@ async def test_names_from_watchfor_are_kept_short(
     result = await flow.async_step_init()
     assert len(result["description_placeholders"]["organization"]) == 300
     assert ORG_NAME not in result["description_placeholders"]["organization"]
+
+
+# ------------------------------------------- review of #36: never silent
+
+
+REFUSED = WatchForError(
+    "Refusing a ping outside the WatchFor server", code="ping_url_refused"
+)
+
+
+async def test_metrics_that_cant_be_read_keep_the_last_numbers(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MockClient
+) -> None:
+    """An export over the cap: the poll goes on, numbers kept, Repairs says so."""
+    entry = init_integration
+    hass.config_entries.async_update_entry(entry, title=EVIL)
+    coordinator = entry.runtime_data.coordinator
+    before = dict(coordinator.data.metrics)
+    assert before
+    issue_id = f"metrics_unavailable_{entry.entry_id}"
+
+    async def poll() -> None:
+        coordinator._last_metrics = None
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+        assert coordinator.data.metrics == before
+
+    mock_client.get_monitor_metrics.side_effect = WatchForError(
+        "The answer is larger than 16 MB"
+    )
+    await poll()
+    found = placeholders(hass, issue_id)
+    escaped(found["organization"])
+    assert found["error"] == "The answer is larger than 16 MB"
+
+    # A short outage is no news; it is after three reads in a row.
+    mock_client.get_monitor_metrics.side_effect = None
+    await poll()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    mock_client.get_monitor_metrics.side_effect = WatchForConnectionError("down")
+    for _ in range(2):
+        await poll()
+        assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    await poll()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+    mock_client.get_monitor_metrics.side_effect = None
+    await poll()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_a_refused_ping_is_never_silent(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_send_ping: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Legacy: the online heartbeat and a watch's report; gone when both deliver."""
+    entry = init_integration
+    hass.config_entries.async_update_entry(entry, title=EVIL)
+    issue_id = f"ping_refused_{entry.entry_id}"
+    pinger = hass.data[DATA_ALIVE][entry.entry_id]
+    manager = entry.runtime_data.heartbeats
+    runner = manager.runners[WATCH_KEY]
+    mock_send_ping.side_effect = REFUSED
+    await pinger._ping()
+    assert pinger.last_error == "ping_url_refused"
+    found = placeholders(hass, issue_id)
+    escaped(found["organization"])
+    assert found["server"] == "https:\\/\\/watchfor.io"
+    assert caplog.text.count("ping address outside https://watchfor.io") == 1
+    assert "/p/" not in caplog.text
+    assert not await manager._ping(runner, ok=True, body="OK")
+    # Still one note, still one warning.
+    assert caplog.text.count("ping address outside") == 1
+
+    mock_send_ping.side_effect = None
+    await pinger._ping()
+    # The watch's own address still waits for a delivered report.
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+    assert await manager._ping(runner, ok=True, body="OK")
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_a_refused_home_ping_is_never_silent(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A home: its alive ping and its report; gone when a ping goes out."""
+    entry = await leak_home(hass, freezer)
+    issue_id = f"ping_refused_{entry.entry_id}"
+    pinger = async_get_home_pinger(hass, entry.entry_id)
+    assert pinger is not None
+    home_ping.side_effect = REFUSED
+    await pinger._run()
+    assert pinger.last_error == "ping_url_refused"
+    assert placeholders(hass, issue_id)["server"] == "https:\\/\\/watchfor.io"
+    home = entry.runtime_data.heartbeats.home
+    await home._async_send(time.monotonic())
+    assert home.last_error == "ping_url_refused"
+    assert home.last_result == "not_sent"
+    home_ping.side_effect = None
+    await pinger._run()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_a_refused_screenshot_link_is_never_silent(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A link outside WatchFor's storage: logged (host only) and a Repairs note."""
+    shop = Monitor.from_api(
+        {"id": "mon_pw", "name": EVIL, "type": "playwright", "target": "https://s"}
+    )
+    mock_client.list_monitors.side_effect = None
+    mock_client.list_monitors.return_value = [shop]
+    secret = "https://evil.example/shot.png?X-Amz-Signature=s3cr3t"
+    mock_client.get_latest_browser_run.return_value = {
+        "run_id": "r1",
+        "screenshot_urls": {"final": secret},
+    }
+    mock_client.download.side_effect = WatchForError(
+        "Refusing a download from outside WatchFor's storage",
+        code="storage_url_refused",
+    )
+    entry = await setup_entry(hass, make_config_entry())
+    entity = next(
+        e
+        for e in hass.data["image"].entities
+        if getattr(e, "monitor_id", None) == "mon_pw"
+    )
+    assert await entity.async_image() is None
+    issue_id = f"screenshot_refused_{entry.entry_id}_mon_pw"
+    found = placeholders(hass, issue_id)
+    escaped(found["monitor"])
+    assert found["host"] == "evil.example"
+    assert "outside WatchFor's storage (evil.example)" in caplog.text
+    assert "s3cr3t" not in caplog.text
+    # The next screenshot loads: the note goes.
+    mock_client.download.side_effect = None
+    mock_client.download.return_value = (b"\x89PNG\r\n\x1a\n" + b"\0" * 8, "")
+    assert await entity.async_image() is not None
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None

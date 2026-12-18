@@ -323,7 +323,7 @@ S = {
                 "data_description": {
                     "monitor_tags": "Used when showing tagged monitors only.",
                     "sidebar_dashboard": "The WatchFor dashboard this integration added. Turning it off removes that dashboard; dashboards you made yourself are never touched.",
-                    "monitors_visible_to": "Administrators only: other Home Assistant users, and voice, see only your home's health (the watches and their states) in the WatchFor card, the sidebar dashboard and Assist. The monitor devices shown here stay visible to everyone; choose “None” above to leave them out too.",
+                    "monitors_visible_to": "Administrators only: other Home Assistant users, and voice, see only your home's health (the watches and their states) in the WatchFor card, the sidebar dashboard and Assist, and the logbook and incident events name no monitor. Home Assistant can't hide entities from some users, so WatchFor's devices stay visible to everyone: each monitor and server shown here, and the organization with its name, counts, incident events and maintenance calendar. “None” above removes the monitors and servers.",
                 },
             },
             "ai": {
@@ -1206,6 +1206,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "That sensor or watch is no longer there.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Uptime numbers from WatchFor can't be read",
+    "description": (
+        "Home Assistant couldn't read the uptime, response-time and expiry numbers of {organization} from WatchFor: {error}\n\nEverything else keeps working, and those numbers stay as they were last read. Home Assistant tries again every 5 minutes; this note goes away when it works."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "Home Assistant stopped sending heartbeats to WatchFor",
+    "description": (
+        "WatchFor gave {organization} a heartbeat address that isn't on the WatchFor server this integration is set up with ({server}), so Home Assistant sent nothing there. Until that is fixed, WatchFor gets no heartbeat or report from this home and may alert that it is offline.\n\nIf {server} is the right server, remove the WatchFor integration and add it again, so WatchFor hands out a new address. This note goes away as soon as a heartbeat goes out."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "A screenshot from WatchFor was not loaded",
+    "description": (
+        "WatchFor gave Home Assistant a screenshot link for {monitor} that isn't on WatchFor's own storage ({host}), so Home Assistant didn't open it and keeps showing the last screenshot. This note goes away when a screenshot loads."
+    ),
 }
 
 if __name__ == "__main__":

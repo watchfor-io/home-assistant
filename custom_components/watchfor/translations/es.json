@@ -359,7 +359,7 @@
         "data_description": {
           "monitor_tags": "Se usan al mostrar solo los monitores con etiquetas.",
           "sidebar_dashboard": "El panel de control de WatchFor que añadió esta integración. Al desactivarlo se elimina ese panel; los paneles de control que hayas creado tú nunca se tocan.",
-          "monitors_visible_to": "Solo administradores: los demás usuarios de Home Assistant y los asistentes de voz solo ven el estado de tu hogar (las vigilancias y su estado) en la tarjeta de WatchFor, el panel de la barra lateral y Assist. Los dispositivos de monitores que se muestran aquí siguen visibles para todos; elige «Ninguno» arriba para quitarlos también."
+          "monitors_visible_to": "Solo administradores: los demás usuarios de Home Assistant y los asistentes de voz solo ven el estado de tu hogar (las vigilancias y su estado) en la tarjeta de WatchFor, el panel de la barra lateral y Assist, y el registro y los eventos de incidentes no nombran ningún monitor. Home Assistant no puede ocultar entidades a algunos usuarios, así que los dispositivos de WatchFor siguen visibles para todos: cada monitor y servidor que se muestra aquí, y la organización con su nombre, sus recuentos, sus eventos de incidentes y su calendario de mantenimiento. «Ninguno» arriba quita los monitores y los servidores."
         }
       },
       "ai": {
@@ -1313,6 +1313,18 @@
           "nothing_new": "Ese sensor o esa vigilancia ya no existe."
         }
       }
+    },
+    "metrics_unavailable": {
+      "title": "No se pueden leer las cifras de disponibilidad de WatchFor",
+      "description": "Home Assistant no ha podido leer de WatchFor las cifras de disponibilidad, tiempo de respuesta y caducidad de {organization}: {error}\n\nTodo lo demás sigue funcionando y esas cifras se quedan como se leyeron por última vez. Home Assistant lo vuelve a intentar cada 5 minutos; este aviso desaparece cuando funcione."
+    },
+    "ping_refused": {
+      "title": "Home Assistant ha dejado de enviar señales de vida a WatchFor",
+      "description": "WatchFor ha dado a {organization} una dirección de señal de vida que no está en el servidor de WatchFor con el que se configuró esta integración ({server}), así que Home Assistant no ha enviado nada allí. Hasta que se arregle, WatchFor no recibe ninguna señal de vida ni informe de esta casa y puede avisar de que está desconectada.\n\nSi {server} es el servidor correcto, elimina la integración de WatchFor y vuelve a añadirla para que WatchFor dé una dirección nueva. Este aviso desaparece en cuanto salga una señal de vida."
+    },
+    "screenshot_refused": {
+      "title": "No se ha cargado una captura de pantalla de WatchFor",
+      "description": "WatchFor ha dado a Home Assistant un enlace a una captura de pantalla de {monitor} que no está en el almacenamiento propio de WatchFor ({host}), así que Home Assistant no lo ha abierto y sigue mostrando la última captura. Este aviso desaparece cuando se cargue una captura."
     }
   },
   "services": {

@@ -36,10 +36,12 @@ from .api import (
     Summary,
     WatchForAuthenticationError,
     WatchForClient,
+    WatchForConnectionError,
     WatchForError,
     WatchForForbiddenError,
     WatchForNotFoundError,
     WatchForRateLimitError,
+    WatchForServerError,
 )
 from .const import (
     CONF_HEARTBEATS,
@@ -78,6 +80,10 @@ if TYPE_CHECKING:
 type WatchForConfigEntry = ConfigEntry[WatchForRuntime]
 
 MAX_BACKOFF: timedelta = timedelta(minutes=15)
+ISSUE_METRICS = "metrics_unavailable"
+# A short WatchFor outage is no news: Repairs after this many failed reads in
+# a row (5 minutes apart).
+METRICS_FAILURES_BEFORE_ISSUE = 3
 
 
 # Monitor types whose own page reports an expiry: website/API monitors the
@@ -188,6 +194,8 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._plan_read_at: datetime | None = None
         self._last_full: datetime | None = None
         self._last_metrics: datetime | None = None
+        # Metrics reads that failed in a row (a Repairs note after a few).
+        self._metrics_failures = 0
         self._last_maintenance: datetime | None = None
         self._fingerprint: tuple[int, ...] | None = None
         self._failures = 0
@@ -451,11 +459,17 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             try:
                 tags = self.monitor_tags if self.monitor_scope == SCOPE_TAGS else None
                 metrics = await self.client.get_monitor_metrics(tags=tags)
+            except WatchForForbiddenError:
+                self._want_metrics = False
+            except WatchForError as err:
+                # Never the whole poll (0.6.7): the numbers last read stay.
+                self._metrics_failed(err)
+            else:
                 data.metrics = {
                     key: value for key, value in metrics.items() if key in data.monitors
                 }
-            except WatchForForbiddenError:
-                self._want_metrics = False
+                self._metrics_failures = 0
+                ir.async_delete_issue(self.hass, DOMAIN, self._metrics_issue_id)
         if self._want_maintenance and (
             force
             or self._last_maintenance is None
@@ -563,6 +577,39 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 data["cause"] = CAUSE_SENSORS_GONE
             self.hass.bus.async_fire(EVENT_INCIDENT, data)
             LOGGER.debug("Incident %s: %s", incident.id, event.event_type)
+
+    @property
+    def _metrics_issue_id(self) -> str:
+        return f"{ISSUE_METRICS}_{self.config_entry.entry_id}"
+
+    @callback
+    def _metrics_failed(self, err: WatchForError) -> None:
+        """The metrics export wasn't read: Repairs says so if it lasts.
+
+        A short outage (no connection, a server error, too many requests)
+        only after a few reads in a row; an answer WatchFor sent but Home
+        Assistant can't use (too large, not the export) at once.
+        """
+        self._metrics_failures += 1
+        transient = isinstance(
+            err, (WatchForConnectionError, WatchForServerError, WatchForRateLimitError)
+        )
+        LOGGER.debug("Metrics not read (%d in a row): %s", self._metrics_failures, err)
+        if transient and self._metrics_failures < METRICS_FAILURES_BEFORE_ISSUE:
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._metrics_issue_id,
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_METRICS,
+            translation_placeholders={
+                "organization": markdown_text(self.config_entry.title),
+                "error": markdown_text(err.message, 200),
+            },
+        )
 
     @callback
     def _update_scope_issue(self, total: int, truncated: bool) -> None:
@@ -734,7 +781,11 @@ def incident_event_data(
         "incident_id": incident.id,
         "monitor_id": incident.monitor_id,
         "monitor_name": incident.monitor_name,
-        "title": describe.incident_title(describe.language(hass), incident),
+        # 0.6.7: never the free-text message (WatchFor sends ``rule: null``
+        # when the rule is gone): "<monitor>: Incident" then.
+        "title": describe.incident_title(
+            describe.language(hass), replace(incident, message="")
+        ),
         "message": incident.message,
         "detected": incident.reason or incident.detected,
         "reason": incident.reason,

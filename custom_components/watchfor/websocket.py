@@ -449,13 +449,30 @@ def build_payload_for(
     }
 
 
+def _home_monitor_ids(entry: WatchForConfigEntry) -> set[str]:
+    """The home's own monitors (the home's and its watches'): home health."""
+    heartbeats = entry.runtime_data.heartbeats
+    ids = {runner.monitor_id or "" for runner in heartbeats.runners.values()}
+    ids.add(heartbeats.home.monitor_id)
+    ids.discard("")
+    return ids
+
+
 def _monitor_entries(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
     entries: list[WatchForConfigEntry],
 ) -> list[WatchForConfigEntry] | None:
-    """The entries whose monitors the user sees; None after "admins only"."""
-    visible = [entry for entry in entries if monitors_visible(entry, connection.user)]
+    """The entries whose monitor the user sees; None after "admins only".
+
+    The home's own monitors are home health: everyone's in both modes.
+    """
+    visible = [
+        entry
+        for entry in entries
+        if monitors_visible(entry, connection.user)
+        or msg["monitor_id"] in _home_monitor_ids(entry)
+    ]
     if entries and not visible:
         connection.send_error(
             msg["id"], websocket_api.ERR_UNAUTHORIZED, ADMINS_ONLY_NOTE
@@ -634,19 +651,8 @@ async def ws_watch_incidents(
     if not entries:
         connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
         return
-    if not monitors_visible(entries[0], connection.user):
-        # Administrators only (0.6.7): no incidents, as for a watch without.
-        connection.send_result(
-            msg["id"],
-            {
-                "watch": msg["watch"],
-                "supported": False,
-                "incidents": [],
-                "total": 0,
-                "monitors_hidden": True,
-            },
-        )
-        return
+    # Only the home monitor's incidents of this watch: home health, which
+    # stays everyone's with "Administrators only" too (0.6.7).
     connection.send_result(
         msg["id"], await async_watch_incidents(hass, entries[0], msg["watch"])
     )

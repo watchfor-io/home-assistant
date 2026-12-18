@@ -134,10 +134,12 @@ from .const import (
 )
 from .gone import GoneSensors
 from .home import (
+    PING_URL_REFUSED,
     PRIVATE_HOME_NAME,
     HomeChannel,
     async_ensure_home_pinger,
     async_get_home_pinger,
+    async_ping_refused,
     async_stop_home_pinger,
     home_name,
     is_home_mode,
@@ -1216,6 +1218,7 @@ class HeartbeatManager:
             )
         except WatchForError as err:
             runner.last_error = err.code or str(err.status)
+            self.ping_refused(runner.key, err)
             LOGGER.debug("Could not arm %s: %s", runner.key, err)
 
     @callback
@@ -1587,6 +1590,7 @@ class HeartbeatManager:
             return False
         except WatchForError as err:
             runner.last_error = err.code or str(err.status)
+            self.ping_refused(runner.key, err)
             if err.status == 404:
                 runner.missing = True
                 self._issue_missing(runner)
@@ -1602,6 +1606,7 @@ class HeartbeatManager:
         elif not ok:
             runner.ok_reported_at = None
         runner.sent_ok = ok
+        self.ping_refused(runner.key, None)
         runner.sent_reason = (
             body
             if not ok or again
@@ -1611,6 +1616,16 @@ class HeartbeatManager:
         if isinstance(runner.evaluator, CustomEvaluator) and not again:
             self.gone.after_report(runner, ok=ok, result=runner.result)
         return True
+
+    @callback
+    def ping_refused(self, source: str, err: WatchForError | None) -> None:
+        """A watch's ping refused for its address (Repairs), or delivered."""
+        async_ping_refused(
+            self.hass,
+            self.entry.entry_id,
+            source,
+            refused=err is not None and err.code == PING_URL_REFUSED,
+        )
 
     # For GoneSensors (0.5.0).
     ping = _ping
@@ -2425,6 +2440,8 @@ class AlivePinger:
             )
         except WatchForError as err:
             self.last_error = err.code or str(err.status)
+            if err.code == PING_URL_REFUSED:
+                async_ping_refused(self.hass, self.entry_id, "alive", refused=True)
             if err.status == 404:
                 self.missing = True
                 entry = self.hass.config_entries.async_get_entry(self.entry_id)
@@ -2452,6 +2469,7 @@ class AlivePinger:
         self.pings_sent += 1
         self.last_ping = dt_util.utcnow()
         self.last_error = None
+        async_ping_refused(self.hass, self.entry_id, "alive", refused=False)
 
 
 @callback

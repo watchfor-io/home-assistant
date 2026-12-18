@@ -32,6 +32,16 @@ for (const [q, hidden] of [["scenario=owner&admin=0&monitorshidden=1", true], ["
   }
   await pg.close();
 }
+{
+  // 0.6.7: the Home health tile says why in the watches' own words (seen on a real home).
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=unavail`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(700);
+  const sub = (await pg.locator("watchfor-panel-card").first().getByRole("button", { name: /^Home health/ }).locator(".k-sub").textContent()) ?? "";
+  check("Home health names the reason ('sensor unavailable: Smoke…, Door…'), not 'waiting for first check'", /sensor unavailable: Smoke, gas or CO alarm, Door or window left open/.test(sub) && !/first check/.test(sub), sub);
+  await pg.close();
+}
 await browser.close();
 server.close();
 console.log(failed ? `${failed} check(s) failed` : "all checks passed");

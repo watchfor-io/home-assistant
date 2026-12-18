@@ -213,8 +213,9 @@ def with_query(url: str, **params: str) -> str:
 
 # Text from WatchFor (names, reasons, errors) inside a Markdown description:
 # escaped, one line, cut, and never a bare address that becomes a link.
-# Brackets are escaped, so "(" and ")" can't make a link and stay as they are.
-_MARKDOWN_SPECIAL: Final = str.maketrans({c: f"\\{c}" for c in "\\`*_[]<>#|~"})
+# Brackets are escaped, so "(" and ")" can't make a link and stay as they are;
+# "@" is, so an e-mail address is never a mailto: link (0.6.7).
+_MARKDOWN_SPECIAL: Final = str.maketrans({c: f"\\{c}" for c in "\\`*_[]<>#|~@"})
 _CONTROL_RE: Final = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 _AUTOLINK_RE: Final = re.compile(r"(?i)://|www\.")
 MARKDOWN_TEXT_MAX: Final = 300

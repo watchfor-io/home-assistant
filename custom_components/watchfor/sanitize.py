@@ -11,19 +11,22 @@ there it loses everything that can hide or restructure it:
   (U+202A–U+202E, U+2066–U+2069), direction marks (U+200E, U+200F, U+061C),
   zero-width characters (U+200B–U+200D, U+2060, U+FEFF), soft hyphens and the
   Unicode tag characters that can smuggle invisible text;
-* so do variation selectors (they can smuggle bytes too), the combining
-  grapheme joiner, invisible fillers, private-use, unassigned and surrogate
-  code points and U+FFFD;
+* so do variation selectors (they can smuggle bytes too, also Mongolian
+  U+180B–U+180D and U+180F), the combining grapheme joiner, invisible
+  fillers and the Khmer inherent vowels (U+17B4, U+17B5), private-use,
+  unassigned and surrogate code points and U+FFFD;
 * whitespace collapses to single spaces, and a heartbeat's ping path is
   hidden;
 * the text is cut to ``limit`` characters, ending in "…".
 
-Short machine values (a status, a type, an id) go through :func:`tool_token`
-instead: anything but a plain word becomes ``unknown``.
+Short machine values (a status, a severity, a type) go through
+:func:`tool_enum` instead: anything but one of the known words becomes
+``unknown``. Ids and error codes are text like any other.
 """
 
 from __future__ import annotations
 
+from collections.abc import Collection
 import re
 from typing import Final
 import unicodedata
@@ -36,10 +39,12 @@ TEXT_MAX: Final = 120
 ELLIPSIS: Final = "…"
 
 _PING_PATH: Final = re.compile(r"/p/[A-Za-z0-9_-]{16,}")
-_TOKEN: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}")
 # Invisible although not format characters: the combining grapheme joiner,
-# Hangul fillers, the braille blank and the halfwidth Hangul filler.
-_INVISIBLE: Final = frozenset("\u034f\u115f\u1160\u3164\u2800\uffa0\ufffd")
+# Hangul fillers, the braille blank, the halfwidth Hangul filler, the Khmer
+# inherent vowels and Mongolian free variation selectors.
+_INVISIBLE: Final = frozenset(
+    "\u034f\u115f\u1160\u3164\u2800\uffa0\ufffd\u17b4\u17b5\u180b\u180c\u180d\u180f"
+)
 # Categories that never belong in a name: controls are turned into spaces
 # first; format, private-use, surrogate and unassigned code points go.
 _DROPPED: Final = frozenset(("Cf", "Co", "Cs", "Cn"))
@@ -70,8 +75,8 @@ def tool_text(value: object, limit: int = NAME_MAX) -> str | None:
     return text or None
 
 
-def tool_token(value: object, default: str = "unknown") -> str:
-    """A status, type or id as a plain word (``default`` if it is anything else)."""
-    if isinstance(value, str) and _TOKEN.fullmatch(value):
+def tool_enum(value: object, allowed: Collection[str], default: str = "unknown") -> str:
+    """One of the ``allowed`` words, or ``default`` for anything else."""
+    if isinstance(value, str) and value in allowed:
         return value
     return default

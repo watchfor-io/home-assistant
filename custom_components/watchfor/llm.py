@@ -28,7 +28,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import replace
 import time
-from typing import Any, Final, override
+from typing import Any, Final, get_args, override
 
 from homeassistant.auth.models import User
 from homeassistant.components.llm import LLMTools
@@ -40,6 +40,7 @@ import probatio
 
 from . import describe
 from .api import Incident, Monitor, WatchForError
+from .api.models import IncidentStatus, MonitorStatus
 from .const import (
     ALL_PRESETS,
     CONF_ASSIST_ACTIONS,
@@ -52,12 +53,20 @@ from .const import (
 )
 from .coordinator import WatchForConfigEntry, WatchForData, public_monitor
 from .discovery import async_discover
+from .entity import MONITOR_TYPE_NAMES
 from .heartbeats import PRESET_LABELS, monitor_name
-from .sanitize import NAME_MAX, TARGET_MAX, TEXT_MAX, tool_text, tool_token
+from .sanitize import NAME_MAX, TARGET_MAX, TEXT_MAX, tool_enum, tool_text
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 from .zigbee import async_find_coordinators
 
 UNTRUSTED: Final = "untrusted_text"
+# The only words a status, severity, type or kind may be (else "unknown").
+MONITOR_STATUSES: Final = frozenset(get_args(MonitorStatus))
+INCIDENT_STATUSES: Final = frozenset(get_args(IncidentStatus))
+SEVERITIES: Final = frozenset(("critical", "warning", "info"))
+MONITOR_TYPES: Final = frozenset(MONITOR_TYPE_NAMES["en"])
+WATCH_KINDS: Final = frozenset(("preset", "custom"))
+WATCH_STATES: Final = frozenset(("ok", "failing", "unknown"))
 # A watch's reason and a proposed rule are this home's own text (sensor
 # names, states), longer than a server message may be.
 LOCAL_TEXT_MAX: Final = 200
@@ -161,8 +170,10 @@ def _refused(err: WatchForError) -> llm.ToolResult:
     return llm.ToolResult(
         data={
             "error": "WatchFor refused the request or could not be reached.",
-            "code": tool_token(err.code),
-            UNTRUSTED: {"message": tool_text(err.message, TEXT_MAX)},
+            UNTRUSTED: {
+                "code": tool_text(err.code, 40),
+                "message": tool_text(err.message, TEXT_MAX),
+            },
         },
         error=True,
     )
@@ -176,8 +187,8 @@ def _incident_title(incident: Incident, *, monitor: bool = True) -> str:
 def _incident(incident: Incident) -> JsonObjectType:
     return {
         "id": incident.id,
-        "severity": tool_token(incident.severity),
-        "status": tool_token(incident.status),
+        "severity": tool_enum(incident.severity, SEVERITIES),
+        "status": tool_enum(incident.status, INCIDENT_STATUSES),
         "started_at": incident.started_at.isoformat() if incident.started_at else None,
         UNTRUSTED: {"title": tool_text(_incident_title(incident), TEXT_MAX)},
     }
@@ -186,9 +197,9 @@ def _incident(incident: Incident) -> JsonObjectType:
 def _watch(watch: Mapping[str, Any]) -> JsonObjectType:
     """A home watch for the assistant: its state, and its name and reason."""
     return {
-        "kind": tool_token(watch.get("kind")),
-        "state": tool_token(watch.get("state")),
-        "severity": tool_token(watch.get("severity")),
+        "kind": tool_enum(watch.get("kind"), WATCH_KINDS),
+        "state": tool_enum(watch.get("state"), WATCH_STATES),
+        "severity": tool_enum(watch.get("severity"), SEVERITIES),
         "problems": int(watch.get("problems") or 0),
         UNTRUSTED: {
             "name": tool_text(watch.get("name")),
@@ -203,14 +214,14 @@ def _found(monitor: Monitor, data: WatchForData) -> JsonObjectType:
     current = monitor.current_incident
     full = data.incidents.get(current.id) if current else None
     return {
-        "type": tool_token(monitor.type),
-        "status": tool_token(monitor.status),
+        "type": tool_enum(monitor.type, MONITOR_TYPES),
+        "status": tool_enum(monitor.status, MONITOR_STATUSES),
         "uptime_30d_pct": metrics.uptime_30d if metrics else None,
         "response_time_ms": metrics.last_check_duration_ms if metrics else None,
         "open_incident": {
             "id": current.id,
-            "severity": tool_token(current.severity),
-            "status": tool_token(current.status),
+            "severity": tool_enum(current.severity, SEVERITIES),
+            "status": tool_enum(current.status, INCIDENT_STATUSES),
         }
         if current
         else None,
@@ -306,7 +317,7 @@ class StatusTool(llm.Tool):
                 continue
             problems = [
                 {
-                    "status": tool_token(m.status),
+                    "status": tool_enum(m.status, MONITOR_STATUSES),
                     UNTRUSTED: {
                         "name": tool_text(m.name),
                         "target": tool_text(m.target, TARGET_MAX),
@@ -456,13 +467,16 @@ class AcknowledgeTool(llm.Tool):
         except WatchForError as err:
             return _refused(err)
         await entry.runtime_data.coordinator.async_request_full_refresh()
-        return llm.ToolResult(
-            data={
-                "acknowledged": incident.id,
-                "status": tool_token(incident.status),
-                UNTRUSTED: {"title": tool_text(_incident_title(incident), TEXT_MAX)},
+        result: JsonObjectType = {
+            "acknowledged": incident.id,
+            "status": tool_enum(incident.status, INCIDENT_STATUSES),
+        }
+        # Voice under "Administrators only" acknowledges without hearing names.
+        if monitors_visible(entry, user):
+            result[UNTRUSTED] = {
+                "title": tool_text(_incident_title(incident), TEXT_MAX)
             }
-        )
+        return llm.ToolResult(data=result)
 
 
 class MaintenanceTool(llm.Tool):
@@ -521,9 +535,9 @@ class MaintenanceTool(llm.Tool):
                 return _refused(err)
             started.append(
                 {
-                    "window_id": tool_token(window.id),
                     "minutes": minutes,
                     "monitors": len(ids),
+                    UNTRUSTED: {"window_id": tool_text(window.id, 40)},
                 }
             )
         return llm.ToolResult(data={"started": started})  # type: ignore[dict-item]

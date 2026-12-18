@@ -24,8 +24,10 @@ _LOGGER = logging.getLogger(__name__)
 MAX_BODY_BYTES: Final = 10 * 1024
 PingSignal = Literal["success", "fail", "start"]
 # The ingest host next to a server: ``ingest.watchfor.io`` (a sub-domain of
-# ``watchfor.io``) or ``ingest-<name>.<domain>`` beside ``<server>.<domain>``.
+# ``watchfor.io``) or ``ingest-<name>.<domain>`` beside ``<server>.<domain>``,
+# the latter only within WatchFor's own domains (production and staging).
 INGEST_LABEL_RE: Final = re.compile(r"ingest(?:-[a-z0-9-]{1,40})?", re.ASCII)
+WATCHFOR_DOMAINS: Final = frozenset({"watchfor.io", "innospike.com"})
 
 
 def ping_url_allowed(ping_url: str, server: str) -> bool:
@@ -33,7 +35,9 @@ def ping_url_allowed(ping_url: str, server: str) -> bool:
 
     The server itself (any scheme it uses, so a local test server works); a
     host under the server's own (``ingest.watchfor.io``); or an ``ingest…``
-    host beside it in the same domain. Https only for the last two.
+    host beside it in one of WatchFor's own domains (never any other
+    registrable domain, where a neighbour may belong to someone else).
+    Https only for the last two.
     """
     ping = url_origin(ping_url)
     own = url_origin(normalize_server(server))
@@ -50,7 +54,7 @@ def ping_url_allowed(ping_url: str, server: str) -> bool:
     label, _, domain = host.partition(".")
     _, _, own_domain = own_host.partition(".")
     return (
-        "." in own_domain
+        domain in WATCHFOR_DOMAINS
         and domain == own_domain
         and bool(INGEST_LABEL_RE.fullmatch(label))
     )
@@ -177,11 +181,12 @@ def _alive(value: str | None) -> int | None:
 def clamp_alive(value: float | str | None, default: int) -> int:
     """A home's alive period (``POST /homes`` or stored), kept within 60–3600 s.
 
-    Missing, zero or not a number: ``default``.
+    Missing, zero, not a number, NaN or infinite: ``default``.
     """
     try:
         seconds = int(value or 0)
-    except ValueError:
+    except ValueError, OverflowError:
+        # NaN raises ValueError, infinity OverflowError.
         return default
     if seconds <= 0:
         return default

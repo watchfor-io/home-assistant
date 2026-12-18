@@ -337,7 +337,7 @@ S = {
                 "data_description": {
                     "monitor_tags": "Naudojama, kai rodomi tik monitoriai su šiomis žymomis.",
                     "sidebar_dashboard": "WatchFor skydelis, kurį pridėjo ši integracija. Išjungus jis pašalinamas; jūsų pačių sukurti skydeliai niekada neliečiami.",
-                    "monitors_visible_to": "Tik administratoriai: kiti Home Assistant naudotojai ir balso asistentai WatchFor kortelėje, šoninės juostos skydelyje ir Assist mato tik namų būklę (stebėjimus ir jų būsenas). Čia rodomi monitorių prietaisai lieka matomi visiems; kad jų irgi nebūtų, aukščiau pasirinkite „Jokių“.",
+                    "monitors_visible_to": "Tik administratoriai: kiti Home Assistant naudotojai ir balso asistentai WatchFor kortelėje, šoninės juostos skydelyje ir Assist mato tik namų būklę (stebėjimus ir jų būsenas), o žurnale ir incidentų įvykiuose monitoriai nevardijami. Home Assistant negali paslėpti objektų nuo dalies naudotojų, todėl WatchFor prietaisai lieka matomi visiems: kiekvienas čia rodomas monitorius ir serveris, taip pat organizacija su pavadinimu, skaičiais, incidentų įvykiais ir priežiūros kalendoriumi. Aukščiau pasirinkus „Jokių“, monitorių ir serverių neliks.",
                 },
             },
             "ai": {
@@ -1216,6 +1216,26 @@ S["issues"]["new_safety_sensor"] = {
             "nothing_new": "Šio jutiklio ar stebėjimo nebėra.",
         },
     },
+}
+
+# 0.6.7: Repairs notes when WatchFor's answer or address can't be used.
+S["issues"]["metrics_unavailable"] = {
+    "title": "Nepavyksta nuskaityti WatchFor veikimo skaičių",
+    "description": (
+        "Home Assistant nepavyko nuskaityti iš WatchFor {organization} veikimo, atsako laiko ir galiojimo pabaigos skaičių: {error}\n\nVisa kita veikia toliau, o šie skaičiai lieka tokie, kokie buvo nuskaityti paskutinį kartą. Home Assistant bando iš naujo kas 5 minutes; šis pranešimas dings, kai pavyks."
+    ),
+}
+S["issues"]["ping_refused"] = {
+    "title": "Home Assistant nebesiunčia gyvybės signalo į WatchFor",
+    "description": (
+        "WatchFor davė {organization} gyvybės signalo adresą, kuris nėra WatchFor serveryje, su kuriuo nustatyta ši integracija ({server}), todėl Home Assistant ten nieko nesiuntė. Kol tai nesutvarkyta, WatchFor negauna iš šių namų nei gyvybės signalo, nei ataskaitos ir gali įspėti, kad jie neprisijungę.\n\nJei {server} yra teisingas serveris, pašalinkite WatchFor integraciją ir pridėkite ją iš naujo, kad WatchFor duotų naują adresą. Šis pranešimas dings, kai tik išeis gyvybės signalas."
+    ),
+}
+S["issues"]["screenshot_refused"] = {
+    "title": "Ekrano nuotrauka iš WatchFor neįkelta",
+    "description": (
+        "WatchFor davė Home Assistant {monitor} ekrano nuotraukos nuorodą, kuri nėra WatchFor saugykloje ({host}), todėl Home Assistant jos neatvėrė ir toliau rodo paskutinę nuotrauką. Šis pranešimas dings, kai įsikels nauja ekrano nuotrauka."
+    ),
 }
 
 if __name__ == "__main__":

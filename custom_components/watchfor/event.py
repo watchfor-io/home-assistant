@@ -17,6 +17,7 @@ from .coordinator import (
     incident_event_data,
 )
 from .entity import MonitorEntity, OrgEntity, async_add_dynamic
+from .visibility import admins_only
 
 PARALLEL_UPDATES = 0
 
@@ -49,24 +50,32 @@ async def async_setup_entry(
     async_add_dynamic(entry, async_add_entities, monitor_factory=monitors)
 
 
+# Every Home Assistant user can read an entity's attributes: with
+# "Administrators only" (0.6.7) they name no monitor and carry no title.
+_ATTRIBUTES = (
+    "incident_id",
+    "monitor_id",
+    "monitor_name",
+    "title",
+    "severity",
+    "started_at",
+    "url",
+)
+_ATTRIBUTES_ADMINS_ONLY = ("incident_id", "monitor_id", "severity", "started_at")
+
+
 def _attributes(
     coordinator: WatchForCoordinator, event: IncidentEvent
 ) -> dict[str, object]:
     data = incident_event_data(
         coordinator.hass, coordinator.config_entry, coordinator.client, event
     )
-    return {
-        key: data[key]
-        for key in (
-            "incident_id",
-            "monitor_id",
-            "monitor_name",
-            "title",
-            "severity",
-            "started_at",
-            "url",
-        )
-    }
+    keys = (
+        _ATTRIBUTES_ADMINS_ONLY
+        if admins_only(coordinator.config_entry)
+        else _ATTRIBUTES
+    )
+    return {key: data[key] for key in keys}
 
 
 class MonitorIncidentEvent(MonitorEntity, EventEntity):
