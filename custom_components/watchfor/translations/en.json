@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "Couldn't create it: {error}"
+          "failed": "Couldn't create it: {error}",
+          "reports_through_home": "Nothing to do: “{watch}” now reports through the home in WatchFor, so its old monitor isn't needed any more."
         }
       }
     },

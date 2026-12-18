@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "Nepavyko sukurti: {error}"
+          "failed": "Nepavyko sukurti: {error}",
+          "reports_through_home": "Nieko daryti nereikia: „{watch}“ dabar praneša per namus WatchFor, todėl senojo monitoriaus nebereikia."
         }
       }
     },

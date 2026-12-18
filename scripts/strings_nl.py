@@ -711,7 +711,10 @@ S = {
                         "description": "De WatchFor-monitor achter ‘{watch}’ bestaat niet meer, dus deze bewaking kan niet waarschuwen. Een nieuwe aanmaken?",
                     }
                 },
-                "abort": {"failed": "Kon hem niet aanmaken: {error}"},
+                "abort": {
+                    "failed": "Kon hem niet aanmaken: {error}",
+                    "reports_through_home": "Niets te doen: ‘{watch}’ meldt nu via het huis in WatchFor, de oude monitor is niet meer nodig.",
+                },
             },
         },
         "entry_down": {

@@ -709,7 +709,10 @@ S = {
                         "description": "Der WatchFor-Monitor hinter „{watch}“ existiert nicht mehr, daher kann dieser Wächter nicht alarmieren. Einen neuen anlegen?",
                     }
                 },
-                "abort": {"failed": "Anlegen fehlgeschlagen: {error}"},
+                "abort": {
+                    "failed": "Anlegen fehlgeschlagen: {error}",
+                    "reports_through_home": "Nichts zu tun: „{watch}“ meldet jetzt über das Zuhause in WatchFor, der alte Monitor wird nicht mehr gebraucht.",
+                },
             },
         },
         "entry_down": {

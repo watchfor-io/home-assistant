@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "Kon hem niet aanmaken: {error}"
+          "failed": "Kon hem niet aanmaken: {error}",
+          "reports_through_home": "Niets te doen: ‘{watch}’ meldt nu via het huis in WatchFor, de oude monitor is niet meer nodig."
         }
       }
     },

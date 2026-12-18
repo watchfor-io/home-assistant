@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "Anlegen fehlgeschlagen: {error}"
+          "failed": "Anlegen fehlgeschlagen: {error}",
+          "reports_through_home": "Nichts zu tun: „{watch}“ meldet jetzt über das Zuhause in WatchFor, der alte Monitor wird nicht mehr gebraucht."
         }
       }
     },

@@ -706,7 +706,10 @@ S = {
                         "description": "WatchFor monitoriaus, susieto su patikra „{watch}“, nebėra, todėl ši patikra negali įspėti. Sukurti naują?",
                     }
                 },
-                "abort": {"failed": "Nepavyko sukurti: {error}"},
+                "abort": {
+                    "failed": "Nepavyko sukurti: {error}",
+                    "reports_through_home": "Nieko daryti nereikia: „{watch}“ dabar praneša per namus WatchFor, todėl senojo monitoriaus nebereikia.",
+                },
             },
         },
         "entry_down": {

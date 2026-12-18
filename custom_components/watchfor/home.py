@@ -1057,6 +1057,9 @@ class HomeChannel:
         LOGGER.info("WatchFor home: %s, %s mode from now on", why, mode)
         self._switched = True
         self._set_data(mode=mode, switches=[*recent, now])
+        if mode == MODE_HOME:
+            # The claim retired the monitors per watch: no "deleted" Repairs.
+            self.manager.clear_home_missing()
         self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
         return True
 

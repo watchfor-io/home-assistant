@@ -67,7 +67,21 @@ class RecreateHeartbeatFlow(RepairsFlow):
     async def async_step_init(
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
-        """A watch's monitor: create it again or remove the watch; else re-create."""
+        """A watch's monitor: create it again or remove the watch; else re-create.
+
+        Never for a check of the home (an issue raised while the claim
+        converted): it reports through the home, its old monitor was retired
+        on purpose, and neither answer would be right.
+        """
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        runtime = getattr(entry, "runtime_data", None) if entry else None
+        manager = getattr(runtime, "heartbeats", None)
+        if manager is not None and manager.reports_through_home(self.key):
+            manager.clear_home_missing()
+            return self.async_abort(
+                reason="reports_through_home",
+                description_placeholders={"watch": self.watch},
+            )
         if self.key.startswith("watch_"):
             return self.async_show_menu(
                 step_id="init",

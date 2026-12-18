@@ -886,6 +886,10 @@ class HeartbeatManager:
             await self.async_provision_missing()
         await self.gone.async_load()
         self.gone.drop_stale_issues()
+        if self.home.active:
+            # "Monitor deleted" of a watch the home now reports (raised while
+            # the claim converted): never true, never to be acted on.
+            self.clear_home_missing()
         # The plan may have changed (an upgrade, a downgrade): fit the online
         # monitor's period now and whenever the plan is read again.
         self._plan_changed()
@@ -1620,8 +1624,34 @@ class HeartbeatManager:
         self._options_at_start = dict(options)
         self.hass.config_entries.async_update_entry(self.entry, options=options)
 
+    def reports_through_home(self, key: str) -> bool:
+        """A check of this install's home (registered: linked, or deferred).
+
+        Its monitor per watch is the claim's to retire: WatchFor's API then
+        answers 404 for it (a retired monitor lists nowhere), which is no
+        "deleted" news. Nothing to re-create, nothing to remove.
+        """
+        return bool(self.home.home_id) and self.home.covers(key)
+
+    @callback
+    def clear_home_missing(self) -> None:
+        """Drop "monitor deleted" Repairs of the home's checks (raised before)."""
+        prefix = f"heartbeat_missing_{self.entry.entry_id}_"
+        for domain, issue_id in list(ir.async_get(self.hass).issues):
+            if domain != DOMAIN or not issue_id.startswith(prefix):
+                continue
+            key = issue_id.removeprefix(prefix)
+            if key == PRESET_ALIVE or self.reports_through_home(key):
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
     @callback
     def _issue_missing(self, runner: Runner) -> None:
+        if self.reports_through_home(runner.key):
+            # Retired with the claim (or about to be): the home reports it.
+            LOGGER.debug(
+                "The monitor per watch of %s is gone; the home reports it", runner.key
+            )
+            return
         ir.async_create_issue(
             self.hass,
             DOMAIN,
@@ -2312,6 +2342,10 @@ class AlivePinger:
             self.last_error = err.code or str(err.status)
             if err.status == 404:
                 self.missing = True
+                entry = self.hass.config_entries.async_get_entry(self.entry_id)
+                if entry is not None and (entry.data.get(CONF_HOME) or {}).get("id"):
+                    # The home's claim made this monitor the home: expected.
+                    return
                 ir.async_create_issue(
                     self.hass,
                     DOMAIN,
