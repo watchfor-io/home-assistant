@@ -395,6 +395,31 @@ export function ownerEntries(variant = "") {
           : w,
     );
   }
+  if (variant.startsWith("sysint")) {
+    // 0.6.5: failing integrations. System health: the Hue bridge failed to set up; Device health: a Shelly plug
+    // it can't reach (Home Assistant retries). Old cards see only name/state/since; 0.6.5 adds the card facts.
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
+    const hue = {
+      kind: "integration", ok: false, name: "Philips Hue", state: "failed to set up", since: iso(t - 38 * MIN), integration: "hue", icon: "mdi:puzzle-remove",
+      entry_id: "ent-hue", title: "Hue Bridge", entry_state: variant === "sysint-auth" ? "reauth" : "setup_error",
+      detail: "Error communicating with the bridge at 192.168.1.20: 403 Forbidden (the bridge rejected the username; press its link button and set the integration up again)",
+      device_ids: ["dev-hue"],
+    };
+    const shelly = {
+      kind: "integration", ok: false, name: "Shelly · Kitchen plug", state: "down", since: iso(t - 52 * MIN), integration: "shelly",
+      entry_id: "ent-shelly", title: "Kitchen plug", entry_state: "unreachable",
+      detail: "Could not connect to http://192.168.1.38:80/rpc", device_ids: ["dev-shelly"],
+    };
+    watchList = watches.map((w) =>
+      w.id === "system_health"
+        ? { ...w, state: "failing", severity: "warning", reason: "Integrations not loading: Philips Hue (failed to set up)", problems: 1, items: [hue] }
+        : w.id === "device_health"
+          ? { ...w, state: "failing", severity: "warning", reason: "Shelly · Kitchen plug hasn't started since 17:58 (1 device can't report)", problems: 1, items: [shelly], monitor_id: null }
+          : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+    exp = [];
+  }
   if (variant === "allclear-many") {
     const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
     watchList = [...watchList, ...more.map((name, i) => ({ id: `extra${i}`, name, kind: "custom", state: "ok", reason: null, monitor_id: null }))];
