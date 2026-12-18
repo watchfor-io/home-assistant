@@ -117,6 +117,7 @@ from .const import (
 from .discovery import Suggestion, async_discover, battery_count
 from .heartbeats import async_monitor_tags, monitor_name
 from .home import (
+    REFUSAL_KEYS,
     STATE_PAUSED,
     STATE_WAITING_FOR_SLOT,
     assign_check_keys,
@@ -525,9 +526,17 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             )
             if entry.unique_id != org_id:
                 return self.async_abort(reason="wrong_organization")
-            return self.async_update_reload_and_abort(
-                entry, data_updates=self._entry_data
-            )
+            # A new sign-in or key: the home is asked for again at once (a
+            # refusal before is the old credential's).
+            home = {
+                k: v
+                for k, v in (entry.data.get(CONF_HOME) or {}).items()
+                if k not in REFUSAL_KEYS
+            }
+            updates = dict(self._entry_data)
+            if CONF_HOME in entry.data:
+                updates[CONF_HOME] = home
+            return self.async_update_reload_and_abort(entry, data_updates=updates)
         await self.async_set_unique_id(org_id)
         self._abort_if_unique_id_configured()
         return await self.async_step_analyze()
@@ -853,6 +862,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._home = await self._async_register_home(client, options)
             except WatchForRateLimitError:
                 return self._package_busy()
+            except WatchForForbiddenError:
+                # This key or sign-in may not add homes (a member, a read
+                # scope, a "this home only" key of another install).
+                return self._package_busy("home_refused")
             except WatchForError as err:
                 # Not "no homes": an outage or a refusal. Nothing was made,
                 # the person submits again.
@@ -915,9 +928,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     ) -> Home | None:
         """``POST /homes`` for a new install.
 
-        None when WatchFor has no homes for this organization yet (404 or
-        403): the entry is made without a home and the integration asks
-        again once a day (home.py). Anything else is raised.
+        None when WatchFor has no homes for this organization yet (404): the
+        entry is made without a home and the integration asks again once a
+        day (home.py). Anything else (403 included) is raised.
         """
         instance = await async_instance_hash(self.hass)
         body = registration_body(self.hass, instance, options, private=self._private)
@@ -931,8 +944,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         except WatchForRateLimitError:
             # Busy, never "no homes": the person submits again in a moment.
             raise
-        except (WatchForNotFoundError, WatchForForbiddenError) as err:
-            _LOGGER.debug("No homes for this organization yet (%s)", err.status)
+        except WatchForNotFoundError:
+            _LOGGER.debug("No homes for this organization yet")
             self._homes_unavailable = True
             return None
         if not home.id or not home.ping_url:

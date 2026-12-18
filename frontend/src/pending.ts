@@ -20,6 +20,8 @@ export const PENDING_CODES = [
   "sensors_gone",
   "schedule",
   "zigbee_waiting",
+  // 0.7: "Home Assistant online" without a home: nothing reports it to WatchFor (card only, never a check's).
+  "no_home",
 ] as const;
 
 type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting">;
@@ -51,6 +53,8 @@ export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name:
     }
     case "first_check":
       return w.reason || g.pendFirstCheck;
+    case "no_home":
+      return g.pendNoHome;
     default:
       return w.reason || null;
   }

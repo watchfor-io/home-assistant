@@ -35,6 +35,8 @@ KIND_INTEGRATION: Final = "integration_failed"
 KIND_COORDINATOR: Final = "coordinator"
 # 0.5.0: a sensor the watch names was removed from Home Assistant.
 KIND_REMOVED: Final = "sensor_removed"
+# 0.7: Home Assistant restarted without a clean stop (counts and times only).
+KIND_RESTARTS: Final = "restarts"
 # Why a report is a problem, for WatchFor (0.5.0): only gone sensors.
 CAUSE_SENSORS_GONE: Final = "sensors_gone"
 
@@ -271,6 +273,7 @@ CARD_KINDS: Final = {
     KIND_STALE: "stale",
     KIND_COORDINATOR: "coordinator",
     KIND_REMOVED: "removed",
+    KIND_RESTARTS: "restarts",
 }
 MAX_CARD_ITEMS: Final = 100
 

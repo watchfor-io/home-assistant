@@ -128,6 +128,13 @@ export interface GoneStrings {
   homesUnavailable: string;
   overLimit(n: number, limit: number): string;
   overLimitFix: string;
+  /** 0.7: the connection can't add the home (WatchFor said 403); Repairs offers Reconnect. */
+  homeBlocked: string;
+  openRepairs: string;
+  /** 0.7: "Home Assistant online" without a home: nothing reports it to WatchFor (the dialog's sentence). */
+  pendNoHome: string;
+  /** "23 offline": devices offline, short, for a tile's line. */
+  offlineShort(n: number): string;
 }
 
 const en: GoneStrings = {
@@ -222,6 +229,7 @@ const en: GoneStrings = {
     sensors_gone: "Sensors gone",
     schedule: "Checked by WatchFor",
     zigbee_waiting: "Checking",
+    no_home: "Not watched from outside",
   },
   pendStarting: (name, time) => `Home Assistant just started. ${name} is judged from ${time}, so a restart can't raise a false alarm.`,
   pendStartingNoTime: (name) => `Home Assistant is still starting. ${name} is judged 5 minutes after it has started.`,
@@ -262,9 +270,14 @@ const en: GoneStrings = {
   review: "Review",
   reminderDismiss: "Hide until something changes",
   accessHomeOnly: "The WatchFor connection can change only this home.",
-  homesUnavailable: "WatchFor Homes isn't available for your organization yet. Watches are checked in Home Assistant only.",
+  homesUnavailable:
+    "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert.",
   overLimit: (n, limit) => (n === 1 ? `1 watch over the ${limit}-check limit isn't sent to WatchFor` : `${n} watches over the ${limit}-check limit aren't sent to WatchFor`),
   overLimitFix: "Remove or combine watches to send them.",
+  homeBlocked: "This WatchFor connection can't add this home. Reconnect it in Settings › Repairs.",
+  openRepairs: "Open Repairs",
+  pendNoHome: "Nothing reports this Home Assistant to WatchFor now, so WatchFor can't tell you when it goes offline.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 const lt: GoneStrings = {
@@ -359,6 +372,7 @@ const lt: GoneStrings = {
     sensors_gone: "Jutikliai dingo",
     schedule: "Tikrina WatchFor",
     zigbee_waiting: "Tikrinama",
+    no_home: "Nestebima iš išorės",
   },
   pendStarting: (name, time) => `Home Assistant ką tik paleistas. „${name}“ vertinama nuo ${time}, kad paleidimas iš naujo nesukeltų netikro aliarmo.`,
   pendStartingNoTime: (name) => `Home Assistant dar paleidžiamas. „${name}“ vertinama praėjus 5 minutėms po paleidimo.`,
@@ -399,10 +413,15 @@ const lt: GoneStrings = {
   review: "Peržiūrėti",
   reminderDismiss: "Slėpti, kol kas nors pasikeis",
   accessHomeOnly: "WatchFor ryšys gali keisti tik šiuos namus.",
-  homesUnavailable: "WatchFor namai jūsų organizacijai dar neprieinami. Patikros vyksta tik Home Assistant.",
+  homesUnavailable:
+    "WatchFor Homes funkcija jūsų organizacijai dar neprieinama, todėl WatchFor dėl šių patikrų jūsų neįspės. Kol ji bus prieinama, likite su 0.6.x — 0.7.0 sustabdo senus kiekvienos patikros monitorius ir jie imtų įspėti.",
   overLimit: (n, limit) =>
     `${n} ${plural("lt", n, { one: "patikra", few: "patikros", many: "patikrų", other: "patikrų" })} virš ${limit} patikrų ribos ${plural("lt", n, { one: "nesiunčiama", few: "nesiunčiamos", many: "nesiunčiama", other: "nesiunčiama" })} į WatchFor`,
   overLimitFix: "Pašalinkite arba sujunkite patikras, kad jos būtų siunčiamos.",
+  homeBlocked: "Šis WatchFor ryšys negali pridėti šių namų. Prijunkite jį iš naujo skiltyje Nustatymai › Remontai.",
+  openRepairs: "Atidaryti Remontus",
+  pendNoHome: "Šiuo metu niekas nepraneša WatchFor apie šį Home Assistant, todėl WatchFor negalės pranešti, kai jis atsijungs.",
+  offlineShort: (n) => `${n} be ryšio`,
 };
 
 // German: "du", watch = Wächter, Availability = Verfügbarkeit (Zigbee2MQTT's own German label, as in strings_de.py).
@@ -499,6 +518,7 @@ const de: GoneStrings = {
     sensors_gone: "Sensoren entfernt",
     schedule: "Prüft WatchFor",
     zigbee_waiting: "Wird geprüft",
+    no_home: "Nicht von außen überwacht",
   },
   pendStarting: (name, time) => `Home Assistant wurde gerade gestartet. ${name} wird ab ${time} bewertet, damit ein Neustart keinen Fehlalarm auslöst.`,
   pendStartingNoTime: (name) => `Home Assistant startet noch. ${name} wird 5 Minuten nach dem Start bewertet.`,
@@ -539,9 +559,14 @@ const de: GoneStrings = {
   review: "Ansehen",
   reminderDismiss: "Ausblenden, bis sich etwas ändert",
   accessHomeOnly: "Die WatchFor-Verbindung kann nur dieses Zuhause ändern.",
-  homesUnavailable: "WatchFor Homes ist für deine Organisation noch nicht verfügbar. Die Wächter prüfen nur in Home Assistant.",
+  homesUnavailable:
+    "WatchFor Homes ist für deine Organisation noch nicht verfügbar, deshalb benachrichtigt dich WatchFor nicht über diese Wächter. Bleib bei 0.6.x, bis es verfügbar ist — 0.7.0 stoppt die alten Monitore je Wächter, und sie würden Alarm auslösen.",
   overLimit: (n, limit) => `${n} Wächter über dem Limit von ${limit} Prüfungen ${plural("de", n, { one: "wird", other: "werden" })} nicht an WatchFor gesendet`,
   overLimitFix: "Entferne Wächter oder fasse sie zusammen, damit sie gesendet werden.",
+  homeBlocked: "Diese WatchFor-Verbindung kann dieses Zuhause nicht hinzufügen. Verbinde sie unter Einstellungen › Reparaturen neu.",
+  openRepairs: "Reparaturen öffnen",
+  pendNoHome: "Gerade meldet nichts dieses Home Assistant an WatchFor, deshalb kann WatchFor dir nicht sagen, wenn es offline geht.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // Dutch: "je", watch = bewaking, Availability = Beschikbaarheid (as in strings_nl.py).
@@ -638,6 +663,7 @@ const nl: GoneStrings = {
     sensors_gone: "Sensoren verdwenen",
     schedule: "Gecontroleerd door WatchFor",
     zigbee_waiting: "Bezig met controleren",
+    no_home: "Niet van buitenaf bewaakt",
   },
   pendStarting: (name, time) => `Home Assistant is net gestart. ${name} wordt beoordeeld vanaf ${time}, zodat een herstart geen vals alarm geeft.`,
   pendStartingNoTime: (name) => `Home Assistant start nog. ${name} wordt 5 minuten na het starten beoordeeld.`,
@@ -678,10 +704,15 @@ const nl: GoneStrings = {
   review: "Bekijken",
   reminderDismiss: "Verbergen tot er iets verandert",
   accessHomeOnly: "De WatchFor-koppeling kan alleen dit huis wijzigen.",
-  homesUnavailable: "WatchFor Homes is nog niet beschikbaar voor je organisatie. Bewakingen worden alleen in Home Assistant gecontroleerd.",
+  homesUnavailable:
+    "WatchFor Homes is nog niet beschikbaar voor je organisatie, dus WatchFor waarschuwt je niet over deze bewakingen. Blijf op 0.6.x tot het beschikbaar is — 0.7.0 stopt de oude monitors per bewaking en die zouden alarm slaan.",
   overLimit: (n, limit) =>
     `${n} ${plural("nl", n, { one: "bewaking", other: "bewakingen" })} boven de limiet van ${limit} controles ${plural("nl", n, { one: "wordt", other: "worden" })} niet naar WatchFor gestuurd`,
   overLimitFix: "Verwijder of combineer bewakingen om ze te versturen.",
+  homeBlocked: "Deze WatchFor-koppeling kan dit huis niet toevoegen. Koppel opnieuw via Instellingen › Reparaties.",
+  openRepairs: "Reparaties openen",
+  pendNoHome: "Niets meldt deze Home Assistant nu aan WatchFor, dus WatchFor kan je niet laten weten wanneer hij offline gaat.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // French: "vous", watch = surveillance, Availability = disponibilité (as in strings_fr.py); no-break space before : ; ?
@@ -778,6 +809,7 @@ const fr: GoneStrings = {
     sensors_gone: "Capteurs disparus",
     schedule: "Vérifié par WatchFor",
     zigbee_waiting: "Vérification",
+    no_home: "Pas surveillé de l'extérieur",
   },
   pendStarting: (name, time) => `Home Assistant vient de démarrer. ${name} est évalué à partir de ${time}, pour qu'un redémarrage ne déclenche pas de fausse alerte.`,
   pendStartingNoTime: (name) => `Home Assistant démarre encore. ${name} est évalué 5 minutes après son démarrage.`,
@@ -818,10 +850,15 @@ const fr: GoneStrings = {
   review: "Voir",
   reminderDismiss: "Masquer jusqu'au prochain changement",
   accessHomeOnly: "La connexion WatchFor ne peut modifier que cette maison.",
-  homesUnavailable: "WatchFor Homes n'est pas encore disponible pour votre organisation. Les surveillances sont vérifiées dans Home Assistant uniquement.",
+  homesUnavailable:
+    "WatchFor Homes n'est pas encore disponible pour votre organisation : WatchFor ne vous alertera donc pas pour ces surveillances. Restez en 0.6.x en attendant — la 0.7.0 arrête les anciens moniteurs par surveillance et ils déclencheraient des alertes.",
   overLimit: (n, limit) =>
     `${n} ${plural("fr", n, { one: "surveillance", other: "surveillances" })} au-delà de la limite de ${limit} vérifications ${plural("fr", n, { one: "n'est pas envoyée", other: "ne sont pas envoyées" })} à WatchFor`,
   overLimitFix: "Supprimez ou regroupez des surveillances pour les envoyer.",
+  homeBlocked: "Cette connexion WatchFor ne peut pas ajouter cette maison. Reconnectez-la dans Paramètres › Corrections.",
+  openRepairs: "Ouvrir Corrections",
+  pendNoHome: "Rien ne signale ce Home Assistant à WatchFor pour l'instant : WatchFor ne peut donc pas vous prévenir s'il se déconnecte.",
+  offlineShort: (n) => `${n} hors ligne`,
 };
 
 // Polish: "ty", watch = obserwacja, Availability = dostępność (as in strings_pl.py). Counts: one / few / many.
@@ -928,6 +965,7 @@ const pl: GoneStrings = {
     sensors_gone: "Czujniki zniknęły",
     schedule: "Sprawdza WatchFor",
     zigbee_waiting: "Sprawdzanie",
+    no_home: "Nieobserwowany z zewnątrz",
   },
   pendStarting: (name, time) => `Home Assistant właśnie się uruchomił. ${name} jest oceniany od ${time}, aby restart nie wywołał fałszywego alarmu.`,
   pendStartingNoTime: (name) => `Home Assistant wciąż się uruchamia. ${name} jest oceniany 5 minut po uruchomieniu.`,
@@ -969,10 +1007,15 @@ const pl: GoneStrings = {
   review: "Przejrzyj",
   reminderDismiss: "Ukryj, dopóki coś się nie zmieni",
   accessHomeOnly: "Połączenie z WatchFor może zmieniać tylko ten dom.",
-  homesUnavailable: "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji. Obserwacje są sprawdzane tylko w Home Assistant.",
+  homesUnavailable:
+    "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji, więc WatchFor nie powiadomi Cię o tych obserwacjach. Zostań przy 0.6.x, dopóki nie będzie — 0.7.0 zatrzymuje stare monitory poszczególnych obserwacji i zaczęłyby alarmować.",
   overLimit: (n, limit) =>
     `${n} ${plural("pl", n, { one: "obserwacja", few: "obserwacje", many: "obserwacji", other: "obserwacji" })} ponad limit ${limit} sprawdzeń ${plural("pl", n, { one: "nie jest wysyłana", few: "nie są wysyłane", many: "nie jest wysyłanych", other: "nie jest wysyłanych" })} do WatchFor`,
   overLimitFix: "Usuń lub połącz obserwacje, aby je wysłać.",
+  homeBlocked: "To połączenie z WatchFor nie może dodać tego domu. Połącz je ponownie w Ustawienia › Problemy.",
+  openRepairs: "Otwórz Problemy",
+  pendNoHome: "Obecnie nic nie zgłasza tego Home Assistant do WatchFor, więc WatchFor nie powiadomi Cię, gdy przestanie działać.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // Spanish: "tú", watch = vigilancia, Availability = disponibilidad (as in strings_es.py).
@@ -1069,6 +1112,7 @@ const es: GoneStrings = {
     sensors_gone: "Sensores desaparecidos",
     schedule: "Lo comprueba WatchFor",
     zigbee_waiting: "Comprobando",
+    no_home: "No vigilado desde fuera",
   },
   pendStarting: (name, time) => `Home Assistant acaba de iniciarse. ${name} se evalúa desde las ${time}, para que un reinicio no dé una falsa alarma.`,
   pendStartingNoTime: (name) => `Home Assistant aún se está iniciando. ${name} se evalúa 5 minutos después de iniciarse.`,
@@ -1109,10 +1153,15 @@ const es: GoneStrings = {
   review: "Revisar",
   reminderDismiss: "Ocultar hasta que algo cambie",
   accessHomeOnly: "La conexión con WatchFor solo puede cambiar esta casa.",
-  homesUnavailable: "WatchFor Homes aún no está disponible para tu organización. Las vigilancias se comprueban solo en Home Assistant.",
+  homesUnavailable:
+    "WatchFor Homes aún no está disponible para tu organización, así que WatchFor no te avisará de estas vigilancias. Quédate en 0.6.x hasta que lo esté — 0.7.0 detiene los antiguos monitores por vigilancia y darían alertas.",
   overLimit: (n, limit) =>
     `${n} ${plural("es", n, { one: "vigilancia", other: "vigilancias" })} por encima del límite de ${limit} comprobaciones no se ${plural("es", n, { one: "envía", other: "envían" })} a WatchFor`,
   overLimitFix: "Quita o combina vigilancias para enviarlas.",
+  homeBlocked: "Esta conexión con WatchFor no puede añadir esta casa. Vuelve a conectarla en Configuración › Reparaciones.",
+  openRepairs: "Abrir Reparaciones",
+  pendNoHome: "Ahora nada informa de este Home Assistant a WatchFor, así que WatchFor no puede avisarte si se desconecta.",
+  offlineShort: (n) => `${n} sin conexión`,
 };
 
 // European Portuguese: neutral 3rd person, watch = monitorização, Availability = disponibilidade (as in strings_pt.py).
@@ -1211,6 +1260,7 @@ const pt: GoneStrings = {
     sensors_gone: "Sensores desaparecidos",
     schedule: "Verificado pelo WatchFor",
     zigbee_waiting: "A verificar",
+    no_home: "Não monitorizado do exterior",
   },
   pendStarting: (name, time) => `O Home Assistant acabou de arrancar. ${name} é avaliado a partir das ${time}, para que um reinício não dê um falso alarme.`,
   pendStartingNoTime: (name) => `O Home Assistant ainda está a arrancar. ${name} é avaliado 5 minutos depois de arrancar.`,
@@ -1251,10 +1301,15 @@ const pt: GoneStrings = {
   review: "Rever",
   reminderDismiss: "Ocultar até algo mudar",
   accessHomeOnly: "A ligação ao WatchFor só pode alterar esta casa.",
-  homesUnavailable: "O WatchFor Homes ainda não está disponível para a sua organização. As monitorizações são verificadas apenas no Home Assistant.",
+  homesUnavailable:
+    "O WatchFor Homes ainda não está disponível para a sua organização, por isso o WatchFor não o vai alertar sobre estas monitorizações. Fique na 0.6.x até estar — a 0.7.0 para os monitores antigos por monitorização e eles iriam alertar.",
   overLimit: (n, limit) =>
     `${n} ${plural("pt", n, { one: "monitorização", other: "monitorizações" })} acima do limite de ${limit} verificações não ${plural("pt", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
   overLimitFix: "Remova ou junte monitorizações para as enviar.",
+  homeBlocked: "Esta ligação ao WatchFor não pode adicionar esta casa. Volte a ligá-la em Configuração › Correções.",
+  openRepairs: "Abrir Correções",
+  pendNoHome: "Neste momento nada comunica este Home Assistant ao WatchFor, por isso o WatchFor não o pode avisar se ficar offline.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // Brazilian Portuguese: "você", watch = verificação, Availability = disponibilidade (as in strings_pt_br.py).
@@ -1353,6 +1408,7 @@ const ptBR: GoneStrings = {
     sensors_gone: "Sensores sumiram",
     schedule: "Verificado pelo WatchFor",
     zigbee_waiting: "Verificando",
+    no_home: "Não monitorado de fora",
   },
   pendStarting: (name, time) => `O Home Assistant acabou de iniciar. ${name} é avaliado a partir das ${time}, para que um reinício não gere um alarme falso.`,
   pendStartingNoTime: (name) => `O Home Assistant ainda está iniciando. ${name} é avaliado 5 minutos depois de iniciar.`,
@@ -1393,10 +1449,15 @@ const ptBR: GoneStrings = {
   review: "Revisar",
   reminderDismiss: "Ocultar até algo mudar",
   accessHomeOnly: "A conexão com o WatchFor só pode alterar esta casa.",
-  homesUnavailable: "O WatchFor Homes ainda não está disponível para sua organização. As verificações acontecem só no Home Assistant.",
+  homesUnavailable:
+    "O WatchFor Homes ainda não está disponível para sua organização, então o WatchFor não vai alertar você sobre estas verificações. Fique na 0.6.x até que esteja — a 0.7.0 para os monitores antigos de cada verificação e eles iriam alertar.",
   overLimit: (n, limit) =>
     `${n} ${plural("pt-BR", n, { one: "verificação", other: "verificações" })} acima do limite de ${limit} verificações não ${plural("pt-BR", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
   overLimitFix: "Remova ou combine verificações para enviá-las.",
+  homeBlocked: "Esta conexão com o WatchFor não pode adicionar esta casa. Reconecte em Configurações › Reparos.",
+  openRepairs: "Abrir Reparos",
+  pendNoHome: "No momento nada informa este Home Assistant ao WatchFor, então o WatchFor não pode avisar quando ele ficar offline.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 const LANGS: Record<string, Partial<GoneStrings>> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };

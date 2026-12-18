@@ -168,7 +168,8 @@
       "invalid_auth": "Ten klucz nie działa. Sprawdź, czy został skopiowany w całości i czy nie został unieważniony.",
       "cannot_connect": "Nie można połączyć się z WatchFor. Sprawdź połączenie Home Assistant z internetem i spróbuj ponownie.",
       "unknown": "Wystąpił nieoczekiwany błąd. Spróbuj ponownie.",
-      "homes_busy": "WatchFor jest teraz zajęty (zbyt wiele żądań). Poczekaj chwilę i ponownie naciśnij Zatwierdź: nic nie zostało skonfigurowane dwa razy."
+      "homes_busy": "WatchFor jest teraz zajęty (zbyt wiele żądań). Poczekaj chwilę i ponownie naciśnij Zatwierdź: nic nie zostało skonfigurowane dwa razy.",
+      "home_refused": "WatchFor odmówił dodania tego domu: to logowanie lub ten klucz nie może dodawać domów (członek, który nie jest właścicielem ani administratorem, klucz tylko do odczytu albo klucz „tylko ten dom” utworzony dla innego Home Assistant). Zaloguj się jako właściciel lub administrator albo użyj nowego klucza."
     },
     "abort": {
       "already_configured": "Ta organizacja WatchFor jest już połączona.",
@@ -194,7 +195,7 @@
       "created_home_more": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nUtworzono też:\n{created}\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
       "created_home": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
       "created_home_paused": "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz ([otwórz dom]({home_url})). Do tego czasu przypomina o tym Ustawienia › Naprawy.\n\n[Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_no_home": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji, więc WatchFor jeszcze nie obserwuje tego domu z zewnątrz. Twoje obserwacje są sprawdzane w Home Assistant, a uwaga w Ustawienia › Naprawy powie, gdy to się zmieni; Home Assistant pyta WatchFor raz dziennie.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_no_home": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji, więc WatchFor nie powiadomi Cię o tych obserwacjach. Do tego czasu zostań przy 0.6.x – 0.7.0 zatrzymuje stare monitory dla każdej obserwacji, a one zaczęłyby alarmować. Uwaga w Ustawienia › Naprawy powie, kiedy to się zmieni.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
       "created_read_only": "Twoje monitory WatchFor są teraz w Home Assistant. Przy połączeniu tylko do odczytu WatchFor nie obserwuje tego domu z zewnątrz.\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
     }
   },
@@ -1309,7 +1310,21 @@
     },
     "homes_unavailable": {
       "title": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji",
-      "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization}, więc WatchFor nie obserwuje tego domu z zewnątrz. Twoje obserwacje są nadal sprawdzane w Home Assistant, a Twoje monitory działają dalej.\n\nDo tego czasu zostań przy WatchFor dla Home Assistant 0.6.x. Home Assistant pyta WatchFor ponownie raz dziennie; ta uwaga zniknie, gdy dom zostanie skonfigurowany."
+      "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization}, więc WatchFor nie powiadomi Cię o tych obserwacjach. Do tego czasu zostań przy 0.6.x – 0.7.0 zatrzymuje stare monitory dla każdej obserwacji, a one zaczęłyby alarmować.\n\nTwoje obserwacje są nadal sprawdzane w Home Assistant, a Twoje monitory działają dalej. Home Assistant pyta WatchFor ponownie raz dziennie; ta uwaga zniknie, gdy dom zostanie skonfigurowany."
+    },
+    "home_blocked": {
+      "title": "To połączenie z WatchFor nie może dodać tego domu",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Połączyć ponownie z WatchFor?",
+            "description": "WatchFor odmówił dodania domu organizacji {organization}: {reason}\n\nTak się dzieje przy logowaniu członka, który nie jest właścicielem ani administratorem, przy kluczu tylko do odczytu albo przy kluczu „tylko ten dom” utworzonym dla innego Home Assistant. Zatwierdź, aby zalogować się ponownie (lub wkleić nowy klucz) jako właściciel lub administrator. Home Assistant pyta też ponownie raz dziennie."
+          }
+        },
+        "abort": {
+          "failed": "Nie udało się: {error}"
+        }
+      }
     }
   },
   "services": {

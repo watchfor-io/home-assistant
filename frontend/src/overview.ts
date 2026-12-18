@@ -1,5 +1,6 @@
 /* Shared derived data for the dashboard panels: computed once per data push and reused by every panel. */
 
+import { notWatched } from "./access";
 import { collectExpiries, isAliveWatch, watchDetails, type Expiry, type WatchDetails } from "./groups";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
@@ -316,6 +317,8 @@ export function homeHealth(items: readonly Item[]): HomeHealth {
   const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [] };
   for (const i of items) {
     if (i.kind !== "watches") continue;
+    // 0.7: "Home Assistant online" without a home checks nothing: neither OK nor waiting (its tile says so).
+    if (notWatched(i.w)) continue;
     h.total++;
     if (i.watchState === "failing") {
       h.failing++;

@@ -168,7 +168,8 @@
       "invalid_auth": "Dieser Schlüssel funktioniert nicht. Stelle sicher, dass du den ganzen Schlüssel kopiert hast und er nicht widerrufen wurde.",
       "cannot_connect": "WatchFor ist nicht erreichbar. Prüfe die Internetverbindung von Home Assistant und versuche es erneut.",
       "unknown": "Etwas Unerwartetes ist schiefgelaufen. Versuche es erneut.",
-      "homes_busy": "WatchFor ist gerade ausgelastet (zu viele Anfragen). Warte kurz und wähle erneut OK: Nichts wurde doppelt eingerichtet."
+      "homes_busy": "WatchFor ist gerade ausgelastet (zu viele Anfragen). Warte kurz und wähle erneut OK: Nichts wurde doppelt eingerichtet.",
+      "home_refused": "WatchFor hat abgelehnt, dieses Zuhause hinzuzufügen: Diese Anmeldung oder dieser Schlüssel kann keine Zuhause hinzufügen (ein Mitglied, das weder Eigentümer noch Admin ist, ein Nur-Lese-Schlüssel oder ein Schlüssel „nur dieses Zuhause“ für ein anderes Home Assistant). Melde dich als Eigentümer oder Admin an oder nimm einen neuen Schlüssel."
     },
     "abort": {
       "already_configured": "Diese WatchFor-Organisation ist bereits verbunden.",
@@ -194,7 +195,7 @@
       "created_home_more": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAußerdem angelegt:\n{created}\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen.",
       "created_home": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen.",
       "created_home_paused": "**{home}** ist in WatchFor, aber das Zuhause ist dort **pausiert**: Es gehen keine Alarme raus, bis du es fortsetzt ([Zuhause öffnen]({home_url})). Bis dahin erinnert dich Einstellungen › Reparaturen daran.\n\n[Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen.",
-      "created_no_home": "WatchFor Homes ist für deine Organisation noch nicht verfügbar, daher überwacht WatchFor dieses Zuhause noch nicht von außen. Deine Wächter werden in Home Assistant geprüft, und ein Hinweis unter Einstellungen › Reparaturen sagt Bescheid, wenn sich das ändert; Home Assistant fragt WatchFor einmal am Tag.\n\nAußerdem angelegt:\n{created}\n\n[WatchFor öffnen]({dashboard_url}). [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
+      "created_no_home": "WatchFor Homes ist für deine Organisation noch nicht verfügbar, darum alarmiert dich WatchFor zu diesen Prüfungen nicht. Bleib bis dahin bei 0.6.x – 0.7.0 stoppt die alten Monitore pro Prüfung, und sie würden Alarm geben. Ein Hinweis unter Einstellungen › Reparaturen sagt Bescheid, wenn sich das ändert.\n\nAußerdem angelegt:\n{created}\n\n[WatchFor öffnen]({dashboard_url}). [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** drücken.",
       "created_read_only": "Deine WatchFor-Monitore sind jetzt in Home Assistant. Mit einer Nur-Lesen-Verbindung überwacht WatchFor dieses Zuhause nicht von außen.\n\n[WatchFor öffnen]({dashboard_url}). [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen."
     }
   },
@@ -1309,7 +1310,21 @@
     },
     "homes_unavailable": {
       "title": "WatchFor Homes ist für deine Organisation noch nicht verfügbar",
-      "description": "WatchFor Homes ist für {organization} noch nicht verfügbar, daher überwacht WatchFor dieses Zuhause nicht von außen. Deine Wächter werden weiter in Home Assistant geprüft, und deine Monitore funktionieren weiter.\n\nBleib bis dahin bei WatchFor für Home Assistant 0.6.x. Home Assistant fragt WatchFor einmal am Tag erneut; dieser Hinweis verschwindet, sobald das Zuhause eingerichtet ist."
+      "description": "WatchFor Homes ist für {organization} noch nicht verfügbar, darum alarmiert dich WatchFor zu diesen Prüfungen nicht. Bleib bis dahin bei 0.6.x – 0.7.0 stoppt die alten Monitore pro Prüfung, und sie würden Alarm geben.\n\nDeine Prüfungen laufen weiter in Home Assistant, und deine Monitore arbeiten weiter. Home Assistant fragt WatchFor einmal am Tag erneut; dieser Hinweis verschwindet, sobald das Zuhause eingerichtet ist."
+    },
+    "home_blocked": {
+      "title": "Diese WatchFor-Verbindung kann dieses Zuhause nicht hinzufügen",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Neu mit WatchFor verbinden?",
+            "description": "WatchFor hat abgelehnt, das Zuhause von {organization} hinzuzufügen: {reason}\n\nDas passiert mit der Anmeldung eines Mitglieds, das weder Eigentümer noch Admin ist, mit einem Nur-Lese-Schlüssel oder mit einem Schlüssel „nur dieses Zuhause“, der für ein anderes Home Assistant erstellt wurde. Bestätige, um dich als Eigentümer oder Admin neu anzumelden (oder einen neuen Schlüssel einzufügen). Home Assistant fragt außerdem einmal am Tag erneut."
+          }
+        },
+        "abort": {
+          "failed": "Das hat nicht geklappt: {error}"
+        }
+      }
     }
   },
   "services": {

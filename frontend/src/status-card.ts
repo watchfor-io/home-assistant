@@ -28,6 +28,7 @@ import {
   severityTone,
   sortItems,
   summarize,
+  unwatchedLabel,
   waitingLabel,
   type HostItem,
   type Item,
@@ -441,7 +442,7 @@ export class WatchforStatusCard extends LitElement {
       // Card picker preview: summary + the first three rows are enough to show what the card does.
       const first = v.sections[0];
       if (!first) return html``;
-      const short: SectionView = { ...first, rows: first.rows.slice(0, 3), folded: { ok: 0, paused: 0, neutral: 0, waiting: [], total: 0 }, remaining: 0 };
+      const short: SectionView = { ...first, rows: first.rows.slice(0, 3), folded: { ok: 0, paused: 0, neutral: 0, waiting: [], unwatched: [], total: 0 }, remaining: 0 };
       return html`<div class="sections layout-${c.layout}">${this._renderSection(short, false)}</div>`;
     }
     const multi = v.sections.length > 1;
@@ -518,6 +519,7 @@ export class WatchforStatusCard extends LitElement {
     if (s.folded.paused) extra.push(t.paused(s.folded.paused));
     if (s.folded.neutral) extra.push(t.pending(s.folded.neutral));
     if (s.folded.waiting.length) extra.push(waitingLabel(this._lang, s.folded.waiting));
+    if (s.folded.unwatched.length) extra.push(unwatchedLabel(this._lang, s.folded.unwatched));
     const main = s.folded.ok ? t.moreUp(s.folded.ok, s.kind) : "";
     const label = [main, ...extra].filter(Boolean);
     const compact = this._config?.layout === "compact";

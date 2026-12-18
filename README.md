@@ -178,7 +178,7 @@ what happens on removal).
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
 | **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery is at or below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; TVs, speakers and consoles that are switched off don't count as offline (on by default; listed in the details as "not counted"; turn it off under *Device health and Zigbee* or in the dashboard's settings); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
-| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries. No false alarm after an update: "restart required" notices don't count, other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace |
+| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load, the recorder stops saving history (10 min), Home Assistant restarts unexpectedly twice in 24 hours | update entities, repairs, config entries, the recorder, a clean-stop flag. No false alarm after an update: "restart required" notices don't count (the Supervisor's "reboot required" is listed without counting), other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace. The Supervisor's own repairs (time sync, disk lifetime, an app that fails to start, a network storage mount) are already counted here |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
@@ -701,8 +701,8 @@ yourself by hand.
 - *Settings › Devices & services › WatchFor › ⋮ › Download diagnostics*:
   keys, tokens and ping URLs are redacted.
 - Repairs tell you when WatchFor Homes isn't available for your
-  organization yet, the home waits for a free slot or was removed in
-  WatchFor, watches are over the 64-check limit, a watch's sensors are gone
+  organization yet, this connection can't add the home (Reconnect), the
+  home waits for a free slot or was removed in WatchFor, watches are over the 64-check limit, a watch's sensors are gone
   from Home Assistant (replace, remove or wait), or more monitors are
   selected than Home Assistant shows.
 - Debug log: `logger: logs: custom_components.watchfor: debug`.

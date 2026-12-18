@@ -1382,6 +1382,31 @@ S["options"]["step"].pop("sensor_groups")
 S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
 S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
 
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama",
+    "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama, todėl WatchFor apie šias patikras jūsų neįspės. Kol ji taps prieinama, likite su 0.6.x – 0.7.0 sustabdo senus monitorius kiekvienai patikrai, ir jie imtų įspėti.\n\nJūsų patikros vis tiek tikrinamos Home Assistant, o jūsų monitoriai veikia toliau. Home Assistant kartą per dieną vėl paklausia WatchFor; ši pastaba dings, kai namai bus sukurti.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama, todėl WatchFor apie šias patikras jūsų neįspės. Kol ji taps prieinama, likite su 0.6.x – 0.7.0 sustabdo senus monitorius kiekvienai patikrai, ir jie imtų įspėti. Kai tai pasikeis, pasakys pastaba skiltyje Nustatymai › Taisymai.\n\nDar sukurta:\n{created}\n\n[Atidaryti WatchFor]({dashboard_url}). [Kas iškeliauja iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
+)
+S["issues"]["home_blocked"] = {
+    "title": "Šis WatchFor ryšys negali pridėti šių namų",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Prisijungti prie WatchFor iš naujo?",
+                "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nTaip būna, kai prisijungęs narys nėra savininkas ar administratorius, kai raktas tik skaitymui arba kai rakto „tik šie namai“ sukurtas kitam Home Assistant. Patvirtinkite ir prisijunkite iš naujo (arba įklijuokite naują raktą) kaip savininkas ar administratorius. Home Assistant taip pat kartą per dieną paklausia dar kartą.",
+            }
+        },
+        "abort": {"failed": "Nepavyko: {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor atsisakė pridėti šiuos namus: šis prisijungimas ar raktas negali pridėti namų (narys, kuris nėra savininkas ar administratorius, raktas tik skaitymui arba „tik šie namai“ raktas, sukurtas kitam Home Assistant). Prisijunkite kaip savininkas ar administratorius arba naudokite naują raktą."
+)
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

@@ -1372,6 +1372,31 @@ S["options"]["step"].pop("sensor_groups")
 S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
 S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
 
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes isn't available for your organization yet",
+    "description": "WatchFor Homes isn't available for {organization} yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert.\n\nYour watches are still checked in Home Assistant and your monitors keep working. Home Assistant asks WatchFor again once a day; this note goes away when the home is set up.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert. A note in Settings › Repairs says when this changes.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["issues"]["home_blocked"] = {
+    "title": "This WatchFor connection can't add this home",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Reconnect to WatchFor?",
+                "description": 'WatchFor refused to add the home of {organization}: {reason}\n\nThat happens with the sign-in of a member who isn\'t an owner or admin, a read-only key, or a "this home only" key made for another Home Assistant. Submit to sign in again (or paste a new key) as an owner or admin. Home Assistant also asks again once a day.',
+            }
+        },
+        "abort": {"failed": "Couldn't do it: {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor refused to add this home: this sign-in or key can't add homes (a member who isn't an owner or admin, a read-only key, or a \"this home only\" key made for another Home Assistant). Use an owner's or admin's sign-in, or a new key."
+)
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

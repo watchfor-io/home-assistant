@@ -168,7 +168,8 @@
       "invalid_auth": "That key doesn't work. Check that you copied the whole key and that it wasn't revoked.",
       "cannot_connect": "Can't reach WatchFor. Check the internet connection of Home Assistant and try again.",
       "unknown": "Something unexpected went wrong. Try again.",
-      "homes_busy": "WatchFor is busy right now (too many requests). Wait a moment and press Submit again: nothing was set up twice."
+      "homes_busy": "WatchFor is busy right now (too many requests). Wait a moment and press Submit again: nothing was set up twice.",
+      "home_refused": "WatchFor refused to add this home: this sign-in or key can't add homes (a member who isn't an owner or admin, a read-only key, or a \"this home only\" key made for another Home Assistant). Use an owner's or admin's sign-in, or a new key."
     },
     "abort": {
       "already_configured": "This WatchFor organization is already connected.",
@@ -194,7 +195,7 @@
       "created_home_more": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "created_home": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "created_home_paused": "**{home}** is in WatchFor, but the home is **paused** there: no alerts go out until you resume it ([open the home]({home_url})). Settings › Repairs reminds you until then.\n\n[What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_no_home": "WatchFor Homes isn't available for your organization yet, so WatchFor doesn't watch this home from outside yet. Your watches are checked in Home Assistant, and a note in Settings › Repairs says when this changes; Home Assistant asks WatchFor once a day.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_no_home": "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert. A note in Settings › Repairs says when this changes.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "created_read_only": "Your WatchFor monitors are now in Home Assistant. With a read-only connection WatchFor doesn't watch this home from outside.\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
     }
   },
@@ -1309,7 +1310,21 @@
     },
     "homes_unavailable": {
       "title": "WatchFor Homes isn't available for your organization yet",
-      "description": "WatchFor Homes isn't available for {organization} yet, so WatchFor doesn't watch this home from outside. Your watches are still checked in Home Assistant, and your monitors keep working.\n\nStay on WatchFor for Home Assistant 0.6.x until it is. Home Assistant asks WatchFor again once a day; this note goes away when the home is set up."
+      "description": "WatchFor Homes isn't available for {organization} yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert.\n\nYour watches are still checked in Home Assistant and your monitors keep working. Home Assistant asks WatchFor again once a day; this note goes away when the home is set up."
+    },
+    "home_blocked": {
+      "title": "This WatchFor connection can't add this home",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Reconnect to WatchFor?",
+            "description": "WatchFor refused to add the home of {organization}: {reason}\n\nThat happens with the sign-in of a member who isn't an owner or admin, a read-only key, or a \"this home only\" key made for another Home Assistant. Submit to sign in again (or paste a new key) as an owner or admin. Home Assistant also asks again once a day."
+          }
+        },
+        "abort": {
+          "failed": "Couldn't do it: {error}"
+        }
+      }
     }
   },
   "services": {

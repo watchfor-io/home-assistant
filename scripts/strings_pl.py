@@ -1367,5 +1367,30 @@ S["options"]["step"].pop("sensor_groups")
 S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
 S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
 
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji",
+    "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization}, więc WatchFor nie powiadomi Cię o tych obserwacjach. Do tego czasu zostań przy 0.6.x – 0.7.0 zatrzymuje stare monitory dla każdej obserwacji, a one zaczęłyby alarmować.\n\nTwoje obserwacje są nadal sprawdzane w Home Assistant, a Twoje monitory działają dalej. Home Assistant pyta WatchFor ponownie raz dziennie; ta uwaga zniknie, gdy dom zostanie skonfigurowany.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji, więc WatchFor nie powiadomi Cię o tych obserwacjach. Do tego czasu zostań przy 0.6.x – 0.7.0 zatrzymuje stare monitory dla każdej obserwacji, a one zaczęłyby alarmować. Uwaga w Ustawienia › Naprawy powie, kiedy to się zmieni.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+)
+S["issues"]["home_blocked"] = {
+    "title": "To połączenie z WatchFor nie może dodać tego domu",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Połączyć ponownie z WatchFor?",
+                "description": "WatchFor odmówił dodania domu organizacji {organization}: {reason}\n\nTak się dzieje przy logowaniu członka, który nie jest właścicielem ani administratorem, przy kluczu tylko do odczytu albo przy kluczu „tylko ten dom” utworzonym dla innego Home Assistant. Zatwierdź, aby zalogować się ponownie (lub wkleić nowy klucz) jako właściciel lub administrator. Home Assistant pyta też ponownie raz dziennie.",
+            }
+        },
+        "abort": {"failed": "Nie udało się: {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor odmówił dodania tego domu: to logowanie lub ten klucz nie może dodawać domów (członek, który nie jest właścicielem ani administratorem, klucz tylko do odczytu albo klucz „tylko ten dom” utworzony dla innego Home Assistant). Zaloguj się jako właściciel lub administrator albo użyj nowego klucza."
+)
+
 if __name__ == "__main__":
     write_language("pl", S)

@@ -109,6 +109,7 @@ from .report import (
     KIND_INTEGRATION,
     KIND_REMOVED,
     KIND_REPAIR,
+    KIND_RESTARTS,
     KIND_STALE,
     KIND_STATE,
     KIND_THRESHOLD,
@@ -416,6 +417,9 @@ PENDING_NOTHING: Final = "nothing_to_check"
 PENDING_SCHEDULE: Final = "schedule"
 PENDING_ZIGBEE: Final = "zigbee_waiting"
 PENDING_GONE: Final = "sensors_gone"
+# 0.7, the card only (never in a report): "Home Assistant online" without a
+# home in WatchFor, so nothing watches it from outside.
+PENDING_NO_HOME: Final = "no_home"
 PENDING_REASONS: Final = (
     PENDING_STARTING,
     PENDING_FIRST_CHECK,
@@ -1696,7 +1700,19 @@ class DeviceHealthEvaluator(Evaluator):
             # integration behind, a removed device its entry, and only the
             # owner can retire them.
             stuck_parts.append(
+                # 0.7: Z-Wave JS that lost its server or stick reads like the
+                # Zigbee coordinator does (an outage, never a move).
                 describe.text(
+                    self.lang,
+                    "zwave_stuck",
+                    integration=failed.name,
+                    since=describe.text(
+                        self.lang, "since", time=describe.format_time(failed.since, now)
+                    ),
+                    count=count,
+                )
+                if failed.domain == ZWAVE_DOMAIN
+                else describe.text(
                     self.lang,
                     "entry_stuck",
                     integration=failed.name,
@@ -2033,6 +2049,19 @@ def _covers_nothing(_: str) -> bool:
 # "Restart required" (the Marketplace after an update, HACS, others) asks for
 # a restart; nothing is broken.
 RESTART_REQUIRED: Final = "restart_required"
+# 0.7: the Supervisor's "reboot required" (settings that need a reboot): told
+# as a line that doesn't count, as Home Assistant's own restart notice.
+REBOOT_REQUIRED: Final = "issue_system_reboot_required"
+# 0.7: the recorder stopped saving history: a problem once it lasts this long.
+NOT_RECORDING_AFTER: Final = timedelta(minutes=10)
+# 0.7: unexpected restarts this many within 24 hours are a warning.
+RESTARTS_WARN_AT: Final = 2
+ZWAVE_DOMAIN: Final = "zwave_js"
+
+
+def _no_restarts(_: datetime) -> list[datetime]:
+    """Nobody keeps count (a preview, a test): no unexpected restarts."""
+    return []
 
 
 def _restart_notice(issue: ir.IssueEntry) -> bool:
@@ -2086,6 +2115,10 @@ class SystemHealthEvaluator(Evaluator):
         # device health's only then; otherwise it counts here, as it did
         # before 0.6.5 (never nowhere).
         self.covers_entry: Callable[[str], bool] = _covers_nothing
+        # 0.7: the unexpected restarts of the last 24 hours (the manager's
+        # RestartTracker) and since when the recorder hasn't been recording.
+        self.recent_restarts: Callable[[datetime], list[datetime]] = _no_restarts
+        self._not_recording_since: datetime | None = None
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2227,6 +2260,21 @@ class SystemHealthEvaluator(Evaluator):
                 continue
             if issue.domain == DOMAIN or _restart_notice(issue):
                 continue
+            if issue.domain == "hassio" and issue.translation_key == REBOOT_REQUIRED:
+                # Listed, never counted (like Home Assistant's own notice).
+                items.append(
+                    ReportItem(
+                        kind=KIND_REPAIR,
+                        ok=True,
+                        name=integration_name(self.hass, "hassio"),
+                        id=issue.issue_id,
+                        state=describe.text(self.lang, "reboot_required"),
+                        icon="mdi:restart",
+                        integration="hassio",
+                        quiet=True,
+                    )
+                )
+                continue
             if starting:
                 # Also one from before the restart (its "created" is old).
                 held = True
@@ -2316,6 +2364,32 @@ class SystemHealthEvaluator(Evaluator):
                     items=describe.join_items(self.lang, sorted(failing)),
                 )
             )
+        if (recorder := self._recorder(now, starting)) is not None:
+            problems += 1
+            parts.append(describe.text(self.lang, "recorder_stopped"))
+            items.append(recorder)
+        restarts = self.recent_restarts(now)
+        if len(restarts) >= RESTARTS_WARN_AT:
+            if starting:
+                held = True
+            else:
+                problems += 1
+                parts.append(
+                    describe.plural(self.lang, "restarts_unexpected", len(restarts))
+                )
+                items.append(
+                    ReportItem(
+                        kind=KIND_RESTARTS,
+                        ok=False,
+                        name="Home Assistant",
+                        state=describe.plural(
+                            self.lang, "restarts_item", len(restarts)
+                        ),
+                        since=min(restarts),
+                        icon="mdi:restart-alert",
+                        detail=describe.text(self.lang, "restarts_hint"),
+                    )
+                )
         if parts:
             return WatchResult(False, ". ".join(parts), problems, tuple(items))
         if held:
@@ -2333,7 +2407,46 @@ class SystemHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
-        return WatchResult(True, describe.text(self.lang, "system_ok"))
+        return WatchResult(
+            True, describe.text(self.lang, "system_ok"), items=tuple(items)
+        )
+
+    def _recorder(self, now: datetime, starting: bool) -> ReportItem | None:
+        """The recorder stopped saving history for 10 minutes (0.7).
+
+        Not while Home Assistant starts or the database is migrated (it
+        doesn't record then on purpose), nor without a recorder at all.
+        """
+        recording = True
+        if "recorder" in self.hass.config.components and not starting:
+            try:
+                from homeassistant.components.recorder import (  # noqa: PLC0415
+                    get_instance,
+                )
+                from homeassistant.components.recorder.util import (  # noqa: PLC0415
+                    async_migration_in_progress,
+                )
+
+                recording = async_migration_in_progress(self.hass) or bool(
+                    get_instance(self.hass).recording
+                )
+            except Exception:  # noqa: BLE001 - recorder not set up (yet)
+                recording = True
+        if recording:
+            self._not_recording_since = None
+            return None
+        since = self._not_recording_since = self._not_recording_since or now
+        if now - since < NOT_RECORDING_AFTER:
+            return None
+        return ReportItem(
+            kind=KIND_INTEGRATION,
+            ok=False,
+            name=integration_name(self.hass, "recorder"),
+            state=describe.text(self.lang, "recorder_not_recording"),
+            since=since,
+            icon="mdi:database-off",
+            integration="recorder",
+        )
 
 
 class ZigbeeEvaluator(Evaluator):

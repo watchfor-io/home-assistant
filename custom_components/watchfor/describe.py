@@ -187,6 +187,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** now reports to WatchFor as one home.",
         "home_headline_paused": "**{home}** is in WatchFor, but the home is **paused** there: no alerts go out until you resume it in WatchFor › Homes.",
         "home_headline_waiting": "**{home}** is in WatchFor and waits for a free home slot on your plan. Free one or upgrade: it starts by itself.",
+        "recorder_stopped": "Home Assistant stopped saving history — restart it to resume (history, logbook and Energy have gaps meanwhile)",
+        "recorder_not_recording": "Not recording",
+        "restarts_hint": "Check power or the SD card",
+        "restart_unexpected_log": "started again after an unexpected stop (a power cut or a crash?)",
+        "reboot_required": "Reboot required to apply settings",
+        "zwave_stuck": "{integration} offline {since} ({count} can't report) — check that the Z-Wave JS app or server and the Z-Wave stick are running",
         "legacy_title": "Your old WatchFor monitors",
         "key_scopes_write": "Choose the scope **Read + write** so Home Assistant can set up this home in WatchFor and acknowledge incidents.",
         "key_scopes_choice": "Choose its access:\n- **Read + write** (recommended): this home, your monitors, incidents and maintenance.\n- **Read + this home only**: Home Assistant changes this home and nothing else in WatchFor.\n- **Read only**: your monitors in Home Assistant, no home in WatchFor.",
@@ -351,6 +357,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** dabar praneša WatchFor kaip vieni namai.",
         "home_headline_paused": "**{home}** yra WatchFor, bet namai ten **pristabdyti**: įspėjimai nesiunčiami, kol jų neatnaujinsite WatchFor › Namai.",
         "home_headline_waiting": "**{home}** yra WatchFor ir laukia laisvos namų vietos jūsų plane. Atlaisvinkite vietą arba pakeiskite planą: namai pradės veikti patys.",
+        "recorder_stopped": "Home Assistant nustojo saugoti istoriją – paleiskite jį iš naujo, kad tęstų (istorijoje, žurnale ir Energijoje iki tol bus spragų)",
+        "recorder_not_recording": "Neįrašo",
+        "restarts_hint": "Patikrinkite maitinimą arba SD kortelę",
+        "restart_unexpected_log": "vėl pasileido po netikėto sustojimo (dingo elektra ar strigo?)",
+        "reboot_required": "Reikia perkrauti sistemą, kad įsigaliotų nustatymai",
+        "zwave_stuck": "{integration} neveikia {since} ({count} negali pranešti) – patikrinkite, ar veikia Z-Wave JS programa ar serveris ir Z-Wave adapteris",
         "legacy_title": "Jūsų seni WatchFor monitoriai",
         "key_scopes_write": "Pasirinkite teises **Skaityti + rašyti**, kad Home Assistant galėtų sukurti šiuos namus WatchFor ir perimti incidentus.",
         "key_scopes_choice": "Pasirinkite rakto teises:\n- **Skaityti + rašyti** (rekomenduojama): šie namai, jūsų monitoriai, incidentai ir priežiūra.\n- **Skaityti + tik šie namai**: Home Assistant keičia tik šiuos namus ir nieko daugiau WatchFor.\n- **Tik skaityti**: jūsų monitoriai Home Assistant, be namų WatchFor.",
@@ -509,6 +521,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** meldet sich jetzt als ein Zuhause bei WatchFor.",
         "home_headline_paused": "**{home}** ist in WatchFor, aber das Zuhause ist dort **pausiert**: Es gehen keine Alarme raus, bis du es unter WatchFor › Zuhause fortsetzt.",
         "home_headline_waiting": "**{home}** ist in WatchFor und wartet auf einen freien Platz für ein Zuhause in deinem Tarif. Gib einen frei oder wechsle den Tarif: Es startet von selbst.",
+        "recorder_stopped": "Home Assistant speichert keinen Verlauf mehr – starte es neu, damit es weitergeht (Verlauf, Logbuch und Energie haben bis dahin Lücken)",
+        "recorder_not_recording": "Zeichnet nicht auf",
+        "restarts_hint": "Prüfe die Stromversorgung oder die SD-Karte",
+        "restart_unexpected_log": "nach einem unerwarteten Stopp wieder gestartet (Stromausfall oder Absturz?)",
+        "reboot_required": "Neustart nötig, damit Einstellungen wirken",
+        "zwave_stuck": "{integration} offline {since} ({count} können nichts melden) – prüfe, ob die Z-Wave-JS-App bzw. der Server und der Z-Wave-Stick laufen",
         "legacy_title": "Deine alten WatchFor-Monitore",
         "key_scopes_write": "Wähle den Bereich **Lesen + Schreiben**, damit Home Assistant dieses Zuhause in WatchFor einrichten und Vorfälle quittieren kann.",
         "key_scopes_choice": "Wähle den Zugriff:\n- **Lesen + Schreiben** (empfohlen): dieses Zuhause, deine Monitore, Vorfälle und Wartung.\n- **Lesen + nur dieses Zuhause**: Home Assistant ändert dieses Zuhause und sonst nichts in WatchFor.\n- **Nur lesen**: deine Monitore in Home Assistant, kein Zuhause in WatchFor.",
@@ -670,6 +688,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** meldt zich nu als één huis bij WatchFor.",
         "home_headline_paused": "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat in WatchFor › Huizen.",
         "home_headline_waiting": "**{home}** staat in WatchFor en wacht op een vrije plek voor een huis in je abonnement. Maak er een vrij of kies een groter abonnement: het start vanzelf.",
+        "recorder_stopped": "Home Assistant slaat geen geschiedenis meer op – herstart het om verder te gaan (geschiedenis, logboek en Energie hebben tot dan gaten)",
+        "recorder_not_recording": "Neemt niet op",
+        "restarts_hint": "Controleer de stroomvoorziening of de SD-kaart",
+        "restart_unexpected_log": "opnieuw gestart na een onverwachte stop (stroomstoring of crash?)",
+        "reboot_required": "Herstart nodig om instellingen toe te passen",
+        "zwave_stuck": "{integration} offline {since} ({count} kunnen niets melden) – controleer of de Z-Wave JS-app of -server en de Z-Wave-stick draaien",
         "legacy_title": "Je oude WatchFor-monitors",
         "key_scopes_write": "Kies het bereik **Lezen + schrijven**, zodat Home Assistant dit huis in WatchFor kan instellen en incidenten kan bevestigen.",
         "key_scopes_choice": "Kies de toegang:\n- **Lezen + schrijven** (aanbevolen): dit huis, je monitors, incidenten en onderhoud.\n- **Lezen + alleen dit huis**: Home Assistant wijzigt dit huis en verder niets in WatchFor.\n- **Alleen lezen**: je monitors in Home Assistant, geen huis in WatchFor.",
@@ -831,6 +855,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** se signale maintenant à WatchFor comme une seule maison.",
         "home_headline_paused": "**{home}** est dans WatchFor, mais la maison y est **en pause** : aucune alerte ne part tant que vous ne la reprenez pas dans WatchFor › Maisons.",
         "home_headline_waiting": "**{home}** est dans WatchFor et attend une place de maison libre dans votre offre. Libérez-en une ou changez d’offre : elle démarre toute seule.",
+        "recorder_stopped": "Home Assistant n’enregistre plus l’historique – redémarrez-le pour reprendre (historique, journal et Énergie ont des trous en attendant)",
+        "recorder_not_recording": "N’enregistre pas",
+        "restarts_hint": "Vérifiez l’alimentation ou la carte SD",
+        "restart_unexpected_log": "a redémarré après un arrêt inattendu (coupure de courant ou plantage ?)",
+        "reboot_required": "Redémarrage requis pour appliquer des réglages",
+        "zwave_stuck": "{integration} hors ligne {since} ({count} ne peuvent rien signaler) – vérifiez que l’app ou le serveur Z-Wave JS et la clé Z-Wave fonctionnent",
         "legacy_title": "Vos anciens moniteurs WatchFor",
         "key_scopes_write": "Choisissez la portée **Lecture + écriture** pour que Home Assistant puisse configurer cette maison dans WatchFor et accuser réception des incidents.",
         "key_scopes_choice": "Choisissez son accès :\n- **Lecture + écriture** (recommandé) : cette maison, vos moniteurs, les incidents et la maintenance.\n- **Lecture + cette maison seulement** : Home Assistant modifie cette maison et rien d’autre dans WatchFor.\n- **Lecture seule** : vos moniteurs dans Home Assistant, pas de maison dans WatchFor.",
@@ -992,6 +1022,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** zgłasza się teraz do WatchFor jako jeden dom.",
         "home_headline_paused": "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz w WatchFor › Domy.",
         "home_headline_waiting": "**{home}** jest w WatchFor i czeka na wolne miejsce na dom w Twoim planie. Zwolnij je lub zmień plan: dom ruszy sam.",
+        "recorder_stopped": "Home Assistant przestał zapisywać historię – uruchom go ponownie, aby wznowić (historia, dziennik i Energia mają do tego czasu luki)",
+        "recorder_not_recording": "Nie zapisuje",
+        "restarts_hint": "Sprawdź zasilanie lub kartę SD",
+        "restart_unexpected_log": "uruchomił się ponownie po nieoczekiwanym zatrzymaniu (zanik prądu lub awaria?)",
+        "reboot_required": "Wymagany restart, aby zastosować ustawienia",
+        "zwave_stuck": "{integration} offline {since} ({count} nie mogą raportować) – sprawdź, czy działa aplikacja lub serwer Z-Wave JS i stick Z-Wave",
         "legacy_title": "Twoje stare monitory WatchFor",
         "key_scopes_write": "Wybierz zakres **Odczyt + zapis**, aby Home Assistant mógł skonfigurować ten dom w WatchFor i potwierdzać incydenty.",
         "key_scopes_choice": "Wybierz dostęp:\n- **Odczyt + zapis** (zalecane): ten dom, Twoje monitory, incydenty i konserwacja.\n- **Odczyt + tylko ten dom**: Home Assistant zmienia ten dom i nic więcej w WatchFor.\n- **Tylko odczyt**: Twoje monitory w Home Assistant, bez domu w WatchFor.",
@@ -1153,6 +1189,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** ahora informa a WatchFor como una sola casa.",
         "home_headline_paused": "**{home}** está en WatchFor, pero la casa está **en pausa** allí: no sale ninguna alerta hasta que la reanudes en WatchFor › Casas.",
         "home_headline_waiting": "**{home}** está en WatchFor y espera un hueco libre para una casa en tu plan. Libera uno o cambia de plan: empieza sola.",
+        "recorder_stopped": "Home Assistant dejó de guardar el historial: reinícialo para continuar (historial, registro y Energía tienen huecos mientras tanto)",
+        "recorder_not_recording": "No registra",
+        "restarts_hint": "Revisa la alimentación o la tarjeta SD",
+        "restart_unexpected_log": "volvió a arrancar tras una parada inesperada (¿corte de luz o fallo?)",
+        "reboot_required": "Hay que reiniciar para aplicar ajustes",
+        "zwave_stuck": "{integration} sin conexión {since} ({count} no pueden informar): comprueba que la app o el servidor de Z-Wave JS y el stick Z-Wave estén en marcha",
         "legacy_title": "Tus monitores antiguos de WatchFor",
         "key_scopes_write": "Elige el alcance **Lectura + escritura** para que Home Assistant pueda configurar esta casa en WatchFor y reconocer incidentes.",
         "key_scopes_choice": "Elige su acceso:\n- **Lectura + escritura** (recomendado): esta casa, tus monitores, incidentes y mantenimiento.\n- **Lectura + solo esta casa**: Home Assistant cambia esta casa y nada más en WatchFor.\n- **Solo lectura**: tus monitores en Home Assistant, sin casa en WatchFor.",
@@ -1314,6 +1356,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** passa a informar o WatchFor como uma só casa.",
         "home_headline_paused": "**{home}** está no WatchFor, mas a casa está **em pausa** lá: não sai nenhum alerta até a retomar em WatchFor › Casas.",
         "home_headline_waiting": "**{home}** está no WatchFor e aguarda um lugar livre para uma casa no seu plano. Liberte um ou mude de plano: começa sozinha.",
+        "recorder_stopped": "O Home Assistant deixou de guardar o histórico – reinicie-o para retomar (histórico, registo e Energia ficam com falhas entretanto)",
+        "recorder_not_recording": "Não está a gravar",
+        "restarts_hint": "Verifique a alimentação ou o cartão SD",
+        "restart_unexpected_log": "voltou a arrancar após uma paragem inesperada (falha de energia ou falha do sistema?)",
+        "reboot_required": "É preciso reiniciar para aplicar definições",
+        "zwave_stuck": "{integration} offline {since} ({count} não conseguem comunicar) – verifique se a app ou o servidor Z-Wave JS e a pen Z-Wave estão a funcionar",
         "legacy_title": "Os seus monitores antigos do WatchFor",
         "key_scopes_write": "Escolha o âmbito **Leitura + escrita** para que o Home Assistant possa configurar esta casa no WatchFor e assumir incidentes.",
         "key_scopes_choice": "Escolha o acesso:\n- **Leitura + escrita** (recomendado): esta casa, os seus monitores, incidentes e manutenção.\n- **Leitura + só esta casa**: o Home Assistant altera esta casa e mais nada no WatchFor.\n- **Só leitura**: os seus monitores no Home Assistant, sem casa no WatchFor.",
@@ -1475,6 +1523,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_headline": "**{home}** agora informa o WatchFor como uma casa só.",
         "home_headline_paused": "**{home}** está no WatchFor, mas a casa está **pausada** lá: nenhum alerta sai até você retomá-la em WatchFor › Casas.",
         "home_headline_waiting": "**{home}** está no WatchFor e aguarda uma vaga livre para uma casa no seu plano. Libere uma ou mude de plano: ela começa sozinha.",
+        "recorder_stopped": "O Home Assistant parou de salvar o histórico – reinicie-o para retomar (histórico, registro e Energia ficam com falhas enquanto isso)",
+        "recorder_not_recording": "Não está gravando",
+        "restarts_hint": "Verifique a alimentação ou o cartão SD",
+        "restart_unexpected_log": "reiniciou depois de uma parada inesperada (queda de energia ou travamento?)",
+        "reboot_required": "É preciso reiniciar para aplicar configurações",
+        "zwave_stuck": "{integration} offline {since} ({count} não conseguem informar) – verifique se o app ou o servidor Z-Wave JS e o stick Z-Wave estão funcionando",
         "legacy_title": "Seus monitores antigos do WatchFor",
         "key_scopes_write": "Escolha o escopo **Leitura + gravação** para que o Home Assistant possa configurar esta casa no WatchFor e reconhecer incidentes.",
         "key_scopes_choice": "Escolha o acesso:\n- **Leitura + gravação** (recomendado): esta casa, seus monitores, incidentes e manutenção.\n- **Leitura + só esta casa**: o Home Assistant altera esta casa e nada mais no WatchFor.\n- **Somente leitura**: seus monitores no Home Assistant, sem casa no WatchFor.",
@@ -1681,6 +1735,14 @@ def text(lang: str, key: str, **kwargs: Any) -> str:
 _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
     # CLDR plural categories per language (see plural_category).
     "en": {
+        "restarts_unexpected": {
+            "one": "Home Assistant restarted unexpectedly {n} time today — check power or the SD card",
+            "other": "Home Assistant restarted unexpectedly {n} times today — check power or the SD card",
+        },
+        "restarts_item": {
+            "one": "Restarted unexpectedly {n} time today",
+            "other": "Restarted unexpectedly {n} times today",
+        },
         "legacy_removed": {
             "=1": "Your old WatchFor monitor was replaced by this home.",
             "one": "Your {n} old WatchFor monitor was replaced by this home.",
@@ -1733,6 +1795,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} day", "other": "{n} days"},
     },
     "lt": {
+        "restarts_unexpected": {
+            "one": "Home Assistant šiandien netikėtai persikrovė {n} kartą – patikrinkite maitinimą arba SD kortelę",
+            "few": "Home Assistant šiandien netikėtai persikrovė {n} kartus – patikrinkite maitinimą arba SD kortelę",
+            "other": "Home Assistant šiandien netikėtai persikrovė {n} kartų – patikrinkite maitinimą arba SD kortelę",
+        },
+        "restarts_item": {
+            "one": "Šiandien netikėtai persikrovė {n} kartą",
+            "few": "Šiandien netikėtai persikrovė {n} kartus",
+            "other": "Šiandien netikėtai persikrovė {n} kartų",
+        },
         "legacy_removed": {
             "=1": "Jūsų senąjį WatchFor monitorių pakeitė šie namai.",
             "one": "Jūsų {n} senąjį WatchFor monitorių pakeitė šie namai.",
@@ -1811,6 +1883,14 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} dieną", "few": "{n} dienas", "other": "{n} dienų"},
     },
     "de": {
+        "restarts_unexpected": {
+            "one": "Home Assistant ist heute {n}-mal unerwartet neu gestartet – prüfe die Stromversorgung oder die SD-Karte",
+            "other": "Home Assistant ist heute {n}-mal unerwartet neu gestartet – prüfe die Stromversorgung oder die SD-Karte",
+        },
+        "restarts_item": {
+            "one": "Heute {n}-mal unerwartet neu gestartet",
+            "other": "Heute {n}-mal unerwartet neu gestartet",
+        },
         "legacy_removed": {
             "=1": "Dein alter WatchFor-Monitor wurde durch dieses Zuhause ersetzt.",
             "one": "Dein {n} alter WatchFor-Monitor wurde durch dieses Zuhause ersetzt.",
@@ -1863,6 +1943,14 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} Tag", "other": "{n} Tagen"},
     },
     "nl": {
+        "restarts_unexpected": {
+            "one": "Home Assistant is vandaag {n} keer onverwacht herstart – controleer de stroomvoorziening of de SD-kaart",
+            "other": "Home Assistant is vandaag {n} keer onverwacht herstart – controleer de stroomvoorziening of de SD-kaart",
+        },
+        "restarts_item": {
+            "one": "Vandaag {n} keer onverwacht herstart",
+            "other": "Vandaag {n} keer onverwacht herstart",
+        },
         "legacy_removed": {
             "=1": "Je oude WatchFor-monitor is vervangen door dit huis.",
             "one": "Je {n} oude WatchFor-monitor is vervangen door dit huis.",
@@ -1915,6 +2003,14 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} dag", "other": "{n} dagen"},
     },
     "fr": {
+        "restarts_unexpected": {
+            "one": "Home Assistant a redémarré de façon inattendue {n} fois aujourd’hui – vérifiez l’alimentation ou la carte SD",
+            "other": "Home Assistant a redémarré de façon inattendue {n} fois aujourd’hui – vérifiez l’alimentation ou la carte SD",
+        },
+        "restarts_item": {
+            "one": "Redémarré de façon inattendue {n} fois aujourd’hui",
+            "other": "Redémarré de façon inattendue {n} fois aujourd’hui",
+        },
         "legacy_removed": {
             "=1": "Votre ancien moniteur WatchFor a été remplacé par cette maison.",
             "one": "Votre {n} ancien moniteur WatchFor a été remplacé par cette maison.",
@@ -1967,6 +2063,16 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} jour", "other": "{n} jours"},
     },
     "pl": {
+        "restarts_unexpected": {
+            "one": "Home Assistant dziś nieoczekiwanie uruchomił się ponownie {n} raz – sprawdź zasilanie lub kartę SD",
+            "few": "Home Assistant dziś nieoczekiwanie uruchomił się ponownie {n} razy – sprawdź zasilanie lub kartę SD",
+            "many": "Home Assistant dziś nieoczekiwanie uruchomił się ponownie {n} razy – sprawdź zasilanie lub kartę SD",
+        },
+        "restarts_item": {
+            "one": "Dziś nieoczekiwanie uruchomiony ponownie {n} raz",
+            "few": "Dziś nieoczekiwanie uruchomiony ponownie {n} razy",
+            "many": "Dziś nieoczekiwanie uruchomiony ponownie {n} razy",
+        },
         "legacy_removed": {
             "=1": "Twój stary monitor WatchFor został zastąpiony przez ten dom.",
             "one": "Twój {n} stary monitor WatchFor został zastąpiony przez ten dom.",
@@ -2041,6 +2147,14 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} dzień", "few": "{n} dni", "many": "{n} dni"},
     },
     "es": {
+        "restarts_unexpected": {
+            "one": "Home Assistant se reinició inesperadamente {n} vez hoy: revisa la alimentación o la tarjeta SD",
+            "other": "Home Assistant se reinició inesperadamente {n} veces hoy: revisa la alimentación o la tarjeta SD",
+        },
+        "restarts_item": {
+            "one": "Reiniciado inesperadamente {n} vez hoy",
+            "other": "Reiniciado inesperadamente {n} veces hoy",
+        },
         "legacy_removed": {
             "=1": "Esta casa ha sustituido a tu monitor antiguo de WatchFor.",
             "one": "Esta casa ha sustituido a tu {n} monitor antiguo de WatchFor.",
@@ -2096,6 +2210,14 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} día", "other": "{n} días"},
     },
     "pt": {
+        "restarts_unexpected": {
+            "one": "O Home Assistant reiniciou inesperadamente {n} vez hoje – verifique a alimentação ou o cartão SD",
+            "other": "O Home Assistant reiniciou inesperadamente {n} vezes hoje – verifique a alimentação ou o cartão SD",
+        },
+        "restarts_item": {
+            "one": "Reiniciou inesperadamente {n} vez hoje",
+            "other": "Reiniciou inesperadamente {n} vezes hoje",
+        },
         "legacy_removed": {
             "=1": "O seu monitor antigo do WatchFor foi substituído por esta casa.",
             "one": "O seu {n} monitor antigo do WatchFor foi substituído por esta casa.",
@@ -2151,6 +2273,14 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "day": {"one": "{n} dia", "other": "{n} dias"},
     },
     "pt-BR": {
+        "restarts_unexpected": {
+            "one": "O Home Assistant reiniciou inesperadamente {n} vez hoje – verifique a alimentação ou o cartão SD",
+            "other": "O Home Assistant reiniciou inesperadamente {n} vezes hoje – verifique a alimentação ou o cartão SD",
+        },
+        "restarts_item": {
+            "one": "Reiniciou inesperadamente {n} vez hoje",
+            "other": "Reiniciou inesperadamente {n} vezes hoje",
+        },
         "legacy_removed": {
             "=1": "Seu monitor antigo do WatchFor foi substituído por esta casa.",
             "one": "Seu {n} monitor antigo do WatchFor foi substituído por esta casa.",

@@ -18,7 +18,6 @@ from custom_components.watchfor.api import (
     HomeRecipient,
     HomeTestResult,
     WatchForError,
-    WatchForForbiddenError,
     WatchForNotFoundError,
 )
 from custom_components.watchfor.const import CONF_HOME
@@ -300,18 +299,11 @@ async def test_telegram_not_paired_in_time(
     assert "doesn't open" in result["description_placeholders"]["result"]
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        WatchForNotFoundError("Not found", status=404),
-        WatchForForbiddenError("Forbidden", status=403),
-    ],
-)
 async def test_no_homes_for_the_organization(
-    hass: HomeAssistant, mock_client: MockClient, error: Exception
+    hass: HomeAssistant, mock_client: MockClient
 ) -> None:
-    """``POST /homes`` 404/403: an entry without a home, asked again daily."""
-    mock_client.create_home.side_effect = error
+    """``POST /homes`` 404: an entry without a home, asked again daily."""
+    mock_client.create_home.side_effect = WatchForNotFoundError("Not found", status=404)
     result = await _watched(hass)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["description"] == "created_no_home"
@@ -337,7 +329,7 @@ async def test_no_home_now_asks_to_submit_again(
 ) -> None:
     """An outage, a refusal or an answer without a token: nothing made, again.
 
-    Not "no homes" (that is 404/403 only): the package form comes back with
+    Not "no homes" (that is 404 only): the package form comes back with
     the choices kept, and the next submit sets the home up.
     """
     mock_client.create_home.side_effect = answer.get("side_effect")

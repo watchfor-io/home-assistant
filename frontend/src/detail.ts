@@ -443,6 +443,20 @@ export class WatchforDetail extends LitElement {
       .items li.quiet {
         color: var(--wf-text2);
       }
+      /* 0.7: a System health row of its own: name and state, what to do under them. */
+      .items li.said {
+        flex-wrap: wrap;
+      }
+      .items li.said .s {
+        white-space: normal;
+        text-align: end;
+      }
+      .items li.said .d {
+        flex-basis: 100%;
+        padding-inline-start: 28px;
+        font-size: var(--wf-fs-s);
+        color: var(--wf-text2);
+      }
       .items li.quiet .s {
         white-space: normal;
         text-align: end;
@@ -989,6 +1003,10 @@ export class WatchforDetail extends LitElement {
     // Offline TVs, speakers and consoles left out by the switch: listed quietly, not counted.
     const quiet = quietItems(w);
     const quietRows = quiet.map((x) => {
+      // 0.7: an info line (Supervisor: "Reboot required to apply settings"): said, never counted.
+      if (x.kind === "repair") {
+        return html`<li class="line quiet">${icon(x.icon ?? ICONS.ha)}<span class="n">${x.name}</span><span class="s">${[x.state, t.notCounted].filter(Boolean).join(" · ")}</span></li>`;
+      }
       const kind = mediaKind(x.hint) ?? "tv";
       return html`<li class="line quiet" title=${sinceLabel(x.sinceMs, now, t, lang) ?? ""}>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.probablyOff(kind)} · ${t.notCounted}</span></li>`;
     });
@@ -1010,7 +1028,9 @@ export class WatchforDetail extends LitElement {
       // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
       if (item?.kind === "watches" && item.watchState === "unknown") {
         const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now);
-        return why ? html`<div><div class="note pend" role="note">${icon(ICONS.pending, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;
+        // 0.7: not watched from outside (no home) is no "pending": a cloud, not a clock.
+        const whyIcon = w.pending === "no_home" ? ICONS.cloudOff : ICONS.pending;
+        return why ? html`<div><div class="note pend" role="note">${icon(whyIcon, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;
       }
       // 0.6.6: "What's wrong" only when something is; an OK watch says what it checks.
       const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
@@ -1042,6 +1062,15 @@ export class WatchforDetail extends LitElement {
           }
           const kind = mediaKind(x.hint);
           const when = sinceLabel(x.sinceMs, now, t, lang, h12);
+          // 0.7: a System health row of its own (no config entry): its state, since when, and what to do.
+          if (x.state) {
+            return html`<li class="line said" title=${when ?? ""}>
+              ${icon(x.icon ?? kindIcon(x.kind))}
+              <span class="n">${x.name}</span>
+              <span class="s">${x.state}</span>
+              ${x.note ? html`<span class="d">${x.note}</span>` : nothing}
+            </li>`;
+          }
           return html`<li class="line">
             ${icon(kindIcon(x.kind))}
             ${x.entityId

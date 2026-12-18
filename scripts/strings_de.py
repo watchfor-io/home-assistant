@@ -1365,5 +1365,30 @@ S["options"]["step"].pop("sensor_groups")
 S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
 S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
 
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes ist für deine Organisation noch nicht verfügbar",
+    "description": "WatchFor Homes ist für {organization} noch nicht verfügbar, darum alarmiert dich WatchFor zu diesen Prüfungen nicht. Bleib bis dahin bei 0.6.x – 0.7.0 stoppt die alten Monitore pro Prüfung, und sie würden Alarm geben.\n\nDeine Prüfungen laufen weiter in Home Assistant, und deine Monitore arbeiten weiter. Home Assistant fragt WatchFor einmal am Tag erneut; dieser Hinweis verschwindet, sobald das Zuhause eingerichtet ist.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes ist für deine Organisation noch nicht verfügbar, darum alarmiert dich WatchFor zu diesen Prüfungen nicht. Bleib bis dahin bei 0.6.x – 0.7.0 stoppt die alten Monitore pro Prüfung, und sie würden Alarm geben. Ein Hinweis unter Einstellungen › Reparaturen sagt Bescheid, wenn sich das ändert.\n\nAußerdem angelegt:\n{created}\n\n[WatchFor öffnen]({dashboard_url}). [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** drücken."
+)
+S["issues"]["home_blocked"] = {
+    "title": "Diese WatchFor-Verbindung kann dieses Zuhause nicht hinzufügen",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Neu mit WatchFor verbinden?",
+                "description": "WatchFor hat abgelehnt, das Zuhause von {organization} hinzuzufügen: {reason}\n\nDas passiert mit der Anmeldung eines Mitglieds, das weder Eigentümer noch Admin ist, mit einem Nur-Lese-Schlüssel oder mit einem Schlüssel „nur dieses Zuhause“, der für ein anderes Home Assistant erstellt wurde. Bestätige, um dich als Eigentümer oder Admin neu anzumelden (oder einen neuen Schlüssel einzufügen). Home Assistant fragt außerdem einmal am Tag erneut.",
+            }
+        },
+        "abort": {"failed": "Das hat nicht geklappt: {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor hat abgelehnt, dieses Zuhause hinzuzufügen: Diese Anmeldung oder dieser Schlüssel kann keine Zuhause hinzufügen (ein Mitglied, das weder Eigentümer noch Admin ist, ein Nur-Lese-Schlüssel oder ein Schlüssel „nur dieses Zuhause“ für ein anderes Home Assistant). Melde dich als Eigentümer oder Admin an oder nimm einen neuen Schlüssel."
+)
+
 if __name__ == "__main__":
     write_language("de", S)

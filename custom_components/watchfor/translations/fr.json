@@ -168,7 +168,8 @@
       "invalid_auth": "Cette clé ne fonctionne pas. Vérifiez que vous avez copié la clé entière et qu'elle n'a pas été révoquée.",
       "cannot_connect": "Impossible de joindre WatchFor. Vérifiez la connexion Internet de Home Assistant et réessayez.",
       "unknown": "Une erreur inattendue s'est produite. Réessayez.",
-      "homes_busy": "WatchFor est occupé pour le moment (trop de requêtes). Patientez un instant et cliquez de nouveau sur Valider : rien n'a été configuré deux fois."
+      "homes_busy": "WatchFor est occupé pour le moment (trop de requêtes). Patientez un instant et cliquez de nouveau sur Valider : rien n'a été configuré deux fois.",
+      "home_refused": "WatchFor a refusé d’ajouter cette maison : cette connexion ou cette clé ne peut pas ajouter de maison (un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison seulement » créée pour un autre Home Assistant). Connectez-vous en tant que propriétaire ou administrateur, ou utilisez une nouvelle clé."
     },
     "abort": {
       "already_configured": "Cette organisation WatchFor est déjà connectée.",
@@ -194,7 +195,7 @@
       "created_home_more": "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nAussi créé :\n{created}\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**.",
       "created_home": "WatchFor surveille maintenant **{home}** comme une seule maison : une connexion et un rapport pour toutes les surveillances. [Ouvrir la maison dans WatchFor]({home_url}).\n\nLes alertes sont envoyées par WatchFor lui-même : elles arrivent même quand le courant ou Internet tombe à la maison. [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Passer et terminer**.",
       "created_home_paused": "**{home}** est dans WatchFor, mais la maison y est **en pause** : aucune alerte ne part tant que vous ne la reprenez pas ([ouvrir la maison]({home_url})). D'ici là, Paramètres › Réparations vous le rappelle.\n\n[Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**.",
-      "created_no_home": "WatchFor Homes n'est pas encore disponible pour votre organisation : WatchFor ne surveille donc pas encore cette maison de l'extérieur. Vos surveillances sont vérifiées dans Home Assistant, et une note dans Paramètres › Réparations vous prévient quand cela change ; Home Assistant interroge WatchFor une fois par jour.\n\nÉgalement créé :\n{created}\n\n[Ouvrir WatchFor]({dashboard_url}). [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**.",
+      "created_no_home": "WatchFor Homes n’est pas encore disponible pour votre organisation, donc WatchFor ne vous alertera pas pour ces surveillances. Restez sur 0.6.x d’ici là – 0.7.0 arrête les anciens moniteurs par surveillance, et ils déclencheraient des alertes. Une note dans Paramètres › Réparations vous dira quand cela change.\n\nÉgalement créé :\n{created}\n\n[Ouvrir WatchFor]({dashboard_url}). [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Ignorer et terminer**.",
       "created_read_only": "Vos moniteurs WatchFor sont maintenant dans Home Assistant. Avec une connexion en lecture seule, WatchFor ne surveille pas cette maison de l'extérieur.\n\n[Ouvrir WatchFor]({dashboard_url}). [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**."
     }
   },
@@ -1308,8 +1309,22 @@
       "description": "WatchFor a donné à Home Assistant un lien de capture d'écran pour {monitor} qui n'est pas sur le stockage de WatchFor ({host}) : Home Assistant ne l'a donc pas ouvert et continue d'afficher la dernière capture. Cette note disparaît dès qu'une capture se charge."
     },
     "homes_unavailable": {
-      "title": "WatchFor Homes n'est pas encore disponible pour votre organisation",
-      "description": "WatchFor Homes n'est pas encore disponible pour {organization}, donc WatchFor ne surveille pas cette maison de l'extérieur. Vos surveillances sont toujours vérifiées dans Home Assistant, et vos moniteurs continuent de fonctionner.\n\nRestez sur WatchFor pour Home Assistant 0.6.x d'ici là. Home Assistant interroge à nouveau WatchFor une fois par jour ; cette note disparaît quand la maison est configurée."
+      "title": "WatchFor Homes n’est pas encore disponible pour votre organisation",
+      "description": "WatchFor Homes n’est pas encore disponible pour {organization}, donc WatchFor ne vous alertera pas pour ces surveillances. Restez sur 0.6.x d’ici là – 0.7.0 arrête les anciens moniteurs par surveillance, et ils déclencheraient des alertes.\n\nVos surveillances sont toujours vérifiées dans Home Assistant et vos moniteurs continuent de fonctionner. Home Assistant redemande à WatchFor une fois par jour ; cette note disparaît dès que la maison est configurée."
+    },
+    "home_blocked": {
+      "title": "Cette connexion WatchFor ne peut pas ajouter cette maison",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Se reconnecter à WatchFor ?",
+            "description": "WatchFor a refusé d’ajouter la maison de {organization} : {reason}\n\nCela arrive avec la connexion d’un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison seulement » créée pour un autre Home Assistant. Validez pour vous reconnecter (ou coller une nouvelle clé) en tant que propriétaire ou administrateur. Home Assistant redemande aussi une fois par jour."
+          }
+        },
+        "abort": {
+          "failed": "Impossible : {error}"
+        }
+      }
     }
   },
   "services": {

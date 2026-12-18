@@ -144,6 +144,7 @@ async def test_status_payload(
         "watches",
         "home",
         "homes_unavailable",
+        "home_blocked",
         "access",
         "host",
         "extras",
@@ -155,6 +156,7 @@ async def test_status_payload(
     # 0.7: the home, what the connection may change, Homes available.
     assert entry["access"] == "write"
     assert entry["homes_unavailable"] is False
+    assert entry["home_blocked"] is False
     assert entry["home"] == {
         "state": "active",
         "url": f"{DASH}/homes/{HOME_ID}",

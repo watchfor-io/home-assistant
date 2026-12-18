@@ -1372,5 +1372,30 @@ S["options"]["step"].pop("sensor_groups")
 S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
 S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
 
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "O WatchFor Homes ainda não está disponível para a sua organização",
+    "description": "O WatchFor Homes ainda não está disponível para {organization}, por isso o WatchFor não o vai alertar sobre estas verificações. Fique na 0.6.x até lá – a 0.7.0 para os monitores antigos por verificação, e eles iriam alertar.\n\nAs suas verificações continuam a ser feitas no Home Assistant e os seus monitores continuam a funcionar. O Home Assistant volta a perguntar ao WatchFor uma vez por dia; esta nota desaparece quando a casa estiver configurada.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "O WatchFor Homes ainda não está disponível para a sua organização, por isso o WatchFor não o vai alertar sobre estas verificações. Fique na 0.6.x até lá – a 0.7.0 para os monitores antigos por verificação, e eles iriam alertar. Uma nota em Definições › Reparações avisa quando isto mudar.\n\nTambém criado:\n{created}\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher divisões, pode simplesmente premir **Ignorar e terminar**."
+)
+S["issues"]["home_blocked"] = {
+    "title": "Esta ligação ao WatchFor não pode adicionar esta casa",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Voltar a ligar ao WatchFor?",
+                "description": "O WatchFor recusou adicionar a casa de {organization}: {reason}\n\nIsso acontece com o início de sessão de um membro que não é proprietário nem administrador, com uma chave só de leitura ou com uma chave «só esta casa» criada para outro Home Assistant. Confirme para voltar a iniciar sessão (ou colar uma chave nova) como proprietário ou administrador. O Home Assistant também volta a perguntar uma vez por dia.",
+            }
+        },
+        "abort": {"failed": "Não foi possível: {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "O WatchFor recusou adicionar esta casa: este início de sessão ou esta chave não pode adicionar casas (um membro que não é proprietário nem administrador, uma chave só de leitura ou uma chave «só esta casa» criada para outro Home Assistant). Inicie sessão como proprietário ou administrador, ou use uma chave nova."
+)
+
 if __name__ == "__main__":
     write_language("pt", S)

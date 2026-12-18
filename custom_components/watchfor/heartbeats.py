@@ -100,9 +100,11 @@ from .home import (
 from .home_report import REFRESH_SECONDS
 from .host import HostMonitor
 from .report import card_items
+from .restarts import RestartTracker
 from .safety import SafetySensors
 from .watches import (
     PENDING_FIRST_CHECK,
+    PENDING_NO_HOME,
     BackupEvaluator,
     CustomEvaluator,
     DeviceHealthEvaluator,
@@ -299,6 +301,8 @@ class HeartbeatManager:
         self.safety = SafetySensors(hass, entry)
         # Host resources (0.7): CPU, memory, disk and database of this machine.
         self.host = HostMonitor(hass, entry, self.home.host_changed)
+        # Unexpected restarts (0.7): System health counts them.
+        self.restarts = RestartTracker(hass, entry.entry_id)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -344,6 +348,7 @@ class HeartbeatManager:
             # An integration that can't reach its device is device health's
             # only while device health watches it (0.6.5).
             system.covers_entry = self._device_health_covers
+            system.recent_restarts = self.restarts.recent
             return system
         if key == PRESET_ZIGBEE:
             return ZigbeeEvaluator(self.hass, key, name, options)
@@ -375,6 +380,9 @@ class HeartbeatManager:
         )
         await self.gone.async_load()
         self.gone.drop_stale_issues()
+        # Set up while Home Assistant starts (never a reload): a stop that
+        # wasn't clean before it counts.
+        await self.restarts.async_start(starting=self.booted_at is not None)
         for key, spec in self._enabled_keys().items():
             evaluator = self._evaluator(key, spec)
             runner = Runner(
@@ -391,10 +399,7 @@ class HeartbeatManager:
                 )
             if isinstance(evaluator, DeviceHealthEvaluator):
                 self._watch_for_changes(runner)
-        if PRESET_ALIVE in self.runners:
-            # The home's alive ping says it (it runs even while the WatchFor
-            # API is unreachable): shown as OK here.
-            self.runners[PRESET_ALIVE].result = WatchResult(True, "")
+        self._sync_alive()
         async_ensure_home_pinger(self.hass, self.entry)
         # A planned-restart window is removed once Home Assistant is back.
         self._unsubs.append(
@@ -615,8 +620,27 @@ class HeartbeatManager:
         )
         async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED)
 
-    # For the home (its state, its registration).
-    notify = _notify
+    @callback
+    def notify(self) -> None:
+        """The home changed (registered, removed, refused, a new state)."""
+        self._sync_alive()
+        self._notify()
+
+    @callback
+    def _sync_alive(self) -> None:
+        """Home Assistant online: OK with a home, else not watched at all.
+
+        With a home its alive ping says it (it runs even while the WatchFor
+        API is unreachable). Without one nothing pings WatchFor, so it is
+        never shown as OK.
+        """
+        if (runner := self.runners.get(PRESET_ALIVE)) is None:
+            return
+        runner.result = (
+            WatchResult(True, "")
+            if self.home.active
+            else WatchResult(None, "", pending=PENDING_NO_HOME)
+        )
 
     # ------------------------------------------------------------- evaluating
 

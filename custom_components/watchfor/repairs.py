@@ -34,7 +34,7 @@ from .gone import (
     WAITING_ISSUE_PREFIX,
     GoneSensors,
 )
-from .home import ISSUE_UNMERGED
+from .home import ISSUE_HOME_BLOCKED, ISSUE_UNMERGED
 from .safety import (
     ISSUE_PREFIX as SAFETY_ISSUE_PREFIX,
     add_to_watch,
@@ -51,6 +51,16 @@ from .z2m import (
 )
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _opening(user_input: dict[str, Any] | None) -> bool:
+    """The fix flow just opened: show its form (never act on the first call).
+
+    Home Assistant (2026.x) opens a fix flow's first step with
+    ``{"issue_id": …}`` as its input, older versions with nothing; a submit
+    of an empty form is ``{}``.
+    """
+    return user_input is None or "issue_id" in user_input
 
 
 class AbandonedIntegrationFlow(RepairsFlow):
@@ -409,7 +419,7 @@ class NewSensorFlow(RepairsFlow):
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
         """Confirm."""
-        if user_input is None:
+        if _opening(user_input):
             return self.async_show_form(
                 step_id="init",
                 data_schema=probatio.Schema({}),
@@ -662,7 +672,7 @@ class NewSafetySensorFlow(RepairsFlow):
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
         """Confirm; the watch takes the sensor."""
-        if user_input is None:
+        if _opening(user_input):
             return self.async_show_form(
                 step_id="init",
                 data_schema=probatio.Schema({}),
@@ -694,7 +704,7 @@ class RegroupHomeFlow(RepairsFlow):
     ) -> RepairsFlowResult:
         """Confirm; the entry reloads and registers its home again."""
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        if user_input is None:
+        if _opening(user_input):
             return self.async_show_form(
                 step_id="init",
                 data_schema=probatio.Schema({}),
@@ -710,6 +720,32 @@ class RegroupHomeFlow(RepairsFlow):
         data.pop(CONF_HOME, None)
         self.hass.config_entries.async_update_entry(entry, data=data)
         self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_create_entry(data={})
+
+
+class ReconnectFlow(RepairsFlow):
+    """WatchFor refused to add the home (403): sign in again, or a new key."""
+
+    def __init__(self, entry_id: str) -> None:
+        """Remember the entry."""
+        self.entry_id = entry_id
+
+    async def async_step_init(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Confirm; Home Assistant's re-authentication takes over."""
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is None or entry.domain != DOMAIN:
+            return self.async_abort(
+                reason="failed", description_placeholders={"error": "not found"}
+            )
+        if _opening(user_input):
+            return self.async_show_form(
+                step_id="init",
+                data_schema=probatio.Schema({}),
+                description_placeholders={"organization": markdown_text(entry.title)},
+            )
+        entry.async_start_reauth(self.hass)
         return self.async_create_entry(data={})
 
 
@@ -744,6 +780,8 @@ async def async_create_fix_flow(
         return Z2mAvailabilityFlow(entry_id)
     if issue_id.startswith(f"{ISSUE_UNMERGED}_"):
         return RegroupHomeFlow(entry_id)
+    if issue_id.startswith(f"{ISSUE_HOME_BLOCKED}_"):
+        return ReconnectFlow(entry_id)
     if issue_id.startswith(f"{SAFETY_ISSUE_PREFIX}_"):
         return NewSafetySensorFlow(*issue_data(data))
     if issue_id.startswith(f"{STUCK_ISSUE_PREFIX}_"):

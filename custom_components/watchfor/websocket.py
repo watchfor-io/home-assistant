@@ -342,6 +342,9 @@ def build_entry_payload(
         # 0.7: no homes for this organization yet (nothing goes to WatchFor),
         # and what the connection may change there (write, home_only, read).
         "homes_unavailable": runtime.heartbeats.home.unavailable,
+        # POST /homes said 403: this connection can't add the home (Repairs
+        # offers to reconnect).
+        "home_blocked": runtime.heartbeats.home.blocked,
         "access": runtime.access,
         # 0.7: the machine Home Assistant runs on (the Host tile and dialog).
         "host": {

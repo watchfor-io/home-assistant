@@ -1373,5 +1373,30 @@ S["options"]["step"].pop("sensor_groups")
 S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
 S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
 
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes n’est pas encore disponible pour votre organisation",
+    "description": "WatchFor Homes n’est pas encore disponible pour {organization}, donc WatchFor ne vous alertera pas pour ces surveillances. Restez sur 0.6.x d’ici là – 0.7.0 arrête les anciens moniteurs par surveillance, et ils déclencheraient des alertes.\n\nVos surveillances sont toujours vérifiées dans Home Assistant et vos moniteurs continuent de fonctionner. Home Assistant redemande à WatchFor une fois par jour ; cette note disparaît dès que la maison est configurée.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes n’est pas encore disponible pour votre organisation, donc WatchFor ne vous alertera pas pour ces surveillances. Restez sur 0.6.x d’ici là – 0.7.0 arrête les anciens moniteurs par surveillance, et ils déclencheraient des alertes. Une note dans Paramètres › Réparations vous dira quand cela change.\n\nÉgalement créé :\n{created}\n\n[Ouvrir WatchFor]({dashboard_url}). [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Ignorer et terminer**."
+)
+S["issues"]["home_blocked"] = {
+    "title": "Cette connexion WatchFor ne peut pas ajouter cette maison",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Se reconnecter à WatchFor ?",
+                "description": "WatchFor a refusé d’ajouter la maison de {organization} : {reason}\n\nCela arrive avec la connexion d’un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison seulement » créée pour un autre Home Assistant. Validez pour vous reconnecter (ou coller une nouvelle clé) en tant que propriétaire ou administrateur. Home Assistant redemande aussi une fois par jour.",
+            }
+        },
+        "abort": {"failed": "Impossible : {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor a refusé d’ajouter cette maison : cette connexion ou cette clé ne peut pas ajouter de maison (un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison seulement » créée pour un autre Home Assistant). Connectez-vous en tant que propriétaire ou administrateur, ou utilisez une nouvelle clé."
+)
+
 if __name__ == "__main__":
     write_language("fr", S)

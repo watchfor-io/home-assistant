@@ -683,10 +683,44 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const qs = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
   const access = qs.get("access");
   const over = Number(qs.get("overlimit") || 0);
+  // Batch 2: ?homeblocked=1 (POST /homes said 403: Repairs offers Reconnect), ?sysrows=1 (System health's own rows:
+  // the recorder, unexpected restarts, a reboot required), ?bignums=1 (Device health: 123 offline, 37 low, 4 critical).
+  const blocked = qs.get("homeblocked") === "1";
   for (const e of entries) {
     if (access) e.access = access;
-    if (access === "read" || qs.get("homesoff") === "1") e.home = null;
+    if (access === "read" || qs.get("homesoff") === "1" || blocked) e.home = null;
     if (qs.get("homesoff") === "1") e.homes_unavailable = true;
+    if (blocked) e.home_blocked = true;
+    if (!e.home) {
+      // No home: nothing reports "Home Assistant online" to WatchFor (never "OK · Last ping just now").
+      for (const w of e.watches ?? []) {
+        if (w.id === "alive") Object.assign(w, { state: "unknown", pending: "no_home", reason: null, last_ping_at: null, ping_every_s: null, alert_after_s: null });
+      }
+    }
+    if (qs.get("sysrows") === "1") {
+      const sys = (e.watches ?? []).find((w) => w.id === "system_health");
+      if (sys) {
+        const at = Date.now();
+        Object.assign(sys, {
+          state: "failing",
+          reason: "Home Assistant stopped saving history — restart it to resume (history, logbook and Energy have gaps meanwhile). Home Assistant restarted unexpectedly 2 times today — check power or the SD card",
+          problems: 2,
+          items: [
+            { kind: "integration", ok: false, name: "Recorder", state: "Not recording", integration: "recorder", icon: "mdi:database-off", since: new Date(at - 24 * 60_000).toISOString() },
+            { kind: "restarts", ok: false, name: "Home Assistant", state: "Restarted unexpectedly 2 times today", detail: "Check power or the SD card", icon: "mdi:restart-alert", since: new Date(at - 5 * 3_600_000).toISOString() },
+            { kind: "repair", ok: true, quiet: true, name: "Home Assistant Supervisor", state: "Reboot required to apply settings", icon: "mdi:restart" },
+          ],
+        });
+      }
+    }
+    if (qs.get("bignums") === "1") {
+      const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+      if (dh) {
+        const off = Array.from({ length: 123 }, (_, i) => ({ kind: "offline", name: `Zigbee plug ${i + 1}`, since: new Date(Date.now() - (60 + i) * 60_000).toISOString(), device_id: `dev-plug-${i + 1}` }));
+        const low = Array.from({ length: 41 }, (_, i) => ({ kind: "battery", name: `Door sensor ${i + 1}`, value: i < 4 ? 3 : 14, unit: "%" }));
+        Object.assign(dh, { state: "failing", problems: off.length + low.length, items: [...off, ...low] });
+      }
+    }
     if (over && e.home) {
       const names = ["Pool pump", "Garage freezer", "Attic humidity", "Shed door", "Greenhouse heater", "Aquarium filter", "Boiler room leak"];
       e.home.over_limit = names.slice(0, over);

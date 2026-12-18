@@ -72,7 +72,7 @@ export interface WfHost {
 
 /** One concrete problem behind a watch (requested, FRONTEND-NOTES §9; the card falls back to parsing `reason`). */
 export interface WfWatchItem {
-  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | string | null;
+  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | "restarts" | string | null;
   name: string;
   since?: string | number | null;
   value?: number | string | null;
@@ -95,6 +95,8 @@ export interface WfWatchItem {
   entry_state?: "unreachable" | "retrying" | "reauth" | "setup_error" | "migration_error" | string | null;
   detail?: string | null;
   device_ids?: string[] | null;
+  /** An mdi icon for the row (0.7: System health's recorder, restarts, reboot-required rows). */
+  icon?: string | null;
 }
 
 /** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */
@@ -248,8 +250,10 @@ export interface WfEntry {
   home?: WfHome | null;
   /** 0.7+: what this connection may change in WatchFor (absent: "write"). */
   access?: WfAccess | null;
-  /** 0.7+: WatchFor Homes isn't available for this organization: nothing is sent, watches are checked in Home Assistant only. */
+  /** 0.7+: WatchFor Homes isn't available for this organization (404): nothing is sent, watches are checked in Home Assistant only. */
   homes_unavailable?: boolean | null;
+  /** 0.7+: this connection can't add the home (403: a member, a read scope, a "this home only" key of another install); Repairs offers Reconnect. */
+  home_blocked?: boolean | null;
   /** 0.6.5+: integrations Device health can't reach for a long time (a gentle nudge, never an alert). */
   long_offline?: WfLongOffline[] | null;
   /** 0.6.7+: "Administrators only" and this user isn't one: monitors, hosts and incidents are left out. */

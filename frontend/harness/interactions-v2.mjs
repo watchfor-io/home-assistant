@@ -785,7 +785,8 @@ await p2.close();
   await pg.close();
   pg = await open("overlimit=5&lang=lt");
   const lt = pg.locator("watchfor-panel-card").nth(2).locator(".hh-note.over-limit");
-  check("over the limit: many names shortened, all of them in the title (LT)", /^5 patikros virš 64 patikrų ribos nesiunčiamos į WatchFor/.test(await text(lt)) && /ir dar 2/.test(await text(lt.locator(".hh-sub"))) && (await lt.locator(".hh-sub").getAttribute("title")) === "Pool pump, Garage freezer, Attic humidity, Shed door, Greenhouse heater", await text(lt));
+  // Batch 2: the rest behind "+N more", a real button whose name (and tooltip) lists them (keyboard: interactions-070).
+  check("over the limit: many names shortened, the rest named by +N more (LT)", /^5 patikros virš 64 patikrų ribos nesiunčiamos į WatchFor/.test(await text(lt)) && /ir dar 2/.test(await text(lt.locator(".hh-sub"))) && (await lt.locator("button.more-names").getAttribute("aria-label")) === "ir dar 2: Shed door, Greenhouse heater", await text(lt));
   await pg.close();
   pg = await open("overlimit=1&admin=0");
   const one = pg.locator("watchfor-panel-card").nth(2).locator(".hh-note.over-limit");
@@ -797,8 +798,8 @@ await p2.close();
 
   pg = await open("homesoff=1");
   const off = pg.locator("watchfor-panel-card").nth(2).locator(".hh-note.homes-off");
-  check("Homes not available: one calm line in Home health", (await off.count()) === 1 && (await text(off)) === "WatchFor Homes isn't available for your organization yet. Watches are checked in Home Assistant only.", await text(off));
-  check("…no deadline anywhere", !/until|deadline|cut off|stop working/i.test(await text(off)));
+  check("Homes not available: one calm line in Home health", (await off.count()) === 1 && (await text(off)) === "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert.", await text(off));
+  check("…no deadline anywhere", !/deadline|cut off|stop working|\b20\d\d\b/i.test(await text(off)));
   await pg.close();
 
   pg = await open("access=home_only&variant=unack");

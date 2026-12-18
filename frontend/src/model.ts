@@ -1,5 +1,6 @@
 /* Pure view-model logic: normalising, classifying, filtering, sorting, summarising. No DOM. */
 
+import { notWatched } from "./access";
 import { formatPercent } from "./format";
 import { goneStrings } from "./gone-i18n";
 import type { Strings } from "./i18n";
@@ -307,8 +308,8 @@ export interface SectionView {
   total: number;
   rows: Item[];
   /** Healthy items folded into the "+ N up" line. */
-  /** ``neutral``: not checked yet; ``waiting``: the names of watches waiting for a sensor (0.6.4). */
-  folded: { ok: number; paused: number; neutral: number; waiting: string[]; total: number };
+  /** ``neutral``: not checked yet; ``waiting``: the names of watches waiting for a sensor (0.6.4); ``unwatched``: 0.7, not watched from outside (no home). */
+  folded: { ok: number; paused: number; neutral: number; waiting: string[]; unwatched: string[]; total: number };
   expanded: boolean;
   /** Items that exist but are not rendered yet (pagination). */
   remaining: number;
@@ -326,12 +327,14 @@ export function buildSection(kind: ShowKind, sorted: Item[], maxRows: number, ui
   const healthy: Item[] = [];
   for (const i of sorted) (needsAttention(i) ? attention : healthy).push(i);
   const foldHealthy = healthy.length > Math.max(0, maxRows);
-  const folded = { ok: 0, paused: 0, neutral: 0, waiting: [] as string[], total: 0 };
+  const folded = { ok: 0, paused: 0, neutral: 0, waiting: [] as string[], unwatched: [] as string[], total: 0 };
   if (foldHealthy) {
     for (const i of healthy) {
+      const why = notJudged(i);
       if (i.severity === "ok") folded.ok++;
       else if (i.severity === "paused") folded.paused++;
-      else if (notJudged(i) === "waiting") folded.waiting.push(i.name);
+      else if (why === "waiting") folded.waiting.push(i.name);
+      else if (why === "unwatched") folded.unwatched.push(i.name);
       else folded.neutral++;
     }
     folded.total = healthy.length;
@@ -391,12 +394,20 @@ export function pendingLabel(t: Strings, names: readonly string[]): string {
 
 /**
  * Why an item is neither OK nor failing: a watch waiting for a sensor says so; anything else is waiting for its first
- * check. 0.6.4: "2 waiting for first check" counted a watch waiting for a sensor too.
+ * check. 0.6.4: "2 waiting for first check" counted a watch waiting for a sensor too. 0.7: "Home Assistant online"
+ * without a home isn't checking anything: it is not watched from outside ("unwatched"), never counted as pending.
  */
-export function notJudged(i: Item): "waiting" | "pending" | null {
+export function notJudged(i: Item): "waiting" | "pending" | "unwatched" | null {
   if (i.severity !== "neutral") return null;
   if (i.kind === "watches" && i.w.waiting) return "waiting";
+  if (i.kind === "watches" && notWatched(i.w)) return "unwatched";
   return "pending";
+}
+
+/** "not watched from outside: Home Assistant online" (0.7, no home). */
+export function unwatchedLabel(language: string | undefined, names: readonly string[]): string {
+  const s = goneStrings(language).pendShort.no_home ?? "";
+  return `${s.charAt(0).toLocaleLowerCase(language)}${s.slice(1)}: ${names.length <= 2 ? names.join(", ") : names.length}`;
 }
 
 /** "waiting for a sensor: Smoke alarm": the names, or how many beyond two (no plural forms needed). */
@@ -440,12 +451,14 @@ export function summarize(
   let acked = 0;
   const pending: string[] = [];
   const waiting: string[] = [];
+  const unwatched: string[] = [];
   for (const i of items) {
     const why = notJudged(i);
     // Waiting for a sensor and not checked yet are named below.
     counts[i.severity]++;
     if (why === "waiting") waiting.push(i.name);
     else if (why === "pending") pending.push(i.name);
+    else if (why === "unwatched") unwatched.push(i.name);
     kinds[i.kind]++;
     if (i.severity === "ok") okKinds[i.kind]++;
     const inc = itemIncident(i);
@@ -503,6 +516,7 @@ export function summarize(
     if (counts.paused) parts.push(t.paused(counts.paused));
     if (pending.length) parts.push(pendingLabel(t, pending));
     if (waiting.length) parts.push(waitingLabel(language, waiting));
+    if (unwatched.length) parts.push(unwatchedLabel(language, unwatched));
   }
   if (incidents > 0) headline += `${headline ? " · " : ""}${t.incidentsOpen(incidents, acked)}`;
   return {

@@ -83,6 +83,7 @@ from .home import (
     async_remove_home_store,
     async_stop_home_pinger,
 )
+from .restarts import async_remove_restarts
 from .runtime import WatchForRuntime
 from .safety import ISSUE_PREFIX as SAFETY_ISSUE_PREFIX
 from .sensor import ENABLED_SINCE_0_2_0
@@ -315,6 +316,8 @@ def _async_enable_new_defaults(
 async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
     """Unload a config entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+    # A clean stop, saved at once (the next setup is no unexpected restart).
+    await entry.runtime_data.heartbeats.restarts.async_clean_stop()
     async_stop_home_pinger(hass, entry.entry_id)
     if entry.disabled_by is not None:
         # Disabled (not reloading): its suggestions would go stale.
@@ -364,6 +367,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     await async_remove_extras(hass, entry.entry_id)
     await async_remove_dashboard(hass, entry)
     await async_remove_home_store(hass, entry.entry_id)
+    await async_remove_restarts(hass, entry.entry_id)
     home = entry.data.get(CONF_HOME) or {}
     home_id = str(home.get("id") or "")
     outside = [str(m) for m in entry.data.get(CONF_OUTSIDE_MONITORS) or []]

@@ -117,6 +117,13 @@ export interface DetailItem {
   entryState?: string | null;
   detail?: string | null;
   deviceIds?: string[];
+  /**
+   * 0.7: a System health row without a config entry (the recorder, unexpected restarts, a reboot required): its state
+   * in words, one more line about what to do, and its own icon.
+   */
+  state?: string | null;
+  note?: string | null;
+  icon?: string | null;
 }
 
 export interface WatchDetails {
@@ -215,7 +222,8 @@ export function quietItems(w: WfWatch): DetailItem[] {
   return (Array.isArray(w.items) ? w.items : [])
     .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !!x.quiet)
     .map((x) => ({
-      kind: "offline" as const,
+      // A TV or speaker left out, or (0.7) an info line such as "Reboot required to apply settings".
+      kind: x.kind === "repair" ? ("repair" as const) : ("offline" as const),
       name: x.name,
       sinceMs: toMillis(x.since ?? null),
       value: null,
@@ -223,6 +231,8 @@ export function quietItems(w: WfWatch): DetailItem[] {
       deviceId: x.device_id ?? null,
       integration: x.integration ?? null,
       hint: x.hint ?? null,
+      state: x.kind === "repair" ? (x.state ?? null) : null,
+      icon: x.icon ?? null,
     }));
 }
 
@@ -249,6 +259,12 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
           hint: x.hint ?? null,
         };
         if (x.state === "missing") item.missing = true;
+        // 0.7: System health's own rows (no config entry): the recorder not recording, unexpected restarts.
+        if (!x.entry_id && x.state && (kind === "integration" || x.kind === "restarts")) {
+          item.state = x.state;
+          item.note = x.detail ?? null;
+        }
+        if (x.icon) item.icon = x.icon;
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
           // integration failing; the row still says what fails and offers its fixes.
@@ -283,10 +299,20 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
 
 /** "23 devices offline · 3 low batteries". */
 export function detailSummary(d: WatchDetails, t: Strings): string {
-  const order: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "backup", "stale", "entity", "problem"];
-  return order
-    .filter((k) => d.counts[k])
+  return DETAIL_ORDER.filter((k) => d.counts[k])
     .map((k) => t.detailCount(k, d.counts[k] ?? 0))
+    .join(" · ");
+}
+
+const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "backup", "stale", "entity", "problem"];
+
+/**
+ * "23 offline · 3 low batteries": the same, short enough for a tile's line (0.7: "23 devices offline · 3 l…" was cut
+ * off on the Device health tile). ``offlineShort`` says "23 offline" in the card's language.
+ */
+export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n: number) => string): string {
+  return DETAIL_ORDER.filter((k) => d.counts[k])
+    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : t.detailCount(k, d.counts[k] ?? 0)))
     .join(" · ");
 }
 

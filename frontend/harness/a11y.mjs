@@ -28,6 +28,12 @@ const V070ONE = {
   v2homeonly: "&scenario=owner&variant=unack&access=home_only",
   v2readonly: "&scenario=owner&variant=unack&access=read",
   v2homeonlydialog: "&scenario=owner&variant=unack&access=home_only",
+  // Batch 2: a connection that can't add the home; "Home Assistant online" without a home (its Details); System
+  // health's own rows (recorder, restarts, a reboot required); "+2 more" over the limit with its tooltip open.
+  v2homeblocked: "&scenario=owner&homeblocked=1",
+  v2nohomedialog: "&scenario=owner&homesoff=1",
+  v2sysrows: "&scenario=owner&variant=allok&sysrows=1",
+  v2moretip: "&scenario=owner&variant=allok&overlimit=5",
 };
 Object.assign(V065, V070, V070ONE);
 for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
@@ -118,6 +124,18 @@ for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "
     if (view === "v2homeonlydialog") {
       await page.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first().click();
       await page.waitForTimeout(500);
+    }
+    if (view === "v2nohomedialog") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "Home Assistant online" }).first().click();
+      await page.waitForTimeout(500);
+    }
+    if (view === "v2sysrows") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
+      await page.waitForTimeout(600);
+    }
+    if (view === "v2moretip") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.more-names").click();
+      await page.waitForTimeout(200);
     }
     if (view === "v2resolve") {
       await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: / }).first().click();

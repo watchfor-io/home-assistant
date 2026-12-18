@@ -248,6 +248,48 @@ export const panelStyles = css`
     flex: none;
     align-self: center;
   }
+  /* 0.7: "+2 more" over the limit: a real button (Tab, Enter), its names in a tooltip on hover, focus or click. */
+  .more-wrap {
+    position: relative;
+    display: inline-block;
+  }
+  .more-names {
+    font: inherit;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+    border-radius: 4px;
+  }
+  .more-names:focus-visible {
+    outline: 2px solid var(--wf-primary);
+    outline-offset: 2px;
+  }
+  .more-wrap .tip {
+    display: none;
+    position: absolute;
+    z-index: 3;
+    inset-inline-start: 0;
+    bottom: calc(100% + 6px);
+    width: max-content;
+    max-width: min(260px, 70vw);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: var(--wf-fs-s);
+    line-height: 1.35;
+    color: var(--wf-text);
+    background: var(--wf-surface, var(--card-background-color, #fff));
+    box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+    overflow-wrap: anywhere;
+  }
+  .more-wrap:hover .tip,
+  .more-names:focus-visible + .tip,
+  .more-names[aria-expanded="true"] + .tip {
+    display: block;
+  }
   .empty .add-int {
     margin-top: 10px;
   }
@@ -813,15 +855,11 @@ export const panelStyles = css`
   .kpi.tone-warning .k-value {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
   }
+  /* 0.7: never cut off: "Device health: 123 offline · 41 low batteries" wraps as far as it needs. */
   .k-sub {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
     line-height: 1.35;
-    max-height: 2.7em;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
     overflow-wrap: anywhere;
   }
   .active-filter {
@@ -1110,19 +1148,16 @@ export const panelStyles = css`
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  /* 0.7: never cut off ("23 devices offline · 3 l…"): the tile's short form, wrapped as far as it needs. */
   .ws {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
-  /* 0.6.5: why there is no verdict yet ends in when: two lines rather than losing the time. */
+  /* 0.6.5: why there is no verdict yet ends in when: wrapped rather than losing the time. */
   .ws.pend {
     white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
   }
   .wtile.tone-error .ws {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));

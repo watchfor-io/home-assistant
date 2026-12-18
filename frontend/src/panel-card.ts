@@ -11,7 +11,7 @@ import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
-import { detailSummary, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type Expiry, type GroupId, type WatchDetails } from "./groups";
+import { detailSummary, detailSummaryShort, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type Expiry, type GroupId, type WatchDetails } from "./groups";
 import { ensureHaForm, fire, hassSignature, languageOf, navigate, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { GROUP_ICONS, icon, ICONS, logomark, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -58,11 +58,15 @@ import { entryTarget } from "./entry-row";
 import { hostMatches, hostNeedsAttention, hostProblemSub, hostProblemText, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
-import { accessNoteFor, changesWatchfor, homesUnavailable, namesList, overLimit } from "./access";
+import { accessNoteFor, changesWatchfor, homeBlocked, homesUnavailable, notWatched, overLimit } from "./access";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
 const ADD_INTEGRATION = "/config/integrations/dashboard/add?domain=watchfor";
+/** 0.7: Settings › Repairs (a connection that can't add the home: Reconnect is there). */
+const REPAIRS_PATH = "/config/repairs";
+/** 0.7: watches over the home's check limit named in the line; the rest behind "+N more" (keyboard too). */
+const OVER_LIMIT_NAMES = 3;
 
 export type PanelPart = "hero" | "incidents" | "attention" | "watches" | "silenced" | "monitors" | "hosts" | "certificates" | "row";
 export const PANEL_PARTS: PanelPart[] = ["hero", "incidents", "attention", "watches", "monitors", "hosts", "certificates"];
@@ -121,6 +125,7 @@ export class WatchforPanelCard extends LitElement {
     _loDone: { state: true },
     _silAll: { state: true },
     _still: { state: true },
+    _namesOpen: { state: true },
   };
   declare _config: PanelConfig | undefined;
   declare _snap: SourceSnapshot;
@@ -147,6 +152,8 @@ export class WatchforPanelCard extends LitElement {
   declare _silAll: string[];
   /** The status pulse rests while the page is hidden or the hero is scrolled away. */
   declare _still: boolean;
+  /** 0.7: the entry whose "+N more" watches over the limit are shown (a click; hover and focus show them too). */
+  declare _namesOpen: string | null;
 
   private _io: IntersectionObserver | undefined;
   private _offscreen = false;
@@ -192,6 +199,7 @@ export class WatchforPanelCard extends LitElement {
     this._loDone = new Map();
     this._silAll = [];
     this._still = false;
+    this._namesOpen = null;
   }
 
   static override styles = [baseStyles, panelStyles, hostStyles];
@@ -920,7 +928,8 @@ export class WatchforPanelCard extends LitElement {
               ? watchStateWord(alive, "unknown", t, goneStrings(this._lang))
               : t.kpiHaNone,
       // The source is worth saying ("checked from outside"); "Online" already says it is fine (no green dot).
-      sub: ping ? t.kpiHaPing(ping) : t.kpiHaSub,
+      // 0.7: without a home nothing checks it from outside: the value says so, no line under it.
+      sub: notWatched(alive) ? "" : ping ? t.kpiHaPing(ping) : t.kpiHaSub,
     });
     if (k.health.total) {
       const d = k.health.worst ? this._base?.details.get(k.health.worst.key) : null;
@@ -933,7 +942,7 @@ export class WatchforPanelCard extends LitElement {
         // "All OK" only when every watch is; else which ones and why (5 of 6 OK said "6 watches · all OK").
         sub: k.health.failing
           ? d
-            ? `${k.health.worst!.name}: ${detailSummary(d, t)}`
+            ? `${k.health.worst!.name}: ${detailSummaryShort(d, t, goneStrings(this._lang).offlineShort)}`
             : k.health.worst!.name
           : k.health.ok < k.health.total
             ? this._healthWhy(b, k.health)
@@ -1630,7 +1639,13 @@ export class WatchforPanelCard extends LitElement {
         ? html`<ul class="wgrid ${only ? "one" : ""}">${watches.map((i) => {
             const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : i.watchState === "ok" ? "success" : "neutral";
             const d = b.details.get(i.key);
-            let state = i.watchState === "failing" ? (d ? detailSummary(d, t) : (t.watchState.failing ?? "")) : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
+            // 0.7: the short form on a tile ("23 offline · 3 low batteries"), two lines at most, never cut off.
+            let state =
+              i.watchState === "failing"
+                ? d
+                  ? detailSummaryShort(d, t, goneStrings(this._lang).offlineShort)
+                  : (t.watchState.failing ?? "")
+                : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
             // 0.6.5: held after a start: "Checking after restart, from 19:42" (never a bare "Unknown").
             if (i.watchState === "unknown" && i.w.pending === "starting") {
               const time = clockTime(i.w.pending_until ?? null, this._hass?.locale, this._now);
@@ -1667,21 +1682,42 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const over = overLimit(b.entries);
     const unavailable = homesUnavailable(b.entries);
-    if (!over.length && !unavailable) return nothing;
+    const blocked = homeBlocked(b.entries);
+    if (!over.length && !unavailable && !blocked) return nothing;
     return html`${unavailable
       ? html`<div class="hh-note tone-neutral homes-off" role="note">${icon(ICONS.cloudOff)}<span class="hh-text"><span class="hh-title">${g.homesUnavailable}</span></span></div>`
-      : nothing}${over.map(
-      (o) => html`<div class="hh-note tone-warning over-limit" role="note">
+      : nothing}${blocked
+      ? html`<div class="hh-note tone-neutral home-blocked" role="note">
+          ${icon(ICONS.lock)}
+          <span class="hh-text"><span class="hh-title">${g.homeBlocked}</span></span>
+          ${this._admin ? html`<a class="btn text sm" href=${REPAIRS_PATH} @click=${(ev: Event) => this._navigate(ev, REPAIRS_PATH)}>${g.openRepairs}</a>` : nothing}
+        </div>`
+      : nothing}${over.map((o) => {
+      const shown = o.names.slice(0, OVER_LIMIT_NAMES);
+      const hidden = o.names.slice(OVER_LIMIT_NAMES);
+      const tipId = `ol-tip-${o.entryId}`;
+      return html`<div class="hh-note tone-warning over-limit" role="note">
         ${icon(ICONS.warning)}
         <span class="hh-text">
           <span class="hh-title">${g.overLimit(o.names.length, o.limit)}</span>
-          <span class="hh-sub" title=${o.names.join(", ")}>${namesList(o.names, t.andMore)} · ${g.overLimitFix}</span>
+          <span class="hh-sub">${shown.join(", ")}${hidden.length
+            ? html` <span class="more-wrap"
+                  ><button type="button" class="more-names" aria-describedby=${tipId} aria-label=${`${t.andMore(hidden.length)}: ${hidden.join(", ")}`}
+                    aria-expanded=${this._namesOpen === o.entryId ? "true" : "false"}
+                    @click=${() => (this._namesOpen = this._namesOpen === o.entryId ? null : o.entryId)}
+                    @keydown=${(ev: KeyboardEvent) => {
+                      if (ev.key === "Escape") this._namesOpen = null;
+                    }}
+                    @blur=${() => (this._namesOpen = null)}>${t.andMore(hidden.length)}</button
+                  ><span class="tip" role="tooltip" id=${tipId}>${hidden.join(", ")}</span></span
+                >`
+            : nothing} · ${g.overLimitFix}</span>
         </span>
         ${this._admin
           ? html`<button class="btn text sm" aria-haspopup="dialog" @click=${() => this._settings("watches", o.entryId)}>${t.editWatches}</button>`
           : nothing}
-      </div>`,
-    )}`;
+      </div>`;
+    })}`;
   }
 
   /** 0.7: why acknowledge, resolve and the like are missing here (a limited connection), once. */

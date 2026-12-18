@@ -236,7 +236,7 @@ describe("sections (folding + paging)", () => {
       watchItem("e", { id: "d", name: "Water", state: "ok" } as never),
     ];
     const s = buildSection("watches", items, 0, ui, "problems_first");
-    expect(s.folded).toEqual({ ok: 1, paused: 0, neutral: 1, waiting: ["Smoke alarm"], total: 3 });
+    expect(s.folded).toEqual({ ok: 1, paused: 0, neutral: 1, waiting: ["Smoke alarm"], unwatched: [], total: 3 });
   });
   it("max_rows 0 always folds", () => {
     const s = buildSection("monitors", many(3), 0, ui, "problems_first");

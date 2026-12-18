@@ -193,6 +193,17 @@ ISSUE_WAITING_FOR_SLOT: Final = "home_waiting_for_slot"
 ISSUE_UNMERGED: Final = "home_unmerged"
 # 0.7: POST /homes said 404/403: no homes for this organization yet.
 ISSUE_HOMES_UNAVAILABLE: Final = "homes_unavailable"
+# 0.7: POST /homes said 403: this connection can't add the home (a member, a
+# read-only scope, a "this home only" credential bound to another install).
+ISSUE_HOME_BLOCKED: Final = "home_blocked"
+# What the entry keeps while POST /homes is refused (gone once it works).
+REFUSAL_KEYS: Final = (
+    "unavailable",
+    "unavailable_at",
+    "blocked",
+    "blocked_at",
+    "blocked_reason",
+)
 # 0.7: what WatchFor did with this install's old per-watch monitors.
 NOTICE_LEGACY: Final = "watchfor_legacy_monitors_{}"
 ISSUE_TOO_MANY_CHECKS: Final = "home_too_many_checks"
@@ -831,6 +842,11 @@ class HomeChannel:
         """POST /homes said WatchFor has no homes for this organization yet."""
         return bool(self.data.get("unavailable")) and not self.active
 
+    @property
+    def blocked(self) -> bool:
+        """POST /homes said this connection may not add the home (403)."""
+        return bool(self.data.get("blocked")) and not self.active
+
     async def async_start(self) -> None:
         """Load the history; with a home sync the checks and start reporting."""
         self.instance = await async_instance_hash(self.hass)
@@ -872,11 +888,15 @@ class HomeChannel:
         if self.data.get("removed"):
             # Removed in WatchFor: Repairs asks before it comes back.
             return
-        tried = dt_util.parse_datetime(str(self.data.get("unavailable_at") or ""))
-        if self.unavailable and tried is not None:
+        refused = "blocked_at" if self.blocked else "unavailable_at"
+        tried = dt_util.parse_datetime(str(self.data.get(refused) or ""))
+        if (self.unavailable or self.blocked) and tried is not None:
             # Asked once a day, restarts included; Repairs says so meanwhile.
             self._register_after = tried + REGISTER_RETRY_UNAVAILABLE
-            self._unavailable_issue()
+            if self.blocked:
+                self._blocked_issue()
+            else:
+                self._unavailable_issue()
         if self.manager.can_write:
             self.manager.background(self.async_register(), "watchfor home")
 
@@ -1031,14 +1051,20 @@ class HomeChannel:
                 seconds=max(err.retry_after or RETRY_FAST_SECONDS, 1.0)
             )
             return
-        except (WatchForNotFoundError, WatchForForbiddenError) as err:
+        except WatchForNotFoundError:
             LOGGER.info(
-                "WatchFor Homes isn't available for %s yet (HTTP %s); "
-                "asking again in a day",
+                "WatchFor Homes isn't available for %s yet; asking again in a day",
                 self.entry.title,
-                err.status,
             )
             self._homes_unavailable(now)
+            return
+        except WatchForForbiddenError as err:
+            LOGGER.warning(
+                "WatchFor refused to add the home of %s (HTTP 403); "
+                "asking again in a day",
+                self.entry.title,
+            )
+            self._home_blocked(now, err)
             return
         except WatchForConflictError as err:
             if err.reason == CHECKS_NOT_PRIVATE and self.home_id:
@@ -1066,16 +1092,11 @@ class HomeChannel:
             return
         self._fast_backoff = 0.0
         self._register_after = None
-        ir.async_delete_issue(
-            self.hass, DOMAIN, f"{ISSUE_HOMES_UNAVAILABLE}_{self.entry.entry_id}"
-        )
-        previous = {
-            k: v
-            for k, v in self.data.items()
-            if k not in ("unavailable", "unavailable_at")
-        }
+        for issue in (ISSUE_HOMES_UNAVAILABLE, ISSUE_HOME_BLOCKED):
+            ir.async_delete_issue(self.hass, DOMAIN, f"{issue}_{self.entry.entry_id}")
+        previous = {k: v for k, v in self.data.items() if k not in REFUSAL_KEYS}
         # The home's data whole (never merged): what 0.6 kept and the
-        # "unavailable" flags go.
+        # refusal flags go.
         self.hass.config_entries.async_update_entry(
             self.entry,
             data={
@@ -1106,9 +1127,63 @@ class HomeChannel:
     def _homes_unavailable(self, now: datetime) -> None:
         """No homes for this organization yet: one calm note, asked daily."""
         self._register_after = now + REGISTER_RETRY_UNAVAILABLE
+        self._clear_refusal(ISSUE_HOME_BLOCKED)
         self._set_data(unavailable=True, unavailable_at=now.isoformat())
         self._unavailable_issue()
         self.manager.notify()
+
+    @callback
+    def _home_blocked(self, now: datetime, err: WatchForError) -> None:
+        """POST /homes refused (403): Repairs offers to reconnect.
+
+        Asked again once a day (a role may change in WatchFor meanwhile).
+        """
+        self._register_after = now + REGISTER_RETRY_UNAVAILABLE
+        self._clear_refusal(ISSUE_HOMES_UNAVAILABLE)
+        self._set_data(
+            blocked=True,
+            blocked_at=now.isoformat(),
+            # WatchFor's own words, as text (Repairs shows them).
+            blocked_reason=clean_text(err.message, 300),
+        )
+        self._blocked_issue()
+        self.manager.notify()
+
+    @callback
+    def _clear_refusal(self, issue: str) -> None:
+        """The other refusal is over: its note and flags go."""
+        ir.async_delete_issue(self.hass, DOMAIN, f"{issue}_{self.entry.entry_id}")
+        keys = (
+            ("unavailable", "unavailable_at")
+            if issue == ISSUE_HOMES_UNAVAILABLE
+            else ("blocked", "blocked_at", "blocked_reason")
+        )
+        if any(k in self.data for k in keys):
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={
+                    **self.entry.data,
+                    CONF_HOME: {k: v for k, v in self.data.items() if k not in keys},
+                },
+            )
+
+    @callback
+    def _blocked_issue(self) -> None:
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{ISSUE_HOME_BLOCKED}_{self.entry.entry_id}",
+            is_fixable=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_HOME_BLOCKED,
+            translation_placeholders={
+                "organization": markdown_text(self.entry.title),
+                "reason": markdown_text(
+                    str(self.data.get("blocked_reason") or "HTTP 403"), 300
+                ),
+            },
+            data={"entry_id": self.entry.entry_id},
+        )
 
     @callback
     def _unavailable_issue(self) -> None:
@@ -2216,10 +2291,15 @@ class HomeChannel:
 
     @callback
     def _heard(self, home: Home) -> None:
-        """A Home answer: keep its features; the host check follows them."""
+        """A Home answer: keep its features; the host check follows them.
+
+        Every POST /homes answer (registration, versions, private mode) may
+        also say what WatchFor did with this install's old monitors.
+        """
         if not isinstance(home, Home):
             # An answer without a body (a server that sent none).
             return
+        self.legacy_heard(home)
         features = list(home.features) if home.features is not None else None
         if features == self.data.get("features"):
             return
@@ -2297,6 +2377,7 @@ class HomeChannel:
             "registered": bool(self.home_id),
             "state": self.data.get("state"),
             "unavailable": self.unavailable,
+            "blocked": self.blocked,
             "removed": bool(self.data.get("removed")),
             "legacy_removed": _count(self.data.get("legacy_removed")),
             "legacy_paused": _count(self.data.get("legacy_paused")),

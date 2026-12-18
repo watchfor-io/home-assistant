@@ -168,7 +168,8 @@
       "invalid_auth": "Šis raktas neveikia. Patikrinkite, ar nukopijavote visą raktą ir ar jis neatšauktas.",
       "cannot_connect": "Nepavyksta pasiekti WatchFor. Patikrinkite Home Assistant interneto ryšį ir bandykite dar kartą.",
       "unknown": "Įvyko netikėta klaida. Bandykite dar kartą.",
-      "homes_busy": "WatchFor šiuo metu užimtas (per daug užklausų). Palaukite akimirką ir vėl spauskite Pateikti: niekas nebuvo sukurta du kartus."
+      "homes_busy": "WatchFor šiuo metu užimtas (per daug užklausų). Palaukite akimirką ir vėl spauskite Pateikti: niekas nebuvo sukurta du kartus.",
+      "home_refused": "WatchFor atsisakė pridėti šiuos namus: šis prisijungimas ar raktas negali pridėti namų (narys, kuris nėra savininkas ar administratorius, raktas tik skaitymui arba „tik šie namai“ raktas, sukurtas kitam Home Assistant). Prisijunkite kaip savininkas ar administratorius arba naudokite naują raktą."
     },
     "abort": {
       "already_configured": "Ši WatchFor organizacija jau prijungta.",
@@ -194,7 +195,7 @@
       "created_home_more": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
       "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
       "created_home_paused": "**{home}** yra WatchFor, bet namai ten **pristabdyti**: įspėjimai nesiunčiami, kol jų neatnaujinsite ([atverti namus]({home_url})). Iki tol tai primins Nustatymai › Taisymai.\n\n[Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
-      "created_no_home": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama, todėl WatchFor kol kas nestebi šių namų iš išorės. Jūsų patikros tikrinamos Home Assistant, o pastaba Nustatymai › Taisymai praneš, kai tai pasikeis; Home Assistant kartą per dieną paklausia WatchFor.\n\nDar sukurta:\n{created}\n\n[Atverti WatchFor]({dashboard_url}). [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
+      "created_no_home": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama, todėl WatchFor apie šias patikras jūsų neįspės. Kol ji taps prieinama, likite su 0.6.x – 0.7.0 sustabdo senus monitorius kiekvienai patikrai, ir jie imtų įspėti. Kai tai pasikeis, pasakys pastaba skiltyje Nustatymai › Taisymai.\n\nDar sukurta:\n{created}\n\n[Atidaryti WatchFor]({dashboard_url}). [Kas iškeliauja iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
       "created_read_only": "Jūsų WatchFor monitoriai dabar yra Home Assistant. Su tik skaitymo ryšiu WatchFor šių namų iš išorės nestebi.\n\n[Atverti WatchFor]({dashboard_url}). [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
     }
   },
@@ -1309,7 +1310,21 @@
     },
     "homes_unavailable": {
       "title": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama",
-      "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama, todėl WatchFor šių namų iš išorės nestebi. Jūsų patikros vis tiek tikrinamos Home Assistant, o jūsų monitoriai veikia toliau.\n\nKol ji taps prieinama, naudokite WatchFor for Home Assistant 0.6.x. Home Assistant kartą per dieną vėl paklausia WatchFor; ši pastaba dings, kai namai bus sukurti."
+      "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama, todėl WatchFor apie šias patikras jūsų neįspės. Kol ji taps prieinama, likite su 0.6.x – 0.7.0 sustabdo senus monitorius kiekvienai patikrai, ir jie imtų įspėti.\n\nJūsų patikros vis tiek tikrinamos Home Assistant, o jūsų monitoriai veikia toliau. Home Assistant kartą per dieną vėl paklausia WatchFor; ši pastaba dings, kai namai bus sukurti."
+    },
+    "home_blocked": {
+      "title": "Šis WatchFor ryšys negali pridėti šių namų",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Prisijungti prie WatchFor iš naujo?",
+            "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nTaip būna, kai prisijungęs narys nėra savininkas ar administratorius, kai raktas tik skaitymui arba kai rakto „tik šie namai“ sukurtas kitam Home Assistant. Patvirtinkite ir prisijunkite iš naujo (arba įklijuokite naują raktą) kaip savininkas ar administratorius. Home Assistant taip pat kartą per dieną paklausia dar kartą."
+          }
+        },
+        "abort": {
+          "failed": "Nepavyko: {error}"
+        }
+      }
     }
   },
   "services": {

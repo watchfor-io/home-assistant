@@ -1369,5 +1369,30 @@ S["options"]["step"].pop("sensor_groups")
 S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
 S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
 
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes is nog niet beschikbaar voor je organisatie",
+    "description": "WatchFor Homes is nog niet beschikbaar voor {organization}, dus WatchFor waarschuwt je niet over deze controles. Blijf tot dan op 0.6.x – 0.7.0 stopt de oude monitors per controle, en die zouden een melding geven.\n\nJe controles worden nog steeds in Home Assistant gedaan en je monitors blijven werken. Home Assistant vraagt het WatchFor één keer per dag opnieuw; deze melding verdwijnt zodra het huis is ingesteld.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes is nog niet beschikbaar voor je organisatie, dus WatchFor waarschuwt je niet over deze controles. Blijf tot dan op 0.6.x – 0.7.0 stopt de oude monitors per controle, en die zouden een melding geven. Een melding onder Instellingen › Reparaties laat weten wanneer dit verandert.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
+)
+S["issues"]["home_blocked"] = {
+    "title": "Deze WatchFor-koppeling kan dit huis niet toevoegen",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Opnieuw met WatchFor verbinden?",
+                "description": "WatchFor weigerde het huis van {organization} toe te voegen: {reason}\n\nDat gebeurt bij de aanmelding van een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” die voor een andere Home Assistant is gemaakt. Bevestig om je opnieuw aan te melden (of een nieuwe sleutel te plakken) als eigenaar of beheerder. Home Assistant vraagt het ook één keer per dag opnieuw.",
+            }
+        },
+        "abort": {"failed": "Dat lukte niet: {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor weigerde dit huis toe te voegen: deze aanmelding of sleutel kan geen huizen toevoegen (een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” voor een andere Home Assistant). Meld je aan als eigenaar of beheerder, of gebruik een nieuwe sleutel."
+)
+
 if __name__ == "__main__":
     write_language("nl", S)

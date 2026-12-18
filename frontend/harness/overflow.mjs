@@ -1,4 +1,5 @@
 // Nothing sticks out of its tile: every tile, light/dark, 390/768/1440/2560, every card language (LANGS=en,de to narrow).
+// 0.7 batch 2: and nothing is cut off (no ellipsis, no clamp) where a tile or a Home health line says something.
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
 
@@ -54,7 +55,55 @@ for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5"]) {
     }
   }
 }
+// 0.7 batch 2: nothing cut off either ("23 devices offline · 3 l…"). Device health with big, realistic numbers (123
+// offline, 37 low and 4 critical batteries), Homes off and a connection that can't add the home (the long Home health
+// lines), in EN/LT/DE at 1440/1280/768/390: every watch tile's line, every KPI's value and line, every Home health
+// note. Each fits its box: no ellipsis, no clamp, nothing clipped.
+const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".hh-note .hh-title", ".hh-note .hh-sub"];
+let cut = 0;
+for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&overlimit=5"]) {
+  for (const lang of (process.env.CUT_LANGS || "en,lt,de").split(",")) {
+    for (const width of [1440, 1280, 768, 390]) {
+      const page = await browser.newPage({ viewport: { width, height: 1000 } });
+      await page.goto(`${base}?view=v2&scenario=owner${variant}&lang=${lang}&theme=light&push=0`);
+      await page.waitForFunction(() => window.__wf?.ready === true);
+      await page.waitForTimeout(400);
+      const found = await page.evaluate((sels) => {
+        const out = [];
+        let seen = 0;
+        for (const card of document.querySelectorAll("watchfor-panel-card")) {
+          for (const el of card.shadowRoot?.querySelectorAll(sels.join(",")) ?? []) {
+            if (!el.getBoundingClientRect().width) continue;
+            seen++;
+            const cs = getComputedStyle(el);
+            const clipped = cs.overflow !== "visible" || cs.overflowX !== "visible" || cs.overflowY !== "visible";
+            if (cs.textOverflow === "ellipsis" && clipped && el.scrollWidth > el.clientWidth + 1) out.push(`${el.className}: "${el.textContent}" ends in …`);
+            else if (clipped && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) out.push(`${el.className}: "${el.textContent}" is clipped`);
+          }
+        }
+        return { out, seen };
+      }, CUT);
+      const label = `cut${variant}/${lang}/${width}`;
+      // Device health's line itself is there and says it short ("123 offline …").
+      const dh = await page.evaluate(() => {
+        for (const card of document.querySelectorAll("watchfor-panel-card")) {
+          for (const tile of card.shadowRoot?.querySelectorAll(".wtile") ?? []) {
+            if (tile.querySelector(".wn")?.textContent?.includes("Device health")) return tile.querySelector(".ws")?.textContent ?? "";
+          }
+        }
+        return "";
+      });
+      if (found.out.length || !found.seen || !dh.startsWith("123 ")) {
+        cut++;
+        console.log(`FAIL  ${label}: ${JSON.stringify(dh)} ${found.out.slice(0, 3).join("; ")}`);
+      } else console.log(`PASS  ${label} (${found.seen} lines, Device health: ${dh})`);
+      await page.close();
+    }
+  }
+}
+failed += cut;
+
 await browser.close();
 server.close();
-console.log(failed ? `${failed} layout(s) overflow` : "no overflow anywhere");
+console.log(failed ? `${failed} layout(s) overflow or cut off` : "no overflow anywhere, nothing cut off");
 process.exitCode = failed ? 1 : 0;

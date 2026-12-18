@@ -23,7 +23,6 @@ from custom_components.watchfor.api import (
     HomePingAnswer,
     WatchForConnectionError,
     WatchForError,
-    WatchForForbiddenError,
     WatchForNotFoundError,
     WatchForRateLimitError,
     WatchForValidationError,
@@ -618,22 +617,15 @@ def unavailable_issue(hass: HomeAssistant, entry: MockConfigEntry) -> Any:
     )
 
 
-@pytest.mark.parametrize("status", [404, 403])
 async def test_no_homes_for_the_organization(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
-    status: int,
 ) -> None:
-    """``POST /homes`` → 404/403: one calm note, nothing sent, asked daily."""
-    error = (
-        WatchForNotFoundError("no", status=404)
-        if status == 404
-        else WatchForForbiddenError("no", status=403)
-    )
-    mock_client.create_home.side_effect = error
+    """``POST /homes`` → 404: one calm note, nothing sent, asked daily."""
+    mock_client.create_home.side_effect = WatchForNotFoundError("no", status=404)
     entry = await unregistered_setup(hass)
     body = mock_client.create_home.await_args.args[0]
     assert "claim" not in body

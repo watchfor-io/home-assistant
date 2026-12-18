@@ -80,6 +80,8 @@ describe("0.7: watches over the home's check limit", () => {
   it("knows when Homes isn't available for the organization", () => {
     expect(homesUnavailable([e(), e({ entry_id: "e2", homes_unavailable: true })])).toBe(true);
     expect(homesUnavailable([e({ homes_unavailable: false })])).toBe(false);
-    expect(goneStrings("en").homesUnavailable).toBe("WatchFor Homes isn't available for your organization yet. Watches are checked in Home Assistant only.");
+    expect(goneStrings("en").homesUnavailable).toBe(
+      "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert.",
+    );
   });
 });

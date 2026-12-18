@@ -6,6 +6,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ## 0.7.0 — unreleased
 
+Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
+0.6.x — 0.7.0 stops the old per-watch monitors and they would alert.
+
 ### Changed
 
 - **One mode: Home Assistant is one home in WatchFor.** Every install
@@ -17,9 +20,20 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   this home". A home that waits for a free slot keeps them paused until it
   gets one ("… are paused until this home gets a slot").
 - **WatchFor Homes not available for your organization yet?** Settings ›
-  Repairs says so in one calm note, your watches are still checked in Home
-  Assistant and your monitors keep working. Home Assistant asks WatchFor
-  again once a day.
+  Repairs says so in one calm note ("… so WatchFor won't alert you about
+  these watches. Stay on 0.6.x until it is"), your watches are still checked
+  in Home Assistant and your monitors keep working. Home Assistant asks
+  WatchFor again once a day.
+- **A connection that can't add the home** (a member who isn't an owner or
+  admin, a read-only key, or a "this home only" key made for another Home
+  Assistant) gets its own note in Repairs, with WatchFor's reason and
+  **Reconnect**, which opens the sign-in again. It is asked again once a day.
+- **"Home Assistant online" is never OK without a home**: it says "Not
+  watched from outside" until the home is in WatchFor.
+- **A fix in Repairs asks first again.** Recent Home Assistant versions
+  open a fix flow with the issue's id as its input, so "Use the new
+  sensor?", "Watch this sensor?" and "Add this home again?" acted on the
+  click itself. They show their question first now.
 - **Watches over the 64-check limit are named, never dropped silently.**
   Home health says "3 watches over the 64-check limit aren't sent to
   WatchFor", which ones, and to remove or combine watches; Repairs says the
@@ -31,6 +45,20 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ### Added
 
+- **System health sees more.**
+  - **The recorder stopped saving history** for 10 minutes: "Home
+    Assistant stopped saving history — restart it to resume (history,
+    logbook and Energy have gaps meanwhile)". Not while it starts or the
+    database is migrated.
+  - **Unexpected restarts:** "Home Assistant restarted unexpectedly 2 times
+    today — check power or the SD card" (2 or more within 24 hours; one is a
+    logbook line). Only the times are kept, and only a start counts, never a
+    reload.
+  - **Z-Wave JS** that lost its server or stick reads like the Zigbee
+    coordinator: "Z-Wave JS offline since 19:40 (12 devices can't report) —
+    check that the Z-Wave JS app or server and the Z-Wave stick are running".
+  - **The Supervisor's "reboot required"** is listed as a line that doesn't
+    count.
 - **Choose what Home Assistant may change in WatchFor** when you sign in,
   where WatchFor offers it: Read + write (recommended), Read + this home
   only (least access: this home and nothing else), or Read only (no home).
