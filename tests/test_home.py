@@ -47,6 +47,7 @@ from custom_components.watchfor.home import (
     MODE_HOME,
     MODE_LEGACY,
     check_defs,
+    install_facts,
     legacy_claim,
     registration_body,
     watch_group,
@@ -82,6 +83,8 @@ def home_entry_data(**home: Any) -> dict[str, Any]:
         "dashboard_url": HOME_DASHBOARD,
         "claim": "linked",
         "mode": MODE_HOME,
+        # The versions it last told WatchFor: these (0.6.4).
+        "sent_facts": install_facts(),
         **home,
     }
     return data

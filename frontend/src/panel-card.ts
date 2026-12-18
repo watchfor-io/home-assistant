@@ -32,7 +32,7 @@ import {
   type PanelId,
   type Visible,
 } from "./overview";
-import { hasResponseTime, isRecovering, itemIncident, needsAttention, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, type Item, type MonitorItem } from "./model";
+import { hasResponseTime, isRecovering, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem } from "./model";
 import { panelStyles } from "./panel-styles";
 import { blueprintImportPath, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
 import { highlightRanges, search, type Query, type SearchResult } from "./search";
@@ -41,7 +41,17 @@ import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
-import { daysSince, SILENCED_SHOWN, silencedGroups, silencedReminder, type SilencedRowView } from "./silenced";
+import {
+  daysSince,
+  deviceLabel,
+  SILENCED_SHOWN,
+  silencedButton,
+  silencedCount,
+  silencedGroups,
+  silencedReminder,
+  silencedSections,
+  type SilencedRowView,
+} from "./silenced";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, stopCheckingChanges, stoppedCheckingText, withGhosts, type Ghost } from "./ignore";
 import { heroAttached, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
@@ -537,9 +547,9 @@ export class WatchforPanelCard extends LitElement {
       const rendered = parts.map((p) => this._renderPart(p, this._base!)).filter((x) => x.strings.join("").trim() !== "");
       // Needs attention and Home health side by side: always the same height.
       const eq = rendered.length === 2 && parts.includes("attention") && parts.includes("watches");
-      return html`<div class="row n${rendered.length} ${eq ? "eq" : ""}">${rendered}</div>`;
+      return html`<div class="row n${rendered.length} ${eq ? "eq" : ""}">${rendered}</div>${this._silDialog(this._base)}`;
     }
-    return this._renderPart(this._part, this._base);
+    return html`${this._renderPart(this._part, this._base)}${this._silDialog(this._base)}`;
   }
 
   private _renderPart(p: SinglePart, b: Base): TemplateResult {
@@ -827,19 +837,35 @@ export class WatchforPanelCard extends LitElement {
         path: k.health.worst ? WATCH_ICONS[watchIconKey((k.health.worst as Extract<Item, { kind: "watches" }>).w)] : WATCH_ICONS.generic,
         title: t.kpiHealth,
         value: k.health.failing ? t.problems(k.health.failing) : t.kpiHealthOk(k.health.ok, k.health.total),
-        sub: k.health.failing ? (d ? `${k.health.worst!.name}: ${detailSummary(d, t)}` : k.health.worst!.name) : t.kpiHealthSub(k.health.total),
+        // "All OK" only when every watch is; else which ones and why (5 of 6 OK said "6 watches · all OK").
+        sub: k.health.failing
+          ? d
+            ? `${k.health.worst!.name}: ${detailSummary(d, t)}`
+            : k.health.worst!.name
+          : k.health.ok < k.health.total
+            ? [
+                t.watchesN(k.health.total),
+                k.health.pending.length ? pendingLabel(t, k.health.pending) : null,
+                k.health.waiting.length ? waitingLabel(this._lang, k.health.waiting) : null,
+                k.health.paused.length ? t.paused(k.health.paused.length) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : t.kpiHealthSub(k.health.total),
       });
     }
     if (k.monitors.total) {
       const m = k.monitors;
-      const rest = m.total - m.down - m.warn - m.paused;
+      // "38 up" and "all 39 monitors up" disagreed: one not checked yet. Up is up; the rest are named.
+      const busy = m.down || m.warn || m.paused;
+      const counts = busy ? t.kpiMonitorsSub(m.down, m.warn, m.up, m.paused, m.total) : m.pending.length ? t.monitorsN(m.total) : t.kpiMonitorsSub(0, 0, m.up, 0, m.total);
       tiles.push({
         id: "monitors",
         tone: m.down ? "error" : m.warn ? "warning" : "success",
         path: ICONS.pulse,
         title: t.kpiMonitors,
         value: m.down ? t.kpiDown(m.down) : t.kpiUp(m.up),
-        sub: t.kpiMonitorsSub(m.down, m.warn, rest, m.paused, m.total),
+        sub: m.pending.length ? `${counts} · ${pendingLabel(t, m.pending)}` : counts,
       });
     }
     if (k.hosts.total) {
@@ -892,7 +918,7 @@ export class WatchforPanelCard extends LitElement {
       (x) => html`<button class="kpi tone-${x.tone} ${f === x.id ? "on" : ""}" aria-pressed=${f === x.id ? "true" : "false"} @click=${() => this._setFilter(x.id)}>
         <span class="k-top"><span class="k-icon">${icon(x.path)}</span><span class="k-title">${x.title}</span>${x.live ?? nothing}</span>
         <span class="k-value">${x.value}</span>
-        <span class="k-sub">${x.sub}</span>
+        <span class="k-sub" title=${x.sub}>${x.sub}</span>
       </button>`,
     );
   }
@@ -1051,12 +1077,14 @@ export class WatchforPanelCard extends LitElement {
     let side = r.kind === "monitor" ? (r.since ? g.pausedFor(compactDuration(r.since, this._now, t.durUnits) ?? "") : "") : ago ? g.since(ago) : "";
     if (r.kind === "media") side = [g.notCountedMedia, side].filter(Boolean).join(" · ");
     if (r.by) side = [side, g.by(r.by)].filter(Boolean).join(" · ");
-    const label = { unsnooze_device: g.stopIgnoring, unsnooze_battery: g.stopIgnoring, include_device: g.countAgain, include_entity: g.countAgain, count_media_device: g.countAgain, pick: g.pickSensor, resume: g.resume }[r.action];
+    const button = silencedButton(r.action);
+    const label = button ? { chooseSensors: g.chooseSensors, resume: g.resume, countAgain: g.countAgain, stopIgnoring: g.stopIgnoring }[button] : undefined;
+    const name = deviceLabel(r.name, g.unnamedDevice);
     const busy = this._busy === `sil:${r.key}`;
     return html`<li class="sil-row ${r.stale ? "stale" : ""}">
       <span class="xi tone-${r.stale ? "warning" : "neutral"}">${icon(path)}</span>
       <span class="sil-text">
-        <span class="sil-name">${r.name}</span>
+        <span class="sil-name" title=${name.title ?? nothing}>${name.label}</span>
         <span class="sil-side" title=${absoluteTime(r.since ?? null, this._hass?.locale) ?? ""}>${side}</span>
         ${r.still_offline ? html`<span class="sil-stale">${g.stillOffline(daysSince(r.offline_since, this._now))}</span>` : nothing}
       </span>
@@ -1070,6 +1098,7 @@ export class WatchforPanelCard extends LitElement {
     const g = goneStrings(this._lang);
     if (r.action === "pick") {
       const item = b.items.find((i) => i.kind === "watches" && i.entryId === r.entryId && i.w.id === r.watch);
+      this._silClose();
       if (item) this._detail(item);
       return;
     }
@@ -1098,7 +1127,7 @@ export class WatchforPanelCard extends LitElement {
       <span class="xi tone-neutral">${icon(ICONS.hide)}</span>
       <span class="xt"><span class="xtt">${g.reminder(rem.count)}</span></span>
       <span class="xa">
-        <button class="btn outline sm" @click=${() => window.dispatchEvent(new CustomEvent("watchfor-show-silenced"))}>${g.review}</button>
+        <button class="btn outline sm" aria-haspopup="dialog" @click=${() => window.dispatchEvent(new CustomEvent("watchfor-show-silenced", { cancelable: true }))}>${g.review}</button>
         ${this._admin
           ? html`<button class="icon-btn" title=${g.reminderDismiss} aria-label=${g.reminderDismiss} @click=${() => this._silDismiss(rem.entryId, rem.signature)}>${icon(ICONS.close)}</button>`
           : nothing}
@@ -1115,7 +1144,14 @@ export class WatchforPanelCard extends LitElement {
     }
   }
 
-  private _showSilenced = (): void => {
+  private _showSilenced = (ev: Event): void => {
+    if (ev.defaultPrevented) return;
+    if (this._silHost) {
+      // 0.6.4: the Review dialog (one card opens it).
+      ev.preventDefault();
+      this._silOpen();
+      return;
+    }
     if (this._part !== "silenced") return;
     const el = this.renderRoot.querySelector("#wf-silenced") as HTMLElement | null;
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1390,7 +1426,7 @@ export class WatchforPanelCard extends LitElement {
             </button></li>`;
           })}</ul>`
         : nothing}
-      ${this._admin && !only ? this._healthFoot(b) : nothing}
+      ${only ? nothing : this._admin ? this._healthFoot(b) : this._silFoot(b)}
     </section>`;
   }
 
@@ -1447,11 +1483,84 @@ export class WatchforPanelCard extends LitElement {
     return html`<div class="pfoot">
       ${s ? html`<span class="pf-left"><span class="pf-scope">${t.watchingN(s.watched, s.integrations)}</span>
         <button class="btn text sm" @click=${() => this._settings("device_health")}>${t.change}</button></span>` : nothing}
+      ${this._silLine(b)}
       <span class="pf-links">
         <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${icon(ICONS.add)}${t.addWatch}</a>
         <a class="btn text sm" href=${integrationPath(this._entryId)} @click=${this._toIntegration}>${t.editWatches}</a>
       </span>
     </div>`;
+  }
+
+  /* ----- 0.6.4: Ignored & paused in Home health's footer, reviewed in a dialog ----- */
+
+  /** "7 ignored or paused · Review" (hidden at 0). Everyone sees it; the actions inside are for admins. */
+  private _silLine(b: Base): TemplateResult | typeof nothing {
+    const n = silencedCount(b.entries);
+    if (!n) return nothing;
+    const g = goneStrings(this._lang);
+    return html`<span class="pf-sil">
+      <span class="pf-sil-n">${icon(ICONS.hide)}<span>${g.ignoredOrPaused(n)}</span></span>
+      <button class="btn text sm" aria-haspopup="dialog" @click=${() => this._silOpen()}>${g.review}</button>
+    </span>`;
+  }
+
+  /** The footer of someone who isn't an admin: only the line (nothing at 0). */
+  private _silFoot(b: Base): TemplateResult | typeof nothing {
+    const line = this._silLine(b);
+    return line === nothing ? nothing : html`<div class="pfoot">${line}</div>`;
+  }
+
+  /** A card that shows Home health or Needs attention holds the Review dialog. */
+  private get _silHost(): boolean {
+    return this._has("watches") || this._has("attention");
+  }
+
+  private _silOpen(): void {
+    void this.updateComplete.then(() => {
+      const d = this.renderRoot.querySelector<HTMLDialogElement>("dialog.sil-dlg");
+      if (d && !d.open) d.showModal();
+    });
+  }
+
+  private _silClose = (): void => {
+    this.renderRoot.querySelector<HTMLDialogElement>("dialog.sil-dlg")?.close();
+  };
+
+  private _silBackdrop = (ev: MouseEvent): void => {
+    if (ev.target === ev.currentTarget) this._silClose();
+  };
+
+  /**
+   * Review: waiting for a sensor, paused, ignored for good, muted until back online. The same rows and
+   * actions as the 0.5.0 card; Esc, the focus trap and focus return come from the native dialog.
+   */
+  private _silDialog(b: Base): TemplateResult | typeof nothing {
+    if (!this._silHost) return nothing;
+    const g = goneStrings(this._lang);
+    const t = this._t;
+    const sections = silencedSections(b.entries);
+    const total = sections.reduce((n, x) => n + x.rows.length, 0);
+    const titles: Record<string, string> = { muted: g.groupMuted, ignored: g.groupIgnored, waiting: g.groupWaiting, paused: g.groupPaused };
+    return html`<dialog class="sil-dlg" aria-labelledby="wf-sil-dlg" @click=${this._silBackdrop}>
+      <div class="sd">
+        <div class="sd-head">
+          <span class="ph-icon" title=${g.silencedTip}>${icon(ICONS.hide)}</span>
+          <h2 id="wf-sil-dlg">${g.silencedTitle}</h2>
+          ${total ? html`<span class="ph-meta">${total}</span>` : nothing}
+          <button class="icon-btn sd-close" title=${t.close} aria-label=${t.close} @click=${this._silClose}>${icon(ICONS.close)}</button>
+        </div>
+        <div class="sd-body">
+          ${sections.length
+            ? sections.map(
+                ({ group, rows }) => html`<div class="sil-group" data-group=${group}>
+                  <h3 class="xh">${titles[group] ?? group}</h3>
+                  <ul class="sil-list">${rows.map((r) => this._silRow(r, b))}</ul>
+                </div>`,
+              )
+            : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div></div></div>`}
+        </div>
+      </div>
+    </dialog>`;
   }
 
   /* ----- monitors ----- */

@@ -384,6 +384,17 @@ export function ownerEntries(variant = "") {
       sensor_groups_offer: null,
     };
   }
+  if (variant === "allclear-pending") {
+    // 0.6.4: a new monitor not checked yet, and a watch not judged yet (the counts must agree and say which).
+    mlist = mlist.map((m) => (m.id === "shop-api" ? { ...m, status: "pending", response_time_ms: null } : m));
+    watchList = watchList.map((w) =>
+      w.id === "system_health"
+        ? { ...w, state: "unknown", reason: null }
+        : w.id === "smoke"
+          ? { ...w, state: "unknown", reason: "Waiting for a sensor: pair one and pick it in this watch", waiting: true, waiting_for: [{ entity_id: "binary_sensor.smoke_detector_1_smoke", name: "Smoke detector 1" }] }
+          : w,
+    );
+  }
   if (variant === "allclear-many") {
     const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
     watchList = [...watchList, ...more.map((name, i) => ({ id: `extra${i}`, name, kind: "custom", state: "ok", reason: null, monitor_id: null }))];
@@ -523,6 +534,7 @@ export function ownerEntries(variant = "") {
           { group: "muted", kind: "battery", key: "bat:lock", name: lt ? "Spynos baterija" : "Front door lock battery", action: "unsnooze_battery", id: "sensor.lock_battery", since: iso(t - 2 * D), stale: false },
           { group: "ignored", kind: "device", key: "exd:plug", name: lt ? "Senas virtuvės kištukas" : "Old kitchen plug", action: "include_device", id: "dev-old", since: iso(t - 45 * D), by: "Anna", stale: true },
           { group: "ignored", kind: "media", key: "med:tv", name: "Samsung Q77AA 75 TV", action: "count_media_device", id: "dev-tv", since: iso(t - 6 * D), hint: "tv", stale: false },
+          { group: "ignored", kind: "device", key: "exd:raw", name: "0xa4c1384d7725cec9", action: "include_device", id: "dev-raw", since: iso(t - 9 * D), stale: false },
           { group: "waiting", kind: "watch", key: "wait:smoke", name: lt ? "Dūmai, dujos ar CO" : "Smoke, gas or CO alarm", action: "pick", watch: "smoke", since: iso(t - 3 * 3_600_000), stale: false },
           { group: "paused", kind: "monitor", key: "mon:appliance", name: lt ? "Prietaisas praneša apie problemą" : "Appliance reports a problem", action: "resume", watch: "appliance", monitor_id: "hb-appliance", since: iso(t - 33 * D), stale: true },
         ],

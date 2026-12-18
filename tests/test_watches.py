@@ -560,7 +560,13 @@ async def test_system_health_after_a_restart(
     frozen: FrozenDateTimeFactory,
     issue_registry: ir.IssueRegistry,
 ) -> None:
-    """Start-up hiccups wait out the restart grace; older repairs count at once."""
+    """Start-up hiccups wait out the restart grace, older repairs too (0.6.4).
+
+    A planned restart opened a System health incident for a minute: a repair
+    from before the restart came back from storage before its integration
+    loaded and cleared it. Nothing counts until the grace is over; then what
+    is still there does.
+    """
     ir.async_create_issue(
         hass, "zha", "old", is_fixable=False, severity="error", translation_key="x"
     )
@@ -571,8 +577,13 @@ async def test_system_health_after_a_restart(
         evaluator = SystemHealthEvaluator(hass, "system_health", "System", {})
     finally:
         hass.set_state(CoreState.running)
-    # A repair from before the restart counts right away.
-    assert evaluator.evaluate(start).reason == "Open repairs (1): zha ×1"
+    # A repair from before the restart: held too (no OK that would close an
+    # open incident, no new one).
+    assert evaluator.evaluate(start) == WatchResult(None, "")
+    # Still there once the grace is over: it counts.
+    assert evaluator.evaluate(start + timedelta(minutes=15)).reason == (
+        "Open repairs (1): zha ×1"
+    )
     ir.async_delete_issue(hass, "zha", "old")
     # Raised and failing during start-up: nothing is reported (no OK that
     # would close an open incident) until the 15 minutes are over.

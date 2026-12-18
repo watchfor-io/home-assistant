@@ -41,3 +41,52 @@ export function daysSince(iso: string | null | undefined, now: number): number {
   const ms = iso ? Date.parse(iso) : NaN;
   return Number.isFinite(ms) ? Math.max(0, Math.floor((now - ms) / 86_400_000)) : 0;
 }
+
+/* ----- 0.6.4: no card of its own; a line in Home health's footer and a "Review" dialog ----- */
+
+/** The dialog's sections, in the order a person acts on them. */
+export const SILENCED_SECTIONS = ["waiting", "paused", "ignored", "muted"] as const;
+
+/** How many things are ignored or paused (every entry); the footer line hides at 0. */
+export function silencedCount(entries: WfEntry[]): number {
+  return silencedGroups(entries).reduce((n, g) => n + g.rows.length, 0);
+}
+
+/** The dialog's non-empty sections: waiting for a sensor, paused, ignored for good, then muted. */
+export function silencedSections(entries: WfEntry[]): { group: SilencedGroup; rows: SilencedRowView[] }[] {
+  const groups = silencedGroups(entries);
+  return SILENCED_SECTIONS.flatMap((group) => groups.filter((g) => g.group === group));
+}
+
+/** The button a row gets (null: none), by its action. */
+export type SilencedButton = "chooseSensors" | "resume" | "countAgain" | "stopIgnoring";
+export function silencedButton(action: string): SilencedButton | null {
+  switch (action) {
+    case "pick":
+      return "chooseSensors";
+    case "resume":
+      return "resume";
+    case "include_device":
+    case "include_entity":
+    case "count_media_device":
+      return "countAgain";
+    case "unsnooze_device":
+    case "unsnooze_battery":
+      return "stopIgnoring";
+    default:
+      return null;
+  }
+}
+
+/** A name that is only an id (a Zigbee address, a MAC, a UUID): nobody knows a device by it. */
+const RAW_ID = [/^0x[0-9a-f]{6,}$/i, /^[0-9a-f]{12,}$/i, /^(?:[0-9a-f]{2}[:-]){5,7}[0-9a-f]{2}$/i, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i];
+
+/**
+ * "Unnamed device (0xa4c1…)" for a name that is only an id, with the full id for the title (tooltip);
+ * any other name as it is.
+ */
+export function deviceLabel(name: string, unnamed: (short: string) => string): { label: string; title: string | null } {
+  const n = name.trim();
+  if (!RAW_ID.some((re) => re.test(n))) return { label: name, title: null };
+  return { label: unnamed(`${n.slice(0, 6)}…`), title: n };
+}

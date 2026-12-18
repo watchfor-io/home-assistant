@@ -431,6 +431,91 @@ export const panelStyles = css`
   .pf-links > a {
     white-space: nowrap;
   }
+  /* 0.6.4: "7 ignored or paused · Review", one group that wraps as a whole. */
+  .pf-sil {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px 6px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .pf-sil-n {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--wf-text2);
+  }
+  .pf-sil-n ha-icon {
+    --mdc-icon-size: 18px;
+    color: var(--wf-text3, var(--wf-text2));
+  }
+  /* Narrow (a phone, a narrow column): each group on its own line, the links right. */
+  @container (max-width: 520px) {
+    .pf-sil {
+      flex-basis: 100%;
+    }
+  }
+  /* The Review dialog: Home Assistant's dialog look, light and dark. */
+  dialog.sil-dlg {
+    width: min(560px, calc(100vw - 32px));
+    max-height: min(80vh, 720px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ha-dialog-border-radius, 24px);
+    background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
+    color: var(--wf-text);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+  }
+  dialog.sil-dlg::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .sil-dlg .sd {
+    display: flex;
+    flex-direction: column;
+    max-height: min(80vh, 720px);
+  }
+  .sil-dlg .sd-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 16px 12px 24px;
+    border-bottom: 1px solid var(--wf-divider);
+  }
+  .sil-dlg .sd-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: var(--wf-fw-regular, 400);
+    line-height: 1.3;
+  }
+  .sil-dlg .sd-head .ph-meta {
+    color: var(--wf-text2);
+  }
+  .sil-dlg .sd-close {
+    margin-inline-start: auto;
+  }
+  .sil-dlg .sd-body {
+    overflow: auto;
+    padding: 8px 24px 20px;
+  }
+  @media (max-width: 520px) {
+    dialog.sil-dlg {
+      width: 100vw;
+      max-width: 100vw;
+      max-height: 100vh;
+      height: 100vh;
+      border-radius: 0;
+    }
+    .sil-dlg .sd {
+      max-height: 100vh;
+    }
+    .sil-dlg .sd-head {
+      padding: 16px 8px 10px 16px;
+    }
+    .sil-dlg .sd-body {
+      padding: 8px 16px 16px;
+    }
+  }
   .ph .choose {
     margin-left: 4px;
   }
@@ -772,7 +857,7 @@ export const panelStyles = css`
     font-size: var(--wf-fs-s);
   }
   .sil-stale {
-    color: color-mix(in srgb, var(--wf-warn) 60%, var(--wf-text));
+    color: color-mix(in srgb, var(--wf-warn) 50%, var(--wf-text));
     font-size: var(--wf-fs-s);
   }
   .xtip.sil-rem {
