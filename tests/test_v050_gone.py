@@ -160,6 +160,9 @@ async def test_reloads_never_hide_a_gone_sensor(
     assert body["cause"] == "sensors_gone"
     assert body["severity"] == "warning"
     assert body["fix_url"] == "https://my.home-assistant.io/redirect/repairs/"
+    # The card is inside Home Assistant: Repairs directly (0.6.5); WatchFor,
+    # outside it, keeps the My Home Assistant redirect above.
+    assert payload(entry)["fix_url"] == "/config/repairs"
     assert body["summary"].startswith(
         "Smoke detector 1 smoke was removed from Home Assistant (deleted, renamed or re-paired)."
     )
@@ -298,6 +301,9 @@ async def test_notification_only_waits_at_once(
         text = create.call_args.args[1]
         assert "Smoke, gas or CO alarm" in text
         assert "Water leak" in text
+        # Repairs inside Home Assistant, a link (0.6.5): no My redirect.
+        assert "[Settings › Repairs](/config/repairs)" in text
+        assert "my.home-assistant.io" not in text
         # The smoke watch's sensor is smoke by its id, the leak one a leak.
         assert "Nothing is watching for water leaks there now." in text
         assert "Nothing is watching for smoke, gas or CO there now." in text

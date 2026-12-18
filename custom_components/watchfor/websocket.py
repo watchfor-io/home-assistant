@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import Any, Final
+from urllib.parse import quote
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
@@ -25,7 +26,7 @@ import probatio
 
 from . import describe
 from .api import Monitor
-from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
+from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED, with_query
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
@@ -374,7 +375,11 @@ def _extras(
         "last_resolved": extras.last_resolved if extras else None,
         "usage": extras.usage(devices) if extras else {},
         "tips_dismissed": extras.dismissed if extras else [],
-        "sensor_groups_offer": client.dashboard_url(f"/monitors/{offer}")
+        # Its alerting tab, as "Rules in WatchFor" (0.6.5).
+        "sensor_groups_offer": with_query(
+            client.dashboard_url(f"/monitors/{quote(offer, safe='')}"),
+            tab="alerting",
+        )
         if offer
         else None,
     }

@@ -115,6 +115,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "This watch checks nothing until you replace it.",
         "target_empty": "{places}: no sensors left for this watch.",
         "fix_in_repairs": "Fix it in Home Assistant: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Settings › Repairs",
         "another_integration": "another integration",
         "suggest_same": "Looks like you re-paired {name}: use {candidate} ({entity_id})?",
         "suggest_maybe": "Maybe {candidate} ({entity_id}) took its place?",
@@ -295,6 +297,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Ši patikra nieko netikrina, kol to nesutvarkysite.",
         "target_empty": "{places}: šiai patikrai neliko jutiklių.",
         "fix_in_repairs": "Sutvarkykite Home Assistant skiltyje „Remontai“: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Nustatymai › Remontai",
         "another_integration": "kitą integraciją",
         "suggest_same": "Atrodo, {name} susiejote iš naujo: naudoti {candidate} ({entity_id})?",
         "suggest_maybe": "Gal jo vietą užėmė {candidate} ({entity_id})?",
@@ -475,6 +479,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Dieser Wächter prüft nichts, bis du das behebst.",
         "target_empty": "{places}: Für diesen Wächter ist kein Sensor mehr übrig.",
         "fix_in_repairs": "In Home Assistant beheben: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Einstellungen › Reparaturen",
         "another_integration": "einer anderen Integration",
         "suggest_same": "Sieht aus, als hättest du {name} neu gekoppelt: {candidate} ({entity_id}) verwenden?",
         "suggest_maybe": "Hat vielleicht {candidate} ({entity_id}) seinen Platz eingenommen?",
@@ -655,6 +661,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Deze bewaking controleert niets tot je dit oplost.",
         "target_empty": "{places}: er is geen sensor meer over voor deze bewaking.",
         "fix_in_repairs": "Los het op in Home Assistant: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Instellingen › Reparaties",
         "another_integration": "een andere integratie",
         "suggest_same": "Het lijkt erop dat je {name} opnieuw hebt gekoppeld: {candidate} ({entity_id}) gebruiken?",
         "suggest_maybe": "Heeft {candidate} ({entity_id}) misschien zijn plaats ingenomen?",
@@ -835,6 +843,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Cette surveillance ne vérifie rien tant que ce n'est pas corrigé.",
         "target_empty": "{places} : plus aucun capteur pour cette surveillance.",
         "fix_in_repairs": "À corriger dans Home Assistant : {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Paramètres › Réparations",
         "another_integration": "une autre intégration",
         "suggest_same": "Il semble que vous ayez réappairé {name} : utiliser {candidate} ({entity_id}) ?",
         "suggest_maybe": "{candidate} ({entity_id}) a-t-il pris sa place ?",
@@ -1015,6 +1025,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Ta obserwacja niczego nie sprawdza, dopóki tego nie naprawisz.",
         "target_empty": "{places}: dla tej obserwacji nie został żaden czujnik.",
         "fix_in_repairs": "Napraw to w Home Assistant: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Ustawienia › Naprawy",
         "another_integration": "innej integracji",
         "suggest_same": "Wygląda na to, że czujnik {name} został ponownie sparowany: użyć {candidate} ({entity_id})?",
         "suggest_maybe": "Może jego miejsce zajął {candidate} ({entity_id})?",
@@ -1195,6 +1207,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Esta vigilancia no comprueba nada hasta que lo arregles.",
         "target_empty": "{places}: no queda ningún sensor para esta vigilancia.",
         "fix_in_repairs": "Arréglalo en Home Assistant: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Configuración › Reparaciones",
         "another_integration": "otra integración",
         "suggest_same": "Parece que has vuelto a emparejar {name}: ¿usar {candidate} ({entity_id})?",
         "suggest_maybe": "¿Quizá {candidate} ({entity_id}) ha ocupado su lugar?",
@@ -1375,6 +1389,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Esta monitorização não verifica nada até isto ser corrigido.",
         "target_empty": "{places}: já não há sensores para esta monitorização.",
         "fix_in_repairs": "Corrija isto no Home Assistant: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Definições › Reparações",
         "another_integration": "outra integração",
         "suggest_same": "Parece que emparelhou {name} de novo: usar {candidate} ({entity_id})?",
         "suggest_maybe": "Talvez {candidate} ({entity_id}) tenha ficado no lugar dele?",
@@ -1555,6 +1571,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_checked": "Esta verificação não monitora nada até você corrigir isso.",
         "target_empty": "{places}: não restou nenhum sensor para esta verificação.",
         "fix_in_repairs": "Corrija isso no Home Assistant: {url}",
+        # Home Assistant's own page, as a link in a notification (0.6.5).
+        "repairs_link_label": "Configurações › Reparos",
         "another_integration": "outra integração",
         "suggest_same": "Parece que você pareou {name} de novo: usar {candidate} ({entity_id})?",
         "suggest_maybe": "Será que {candidate} ({entity_id}) ficou no lugar dele?",

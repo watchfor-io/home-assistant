@@ -204,8 +204,9 @@ async def test_payload_extras_and_dismiss(
     runner = runtime.heartbeats.runners[WATCH_KEY]
     caps = runtime.heartbeats.capabilities
     caps._answers[runner.monitor_id] = _Answer(SensorGroups(enabled=False))
+    # Its alerting tab, as "Rules in WatchFor" (0.6.5).
     assert build_entry_payload(hass, entry)["extras"]["sensor_groups_offer"].endswith(
-        f"/monitors/{runner.monitor_id}"
+        f"/monitors/{runner.monitor_id}?tab=alerting"
     )
     caps._answers[runner.monitor_id] = _Answer(SensorGroups(enabled=True))
     assert build_entry_payload(hass, entry)["extras"]["sensor_groups_offer"] is None

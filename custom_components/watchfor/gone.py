@@ -61,7 +61,7 @@ from .const import (
     GONE_WARNING,
     LOGGER,
     NEW_SENSOR_AUTO,
-    REPAIRS_URL,
+    REPAIRS_PATH,
 )
 from .fixes import (
     REPLACE,
@@ -599,7 +599,17 @@ class GoneSensors:
         persistent_notification.async_create(
             self.hass,
             "\n\n".join(
-                [*lines, describe.text(lang, "fix_in_repairs", url=REPAIRS_URL)]
+                [
+                    *lines,
+                    describe.text(
+                        lang,
+                        "fix_in_repairs",
+                        url=(
+                            f"[{describe.text(lang, 'repairs_link_label')}]"
+                            f"({REPAIRS_PATH})"
+                        ),
+                    ),
+                ]
             ),
             title=describe.text(lang, "gone_notification_title"),
             notification_id=notification_id,
@@ -1349,5 +1359,6 @@ class GoneSensors:
             ],
             "paused_in_watchfor": self.paused_in_watchfor(runner),
             "gone_mode": evaluator.gone_all_mode,
-            "fix_url": REPAIRS_URL,
+            # The card is inside Home Assistant: Repairs directly (0.6.5).
+            "fix_url": REPAIRS_PATH,
         }

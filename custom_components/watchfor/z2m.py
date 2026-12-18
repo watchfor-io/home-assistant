@@ -45,6 +45,9 @@ if TYPE_CHECKING:
     from homeassistant.components.mqtt import ReceiveMessage
 
 ISSUE_PREFIX: Final = "z2m_availability"
+# The official add-on and its edge build (Supervisor slugs).
+ADDON_SLUGS: Final = ("45df7312_zigbee2mqtt", "45df7312_zigbee2mqtt_edge")
+HA_SCHEME: Final = "homeassistant://"
 DEFAULT_BASE_TOPIC: Final = "zigbee2mqtt"
 RESPONSE_TIMEOUT: Final = 10.0
 # The bridge requests this sends (it listens for their responses only).
@@ -122,6 +125,40 @@ def options_request(major: int) -> dict[str, Any]:
 
 
 @callback
+def local_url(url: str | None) -> str | None:
+    """A link Home Assistant's frontend opens (0.6.5).
+
+    The add-on gives its page as ``homeassistant://hassio/ingress/…``, which
+    only Home Assistant's own links understand: the same path, ``/…``.
+    """
+    if not url:
+        return None
+    if url.startswith(HA_SCHEME):
+        return "/" + url.removeprefix(HA_SCHEME).lstrip("/")
+    return url
+
+
+def addon_url(hass: HomeAssistant) -> str | None:
+    """The Zigbee2MQTT add-on's page, only when that add-on is installed.
+
+    Without Supervisor (Docker, a standalone Zigbee2MQTT) there is no such
+    page: no link at all rather than a dead one.
+    """
+    if "hassio" not in hass.config.components:
+        return None
+    try:
+        from homeassistant.components.hassio import (  # noqa: PLC0415
+            get_addons_info,
+        )
+
+        addons = get_addons_info(hass)
+    except Exception:  # noqa: BLE001 - Supervisor not ready (or not loadable)
+        return None
+    return next(
+        (f"/hassio/ingress/{slug}" for slug in ADDON_SLUGS if slug in addons), None
+    )
+
+
 def find_bridge(hass: HomeAssistant) -> tuple[str, str | None] | None:
     """(base topic, the bridge's configuration URL) of this home's Zigbee2MQTT.
 
@@ -320,7 +357,8 @@ class Z2mAvailability:
             "dismissed": self.dismissed(),
             "hours": round(self.info.passive_timeout / 60),
             "sensors": len(relevant_sensors(self.hass, self._options())),
-            "url": self.info.frontend_url or self.bridge_url,
+            "url": local_url(self.info.frontend_url or self.bridge_url)
+            or addon_url(self.hass),
         }
 
     # -------------------------------------------------------------- actions

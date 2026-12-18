@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 import logging
 from typing import Final
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from homeassistant.const import Platform
 
@@ -170,11 +171,32 @@ CONF_NEW_SAFETY_SENSOR: Final = "new_safety_sensor"
 DEFAULT_NEW_SAFETY_SENSOR: Final = NEW_SENSOR_AUTO
 # Where a person fixes it (Home Assistant's generic Repairs link).
 REPAIRS_URL: Final = "https://my.home-assistant.io/redirect/repairs/"
+# The same page from inside Home Assistant (0.6.5): a notification or the
+# card lands on it directly, without the My Home Assistant redirect. What
+# WatchFor gets (a report's fix link, a summary) keeps REPAIRS_URL: it is
+# opened outside Home Assistant.
+REPAIRS_PATH: Final = "/config/repairs"
 
 
 def integration_url(domain: str) -> str:
     """Home Assistant's page of one integration (its entries, enable/delete)."""
     return f"https://my.home-assistant.io/redirect/integration/?domain={domain}"
+
+
+def entry_page_url(domain: str, entry_id: str) -> str:
+    """One config entry on its integration's page, from inside Home Assistant."""
+    return (
+        f"/config/integrations/integration/{quote(domain, safe='')}"
+        f"#config_entry={quote(entry_id, safe='')}"
+    )
+
+
+def with_query(url: str, **params: str) -> str:
+    """``url`` with these query parameters (merged with any it has)."""
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query.update(params)
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 DEFAULT_POLL_INTERVAL: Final = 60
