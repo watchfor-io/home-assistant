@@ -707,7 +707,10 @@ S = {
                         "description": "Monitor WatchFor powiązany z obserwacją „{watch}” już nie istnieje, więc ta obserwacja nie może wysyłać alertów. Utworzyć nowy?",
                     }
                 },
-                "abort": {"failed": "Nie udało się go utworzyć: {error}"},
+                "abort": {
+                    "failed": "Nie udało się go utworzyć: {error}",
+                    "reports_through_home": "Nic nie trzeba robić: obserwacja „{watch}” zgłasza się teraz przez dom w WatchFor, więc stary monitor nie jest już potrzebny.",
+                },
             },
         },
         "entry_down": {

@@ -714,7 +714,10 @@ S = {
                         "description": "El monitor de WatchFor de «{watch}» ya no existe, así que esta vigilancia no puede avisar. ¿Crear uno nuevo?",
                     }
                 },
-                "abort": {"failed": "No se ha podido crear: {error}"},
+                "abort": {
+                    "failed": "No se ha podido crear: {error}",
+                    "reports_through_home": "No hay nada que hacer: «{watch}» ahora informa a través de la casa en WatchFor, así que el monitor anterior ya no hace falta.",
+                },
             },
         },
         "entry_down": {

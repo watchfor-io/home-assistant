@@ -4,6 +4,21 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.3 — unreleased
+
+### Fixed
+
+- **"WatchFor monitor for … was deleted" right after the home took over.**
+  Two watches without sensors (Smoke, gas or CO alarm; Door or window left
+  open) raised it in Repairs, offering to create the monitor again or
+  remove the watch, both wrong. The home's claim retires the monitors per
+  watch (it doesn't delete them), and WatchFor's API answers "not found"
+  for a retired monitor; a watch waiting for a sensor reads its monitor
+  instead of reporting, so it took that for a deletion. A watch the home
+  reports never raises it now, one raised before goes at the next start
+  (and when the home takes over), and its fix only says there is nothing
+  to do.
+
 ## 0.6.2 — unreleased
 
 ### Changed

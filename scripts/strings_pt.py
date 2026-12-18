@@ -716,7 +716,10 @@ S = {
                         "description": "O monitor do WatchFor associado a «{watch}» já não existe, por isso esta monitorização não consegue alertar. Criar um novo?",
                     }
                 },
-                "abort": {"failed": "Não foi possível criá-lo: {error}"},
+                "abort": {
+                    "failed": "Não foi possível criá-lo: {error}",
+                    "reports_through_home": "Nada a fazer: «{watch}» agora comunica através da casa no WatchFor, por isso o monitor antigo já não é necessário.",
+                },
             },
         },
         "entry_down": {

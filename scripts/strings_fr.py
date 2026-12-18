@@ -709,7 +709,10 @@ S = {
                         "description": "Le moniteur WatchFor associé à « {watch} » n'existe plus, cette surveillance ne peut donc plus alerter. En créer un nouveau ?",
                     }
                 },
-                "abort": {"failed": "Impossible de le créer : {error}"},
+                "abort": {
+                    "failed": "Impossible de le créer : {error}",
+                    "reports_through_home": "Rien à faire : « {watch} » passe maintenant par la maison dans WatchFor, l'ancien moniteur n'est plus utile.",
+                },
             },
         },
         "entry_down": {

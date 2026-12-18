@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "No se ha podido crear: {error}"
+          "failed": "No se ha podido crear: {error}",
+          "reports_through_home": "No hay nada que hacer: «{watch}» ahora informa a través de la casa en WatchFor, así que el monitor anterior ya no hace falta."
         }
       }
     },

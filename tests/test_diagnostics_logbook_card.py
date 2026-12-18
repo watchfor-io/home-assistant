@@ -222,7 +222,7 @@ async def test_card_registered(hass: HomeAssistant) -> None:
     assert config.cache_headers is True
     add_js.assert_called_once()
     url = add_js.call_args.args[1]
-    assert url.startswith("/watchfor_static/watchfor-card.js?v=0.6.2-")
+    assert url.startswith("/watchfor_static/watchfor-card.js?v=0.6.3-")
     assert len(url.rsplit("-", 1)[1]) == 10
     assert hass.data[card_module.DATA_CARD_REGISTERED] is True
 

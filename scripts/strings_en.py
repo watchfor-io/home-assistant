@@ -715,7 +715,10 @@ S = {
                         "description": "The WatchFor monitor behind “{watch}” no longer exists, so this watch can't alert. Create a new one?",
                     }
                 },
-                "abort": {"failed": "Couldn't create it: {error}"},
+                "abort": {
+                    "failed": "Couldn't create it: {error}",
+                    "reports_through_home": "Nothing to do: “{watch}” now reports through the home in WatchFor, so its old monitor isn't needed any more.",
+                },
             },
         },
         "entry_down": {

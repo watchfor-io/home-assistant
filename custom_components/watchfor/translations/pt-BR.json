@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "Não foi possível criá-lo: {error}"
+          "failed": "Não foi possível criá-lo: {error}",
+          "reports_through_home": "Nada a fazer: “{watch}” agora informa pela casa no WatchFor, então o monitor antigo não é mais necessário."
         }
       }
     },

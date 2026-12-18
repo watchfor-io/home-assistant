@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "Nie udało się go utworzyć: {error}"
+          "failed": "Nie udało się go utworzyć: {error}",
+          "reports_through_home": "Nic nie trzeba robić: obserwacja „{watch}” zgłasza się teraz przez dom w WatchFor, więc stary monitor nie jest już potrzebny."
         }
       }
     },

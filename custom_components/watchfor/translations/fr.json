@@ -957,7 +957,8 @@
           }
         },
         "abort": {
-          "failed": "Impossible de le créer : {error}"
+          "failed": "Impossible de le créer : {error}",
+          "reports_through_home": "Rien à faire : « {watch} » passe maintenant par la maison dans WatchFor, l'ancien moniteur n'est plus utile."
         }
       }
     },
