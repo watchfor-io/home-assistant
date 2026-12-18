@@ -5,7 +5,7 @@
 
 import type { WfEntry, WfSilencedRow } from "./types";
 
-export const SILENCED_GROUPS = ["muted", "ignored", "waiting", "paused"] as const;
+export const SILENCED_GROUPS = ["muted", "ignored", "waiting"] as const;
 export type SilencedGroup = (typeof SILENCED_GROUPS)[number];
 /** Rows shown per group before "Show all N". */
 export const SILENCED_SHOWN = 5;
@@ -14,7 +14,7 @@ export interface SilencedRowView extends WfSilencedRow {
   entryId: string;
 }
 
-/** Non-empty groups in their order (muted, ignored, waiting, paused); stale rows first, then by name. */
+/** Non-empty groups in their order (muted, ignored, waiting); stale rows first, then by name. */
 export function silencedGroups(entries: WfEntry[]): { group: SilencedGroup; rows: SilencedRowView[] }[] {
   const all: SilencedRowView[] = entries.flatMap((e) =>
     (e.silenced?.rows ?? []).filter((r): r is WfSilencedRow => !!r && typeof r.name === "string").map((r) => ({ ...r, entryId: e.entry_id })),
@@ -45,27 +45,25 @@ export function daysSince(iso: string | null | undefined, now: number): number {
 /* ----- 0.6.4: no card of its own; a line in Home health's footer and a "Review" dialog ----- */
 
 /** The dialog's sections, in the order a person acts on them. */
-export const SILENCED_SECTIONS = ["waiting", "paused", "ignored", "muted"] as const;
+export const SILENCED_SECTIONS = ["waiting", "ignored", "muted"] as const;
 
 /** How many things are ignored or paused (every entry); the footer line hides at 0. */
 export function silencedCount(entries: WfEntry[]): number {
   return silencedGroups(entries).reduce((n, g) => n + g.rows.length, 0);
 }
 
-/** The dialog's non-empty sections: waiting for a sensor, paused, ignored for good, then muted. */
+/** The dialog's non-empty sections: waiting for a sensor, ignored for good, then muted. */
 export function silencedSections(entries: WfEntry[]): { group: SilencedGroup; rows: SilencedRowView[] }[] {
   const groups = silencedGroups(entries);
   return SILENCED_SECTIONS.flatMap((group) => groups.filter((g) => g.group === group));
 }
 
 /** The button a row gets (null: none), by its action. */
-export type SilencedButton = "chooseSensors" | "resume" | "countAgain" | "stopIgnoring";
+export type SilencedButton = "chooseSensors" | "countAgain" | "stopIgnoring";
 export function silencedButton(action: string): SilencedButton | null {
   switch (action) {
     case "pick":
       return "chooseSensors";
-    case "resume":
-      return "resume";
     case "include_device":
     case "include_entity":
     case "count_media_device":

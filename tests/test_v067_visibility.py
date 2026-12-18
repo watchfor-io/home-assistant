@@ -44,11 +44,17 @@ def assert_home_only(payload: dict[str, Any]) -> None:
     assert payload["expiry_pending"] == 0
     assert payload["extras"]["maintenance"] == []
     assert payload["extras"]["last_resolved"] is None
-    assert payload["extras"]["sensor_groups_offer"] is None
+    assert "sensor_groups_offer" not in payload["extras"]
     assert payload["monitors_hidden"] is True
-    # Home health stays.
+    # Home health stays: the watches, the home (without its link), what the
+    # connection may change and whether Homes exist (0.7).
     assert len(payload["watches"]) == 5
     assert "silenced" in payload
+    assert payload["access"] == "write"
+    assert payload["homes_unavailable"] is False
+    assert payload["home"]["url"] is None
+    assert payload["home"]["over_limit"] == []
+    assert payload["home"]["check_limit"] == 64
 
 
 def assert_everything(payload: dict[str, Any]) -> None:
@@ -166,24 +172,27 @@ async def test_home_monitors_stay_everyones(
     ws_user: tuple[str, str],
     visible_to: str,
 ) -> None:
-    """The home's monitor and a watch's own monitor: history for everyone."""
-    _, token = ws_user
+    """The home's monitor: history for everyone (0.7: no per-watch monitors)."""
+    role, token = ws_user
     set_visible_to(hass, init_integration, visible_to)
     home = init_integration.runtime_data.heartbeats.home
     client = await hass_ws_client(hass, token)
     with patch.object(
         type(home), "monitor_id", new_callable=PropertyMock, return_value="mon_home"
     ):
-        # "hb_alive": the online watch's own monitor (before its home).
-        for command, monitor_id in (
-            ("watchfor/history", "mon_home"),
-            ("watchfor/history", "hb_alive"),
-            ("watchfor/latest", "mon_home"),
-        ):
-            await client.send_json_auto_id({"type": command, "monitor_id": monitor_id})
+        for command in ("watchfor/history", "watchfor/latest"):
+            await client.send_json_auto_id({"type": command, "monitor_id": "mon_home"})
             answer = await client.receive_json()
-            assert answer["success"], (command, monitor_id, answer)
-            assert answer["result"]["monitor_id"] == monitor_id
+            assert answer["success"], (command, answer)
+            assert answer["result"]["monitor_id"] == "mon_home"
+        # An old per-watch monitor (0.6.x) is no home health any more: it is
+        # the organization's, like any monitor.
+        await client.send_json_auto_id(
+            {"type": "watchfor/history", "monitor_id": "hb_alive"}
+        )
+        answer = await client.receive_json()
+        hidden = visible_to == "admins" and role != "admin"
+        assert answer["success"] is not hidden, answer
 
 
 async def test_not_loaded_stays_not_found(

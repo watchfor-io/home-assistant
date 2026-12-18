@@ -26,18 +26,19 @@ const tiles = () => card(3).locator("button.mtile").count();
 
 const headline = (await card(0).locator(".headline").textContent()) ?? "";
 check("hero headline names the problem and its incident", /1 problem: Device health — 23 devices offline · 3 low batteries · incident open, acknowledged/.test(headline), headline);
-check("status pulse is calm amber with a text label", (await card(0).locator(".pulse.s-warning").getAttribute("aria-label")) === "Needs attention");
-check("open incidents list shows the incident, its source and state", /Home health › Device health watch/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
+// 0.7, one mode: the failing watch has no incident of its own (the home's monitor has it), so the pulse is red.
+check("status pulse is red with a text label", (await card(0).locator(".pulse.s-problem").getAttribute("aria-label")) === "Problem");
+check("open incidents list shows the incident, its source (the home's monitor) and state", /Monitors › Maple Street/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
 const all = await tiles();
-check("all 37 monitors as tiles (watch heartbeat folded)", all === 37, String(all));
+check("all 38 monitors as tiles (the home's own monitor too: nothing folded)", all === 38, String(all));
 
 // KPI filter: a tile shows its whole domain, problems first; other panels step aside
 const kpi = card(0).getByRole("button", { name: /^Monitors/ });
 await kpi.click();
 await page.waitForTimeout(150);
 check("KPI pressed", (await kpi.getAttribute("aria-pressed")) === "true");
-check("KPI 'Monitors' shows all 37 monitors", (await tiles()) === all, String(await tiles()));
-check("…with a plain count", /37 monitors · 2 need attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""));
+check("KPI 'Monitors' shows all 38 monitors", (await tiles()) === all, String(await tiles()));
+check("…with a plain count", /38 monitors · 3 need attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""));
 check("…and hides home health, servers and incidents (no 'Nothing matches')", (await card(2).locator("button.wtile").count()) === 0 && (await card(4).locator(".hrow").count()) === 0 && (await card(1).locator(".inc-row").count()) === 0);
 check("no 'Nothing matches' anywhere", !/Nothing matches/.test(await page.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.textContent ?? "").join(" "))));
 await kpi.click();
@@ -154,7 +155,7 @@ check("pin stored in HA user data", JSON.stringify(saved) === '["site"]', JSON.s
 const hit = card(2).locator("button.att-hit").first();
 check("Device health starts expanded", (await hit.getAttribute("aria-expanded")) === "true");
 check("…listing all 26 problems from the integration", (await card(2).locator(".dev-list li").count()) === 26);
-check("…with its incident badge", /Incident open\s·\sAcknowledged/.test((await card(2).locator(".att-row").first().textContent()) ?? ""));
+check("…the home's monitor carries the incident badge (a watch has none of its own)", /Incident open\s·\sAcknowledged/.test((await card(2).locator(".att-row", { hasText: "Maple Street" }).first().textContent()) ?? "") && !/Incident open/.test((await card(2).locator(".att-row").first().textContent()) ?? ""));
 await hit.click();
 check("…and collapses", (await hit.getAttribute("aria-expanded")) === "false");
 
@@ -630,7 +631,7 @@ check("certificates view lists every certificate and domain", rows === 5, String
 check("…with a summary", /3 certificates · 2 domains · 2 expire within 30 days/.test((await p2.locator("watchfor-panel-card").first().locator(".c-summary").textContent()) ?? ""));
 await p2.close();
 
-// 0.3.1: colours by severity, the note after Resolve, recovering.
+// 0.3.1: colours by severity, the note after Resolve.
 {
   const open = async (scenario, resolved) => {
     const pg = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
@@ -647,23 +648,13 @@ await p2.close();
   check("…its incident row and chips too", (await pw.locator(".inc-row.tone-warning").count()) === 1 && (await pw.locator(".chip.inc.tone-error").count()) === 0);
   await pw.close();
 
-  const pr = await open("recovering");
-  check("recovering: calm headline that says WatchFor is closing it", (await pr.locator(".headline-block.tone-success").count()) === 1 && /recovering — last report OK, WatchFor is closing the incident/.test((await pr.locator(".headline").textContent()) ?? ""));
-  check("…keeps the reason that opened the incident", /Garage door sensor battery at 12 %/.test((await pr.locator(".inc-row .inc-why").textContent()) ?? ""));
-  check("…green row, no Acknowledge, nothing needs attention", (await pr.locator(".inc-row.tone-success").count()) === 1 && (await pr.getByRole("button", { name: /^Acknowledge/ }).count()) === 0 && (await pr.locator(".att-row").count()) === 0);
-  await pr.close();
-
   const pn = await open("resolvedstill");
   check("no note unless the incident was resolved here", (await pn.locator(".still").count()) === 0);
   await pn.close();
-  const ps = await open("resolvedstill", "entry_demo:w:device_health");
+  const ps = await open("resolvedstill", "entry_demo:m:booking");
   const note = ps.locator(".still");
-  check("after Resolve, the note says why it is still a problem", /Incident resolved · Home Assistant still reports this problem — WatchFor opens a new incident if it continues/.test((await note.textContent()) ?? ""));
+  check("after Resolve, the note says why it is still a problem", /Incident resolved · the check still fails — WatchFor opens a new incident if it continues/.test((await note.textContent()) ?? ""));
   check("…and the headline says it too", /Incident resolved/.test((await ps.locator(".headline-block").textContent()) ?? ""));
-  await note.getByRole("button", { name: "Stop checking Mi 10's battery" }).click();
-  await ps.waitForTimeout(400);
-  const changes = await ps.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
-  check("…one click leaves only that battery out of device health", JSON.stringify(changes.at(-1)) === JSON.stringify({ exclude_entity: "sensor.mi_10_battery" }), JSON.stringify(changes));
   await ps.close();
 
   const pd = await open("allgood");
@@ -730,7 +721,8 @@ await p2.close();
     await pg.waitForTimeout(800);
   }
   check("snooze and battery choices send their changes", JSON.stringify((await sets(pg)).slice(-3)) === JSON.stringify([{ exclude_device: "dev-tv" }, { snooze_device: "dev-plug" }, { snooze_battery: "sensor.mi_10_battery" }]), JSON.stringify((await sets(pg)).slice(-3)));
-  check("the last problem gone: recovering, in green", (await pg.locator(".headline-block.tone-success").count()) === 1);
+  // 0.7: the home's incident (on its own monitor) stays open until WatchFor closes it after the OK report.
+  check("the last problem gone: only the home's incident is left until WatchFor closes it", (await pg.locator(".headline-block.tone-warning").count()) === 1 && (await pg.locator(".att-row", { hasText: "Device health" }).locator(".dev-list li:not(.ghost)").count()) === 0);
   await pg.waitForTimeout(3300);
   check("…then all good", /s-ok/.test((await pg.locator(".pulse").first().getAttribute("class")) ?? "") && (await pg.locator(".att .count").count()) === 0);
   await pg.waitForTimeout(8000);
@@ -768,52 +760,67 @@ await p2.close();
   await viewer.close();
 }
 
-// 0.4.0 sensor groups: the watch WatchFor judges says so, lists what is sent and links to its rules.
+// 0.7, one mode: watches over the home's check limit, Homes not available, a limited connection.
 {
-  const pg = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  pg.on("pageerror", (e) => check("sensor groups: no page errors", false, e.message));
-  await pg.goto(`${base}?view=v2&scenario=owner&variant=sensorgroups&push=0`);
-  await pg.waitForFunction(() => window.__wf?.ready === true);
-  await pg.waitForTimeout(600);
-  const row = pg.locator("watchfor-panel-card").nth(2);
-  await row.locator("button.wtile", { hasText: "Water leak" }).first().click();
+  const open = async (q) => {
+    const pg = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+    pg.on("pageerror", (e) => check(`0.7: no page errors (${q})`, false, e.message));
+    await pg.goto(`${base}?view=v2&scenario=owner&push=0&${q}`);
+    await pg.waitForFunction(() => window.__wf?.ready === true);
+    await pg.waitForTimeout(600);
+    return pg;
+  };
+  const text = async (loc) => ((await loc.first().textContent()) ?? "").replace(/\s+/g, " ").trim();
+  const allButtons = (pg, re) => pg.evaluate((src) => [...document.querySelectorAll("watchfor-panel-card")].reduce((a, c) => a + [...(c.shadowRoot?.querySelectorAll("button") ?? [])].filter((b) => new RegExp(src).test(b.textContent?.trim() ?? "")).length, 0), re.source);
+
+  let pg = await open("overlimit=3");
+  const health = pg.locator("watchfor-panel-card").nth(2);
+  const over = health.locator(".hh-note.over-limit");
+  check("over the limit: one honest line in Home health", (await over.count()) === 1 && /^3 watches over the 64-check limit aren't sent to WatchFor/.test(await text(over)), await text(over));
+  check("…naming which ones and how to fix it", (await text(over.locator(".hh-sub"))) === "Pool pump, Garage freezer, Attic humidity · Remove or combine watches to send them.", await text(over.locator(".hh-sub")));
+  check("…as a note, before the watches", (await over.getAttribute("role")) === "note" && (await health.locator(".hh-note + .wgrid, .hh-note ~ .wgrid").count()) === 1);
+  await over.getByRole("button", { name: "Edit watches" }).click();
+  await pg.waitForTimeout(400);
+  check("…Edit watches opens the watches list", (await health.locator("watchfor-settings dialog").evaluate((d) => d.open)) && /Watches/.test(await text(health.locator("watchfor-settings h2"))));
+  await pg.close();
+  pg = await open("overlimit=5&lang=lt");
+  const lt = pg.locator("watchfor-panel-card").nth(2).locator(".hh-note.over-limit");
+  check("over the limit: many names shortened, all of them in the title (LT)", /^5 patikros virš 64 patikrų ribos nesiunčiamos į WatchFor/.test(await text(lt)) && /ir dar 2/.test(await text(lt.locator(".hh-sub"))) && (await lt.locator(".hh-sub").getAttribute("title")) === "Pool pump, Garage freezer, Attic humidity, Shed door, Greenhouse heater", await text(lt));
+  await pg.close();
+  pg = await open("overlimit=1&admin=0");
+  const one = pg.locator("watchfor-panel-card").nth(2).locator(".hh-note.over-limit");
+  check("over the limit: singular, and no button for someone who isn't an admin", /^1 watch over the 64-check limit isn't sent to WatchFor/.test(await text(one)) && (await one.locator("button").count()) === 0, await text(one));
+  await pg.close();
+  pg = await open("");
+  check("within the limit: no line", (await pg.locator("watchfor-panel-card").nth(2).locator(".hh-note").count()) === 0);
+  await pg.close();
+
+  pg = await open("homesoff=1");
+  const off = pg.locator("watchfor-panel-card").nth(2).locator(".hh-note.homes-off");
+  check("Homes not available: one calm line in Home health", (await off.count()) === 1 && (await text(off)) === "WatchFor Homes isn't available for your organization yet. Watches are checked in Home Assistant only.", await text(off));
+  check("…no deadline anywhere", !/until|deadline|cut off|stop working/i.test(await text(off)));
+  await pg.close();
+
+  pg = await open("access=home_only&variant=unack");
+  const incs = pg.locator("watchfor-panel-card").nth(1);
+  check("only this home: no Acknowledge or Resolve anywhere", (await allButtons(pg, /^(Acknowledge|Resolve)/)) === 0);
+  check("…the incidents panel says why, once", (await incs.locator(".access-note").count()) === 1 && (await text(incs.locator(".access-note"))) === "The WatchFor connection can change only this home.", await text(incs.locator(".access-note")));
+  check("…and so does Needs attention, once", (await pg.locator("watchfor-panel-card").nth(2).locator(".access-note").count()) === 1);
+  check("…Home Assistant's own actions stay (Add a watch, Edit watches)", (await pg.locator("watchfor-panel-card").nth(2).getByRole("button", { name: /Add a watch/ }).count()) === 1);
+  await pg.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first().click();
   await pg.waitForTimeout(500);
-  const det = row.locator("watchfor-detail");
-  check("sensor groups: subtitle says WatchFor judges it", ((await det.locator("header .sub").textContent()) ?? "").trim() === "Judged by WatchFor");
-  check("sensor groups: section title", ((await det.locator(".sg h3").textContent()) ?? "").trim() === "Sensor groups: judged by WatchFor");
-  check(
-    "sensor groups: what is sent, how often",
-    /Home Assistant sends the values of 6 sensors every 5 min/.test((await det.locator(".sg .note").first().textContent()) ?? ""),
-  );
-  await det.locator("details.sg-list summary").click();
-  await pg.waitForTimeout(200);
-  check("sensor groups: the list names every sensor sent", (await det.locator("details.sg-list li").count()) === 6);
-  check("sensor groups: motion only online/offline", /online\/offline only/.test((await det.locator("details.sg-list li", { hasText: "Hall motion" }).textContent()) ?? ""));
-  await pg.evaluate(() => {
-    window.__events = [];
-    document.addEventListener("hass-more-info", (e) => window.__events.push(e.detail));
-  });
-  await det.locator("details.sg-list li button.n", { hasText: "Kitchen leak" }).first().click();
-  await pg.waitForTimeout(200);
-  check("sensor groups: a sensor opens in Home Assistant", JSON.stringify(await pg.evaluate(() => window.__events)) === JSON.stringify([{ entityId: "binary_sensor.kitchen_leak" }]), JSON.stringify(await pg.evaluate(() => window.__events)));
-  await row.locator("button.wtile", { hasText: "Water leak" }).first().click();
-  await pg.waitForTimeout(500);
-  const rules = det.locator("a.sg-rules");
-  check("sensor groups: Rules in WatchFor → the monitor's Alerting tab", (await rules.getAttribute("href")) === "https://watchfor.io/dashboard/organization/monitors/hb-water?tab=alerting" && (await rules.getAttribute("target")) === "_blank");
-  await det.getByRole("button", { name: "Close" }).first().click();
-  await pg.waitForTimeout(300);
-  await row.locator("button.wtile", { hasText: "Smoke" }).first().click();
-  await pg.waitForTimeout(500);
-  check("sensor groups: refused → Home Assistant judges, said plainly", /WatchFor refused the values for now/.test((await det.locator(".sg .note").textContent()) ?? "") && ((await det.locator("header .sub").textContent()) ?? "").trim() === "Your watch");
-  await det.getByRole("button", { name: "Close" }).first().click();
-  await pg.waitForTimeout(300);
-  await row.locator("button.wtile", { hasText: "Door or window" }).first().click();
-  await pg.waitForTimeout(500);
-  check(
-    "sensor groups: a watch with a lock is not eligible, and says what keeps it out",
-    /^Not eligible for WatchFor sensor groups: contains cover\.garage_door, lock\.front_door, which can't be sent\./.test(((await det.locator(".sg .note").textContent()) ?? "").trim()),
-    ((await det.locator(".sg .note").textContent()) ?? "").trim(),
-  );
+  const det = pg.locator("watchfor-panel-card").nth(3).locator("watchfor-detail");
+  check("…a monitor's Details: no Check now or Pause, the reason in their place", (await det.getByRole("button", { name: /Check now|^Pause|^Resume/ }).count()) === 0 && /The WatchFor connection can change only this home\./.test(await text(det.locator("footer .access-note"))));
+  check("…Pin and Open in WatchFor stay", (await det.getByRole("button", { name: /Pin to dashboard/ }).count()) === 1 && (await det.getByRole("link", { name: /Open in WatchFor/ }).count()) === 1);
+  await pg.close();
+
+  pg = await open("access=read&variant=unack");
+  check("read-only: no Acknowledge or Resolve", (await allButtons(pg, /^(Acknowledge|Resolve)/)) === 0);
+  check("…and it says so", (await text(pg.locator("watchfor-panel-card").nth(1).locator(".access-note"))) === "The WatchFor connection is read-only.");
+  await pg.close();
+
+  pg = await open("variant=unack");
+  check("full access: Acknowledge as before, no reason line", (await allButtons(pg, /^Acknowledge/)) >= 1 && (await pg.locator(".access-note").count()) === 0);
   await pg.close();
 }
 

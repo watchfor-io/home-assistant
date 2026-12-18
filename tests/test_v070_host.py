@@ -63,6 +63,7 @@ from .test_home import (  # noqa: F401 - home_ping is a fixture
     make_home,
     sent,
     settle,
+    unregistered_data,
 )
 
 FEATURES = ["host_resources", "check_pending"]
@@ -149,10 +150,11 @@ async def home(
         answer = replace(make_home(), features=tuple(features))
     else:
         data, answer = home_entry_data(), make_home()
-    get_home = WatchForClient.get_home
-    assert isinstance(get_home, AsyncMock)
-    get_home.side_effect = None
-    get_home.return_value = answer
+    # Every Home answer lists them: GET, and a re-POST (versions, private).
+    for method in (WatchForClient.get_home, WatchForClient.create_home):
+        assert isinstance(method, AsyncMock)
+        method.side_effect = None
+        method.return_value = answer
     return await setup_entry(hass, make_config_entry(data=data, options=options))
 
 
@@ -710,13 +712,13 @@ async def test_every_home_answer_carries_features(
     psutil: FakePsutil,
 ) -> None:
     """POST /homes (versions, private), PATCH: the newest list is kept."""
+    entry = await home(hass, features=None)
     with_features = replace(make_home(), features=tuple(FEATURES))
     mock_client.create_home.side_effect = None
     mock_client.create_home.return_value = with_features
     mock_client.rename_home.return_value = replace(
         make_home(), features=("check_pending",)
     )
-    entry = await home(hass, features=None)
     data = {**entry.data[CONF_HOME], "sent_facts": ["0.0.1", "2020.1"]}
     hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOME: data})
     await hass.config_entries.async_reload(entry.entry_id)
@@ -741,9 +743,13 @@ async def test_every_home_answer_carries_features(
 def test_home_data_keeps_the_newest_list() -> None:
     """A list from the answer; none removes the one before."""
     with_list = replace(make_home(), features=("host_resources",))
-    data = home_data(with_list, mode="home", previous={})
+    data = home_data(with_list, previous={})
     assert data["features"] == ["host_resources"]
-    assert "features" not in home_data(make_home(), mode="home", previous=data)
+    assert "features" not in home_data(make_home(), previous=data)
+    # What 0.6 kept about a claim and its mode goes with the next answer.
+    old = {"mode": "legacy", "claim": "deferred", "dropped": ["x"], "keep": 1}
+    assert home_data(make_home(), previous=old)["keep"] == 1
+    assert not {"mode", "claim", "dropped"} & set(home_data(make_home(), previous=old))
     assert Home.from_api({"features": ["a", 3]}).features == ("a",)
     assert Home.from_api({"features": "a"}).features is None
 
@@ -844,15 +850,18 @@ async def test_unloaded_while_starting(hass: HomeAssistant) -> None:
     assert host.reading is None
 
 
-async def test_legacy_mode_reads_without_reporting(
+async def test_no_home_reads_without_reporting(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
     psutil: FakePsutil,
 ) -> None:
-    """Before the home is claimed: sensors and the card, nothing sent."""
-    entry = await setup_entry(hass, make_config_entry())
+    """No home (Homes off for the organization): sensors and the card, nothing sent."""
+    from custom_components.watchfor.api import WatchForNotFoundError  # noqa: PLC0415
+
+    mock_client.create_home.side_effect = WatchForNotFoundError("no", status=404)
+    entry = await setup_entry(hass, make_config_entry(data=unregistered_data()))
     assert monitor(entry).status == "ok"
     assert entry.runtime_data.heartbeats.home._host_fields(datetime.now(UTC)) == {}
 

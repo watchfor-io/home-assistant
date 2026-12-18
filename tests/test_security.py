@@ -35,7 +35,7 @@ from custom_components.watchfor.coordinator import public_monitor, scrub_target
 
 from .conftest import (
     API_KEY,
-    HEARTBEATS,
+    HOME_URL,
     NOW,
     MockClient,
     make_config_entry,
@@ -87,7 +87,7 @@ FAR_ROW: dict[str, Any] = {
     "ping_url": f"https://ingest.example/p/{TOKEN}4",
     "status": "up",
 }
-ENTRY_SECRETS = [API_KEY, *(ref["ping_url"] for ref in HEARTBEATS.values())]
+ENTRY_SECRETS = [API_KEY, HOME_URL]
 
 
 def assert_clean(value: Any, *, entry_secrets: bool = True) -> None:
@@ -98,7 +98,7 @@ def assert_clean(value: Any, *, entry_secrets: bool = True) -> None:
     if entry_secrets:
         for secret in ENTRY_SECRETS:
             assert secret not in dumped
-        assert "secret-token" not in dumped
+        assert "home-token" not in dumped
 
 
 @pytest.fixture

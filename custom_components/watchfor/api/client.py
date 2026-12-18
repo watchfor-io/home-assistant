@@ -35,7 +35,6 @@ from .exceptions import (
     WatchForValidationError,
 )
 from .models import (
-    AlertRule,
     ExpiryInfo,
     Home,
     HomeAlertRoute,
@@ -48,7 +47,6 @@ from .models import (
     Monitor,
     MonitorMetrics,
     Plan,
-    SensorGroups,
     Summary,
 )
 from .prometheus import parse_monitor_metrics
@@ -449,10 +447,6 @@ class WatchForClient:
         body = await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
         return body if isinstance(body, dict) else {}
 
-    async def get_sensor_groups(self, monitor_id: str) -> SensorGroups | None:
-        """``sensor_groups`` of a monitor (None: this server doesn't offer them)."""
-        return SensorGroups.from_api(await self.get_monitor_detail(monitor_id))
-
     async def get_monitor_expiry(self, monitor_id: str) -> ExpiryInfo:
         """Certificate/domain expiry from the monitor's latest check."""
         return ExpiryInfo.from_api(
@@ -462,38 +456,6 @@ class WatchForClient:
     async def create_monitor(self, body: Mapping[str, Any]) -> Monitor:
         """Create a monitor (``POST /monitors``)."""
         return Monitor.from_api(await self.request("POST", "/monitors", json_body=body))
-
-    async def create_heartbeat(
-        self,
-        name: str,
-        *,
-        period_seconds: int | None = None,
-        grace_seconds: int,
-        cron_expression: str | None = None,
-        timezone: str | None = None,
-        tags: list[str] | None = None,
-        description: str | None = None,
-    ) -> Monitor:
-        """Create a heartbeat monitor (period or cron schedule)."""
-        config: dict[str, Any] = {"graceSeconds": int(grace_seconds)}
-        if cron_expression:
-            config["scheduleMode"] = "cron"
-            config["cronExpression"] = cron_expression
-            config["timezone"] = timezone or "UTC"
-        else:
-            config["scheduleMode"] = "period"
-            config["periodSeconds"] = int(period_seconds or 300)
-        body: dict[str, Any] = {
-            "name": name[:120],
-            "type": "heartbeat",
-            "target": "heartbeat",
-            "config": config,
-        }
-        if tags:
-            body["tags"] = tags
-        if description:
-            body["description"] = description
-        return await self.create_monitor(body)
 
     async def update_monitor(self, monitor_id: str, body: Mapping[str, Any]) -> Monitor:
         """Partially update a monitor (``PATCH /monitors/{id}``)."""
@@ -527,26 +489,6 @@ class WatchForClient:
         if isinstance(data, dict) and isinstance(data.get("message"), str):
             return str(data["message"])
         return "dispatched"
-
-    async def list_alert_rules(self, monitor_id: str) -> list[AlertRule]:
-        """List a monitor's alert rules."""
-        data = await self.request(
-            "GET", f"/monitors/{quote(monitor_id, safe='')}/alert-rules"
-        )
-        rows = data.get("data") if isinstance(data, dict) else data
-        return [AlertRule.from_api(row) for row in rows or [] if isinstance(row, dict)]
-
-    async def update_alert_rule(
-        self, monitor_id: str, rule_id: str, body: Mapping[str, Any]
-    ) -> AlertRule:
-        """Update or enable/disable an alert rule."""
-        return AlertRule.from_api(
-            await self.request(
-                "PATCH",
-                f"/monitors/{quote(monitor_id, safe='')}/alert-rules/{quote(rule_id, safe='')}",
-                json_body=dict(body),
-            )
-        )
 
     async def get_monitor_uptime(
         self, monitor_id: str, params: Mapping[str, str | int] | None = None
@@ -771,8 +713,7 @@ class WatchForClient:
     ) -> Home:
         """Register (or find) this install's home (``POST /homes``).
 
-        A 404 means WatchFor has no homes for this organization (yet): the
-        caller keeps a monitor per watch.
+        A 404 (or 403) means WatchFor has no homes for this organization yet.
         """
         status, data = await self.request(
             "POST",
@@ -807,14 +748,6 @@ class WatchForClient:
                 "POST", f"/homes/{quote(home_id, safe='')}/resume", json_body={}
             )
         )
-
-    async def homes_available(self) -> bool:
-        """Whether WatchFor has homes for this organization (``GET /homes``)."""
-        try:
-            await self.request("GET", "/homes")
-        except WatchForNotFoundError, WatchForForbiddenError:
-            return False
-        return True
 
     async def pause_home(self, home_id: str) -> Home:
         """Pause a home: no alerts, history and slot kept (``POST …/pause``)."""

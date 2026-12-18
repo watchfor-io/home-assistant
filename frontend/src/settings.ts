@@ -38,7 +38,6 @@ export interface WatchCatalog {
   found: { key: string; label: string; found: string; preview: string; count: number }[];
   builtin: { key: string; label: string }[];
   can_write: boolean;
-  plan_full: boolean;
 }
 
 /** Where "Edit this watch" goes for a watch (0.6.5): its own section here, Configure for the rest, or nowhere. */
@@ -282,7 +281,7 @@ export class WatchforSettings extends LitElement {
       this._catalog = await this.hass.callWS<WatchCatalog>({ type: "watchfor/watches/catalog", ...(this._entryId ? { entry_id: this._entryId } : {}) });
     } catch {
       // An older integration: only "Something else" (Configure) is offered.
-      this._catalog = { entry_id: this._entryId ?? "", found: [], builtin: [], can_write: true, plan_full: false };
+      this._catalog = { entry_id: this._entryId ?? "", found: [], builtin: [], can_write: true };
     }
   }
 
@@ -306,7 +305,7 @@ export class WatchforSettings extends LitElement {
       const code = err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
       toast(
         this,
-        code === "read_only" ? g.readOnly : code === "plan_full" ? g.planFull : this.t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)),
+        code === "read_only" ? g.readOnly : this.t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)),
       );
     } finally {
       this._busy = false;
@@ -692,7 +691,7 @@ export class WatchforSettings extends LitElement {
     const t = this.t;
     const g = this.g;
     const c = this._catalog;
-    const blocked = c ? (!c.can_write ? g.readOnly : c.plan_full ? g.planFull : null) : null;
+    const blocked = c && !c.can_write ? g.readOnly : null;
     const addRow = (kind: "suggestion" | "preset", key: string, label: string, sub: string, verb: string) => {
       const done = this._added.has(`${kind}:${key}`);
       return html`<div class="ex add ${done ? "done" : ""}">
@@ -907,7 +906,8 @@ export class WatchforSettings extends LitElement {
         font: inherit;
       }
       .ex.done .until {
-        color: var(--wf-ok);
+        /* Half tone, half text: AA contrast (4.5:1) at this small size in light and dark. */
+        color: color-mix(in srgb, var(--wf-ok) 55%, var(--wf-text));
       }
       .until {
         color: var(--wf-text2);

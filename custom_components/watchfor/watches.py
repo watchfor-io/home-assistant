@@ -2816,11 +2816,6 @@ class CustomEvaluator(Evaluator):
         self.covered: set[str] = set()
         self.covered_gone: set[str] = set()
         self.covered_off: set[str] = set()
-        # Sensor groups: told about every state change of a watched entity
-        # (the values sender decides whether it is worth a delta).
-        self.on_entity_change: (
-            Callable[[str, State | None, State | None], None] | None
-        ) = None
         if spec.is_schedule:
             self.sends_keepalive = False
             self.tick_interval = None
@@ -2911,7 +2906,6 @@ class CustomEvaluator(Evaluator):
                 event.data.get("new_state"), event.data.get("old_state")
             )
             return
-        self._entity_changed(event)
         self._changed()
 
     @callback
@@ -2920,17 +2914,7 @@ class CustomEvaluator(Evaluator):
         if self.spec.is_schedule:
             self._maybe_occurrence(event.data["new_state"], event.data["old_state"])
             return
-        self._entity_changed(event)
         self._changed()
-
-    @callback
-    def _entity_changed(self, event: Event[Any]) -> None:
-        if self.on_entity_change is not None:
-            self.on_entity_change(
-                event.data["entity_id"],
-                event.data.get("new_state"),
-                event.data.get("old_state"),
-            )
 
     @callback
     def _maybe_occurrence(self, new: State | None, old: State | None) -> None:

@@ -16,7 +16,6 @@ from custom_components.watchfor.api import (
     ping_url_allowed,
     same_origin,
     send_home_ping,
-    send_ping,
 )
 from custom_components.watchfor.api.client import (
     MAX_ERROR_BODY_BYTES,
@@ -123,7 +122,7 @@ async def test_pings_never_follow_redirects() -> None:
     fake = FakeSession()
     fake.post(PING, status=307, headers={"Location": "https://evil.example/"})
     with pytest.raises(WatchForError, match="redirect"):
-        await send_ping(fake, PING, server=SERVER)  # type: ignore[arg-type]
+        await send_home_ping(fake, PING, '{"x":1}', server=SERVER)  # type: ignore[arg-type]
     fake.post(PING, status=301, headers={"Location": "https://evil.example/"})
     with pytest.raises(WatchForError, match="redirect") as info:
         await send_home_ping(fake, PING, server=SERVER)  # type: ignore[arg-type]
@@ -136,11 +135,11 @@ async def test_a_ping_url_elsewhere_is_refused_before_sending() -> None:
     fake = FakeSession()
     for url in ("https://evil.example/p/token", "http://ingest.watchfor.example/p/t"):
         with pytest.raises(WatchForError) as info:
-            await send_ping(fake, url, "fail", "body", server=SERVER)  # type: ignore[arg-type]
+            await send_home_ping(fake, url, '{"x":1}', server=SERVER)  # type: ignore[arg-type]
         assert info.value.code == "ping_url_refused"
         assert "token" not in str(info.value)
         with pytest.raises(WatchForError) as info:
-            await send_home_ping(fake, url, '{"x":1}', server=SERVER)  # type: ignore[arg-type]
+            await send_home_ping(fake, url, None, server=SERVER)  # type: ignore[arg-type]
         assert info.value.code == "ping_url_refused"
     assert fake.calls == []
 

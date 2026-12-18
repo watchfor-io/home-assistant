@@ -1238,6 +1238,140 @@ S["entity"]["sensor"].update(
     }
 )
 
+# 0.7.0: one mode. Home Assistant connects to WatchFor only as a home: no
+# monitor per watch, no claim, nothing deleted or re-created per watch.
+S["config"]["step"]["api_key"]["description"] = (
+    "Create a key in WatchFor: [Settings → API keys]({keys_url}). {scopes}\n\nNo WatchFor account? [Create a free one]({signup_url})."
+)
+S["config"]["step"]["access"] = {
+    "title": "What may Home Assistant change in WatchFor?",
+    "description": "You can change this later under Configure (you sign in again).",
+    "menu_options": {
+        "access_write": "Read + write (recommended)",
+        "access_home_only": "Read + this home only",
+        "access_read": "Read only",
+    },
+    "menu_option_descriptions": {
+        "access_write": "This home, your monitors, incidents and maintenance: acknowledge and pause from Home Assistant.",
+        "access_home_only": "Least access: Home Assistant changes this home and nothing else. Acknowledge incidents and pause monitors in WatchFor.",
+        "access_read": "Your monitors in Home Assistant, but no home in WatchFor: nothing watches this home from outside.",
+    },
+}
+S["config"]["error"].pop("plan_limit")
+for _key in ("created", "created_partial", "created_waiting"):
+    S["config"]["create_entry"].pop(_key)
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes isn't available for your organization yet, so WatchFor doesn't watch this home from outside yet. Your watches are checked in Home Assistant, and a note in Settings › Repairs says when this changes; Home Assistant asks WatchFor once a day.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["config"]["create_entry"]["created_read_only"] = (
+    "Your WatchFor monitors are now in Home Assistant. With a read-only connection WatchFor doesn't watch this home from outside.\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+)
+S["config"]["step"]["reauth_confirm"]["description"] = (
+    "The WatchFor sign-in for {organization} has expired. Sign in again to keep the monitors in Home Assistant up to date. (Home Assistant kept reporting to WatchFor meanwhile.)"
+)
+for _key in ("watch_confirm", "watch_confirm_private"):
+    S["options"]["step"][_key]["description"] = S["options"]["step"][_key][
+        "description"
+    ].replace(
+        "Saving creates one WatchFor monitor.",
+        "Saving adds it to this home's checks in WatchFor.",
+    )
+S["options"]["step"]["presets"]["data"].pop("remove_mode")
+S["options"]["step"]["presets"]["data_description"].pop("remove_mode")
+for _key in ("silence_minutes",):
+    S["options"]["step"]["advanced"]["data"].pop(_key)
+    S["options"]["step"]["advanced"]["data_description"].pop(_key)
+S["options"]["step"]["advanced"]["data_description"]["extra_tags"] = (
+    "Added to the from-outside checks this Home Assistant creates, e.g. to group several homes."
+)
+S["options"]["step"]["advanced"]["data_description"]["remove_mode"] = (
+    "What happens to this home and the from-outside checks in WatchFor."
+)
+S["options"]["step"]["gone"]["description"] = (
+    'A sensor can leave Home Assistant: a device removed, an integration replaced (ZHA → Zigbee2MQTT), an entity renamed. A renamed one is followed by itself; for the others you choose here.\n\nThe home\'s report says which sensors are gone until you replace the sensor, remove it from the watch or let the watch wait for a sensor (its check is then paused in WatchFor, its history kept). With "notification only" the watch waits for a sensor at once, and Repairs asks you what to do.\n\n{home_note}'
+)
+S["options"]["step"]["init"]["menu_options"]["access"] = "Access"
+S["options"]["step"]["init"]["menu_option_descriptions"]["access"] = (
+    "What Home Assistant may change in WatchFor: read + write, this home only, or read only."
+)
+S["options"]["step"]["access"] = {
+    "title": "Access",
+    "description": "Now: **{current}**. To change it, sign in to WatchFor again and pick the access there. Submit to start.",
+}
+S["options"]["abort"]["reauth_started"] = (
+    "Home Assistant asks you to sign in to WatchFor again: open the notification in Settings."
+)
+S["options"]["error"].pop("plan_limit")
+S["options"]["error"].pop("forbidden")
+S["options"]["error"].pop("cannot_connect")
+S["selector"]["watch_action"]["options"] = {
+    "edit": "Edit",
+    "fix_sensors": "Fix missing sensors",
+    "remove": "Remove",
+}
+S["selector"]["remove_mode"]["options"] = {
+    "delete": "Delete the home and the checks it created",
+    "pause": "Pause the home (keep history)",
+    "keep": "Keep them running",
+}
+for _key in (
+    "plan_limit",
+    "heartbeat_failed",
+    "heartbeat_missing",
+    "home_claim_blocked",
+):
+    S["issues"].pop(_key)
+_waiting = S["issues"]["watch_waiting"]["fix_flow"]["step"]["init"]
+_waiting["description"] = (
+    "Every sensor of “{watch}” left Home Assistant, so it waits for a sensor: nothing is checked, its check is paused in WatchFor and its history kept."
+)
+_waiting["menu_options"] = {
+    "pick": "Pick a sensor…",
+    "keep_waiting": "Keep waiting (no more reminders)",
+    "remove": "Remove the watch",
+}
+_waiting["menu_option_descriptions"]["pick"] = (
+    "The watch checks it from now on; its check in WatchFor goes on."
+)
+for _key in ("new_sensor", "sensor_back"):
+    _init = S["issues"][_key]["fix_flow"]["step"]["init"]
+    _init["description"] = _init["description"].replace(
+        "its WatchFor monitor is resumed.", "its check in WatchFor goes on."
+    )
+S["issues"]["home_waiting_for_slot"] = {
+    "title": "Your WatchFor home is waiting for a free slot",
+    "description": "The WatchFor plan of {organization} has no free home slot, so WatchFor doesn't watch this home yet. Free a slot or upgrade the plan; the home starts by itself.",
+}
+S["issues"]["home_unmerged"] = {
+    "title": "This home was removed from WatchFor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Add this home to WatchFor again?",
+                "description": "The home of {organization} was removed from WatchFor, so nothing watches it from outside. Submit to add it again, or ignore this to leave it out.",
+            }
+        },
+        "abort": {"failed": "Couldn't do it: {error}"},
+    },
+}
+S["issues"]["home_too_many_checks"] = {
+    "title": "{count} watches aren't sent to WatchFor",
+    "description": "A WatchFor home has at most {limit} checks. These watches are over the limit and aren't sent to WatchFor, so nothing watches them from outside: {watches}.\n\nRemove or combine watches under Configure to send them.",
+}
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes isn't available for your organization yet",
+    "description": "WatchFor Homes isn't available for {organization} yet, so WatchFor doesn't watch this home from outside. Your watches are still checked in Home Assistant, and your monitors keep working.\n\nStay on WatchFor for Home Assistant 0.6.x until it is. Home Assistant asks WatchFor again once a day; this note goes away when the home is set up.",
+}
+
+# 0.7.0: sensor groups are gone (they needed a monitor per watch). Sensor
+# values no longer go to WatchFor; Home Assistant judges those watches and
+# reports problems in the home's report.
+S["options"]["step"]["init"]["menu_options"].pop("sensor_groups")
+S["options"]["step"]["init"]["menu_option_descriptions"].pop("sensor_groups")
+S["options"]["step"].pop("sensor_groups")
+S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
+S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

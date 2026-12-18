@@ -2,26 +2,37 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
 import time
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
+import pytest
 from pytest_homeassistant.typing import WebSocketGenerator
 
-from custom_components.watchfor.api import WatchForError
+from custom_components.watchfor.api import HomePingAnswer, WatchForError
 from custom_components.watchfor.api.models import Incident
 from custom_components.watchfor.const import CONF_PRIVATE_MODE
 from custom_components.watchfor.history import DATA_BUDGET, FETCHES_PER_MINUTE
 
 from .conftest import (
+    HOME_MONITOR,
     WATCH_ID,
     MockClient,
+    entry_data,
     entry_options,
     make_config_entry,
     setup_entry,
 )
-from .test_home import home_entry_data, home_ping  # noqa: F401
+
+
+@pytest.fixture
+def home_ping(mock_client: MockClient) -> Generator[AsyncMock]:
+    """Patch the home's pings (alive and reports); the home exists."""
+    ping = AsyncMock(return_value=HomePingAnswer(200, 60, "active"))
+    with patch("custom_components.watchfor.home.send_home_ping", new=ping):
+        yield ping
 
 
 def _incident(
@@ -39,7 +50,7 @@ def _incident(
             "status": "resolved" if resolved else "firing",
             "severity": severity,
             "message": rule,
-            "monitor": {"id": "hb_alive", "name": "Home"},
+            "monitor": {"id": HOME_MONITOR, "name": "Home"},
             "rule": {"name": rule, "severity": severity},
             "started_at": started,
             "resolved_at": resolved,
@@ -77,14 +88,14 @@ async def _ws(client: Any, msg: dict[str, Any]) -> dict[str, Any]:
 async def _setup(hass: HomeAssistant, **options: Any) -> None:
     await setup_entry(
         hass,
-        make_config_entry(data=home_entry_data(), options=entry_options(**options)),
+        make_config_entry(data=entry_data(), options=entry_options(**options)),
     )
 
 
 async def test_system_health_lists_its_own_warnings_newest_first(
     hass: HomeAssistant,
     mock_client: MockClient,
-    home_ping: AsyncMock,  # noqa: F811
+    home_ping: AsyncMock,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
     """Warnings too, newest first, with a link each and one to all of them."""
@@ -111,14 +122,14 @@ async def test_system_health_lists_its_own_warnings_newest_first(
     assert answer["all_url"].endswith("tab=incidents")
     # One read of the home monitor, the last 30 days.
     kwargs = mock_client.list_incidents.call_args.kwargs
-    assert kwargs["monitor_id"] == "hb_alive"
+    assert kwargs["monitor_id"] == HOME_MONITOR
     assert kwargs["since"] is not None
 
 
 async def test_a_watch_keeps_its_gone_rule_and_the_read_is_shared(
     hass: HomeAssistant,
     mock_client: MockClient,
-    home_ping: AsyncMock,  # noqa: F811
+    home_ping: AsyncMock,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
     """ "Freezer" and "Freezer: sensors gone"; a second watch reads the cache."""
@@ -145,7 +156,7 @@ async def test_a_watch_keeps_its_gone_rule_and_the_read_is_shared(
 async def test_private_names_match_too(
     hass: HomeAssistant,
     mock_client: MockClient,
-    home_ping: AsyncMock,  # noqa: F811
+    home_ping: AsyncMock,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
     """Private mode: the rule is "Watch 1", as registered."""
@@ -167,7 +178,7 @@ async def test_private_names_match_too(
 async def test_errors_budget_and_legacy(
     hass: HomeAssistant,
     mock_client: MockClient,
-    home_ping: AsyncMock,  # noqa: F811
+    home_ping: AsyncMock,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
     """An API error and an empty budget say so; nothing loaded is not found."""
@@ -201,14 +212,23 @@ async def test_errors_budget_and_legacy(
 async def test_not_a_home(
     hass: HomeAssistant,
     mock_client: MockClient,
-    home_ping: AsyncMock,  # noqa: F811
+    home_ping: AsyncMock,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
     """Without an active home: nothing to list here."""
     await _setup(hass)
     client = await hass_ws_client(hass)
     [entry] = hass.config_entries.async_entries("watchfor")
-    entry.runtime_data.heartbeats.home.active = False
+    # No home to report to any more (removed in WatchFor: id and token gone).
+    home = {
+        k: v
+        for k, v in entry.data["home"].items()
+        if k not in ("id", "ping_url", "state")
+    }
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "home": {**home, "removed": True}}
+    )
+    assert entry.runtime_data.heartbeats.home.active is False
     msg = {"type": "watchfor/watch/incidents", "watch": "system_health"}
     answer = (await _ws(client, msg))["result"]
     assert (answer["supported"], answer["incidents"]) == (False, [])

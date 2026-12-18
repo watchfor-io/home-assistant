@@ -129,14 +129,8 @@ export const de: Strings = {
   stoppedWatching: (name) => `${name} wird nicht mehr überwacht – WatchFor lädt neu`,
   keptWatching: "OK – wird nicht mehr vorgeschlagen",
   // "als gelöst markiert" as in resolveTitle/resolveDone: a bare "gelöst" next to "still reports this problem" reads as "solved".
-  resolvedStill: "Vorfall als gelöst markiert · Home Assistant meldet dieses Problem weiterhin – WatchFor eröffnet einen neuen Vorfall, wenn es anhält.",
-  resolvedStillShort: "Vorfall als gelöst markiert · Home Assistant meldet dieses Problem weiterhin",
-  stopCheckingBattery: (name) => `Batterie von ${name} nicht mehr prüfen`,
-  stopCheckingDevice: (name) => `${name} nicht mehr prüfen`,
-  // "anpassen", not "ändern": "Gerätezustand ändern" would read as changing a device's state.
-  // "Batterieprüfung" as in the options flow: batteries are part of Gerätezustand, not a watch of their own.
-  changeBatteryWatch: "Batterieprüfung anpassen",
-  changeDeviceHealth: "Einstellungen für den Gerätezustand",
+  resolvedStill: "Vorfall als gelöst markiert · die Prüfung schlägt weiter fehl – WatchFor eröffnet einen neuen Vorfall, wenn es anhält.",
+  resolvedStillShort: "Vorfall als gelöst markiert · die Prüfung schlägt weiter fehl",
   stoppedChecking: (name) => `${name} wird nicht mehr geprüft – WatchFor lädt neu`,
   stoppedCheckingBattery: (name) => `Batterie von ${name} wird nicht mehr geprüft – WatchFor lädt neu`,
   ignore: "Ignorieren",
@@ -357,19 +351,6 @@ export const de: Strings = {
   openNamedInWatchfor: (name) => `${name} in WatchFor öffnen`,
   watchPreset: "Home-Assistant-Wächter",
   watchCustom: "Dein Wächter",
-  sgTitle: "Sensorgruppen: WatchFor bewertet",
-  sgJudged: "Bewertet von WatchFor",
-  sgActive: (n, minutes) =>
-    `Home Assistant sendet alle ${minutes} Min. die Werte von ${n} ${plural("de", n, { one: "Sensor", other: "Sensoren" })}; wann alarmiert wird, entscheiden die Sensorgruppen in WatchFor.`,
-  sgIdle: {
-    no_sensors: "WatchFor hat für diesen Wächter Sensorgruppen eingeschaltet, aber er hat keinen Sensor, den Home Assistant senden kann. Home Assistant bewertet ihn weiter selbst.",
-    refused: "WatchFor hat die Werte vorerst abgelehnt. Bis zum nächsten Versuch bewertet Home Assistant diesen Wächter.",
-    waiting: "Wartet auf die Bestätigung der Sensorgruppen durch WatchFor. Bis dahin bewertet Home Assistant diesen Wächter.",
-  },
-  sgSensors: (n) => `${n} ${plural("de", n, { one: "Sensor", other: "Sensoren" })} gesendet`,
-  sgOnlineOnly: "nur online/offline",
-  sgRules: "Regeln in WatchFor",
-  sgNotEligible: (entities) => `Nicht für WatchFor-Sensorgruppen geeignet: enthält ${entities} (kann nicht gesendet werden). Home Assistant bewertet diesen Wächter weiter selbst.`,
   notSetUpTitle: "WatchFor ist noch nicht verbunden",
   notSetUpBody:
     "Füge die WatchFor-Integration hinzu, um deine Monitore hier zu sehen: Einstellungen › Geräte & Dienste › Integration hinzufügen › WatchFor.",
@@ -393,7 +374,6 @@ export const de: Strings = {
   tipFlash: "Lass deine Lichter blinken, wenn eine Website ausfällt",
   tipAnnounce: "Lass deinen Lautsprecher ansagen, wenn ein Monitor ausfällt",
   tipBattery: "Werde gewarnt, bevor eine Batterie leer ist",
-  tipSensorGroups: "Lass WatchFor deine Sensoren beurteilen (Sensorgruppen)",
   tipBatteryAction: "Batterien auswählen",
   tipDismiss: "Diesen Tipp nicht mehr zeigen",
   lastCheckFailed: "Letzte Prüfung fehlgeschlagen, von anderen Standorten nicht bestätigt: kein Vorfall",
@@ -536,11 +516,6 @@ export const de: Strings = {
   kpiHealthSub: (total) => `${total} Wächter · alle OK`,
   kpiHaPing: (rel) => `von außen geprüft · letzter Ping ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "quittiert" : "nicht quittiert"}`,
-  kpiIncidentRecovering: (name) => `${name} · erholt sich`,
-  recovering: "Erholt sich",
-  // "zuletzt als OK gemeldet" echoes HA's "Zuletzt gemeldet"; "Meldung" alone could read as an alert message (HA "Warnmeldungen").
-  recoveringNote: "Erholt sich – zuletzt als OK gemeldet, WatchFor schließt den Vorfall",
-  headRecovering: (name) => `${name}: erholt sich – zuletzt als OK gemeldet, WatchFor schließt den Vorfall`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "alle quittiert" : acked ? `${open - acked} nicht quittiert` : "keiner quittiert"),
   incidentsTitle: "Offene Vorfälle",
   incidentOpen: "Vorfall offen",

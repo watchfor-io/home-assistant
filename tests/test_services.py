@@ -290,19 +290,25 @@ async def test_complete_maintenance(
     mock_client.complete_maintenance_window.reset_mock()
     hass.config_entries.async_update_entry(
         init_integration,
-        data={**init_integration.data, "home": {"monitor_id": "home_mon"}},
+        data={
+            **init_integration.data,
+            "home": {"monitor_id": "home_mon"},
+            "outside_monitors": ["out_web"],
+        },
     )
     mock_client.list_maintenance_windows.return_value = [
         # This install's: over its home's monitor.
         _window("h", "test home · Home Assistant restart", None, ["home_mon"]),
         # This install's: over one of its monitors (any name).
-        _window("a", "test home · Maintenance", None, ["hb_alive", "mon_web"]),
-        _window("b", "Other", "Started from Home Assistant", ["hb_backups"]),
+        _window("a", "test home · Maintenance", None, ["out_web", "mon_web"]),
+        _window("b", "Other", "Started from Home Assistant", ["home_mon"]),
         # Another install's: the same name and description, other monitors.
         _window("c", "test home · Maintenance", "Started from Home Assistant", ["x"]),
         _window("d", "Home · Maintenance", None, []),
         # Planned in WatchFor over the same monitors: not Home Assistant's.
-        _window("e", "Router firmware", "Planned", ["hb_alive"]),
+        _window("e", "Router firmware", "Planned", ["out_web"]),
+        # An old per-watch monitor (0.6.x): no longer this install's (0.7).
+        _window("f", "Other", "Started from Home Assistant", ["hb_backups"]),
         # Started by tag (no monitor list yet): ours by name and the tag.
         _window("t", "test home · Maintenance", None, [], ["home-assistant"]),
         # By tag, but another install's name, or our note on another's name.

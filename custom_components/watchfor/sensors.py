@@ -478,10 +478,6 @@ class SensorMemory:
     ``snapshots``: entity id → snapshot (kept while any watch names it).
     ``gone``: watch key → entity id → when it was first seen gone (ISO).
     ``notified``: "watch key|entity id" pairs already told in a notification.
-    ``rules``: watch key → the severity its "Run Failed" rule was set to for
-    gone sensors (cleared once it is back at the watch's own severity).
-    ``open``: watch keys whose open WatchFor incident is only about gone
-    sensors (it is closed before any real problem is reported).
     ``covered``: watch key → the entities its area, device, label or
     integration covered (a deleted one stays gone, not silently dropped).
     ``unavailable``: watch key → entity id → since when it can't report.
@@ -495,8 +491,6 @@ class SensorMemory:
         self.snapshots: dict[str, dict[str, Any]] = {}
         self.gone: dict[str, dict[str, str]] = {}
         self.notified: set[str] = set()
-        self.rules: dict[str, str] = {}
-        self.open: set[str] = set()
         self.covered: dict[str, list[str]] = {}
         self.unavailable: dict[str, dict[str, str]] = {}
         self.loaded = False
@@ -524,12 +518,6 @@ class SensorMemory:
         notified = data.get("notified")
         if isinstance(notified, list):
             self.notified = {str(x) for x in notified}
-        rules = data.get("rules")
-        if isinstance(rules, dict):
-            self.rules = {str(k): str(v) for k, v in rules.items()}
-        opened = data.get("open")
-        if isinstance(opened, list):
-            self.open = {str(x) for x in opened}
         covered = data.get("covered")
         if isinstance(covered, dict):
             self.covered = {
@@ -550,8 +538,6 @@ class SensorMemory:
             "snapshots": self.snapshots,
             "gone": self.gone,
             "notified": sorted(self.notified),
-            "rules": self.rules,
-            "open": sorted(self.open),
             "covered": self.covered,
             "unavailable": self.unavailable,
         }
@@ -657,30 +643,17 @@ class SensorMemory:
         """Drop what no watch names any more."""
         entities = set(keep_entities)
         watches = set(keep_watches)
-        before = (
-            len(self.snapshots),
-            len(self.gone),
-            len(self.notified),
-            len(self.rules),
-        )
+        before = (len(self.snapshots), len(self.gone), len(self.notified))
         # In place: evaluators hold these very dicts.
         for key in set(self.snapshots) - entities:
             del self.snapshots[key]
         for key in set(self.gone) - watches:
             del self.gone[key]
         self.notified = {n for n in self.notified if n.partition("|")[0] in watches}
-        for key in set(self.rules) - watches:
-            del self.rules[key]
-        self.open &= watches
         for store in (self.covered, self.unavailable):
             for key in set(store) - watches:
                 del store[key]
-        if before != (
-            len(self.snapshots),
-            len(self.gone),
-            len(self.notified),
-            len(self.rules),
-        ):
+        if before != (len(self.snapshots), len(self.gone), len(self.notified)):
             self.save()
 
 

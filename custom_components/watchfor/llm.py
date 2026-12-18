@@ -611,33 +611,23 @@ class StarterPackageTool(llm.Tool):
             }
             for key, s in suggestions.items()
         )
-        plan = entry.runtime_data.coordinator.plan
-        free = plan.monitors_left if plan else None
         if not tool_input.tool_args.get("confirmed"):
+            # One home, however many watches: no monitor per watch to count.
             result: JsonObjectType = {
                 "proposal": proposals,  # type: ignore[dict-item]
-                "monitors_needed": len(proposals),
-                "note": "Nothing was created. Ask the user to confirm.",
+                "note": "Nothing was set up. Ask the user to confirm.",
             }
             if monitors_visible(entry, await _user(hass, llm_context)):
-                result["free_monitor_slots"] = free
                 result[UNTRUSTED] = {"organization": tool_text(entry.title)}
             return llm.ToolResult(data=result)
         await _require_admin(hass, llm_context)
         if not _may_change(entry, voice=False):
             return _actions_off()
-        if not entry.runtime_data.can_write:
+        if not entry.runtime_data.can_change_home:
             return llm.ToolResult(
                 data={"error": "The WatchFor connection is read-only."}, error=True
             )
         wanted = set(tool_input.tool_args.get("keys") or [p["key"] for p in proposals])
-        if free is not None and len(wanted) > free:
-            return llm.ToolResult(
-                data={
-                    "error": f"Needs {len(wanted)} monitors but only {free} are free."
-                },
-                error=True,
-            )
         for key in ALL_PRESETS:
             if key in wanted:
                 presets[key] = True
@@ -650,7 +640,7 @@ class StarterPackageTool(llm.Tool):
         return llm.ToolResult(
             data={
                 "created": sorted(wanted),
-                "note": "WatchFor monitors are being created now; they appear in a few seconds.",
+                "note": "They join this home's checks in WatchFor in a few seconds.",
             }
         )
 

@@ -75,17 +75,6 @@ def _builtin(hass: HomeAssistant, entry: WatchForConfigEntry) -> list[str]:
     ]
 
 
-def _plan_full(entry: WatchForConfigEntry) -> bool:
-    """No WatchFor monitor left for a new watch (a home needs none)."""
-    runtime = entry.runtime_data
-    if runtime.heartbeats.home.active:
-        return False
-    plan = runtime.coordinator.plan
-    return (
-        plan is not None and plan.monitors_left is not None and (plan.monitors_left < 1)
-    )
-
-
 @websocket_api.require_admin
 @websocket_api.websocket_command(
     {
@@ -122,8 +111,9 @@ def ws_catalog(
                 {"key": key, "label": preset_label(hass, key)}
                 for key in _builtin(hass, entry)
             ],
-            "can_write": entry.runtime_data.can_write,
-            "plan_full": _plan_full(entry),
+            # A home needs no monitor per watch: only a read-only connection
+            # can't add one (it has no home).
+            "can_write": entry.runtime_data.can_change_home,
         },
     )
 
@@ -148,13 +138,10 @@ def ws_add(
     if entry is None:
         connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
         return
-    if not entry.runtime_data.can_write:
+    if not entry.runtime_data.can_change_home:
         connection.send_error(
             msg["id"], "read_only", "The WatchFor connection is read-only"
         )
-        return
-    if _plan_full(entry):
-        connection.send_error(msg["id"], "plan_full", "No WatchFor monitor left")
         return
     options = dict(entry.options)
     if (key := msg.get("preset")) is not None:

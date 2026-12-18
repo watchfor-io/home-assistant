@@ -5,14 +5,15 @@ import { serve } from "./serve.mjs";
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
-const TILES = [".wtile", ".mtile", ".kpi", ".att-row", ".inc-row", ".hrow", ".crow"];
+const TILES = [".wtile", ".mtile", ".kpi", ".att-row", ".inc-row", ".hrow", ".crow", ".hh-note"];
 let failed = 0;
-for (const variant of ["", "unack", "twoinc", "abandoned"]) {
+// 0.7: "&overlimit=5" (watches over the home's check limit, a line in Home health) next to the variants.
+for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5"]) {
   for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
     for (const theme of ["light", "dark"]) {
       for (const width of [390, 768, 1440, 2560]) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });
-        await page.goto(`${base}?view=v2&scenario=owner${variant ? `&variant=${variant}` : ""}&lang=${lang}&theme=${theme}&push=0`);
+        await page.goto(`${base}?view=v2&scenario=owner${variant.startsWith("&") ? variant : variant ? `&variant=${variant}` : ""}&lang=${lang}&theme=${theme}&push=0`);
         await page.waitForFunction(() => window.__wf?.ready === true);
         await page.waitForTimeout(500);
         const bad = await page.evaluate((sels) => {

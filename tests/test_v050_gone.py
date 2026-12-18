@@ -17,39 +17,20 @@ from homeassistant.helpers import (
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.watchfor.api import (
-    Monitor,
-    WatchForError,
-    WatchForNotFoundError,
-)
-from custom_components.watchfor.const import (
-    CONF_HEARTBEATS,
-    CONF_WATCHES,
-    DOMAIN,
-    EVENT_INCIDENT,
-    EVENT_TYPE_OPENED,
-    EVENT_TYPE_RESOLVED,
-)
-from custom_components.watchfor.coordinator import IncidentEvent
-from custom_components.watchfor.gone import PAUSED_WAITING
+from custom_components.watchfor.const import CONF_WATCHES, DOMAIN
 from custom_components.watchfor.heartbeats import HeartbeatManager, Runner
 from custom_components.watchfor.watches import CustomEvaluator
 
 from .conftest import (
-    HEARTBEATS,
     WATCH_KEY,
     MockClient,
-    entry_data,
     entry_options,
     make_config_entry,
-    make_incident,
     setup_entry,
 )
 from .test_v050_sensors import z2m_leak, zha_leak
 
 WATCH_ID = WATCH_KEY.removeprefix("watch_")
-URL = HEARTBEATS[WATCH_KEY]["ping_url"]
-MONITOR = HEARTBEATS[WATCH_KEY]["monitor_id"]
 SMOKE = "binary_sensor.smoke_detector_1_smoke"
 
 
@@ -65,12 +46,14 @@ def watch(*ids: str, **over: Any) -> dict[str, Any]:
     }
 
 
-def pings(mock: AsyncMock, url: str = URL) -> list[tuple[str, dict[str, Any] | None]]:
+def sent(mock: AsyncMock, key: str = WATCH_KEY) -> list[dict[str, Any]]:
+    """The check ``key`` in every home report sent, in order."""
     out = []
     for call in mock.await_args_list:
-        if call.args[1] == url:
-            raw = call.args[3]
-            out.append((call.args[2], json.loads(raw) if raw else None))
+        if call.args[2]:
+            for check in json.loads(call.args[2])["checks"]:
+                if check["key"] == key:
+                    out.append(check)
     return out
 
 
@@ -143,7 +126,9 @@ async def test_reloads_never_hide_a_gone_sensor(
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
         await tick(hass, freezer, 1)
-    assert pings(mock_send_ping) == []  # never "OK" about nothing
+    # Never "OK" about nothing.
+    assert sent(mock_send_ping)
+    assert {c["status"] for c in sent(mock_send_ping)} == {"unknown"}
     assert payload(entry)["missing"] == []
     # 15 minutes after it was first seen gone, reloads or not: counted.
     await tick(hass, freezer, 1)
@@ -152,22 +137,20 @@ async def test_reloads_never_hide_a_gone_sensor(
     gone = payload(entry)["sensors_gone"]
     assert gone[0]["name"] == "Smoke detector 1 smoke"
     assert gone[0]["suggestion"] is None
-    # The failure waits for the rule's severity to settle, then goes out.
-    await tick(hass, freezer, 2)
-    [(signal, body)] = pings(mock_send_ping)
-    assert signal == "fail"
-    assert body is not None
-    assert body["cause"] == "sensors_gone"
-    assert body["severity"] == "warning"
-    assert body["fix_url"] == "https://my.home-assistant.io/redirect/repairs/"
+    # The home's report says so: sensors gone, where to fix it.
+    await tick(hass, freezer, 1)
+    check = sent(mock_send_ping)[-1]
+    assert check["status"] == "problem"
+    assert check["cause"] == "sensors_gone"
+    assert check["severity"] == "warning"
+    assert check["fix_url"] == "https://my.home-assistant.io/redirect/repairs/"
     # The card is inside Home Assistant: Repairs directly (0.6.5); WatchFor,
     # outside it, keeps the My Home Assistant redirect above.
     assert payload(entry)["fix_url"] == "/config/repairs"
-    assert body["summary"].startswith(
+    assert check["summary"].startswith(
         "Smoke detector 1 smoke was removed from Home Assistant (deleted, renamed or re-paired)."
     )
-    assert body["items"][0]["kind"] == "sensor_removed"
-    assert manager(entry).gone.memory.rules == {WATCH_KEY: "warning"}
+    assert check["items"][0]["kind"] == "sensor_removed"
     issue = ir.async_get(hass).async_get_issue(
         DOMAIN, f"watch_missing_{entry.entry_id}_{WATCH_KEY}"
     )
@@ -201,47 +184,6 @@ async def test_restart_keeps_the_clock_but_waits_for_integrations(
     assert payload(entry)["missing"] == [SMOKE]
 
 
-async def test_sensor_groups_count_gone_sensors_and_never_send_them(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Sensor groups: the gone ones are counted (Repairs, card) and not sent."""
-    from .test_sensor_groups import groups  # noqa: PLC0415
-
-    mock_client.get_sensor_groups.return_value = groups()
-    hass.states.async_set("binary_sensor.leak_a", "off", {"device_class": "moisture"})
-    entry = await start(
-        hass,
-        watch(
-            "binary_sensor.leak_a",
-            "binary_sensor.leak_gone_1",
-            "binary_sensor.leak_gone_2",
-        ),
-    )
-    await tick(hass, freezer, 1)
-    assert runner(entry).values is not None
-    await tick(hass, freezer, 16)
-    assert payload(entry)["missing"] == [
-        "binary_sensor.leak_gone_1",
-        "binary_sensor.leak_gone_2",
-    ]
-    assert manager(entry).values_entities(runner(entry)) == ["binary_sensor.leak_a"]
-    sent = [
-        item["id"]
-        for _, body in pings(mock_send_ping)
-        if body and body.get("schema") == "watchfor.report/v2"
-        for item in body.get("items", [])
-        if "id" in item
-    ]
-    assert sent
-    assert set(sent) == {"binary_sensor.leak_a"}
-    assert ir.async_get(hass).async_get_issue(
-        DOMAIN, f"watch_missing_{entry.entry_id}_{WATCH_KEY}"
-    )
-
-
 # ----------------------------------------------------------------- the modes
 
 
@@ -251,30 +193,18 @@ async def test_notification_only_waits_at_once(
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Notification only: the open one closed, both watches wait, one notification."""
+    """Notification only: both watches wait (paused in the home), one notification."""
     other = {
         **watch("binary_sensor.water_leak_gone"),
         "id": "leak2",
         "name": "Water leak",
     }
-    data = entry_data(
-        heartbeats={
-            **HEARTBEATS,
-            "watch_leak2": {
-                "monitor_id": "hb_leak2",
-                "ping_url": "https://watchfor.io/p/leak2",
-            },
-        }
-    )
     entry = await setup_entry(
         hass,
         make_config_entry(
-            data=data,
             options=entry_options(watches=[watch(SMOKE), other], gone_all="notify"),
         ),
     )
-    # Pretend WatchFor has an open incident for the smoke watch.
-    runner(entry).sent_ok = False
     with (
         patch(
             "custom_components.watchfor.gone.persistent_notification.async_create"
@@ -309,14 +239,12 @@ async def test_notification_only_waits_at_once(
         assert "Nothing is watching for smoke, gas or CO there now." in text
         await tick(hass, freezer, 3)
         assert create.call_count == 1
-    # Undecided meanwhile (the open problem stood), then the open incident was
-    # closed once with the reason; nothing after that.
-    sent = pings(mock_send_ping)
-    assert [s for s, _ in sent].count("success") == 1
-    assert sent[-1][0] == "success"
-    assert sent[-1][1] is not None
-    assert sent[-1][1]["cause"] == "sensors_gone"
-    assert pings(mock_send_ping, "https://watchfor.io/p/leak2") == []
+    # Never a problem about removed sensors: undecided, then paused while
+    # the watches wait (their checks' history kept in WatchFor).
+    for key in (WATCH_KEY, "watch_leak2"):
+        statuses = [c["status"] for c in sent(mock_send_ping, key)]
+        assert "problem" not in statuses
+        assert statuses[-1] == "paused"
     issues = ir.async_get(hass)
     for key in (WATCH_KEY, "watch_leak2"):
         issue = issues.async_get_issue(DOMAIN, f"watch_waiting_{entry.entry_id}_{key}")
@@ -333,12 +261,20 @@ async def test_notification_only_waits_at_once(
     assert (await flow.async_step_init())["menu_options"] == [
         "pick",
         "keep_waiting",
-        "remove_delete",
-        "remove_pause",
+        "remove",
     ]
     with patch.object(hass.config_entries, "async_schedule_reload"):
         assert (await flow.async_step_keep_waiting())["type"] == "create_entry"
     assert entry.options[CONF_WATCHES][0]["waiting_auto"] is False
+    # Remove: the watch goes (its check leaves the home), nothing in WatchFor
+    # is deleted or paused from here.
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        assert (await flow.async_step_remove())["type"] == "create_entry"
+    assert [w["id"] for w in entry.options[CONF_WATCHES]] == ["leak2"]
+    mock_client.delete_monitor.assert_not_awaited()
+    mock_client.pause_monitor.assert_not_awaited()
+    # Gone meanwhile: nothing to remove.
+    assert (await flow.async_step_remove())["reason"] == "nothing_gone"
 
 
 async def test_critical_override_and_partial_warning(
@@ -347,24 +283,21 @@ async def test_critical_override_and_partial_warning(
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A watch's own choice wins; "some gone" can be a warning incident."""
+    """A watch's own choice wins; "some gone" can be a warning problem."""
     entry = await start(
         hass,
         watch(SMOKE, gone_action="critical", severity="warning"),
         gone_all="notify",
     )
     await tick(hass, freezer, 18)
-    # Critical for a warning watch: its rule goes to critical first.
-    mock_client.update_alert_rule.assert_any_await(
-        MONITOR, "r_failed", {"severity": "critical"}
+    check = sent(mock_send_ping)[-1]
+    assert (check["status"], check["cause"], check["severity"]) == (
+        "problem",
+        "sensors_gone",
+        "critical",
     )
-    assert manager(entry).gone.memory.rules == {WATCH_KEY: "critical"}
-    [(signal, body)] = pings(mock_send_ping)
-    assert (signal, body["severity"]) == ("fail", "critical")
-    # Critical incidents are announced as before: not quiet.
-    runner(entry).gone_fail_open = True
-    assert manager(entry).gone.quiet_monitor(MONITOR) is False
-    assert manager(entry).gone.quiet_monitor("other") is False
+    # Its own choice beats "notification only": it doesn't wait.
+    assert entry.options[CONF_WATCHES][0].get("waiting") is not True
 
     await hass.config_entries.async_unload(entry.entry_id)
     hass.states.async_set("binary_sensor.leak_a", "off")
@@ -379,87 +312,44 @@ async def test_critical_override_and_partial_warning(
     assert result.ok is False
     assert result.gone_only
     assert result.severity == "warning"
-    assert pings(mock_send_ping)[-1][0] == "fail"
+    assert sent(mock_send_ping)[-1]["severity"] == "warning"
 
 
-async def test_a_real_problem_reopens_at_the_watch_severity(
+async def test_a_real_problem_reports_at_the_watch_severity(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A leak while a gone-sensors warning incident is open: closed, then critical."""
+    """A leak while some sensors are gone: a real problem at the watch's severity."""
     hass.states.async_set("binary_sensor.leak_a", "off")
-    entry = await start(
+    await start(
         hass,
         watch("binary_sensor.leak_a", "binary_sensor.leak_gone"),
         gone_some="warning",
     )
     await tick(hass, freezer, 18)
-    assert runner(entry).gone_fail_open
-    assert manager(entry).gone.quiet_monitor(MONITOR) is True
-    mock_client.update_alert_rule.reset_mock()
+    check = sent(mock_send_ping)[-1]
+    assert (check["cause"], check["severity"]) == ("sensors_gone", "warning")
     hass.states.async_set("binary_sensor.leak_a", "on")
-    await tick(hass, freezer, 1)
-    signals = [s for s, _ in pings(mock_send_ping)]
-    assert signals[-1] == "success"  # the gone-sensors incident closed
-    mock_client.update_alert_rule.assert_any_await(
-        MONITOR, "r_failed", {"severity": "critical"}
-    )
     await tick(hass, freezer, 2)
-    assert pings(mock_send_ping)[-1][0] == "fail"
-    assert pings(mock_send_ping)[-1][1]["summary"].startswith("Leak a: on")
-    # The rule couldn't be set: a gone-only failure is not sent at all.
-    mock_client.update_alert_rule.side_effect = WatchForError("nope")
-    hass.states.async_set("binary_sensor.leak_a", "off")
-    await tick(hass, freezer, 2)
-    mock_send_ping.reset_mock()
-    await tick(hass, freezer, 3)
-    assert all(s != "fail" for s, _ in pings(mock_send_ping))
+    check = sent(mock_send_ping)[-1]
+    assert check["status"] == "problem"
+    assert "cause" not in check
+    assert check["severity"] == "critical"
+    assert check["summary"].startswith("Leak a: on")
 
 
-async def test_quiet_incidents_fire_no_event(
-    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
-) -> None:
-    """A gone-sensors incident at warning: no watchfor_incident, no event entity."""
-    entry = await start(hass, watch(SMOKE))
-    coordinator = entry.runtime_data.coordinator
-    coordinator.quiet_monitor = lambda monitor_id: monitor_id == "mon_api"
-    events: list[Any] = []
-    hass.bus.async_listen(EVENT_INCIDENT, events.append)
-    incident = make_incident()
-    coordinator._fire_events((IncidentEvent(EVENT_TYPE_OPENED, incident),))
-    assert events == []
-    assert coordinator.quiet_events == {(incident.id, EVENT_TYPE_OPENED)}
-    coordinator._fire_events((IncidentEvent(EVENT_TYPE_RESOLVED, incident),))
-    assert events == []
-    assert incident.id not in coordinator.quiet_incidents
-    coordinator._fire_events(
-        (
-            IncidentEvent(
-                EVENT_TYPE_OPENED, make_incident(incident_id=7, monitor_id="x")
-            ),
-        )
-    )
-    await hass.async_block_till_done()
-    assert len(events) == 1
+# ------------------------------------------------------------------ waiting
 
 
-# ------------------------------------------------------------ waiting, paused
-
-
-async def test_waiting_watch_never_reports_and_pauses_once(
+async def test_waiting_watch_is_paused_in_the_home(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Waiting: open incidents resolved through the API, the monitor paused, silence."""
-    mock_client.list_incidents.side_effect = None
-    mock_client.list_incidents.return_value = [
-        make_incident(incident_id=5, monitor_id=MONITOR),
-        make_incident(incident_id=6, monitor_id=MONITOR, status="resolved"),
-    ]
+    """Waiting: its check paused in the home; nothing in WatchFor is touched."""
     entry = await start(
         hass,
         watch(
@@ -469,25 +359,25 @@ async def test_waiting_watch_never_reports_and_pauses_once(
             target={},
         ),
     )
-    mock_client.resolve_incident.assert_awaited_once_with(5)
-    mock_client.pause_monitor.assert_awaited_once_with(MONITOR)
-    assert entry.data[CONF_HEARTBEATS][WATCH_KEY]["paused"] == PAUSED_WAITING
     await tick(hass, freezer, 30)
-    assert pings(mock_send_ping) == []
-    mock_client.pause_monitor.assert_awaited_once()
-    mock_client.resume_monitor.assert_not_awaited()
+    assert {c["status"] for c in sent(mock_send_ping)} == {"paused"}
+    put = mock_client.put_home_checks.await_args.args[1]
+    assert next(c for c in put if c["key"] == WATCH_KEY)["paused"] is True
+    mock_client.pause_monitor.assert_not_awaited()
+    mock_client.resolve_incident.assert_not_awaited()
     facts = payload(entry)
     assert facts["waiting"] is True
     assert facts["waiting_for"] == [{"entity_id": SMOKE, "name": "Kitchen smoke"}]
-    assert facts["paused_in_watchfor"] is False
+    assert "paused_in_watchfor" not in facts
     state = hass.states.get("binary_sensor.watchfor_acme_home_smoke_gas_or_co_alarm")
     assert state is not None
     assert (state.state, state.attributes["waiting"]) == (
         "off",
         True,
     )
-    # A sensor is picked: resumed, then reported.
+    # A sensor is picked: checked and reported again, its check goes on.
     new = z2m_leak(hass)
+    hass.states.async_set(new, "off")
     with patch.object(hass.config_entries, "async_schedule_reload"):
         from custom_components.watchfor.fixes import REPLACE, Fix, apply_fixes  # noqa: PLC0415
 
@@ -495,85 +385,9 @@ async def test_waiting_watch_never_reports_and_pauses_once(
         hass.config_entries.async_update_entry(entry, options=options)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    mock_client.resume_monitor.assert_awaited_once_with(MONITOR)
-    assert "paused" not in entry.data[CONF_HEARTBEATS][WATCH_KEY]
-    assert pings(mock_send_ping)[-1][0] == "success"
-
-
-async def test_waiting_failures_retry_quietly(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Can't read, pause or resume: nothing is sent, it tries again later."""
-    mock_client.get_monitor.side_effect = WatchForError("down")
-    entry = await start(hass, watch(waiting=True, target={}))
-    mock_client.pause_monitor.assert_not_awaited()
-    mock_client.get_monitor.side_effect = None
-    mock_client.pause_monitor.side_effect = WatchForError("no")
-    await tick(hass, freezer, 2)  # tried again after a minute
-    mock_client.pause_monitor.assert_awaited_once()
-    assert "paused" not in entry.data[CONF_HEARTBEATS][WATCH_KEY]
-    await tick(hass, freezer, 1)  # then after two minutes more
-    assert mock_client.pause_monitor.await_count == 2
-    mock_client.get_monitor.side_effect = WatchForNotFoundError("gone")
-    await tick(hass, freezer, 5)  # the next try is four minutes later
-    assert runner(entry).missing
-    assert pings(mock_send_ping) == []
-    # Resuming fails: still nothing is reported.
-    gone = manager(entry).gone
-    run = runner(entry)
-    run.missing = False
-    gone._set_ref(WATCH_KEY, paused=PAUSED_WAITING)
-    mock_client.resume_monitor.side_effect = WatchForError("no")
-    assert not await gone._async_resume(run)
-    mock_client.resume_monitor.side_effect = WatchForNotFoundError("gone")
-    assert not await gone._async_resume(run)
-    assert run.missing
-
-
-async def test_monitor_paused_by_someone_gets_nothing(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Paused in WatchFor by a person: no report of any kind, never resumed by us."""
-    hass.states.async_set("binary_sensor.leak_a", "on")
-    mock_client.get_monitor.side_effect = None
-    mock_client.get_monitor.return_value = Monitor.from_api(
-        {"id": MONITOR, "name": "x", "type": "heartbeat", "status": "paused"}
-    )
-    entry = await start(hass, watch("binary_sensor.leak_a"))
-    await tick(hass, freezer, 15)
-    assert pings(mock_send_ping) == []
-    assert payload(entry)["paused_in_watchfor"] is True
-    # Read again at most every 5 minutes, not every report.
-    assert mock_client.get_monitor.await_count <= 5
-    # Resumed there: reports start again.
-    mock_client.get_monitor.return_value = Monitor.from_api(
-        {"id": MONITOR, "name": "x", "type": "heartbeat", "status": "up"}
-    )
-    await tick(hass, freezer, 11)
-    assert pings(mock_send_ping)[-1][0] == "fail"
+    await tick(hass, freezer, 1)
+    assert sent(mock_send_ping)[-1]["status"] == "ok"
     mock_client.resume_monitor.assert_not_awaited()
-    # From the coordinator's data when it has the monitor.
-    coordinator = entry.runtime_data.coordinator
-    coordinator.data.monitors[MONITOR] = Monitor.from_api(
-        {"id": MONITOR, "name": "x", "type": "heartbeat", "status": "paused"}
-    )
-    assert await manager(entry).gone.async_paused(runner(entry))
-    assert manager(entry).gone.paused_in_watchfor(runner(entry))
-    # Waiting while a person has it paused: left as it is.
-    mock_client.get_monitor.return_value = coordinator.data.monitors[MONITOR]
-    await manager(entry).gone._async_wait(runner(entry), {})
-    mock_client.pause_monitor.assert_not_awaited()
-    # A read that fails keeps the last answer.
-    del coordinator.data.monitors[MONITOR]
-    manager(entry).gone._status.clear()
-    mock_client.get_monitor.side_effect = WatchForError("down")
-    assert not await manager(entry).gone.async_paused(runner(entry))
 
 
 # ------------------------------------------------------------------ renames
@@ -783,11 +597,10 @@ async def test_planned_quiet_keeps_the_last_report(
     run = runner(entry)
     manager(entry).plan_quiet(dt_util.utcnow() + timedelta(minutes=5))
     hass.states.async_set("binary_sensor.leak_a", "on")
-    mock_send_ping.reset_mock()
-    await manager(entry)._evaluate_and_ping(run, force=True)
-    assert pings(mock_send_ping) == []
+    await manager(entry)._evaluate(run)
     assert run.result is not None
     assert run.result.ok is True
+    assert manager(entry).home._latest[WATCH_KEY].status != "problem"
 
 
 async def test_deleted_devices_leave_the_ignore_lists(

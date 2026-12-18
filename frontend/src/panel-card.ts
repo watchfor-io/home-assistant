@@ -32,7 +32,7 @@ import {
   type PanelId,
   type Visible,
 } from "./overview";
-import { hasResponseTime, isRecovering, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem } from "./model";
+import { hasResponseTime, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem } from "./model";
 import { panelStyles } from "./panel-styles";
 import { blueprintImportPath, importedBlueprint, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
 import { highlightRanges, search, type Query, type SearchResult } from "./search";
@@ -53,11 +53,12 @@ import {
   silencedSections,
   type SilencedRowView,
 } from "./silenced";
-import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, stopCheckingChanges, stoppedCheckingText, UNDO_MS, withGhosts, type Ghost } from "./ignore";
+import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost } from "./ignore";
 import { entryTarget } from "./entry-row";
 import { hostMatches, hostNeedsAttention, hostProblemSub, hostProblemText, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
+import { accessNoteFor, changesWatchfor, homesUnavailable, namesList, overLimit } from "./access";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
@@ -422,8 +423,8 @@ export class WatchforPanelCard extends LitElement {
       this.renderRoot.appendChild(d);
     }
     // 0.6.5: a home's watch reads its incidents from the home's monitor (kept to its own checks).
-    const home = this._base?.entries.find((e) => e.entry_id === i.entryId)?.home;
-    d.show(i, this._hass, this._incidentsOf(i), { homeMonitorId: home?.mode === "home" ? (home.monitor_id ?? null) : null });
+    const entry = this._base?.entries.find((e) => e.entry_id === i.entryId);
+    d.show(i, this._hass, this._incidentsOf(i), { homeMonitorId: entry?.home?.monitor_id ?? null, access: entry?.access ?? null });
     return d;
   }
 
@@ -708,8 +709,7 @@ export class WatchforPanelCard extends LitElement {
       .sort((a, c) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[c.severity] || a.name.localeCompare(c.name));
     const problems = attention.filter((i) => i.severity === "problem");
     const lead = problems.length ? problems : attention;
-    // An incident WatchFor is closing (its watch reported OK) is no news here.
-    const incidents = b.incidents.filter((r) => !r.recovering);
+    const incidents = b.incidents;
     const acked = incidents.filter((r) => r.acknowledged).length;
     const incText = incidents.length === 1 ? t.headIncident(acked === 1) : incidents.length ? t.headIncidents(incidents.length, acked) : "";
     // 0.7: a crossed host limit ("1 needs attention: Disk 92% full" · "Home Assistant host · 2.4 GB free").
@@ -737,8 +737,7 @@ export class WatchforPanelCard extends LitElement {
       ]
         .filter(Boolean)
         .join(" · ");
-      const quietWatch = i.kind === "watches" && (i.w.paused_in_watchfor || i.w.waiting);
-      const still = !own && this._stillReported(i, false) ? (quietWatch ? goneStrings(this._lang).pausedNoIncidents : t.resolvedStillShort) : null;
+      const still = !own && this._stillReported(i, false) ? t.resolvedStillShort : null;
       return { text: [text, inc].filter(Boolean).join(" · "), sub: [still, sub].filter(Boolean).join(" · ") };
     }
     if (lead.length > 1) {
@@ -755,8 +754,6 @@ export class WatchforPanelCard extends LitElement {
       const titles = incidents.slice(0, 3).map((r) => r.title).join(", ") + (incidents.length > 3 ? ` ${t.andMore(incidents.length - 3)}` : "");
       return { text: incText.charAt(0).toUpperCase() + incText.slice(1), sub: titles };
     }
-    const closing = b.incidents.find((r) => r.recovering);
-    if (closing) return { text: t.headRecovering(closing.source?.name ?? closing.title), sub: closing.reason || "" };
     // 0.6.5: "All good" and nothing else; the tiles say how many of what (no "39 monitors up · 2 hosts online …").
     return { text: b.summary.headline || t.noItemsTitle, sub: "" };
   }
@@ -975,15 +972,14 @@ export class WatchforPanelCard extends LitElement {
     }
     const open = b.incidents.length || k.incidents.open;
     const acked = b.incidents.length ? b.incidents.filter((r) => r.acknowledged).length : k.incidents.acked;
-    const closing = b.incidents.filter((r) => r.recovering && !r.acknowledged).length;
     const first = b.incidents[0];
     // 0.6.7: "Administrators only" hides the organization's incidents from this user: no "None" that isn't true.
     if (!this._monitorsHidden(b)) tiles.push({
       id: "incidents",
-      // Not acknowledged and not being closed → red; only acknowledged ones → blue; only closing → green.
+      // Not acknowledged → red (amber when only warnings); only acknowledged ones → blue.
       tone:
-        open - acked - closing > 0
-          ? b.incidents.length && !b.incidents.some((r) => !r.acknowledged && !r.recovering && isCritical(r.severity))
+        open - acked > 0
+          ? b.incidents.length && !b.incidents.some((r) => !r.acknowledged && isCritical(r.severity))
             ? "warning"
             : "error"
           : acked > 0
@@ -996,9 +992,7 @@ export class WatchforPanelCard extends LitElement {
       sub: !open
         ? ""
         : open === 1 && first
-          ? first.recovering && !first.acknowledged
-            ? t.kpiIncidentRecovering(this._incidentSourceName(first))
-            : t.kpiIncidentsSub(this._incidentSourceName(first), first.acknowledged)
+          ? t.kpiIncidentsSub(this._incidentSourceName(first), first.acknowledged)
           : t.kpiIncidentsMany(open, acked),
     });
     if (k.expiring) {
@@ -1026,7 +1020,7 @@ export class WatchforPanelCard extends LitElement {
 
   /**
    * Why Home health isn't all OK, in plain words (0.6.5): "System health: checking after restart, from 19:42",
-   * "waiting for a sensor: Smoke alarm", "1 paused", "1 waiting for first check (Backups)". Never a bare count.
+   * "waiting for a sensor: Smoke alarm", "1 waiting for first check (Backups)". Never a bare count.
    */
   private _healthWhy(b: Base, h: ReturnType<typeof homeHealth>): string {
     const t = this._t;
@@ -1050,7 +1044,6 @@ export class WatchforPanelCard extends LitElement {
       ...[...other].map(([code, names]) => `${lower(g.pendShort[code]!)}: ${names.length <= 2 ? names.join(", ") : names.length}`),
       firstCheck.length ? pendingLabel(t, firstCheck) : null,
       h.waiting.length ? waitingLabel(this._lang, h.waiting) : null,
-      h.paused.length ? t.paused(h.paused.length) : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -1073,12 +1066,11 @@ export class WatchforPanelCard extends LitElement {
     return r.source?.name ?? r.monitorName ?? r.title;
   }
 
-  /** "Home health › Device health watch" / "Monitors › Website" / "WatchFor › Payments API". */
+  /** "Monitors › Website" / "WatchFor › Payments API". */
   private _incidentSource(r: IncidentRow): string {
     const t = this._t;
     const s = r.source;
     if (!s) return t.incidentFrom("WatchFor", r.monitorName ?? r.title);
-    if (s.kind === "watches") return t.incidentFrom(t.homeHealth, `${s.name} ${t.watchWord}`);
     if (s.kind === "hosts") return t.incidentFrom(t.kpiServers, s.name);
     return t.incidentFrom(t.kpiMonitors, s.name);
   }
@@ -1108,33 +1100,33 @@ export class WatchforPanelCard extends LitElement {
     if (!panelInFilter("incidents", this._vs.filter)) return html``;
     if (!rows.length && !focused) return html``;
     const admin = !!this._hass?.user?.is_admin;
+    // 0.7: a limited connection (only this home, or read-only) can't acknowledge or resolve: said once, here.
+    const limited = admin ? rows.map((r) => accessNoteFor(b.entries, r.entryId, goneStrings(this._lang))).find((x) => !!x) : null;
     return html`<section class="panel" aria-labelledby="wf-inc">
-      ${this._head(ICONS.incident, t.incidentsTitle, rows.length ? html`<span class="ph-meta">${t.domIncidents(rows.length, rows.filter((r) => r.acknowledged).length)}</span>` : nothing, rows.some((r) => !r.acknowledged && !r.recovering && isCritical(r.severity)) ? "error" : rows.some((r) => !r.acknowledged && !r.recovering) ? "warning" : rows.some((r) => r.acknowledged) ? "work" : "success")}
+      ${this._head(ICONS.incident, t.incidentsTitle, rows.length ? html`<span class="ph-meta">${t.domIncidents(rows.length, rows.filter((r) => r.acknowledged).length)}</span>` : nothing, rows.some((r) => !r.acknowledged && isCritical(r.severity)) ? "error" : rows.some((r) => !r.acknowledged) ? "warning" : rows.some((r) => r.acknowledged) ? "work" : "success")}
+      ${limited ? this._accessNote(limited) : nothing}
       ${rows.length
         ? html`<ul class="incs">${rows.map((r) => {
             const since = sinceLabel(toMillis(r.startedAt), this._now, t, this._lang, this._h12);
-            const d = r.source?.kind === "watches" ? b.details.get(r.source.key) : null;
-            // The reason that opened it, not the watch's "all OK" of now.
-            const healed = r.source?.kind === "watches" && r.source.watchState !== "failing";
-            const why = healed ? (r.reason ?? "") : d ? detailSummary(d, t) : r.source ? this._what(r.source) : (r.reason ?? "");
+            // A home's check (its incident is the home monitor's, which is up): the reason that opened it.
+            const why = (r.source ? this._what(r.source) : "") || (r.reason ?? "");
             const url = safeUrl(r.url ?? r.source?.url ?? null);
-            const closing = r.recovering && !r.acknowledged;
-            const rowTone = closing ? "success" : r.acknowledged ? "work" : isCritical(r.severity) ? "error" : "warning";
+            const rowTone = r.acknowledged ? "work" : isCritical(r.severity) ? "error" : "warning";
+            const writes = admin && changesWatchfor(b.entries, r.entryId);
             return html`<li class="inc-row tone-${rowTone}">
-              <span class="status-icon">${closing ? icon(ICONS.ok) : r.acknowledged ? icon(ICONS.incident) : this._pulse(r.severity === "warning" ? "warning" : "problem", true, true)}</span>
+              <span class="status-icon">${r.acknowledged ? icon(ICONS.incident) : this._pulse(r.severity === "warning" ? "warning" : "problem", true, true)}</span>
               <span class="inc-text">
                 <span class="inc-title">${r.title}</span>
                 <span class="inc-src">${this._incidentSource(r)}</span>
                 ${why ? html`<span class="inc-why">${why}</span>` : nothing}
-                ${closing ? html`<span class="inc-note">${t.recoveringNote}</span>` : nothing}
               </span>
               <span class="inc-side">
                 ${since ? html`<span class="since" title=${absoluteTime(toMillis(r.startedAt), this._hass?.locale) ?? ""}>${since}</span>` : nothing}
-                <span class="chip tone-${rowTone}">${closing ? t.recovering : r.acknowledged ? t.incidentAcked : t.incidentNotAcked}</span>
-                ${!r.acknowledged && !closing && admin
+                <span class="chip tone-${rowTone}">${r.acknowledged ? t.incidentAcked : t.incidentNotAcked}</span>
+                ${!r.acknowledged && writes
                   ? html`<button class="btn sm" title=${t.ackHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, r.id, r.entryId)} aria-label=${`${t.acknowledge}: ${r.title}`}>${this._busy === `ack:${r.id}` ? t.acknowledging : t.acknowledge}</button>`
                   : nothing}
-                ${admin
+                ${writes
                   ? html`<button class="btn text sm" title=${t.resolveHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, r.id, r.entryId, r.title, r.source)} aria-label=${`${t.resolve}: ${r.title}`}>${this._busy === `res:${r.id}` ? t.resolving : t.resolve}</button>`
                   : nothing}
                 ${r.source ? html`<button class="icon-btn" @click=${() => this._detail(r.source!)} title=${t.details} aria-label=${`${t.details}: ${r.title}`}>${icon(ICONS.chevronRight)}</button>` : nothing}
@@ -1152,10 +1144,12 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const rows = b.items
       // A line just ignored keeps its row for the Undo, even once the watch is OK.
-      .filter((i) => (needsAttention(i) || (!!itemIncident(i) && !isRecovering(i)) || ghostsOf(i.key).length > 0) && this._visible(i))
+      .filter((i) => (needsAttention(i) || !!itemIncident(i) || ghostsOf(i.key).length > 0) && this._visible(i))
       .sort((a, c) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[c.severity] || a.name.localeCompare(c.name));
     // Rows kept only for an Undo don't count: nothing there needs attention any more.
-    const settled = (i: Item) => !needsAttention(i) && (!itemIncident(i) || isRecovering(i));
+    const settled = (i: Item) => !needsAttention(i) && !itemIncident(i);
+    // 0.7: a limited connection can't acknowledge or resolve the incidents listed here: said once.
+    const limited = this._admin ? rows.filter((i) => !!itemIncidents(b, i)).map((i) => accessNoteFor(b.entries, i.entryId, goneStrings(this._lang))).find((x) => !!x) : null;
     // 0.7: a crossed host limit (not under a tile filter; under a search when it matches).
     const hv = this._host(b);
     const hs = hostStrings(this._lang);
@@ -1171,6 +1165,7 @@ export class WatchforPanelCard extends LitElement {
     const firstExpandable = rows.find((r) => r.kind === "watches" && (this._base?.details.get(r.key)?.items.length ?? 0) > 0);
     return html`<section class="panel att-panel" aria-labelledby="wf-att">
       ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${rows.some((r) => r.severity === "problem") ? "error" : "warning"}">${count}</span>` : nothing, count ? "error" : "success")}
+      ${limited ? this._accessNote(limited) : nothing}
       ${rows.length || hostRow
         ? html`<ul class="att">${rows.filter((i) => i.severity === "problem").map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${hostRow ?? nothing}${rows
             .filter((i) => i.severity !== "problem")
@@ -1190,7 +1185,7 @@ export class WatchforPanelCard extends LitElement {
     if (!groups.length) return html``;
     const g = goneStrings(this._lang);
     const total = groups.reduce((n, x) => n + x.rows.length, 0);
-    const titles: Record<string, string> = { muted: g.groupMuted, ignored: g.groupIgnored, waiting: g.groupWaiting, paused: g.groupPaused };
+    const titles: Record<string, string> = { muted: g.groupMuted, ignored: g.groupIgnored, waiting: g.groupWaiting };
     return html`<section class="panel sil-panel" id="wf-silenced" aria-labelledby="wf-sil">
       <div class="ph tone-neutral">
         <span class="ph-icon" title=${g.silencedTip}>${icon(ICONS.hide)}</span>
@@ -1220,12 +1215,10 @@ export class WatchforPanelCard extends LitElement {
         ? ICONS.battery
         : r.kind === "watch"
           ? ICONS.pending
-          : r.kind === "monitor"
-            ? ICONS.paused
-            : r.kind === "integration"
-              ? ICONS.puzzle
-              : ICONS.devices;
-    let side = r.kind === "monitor" ? (r.since ? g.pausedFor(compactDuration(r.since, this._now, t.durUnits) ?? "") : "") : ago ? g.since(ago) : "";
+          : r.kind === "integration"
+            ? ICONS.puzzle
+            : ICONS.devices;
+    let side = ago ? g.since(ago) : "";
     // 0.6.5: an integration muted until it works again, or until a time.
     if (r.kind === "integration" && r.until) {
       const until = r.until === "until_loaded" ? g.untilBack : g.untilTime(absoluteTime(r.until, this._hass?.locale) ?? r.until);
@@ -1234,7 +1227,7 @@ export class WatchforPanelCard extends LitElement {
     if (r.kind === "media") side = [g.notCountedMedia, side].filter(Boolean).join(" · ");
     if (r.by) side = [side, g.by(r.by)].filter(Boolean).join(" · ");
     const button = silencedButton(r.action);
-    const label = button ? { chooseSensors: g.chooseSensors, resume: g.resume, countAgain: g.countAgain, stopIgnoring: g.stopIgnoring }[button] : undefined;
+    const label = button ? { chooseSensors: g.chooseSensors, countAgain: g.countAgain, stopIgnoring: g.stopIgnoring }[button] : undefined;
     const name = deviceLabel(r.name, g.unnamedDevice);
     const busy = this._busy === `sil:${r.key}`;
     return html`<li class="sil-row ${r.stale ? "stale" : ""}">
@@ -1263,14 +1256,9 @@ export class WatchforPanelCard extends LitElement {
       return;
     }
     if (!this._hass) return;
-    if (r.action === "resume") {
-      const ok = await confirmIn(this.renderRoot, { title: g.resumeTitle(r.name), body: g.resumeBody, confirm: g.resume, cancel: this._t.cancel });
-      if (!ok) return;
-    }
     this._busy = `sil:${r.key}`;
     try {
-      if (r.action === "resume") await this._hass.callService("watchfor", "resume_monitor", { monitor_id: r.monitor_id, config_entry_id: r.entryId });
-      else await setSettings(this._hass, r.entryId, { [r.action]: r.id });
+      await setSettings(this._hass, r.entryId, { [r.action]: r.id });
       toast(this, g.saved);
     } catch (err) {
       toast(this, `${g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
@@ -1491,8 +1479,8 @@ export class WatchforPanelCard extends LitElement {
       return this._xrow(ICONS.backup, "success", t.recentBackup, t.lastBackup(ago), item ? () => this._detail(item) : null, null, when);
     }
     const item = this._monitorItem(b, r.monitorId);
-    // A Home health watch's own monitor: "had a problem", not "was down".
-    const ours = b.items.some((i) => i.kind === "watches" && !!r.monitorId && i.w.monitor_id === r.monitorId);
+    // The home's own monitor (a Home health check's incident): "had a problem", not "was down".
+    const ours = !!r.monitorId && b.entries.some((e) => e.entry_id === r.entryId && e.home?.monitor_id === r.monitorId);
     const lasted = r.lastedMs !== null ? compactDuration(this._now - r.lastedMs, this._now, t.durUnits) : null;
     const text = lasted ? (ours ? t.recentProblem(r.name, lasted) : t.recentDown(r.name, lasted)) : t.recentResolved(r.name);
     return this._xrow(ICONS.ok, "success", text, t.resolvedAgo(ago), item ? () => this._detail(item) : null, r.url, when);
@@ -1507,18 +1495,13 @@ export class WatchforPanelCard extends LitElement {
 
   private _tip(tip: TipId, b: Base): TemplateResult {
     const t = this._t;
-    const text = { flash_lights: t.tipFlash, announce: t.tipAnnounce, battery_watch: t.tipBattery, sensor_groups: t.tipSensorGroups }[tip];
-    const path = { flash_lights: ICONS.light, announce: ICONS.speaker, battery_watch: ICONS.battery, sensor_groups: ICONS.sensors }[tip];
-    const sgUrl = safeUrl(tipContext(this._hass, b.entries, b.items).sensorGroupsUrl);
+    const text = { flash_lights: t.tipFlash, announce: t.tipAnnounce, battery_watch: t.tipBattery }[tip];
+    const path = { flash_lights: ICONS.light, announce: ICONS.speaker, battery_watch: ICONS.battery }[tip];
     const hasHealth = b.items.some((i) => i.kind === "watches" && i.w.id === "device_health");
     const action =
-      tip === "sensor_groups"
-        ? sgUrl
-          ? html`<a class="btn outline sm" href=${sgUrl} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.openInWatchfor}</a>`
-          : nothing
-        : tip === "battery_watch"
-          ? html`<button class="btn outline sm" @click=${() => (hasHealth ? this._settings("device_health") : this._toIntegration())}>${icon(ICONS.battery)}${t.tipBatteryAction}</button>`
-          : html`<button class="btn outline sm" @click=${() => void this._blueprintTip(tip === "announce" ? "announce_incidents" : "flash_lights")}>${icon(ICONS.automation)}${t.automate}</button>`;
+      tip === "battery_watch"
+        ? html`<button class="btn outline sm" @click=${() => (hasHealth ? this._settings("device_health") : this._toIntegration())}>${icon(ICONS.battery)}${t.tipBatteryAction}</button>`
+        : html`<button class="btn outline sm" @click=${() => void this._blueprintTip(tip === "announce" ? "announce_incidents" : "flash_lights")}>${icon(ICONS.automation)}${t.automate}</button>`;
     return html`<div class="xtip" role="note">
       <span class="xi tone-work">${icon(path)}</span>
       <span class="xt"><span class="xh">${t.tryThis}</span><span class="xtt">${text}</span></span>
@@ -1554,8 +1537,8 @@ export class WatchforPanelCard extends LitElement {
 
   private _attRow(i: Item, autoOpen = false): TemplateResult {
     const t = this._t;
-    // OK again (an Undo still on offer, or WatchFor closing its incident): calm.
-    const healed = (i.severity === "ok" || i.severity === "neutral") && (!itemIncident(i) || isRecovering(i)) && (ghostsOf(i.key).length > 0 || isRecovering(i));
+    // OK again (an Undo still on offer): calm.
+    const healed = (i.severity === "ok" || i.severity === "neutral") && !itemIncident(i) && ghostsOf(i.key).length > 0;
     const tone = healed ? "success" : severityTone(i.severity === "ok" || i.severity === "neutral" ? "warning" : i.severity);
     const inc = this._base ? itemIncidents(this._base, i) : null;
     const d = i.kind === "watches" ? this._base?.details.get(i.key) : null;
@@ -1585,6 +1568,8 @@ export class WatchforPanelCard extends LitElement {
     }
     const since = sinceLabel(sinceMs, this._now, t, this._lang, this._h12);
     const admin = !!this._hass?.user?.is_admin;
+    // 0.7: acknowledge and resolve only with a connection that may change WatchFor (said once in the panel).
+    const writes = admin && !!this._base && changesWatchfor(this._base.entries, i.entryId);
     const url = safeUrl(i.url);
     const expandable = (!!d && d.items.length > 0) || (i.kind === "watches" && hasGoneFacts(i.w));
     // With an incident's chip and buttons the row is wide: in a narrow panel they go on a line of their own.
@@ -1600,22 +1585,18 @@ export class WatchforPanelCard extends LitElement {
           ${expandable ? icon(open ? ICONS.chevronUp : ICONS.chevronDown, "icon chev") : nothing}
         </button>
         <div class="att-actions">
-          ${inc && isRecovering(i) && !inc.acked
-            ? html`<span class="chip inc tone-success" title=${t.recoveringNote}>${icon(ICONS.ok)}<span class="ct">${t.recovering}</span></span>`
-            : inc
-              ? this._incidentChip(inc.acked, inc.title, false, inc.critical)
-              : nothing}
-          ${inc && inc.ackTarget !== null && admin && !isRecovering(i)
+          ${inc ? this._incidentChip(inc.acked, inc.title, false, inc.critical) : nothing}
+          ${inc && inc.ackTarget !== null && writes
             ? html`<button class="btn sm" title=${t.ackHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, inc.ackTarget!, i.entryId)} aria-label=${`${t.acknowledge}: ${inc.title ?? i.name}`}>${this._busy === `ack:${inc.ackTarget}` ? t.acknowledging : t.acknowledge}</button>`
             : nothing}
-          ${inc && inc.count === 1 && inc.target !== null && admin
+          ${inc && inc.count === 1 && inc.target !== null && writes
             ? html`<button class="btn text sm" title=${t.resolveHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, inc.target!, i.entryId, inc.title ?? i.name, i)} aria-label=${`${t.resolve}: ${inc.title ?? i.name}`}>${this._busy === `res:${inc.target}` ? t.resolving : t.resolve}</button>`
             : nothing}
           <button class="icon-btn" @click=${() => this._detail(i)} title=${t.details} aria-label=${`${t.details}: ${i.name}`}>${icon(ICONS.chevronRight)}</button>
           ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}: ${i.name}`}>${icon(ICONS.open)}</a>` : nothing}
         </div>
       </div>
-      ${this._stillReported(i, !!inc) ? this._resolvedNote(i, d) : nothing}
+      ${this._stillReported(i, !!inc) ? this._resolvedNote() : nothing}
       ${this._devList(i, d, open)}
     </li>`;
   }
@@ -1644,10 +1625,10 @@ export class WatchforPanelCard extends LitElement {
     return html`<section class="panel">
       ${this._head(ICONS.home, only ? t.kpiHa : t.homeHealth, html`<span class="ph-meta">${only || this._tiles ? "" : t.kpiHealthOk(health.ok, health.total)}</span>`, "neutral", t.fromHa)}
       ${this._admin && !only ? this._abandoned(b) : nothing}
+      ${only ? nothing : this._homeNotes(b)}
       ${watches.length
         ? html`<ul class="wgrid ${only ? "one" : ""}">${watches.map((i) => {
-            const inc = itemIncidents(b, i);
-            const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : inc && !i.recovering ? "warning" : i.watchState === "ok" ? "success" : "neutral";
+            const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : i.watchState === "ok" ? "success" : "neutral";
             const d = b.details.get(i.key);
             let state = i.watchState === "failing" ? (d ? detailSummary(d, t) : (t.watchState.failing ?? "")) : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
             // 0.6.5: held after a start: "Checking after restart, from 19:42" (never a bare "Unknown").
@@ -1661,26 +1642,51 @@ export class WatchforPanelCard extends LitElement {
             if (gone && !d?.items.some((x) => x.missing)) {
               state = `${state} · ${i.w.sensors_gone !== undefined ? goneStrings(this._lang).sensorsGone(gone) : t.notInHaCount(gone)}`;
             }
-            // 0.5.0: waiting for a sensor, or paused in WatchFor by someone: say that instead.
+            // 0.5.0: waiting for a sensor: say that instead.
             if (i.w.waiting) state = goneStrings(this._lang).stateWaiting;
-            else if (i.w.paused_in_watchfor) state = goneStrings(this._lang).statePaused;
             if (isAliveWatch(i.w)) {
               const ping = relativeTime(i.w.last_ping_at ?? null, this._now, t);
               state = [state, ping ? t.lastPing(ping) : null, only && i.w.alert_after_s ? t.alertsAfter(Math.round(i.w.alert_after_s / 60)) : null].filter(Boolean).join(" · ");
             }
             return html`<li><button class="wtile tone-${tone}" @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
-              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" ? "pend" : ""}" title=${state}>${state}</span>
-                ${inc && i.recovering && !inc.acked
-                  ? html`<span class="wi"><span class="chip inc tone-success" title=${t.recoveringNote}>${icon(ICONS.ok)}<span class="ct">${t.recovering}</span></span></span>`
-                  : inc
-                    ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true, inc.critical)}</span>`
-                    : nothing}</span>
+              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" ? "pend" : ""}" title=${state}>${state}</span></span>
             </button></li>`;
           })}</ul>`
         : nothing}
       ${only ? nothing : this._admin ? this._healthFoot(b) : this._silFoot(b)}
     </section>`;
+  }
+
+  /**
+   * 0.7, one mode: what the home doesn't send, said honestly in Home health. Watches beyond the home's check limit
+   * (never dropped silently: which ones and how to fix it), and an organization without WatchFor Homes yet.
+   */
+  private _homeNotes(b: Base): TemplateResult | typeof nothing {
+    const g = goneStrings(this._lang);
+    const t = this._t;
+    const over = overLimit(b.entries);
+    const unavailable = homesUnavailable(b.entries);
+    if (!over.length && !unavailable) return nothing;
+    return html`${unavailable
+      ? html`<div class="hh-note tone-neutral homes-off" role="note">${icon(ICONS.cloudOff)}<span class="hh-text"><span class="hh-title">${g.homesUnavailable}</span></span></div>`
+      : nothing}${over.map(
+      (o) => html`<div class="hh-note tone-warning over-limit" role="note">
+        ${icon(ICONS.warning)}
+        <span class="hh-text">
+          <span class="hh-title">${g.overLimit(o.names.length, o.limit)}</span>
+          <span class="hh-sub" title=${o.names.join(", ")}>${namesList(o.names, t.andMore)} · ${g.overLimitFix}</span>
+        </span>
+        ${this._admin
+          ? html`<button class="btn text sm" aria-haspopup="dialog" @click=${() => this._settings("watches", o.entryId)}>${t.editWatches}</button>`
+          : nothing}
+      </div>`,
+    )}`;
+  }
+
+  /** 0.7: why acknowledge, resolve and the like are missing here (a limited connection), once. */
+  private _accessNote(text: string): TemplateResult {
+    return html`<div class="hidden-note access-note" role="note">${icon(ICONS.lock)}<span>${text}</span></div>`;
   }
 
   /** "Looks like you stopped using ZHA": stop watching it, open it, or keep watching (admins). */
@@ -1793,7 +1799,7 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const sections = silencedSections(b.entries);
     const total = sections.reduce((n, x) => n + x.rows.length, 0);
-    const titles: Record<string, string> = { muted: g.groupMuted, ignored: g.groupIgnored, waiting: g.groupWaiting, paused: g.groupPaused };
+    const titles: Record<string, string> = { muted: g.groupMuted, ignored: g.groupIgnored, waiting: g.groupWaiting };
     return html`<dialog class="sil-dlg" aria-labelledby="wf-sil-dlg" @click=${this._silBackdrop}>
       <div class="sd">
         <div class="sd-head">
@@ -1957,59 +1963,15 @@ export class WatchforPanelCard extends LitElement {
     })}${open && d?.partial ? html`<li class="more-note">${t.moreItems(d.total - d.items.length)}</li>` : nothing}</ul>${facts === nothing ? nothing : html`<div class="dev-gone">${facts}</div>`}`;
   }
 
-  /** Resolved from here, but Home Assistant still reports the problem (and nothing is open in WatchFor). */
+  /** Resolved from here, but the monitor still reports the problem (and nothing is open in WatchFor). */
   private _stillReported(i: Item, hasIncident: boolean): boolean {
-    if (hasIncident || !resolvedRecently(i.key, this._now)) return false;
-    if (i.kind === "watches") return i.watchState === "failing";
+    if (hasIncident || i.kind !== "monitors" || !resolvedRecently(i.key, this._now)) return false;
     return i.status === "down" || i.status === "degraded";
   }
 
-  /** The note, and the one change that ends it (admins): stop checking that device, or the watch's settings. */
-  private _resolvedNote(i: Item, d: WatchDetails | null | undefined): TemplateResult {
-    const t = this._t;
-    const admin = this._admin;
-    let action: TemplateResult | typeof nothing = nothing;
-    if (admin && i.kind === "watches" && i.w.id === "device_health") {
-      const items = d?.items ?? [];
-      const only = items.length === 1 ? items[0]! : null;
-      const changes = only && !only.members ? stopCheckingChanges(only) : null;
-      if (only && changes) {
-        const label = only.kind === "battery" ? t.stopCheckingBattery(only.name) : t.stopCheckingDevice(only.name);
-        action = html`<button class="btn sm" ?disabled=${!!this._busy} @click=${async () => {
-          if (!this._hass || this._busy) return;
-          this._busy = "exclude";
-          try {
-            // A battery leaves only its battery entity, as the label says.
-            await setSettings(this._hass, i.entryId, changes);
-            toast(this, stoppedCheckingText(only, t));
-          } catch (err) {
-            toast(this, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
-          } finally {
-            this._busy = "";
-          }
-        }}>${label}</button>`;
-      } else {
-        const battery = items.length > 0 && items.every((x) => x.kind === "battery");
-        action = html`<button class="btn outline sm" @click=${() => this._settings("device_health")}>${battery ? t.changeBatteryWatch : t.changeDeviceHealth}</button>`;
-      }
-    } else if (admin && i.kind === "watches") {
-      // 0.6.5: a built-in check's own settings here; a watch of your own in Home Assistant's Configure.
-      const section = watchSettingsSection(String(i.w.id));
-      action =
-        section === "ha"
-          ? html`<a class="btn outline sm" href=${integrationPath(i.entryId)} @click=${(ev: Event) => {
-              ev.preventDefault();
-              navigate(integrationPath(i.entryId));
-            }}>${t.editThisWatch}</a>`
-          : section
-            ? html`<button class="btn outline sm" aria-haspopup="dialog" @click=${() => this._settings(section, i.entryId)}>${t.editThisWatch}</button>`
-            : nothing;
-    }
-    // A paused or waiting watch sends nothing, so WatchFor opens nothing either (0.5.0).
-    if (i.kind === "watches" && (i.w.paused_in_watchfor || i.w.waiting)) {
-      return html`<div class="still" role="note">${icon(ICONS.paused)}<span>${goneStrings(this._lang).pausedNoIncidents}</span></div>`;
-    }
-    return html`<div class="still" role="note">${icon(ICONS.incident)}<span>${t.resolvedStill}</span>${action}</div>`;
+  /** The note: resolved here, the monitor still reports the problem (WatchFor opens a new incident if it continues). */
+  private _resolvedNote(): TemplateResult {
+    return html`<div class="still" role="note">${icon(ICONS.incident)}<span>${this._t.resolvedStill}</span></div>`;
   }
 
   /** "Open in WatchFor" next to a tile or row: shown on hover or keyboard focus (touch: in the details). */

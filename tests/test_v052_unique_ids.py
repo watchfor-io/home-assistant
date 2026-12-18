@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections import Counter
+from datetime import timedelta
+import json
+from typing import Any
 from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
@@ -13,8 +15,9 @@ from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
 )
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
+from custom_components.watchfor.heartbeats import HeartbeatManager
 from custom_components.watchfor.sensors import (
     candidates,
     snapshot,
@@ -22,9 +25,96 @@ from custom_components.watchfor.sensors import (
 )
 from custom_components.watchfor.watches import is_sensitive
 
-from .conftest import MockClient
-from .test_v050_gone import pings, start, tick, watch
-from .test_v050_sensors import zha_leak
+from .conftest import (
+    MockClient,
+    entry_options,
+    make_config_entry,
+    setup_entry,
+)
+
+# --- One mode (0.7): what these tests need, kept here (the helpers they used
+# --- lived in the per-watch-monitor tests).
+
+WATCH_ID = "abc123"
+
+
+def watch(*ids: str, **over: Any) -> dict[str, Any]:
+    return {
+        "id": WATCH_ID,
+        "name": "Smoke, gas or CO alarm",
+        "target": {"entity_id": list(ids)},
+        "condition": "state_is",
+        "value": "on",
+        "severity": "critical",
+        **over,
+    }
+
+
+def reports(mock: AsyncMock) -> list[dict[str, Any]]:
+    """The home's reports, in order (alive pings left out)."""
+    return [json.loads(c.args[2]) for c in mock.await_args_list if c.args[2]]
+
+
+def reported_keys(mock: AsyncMock) -> set[str]:
+    """The check keys of the home's last report."""
+    return {c["key"] for c in reports(mock)[-1]["checks"]}
+
+
+async def tick(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, minutes: float
+) -> None:
+    """Move the clock a minute at a time (the watches' 60 s tick runs)."""
+    for _ in range(int(minutes)):
+        freezer.tick(timedelta(minutes=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+def manager(entry: MockConfigEntry) -> HeartbeatManager:
+    heartbeats: HeartbeatManager = entry.runtime_data.heartbeats
+    return heartbeats
+
+
+async def start(
+    hass: HomeAssistant, *watches: dict[str, Any], **options: Any
+) -> MockConfigEntry:
+    return await setup_entry(
+        hass,
+        make_config_entry(
+            options=entry_options(
+                presets={
+                    "alive": False,
+                    "backups": False,
+                    "device_health": False,
+                    "system_health": False,
+                },
+                watches=list(watches),
+                **options,
+            )
+        ),
+    )
+
+
+def zha_leak(hass: HomeAssistant, ieee: str, name: str) -> str:
+    """A ZHA leak sensor (unique id and device keyed by its IEEE address)."""
+    zha = MockConfigEntry(domain="zha")
+    zha.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=zha.entry_id, identifiers={("zha", ieee)}, name=name
+    )
+    return (
+        er.async_get(hass)
+        .async_get_or_create(
+            "binary_sensor",
+            "zha",
+            f"{ieee}-1-1280",
+            device_id=device.id,
+            config_entry=zha,
+            original_device_class="moisture",
+            suggested_object_id=f"lumi_{ieee.replace(':', '')}_ias_zone",
+        )
+        .entity_id
+    )
 
 
 def odd(hass: HomeAssistant, domain: str, uid: object, ident: tuple) -> str:
@@ -63,9 +153,10 @@ async def test_watched_int_uid_sensor_still_pings(
     hass.states.async_set(eid, "21")
     entry = await start(hass, watch(eid, condition="state_is", value="99"))
     assert entry.state is ConfigEntryState.LOADED
-    before = len(pings(mock_send_ping))
+    before = len(reports(mock_send_ping))
     await tick(hass, freezer, 15)
-    assert len(pings(mock_send_ping)) > before
+    assert len(reports(mock_send_ping)) > before
+    assert f"watch_{WATCH_ID}" in reported_keys(mock_send_ping)
 
 
 async def test_normal_zha_snapshot_and_candidates_unchanged(
@@ -132,8 +223,8 @@ async def test_int_uid_sensor_never_blocks_other_watch(
         dict(watch(leak), id="w2", name="W2"),
     )
     await tick(hass, freezer, 15)
-    end_count = Counter(c.args[1] for c in mock_send_ping.await_args_list)
-    assert len(end_count) >= 2, end_count
+    keys = reported_keys(mock_send_ping)
+    assert {"watch_w1", "watch_w2"} <= keys, keys
 
 
 async def test_int_uid_sensor_unwatched_area_neighbour(
@@ -148,9 +239,9 @@ async def test_int_uid_sensor_unwatched_area_neighbour(
     leak = zha_leak(hass, "00:15:8d:00:01:23:45:66", name="Leak")
     hass.states.async_set(leak, "off")
     await start(hass, watch(leak))
-    before = len(pings(mock_send_ping))
+    before = len(reports(mock_send_ping))
     await tick(hass, freezer, 10)
-    assert len(pings(mock_send_ping)) > before
+    assert len(reports(mock_send_ping)) > before
 
 
 async def test_int_uid_sensor_in_watched_area(

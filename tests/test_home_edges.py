@@ -17,9 +17,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.watchfor.api import (
-    HomePingAnswer,
     WatchForError,
-    WatchForNotFoundError,
 )
 from custom_components.watchfor.const import (
     CONF_HOME,
@@ -28,10 +26,9 @@ from custom_components.watchfor.const import (
     GONE_NOTIFY,
 )
 from custom_components.watchfor.home import (
-    MODE_HOME,
-    MODE_LEGACY,
     _Track,
     async_get_home_pinger,
+    has_home,
     watched_lines,
 )
 from custom_components.watchfor.home_report import (
@@ -62,6 +59,7 @@ from .test_home import (  # noqa: F401
     passes,
     sent,
     settle,
+    unregistered_data,
 )
 
 
@@ -75,8 +73,13 @@ async def test_the_card_and_the_alive_watch_in_home_mode(
     """The card knows the home; the online watch shows the home's alive ping."""
     entry = await leak_home(hass, freezer)
     payload = build_payload(hass, entry.entry_id)["entries"][0]
-    assert payload["home"]["mode"] == MODE_HOME
+    # One mode (0.7.0): no "mode" any more; the 64-check limit and access.
+    assert "mode" not in payload["home"]
     assert payload["home"]["url"].endswith("3c2b1a09-8f7e-4d6c-b5a4-938271605f4e")
+    assert payload["home"]["over_limit"] == []
+    assert payload["home"]["check_limit"] == 64
+    assert payload["homes_unavailable"] is False
+    assert payload["access"] == "write"
     alive = next(w for w in payload["watches"] if w["id"] == "alive")
     assert alive["ping_every_s"] == 60
     assert alive["alert_after_s"] == 300
@@ -163,48 +166,6 @@ async def test_checks_before_and_after_evaluation(
     assert _Track.from_dict({"status": "paused"}).status == "unknown"
     assert _Track.from_dict({"last": "bad"}).last is None
     assert home.facts() is not None
-
-
-async def test_confirm_active_corners(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Not active yet: stay; a read failure: stay; gone: legacy for good."""
-    data = home_entry_data(mode=MODE_LEGACY, claim="deferred")
-    entry = await setup_entry(hass, make_config_entry(data=data))
-    home = entry.runtime_data.heartbeats.home
-    mock_client.get_home.return_value = make_home(state="waiting_for_slot")
-    assert await home._async_confirm_active() is False
-    mock_client.get_home.side_effect = WatchForError("down", status=503)
-    assert await home._async_confirm_active() is False
-    mock_client.get_home.side_effect = WatchForNotFoundError("gone", status=404)
-    home_ping.side_effect = WatchForError("gone", status=404)
-    assert await home._async_confirm_active() is False
-    assert entry.data[CONF_HOME]["unmerged"] is True
-    assert "ping_url" not in entry.data[CONF_HOME]
-
-
-async def test_a_410_with_a_waiting_home_switches(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Deferred, then the legacy monitors are grouped: the first 410 switches."""
-    mock_client.create_home.return_value = make_home(claim="deferred")
-    mock_client.create_home.side_effect = None
-    mock_client.get_home.return_value = make_home(state="waiting_for_slot")
-    home_ping.return_value = HomePingAnswer(200, 60, "waiting_for_slot")
-    data = home_entry_data(mode=MODE_LEGACY, claim="deferred")
-    entry = await setup_entry(hass, make_config_entry(data=data))
-    mock_send_ping.side_effect = WatchForError("gone", status=410)
-    await settle(hass, freezer, 600)
-    await settle(hass, freezer, 1)
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
 
 
 async def test_the_pinger_corners(
@@ -378,11 +339,16 @@ async def test_onboarding_without_checks_and_with_outside(
     assert flow._test_row() == "safety"
 
 
-@pytest.mark.parametrize("legacy", [True])
-async def test_entry_data_without_home(legacy: bool) -> None:
-    """An entry without a home is in legacy mode."""
-    assert CONF_HOME not in entry_data()
-    assert HOME_URL.startswith("https://")
+def test_has_home() -> None:
+    """A home to report to: its id and its token, nothing less."""
+    assert has_home(make_config_entry(data=entry_data()))
+    assert not has_home(make_config_entry(data=unregistered_data()))
+    removed = entry_data()
+    removed[CONF_HOME] = {"removed": True, "monitor_id": "hb_home"}
+    assert not has_home(make_config_entry(data=removed))
+    no_token = entry_data()
+    no_token[CONF_HOME] = {**no_token[CONF_HOME], "ping_url": ""}
+    assert not has_home(make_config_entry(data=no_token))
 
 
 def test_order_checks_first_key_wins() -> None:

@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import (
     device_registry as dr,
@@ -31,19 +30,18 @@ from custom_components.watchfor.api import (
     WatchForNotFoundError,
 )
 from custom_components.watchfor.const import (
-    CONF_HOME,
     CONF_NAMES_PRIVATE,
+    CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
-    CONF_REMOVED_MONITORS,
     CONF_UNAVAILABLE_MINUTES,
     CONF_WATCHES,
     DOMAIN,
 )
-from custom_components.watchfor.home import MODE_LEGACY
 from custom_components.watchfor.watches import memory_key
 
 from .conftest import (
+    HOME_MONITOR,
     MockClient,
     entry_data,
     entry_options,
@@ -54,8 +52,6 @@ from .test_home import (  # noqa: F401
     home_entry_data,
     home_ping,
     last_report,
-    legacy_setup,
-    make_home,
     settle,
 )
 
@@ -70,76 +66,6 @@ def _win(name: str, ids: list[str], wid: str) -> MaintenanceWindow:
             "state": "active",
         }
     )
-
-
-async def test_a_late_claim_answer_keeps_the_shutdown_window(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """POST in flight, HA stops (window opened), "linked" arrives: it stays."""
-    mock_client.create_home.side_effect = WatchForNotFoundError("no", status=404)
-    entry = await legacy_setup(hass)
-    await settle(hass, freezer, 1)
-    gate = asyncio.Event()
-
-    async def slow_create(*args: Any, **kwargs: Any) -> Any:
-        await gate.wait()
-        return make_home(claim="linked")
-
-    mock_client.create_home.side_effect = slow_create
-    created: list[str] = []
-
-    async def create_window(name: str, **kwargs: Any) -> MaintenanceWindow:
-        created.append(name)
-        return _win(name, kwargs.get("monitor_ids") or [], "w-restart-now")
-
-    mock_client.create_maintenance_window.side_effect = create_window
-    mock_client.list_maintenance_windows.side_effect = lambda **kw: [
-        _win(n, ["hb_alive", "hb_backups"], "w-restart-now") for n in created
-    ]
-    home = entry.runtime_data.heartbeats.home
-    task = hass.async_create_task(home.async_register(force=True))
-    for _ in range(20):
-        await asyncio.sleep(0)
-    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
-    for _ in range(50):
-        await asyncio.sleep(0)
-    assert created
-    gate.set()
-    await task
-    for _ in range(50):
-        await asyncio.sleep(0)
-    mock_client.delete_maintenance_window.assert_not_awaited()
-    # No switch while stopping: the next start goes to home mode.
-    assert entry.data[CONF_HOME]["mode"] == MODE_LEGACY
-
-
-async def test_no_switch_if_stopping_during_the_cleanup(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """HA stops while the old window is being removed: no reload into home mode."""
-    entry = await legacy_setup(hass)
-    await settle(hass, freezer, 1)
-    manager = entry.runtime_data.heartbeats
-
-    async def list_and_stop(**kw: Any) -> list[MaintenanceWindow]:
-        manager._stopping = True
-        return [_win(manager._restart_window_name(), ["hb_alive"], "w1")]
-
-    mock_client.list_maintenance_windows.side_effect = list_and_stop
-    mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
-    await manager.home.async_register(force=True)
-    mock_client.delete_maintenance_window.assert_not_awaited()
-    assert entry.data[CONF_HOME]["mode"] == MODE_LEGACY
-    manager._stopping = False
 
 
 def _battery_device(
@@ -357,40 +283,74 @@ async def test_a_lost_integration_keeps_a_remembered_level(
     owner.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
-async def test_private_renames_removed_and_retired_monitors(
+def _outside(names: dict[str, str]) -> Any:
+    """``get_monitor`` of the from-outside checks: their names in WatchFor."""
+
+    async def get_monitor(monitor_id: str) -> Any:
+        from custom_components.watchfor.api import Monitor  # noqa: PLC0415
+
+        if monitor_id not in names:
+            raise WatchForNotFoundError("gone", status=404)
+        return Monitor.from_api(
+            {"id": monitor_id, "name": names[monitor_id], "type": "http"}
+        )
+
+    return get_monitor
+
+
+async def test_private_renames_the_outside_checks_only(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A home: its retired history holders and kept removed monitors too."""
+    """Private on: the from-outside checks become "Home · …"; nothing else."""
     hass.config.location_name = "12 Oak Street"
+    mock_client.get_monitor.side_effect = _outside(
+        {
+            "out_http": "12 Oak Street · Website",
+            "out_ssl": "12 Oak Street · Certificate",
+            "out_other": "Someone else's check",
+        }
+    )
     data = home_entry_data()
-    data[CONF_REMOVED_MONITORS] = {
-        "hb_removed": {
-            "standard": "12 Oak Street · Mum's freezer",
-            "standard_description": "Created … Mum's freezer",
-            "private": "Home · Watch 2",
-            "private_description": "Created by Home Assistant (WatchFor integration).",
-        },
-        "hb_odd": "not a mapping",
-        "hb_empty": {"standard": "x"},
-        # In use again (the preset turned back on): named as a live monitor.
-        "hb_backups": {"private": "stale", "standard": "stale"},
-    }
+    data[CONF_OUTSIDE_MONITORS] = ["out_http", "out_ssl", "out_other"]
     options = entry_options(**{CONF_PRIVATE_MODE: True})
     entry = await setup_entry(hass, make_config_entry(data=data, options=options))
     await settle(hass, freezer, 5)
     renamed = {
         c.args[0]: c.args[1]["name"] for c in mock_client.update_monitor.await_args_list
     }
-    assert renamed["hb_removed"] == "Home · Watch 2"
-    assert renamed["hb_backups"] == "Home · Backups"
-    assert "hb_empty" not in renamed
+    assert renamed == {
+        "out_http": "Home · Website",
+        "out_ssl": "Home · Certificate",
+    }
     # The home's own monitor is named through WatchFor's home, not here.
-    assert "hb_alive" not in renamed
+    assert HOME_MONITOR not in renamed
     assert entry.data[CONF_NAMES_PRIVATE] is True
+    # Off again: the place's name back.
+    mock_client.update_monitor.reset_mock()
+    mock_client.get_monitor.side_effect = _outside(
+        {
+            "out_http": "Home · Website",
+            "out_ssl": "Home · Certificate",
+            "out_other": "Someone else's check",
+        }
+    )
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_PRIVATE_MODE: False}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass, freezer, 5)
+    renamed = {
+        c.args[0]: c.args[1]["name"] for c in mock_client.update_monitor.await_args_list
+    }
+    assert renamed == {
+        "out_http": "12 Oak Street · Website",
+        "out_ssl": "12 Oak Street · Certificate",
+    }
+    assert entry.data[CONF_NAMES_PRIVATE] is False
 
 
 async def test_no_rename_bookkeeping_while_stopping(
@@ -417,8 +377,8 @@ async def test_no_rename_bookkeeping_while_stopping(
     manager._stopping = False
 
 
-@pytest.mark.parametrize("status", [409, 400])
-async def test_a_retired_holder_that_refuses_counts_as_done(
+@pytest.mark.parametrize("status", [409, 400, 503])
+async def test_an_outside_check_that_refuses_is_tried_again(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
@@ -426,52 +386,39 @@ async def test_a_retired_holder_that_refuses_counts_as_done(
     freezer: FrozenDateTimeFactory,
     status: int,
 ) -> None:
-    """WatchFor won't rename a retired history holder: nothing more to do.
+    """A refused rename is no success: the mode isn't marked done.
 
-    A removed watch's monitor deleted in WatchFor since is forgotten.
+    One deleted in WatchFor since (404) counts as done; one that can't be
+    read is tried again too.
     """
     from custom_components.watchfor.api import (  # noqa: PLC0415
         WatchForConflictError,
+        WatchForError,
         WatchForValidationError,
     )
 
-    error = WatchForConflictError if status == 409 else WatchForValidationError
+    error = {
+        409: WatchForConflictError,
+        400: WatchForValidationError,
+        503: WatchForError,
+    }[status]
 
     async def update(monitor_id: str, body: dict[str, Any]) -> None:
-        if monitor_id == "hb_backups":
-            raise error("retired", status=status)
-        if monitor_id == "hb_deleted":
+        if monitor_id == "out_refuses":
+            raise error("no", status=status)
+        if monitor_id == "out_deleted":
             raise WatchForNotFoundError("gone", status=404)
 
+    hass.config.location_name = "12 Oak Street"
     mock_client.update_monitor.side_effect = update
-    data = home_entry_data()
-    data[CONF_REMOVED_MONITORS] = {
-        "hb_deleted": {"private": "Home · Watch 4", "standard": "x · y"},
-        "hb_kept": {"private": "Home · Watch 5", "standard": "x · z"},
-    }
-    entry = await setup_entry(
-        hass,
-        make_config_entry(
-            data=data, options=entry_options(**{CONF_PRIVATE_MODE: True})
-        ),
+    mock_client.get_monitor.side_effect = _outside(
+        {
+            "out_refuses": "12 Oak Street · Website",
+            "out_deleted": "12 Oak Street · Certificate",
+        }
     )
-    await settle(hass, freezer, 5)
-    assert entry.data[CONF_NAMES_PRIVATE] is True
-    assert set(entry.data[CONF_REMOVED_MONITORS]) == {"hb_kept"}
-
-
-async def test_a_live_monitor_that_refuses_is_tried_again(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Without a home a 409 on a live monitor is no success: tried again."""
-    from custom_components.watchfor.api import WatchForConflictError  # noqa: PLC0415
-
-    mock_client.update_monitor.side_effect = WatchForConflictError("no", status=409)
-    data = entry_data()
-    data[CONF_REMOVED_MONITORS] = {"hb_kept": {"private": "Home · Watch 5"}}
+    data = home_entry_data()
+    data[CONF_OUTSIDE_MONITORS] = ["out_refuses", "out_deleted"]
     entry = await setup_entry(
         hass,
         make_config_entry(
@@ -480,7 +427,45 @@ async def test_a_live_monitor_that_refuses_is_tried_again(
     )
     await settle(hass, freezer, 5)
     assert CONF_NAMES_PRIVATE not in entry.data
-    assert set(entry.data[CONF_REMOVED_MONITORS]) == {"hb_kept"}
+    # Gone or renamed: done (an unreadable one is tried again next start).
+    mock_client.update_monitor.side_effect = None
+    data = {**entry.data, CONF_OUTSIDE_MONITORS: ["out_deleted", "out_unknown"]}
+    hass.config_entries.async_update_entry(entry, data=data)
+    await entry.runtime_data.heartbeats._async_sync_private_names()
+    assert CONF_NAMES_PRIVATE not in entry.data
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_OUTSIDE_MONITORS: ["out_deleted"]}
+    )
+    mock_client.update_monitor.side_effect = WatchForNotFoundError("x", status=404)
+    await entry.runtime_data.heartbeats._async_sync_private_names()
+    assert entry.data[CONF_NAMES_PRIVATE] is True
+
+
+async def test_home_only_renames_nothing(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """ "Read + this home only": WatchFor refuses other monitors; none renamed."""
+    from .conftest import make_identity  # noqa: PLC0415
+
+    mock_client.get_me.return_value = make_identity("homes:own")
+    data = home_entry_data()
+    data[CONF_OUTSIDE_MONITORS] = ["out_http"]
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=data, options=entry_options(**{CONF_PRIVATE_MODE: True})
+        ),
+    )
+    await settle(hass, freezer, 5)
+    assert entry.runtime_data.heartbeats.home_only is True
+    mock_client.update_monitor.assert_not_awaited()
+    assert CONF_NAMES_PRIVATE not in entry.data
+    # Its restart window covers the home's own monitor alone.
+    assert entry.runtime_data.heartbeats._own_monitors() == [HOME_MONITOR]
 
 
 @pytest.mark.parametrize("private", [False, True])
@@ -583,29 +568,6 @@ async def test_a_stuck_integration_says_what_to_do(
     assert "fake_zigbee" in entry.options["battery_integrations_excluded"]
     assert issue_registry.async_get_issue(DOMAIN, issue) is None
     owner.mock_state(hass, ConfigEntryState.NOT_LOADED)
-
-
-async def test_the_legacy_report_links_the_failing_integration(
-    hass: HomeAssistant,
-) -> None:
-    """A monitor per watch: device health's report links the integration too."""
-    from custom_components.watchfor.heartbeats import _stuck_url  # noqa: PLC0415
-    from custom_components.watchfor.watches import (  # noqa: PLC0415
-        DeviceHealthEvaluator,
-        StuckIntegration,
-    )
-
-    evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
-    assert _stuck_url(evaluator) is None
-    assert _stuck_url(None) is None
-    now = dt_util.utcnow()
-    evaluator.stuck = {
-        "zha": StuckIntegration("zha", "Zigbee Home Automation", 12, now),
-        "deconz": StuckIntegration("deconz", "deCONZ", 1, now),
-    }
-    assert _stuck_url(evaluator) == (
-        "https://my.home-assistant.io/redirect/integration/?domain=deconz"
-    )
 
 
 async def test_a_stamp_from_the_future_proves_nothing(hass: HomeAssistant) -> None:
@@ -773,48 +735,28 @@ async def test_how_an_entry_is_named(hass: HomeAssistant) -> None:
     assert evaluator._entry_label(hidden, "hue", hidden_devices) == "hue"
 
 
-async def test_a_private_legacy_report_links_no_integration(
-    hass: HomeAssistant,
-) -> None:
-    """Without a home, private mode: the integration page without its name."""
-    from custom_components.watchfor.heartbeats import _stuck_url  # noqa: PLC0415
-    from custom_components.watchfor.watches import (  # noqa: PLC0415
-        DeviceHealthEvaluator,
-        StuckIntegration,
-    )
-
-    evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
-    evaluator.stuck = {
-        "zha": StuckIntegration("zha", "Zigbee Home Automation", 3, dt_util.utcnow())
-    }
-    assert _stuck_url(evaluator, private=True) == (
-        "https://my.home-assistant.io/redirect/integration/"
-    )
-
-
-async def test_an_upcoming_restart_window_goes_at_the_claim(
+async def test_an_upcoming_restart_window_goes_after_the_start(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """The 0.5.x restart window, still "upcoming" in WatchFor, goes at the claim.
+    """A restart window still "upcoming" in WatchFor goes too.
 
     WatchFor shows a window that has just begun as upcoming for up to a
-    minute: at an upgrade that is exactly when the claim converts. The same
-    rules: our name, over this install's monitors only.
+    minute. The same rules: our name, over this install's monitors only.
     """
-    entry = await legacy_setup(hass)
+    entry = await setup_entry(hass, make_config_entry(data=home_entry_data()))
     await settle(hass, freezer, 1)
     manager = entry.runtime_data.heartbeats
     name = manager._restart_window_name()
     by_state = {
         "active": [],
         "upcoming": [
-            _win(name, ["hb_alive", "hb_backups"], "w-upcoming"),
-            _win(name, ["hb_alive", "router"], "w-mixed"),
-            _win("Router firmware", ["hb_alive"], "w-theirs"),
+            _win(name, [HOME_MONITOR], "w-upcoming"),
+            _win(name, [HOME_MONITOR, "router"], "w-mixed"),
+            _win("Router firmware", [HOME_MONITOR], "w-theirs"),
         ],
     }
 
@@ -822,9 +764,7 @@ async def test_an_upcoming_restart_window_goes_at_the_claim(
         return list(by_state.get(str(state), []))
 
     mock_client.list_maintenance_windows.side_effect = windows
-    mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
-    await manager.home.async_register(force=True)
+    await manager._cleanup_restart_windows()
     deleted = [c.args[0] for c in mock_client.delete_maintenance_window.await_args_list]
     assert deleted == ["w-upcoming"]
     states = {
@@ -832,6 +772,17 @@ async def test_an_upcoming_restart_window_goes_at_the_claim(
         for c in mock_client.list_maintenance_windows.await_args_list
     }
     assert {"active", "upcoming"} <= states
+    # Stopping while it cleans up: the window opened just now stays.
+    mock_client.delete_maintenance_window.reset_mock()
+
+    async def list_and_stop(**kw: Any) -> list[MaintenanceWindow]:
+        manager._stopping = True
+        return [_win(name, [HOME_MONITOR], "w1")]
+
+    mock_client.list_maintenance_windows.side_effect = list_and_stop
+    await manager._cleanup_restart_windows()
+    mock_client.delete_maintenance_window.assert_not_awaited()
+    manager._stopping = False
 
 
 async def test_the_state_shown_follows_the_first_report(

@@ -1,9 +1,10 @@
 """Repair flows.
 
-Re-create a deleted heartbeat monitor (or remove its watch); an integration
-that looks abandoned, or that ran lately and keeps failing to start; sensors gone from Home Assistant (0.5.0): replace,
-remove or wait, one watch at a time or a whole move from one integration to
-another at once; a waiting watch's sensor that showed up again.
+An integration that looks abandoned, or that ran lately and keeps failing
+to start; sensors gone from Home Assistant (0.5.0): replace, remove or
+wait, one watch at a time or a whole move from one integration to another
+at once; a waiting watch's sensor that showed up again; the home removed in
+WatchFor (add it again).
 """
 
 from __future__ import annotations
@@ -12,17 +13,14 @@ import logging
 from typing import Any, cast
 
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 import probatio
 
-from .abandoned import ISSUE_PREFIX, STUCK_ISSUE_PREFIX, keep_watching, stop_watching
-from .api import WatchForError, WatchForNotFoundError
+from .abandoned import STUCK_ISSUE_PREFIX, keep_watching, stop_watching
 from .const import (
     CONF_EXCLUDE_DEVICES,
-    CONF_HEARTBEATS,
     CONF_HOME,
     CONF_WATCHES,
     DOMAIN,
@@ -36,7 +34,6 @@ from .gone import (
     WAITING_ISSUE_PREFIX,
     GoneSensors,
 )
-from .heartbeats import async_create_heartbeat
 from .home import ISSUE_UNMERGED
 from .safety import (
     ISSUE_PREFIX as SAFETY_ISSUE_PREFIX,
@@ -54,114 +51,6 @@ from .z2m import (
 )
 
 LOGGER = logging.getLogger(__name__)
-
-
-class RecreateHeartbeatFlow(RepairsFlow):
-    """Create the heartbeat monitor again and reload the entry."""
-
-    def __init__(self, entry_id: str, key: str, watch: str) -> None:
-        """Remember which watch to fix."""
-        self.entry_id = entry_id
-        self.key = key
-        self.watch = watch
-
-    async def async_step_init(
-        self, user_input: dict[str, str] | None = None
-    ) -> RepairsFlowResult:
-        """A watch's monitor: create it again or remove the watch; else re-create.
-
-        Never for a check of the home (an issue raised while the claim
-        converted): it reports through the home, its old monitor was retired
-        on purpose, and neither answer would be right.
-        """
-        entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        runtime = getattr(entry, "runtime_data", None) if entry else None
-        manager = getattr(runtime, "heartbeats", None)
-        if manager is not None and manager.reports_through_home(self.key):
-            manager.clear_home_missing()
-            return self.async_abort(
-                reason="reports_through_home",
-                description_placeholders={"watch": self.watch},
-            )
-        if self.key.startswith("watch_"):
-            return self.async_show_menu(
-                step_id="init",
-                menu_options=["confirm", "remove_watch"],
-                description_placeholders={"watch": self.watch},
-            )
-        return await self.async_step_confirm()
-
-    async def async_step_remove_watch(
-        self, user_input: dict[str, str] | None = None
-    ) -> RepairsFlowResult:
-        """Remove the watch (its monitor is gone already)."""
-        entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        if entry is None:
-            return self.async_abort(
-                reason="failed", description_placeholders={"error": "not found"}
-            )
-        watches = [
-            w
-            for w in entry.options.get(CONF_WATCHES) or []
-            if WatchSpec.from_dict(w).key != self.key
-        ]
-        heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
-        heartbeats.pop(self.key, None)
-        self.hass.config_entries.async_update_entry(
-            entry,
-            data={**entry.data, CONF_HEARTBEATS: heartbeats},
-            options={**entry.options, CONF_WATCHES: watches},
-        )
-        LOGGER.info(
-            "Watch %s removed from Repairs (its monitor was deleted)", self.watch
-        )
-        self.hass.config_entries.async_schedule_reload(entry.entry_id)
-        return self.async_create_entry(data={})
-
-    async def async_step_confirm(
-        self, user_input: dict[str, str] | None = None
-    ) -> RepairsFlowResult:
-        """Confirm and re-create."""
-        if user_input is None:
-            return self.async_show_form(
-                step_id="confirm",
-                data_schema=probatio.Schema({}),
-                description_placeholders={"watch": self.watch},
-            )
-        entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        if entry is None or entry.state is not ConfigEntryState.LOADED:
-            return self.async_abort(
-                reason="failed", description_placeholders={"error": "not loaded"}
-            )
-        spec = next(
-            (
-                WatchSpec.from_dict(w)
-                for w in entry.options.get("watches") or []
-                if WatchSpec.from_dict(w).key == self.key
-            ),
-            None,
-        )
-        try:
-            ref = await async_create_heartbeat(
-                self.hass,
-                entry.runtime_data.client,
-                entry.options,
-                key=self.key,
-                spec=spec,
-                min_period=entry.runtime_data.heartbeats.plan_heartbeat_min(),
-            )
-        except WatchForError as err:
-            return self.async_abort(
-                reason="failed",
-                description_placeholders={"error": markdown_text(err.message, 200)},
-            )
-        heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
-        heartbeats[self.key] = ref
-        self.hass.config_entries.async_update_entry(
-            entry, data={**entry.data, CONF_HEARTBEATS: heartbeats}
-        )
-        self.hass.config_entries.async_schedule_reload(entry.entry_id)
-        return self.async_create_entry(data={})
 
 
 class AbandonedIntegrationFlow(RepairsFlow):
@@ -567,8 +456,7 @@ class WaitingWatchFlow(RepairsFlow):
             return self.async_abort(reason="nothing_gone")
         return self.async_show_menu(
             step_id="init",
-            # Removing it says what happens to its paused WatchFor monitor.
-            menu_options=["pick", "keep_waiting", "remove_delete", "remove_pause"],
+            menu_options=["pick", "keep_waiting", "remove"],
             description_placeholders={"watch": str(found[1].get("name"))},
         )
 
@@ -622,43 +510,14 @@ class WaitingWatchFlow(RepairsFlow):
         async_save(self.hass, entry, options, ["keeps waiting"], who="Repairs")
         return self.async_create_entry(data={})
 
-    async def async_step_remove_delete(
+    async def async_step_remove(
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
-        """Remove the watch and delete its WatchFor monitor (history too)."""
-        return await self._async_remove(delete=True)
-
-    async def async_step_remove_pause(
-        self, user_input: dict[str, str] | None = None
-    ) -> RepairsFlowResult:
-        """Remove the watch; its WatchFor monitor stays paused with its history."""
-        return await self._async_remove(delete=False)
-
-    async def _async_remove(self, *, delete: bool) -> RepairsFlowResult:
+        """Remove the watch: its check leaves the home (WatchFor keeps history)."""
         found = self._watch()
         if found is None:
             return self.async_abort(reason="nothing_gone")
         entry, _ = found
-        heartbeats = dict(entry.data.get(CONF_HEARTBEATS) or {})
-        ref = heartbeats.get(self.key) or {}
-        monitor_id = ref.get("monitor_id") if isinstance(ref, dict) else None
-        runtime = getattr(entry, "runtime_data", None)
-        client = getattr(runtime, "client", None)
-        if monitor_id and client is not None:
-            try:
-                if delete:
-                    await client.delete_monitor(str(monitor_id))
-                else:
-                    # Paused already while it waited; paused for good now.
-                    await client.pause_monitor(str(monitor_id))
-            except WatchForNotFoundError:
-                pass
-            except WatchForError as err:
-                # Never a watch gone with its monitor left behind unnoticed.
-                return self.async_abort(
-                    reason="failed",
-                    description_placeholders={"error": markdown_text(err, 200)},
-                )
         options = {
             **entry.options,
             CONF_WATCHES: [
@@ -667,20 +526,7 @@ class WaitingWatchFlow(RepairsFlow):
                 if WatchSpec.from_dict(w).key != self.key
             ],
         }
-        heartbeats.pop(self.key, None)
-        self.hass.config_entries.async_update_entry(
-            entry, data={**entry.data, CONF_HEARTBEATS: heartbeats}
-        )
-        async_save(
-            self.hass,
-            entry,
-            options,
-            [
-                "watch removed, its WatchFor monitor "
-                + ("deleted" if delete else "paused (history kept)")
-            ],
-            who="Repairs",
-        )
+        async_save(self.hass, entry, options, ["watch removed"], who="Repairs")
         return self.async_create_entry(data={})
 
 
@@ -837,7 +683,7 @@ class NewSafetySensorFlow(RepairsFlow):
 
 
 class RegroupHomeFlow(RepairsFlow):
-    """The home is gone from WatchFor: group the watches into one home again?"""
+    """The home was removed in WatchFor: add it again?"""
 
     def __init__(self, entry_id: str) -> None:
         """Remember the entry."""
@@ -911,14 +757,9 @@ async def async_create_fix_flow(
         return IntegrationDownFlow(
             str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))
         )
-    if issue_id.startswith(ISSUE_PREFIX):
-        return AbandonedIntegrationFlow(
-            str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))
-        )
-    return RecreateHeartbeatFlow(
-        str(data.get("entry_id")),
-        str(data.get("key")),
-        str(data.get("watch", data.get("key"))),
+    # The abandoned-integration suggestions (ISSUE_PREFIX).
+    return AbandonedIntegrationFlow(
+        str(data.get("entry_id")), str(data.get("domain")), str(data.get("name"))
     )
 
 

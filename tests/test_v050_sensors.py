@@ -252,12 +252,10 @@ async def test_memory_survives_and_forgets(
     memory.set_gone_clock("watch_a", {"sensor.gone": now})
     memory.set_gone_clock("watch_a", {"sensor.gone": now})
     memory.notified = {"watch_a|sensor.gone", "watch_b|x"}
-    memory.rules = {"watch_a": "warning", "watch_b": "critical"}
     assert memory.gone_clock("watch_a") == {"sensor.gone": now}
     memory.forget(["sensor.t"], ["watch_a"])
     assert set(memory.snapshots) == {"sensor.t"}
     assert memory.notified == {"watch_a|sensor.gone"}
-    assert memory.rules == {"watch_a": "warning"}
     memory.forget(["sensor.t"], ["watch_a"])  # nothing to drop
     memory.set_gone_clock("watch_a", {})
     assert memory.gone_clock("watch_a") == {}

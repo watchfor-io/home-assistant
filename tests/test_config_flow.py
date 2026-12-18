@@ -29,9 +29,10 @@ from custom_components.watchfor.auth import OAuthUnavailableError
 from custom_components.watchfor.const import (
     AUTH_API_KEY,
     AUTH_OAUTH,
+    CONF_ACCESS,
     CONF_AUTH_TYPE,
     CONF_CLIENT_ID,
-    CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_ORGANIZATION_ID,
     CONF_ORGANIZATION_NAME,
     CONF_SERVER,
@@ -40,6 +41,8 @@ from custom_components.watchfor.const import (
 
 from .conftest import (
     API_KEY,
+    HOME_DASHBOARD,
+    HOME_ID,
     ORG_ID,
     ORG_NAME,
     SERVER,
@@ -81,6 +84,15 @@ def mock_setup_entry() -> Generator[AsyncMock]:
         "custom_components.watchfor.async_setup_entry", return_value=None
     ) as setup:
         yield setup
+
+
+async def _finish(hass: HomeAssistant, result: ConfigFlowResult) -> ConfigFlowResult:
+    """With a home, setup ends at "What's watched": finish it."""
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "watched"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "finish"}
+    )
 
 
 async def _start(hass: HomeAssistant, step: str) -> ConfigFlowResult:
@@ -189,6 +201,7 @@ async def test_other_server(
             "show_monitors": True,
         },
     )
+    result = await _finish(hass, result)
     assert result["data"][CONF_SERVER] == normalized
 
 
@@ -198,7 +211,7 @@ async def test_other_server(
 async def test_api_key_full_flow(
     hass: HomeAssistant, mock_client: MockClient, mock_setup_entry: AsyncMock
 ) -> None:
-    """A write key: analysis, pre-ticked package, monitors created."""
+    """A write key: analysis, pre-ticked package, one home (no monitor per watch)."""
     result = await _start(hass, "api_key")
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "api_key"
@@ -206,6 +219,10 @@ async def test_api_key_full_flow(
     assert result["description_placeholders"] == {
         "keys_url": f"{SERVER}/dashboard/organization/settings?tab=api-keys",
         "signup_url": f"{SERVER}/auth/sign-up?ref=home-assistant",
+        "scopes": (
+            "Choose the scope **Read + write** so Home Assistant can set up this "
+            "home in WatchFor and acknowledge incidents."
+        ),
     }
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_API_KEY: f"  {API_KEY}  "}
@@ -242,11 +259,12 @@ async def test_api_key_full_flow(
             "advanced": {"extra_tags": ["Garage ", "  "]},
         },
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == ORG_NAME
     assert result["result"].unique_id == ORG_ID
     data = result["data"]
-    heartbeats = data.pop(CONF_HEARTBEATS)
+    home = data.pop(CONF_HOME)
     assert data == {
         CONF_AUTH_TYPE: AUTH_API_KEY,
         CONF_SERVER: SERVER,
@@ -254,8 +272,10 @@ async def test_api_key_full_flow(
         CONF_ORGANIZATION_ID: ORG_ID,
         CONF_ORGANIZATION_NAME: ORG_NAME,
     }
-    assert set(heartbeats) == {"alive", "device_health"}
-    assert all(ref["ping_url"] for ref in heartbeats.values())
+    assert home["id"] == HOME_ID
+    assert home["ping_url"]
+    assert "mode" not in home
+    assert "claim" not in home
     assert result["options"] == {
         "presets": {
             "alive": True,
@@ -277,16 +297,20 @@ async def test_api_key_full_flow(
         "private_mode": False,
         "device_integrations_excluded": [],
     }
-    assert mock_client.create_heartbeat.await_count == 2
-    tags = mock_client.create_heartbeat.await_args.kwargs["tags"]
-    assert tags[0] == "home-assistant"
-    assert tags[1].startswith("ha-")
-    assert tags[2] == "garage"
+    # One POST /homes, no claim, no monitor per watch.
+    mock_client.create_home.assert_awaited_once()
+    body = mock_client.create_home.await_args.args[0]
+    assert "claim" not in body
+    assert {c["key"] for c in body["checks"]} == {
+        "devices_offline",
+        "batteries_low",
+        "batteries_critical",
+    }
+    mock_client.create_monitor.assert_not_called()
+    assert result["description"] == "created_home"
     placeholders = result["description_placeholders"]
-    assert "Home Assistant online" in placeholders["created"]
-    assert placeholders["failed"] == ""
-    assert result["description"] == "created"
-    assert placeholders["dashboard_url"] == f"{SERVER}/dashboard"
+    assert placeholders["home_url"] == HOME_DASHBOARD
+    assert placeholders["created"] == "—"
     await hass.async_block_till_done()
     assert len(mock_setup_entry.mock_calls) == 1
 
@@ -348,7 +372,7 @@ async def test_api_key_already_configured(
 
 
 async def test_read_only_key(hass: HomeAssistant, mock_client: MockClient) -> None:
-    """A read-only key explains the limits and creates no monitors."""
+    """A read-only key explains the limits; no home, nothing made in WatchFor."""
     mock_client.get_me.return_value = make_identity(scope="read")
     await hass.config.async_update(external_url="https://home.example.com")
     result = await _start(hass, "api_key")
@@ -370,7 +394,8 @@ async def test_read_only_key(hass: HomeAssistant, mock_client: MockClient) -> No
         result["flow_id"], {"show_monitors": False}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_HEARTBEATS] == {}
+    assert result["description"] == "created_read_only"
+    assert CONF_HOME not in result["data"]
     assert result["options"]["show_monitors"] is False
     assert result["options"]["presets"] == {
         "alive": False,
@@ -379,7 +404,8 @@ async def test_read_only_key(hass: HomeAssistant, mock_client: MockClient) -> No
         "system_health": False,
         "zigbee": False,
     }
-    mock_client.create_heartbeat.assert_not_called()
+    mock_client.create_home.assert_not_called()
+    mock_client.create_monitor.assert_not_called()
 
 
 # ---------------------------------------------------------------- analysis
@@ -433,6 +459,7 @@ async def test_large_organization_asks_for_scope(
             "monitor_scope": "tags",
         },
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["options"]["monitor_scope"] == "tags"
     assert result["options"]["extra_tags"] == []
@@ -463,6 +490,7 @@ async def test_outside_needs_consent(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**PACKAGE_OFF, "check_reachable": False}
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     mock_client.run_diagnostic.assert_not_called()
     mock_client.list_locations.assert_not_called()
@@ -486,6 +514,7 @@ async def test_outside_unreachable(
     )
     mock_client.list_locations.assert_not_called()
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     mock_client.create_monitor.assert_not_called()
 
@@ -528,14 +557,15 @@ async def test_outside_reachable_creates_monitors_and_suggestions(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"outside_checks": True}
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     watches = result["options"]["watches"]
     assert len(watches) == 1
     assert watches[0]["target"] == {"entity_id": ["binary_sensor.zha_leak_1"]}
-    assert set(result["data"][CONF_HEARTBEATS]) == {
-        "alive",
-        f"watch_{watches[0]['id']}",
-    }
+    # The leak watch is one of the home's checks; it has no monitor.
+    assert result["data"][CONF_HOME]["id"] == HOME_ID
+    assert "leak" in result["data"][CONF_HOME]["registered"]
+    assert result["description"] == "created_home_more"
     bodies = [call.args[0] for call in mock_client.create_monitor.await_args_list]
     assert [(b["type"], b["target"]) for b in bodies] == [
         ("http", "https://home.example.com"),
@@ -544,6 +574,8 @@ async def test_outside_reachable_creates_monitors_and_suggestions(
     assert bodies[0]["locations"] == ["eu-1", "eu-2"]
     assert bodies[0]["interval"] == 300
     assert bodies[1]["interval"] == 3600
+    assert bodies[0]["tags"][0] == "home-assistant"
+    assert bodies[0]["tags"][1].startswith("ha-")
     assert "Nuotolinė prieiga (HTTPS)" in result["description_placeholders"]["created"]
     assert len(result["data"]["outside_monitors"]) == 2
 
@@ -565,6 +597,7 @@ async def test_outside_over_plan_is_skipped(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"outside_checks": True}
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     mock_client.create_monitor.assert_not_called()
 
@@ -589,54 +622,21 @@ async def test_outside_monitor_failure_and_no_locations(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"outside_checks": True}
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert len(calls) == 2
     assert all("locations" not in body for body in calls)
+    assert result["description"] == "created_home"
     assert result["description_placeholders"]["created"] == "—"
 
 
-async def test_package_plan_limit(hass: HomeAssistant, mock_client: MockClient) -> None:
-    """Asking for more monitors than the plan has free shows an error."""
+async def test_package_has_no_plan_limit(
+    hass: HomeAssistant, mock_client: MockClient
+) -> None:
+    """A home is one slot, however many watches: a nearly full plan is fine."""
     mock_client.get_plan.return_value = make_plan(max_monitors=6)
     result = await _api_key_to_package(hass)
     assert result["description_placeholders"]["free_slots"] == "1"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            "alive": True,
-            "backups": True,
-            "device_health": True,
-            "system_health": False,
-            "show_monitors": True,
-        },
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "package"
-    assert result["errors"] == {"base": "plan_limit"}
-    assert result["description_placeholders"]["needed"] == "3"
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            "alive": True,
-            "backups": False,
-            "device_health": False,
-            "system_health": False,
-            "show_monitors": True,
-        },
-    )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-
-
-async def test_package_creation_errors(
-    hass: HomeAssistant, mock_client: MockClient
-) -> None:
-    """A failed monitor is listed; a refusal (plan/scope) stops the rest."""
-    mock_client.create_heartbeat.side_effect = [
-        WatchForError("temporary failure"),
-        WatchForForbiddenError("Plan limit reached"),
-    ]
-    result = await _api_key_to_package(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {
@@ -647,14 +647,11 @@ async def test_package_creation_errors(
             "show_monitors": True,
         },
     )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "watched"
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_HEARTBEATS] == {}
-    assert mock_client.create_heartbeat.await_count == 2
-    assert result["description"] == "created_partial"
-    assert result["description_placeholders"]["failed"] == (
-        "• alive: temporary failure\n• backups: Plan limit reached"
-    )
-    assert result["description_placeholders"]["created"] == "—"
+    assert result["options"]["presets"]["backups"] is True
 
 
 # -------------------------------------------------------------------- OAuth
@@ -766,7 +763,7 @@ async def test_oauth_single_organization(
 
     with patch(f"{FLOW}.async_get_client_id", return_value=CLIENT_ID) as get_id:
         result = await _start(hass, "oauth")
-    get_id.assert_awaited_once_with(hass, SERVER)
+    get_id.assert_awaited_once_with(hass, SERVER, home_only=False)
     with patch.object(WatchForClient, "list_organizations", list_organizations):
         result = await _oauth_callback(
             hass, hass_client_no_auth, aioclient_mock, result
@@ -785,9 +782,12 @@ async def test_oauth_single_organization(
         result["flow_id"], {"show_monitors": True}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["description"] == "created_read_only"
     assert result["title"] == "WatchFor"
     data = result["data"]
     assert data[CONF_AUTH_TYPE] == AUTH_OAUTH
+    # Not offered by this server: read + write, as before 0.7.
+    assert data[CONF_ACCESS] == "write"
     assert data[CONF_CLIENT_ID] == CLIENT_ID
     assert data[CONF_SERVER] == SERVER
     assert data[CONF_ORGANIZATION_ID] == ORG_ID
@@ -840,6 +840,7 @@ async def test_oauth_several_organizations(
             "show_monitors": True,
         },
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == ORG_NAME
     assert result["result"].unique_id == ORG_ID
@@ -893,7 +894,6 @@ def _oauth_entry(**overrides: Any) -> MockConfigEntry:
         CONF_ORGANIZATION_NAME: ORG_NAME,
         "auth_implementation": DOMAIN,
         "token": {**TOKEN, "expires_at": 0},
-        CONF_HEARTBEATS: {},
     }
     data.update(overrides)
     return MockConfigEntry(domain=DOMAIN, title=ORG_NAME, unique_id=ORG_ID, data=data)
@@ -915,8 +915,8 @@ async def test_reauth_api_key(hass: HomeAssistant, mock_client: MockClient) -> N
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert entry.data[CONF_API_KEY] == "wf_live_newkey"
-    # Heartbeats survive the reauth.
-    assert entry.data[CONF_HEARTBEATS] == entry_data()[CONF_HEARTBEATS]
+    # The home survives the reauth.
+    assert entry.data[CONF_HOME] == entry_data()[CONF_HOME]
 
 
 async def test_reauth_api_key_wrong_organization(

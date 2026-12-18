@@ -18,8 +18,9 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.watchfor.api import (
-    AlertRule,
     ExpiryInfo,
+    Home,
+    HomePingAnswer,
     Host,
     Incident,
     KeyIdentity,
@@ -35,7 +36,7 @@ from custom_components.watchfor.const import (
     AUTH_API_KEY,
     CONF_AUTH_TYPE,
     CONF_EXTRA_TAGS,
-    CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
     CONF_ORGANIZATION_ID,
@@ -48,6 +49,7 @@ from custom_components.watchfor.const import (
     DOMAIN,
 )
 from custom_components.watchfor.heartbeats import RESTART_WINDOW_CLEANUP_DELAY
+from custom_components.watchfor.home import install_facts
 
 ORG_ID = "org_acme"
 ORG_NAME = "Acme Home"
@@ -69,16 +71,52 @@ CUSTOM_WATCH: dict[str, Any] = {
 }
 
 FREEZER_ENTITY = "sensor.freezer_temperature"
-HEARTBEATS: dict[str, dict[str, str]] = {
-    key: {
-        "monitor_id": f"hb_{key}",
-        "ping_url": f"{PING_BASE}secret-token-{key}",
-        "name": f"Home · {key}",
+
+# The home this install reports to (one mode, 0.7.0).
+HOME_ID = "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e"
+HOME_MONITOR = "hb_home"
+HOME_URL = "https://ingest.watchfor.io/p/home-token-0123456789"
+HOME_DASHBOARD = f"{SERVER}/dashboard/organization/homes/{HOME_ID}"
+
+
+def home_data(**home: Any) -> dict[str, Any]:
+    """What a registered entry keeps about its home (active)."""
+    return {
+        "id": HOME_ID,
+        "monitor_id": HOME_MONITOR,
+        "ping_url": HOME_URL,
+        "state": "active",
+        "alive_seconds": 60,
+        "silence_seconds": 300,
+        "dashboard_url": HOME_DASHBOARD,
+        # The versions it last told WatchFor: these (0.6.4).
+        "sent_facts": install_facts(),
+        **home,
     }
-    for key in ("alive", "backups", "device_health", "system_health", WATCH_KEY)
-}
-# The online monitor as fitted (0.4.2+): 60 s, 5 min silence, no plan minimum.
-HEARTBEATS["alive"].update({"period": "60", "grace": "240", "plan_min": "0"})
+
+
+def make_home(**fields: Any) -> Home:
+    """A Home as POST /homes (or GET /homes/{id}) answers."""
+    return Home(
+        id=fields.pop("id", HOME_ID),
+        monitor_id=fields.pop("monitor_id", HOME_MONITOR),
+        state=fields.pop("state", "active"),
+        alive_seconds=fields.pop("alive_seconds", 60),
+        silence_seconds=fields.pop("silence_seconds", 300),
+        dashboard_url=fields.pop("dashboard_url", HOME_DASHBOARD),
+        ping_url=fields.pop("ping_url", HOME_URL),
+        created_at=fields.pop("created_at", None),
+        created=fields.pop("created", False),
+        # None: an older server's answer (no list); a test passes what it needs.
+        features=(
+            tuple(features)
+            if (features := fields.pop("features", None)) is not None
+            else None
+        ),
+        legacy_removed=fields.pop("legacy_removed", 0),
+        legacy_paused=fields.pop("legacy_paused", 0),
+        **fields,
+    )
 
 
 def iso(value: datetime) -> str:
@@ -312,28 +350,6 @@ def make_identity(scope: str = "write", org_id: str = ORG_ID) -> KeyIdentity:
     )
 
 
-def make_rules() -> list[AlertRule]:
-    """Default alert rules of a heartbeat monitor."""
-    return [
-        AlertRule.from_api(
-            {
-                "id": "r_missed",
-                "name": "Missed",
-                "metric": "heartbeat.missed",
-                "severity": "critical",
-            }
-        ),
-        AlertRule.from_api(
-            {
-                "id": "r_failed",
-                "name": "Failed",
-                "metric": "heartbeat.run_failed",
-                "severity": "warning",
-            }
-        ),
-    ]
-
-
 @dataclass
 class MockClient:
     """AsyncMocks standing in for every network method of WatchForClient."""
@@ -368,9 +384,6 @@ def _new_monitor(body: dict[str, Any]) -> Monitor:
 
 def build_client_mocks() -> dict[str, AsyncMock]:
     """Default return values for the fake organization."""
-
-    async def create_heartbeat(name: str, **kwargs: Any) -> Monitor:
-        return _new_monitor({"name": name, "type": "heartbeat"})
 
     async def create_monitor(body: dict[str, Any]) -> Monitor:
         return _new_monitor(dict(body))
@@ -430,7 +443,6 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "get_monitor": AsyncMock(side_effect=get_monitor),
         "get_monitor_expiry": AsyncMock(side_effect=get_monitor_expiry),
         "create_monitor": AsyncMock(side_effect=create_monitor),
-        "create_heartbeat": AsyncMock(side_effect=create_heartbeat),
         "update_monitor": AsyncMock(side_effect=update_monitor),
         "delete_monitor": AsyncMock(return_value=None),
         "pause_monitor": AsyncMock(
@@ -440,12 +452,8 @@ def build_client_mocks() -> dict[str, AsyncMock]:
             return_value=Monitor.from_api({"id": "x", "status": "up"})
         ),
         "check_now": AsyncMock(return_value="Check dispatched"),
-        "list_alert_rules": AsyncMock(return_value=make_rules()),
-        "update_alert_rule": AsyncMock(),
         "get_monitor_uptime": AsyncMock(return_value={}),
         "get_monitor_detail": AsyncMock(return_value={}),
-        # Sensor groups not offered (an organization without them).
-        "get_sensor_groups": AsyncMock(return_value=None),
         "get_monitor_checks": AsyncMock(return_value={}),
         "get_latest_browser_run": AsyncMock(return_value=None),
         "download": AsyncMock(return_value=(b"", "image/png")),
@@ -463,18 +471,13 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "delete_maintenance_window": AsyncMock(return_value=None),
         "list_diagnostics": AsyncMock(return_value={}),
         "run_diagnostic": AsyncMock(return_value={"success": False}),
-        # Homes (0.6.0) not offered: an organization before P2 (legacy mode).
-        "create_home": AsyncMock(
-            side_effect=WatchForNotFoundError("Not found", status=404)
-        ),
-        "get_home": AsyncMock(
-            side_effect=WatchForNotFoundError("Not found", status=404)
-        ),
+        # Homes: this install's home exists (one mode, 0.7.0).
+        "create_home": AsyncMock(side_effect=lambda *a, **k: make_home()),
+        "get_home": AsyncMock(side_effect=lambda *a, **k: make_home()),
         "delete_home": AsyncMock(return_value=None),
         "pause_home": AsyncMock(return_value=None),
         "resume_home": AsyncMock(return_value=None),
         "rename_home": AsyncMock(return_value=None),
-        "homes_available": AsyncMock(return_value=False),
         "put_home_checks": AsyncMock(return_value=None),
         "home_test_alert": AsyncMock(return_value=()),
         "get_home_alert_route": AsyncMock(
@@ -493,6 +496,21 @@ def no_host_source() -> Generator[None]:
     """
     with patch("custom_components.watchfor.host._load_psutil", return_value=None):
         yield
+
+
+@pytest.fixture(autouse=True)
+def no_home_only_offer() -> Generator[AsyncMock]:
+    """0.7: the server offers no "Read + this home only" (no discovery read).
+
+    Tests of the access choice set ``return_value = True``; tests of the
+    discovery read itself call ``auth.async_offers_home_only`` directly.
+    """
+    offers = AsyncMock(return_value=False)
+    with (
+        patch("custom_components.watchfor.config_flow.async_offers_home_only", offers),
+        patch("custom_components.watchfor.options_flow.async_offers_home_only", offers),
+    ):
+        yield offers
 
 
 @pytest.fixture
@@ -526,15 +544,12 @@ async def flush_restart_cleanup(hass: HomeAssistant) -> None:
 async def mock_send_ping(
     hass: HomeAssistant, mock_client: MockClient
 ) -> AsyncGenerator[AsyncMock]:
-    """Patch heartbeat pings (and flush the cleanup timer at teardown).
+    """Patch the home's pings (alive and reports; flush the cleanup timer).
 
-    One mock for the v1 reports and the sensor values (0.4.0), in send order.
+    ``call.args[2]`` is a report's body (None for an alive ping).
     """
-    ping = AsyncMock()
-    with (
-        patch("custom_components.watchfor.heartbeats.send_ping", new=ping),
-        patch("custom_components.watchfor.sensor_groups.send_ping", new=ping),
-    ):
+    ping = AsyncMock(return_value=HomePingAnswer(200, 60, "active"))
+    with patch("custom_components.watchfor.home.send_home_ping", new=ping):
         yield ping
         await flush_restart_cleanup(hass)
 
@@ -547,7 +562,7 @@ def entry_data(**overrides: Any) -> dict[str, Any]:
         CONF_API_KEY: API_KEY,
         CONF_ORGANIZATION_ID: ORG_ID,
         CONF_ORGANIZATION_NAME: ORG_NAME,
-        CONF_HEARTBEATS: {key: dict(ref) for key, ref in HEARTBEATS.items()},
+        CONF_HOME: home_data(),
     }
     data.update(overrides)
     return data
@@ -583,7 +598,7 @@ def make_config_entry(
         unique_id=ORG_ID,
         data=entry_data() if data is None else data,
         options=entry_options() if options is None else options,
-        version=1,
+        version=2,
         minor_version=1,
     )
 

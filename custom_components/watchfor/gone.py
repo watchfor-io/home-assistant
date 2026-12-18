@@ -3,27 +3,22 @@
 The heartbeat manager owns one ``GoneSensors``. It keeps the sensor memory
 (snapshots and "gone since" clocks across reloads and restarts), follows
 renamed entities, raises one Repairs issue per watch with gone sensors (or
-one for a whole move from one integration to another), pauses the WatchFor
-monitor of a watch that waits for a sensor (and resumes only what it
-paused), keeps a gone-sensors incident apart from real problems, sets the
-severity of a watch's "Run Failed" rule for it, and drops deleted devices
-and entities from the ignore lists.
+one for a whole move from one integration to another), and drops deleted
+devices and entities from the ignore lists.
 
-Every sensor of a watch gone works as a to-do: with a warning or critical
-incident, the incident stays open until the person replaces, removes or
-waits (an incident resolved in WatchFor counts as "wait", once WatchFor
-confirms it really is resolved); with "notification only" the watch waits
-for a sensor at once, with one notification and one Repairs issue. A watch
-over an area, floor, device, label or integration whose sensors were all
-deleted works the same (never "nothing to check"), and stops waiting by
-itself once its area or device has a sensor again.
+Every sensor of a watch gone works as a to-do: the home's report says
+"sensors gone" for that check (WatchFor's rules decide how loud) until the
+person replaces, removes or waits; with "notification only" the watch waits
+for a sensor at once, with one notification and one Repairs issue. A
+waiting watch's check is paused in the home, its history kept. A watch over
+an area, floor, device, label or integration whose sensors were all deleted
+works the same (never "nothing to check"), and stops waiting by itself once
+its area or device has a sensor again.
 """
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping
-import dataclasses
 from datetime import datetime, timedelta
 import time
 from typing import TYPE_CHECKING, Any, Final
@@ -38,14 +33,12 @@ from homeassistant.helpers import (
 from homeassistant.helpers.event import async_call_later
 
 from . import describe
-from .api import Incident, WatchForError, WatchForNotFoundError
 from .const import (
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_GONE_ALL,
     CONF_GONE_NEW_SENSOR,
     CONF_GONE_SOME,
-    CONF_HEARTBEATS,
     CONF_MEDIA_COUNTED,
     CONF_SNOOZED_BATTERIES,
     CONF_SNOOZED_DEVICES,
@@ -55,10 +48,8 @@ from .const import (
     DEFAULT_GONE_SOME,
     DOMAIN,
     GONE_ALL_MODES,
-    GONE_CRITICAL,
     GONE_NOTIFY,
     GONE_SOME_MODES,
-    GONE_WARNING,
     LOGGER,
     NEW_SENSOR_AUTO,
     REPAIRS_PATH,
@@ -109,25 +100,12 @@ NOTIFICATION_PREFIX: Final = "watchfor_sensors_gone"
 # the one before (a slow migration still groups).
 MOVE_MIN_SENSORS: Final = 3
 MOVE_WINDOW: Final = timedelta(hours=2)
-# After a rule's severity changes, WatchFor takes a moment to use it.
-RULE_SETTLE_SECONDS: Final = 60.0
 # Candidates are looked up at most this often per sensor (the card asks a lot).
 SUGGEST_TTL_SECONDS: Final = 60.0
 # A new entity: look for waiting watches this long after the last one.
 OFFER_DEBOUNCE_SECONDS: Final = 5.0
 # Renames arrive one entity at a time (a renamed device): one save for all.
 RENAME_DEBOUNCE_SECONDS: Final = 2.0
-PAUSED_WAITING: Final = "waiting"
-# The monitor status is read from WatchFor at most this often (a watch whose
-# monitor isn't among the ones the coordinator reads).
-STATUS_TTL_SECONDS: Final = 300.0
-# Pausing failed: try again after this long, doubling up to the cap.
-WAIT_RETRY_SECONDS: Final = 60.0
-WAIT_RETRY_MAX_SECONDS: Final = 1800.0
-# An incident gone from WatchFor's open list is read back before a watch
-# waits; a failed read is tried again this often, this many times.
-RESOLVED_RETRY_SECONDS: Final = 60.0
-RESOLVED_TRIES: Final = 3
 
 
 class GoneSensors:
@@ -149,17 +127,7 @@ class GoneSensors:
         self._pending_renames: dict[str, str] = {}
         self._auto_waiting: set[str] = set()
         # Watches to make wait, saved together at the end of the round.
-        self._pending_waits: list[tuple[str, list[Fix], bool]] = []
-        # watch key → (monotonic time, monitor status) read from WatchFor.
-        self._status: dict[str, tuple[float, str]] = {}
-        # watch key → (not before, current backoff) after a failed pause.
-        self._wait_retry: dict[str, tuple[float, float]] = {}
-        # watch key → (incident id, tries) gone from WatchFor's open list,
-        # read back before the watch waits (an outage or an incident left
-        # out of uptime is not "resolved").
-        self._resolved: dict[str, tuple[int, int]] = {}
-        self._resolve_running = False
-        self._resolve_timer: CALLBACK_TYPE | None = None
+        self._pending_waits: list[tuple[str, list[Fix]]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
         self._offer_timer: CALLBACK_TYPE | None = None
         self._rename_timer: CALLBACK_TYPE | None = None
@@ -183,7 +151,6 @@ class GoneSensors:
                 kept |= runner.evaluator.watched()
                 kept |= {w["entity_id"] for w in runner.evaluator.spec.waiting_for}
                 kept |= set(self.memory.covered.get(runner.key, []))
-            runner.gone_fail_open = runner.key in self.memory.open
         self.memory.forget(kept, keys)
         self._unsubs += [
             self.hass.bus.async_listen(
@@ -200,7 +167,7 @@ class GoneSensors:
         """Stop listening (entry unload)."""
         while self._unsubs:
             self._unsubs.pop()()
-        for name in ("_offer_timer", "_rename_timer", "_resolve_timer"):
+        for name in ("_offer_timer", "_rename_timer"):
             if (cancel := getattr(self, name)) is not None:
                 cancel()
                 setattr(self, name, None)
@@ -666,213 +633,33 @@ class GoneSensors:
             limit=limit,
         )
 
-    # --------------------------------------------------------- before a report
-
-    def _ref(self, key: str) -> dict[str, Any]:
-        return dict((self.entry.data.get(CONF_HEARTBEATS) or {}).get(key) or {})
-
-    @callback
-    def _set_ref(self, key: str, **changes: Any) -> None:
-        heartbeats = dict(self.entry.data.get(CONF_HEARTBEATS) or {})
-        ref = dict(heartbeats.get(key) or {})
-        for name, value in changes.items():
-            if value is None:
-                ref.pop(name, None)
-            else:
-                ref[name] = value
-        heartbeats[key] = ref
-        self.hass.config_entries.async_update_entry(
-            self.entry, data={**self.entry.data, CONF_HEARTBEATS: heartbeats}
-        )
-
-    @callback
-    def _set_open(self, runner: Runner, value: bool) -> None:
-        """Whether WatchFor's open incident is only about gone sensors (kept)."""
-        runner.gone_fail_open = value
-        before = set(self.memory.open)
-        if value:
-            self.memory.open.add(runner.key)
-        else:
-            self.memory.open.discard(runner.key)
-        if self.memory.open != before:
-            self.memory.save()
-
-    def _coordinator_monitor(self, runner: Runner) -> Any:
-        coordinator = getattr(
-            getattr(self.entry, "runtime_data", None), "coordinator", None
-        )
-        data = getattr(coordinator, "data", None)
-        return data.monitors.get(runner.monitor_id) if data is not None else None
-
-    def _coordinator_status(self, runner: Runner) -> str | None:
-        """The monitor's status as the coordinator last read it (None: not read)."""
-        monitor = self._coordinator_monitor(runner)
-        return monitor.status if monitor is not None else None
-
-    def paused_in_watchfor(self, runner: Runner) -> bool:
-        """Paused in WatchFor by a person (not by Home Assistant for waiting)."""
-        if self._ref(runner.key).get("paused") == PAUSED_WAITING:
-            return False
-        status = self._coordinator_status(runner)
-        if status is None and (cached := self._status.get(runner.key)) is not None:
-            status = cached[1]
-        return status == "paused"
-
-    async def async_paused(self, runner: Runner) -> bool:
-        """The monitor is paused in WatchFor (by anyone): report nothing at all.
-
-        From the coordinator's data when it has the monitor, else read from
-        WatchFor at most every 5 minutes. Reports start again once it is
-        resumed.
-        """
-        if self._ref(runner.key).get("paused") == PAUSED_WAITING:
-            return True
-        status = self._coordinator_status(runner)
-        if status is not None:
-            return status == "paused"
-        now = time.monotonic()
-        cached = self._status.get(runner.key)
-        if cached is None or now - cached[0] >= STATUS_TTL_SECONDS:
-            try:
-                monitor = await self.manager.client.get_monitor(runner.monitor_id)
-            except WatchForError as err:
-                # Not known: as before (a 404 shows on the report itself).
-                LOGGER.debug("Status of %s not read: %s", runner.monitor_id, err)
-                return cached is not None and cached[1] == "paused"
-            cached = (now, monitor.status)
-            self._status[runner.key] = cached
-        return cached[1] == "paused"
-
-    def spec_severity(self, runner: Runner) -> str:
-        """The severity the watch itself has (its "Run Failed" rule)."""
-        return self.manager.severity_of(runner)
-
-    async def async_before_report(self, runner: Runner, result: WatchResult) -> bool:
-        """Get WatchFor ready for this result; False: send nothing now."""
-        ref = self._ref(runner.key)
-        evaluator = runner.evaluator
-        if result.waiting:
-            await self._async_wait(runner, ref)
-            return False
-        if ref.get("paused") == PAUSED_WAITING and not await self._async_resume(runner):
-            return False
-        if result.silent:
-            if runner.sent_ok is False:
-                # An incident is open: close it with the reason (sensor removed).
-                await self.manager.ping(runner, ok=True, body=result.reason)
-            if (
-                result.gone == "all"
-                and isinstance(evaluator, CustomEvaluator)
-                and evaluator.gone_all_mode == GONE_NOTIFY
-            ):
-                # Notification only: the watch waits for a sensor at once.
-                self._auto_wait(runner, evaluator, notify=True)
-            return False
-        if result.ok is not False:
-            return True
-        own = self.spec_severity(runner)
-        if result.gone_only:
-            if runner.sent_ok is False and not runner.gone_fail_open:
-                # A real problem is open and its sensor is gone now: close it
-                # ("removed from Home Assistant"), then the gone incident.
-                await self.manager.ping(runner, ok=True, body=result.reason)
-            wanted = (
-                result.severity
-                if result.severity in (GONE_CRITICAL, GONE_WARNING)
-                else own
-            )
-        else:
-            if runner.gone_fail_open:
-                # Never a real problem inside a gone-sensors incident: close
-                # that one first, so the real one opens on its own.
-                await self.manager.ping(runner, ok=True, body=runner.sent_reason)
-            wanted = own
-        current = self.memory.rules.get(runner.key, own)
-        if wanted != current:
-            if not await self._async_set_rule(runner, wanted, own):
-                # Never a gone-sensors incident at the wrong severity.
-                return not result.gone_only
-            runner.settle_until = time.monotonic() + RULE_SETTLE_SECONDS
-        if runner.settle_until is not None:
-            wait = runner.settle_until - time.monotonic()
-            if wait > 0:
-                self.manager.evaluate_later(runner, wait)
-                return False
-            runner.settle_until = None
-        return True
+    # ---------------------------------------------------------- after a report
 
     @callback
     def home_result(
         self, runner: Runner, evaluator: CustomEvaluator, result: WatchResult
     ) -> None:
-        """Home mode (0.6.0): what a report did besides reporting.
+        """What a verdict does besides going in the home's report.
 
         The home report says "paused" for a waiting watch and "sensors gone"
         for gone sensors itself; WatchFor's rules decide the severity. Only
-        "notification only" still makes the watch wait for a sensor at once.
+        "notification only" makes the watch wait for a sensor at once.
         """
         if (
             result.silent
             and result.gone == "all"
             and evaluator.gone_all_mode == GONE_NOTIFY
         ):
-            self._auto_wait(runner, evaluator, notify=True)
-
-    @callback
-    def after_report(
-        self, runner: Runner, *, ok: bool, result: WatchResult | None
-    ) -> None:
-        """A report went out: remember a gone-only incident; put the rule back."""
-        if not ok:
-            self._set_open(runner, bool(result is not None and result.gone_only))
-            return
-        self._set_open(runner, False)
-        if result is not None and result.ok is False and result.gone_only:
-            # Closed a real problem before a gone one: its rule stays as set.
-            return
-        own = self.spec_severity(runner)
-        if self.memory.rules.get(runner.key, own) != own:
-            self.manager.background(
-                self._async_set_rule(runner, own, own),
-                f"watchfor rule severity {runner.key}",
-            )
-
-    async def _async_set_rule(self, runner: Runner, severity: str, own: str) -> bool:
-        """Set the severity of the watch's "Run Failed" rule in WatchFor."""
-        client = self.manager.client
-        try:
-            for rule in await client.list_alert_rules(runner.monitor_id):
-                if "heartbeat.run_failed" in rule.metric and rule.severity != severity:
-                    await client.update_alert_rule(
-                        runner.monitor_id, rule.id, {"severity": severity}
-                    )
-        except WatchForError as err:
-            LOGGER.debug("Could not set the severity of %s: %s", runner.key, err)
-            return False
-        if severity == own:
-            self.memory.rules.pop(runner.key, None)
-        else:
-            self.memory.rules[runner.key] = severity
-        self.memory.save()
-        return True
-
-    @callback
-    def forget_rule(self, key: str) -> None:
-        """The watch was edited: WatchFor's rule is at its own severity again."""
-        if self.memory.rules.pop(key, None) is not None:
-            self.memory.save()
+            self._auto_wait(runner, evaluator)
 
     # ---------------------------------------------------------------- waiting
 
     @callback
-    def _auto_wait(
-        self, runner: Runner, evaluator: CustomEvaluator, *, notify: bool
-    ) -> None:
+    def _auto_wait(self, runner: Runner, evaluator: CustomEvaluator) -> None:
         """Make a watch wait for a sensor (its gone ones are remembered).
 
-        ``notify``: Home Assistant decided it (notification only), so a
-        Repairs issue and a notification tell the person; otherwise the
-        person decided it in WatchFor (resolved the incident).
+        Home Assistant decided it (notification only), so a Repairs issue and
+        a notification tell the person.
         """
         if runner.key in self._auto_waiting or not evaluator.missing:
             return
@@ -881,7 +668,7 @@ class GoneSensors:
             Fix(runner.key, e, WAIT, snapshot=self.memory.snapshots.get(e))
             for e in evaluator.missing
         ]
-        self._pending_waits.append((runner.key, fixes, notify))
+        self._pending_waits.append((runner.key, fixes))
         if not self.batching:
             self._flush_waits()
 
@@ -891,9 +678,9 @@ class GoneSensors:
         if not self._pending_waits:
             return
         pending, self._pending_waits = self._pending_waits, []
-        all_fixes = [fix for _, fixes, _ in pending for fix in fixes]
+        all_fixes = [fix for _, fixes in pending for fix in fixes]
         options, done = apply_fixes(self.entry.options, all_fixes, hass=self.hass)
-        told = {key for key, _, notify in pending if notify}
+        told = {key for key, _ in pending}
         for watch in options[CONF_WATCHES]:
             if f"watch_{watch.get('id')}" in told and watch.get("waiting"):
                 watch["waiting_auto"] = True
@@ -902,221 +689,9 @@ class GoneSensors:
             self.entry,
             options,
             done,
-            who="every sensor gone"
-            if told
-            else "its incident was resolved in WatchFor",
+            who="every sensor gone",
             fixes=all_fixes,
         )
-
-    @callback
-    def incident_resolved(self, incident: Incident) -> None:
-        """An incident left WatchFor's open list. A gone-sensors one: "wait".
-
-        Only once WatchFor confirms it is resolved: an incident can leave the
-        open list for other reasons (left out of uptime, a failed read). Every
-        incident of one poll is read back together, so the watches made to
-        wait are saved at once (one reload).
-        """
-        for runner in self.manager.runners.values():
-            if (
-                runner.monitor_id == incident.monitor_id
-                and runner.gone_fail_open
-                and isinstance(runner.evaluator, CustomEvaluator)
-            ):
-                self._resolved[runner.key] = (incident.id, 0)
-        self._start_reading()
-
-    @callback
-    def _start_reading(self) -> None:
-        if self._resolved and not self._resolve_running and self._resolve_timer is None:
-            self._resolve_running = True
-            self.manager.background(
-                self._async_confirm_resolved(), "watchfor confirm resolved"
-            )
-
-    @callback
-    def _retry_resolved(self, _: datetime) -> None:
-        self._resolve_timer = None
-        self._start_reading()
-
-    async def _async_confirm_resolved(self) -> None:
-        """Read the incidents back; the resolved ones make their watches wait."""
-        try:
-            # The rest of the poll's events first (the task starts at once).
-            await asyncio.sleep(0)
-            await self._async_read_resolved()
-        finally:
-            self._resolve_running = False
-        if self._resolved:
-            # A read failed: the rest is read again a little later.
-            self._resolve_timer = async_call_later(
-                self.hass, RESOLVED_RETRY_SECONDS, self._retry_resolved
-            )
-
-    async def _async_read_resolved(self) -> None:
-        confirmed: list[str] = []
-        while self._resolved:
-            key = next(iter(self._resolved))
-            incident_id, tries = self._resolved.pop(key)
-            try:
-                incident = await self.manager.client.get_incident(incident_id)
-            except WatchForNotFoundError:
-                # Deleted in WatchFor: nothing to read, nothing decided.
-                continue
-            except WatchForError as err:
-                LOGGER.debug("Could not read incident %s: %s", incident_id, err)
-                if tries + 1 < RESOLVED_TRIES:
-                    # (A newer incident of the watch meanwhile wins.)
-                    self._resolved.setdefault(key, (incident_id, tries + 1))
-                break
-            if incident.status == "resolved":
-                confirmed.append(key)
-            else:
-                LOGGER.debug(
-                    "Incident %s left the open list but is %s: nothing changes",
-                    incident_id,
-                    incident.status,
-                )
-        self.batching = True
-        try:
-            for key in confirmed:
-                runner = self.manager.runners.get(key)
-                evaluator = getattr(runner, "evaluator", None)
-                if (
-                    runner is None
-                    or not runner.gone_fail_open
-                    or not isinstance(evaluator, CustomEvaluator)
-                ):
-                    continue
-                self._set_open(runner, False)
-                if evaluator.missing:
-                    LOGGER.info(
-                        "%s: its incident was resolved in WatchFor while sensors "
-                        "are gone; the watch waits for a sensor",
-                        runner.name,
-                    )
-                    self._auto_wait(runner, evaluator, notify=False)
-        finally:
-            self.batching = False
-        self._flush_waits()
-
-    async def _async_wait(self, runner: Runner, ref: Mapping[str, Any]) -> None:
-        """Waiting for a sensor: resolve what is open, then pause the monitor.
-
-        No report at all (a waiting watch never tells WatchFor "OK" or
-        "problem"): an open incident is resolved through the API, then the
-        monitor is paused with its history kept. A monitor a person paused
-        is left alone (looked at again every 5 minutes); a failure is tried
-        again later, less and less often.
-        """
-        if ref.get("paused") == PAUSED_WAITING or runner.missing:
-            return
-        now = time.monotonic()
-        retry = self._wait_retry.get(runner.key)
-        if retry is not None and now < retry[0]:
-            return
-        cached = self._status.get(runner.key)
-        if (
-            cached is not None
-            and cached[1] == "paused"
-            and now - cached[0] < STATUS_TTL_SECONDS
-        ):
-            return
-        client = self.manager.client
-        try:
-            monitor = await client.get_monitor(runner.monitor_id)
-        except WatchForNotFoundError:
-            runner.missing = True
-            self.manager.issue_missing(runner)
-            return
-        except WatchForError as err:
-            LOGGER.debug("Could not read %s: %s", runner.monitor_id, err)
-            self._back_off(runner.key, now)
-            return
-        self._status[runner.key] = (now, monitor.status)
-        if monitor.status == "paused":
-            # Someone paused it in WatchFor: leave it so (never resumed by us).
-            return
-        try:
-            for incident in await client.list_incidents(
-                monitor_id=runner.monitor_id, max_items=10
-            ):
-                if incident.status != "resolved":
-                    await client.resolve_incident(incident.id)
-            await client.pause_monitor(runner.monitor_id)
-        except WatchForError as err:
-            LOGGER.debug("Could not pause %s: %s", runner.monitor_id, err)
-            self._back_off(runner.key, now)
-            return
-        self._wait_retry.pop(runner.key, None)
-        self._status[runner.key] = (time.monotonic(), "paused")
-        self._set_ref(runner.key, paused=PAUSED_WAITING)
-        self._set_open(runner, False)
-        runner.sent_ok = None
-        LOGGER.info(
-            "%s waits for a sensor: its WatchFor monitor is paused (history kept)",
-            runner.name,
-        )
-
-    def _back_off(self, key: str, now: float) -> None:
-        previous = self._wait_retry.get(key, (0.0, 0.0))[1]
-        wait = (
-            min(previous * 2, WAIT_RETRY_MAX_SECONDS)
-            if previous
-            else WAIT_RETRY_SECONDS
-        )
-        self._wait_retry[key] = (now + wait, wait)
-
-    async def _async_resume(self, runner: Runner) -> bool:
-        """A sensor again: resume the monitor Home Assistant paused."""
-        try:
-            resumed = await self.manager.client.resume_monitor(runner.monitor_id)
-        except WatchForNotFoundError:
-            runner.missing = True
-            self.manager.issue_missing(runner)
-            return False
-        except WatchForError as err:
-            LOGGER.debug("Could not resume %s: %s", runner.monitor_id, err)
-            return False
-        self._set_ref(runner.key, paused=None)
-        status = resumed.status if resumed.status != "paused" else "unknown"
-        self._status[runner.key] = (time.monotonic(), status)
-        # The coordinator still has it paused until its next read: not any more.
-        if (monitor := self._coordinator_monitor(runner)) is not None:
-            data = self.entry.runtime_data.coordinator.data
-            data.monitors[runner.monitor_id] = dataclasses.replace(
-                monitor, status=status
-            )
-        runner.sent_ok = None
-        LOGGER.info(
-            "%s has a sensor again: its WatchFor monitor is resumed", runner.name
-        )
-        return True
-
-    # ----------------------------------------------------------- incidents
-
-    def gone_monitor(self, monitor_id: str) -> bool:
-        """Whether the open incident of a monitor is only about gone sensors (any severity)."""
-        return any(
-            r.monitor_id == monitor_id and r.gone_fail_open
-            for r in self.manager.runners.values()
-        )
-
-    def quiet_monitor(self, monitor_id: str) -> bool:
-        """An incident of this monitor is only about gone sensors, at warning.
-
-        Home Assistant fires no ``watchfor_incident`` event for it, so no
-        speaker or light automation reacts to a removed sensor. (At critical
-        the event fires, with ``cause: sensors_gone``; the blueprints skip it.)
-        """
-        for runner in self.manager.runners.values():
-            if runner.monitor_id != monitor_id or not runner.gone_fail_open:
-                continue
-            return (
-                self.memory.rules.get(runner.key, self.spec_severity(runner))
-                != GONE_CRITICAL
-            )
-        return False
 
     # -------------------------------------------------- waiting: a new sensor
 
@@ -1357,7 +932,6 @@ class GoneSensors:
                 }
                 for item in evaluator.spec.waiting_for
             ],
-            "paused_in_watchfor": self.paused_in_watchfor(runner),
             "gone_mode": evaluator.gone_all_mode,
             # The card is inside Home Assistant: Repairs directly (0.6.5).
             "fix_url": REPAIRS_PATH,

@@ -16,7 +16,6 @@ from custom_components.watchfor.api import (
     HomeAlertRoute,
     HomeTestResult,
     WatchForClient,
-    WatchForConflictError,
     WatchForConnectionError,
     WatchForError,
     WatchForRateLimitError,
@@ -49,7 +48,7 @@ def rest(name: str) -> list[Any]:
 
 
 async def test_create_home_from_the_contract() -> None:
-    """The contract's request goes as is; its answers parse, claim and all."""
+    """The contract's request goes as is; its answers parse (claim ignored)."""
     fake = FakeSession()
     request = rest("create_home_request")[1]
     seen: list[dict[str, Any]] = []
@@ -64,10 +63,9 @@ async def test_create_home_from_the_contract() -> None:
     assert seen[0]["headers"]["Idempotency-Key"] == "k1"
     assert home.state == "active"
     assert home.ping_url.startswith("https://")
-    assert home.claim is not None
-    assert home.claim.status == "linked"
-    assert "leak" in home.claim.linked
-    assert home.claim.not_carried == 1
+    # One mode (0.7): a claim_result is no longer read; no counts here.
+    assert home.legacy_removed == 0
+    assert home.legacy_paused == 0
     for raw in rest("create_home_response"):
         assert Home.from_api(raw).id
 
@@ -78,22 +76,10 @@ async def test_a_post_with_idempotency_key_is_retried() -> None:
     fake.post(f"{BASE}/homes", status=503)
     fake.post(f"{BASE}/homes", payload=rest("create_home_response")[0])
     home = await make_client(fake).create_home({}, idempotency_key="k2")
-    assert home.claim is None
+    assert home.id
     fake.post(f"{BASE}/homes", exception=ClientConnectionError())
     fake.post(f"{BASE}/homes", payload=rest("create_home_response")[0])
     assert (await make_client(fake).create_home({}, idempotency_key="k3")).id
-
-
-async def test_a_blocked_claim_is_a_conflict() -> None:
-    """409 claim_blocked → WatchForConflictError."""
-    fake = FakeSession()
-    fake.post(
-        f"{BASE}/homes",
-        status=409,
-        payload={"error": {"code": "conflict", "reason": "claim_blocked"}},
-    )
-    with pytest.raises(WatchForConflictError):
-        await make_client(fake).create_home({}, idempotency_key="k")
 
 
 async def test_the_other_home_calls() -> None:
@@ -162,9 +148,7 @@ def test_tolerant_parsing() -> None:
     """Missing fields become defaults; junk is skipped."""
     home = Home.from_api({"claim_result": {"status": "deferred", "linked": "x"}})
     assert home.state == "waiting_first_report"
-    assert home.claim is not None
-    assert home.claim.linked == ()
-    assert home.claim.not_carried == 0
+    assert (home.legacy_removed, home.legacy_paused) == (0, 0)
     assert HomeAlertRoute.from_api(None) == HomeAlertRoute((), False)
     assert HomeTestResult.many({"results": "x"}) == ()
 
@@ -222,20 +206,6 @@ async def test_home_ping_odd_headers_and_errors() -> None:
     assert "home-token" not in str(info.value)
 
 
-async def test_homes_available() -> None:
-    """GET /homes: 200 yes; 404 or 403 no; other errors are the caller's."""
-    for status, want in ((200, True), (404, False), (403, False)):
-        fake = FakeSession()
-        fake.get(
-            f"{BASE}/homes",
-            status=status,
-            payload={"object": "list", "data": []}
-            if status == 200
-            else {"error": {"code": "x", "message": "x"}},
-        )
-        assert await make_client(fake).homes_available() is want
-
-
 async def test_create_home_says_whether_it_made_the_home() -> None:
     """201: made by this POST; 200: this install's home existed."""
     for status, made in ((201, True), (200, False)):
@@ -254,3 +224,42 @@ def test_home_features_are_read() -> None:
     )
     assert Home.from_api({"features": "alert_route"}).features is None
     assert Home.from_api({}).features is None
+
+
+def test_old_monitor_counts_parse_tolerantly() -> None:
+    """0.7: legacy_removed / legacy_paused: whole positive numbers only."""
+    home = Home.from_api({"legacy_removed": 3, "legacy_paused": 2})
+    assert (home.legacy_removed, home.legacy_paused) == (3, 2)
+    for junk in (None, -4, True, False, "5", [1], {"n": 1}, float("nan")):
+        odd = Home.from_api({"legacy_removed": junk, "legacy_paused": junk})
+        assert (odd.legacy_removed, odd.legacy_paused) == (0, 0), junk
+    assert Home.from_api({}).legacy_removed == 0
+    # A float is a count WatchFor sent oddly: its whole part.
+    assert Home.from_api({"legacy_paused": 2.0}).legacy_paused == 2
+
+
+async def test_create_home_reads_the_old_monitor_counts() -> None:
+    """POST /homes answers how many old per-watch monitors it removed or paused."""
+    fake = FakeSession()
+    fake.post(
+        f"{BASE}/homes",
+        status=201,
+        payload={**rest("create_home_response")[0], "legacy_removed": 4},
+    )
+    fake.post(
+        f"{BASE}/homes",
+        payload={
+            **rest("create_home_response")[2],
+            "legacy_removed": 0,
+            "legacy_paused": 5,
+        },
+    )
+    client = make_client(fake)
+    made = await client.create_home({}, idempotency_key="a")
+    assert (made.created, made.legacy_removed, made.legacy_paused) == (True, 4, 0)
+    waiting = await client.create_home({}, idempotency_key="b")
+    assert (waiting.state, waiting.legacy_removed, waiting.legacy_paused) == (
+        "waiting_for_slot",
+        0,
+        5,
+    )

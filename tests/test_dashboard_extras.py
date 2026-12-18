@@ -17,14 +17,13 @@ from pytest_homeassistant.common import (
 )
 from pytest_homeassistant.typing import WebSocketGenerator
 
-from custom_components.watchfor.api import MaintenanceWindow, Monitor, SensorGroups
+from custom_components.watchfor.api import MaintenanceWindow, Monitor
 from custom_components.watchfor.extras import (
     DashboardExtras,
     automation_usage,
     extras_key,
     upcoming_maintenance,
 )
-from custom_components.watchfor.sensor_groups import _Answer
 from custom_components.watchfor.websocket import build_entry_payload
 
 from .conftest import (
@@ -197,19 +196,9 @@ async def test_payload_extras_and_dismiss(
     assert extras["last_resolved"] is None
     assert extras["tips_dismissed"] == []
     assert extras["usage"] == {"automations": False, "flash": False, "announce": False}
-    assert extras["sensor_groups_offer"] is None
+    # 0.7: sensor groups are gone (they needed a monitor per watch).
+    assert "sensor_groups_offer" not in extras
     assert isinstance(extras["maintenance"], list)
-
-    # WatchFor offers sensor groups for the watch's monitor, none on yet.
-    runner = runtime.heartbeats.runners[WATCH_KEY]
-    caps = runtime.heartbeats.capabilities
-    caps._answers[runner.monitor_id] = _Answer(SensorGroups(enabled=False))
-    # Its alerting tab, as "Rules in WatchFor" (0.6.5).
-    assert build_entry_payload(hass, entry)["extras"]["sensor_groups_offer"].endswith(
-        f"/monitors/{runner.monitor_id}?tab=alerting"
-    )
-    caps._answers[runner.monitor_id] = _Answer(SensorGroups(enabled=True))
-    assert build_entry_payload(hass, entry)["extras"]["sensor_groups_offer"] is None
 
     # An incident resolves: remembered (and kept across restarts).
     mock_client.list_incidents.side_effect = None

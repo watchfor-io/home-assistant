@@ -22,12 +22,11 @@ export const PENDING_CODES = [
   "zigbee_waiting",
 ] as const;
 
-type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "paused_in_watchfor">;
+type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting">;
 
 /** The short word for a tile or a row: "Checking", "Waiting for first check", "Waiting for a sensor", … */
 export function pendingShort(w: PendingWatch, g: GoneStrings, t: Strings): string {
   if (w.waiting) return g.stateWaiting;
-  if (w.paused_in_watchfor) return g.statePaused;
   const code = w.pending ?? "";
   return g.pendShort[code] ?? t.watchState.unknown ?? g.pendShort.starting ?? "";
 }

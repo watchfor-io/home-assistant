@@ -647,5 +647,6 @@ async def test_read_tools_visibility(
 
     proposal = await run(hass, watchfor_llm.StarterPackageTool(), {}, user)
     assert ("untrusted_text" in proposal.data) is not hidden
-    assert ("free_monitor_slots" in proposal.data) is not hidden
-    assert proposal.data["monitors_needed"] == len(proposal.data["proposal"])
+    # One home, however many watches: no monitor counts (0.7).
+    assert "free_monitor_slots" not in proposal.data
+    assert "monitors_needed" not in proposal.data

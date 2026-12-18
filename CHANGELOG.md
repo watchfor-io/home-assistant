@@ -4,6 +4,54 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.0 — unreleased
+
+### Changed
+
+- **One mode: Home Assistant is one home in WatchFor.** Every install
+  registers its home, also one that still had a WatchFor monitor per watch
+  from 0.5.x or 0.6.x. WatchFor removes that install's old per-watch
+  monitors itself when the home is set up; Home Assistant no longer
+  creates, renames, pings, pauses or deletes a monitor per watch. A calm
+  notification says so once: "Your 4 old WatchFor monitors were replaced by
+  this home". A home that waits for a free slot keeps them paused until it
+  gets one ("… are paused until this home gets a slot").
+- **WatchFor Homes not available for your organization yet?** Settings ›
+  Repairs says so in one calm note, your watches are still checked in Home
+  Assistant and your monitors keep working. Home Assistant asks WatchFor
+  again once a day.
+- **Watches over the 64-check limit are named, never dropped silently.**
+  Home health says "3 watches over the 64-check limit aren't sent to
+  WatchFor", which ones, and to remove or combine watches; Repairs says the
+  same.
+- **A home removed in WatchFor** is asked about in Repairs ("Add this home
+  to WatchFor again?"); it is never added back without asking.
+- The API key step asks for a key that can set up this home, no longer for
+  one that creates heartbeat monitors.
+
+### Added
+
+- **Choose what Home Assistant may change in WatchFor** when you sign in,
+  where WatchFor offers it: Read + write (recommended), Read + this home
+  only (least access: this home and nothing else), or Read only (no home).
+  Change it later under Configure › Access (you sign in again). With "this
+  home only" or "read only" the dashboard hides acknowledge, pause, check
+  now and maintenance, and says why.
+
+### Behaviour changes to know
+
+- Sensor values (temperatures, door states) no longer go to WatchFor; Home
+  Assistant still judges those watches and reports problems. (Sensor groups
+  needed a monitor per watch: Configure › Sensor groups and the "Send entity
+  IDs" option are gone.)
+- "Alert when Home Assistant is silent for" is gone from Advanced settings:
+  a home's silence is set in WatchFor (Homes › Alerting).
+- Removing a watch removes it from the home; there is no monitor left to
+  keep, pause or delete. Removing the integration deletes or pauses the home
+  and the from-outside checks.
+- Resolving a "sensors gone" incident in WatchFor no longer makes the watch
+  wait for a sensor; choose "Wait for a sensor" in Repairs.
+
 ## 0.6.7 — unreleased
 
 ### Security

@@ -494,36 +494,35 @@ async def test_own_heartbeats_get_no_monitor_device(
     loaded: MockConfigEntry,
     mock_client: MockClient,
 ) -> None:
-    """This Home Assistant's own watches show as watch sensors only."""
+    """The home's own monitor shows as the watches only (0.7: no per-watch ones)."""
     from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
 
     from custom_components.watchfor.api import Monitor  # noqa: PLC0415
     from custom_components.watchfor.const import DOMAIN  # noqa: PLC0415
 
     registry = dr.async_get(hass)
+    assert loaded.runtime_data.coordinator.own_monitor_ids == {"hb_home"}
     # A device left over from an older version is removed on the next refresh.
     registry.async_get_or_create(
         config_entry_id=loaded.entry_id,
-        identifiers={(DOMAIN, "monitor_hb_backups")},
-        name="old backups device",
+        identifiers={(DOMAIN, "monitor_hb_home")},
+        name="old home device",
     )
-    loaded.runtime_data.coordinator.known_monitor_ids.add("hb_backups")
+    loaded.runtime_data.coordinator.known_monitor_ids.add("hb_home")
     mock_client.list_monitors.side_effect = None
     mock_client.list_monitors.return_value = [
         Monitor.from_api({"id": "mon_web", "name": "Website", "status": "up"}),
-        Monitor.from_api(
-            {"id": "hb_backups", "name": "Home · Backups", "type": "heartbeat"}
-        ),
+        Monitor.from_api({"id": "hb_home", "name": "Home", "type": "heartbeat"}),
     ]
     mock_client.get_summary.return_value = make_summary(monitors={"total": 2, "up": 2})
     freezer.tick(timedelta(minutes=6))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert state(hass, "binary_sensor.website_status") == "off"
-    assert hass.states.get("binary_sensor.home_backups_status") is None
+    assert hass.states.get("binary_sensor.home_status") is None
     assert (
         registry.async_get_device_by_identifier(
-            (DOMAIN, "monitor_hb_backups"), loaded.entry_id
+            (DOMAIN, "monitor_hb_home"), loaded.entry_id
         )
         is None
     )

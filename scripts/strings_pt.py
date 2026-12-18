@@ -1238,5 +1238,139 @@ S["entity"]["sensor"].update(
     }
 )
 
+# 0.7.0: one mode. Home Assistant connects to WatchFor only as a home: no
+# monitor per watch, no claim, nothing deleted or re-created per watch.
+S["config"]["step"]["api_key"]["description"] = (
+    "Crie uma chave no WatchFor: [Settings → API keys]({keys_url}). {scopes}\n\nNão tem conta WatchFor? [Crie uma gratuitamente]({signup_url})."
+)
+S["config"]["step"]["access"] = {
+    "title": "O que pode o Home Assistant alterar no WatchFor?",
+    "description": "Pode alterar isto mais tarde em Configurar (volta a iniciar sessão).",
+    "menu_options": {
+        "access_write": "Leitura + escrita (recomendado)",
+        "access_home_only": "Leitura + só esta casa",
+        "access_read": "Só leitura",
+    },
+    "menu_option_descriptions": {
+        "access_write": "Esta casa, os seus monitores, incidentes e manutenção: assumir e pausar a partir do Home Assistant.",
+        "access_home_only": "Acesso mínimo: o Home Assistant altera só esta casa. Assuma incidentes e pause monitores no WatchFor.",
+        "access_read": "Os seus monitores no Home Assistant, mas nenhuma casa no WatchFor: nada vigia esta casa a partir do exterior.",
+    },
+}
+S["config"]["error"].pop("plan_limit")
+for _key in ("created", "created_partial", "created_waiting"):
+    S["config"]["create_entry"].pop(_key)
+S["config"]["create_entry"]["created_no_home"] = (
+    "O WatchFor Homes ainda não está disponível para a sua organização, por isso o WatchFor ainda não vigia esta casa a partir do exterior. As suas monitorizações são verificadas no Home Assistant, e uma nota em Definições › Reparações avisa quando isto mudar; o Home Assistant pergunta ao WatchFor uma vez por dia.\n\nTambém criado:\n{created}\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher áreas, pode simplesmente premir **Saltar e terminar**."
+)
+S["config"]["create_entry"]["created_read_only"] = (
+    "Os seus monitores do WatchFor estão agora no Home Assistant. Com uma ligação só de leitura, o WatchFor não vigia esta casa a partir do exterior.\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher áreas, pode simplesmente premir **Saltar e terminar**."
+)
+S["config"]["step"]["reauth_confirm"]["description"] = (
+    "A sessão do WatchFor para {organization} expirou. Inicie sessão novamente para manter os monitores atualizados no Home Assistant. (Entretanto, o Home Assistant continuou a enviar relatórios ao WatchFor.)"
+)
+S["options"]["step"]["watch_confirm"]["description"] = (
+    "**{preview}**\n\nNeste momento, esta monitorização abrange {count}. Ao guardar, é adicionada às verificações desta casa no WatchFor."
+)
+S["options"]["step"]["watch_confirm_private"]["description"] = (
+    "**{preview}**\n\nNeste momento, esta monitorização abrange {count}. Ao guardar, é adicionada às verificações desta casa no WatchFor.\n\n🔒 Esta monitorização inclui uma pessoa, um telemóvel ou um sensor de localização. O WatchFor só fica a saber que a regra se verificou — nunca onde alguém está."
+)
+S["options"]["step"]["presets"]["data"].pop("remove_mode")
+S["options"]["step"]["presets"]["data_description"].pop("remove_mode")
+for _key in ("silence_minutes",):
+    S["options"]["step"]["advanced"]["data"].pop(_key)
+    S["options"]["step"]["advanced"]["data_description"].pop(_key)
+S["options"]["step"]["advanced"]["data_description"]["extra_tags"] = (
+    "Adicionadas às verificações a partir do exterior que este Home Assistant cria, p. ex. para agrupar várias casas."
+)
+S["options"]["step"]["advanced"]["data_description"]["remove_mode"] = (
+    "O que acontece a esta casa e às verificações a partir do exterior no WatchFor."
+)
+S["options"]["step"]["gone"]["description"] = (
+    "Um sensor pode sair do Home Assistant: um dispositivo removido, uma integração substituída (ZHA → Zigbee2MQTT), uma entidade com novo nome. Um sensor que mudou de nome é seguido automaticamente; para os outros casos, escolha aqui.\n\nO relatório da casa indica os sensores que desapareceram até substituir o sensor, o remover da monitorização ou deixar a monitorização aguardar um sensor (a respetiva verificação fica então em pausa no WatchFor, com o histórico guardado). Com «Só notificação do Home Assistant», a monitorização passa logo a aguardar um sensor, e as Reparações perguntam o que fazer.\n\n{home_note}"
+)
+S["options"]["step"]["init"]["menu_options"]["access"] = "Acesso"
+S["options"]["step"]["init"]["menu_option_descriptions"]["access"] = (
+    "O que o Home Assistant pode alterar no WatchFor: leitura + escrita, só esta casa ou só leitura."
+)
+S["options"]["step"]["access"] = {
+    "title": "Acesso",
+    "description": "Agora: **{current}**. Para alterar, inicie sessão novamente no WatchFor e escolha lá o acesso. Submeta para começar.",
+}
+S["options"]["abort"]["reauth_started"] = (
+    "O Home Assistant pede-lhe que volte a iniciar sessão no WatchFor: abra a notificação nas Definições."
+)
+S["options"]["error"].pop("plan_limit")
+S["options"]["error"].pop("forbidden")
+S["options"]["error"].pop("cannot_connect")
+S["selector"]["watch_action"]["options"] = {
+    "edit": "Editar",
+    "fix_sensors": "Corrigir sensores em falta",
+    "remove": "Remover",
+}
+S["selector"]["remove_mode"]["options"] = {
+    "delete": "Eliminar a casa e as verificações que criou",
+    "pause": "Pausar a casa (manter o histórico)",
+    "keep": "Mantê-los em funcionamento",
+}
+for _key in (
+    "plan_limit",
+    "heartbeat_failed",
+    "heartbeat_missing",
+    "home_claim_blocked",
+):
+    S["issues"].pop(_key)
+_waiting = S["issues"]["watch_waiting"]["fix_flow"]["step"]["init"]
+_waiting["description"] = (
+    "Todos os sensores de «{watch}» saíram do Home Assistant, por isso a monitorização aguarda um sensor: nada é verificado, a respetiva verificação está em pausa no WatchFor e o histórico guardado."
+)
+_waiting["menu_options"] = {
+    "pick": "Escolher um sensor…",
+    "keep_waiting": "Continuar a aguardar (sem mais lembretes)",
+    "remove": "Remover a monitorização",
+}
+_waiting["menu_option_descriptions"]["pick"] = (
+    "A monitorização passa a verificá-lo; a respetiva verificação no WatchFor continua."
+)
+S["issues"]["new_sensor"]["fix_flow"]["step"]["init"]["description"] = (
+    "`{entity_id}` parece ser o mesmo dispositivo que a monitorização aguarda. Usá-lo? A monitorização passa a verificá-lo e a respetiva verificação no WatchFor continua."
+)
+S["issues"]["sensor_back"]["fix_flow"]["step"]["init"]["description"] = (
+    "`{entity_id}` é exatamente o sensor que a monitorização aguarda, de volta ao Home Assistant. Voltar a verificá-lo? A monitorização passa a verificá-lo e a respetiva verificação no WatchFor continua."
+)
+S["issues"]["home_waiting_for_slot"] = {
+    "title": "A sua casa WatchFor está à espera de um lugar livre",
+    "description": "O plano do WatchFor de {organization} não tem nenhum lugar livre para casas, por isso o WatchFor ainda não vigia esta casa. Liberte um lugar ou mude de plano; a casa começa sozinha.",
+}
+S["issues"]["home_unmerged"] = {
+    "title": "Esta casa foi removida do WatchFor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Adicionar novamente esta casa ao WatchFor?",
+                "description": "A casa de {organization} foi removida do WatchFor, por isso nada a vigia a partir do exterior. Submeta para a adicionar novamente, ou ignore isto para a deixar de fora.",
+            }
+        },
+        "abort": {"failed": "Não foi possível: {error}"},
+    },
+}
+S["issues"]["home_too_many_checks"] = {
+    "title": "Monitorizações não enviadas ao WatchFor: {count}",
+    "description": "Uma casa do WatchFor tem no máximo {limit} verificações. Estas monitorizações ultrapassam o limite e não são enviadas ao WatchFor, por isso nada as vigia a partir do exterior: {watches}.\n\nRemova ou junte monitorizações em Configurar para as enviar.",
+}
+S["issues"]["homes_unavailable"] = {
+    "title": "O WatchFor Homes ainda não está disponível para a sua organização",
+    "description": "O WatchFor Homes ainda não está disponível para {organization}, por isso o WatchFor não vigia esta casa a partir do exterior. As suas monitorizações continuam a ser verificadas no Home Assistant, e os seus monitores continuam a funcionar.\n\nMantenha o WatchFor para Home Assistant 0.6.x até lá. O Home Assistant volta a perguntar ao WatchFor uma vez por dia; esta nota desaparece quando a casa estiver configurada.",
+}
+
+# 0.7.0: sensor groups are gone (they needed a monitor per watch). Sensor
+# values no longer go to WatchFor; Home Assistant judges those watches and
+# reports problems in the home's report.
+S["options"]["step"]["init"]["menu_options"].pop("sensor_groups")
+S["options"]["step"]["init"]["menu_option_descriptions"].pop("sensor_groups")
+S["options"]["step"].pop("sensor_groups")
+S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
+S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
+
 if __name__ == "__main__":
     write_language("pt", S)

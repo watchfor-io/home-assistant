@@ -22,7 +22,7 @@ const p: StatusPayload = {
         { id: "h2", name: "h2", status: "offline" },
       ],
       watches: [
-        { id: "alive", name: "Home Assistant online", state: "ok", monitor_id: "hb" },
+        { id: "alive", name: "Home Assistant online", state: "ok" },
         { id: "device_health", name: "Device health", state: "failing", reason: "Offline devices (3): x unavailable (since 09:00), y unavailable (since 09:00), z unavailable (since 09:00)" },
         { id: "water", name: "Water leak", state: "ok" },
       ],
@@ -42,7 +42,7 @@ describe("overview model", () => {
     expect(k.ha.state).toBe("ok");
     expect(k.health).toMatchObject({ ok: 2, failing: 1, total: 3 });
     expect(k.health.worst?.name).toBe("Device health");
-    expect(k.monitors).toMatchObject({ up: 0, down: 1, warn: 1, paused: 1, total: 3 });
+    expect(k.monitors).toMatchObject({ up: 1, down: 1, warn: 1, paused: 1, total: 4 });
     expect(k.hosts).toMatchObject({ online: 1, offline: 1, total: 2 });
     expect(k.incidents).toEqual({ open: 1, acked: 1 });
     expect(k.expiring?.days).toBe(9);
@@ -54,7 +54,7 @@ describe("overview model", () => {
     };
     expect(names("", null)).toBeNull();
     // A tile shows its whole domain, problems or not.
-    expect(names("", "monitors")).toEqual(["A", "B", "C"]);
+    expect(names("", "monitors")).toEqual(["A", "B", "C", "HB"]);
     expect(names("", "hosts")).toEqual(["h1", "h2"]);
     expect(names("", "ha")).toEqual(["Home Assistant online"]);
     expect(names("", "incidents")).toEqual(["B"]);
@@ -76,28 +76,26 @@ describe("overview model", () => {
     const failingAlive = { ...alive, watchState: "failing" } as typeof alive;
     expect(homeHealth([failingAlive, ...b.items.filter((i) => i !== alive)]).worst?.name).toBe("Device health");
     expect(homeHealth([failingAlive]).worst?.name).toBe("Home Assistant online");
-    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], paused: [] });
+    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [] });
   });
   it("0.6.4: the counts agree and name what isn't checked yet", () => {
     // A watch not judged yet: "5 of 6 OK" never comes with "all OK".
     const waiting = { ...b.items.find((i) => i.kind === "watches" && i.watchState === "ok")!, name: "Zigbee coordinator", watchState: "unknown", severity: "neutral" } as Item;
     const h = homeHealth([...b.items, waiting]);
     expect(h.pending).toContain("Zigbee coordinator");
-    // Waiting for a sensor and paused in WatchFor are counted, and named for what they are.
+    // Waiting for a sensor is counted, and named for what it is.
     const sensorless = { ...waiting, key: "w:smoke", name: "Smoke alarm", w: { ...(waiting as Extract<Item, { kind: "watches" }>).w, waiting: true } } as Item;
-    const held = { ...waiting, key: "w:door", name: "Door open", w: { ...(waiting as Extract<Item, { kind: "watches" }>).w, paused_in_watchfor: true } } as Item;
-    const h2 = homeHealth([...b.items, waiting, sensorless, held]);
-    expect([h2.pending, h2.waiting, h2.paused]).toEqual([["Zigbee coordinator"], ["Smoke alarm"], ["Door open"]]);
-    expect(h2.ok + h2.failing + h2.pending.length + h2.waiting.length + h2.paused.length).toBe(h2.total);
-    expect([waiting, sensorless, held].map(notJudged)).toEqual(["pending", "waiting", "paused"]);
+    const h2 = homeHealth([...b.items, waiting, sensorless]);
+    expect([h2.pending, h2.waiting]).toEqual([["Zigbee coordinator"], ["Smoke alarm"]]);
+    expect(h2.ok + h2.failing + h2.pending.length + h2.waiting.length).toBe(h2.total);
+    expect([waiting, sensorless].map(notJudged)).toEqual(["pending", "waiting"]);
     expect(notJudged(b.items.find((i) => i.severity === "ok")!)).toBeNull();
     expect(waitingLabel("en", ["Smoke alarm"])).toBe("waiting for a sensor: Smoke alarm");
     expect(waitingLabel("de", ["A", "B", "C"])).toBe("wartet auf einen Sensor: 3");
     // The headline: no "waiting for first check" for a watch that waits for a sensor.
-    const s = summarize([...b.items.filter((i) => i.severity === "ok"), waiting, sensorless, held], undefined, { tagsOrTypesFiltered: false }, t);
+    const s = summarize([...b.items.filter((i) => i.severity === "ok"), waiting, sensorless], undefined, { tagsOrTypesFiltered: false }, t);
     expect(s.detail).toContain("1 waiting for first check (Zigbee coordinator)");
     expect(s.detail).toContain("waiting for a sensor: Smoke alarm");
-    expect(s.detail).toContain("1 paused");
     expect(h.ok + h.failing + h.pending.length).toBe(h.total);
     // A monitor not checked yet: counted apart from "up".
     const mon = b.items.find((i) => i.kind === "monitors")!;
@@ -129,15 +127,15 @@ describe("overview model", () => {
 });
 
 describe("open incidents", () => {
-  it("lists the integration's incidents, tied to the watch or monitor they are about", () => {
+  it("lists the integration's incidents, tied to the monitor they are about (a home's: its own monitor)", () => {
     const withList: StatusPayload = {
       entries: [
         {
           ...p.entries[0]!,
-          watches: [{ id: "device_health", name: "Device health", state: "failing", monitor_id: "hb-dh", reason: "Low batteries (4): a 1 %, b 2 %, c 3 %, d 4 %" }],
-          monitors: [...(p.entries[0]!.monitors ?? []), { id: "hb-dh", name: "Home · Device health", status: "down", type: "heartbeat", open_incident: { id: 9, acknowledged: true } }],
+          watches: [{ id: "device_health", name: "Device health", state: "failing", reason: "Low batteries (4): a 1 %, b 2 %, c 3 %, d 4 %" }],
+          monitors: [...(p.entries[0]!.monitors ?? []), { id: "home", name: "Home", status: "up", type: "home", open_incident: { id: 9, acknowledged: true } }],
           incidents: [
-            { id: 9, title: "Home · Device health: Problem reported", monitor_id: "hb-dh", acknowledged: true, started_at: "2026-12-12T09:00:00Z", severity: "warning" },
+            { id: 9, title: "Device health", monitor_id: "home", acknowledged: true, started_at: "2026-12-12T09:00:00Z", severity: "warning" },
             { id: 10, title: "Payments API: Down", monitor_id: "elsewhere", acknowledged: false, started_at: "2026-12-12T10:00:00Z", severity: "critical", url: "https://watchfor.io/x" },
           ],
         },
@@ -148,12 +146,14 @@ describe("open incidents", () => {
     // Unacknowledged first.
     expect(rows.map((r) => r.id)).toEqual([10, 9, 1]);
     expect(rows[0]!.source).toBeNull();
-    expect(rows[1]!.source?.name).toBe("Device health");
+    expect(rows[1]!.source?.name).toBe("Home");
     expect(rows[1]!.acknowledged).toBe(true);
     // The monitor B's incident isn't in the integration's list: still shown (older integrations).
     expect(rows[2]!.source?.name).toBe("B");
+    // A watch is no incident's source (0.7): the home monitor is.
     const dh = base.items.find((i) => i.name === "Device health")!;
-    expect(visibleFor(base, "", "incidents").keys!.has(dh.key)).toBe(true);
+    expect(visibleFor(base, "", "incidents").keys!.has(dh.key)).toBe(false);
+    expect(itemIncidents(base, dh)).toBeNull();
   });
   it("falls back to the incidents items carry", () => {
     const base = baseFor(p, { tags: [] }, t, "en", "en")!;
@@ -250,46 +250,6 @@ describe("tile filters stay on the page that set them", () => {
   });
 });
 
-
-describe("recovering: reported OK, WatchFor is closing the incident", () => {
-  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-  const make = (okMinutesAgo: number | null, startedMinutesAgo = 10) =>
-    baseFor(
-      {
-        entries: [
-          {
-            entry_id: "e",
-            monitors: [
-              { id: "hb", name: "Home · Device health", status: "degraded", in_home_assistant: false, open_incident: { id: 7, acknowledged: false, severity: "warning", started_at: ago(startedMinutesAgo) } },
-            ],
-            hosts: [],
-            watches: [{ id: "device_health", name: "Device health", state: "ok", monitor_id: "hb", ok_reported_at: okMinutesAgo === null ? null : ago(okMinutesAgo) }],
-            incidents: [{ id: 7, monitor_id: "hb", title: "Device health: Problem reported", acknowledged: false, severity: "warning", reason: "Low batteries (1): Mi 10 1 %", started_at: ago(startedMinutesAgo) }],
-          },
-        ],
-      },
-      { tags: [] },
-      t,
-      "en",
-      "en",
-    )!;
-  const watch = (b: NonNullable<ReturnType<typeof make>>) => b.items.find((i) => i.kind === "watches")!;
-
-  it("is calm while WatchFor closes the incident", () => {
-    const b = make(1);
-    expect(watch(b)).toMatchObject({ severity: "ok", recovering: true });
-    expect(b.incidents[0]).toMatchObject({ recovering: true, reason: "Low batteries (1): Mi 10 1 %" });
-    expect(pulseState(b)).toEqual({ state: "ok", ping: false });
-  });
-
-  it("needs a look when the incident stays open, or the OK came before it", () => {
-    for (const b of [make(6), make(null), make(20, 10)]) {
-      expect(watch(b)).toMatchObject({ severity: "warning", recovering: false });
-      expect(b.incidents[0]!.recovering).toBe(false);
-      expect(pulseState(b)).toEqual({ state: "warning", ping: true });
-    }
-  });
-});
 
 describe("incident colours follow WatchFor's severity", () => {
   it("a warning nobody acknowledged is amber, a critical one red", async () => {

@@ -20,20 +20,21 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.watchfor.api import (
     MaintenanceWindow,
     WatchForError,
+    WatchForNotFoundError,
     WatchForRateLimitError,
 )
 from custom_components.watchfor.const import (
     CONF_HOME,
+    CONF_OUTSIDE_MONITORS,
     CONF_PRESETS,
     CONF_WATCHES,
     DOMAIN,
 )
 from custom_components.watchfor.heartbeats import RESTART_WINDOW_SUFFIX, monitor_name
-from custom_components.watchfor.home import MODE_HOME
 from custom_components.watchfor.watches import DeviceHealthEvaluator
 
 from .conftest import (
-    HEARTBEATS,
+    HOME_MONITOR,
     MockClient,
     entry_options,
     make_config_entry,
@@ -43,11 +44,12 @@ from .test_home import (  # noqa: F401
     home_entry_data,
     home_ping,
     last_report,
-    legacy_setup,
     make_home,
     passes,
     sent,
     settle,
+    unregistered_data,
+    unregistered_setup,
 )
 
 
@@ -69,48 +71,32 @@ def window(
 # --------------------------------------------- restart windows (P1 #4)
 
 
-async def test_the_upgrade_restart_window_goes_with_the_claim(
+async def test_a_home_removes_its_own_restart_window(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """0.5.x stopped (window over its monitors), 0.6.x starts and claims."""
-    legacy_ids = [ref["monitor_id"] for ref in HEARTBEATS.values()]
+    """The home's and its outside checks' window goes (after the delay); others stay.
+
+    One mode: the old per-watch monitors are no longer this install's (WatchFor
+    removes them), so a window that also covers one is left to end by itself.
+    """
     mock_client.list_maintenance_windows.side_effect = None
     mock_client.list_maintenance_windows.return_value = [
-        window(hass, legacy_ids),
-        window(hass, ["someone-else"], "mw-other"),
-    ]
-    mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
-    entry = await legacy_setup(hass)
-    await settle(hass, freezer, 1)
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
-    # Deleted before the switch, not 15 minutes later; never someone else's.
-    mock_client.delete_maintenance_window.assert_awaited_once_with("mw1")
-
-
-async def test_home_mode_cleans_a_window_over_old_monitors(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """A home started later still removes a 0.5.x window (after the delay)."""
-    mock_client.list_maintenance_windows.side_effect = None
-    mock_client.list_maintenance_windows.return_value = [
-        window(hass, ["hb_backups", "hb_alive"]),
+        window(hass, [HOME_MONITOR, "out_http"]),
+        window(hass, ["hb_backups", HOME_MONITOR], "mw-old"),
         window(hass, [], "mw-empty"),
         # Also someone's router: theirs too, it stays.
-        window(hass, ["hb_alive", "router"], "mw-mixed"),
+        window(hass, [HOME_MONITOR, "router"], "mw-mixed"),
     ]
+    data = home_entry_data()
+    data[CONF_OUTSIDE_MONITORS] = ["out_http"]
     await setup_entry(
         hass,
         make_config_entry(
-            data=home_entry_data(),
+            data=data,
             options=entry_options(**{CONF_PRESETS: {"alive": True}, CONF_WATCHES: []}),
         ),
     )
@@ -118,20 +104,49 @@ async def test_home_mode_cleans_a_window_over_old_monitors(
     mock_client.delete_maintenance_window.assert_awaited_once_with("mw1")
 
 
-async def test_a_monitor_per_watch_keeps_the_subset_rule(
+async def test_without_a_home_only_the_outside_checks(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Without a home, a window over a foreign monitor too stays."""
+    """No home (Homes off): the restart window covers the outside checks only."""
+    mock_client.create_home.side_effect = WatchForNotFoundError("no", status=404)
     mock_client.list_maintenance_windows.side_effect = None
     mock_client.list_maintenance_windows.return_value = [
-        window(hass, ["hb_backups", "someone-else"])
+        window(hass, ["out_http", "someone-else"]),
+        window(hass, ["out_http"], "mw-ours"),
     ]
-    await legacy_setup(hass)
+    data = unregistered_data()
+    data[CONF_OUTSIDE_MONITORS] = ["out_http"]
+    entry = await setup_entry(hass, make_config_entry(data=data))
     await settle(hass, freezer, 95)
-    mock_client.delete_maintenance_window.assert_not_awaited()
+    mock_client.delete_maintenance_window.assert_awaited_once_with("mw-ours")
+    manager = entry.runtime_data.heartbeats
+    assert manager._own_monitors() == ["out_http"]
+    await manager._on_stop(None)
+    kwargs = mock_client.create_maintenance_window.await_args.kwargs
+    assert kwargs["monitor_ids"] == ["out_http"]
+
+
+async def test_nothing_of_ours_no_restart_window(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """No home and no outside check: nothing to open, nothing to clean up."""
+    mock_client.create_home.side_effect = WatchForNotFoundError("no", status=404)
+    entry = await unregistered_setup(hass)
+    await settle(hass, freezer, 95)
+    # (The coordinator reads windows for the card; the cleanup reads none.)
+    assert not [
+        c
+        for c in mock_client.list_maintenance_windows.await_args_list
+        if "state" in c.kwargs
+    ]
+    await entry.runtime_data.heartbeats._on_stop(None)
+    mock_client.create_maintenance_window.assert_not_awaited()
 
 
 # ------------------------------------------------------- start grace (P2)
@@ -315,15 +330,16 @@ async def test_a_429_on_post_homes_waits_never_legacy_for_hours(
     mock_client.create_home.side_effect = WatchForRateLimitError(
         "slow down", retry_after=30
     )
-    entry = await legacy_setup(hass)
+    entry = await unregistered_setup(hass)
     await settle(hass, freezer, 1)
     home = entry.runtime_data.heartbeats.home
     assert home._register_after is not None
     assert (home._register_after - dt_util.utcnow()).total_seconds() <= 31
+    assert not home.unavailable
     mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
+    mock_client.create_home.return_value = make_home()
     await settle(hass, freezer, 60)
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
+    assert home.active
 
 
 async def test_a_429_on_put_checks_waits_as_told(
@@ -351,7 +367,7 @@ async def test_a_429_on_put_checks_waits_as_told(
     assert mock_client.put_home_checks.await_count == 1
     await settle(hass, freezer, 60)
     assert mock_client.put_home_checks.await_count == 2
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
+    assert entry.data[CONF_HOME]["checks_sig"]
 
 
 async def test_a_paused_home_at_start_is_in_repairs(
@@ -448,7 +464,7 @@ async def test_a_private_restart_window_names_no_place(
     await settle(hass, freezer, 3)
     manager = entry.runtime_data.heartbeats
     assert manager._restart_window_name() == "Home · Home Assistant restart"
-    old = window(hass, ["hb_alive"])
+    old = window(hass, [HOME_MONITOR])
     assert old.name == "12 Oak Street · Home Assistant restart"
     mock_client.list_maintenance_windows.side_effect = None
     mock_client.list_maintenance_windows.return_value = [old]

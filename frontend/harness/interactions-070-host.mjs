@@ -70,7 +70,8 @@ const sent = (pg) =>
   const ask = (st.statistics ?? [])[0];
   check("the 24-hour lines are Home Assistant's own statistics of the sensors", ask?.period === "5minute" && ask.statistic_ids.length === 3 && ask.statistic_ids.includes("sensor.home_assistant_host_cpu"), JSON.stringify(ask));
   check("…three lines", (await d.locator("svg.line path").count()) === 3);
-  check("…each with its peak and time", /^24 h · peak \d+% at \d\d:\d\d$/.test(await text(d.locator(".metric").first().locator(".cap"))), await text(d.locator(".metric").first().locator(".cap")));
+  // The peak may be yesterday (after midnight): then its date leads the time.
+  check("…each with its peak and time", /^24 h · peak \d+% at ([A-Z][a-z]{2} \d{1,2}, )?\d\d:\d\d$/.test(await text(d.locator(".metric").first().locator(".cap"))), await text(d.locator(".metric").first().locator(".cap")));
   check("…a screen reader name on each line", ((await d.locator("svg.line").first().getAttribute("aria-label")) ?? "").startsWith("CPU, 24 h · peak"));
   const foot = await d.locator(".metric .mfoot").allTextContents();
   check("memory: 3.3 of 8 GB used", foot[1]?.includes("3.3 of 8 GB used"), foot[1]);

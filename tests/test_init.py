@@ -28,7 +28,7 @@ from custom_components.watchfor.const import (
     AUTH_OAUTH,
     CONF_AUTH_TYPE,
     CONF_CLIENT_ID,
-    CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_ORGANIZATION_ID,
     CONF_ORGANIZATION_NAME,
     CONF_SERVER,
@@ -36,7 +36,8 @@ from custom_components.watchfor.const import (
 )
 
 from .conftest import (
-    HEARTBEATS,
+    HOME_ID,
+    HOME_URL,
     ORG_ID,
     ORG_NAME,
     SERVER,
@@ -44,9 +45,12 @@ from .conftest import (
     MockClient,
     entry_data,
     entry_options,
+    home_data,
     make_config_entry,
     setup_entry,
 )
+
+WATCH_KEYS = {"alive", "backups", "device_health", "system_health", WATCH_KEY}
 
 
 def oauth_data(**overrides: Any) -> dict[str, Any]:
@@ -64,7 +68,7 @@ def oauth_data(**overrides: Any) -> dict[str, Any]:
             "expires_in": 3600,
             "expires_at": time.time() + 3600,
         },
-        CONF_HEARTBEATS: {key: dict(ref) for key, ref in HEARTBEATS.items()},
+        CONF_HOME: home_data(),
     }
     data.update(overrides)
     return data
@@ -81,6 +85,11 @@ async def test_setup_and_unload(
     assert entry.state is ConfigEntryState.LOADED
     runtime = entry.runtime_data
     assert runtime.can_write is True
+    assert runtime.home_only is False
+    assert runtime.access == "write"
+    assert runtime.can_change_home is True
+    assert runtime.heartbeats.can_write is True
+    assert runtime.heartbeats.home_only is False
     assert runtime.organization_id == ORG_ID
     assert runtime.organization_name == ORG_NAME
 
@@ -109,7 +118,8 @@ async def test_setup_and_unload(
     assert hass.states.get("button.website_check_now") is not None
     assert hass.states.get("button.nightly_job_check_now") is None
 
-    assert set(runtime.heartbeats.runners) == set(HEARTBEATS)
+    # Every watch runs (one mode): none needs a monitor of its own.
+    assert set(runtime.heartbeats.runners) == WATCH_KEYS
     assert hass.services.has_service(DOMAIN, "acknowledge_incident")
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -180,6 +190,7 @@ async def test_setup_oauth(
     entry = await setup_entry(hass, make_config_entry(data=oauth_data()))
     assert entry.state is ConfigEntryState.LOADED
     assert entry.runtime_data.can_write is can_write
+    assert entry.runtime_data.access == ("write" if can_write else "read")
     assert (hass.states.get("switch.website_monitoring") is not None) is can_write
     client = entry.runtime_data.client
     assert client.organization_id == ORG_ID
@@ -243,7 +254,7 @@ async def test_api_key_client(
 
 @pytest.mark.parametrize(
     ("mode", "deleted", "paused"),
-    [(None, 5, 0), ("delete", 5, 0), ("pause", 0, 5), ("keep", 0, 0)],
+    [(None, 1, 0), ("delete", 1, 0), ("pause", 0, 1), ("keep", 0, 0)],
 )
 async def test_remove_entry(
     hass: HomeAssistant,
@@ -253,7 +264,11 @@ async def test_remove_entry(
     deleted: int,
     paused: int,
 ) -> None:
-    """Removing the integration deletes, pauses or keeps its monitors."""
+    """Removing the integration deletes, pauses or keeps its home.
+
+    One mode (0.7.0): no monitor per watch is deleted or paused; WatchFor
+    removed this install's old ones when the home was registered.
+    """
     if mode is not None:
         hass.config_entries.async_update_entry(
             init_integration, options={**init_integration.options, "remove_mode": mode}
@@ -261,49 +276,65 @@ async def test_remove_entry(
         await hass.async_block_till_done()
     assert await hass.config_entries.async_remove(init_integration.entry_id)
     await hass.async_block_till_done()
-    assert mock_client.delete_monitor.await_count == deleted
-    assert mock_client.pause_monitor.await_count == paused
+    assert mock_client.delete_home.await_count == deleted
+    assert mock_client.pause_home.await_count == paused
     if deleted:
-        mock_client.delete_monitor.assert_any_await("hb_alive")
-
-
-async def test_remove_entry_without_heartbeats(
-    hass: HomeAssistant, mock_client: MockClient
-) -> None:
-    """Nothing to clean up when the entry created no monitors."""
-    entry = make_config_entry(data=entry_data(heartbeats={}), options=entry_options())
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_remove(entry.entry_id)
+        mock_client.delete_home.assert_awaited_once_with(HOME_ID)
+    if paused:
+        mock_client.pause_home.assert_awaited_once_with(HOME_ID)
     mock_client.delete_monitor.assert_not_called()
+    mock_client.pause_monitor.assert_not_called()
 
 
-async def test_remove_entry_deletes_outside_monitors(
+async def test_remove_entry_without_home(
     hass: HomeAssistant, mock_client: MockClient
 ) -> None:
-    """The HTTPS/certificate checks created at setup are removed too."""
+    """Nothing to clean up without a home or from-outside checks.
+
+    Not even an old per-watch monitor still named in the data of an entry
+    from before 0.7 (the migration drops them; WatchFor removes them).
+    """
     entry = make_config_entry(
-        data=entry_data(heartbeats={}, outside_monitors=["out_http", "out_ssl"]),
+        data=entry_data(**{CONF_HOME: {}}, heartbeats={"alive": {"monitor_id": "x"}}),
         options=entry_options(),
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_remove(entry.entry_id)
+    mock_client.delete_home.assert_not_called()
+    mock_client.delete_monitor.assert_not_called()
+
+
+@pytest.mark.parametrize(("mode", "call"), [("delete", "delete"), ("pause", "pause")])
+async def test_remove_entry_outside_monitors(
+    hass: HomeAssistant, mock_client: MockClient, mode: str, call: str
+) -> None:
+    """The HTTPS/certificate checks created at setup go (or pause) too."""
+    entry = make_config_entry(
+        data=entry_data(outside_monitors=["out_http", "out_ssl"]),
+        options={**entry_options(), "remove_mode": mode},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
-    mock_client.delete_monitor.assert_any_await("out_http")
-    mock_client.delete_monitor.assert_any_await("out_ssl")
+    removed = getattr(mock_client, f"{call}_monitor")
+    removed.assert_any_await("out_http")
+    removed.assert_any_await("out_ssl")
+    assert removed.await_count == 2
+    getattr(mock_client, f"{call}_home").assert_awaited_once_with(HOME_ID)
 
 
 async def test_remove_entry_failure_is_logged(
     hass: HomeAssistant, mock_client: MockClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A failing cleanup never blocks the removal."""
-    entry = make_config_entry()
+    mock_client.delete_home.side_effect = WatchForError("server on fire")
+    mock_client.delete_monitor.side_effect = WatchForError("gone fishing")
+    entry = make_config_entry(data=entry_data(outside_monitors=["out_http"]))
     entry.add_to_hass(hass)
-    with patch(
-        "custom_components.watchfor.async_delete_entry_monitors",
-        side_effect=WatchForError("server on fire"),
-    ):
-        assert await hass.config_entries.async_remove(entry.entry_id)
-    assert "Could not remove WatchFor monitors: server on fire" in caplog.text
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "Could not delete the WatchFor home: server on fire" in caplog.text
+    mock_client.delete_monitor.assert_awaited_once_with("out_http")
 
 
 async def test_stale_watch_entities_are_removed(
@@ -393,11 +424,18 @@ async def test_online_heartbeat_survives_api_problems(
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is state
-    alive = [c for c in mock_send_ping.await_args_list if c.args[1].endswith("alive")]
-    assert len(alive) == 1
+
+    def alive() -> list[Any]:
+        # The home's alive ping: no body, to the home's token.
+        return [
+            c
+            for c in mock_send_ping.await_args_list
+            if c.args[1] == HOME_URL and c.args[2] is None
+        ]
+
+    assert len(alive()) == 1
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
-    alive = [c for c in mock_send_ping.await_args_list if c.args[1].endswith("alive")]
-    assert len(alive) == 2
+    assert len(alive()) == 2
     assert await hass.config_entries.async_remove(entry.entry_id)

@@ -15,7 +15,13 @@ from custom_components.watchfor.home import install_facts
 from custom_components.watchfor.watches import SystemHealthEvaluator
 
 from .conftest import MockClient, make_config_entry, setup_entry
-from .test_home import home_entry_data, home_ping, legacy_setup, make_home, settle  # noqa: F401
+from .test_home import (  # noqa: F401
+    home_entry_data,
+    home_ping,
+    make_home,
+    settle,
+    unregistered_setup,
+)
 
 
 async def test_an_update_sends_the_versions_again(
@@ -27,7 +33,7 @@ async def test_an_update_sends_the_versions_again(
 ) -> None:
     """Started with another version than last told: POST /homes, no claim."""
     mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
+    mock_client.create_home.return_value = make_home()
     entry = await setup_entry(
         hass,
         make_config_entry(data=home_entry_data(sent_facts=["0.6.2", "2026.12.1"])),
@@ -38,7 +44,7 @@ async def test_an_update_sends_the_versions_again(
     assert body["integration_version"] == VERSION
     assert "claim" not in body
     assert entry.data[CONF_HOME]["sent_facts"] == install_facts()
-    assert entry.data[CONF_HOME]["mode"] == "home"
+    assert "mode" not in entry.data[CONF_HOME]
 
 
 async def test_the_same_versions_send_nothing(
@@ -78,10 +84,10 @@ async def test_registering_remembers_the_versions(
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """The claim's POST told them: the next start sends nothing more."""
+    """The registration's POST told them: the next start sends nothing more."""
     mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
-    entry = await legacy_setup(hass)
+    mock_client.create_home.return_value = make_home()
+    entry = await unregistered_setup(hass)
     await settle(hass, freezer, 5)
     assert entry.data[CONF_HOME]["sent_facts"] == install_facts()
 

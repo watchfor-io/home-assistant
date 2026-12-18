@@ -25,7 +25,6 @@ from custom_components.watchfor.api import (
     WatchForValidationError,
     normalize_server,
     parse_datetime,
-    send_ping,
     truncate_body,
 )
 from custom_components.watchfor.api.client import image_type, storage_url_allowed
@@ -34,7 +33,6 @@ from custom_components.watchfor.api.models import (
     Incident,
     Monitor,
     Plan,
-    SensorGroups,
     Summary,
 )
 
@@ -125,7 +123,23 @@ async def test_read_scope(session: Any, mock_api: FakeSession) -> None:
     mock_api.get(f"{BASE}/me", payload={"organization": {}, "scope": "read"})
     me = await make_client(session).get_me()
     assert not me.can_write
+    assert not me.home_only
     assert me.organization.id == ""
+
+
+async def test_homes_own_scope(session: Any, mock_api: FakeSession) -> None:
+    """0.7: "homes:own" reads, and changes only this install's home."""
+    mock_api.get(
+        f"{BASE}/me", payload={"organization": {"id": "o"}, "scope": "homes:own"}
+    )
+    me = await make_client(session).get_me()
+    assert me.scope == "homes:own"
+    assert me.home_only
+    assert not me.can_write
+    # An unknown scope is read-only, never more.
+    mock_api.get(f"{BASE}/me", payload={"organization": {}, "scope": "admin"})
+    other = await make_client(session).get_me()
+    assert (other.scope, other.can_write, other.home_only) == ("read", False, False)
 
 
 async def test_oauth_token_provider_sends_org_header(
@@ -362,52 +376,6 @@ def test_incident_reason() -> None:
     assert reason(reported_reason="x" * 600) == "x" * 500
 
 
-async def test_create_heartbeat_period_body(
-    session: Any, mock_api: FakeSession
-) -> None:
-    bodies: list[Any] = []
-
-    def callback(url: Any, **kwargs: Any) -> CallbackResult:
-        bodies.append(kwargs["json"])
-        return CallbackResult(
-            status=201,
-            payload={
-                "id": "hb1",
-                "type": "heartbeat",
-                "status": "unknown",
-                "ping_url": "https://ingest.example/p/tok",
-            },
-        )
-
-    mock_api.post(f"{BASE}/monitors", callback=callback, repeat=True)
-    client = make_client(session)
-    monitor = await client.create_heartbeat(
-        "Home · Online",
-        period_seconds=60,
-        grace_seconds=240,
-        tags=["home-assistant"],
-        description="desc",
-    )
-    assert monitor.ping_url == "https://ingest.example/p/tok"
-    assert bodies[0] == {
-        "name": "Home · Online",
-        "type": "heartbeat",
-        "target": "heartbeat",
-        "config": {"graceSeconds": 240, "scheduleMode": "period", "periodSeconds": 60},
-        "tags": ["home-assistant"],
-        "description": "desc",
-    }
-    await client.create_heartbeat(
-        "Home · Bins out", grace_seconds=600, cron_expression="0 7 * * *"
-    )
-    assert bodies[1]["config"] == {
-        "graceSeconds": 600,
-        "scheduleMode": "cron",
-        "cronExpression": "0 7 * * *",
-        "timezone": "UTC",
-    }
-
-
 async def test_monitor_actions(session: Any, mock_api: FakeSession) -> None:
     mock_api.get(f"{BASE}/monitors/m1", payload={"id": "m1", "status": "up"})
     mock_api.patch(f"{BASE}/monitors/m1", payload={"id": "m1", "name": "new"})
@@ -423,19 +391,6 @@ async def test_monitor_actions(session: Any, mock_api: FakeSession) -> None:
     )
     mock_api.post(f"{BASE}/monitors/m2/check-now", status=204)
     mock_api.get(
-        f"{BASE}/monitors/m1/alert-rules",
-        payload={
-            "data": [
-                {"id": "r1", "name": "Missed Schedule", "enabled": True},
-                "junk",
-            ]
-        },
-    )
-    mock_api.patch(
-        f"{BASE}/monitors/m1/alert-rules/r1",
-        payload={"id": "r1", "name": "Missed Schedule", "enabled": False},
-    )
-    mock_api.get(
         re.compile(rf"{re.escape(BASE)}/monitors/m1/uptime.*"), payload={"x": 1}
     )
     mock_api.get(re.compile(rf"{re.escape(BASE)}/monitors/m1/checks.*"), payload=[1])
@@ -447,9 +402,6 @@ async def test_monitor_actions(session: Any, mock_api: FakeSession) -> None:
     assert (await client.resume_monitor("m1")).status == "unknown"
     assert await client.check_now("m1") == "Check dispatched"
     assert await client.check_now("m2") == "dispatched"
-    rules = await client.list_alert_rules("m1")
-    assert rules[0].name == "Missed Schedule"
-    assert not (await client.update_alert_rule("m1", "r1", {"enabled": False})).enabled
     assert await client.get_monitor_uptime("m1", {"range": "30d"}) == {"x": 1}
     assert await client.get_monitor_checks("m1") == {}
 
@@ -677,65 +629,6 @@ def test_truncate_body() -> None:
     assert cut.endswith("...")
 
 
-async def test_send_ping_variants(session: Any, mock_api: FakeSession) -> None:
-    sent: list[tuple[str, Any]] = []
-
-    def callback(url: Any, **kwargs: Any) -> CallbackResult:
-        sent.append((str(url), kwargs.get("data")))
-        return CallbackResult(status=200, body="OK")
-
-    ping = "https://ingest.example/p/tok"
-    mock_api.post(ping, callback=callback)
-    mock_api.post(f"{ping}/fail", callback=callback)
-    mock_api.post(f"{ping}/start", callback=callback)
-    await send_ping(session, ping + "/", server=INGEST_SERVER)
-    await send_ping(
-        session, ping, "fail", "2 devices unavailable", server=INGEST_SERVER
-    )
-    await send_ping(session, ping, "start", server=INGEST_SERVER)
-    assert sent[0] == (ping, None)
-    assert sent[1] == (f"{ping}/fail", b"2 devices unavailable")
-    assert sent[2][0] == f"{ping}/start"
-
-
-@pytest.mark.parametrize(
-    ("status", "exc", "match"),
-    [
-        (429, WatchForRateLimitError, "rate limited"),
-        (404, WatchForError, "no longer exists"),
-        (500, WatchForError, "HTTP 500"),
-    ],
-)
-async def test_send_ping_errors(
-    session: Any,
-    mock_api: FakeSession,
-    status: int,
-    exc: type[Exception],
-    match: str,
-) -> None:
-    mock_api.post("https://ingest.example/p/tok", status=status)
-    with pytest.raises(exc, match=match):
-        await send_ping(session, "https://ingest.example/p/tok", server=INGEST_SERVER)
-
-
-async def test_send_ping_error_hides_url(session: Any, mock_api: FakeSession) -> None:
-    mock_api.post(
-        "https://ingest.example/p/tok",
-        exception=ClientConnectionError(
-            "cannot connect to https://ingest.example/p/tok"
-        ),
-    )
-    with pytest.raises(WatchForConnectionError) as info:
-        await send_ping(session, "https://ingest.example/p/tok", server=INGEST_SERVER)
-    assert "tok" not in str(info.value)
-
-
-async def test_send_ping_connection_error(session: Any, mock_api: FakeSession) -> None:
-    mock_api.post("https://ingest.example/p/tok", exception=ClientConnectionError())
-    with pytest.raises(WatchForConnectionError):
-        await send_ping(session, "https://ingest.example/p/tok", server=INGEST_SERVER)
-
-
 def test_monitor_defaults() -> None:
     monitor = Monitor.from_api({})
     assert monitor.status == "unknown"
@@ -893,51 +786,3 @@ async def test_download_only_from_watchfor_storage() -> None:
         storage_url_allowed("ftp://watchfor.example/x", "https://watchfor.example")
         is False
     )
-
-
-async def test_sensor_groups(session: Any, mock_api: FakeSession) -> None:
-    """GET /monitors/{id} → sensor_groups (absent on older servers)."""
-    mock_api.get(
-        f"{BASE}/monitors/hb1",
-        payload={
-            "id": "hb1",
-            "sensor_groups": {
-                "enabled": True,
-                "report_schema": "watchfor.report/v2",
-                "min_interval_seconds": 600,
-                "max_sensors": 25,
-                "rule_set": {"id": "builtin", "name": "WatchFor defaults"},
-            },
-        },
-    )
-    mock_api.get(f"{BASE}/monitors/hb2", payload={"id": "hb2"})
-    client = make_client(session)
-    groups = await client.get_sensor_groups("hb1")
-    assert groups == SensorGroups(
-        enabled=True,
-        report_schema="watchfor.report/v2",
-        min_interval_seconds=600,
-        max_sensors=25,
-        rule_set_id="builtin",
-        rule_set_name="WatchFor defaults",
-    )
-    assert SensorGroups.from_api({"sensor_groups": groups.as_dict()}) == groups
-    assert await client.get_sensor_groups("hb2") is None
-
-
-def test_sensor_groups_parsing_is_tolerant() -> None:
-    assert SensorGroups.from_api(None) is None
-    assert SensorGroups.from_api({"sensor_groups": "yes"}) is None
-    loose = SensorGroups.from_api(
-        {
-            "sensor_groups": {
-                "enabled": "true",
-                "min_interval_seconds": 0,
-                "max_sensors": -1,
-                "rule_set": None,
-            }
-        }
-    )
-    assert loose == SensorGroups(enabled=False)
-    assert loose is not None
-    assert loose.as_dict()["max_sensors"] == -1

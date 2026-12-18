@@ -38,6 +38,7 @@ import {
   type WatchItem,
 } from "./model";
 import { goneStrings } from "./gone-i18n";
+import { accessNoteFor, changesWatchfor } from "./access";
 import { watchDetails, type WatchDetails } from "./groups";
 import { watchStateWord } from "./pending";
 import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, type Query } from "./search";
@@ -57,6 +58,8 @@ interface View {
   updatedAt: string | number | null;
   unavailable: boolean;
   truncated: { shown: number; total: number } | null;
+  /** 0.7: why Acknowledge is missing (a limited connection), when an incident shown would have it. */
+  accessNote: string | null;
 }
 
 const DEFAULT_UI: SectionUi = { expanded: false, healthyShown: 0, attentionShown: 0 };
@@ -275,7 +278,10 @@ export class WatchforStatusCard extends LitElement {
       }
     }
     const truncated: View["truncated"] = totalSum ? { shown: shownSum, total: totalSum } : null;
+    const admin = !!this._hass?.user?.is_admin;
+    const unacked = admin ? filtered.find((i) => { const inc = itemIncident(i); return !!inc && !inc.acknowledged && !changesWatchfor(entries, i.entryId); }) : undefined;
     return {
+      accessNote: unacked ? accessNoteFor(entries, unacked.entryId, goneStrings(this._lang)) : null,
       summary,
       sections,
       unavailable: entries.some((e) => e.available === false),
@@ -408,6 +414,7 @@ export class WatchforStatusCard extends LitElement {
         : stale && updated
           ? html`<div class="stale">${icon(ICONS.warning)}<span>${t.stale(updated)}</span></div>`
           : nothing}
+      ${v.accessNote ? html`<div class="access-note" role="note">${icon(ICONS.lock)}<span>${v.accessNote}</span></div>` : nothing}
     </div>`;
   }
 
@@ -612,7 +619,7 @@ export class WatchforStatusCard extends LitElement {
     const acked = !!inc.acknowledged || this._ackedLocal.has(String(inc.id));
     const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
     const busy = this._busy.has(String(inc.id));
-    const canAck = !acked && !!this._hass?.user?.is_admin;
+    const canAck = !acked && !!this._hass?.user?.is_admin && changesWatchfor(this._snap.data?.entries ?? [], i.entryId);
     return html`<div class="incident tone-${severityTone(i.severity === "ok" ? "warning" : i.severity)}">
       ${icon(ICONS.incident)}
       <span class="itext"><span>${inc.title || t.incident}</span>${since ? html`<span class="since"> · ${since}</span>` : nothing}</span>
@@ -712,7 +719,7 @@ export class WatchforStatusCard extends LitElement {
       ${inc ? html`<span class="chip tone-${acked ? "success" : tone}">${icon(acked ? ICONS.check : ICONS.incident)}${acked ? t.acknowledged : t.incident}</span>` : nothing}`;
     const busy = !!inc && this._busy.has(String(inc.id));
     const ackBtn =
-      inc && !acked && this._hass?.user?.is_admin
+      inc && !acked && this._hass?.user?.is_admin && changesWatchfor(this._snap.data?.entries ?? [], i.entryId)
         ? html`<button class="btn tile-ack" ?disabled=${busy} @click=${(e: Event) => this._acknowledge(e, i)}
             aria-label=${`${t.acknowledge}: ${inc.title || i.name}`}>${busy ? t.acknowledging : t.acknowledge}</button>`
         : nothing;

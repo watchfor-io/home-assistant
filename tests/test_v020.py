@@ -32,7 +32,6 @@ from custom_components.watchfor.websocket import type_category
 
 from .conftest import (
     API_KEY,
-    HEARTBEATS,
     NOW,
     ORG_ID,
     MockClient,
@@ -166,12 +165,17 @@ async def test_setup_offers_zigbee_and_device_scope(
             },
         },
     )
+    assert result["step_id"] == "watched"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "finish"}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     options = result["options"]
     assert options["presets"]["zigbee"] is True
     assert options["sidebar_dashboard"] is False
     assert options["device_integrations_excluded"] == ["shelly", "zha"]
-    assert "zigbee" in result["data"]["heartbeats"]
+    # The Zigbee watch is one of the home's checks (no monitor of its own).
+    assert "zigbee" in result["data"]["home"]["registered"]
 
 
 @pytest.mark.usefixtures("no_entry_setup")
@@ -284,7 +288,7 @@ async def test_options_presets_zigbee(
     entry = await setup_entry(hass, make_config_entry())
     result = await _open(hass, entry, "presets")
     assert {str(k) for k in result["data_schema"].schema} >= {"zigbee"}
-    mock_client.create_heartbeat.reset_mock()
+    assert "remove_mode" not in {str(k) for k in result["data_schema"].schema}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
@@ -293,12 +297,14 @@ async def test_options_presets_zigbee(
             "device_health": True,
             "system_health": True,
             "zigbee": True,
-            "remove_mode": "remove_delete",
         },
     )
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.options["presets"]["zigbee"] is True
-    assert "zigbee" in entry.data["heartbeats"]
+    # The home's checks follow; no monitor is created for it.
+    mock_client.create_monitor.assert_not_called()
+    keys = {c["key"] for c in mock_client.put_home_checks.await_args.args[1]}
+    assert "zigbee" in keys
     state = hass.states.get("binary_sensor.watchfor_acme_home_zigbee_coordinator")
     assert state is not None
 
@@ -495,7 +501,7 @@ async def test_upgrade_enables_new_defaults(
     mock_send_ping: AsyncMock,
 ) -> None:
     """0.1.0 → 0.2.0: sensors disabled by the old default come on, once."""
-    entry = make_config_entry(data=entry_data(heartbeats=dict(HEARTBEATS)))
+    entry = make_config_entry(data=entry_data())
     entry.add_to_hass(hass)
 
     def old(key: str, by: er.RegistryEntryDisabler) -> str:

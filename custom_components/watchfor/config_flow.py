@@ -44,6 +44,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.util import dt as dt_util
 import probatio
 
 from . import describe
@@ -54,26 +55,32 @@ from .api import (
     WatchForClient,
     WatchForError,
     WatchForForbiddenError,
+    WatchForNotFoundError,
     WatchForRateLimitError,
     normalize_server,
 )
 from .auth import (
+    SCOPES_BY_ACCESS,
     OAuthUnavailableError,
     WatchForOAuth2Implementation,
     async_forget_client_id,
     async_get_client_id,
+    async_offers_home_only,
 )
 from .const import (
+    ACCESS_HOME_ONLY,
+    ACCESS_READ,
+    ACCESS_WRITE,
     ALL_PRESETS,
     API_KEYS_PATH,
     AUTH_API_KEY,
     AUTH_OAUTH,
+    CONF_ACCESS,
     CONF_AUTH_TYPE,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_CLIENT_ID,
     CONF_DEVICE_INTEGRATIONS_EXCLUDED,
     CONF_EXTRA_TAGS,
-    CONF_HEARTBEATS,
     CONF_HOME,
     CONF_IGNORE_ORPHANED,
     CONF_MONITOR_SCOPE,
@@ -108,10 +115,8 @@ from .const import (
     markdown_text,
 )
 from .discovery import Suggestion, async_discover, battery_count
-from .heartbeats import async_create_heartbeat, async_monitor_tags, monitor_name
+from .heartbeats import async_monitor_tags, monitor_name
 from .home import (
-    MODE_HOME,
-    MODE_LEGACY,
     STATE_PAUSED,
     STATE_WAITING_FOR_SLOT,
     assign_check_keys,
@@ -129,7 +134,7 @@ from .options_flow import (
     excluded_integrations,
 )
 from .outside import Diagnosis, Region, async_diagnose, async_pick_region, public_url
-from .watches import BackupEvaluator, WatchSpec
+from .watches import BackupEvaluator
 from .zigbee import KIND_Z2M, ZigbeeCoordinator, async_find_coordinators
 
 _LOGGER = logging.getLogger(__name__)
@@ -160,6 +165,8 @@ TELEGRAM_WAIT_SECONDS = 300.0
 CONF_CHECK_REACHABLE = "check_reachable"
 CONF_SUGGESTIONS = "suggestions"
 OUTSIDE_INTERVAL = 300
+# The from-outside checks: one for the address, one for its certificate.
+OUTSIDE_MONITORS = 2
 
 
 def valid_server(server: str) -> bool:
@@ -186,7 +193,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     """Config flow for WatchFor."""
 
     DOMAIN = DOMAIN
-    VERSION = 1
+    VERSION = 2
     MINOR_VERSION = 1
 
     def __init__(self) -> None:
@@ -196,7 +203,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self._entry_data: dict[str, Any] = {}
         self._client: WatchForClient | None = None
         self._organizations: list[dict[str, Any]] = []
+        # The home may be registered and changed (read + write, or "Read +
+        # this home only"); ``_home_only``: nothing else may (0.7).
         self._can_write = True
+        self._home_only = False
+        # The access chosen for a sign-in (None: not asked, or not offered).
+        self._access: str | None = None
         self._plan: Plan | None = None
         self._monitor_count = 0
         self._host_count = 0
@@ -218,8 +230,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self._home_resumed = False
         # A paused home that could not be resumed: no alerts until it is.
         self._home_paused = False
-        # WatchFor has homes for this organization (None: not asked yet).
-        self._homes: bool | None = None
+        # POST /homes said 404/403: no homes for this organization yet.
+        self._homes_unavailable = False
         self._options: dict[str, Any] = {}
         self._onboarding_result = ""
         self._telegram_task: asyncio.Task[bool] | None = None
@@ -259,18 +271,60 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     async def async_step_oauth(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Sign in with WatchFor (OAuth 2.1 + PKCE, dynamic registration)."""
+        """Sign in with WatchFor (OAuth 2.1 + PKCE, dynamic registration).
+
+        Where the server offers "Read + this home only", the person picks
+        the access first; elsewhere it is read + write, as before.
+        """
+        if self._access is None and await async_offers_home_only(
+            self.hass, self._server
+        ):
+            return await self.async_step_access()
+        return await self._async_sign_in(self._access or ACCESS_WRITE)
+
+    async def async_step_access(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """What may Home Assistant change in WatchFor (where it is offered)."""
+        return self.async_show_menu(
+            step_id="access",
+            menu_options=["access_write", "access_home_only", "access_read"],
+        )
+
+    async def async_step_access_write(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read + write: the home, monitors, incidents and maintenance."""
+        return await self._async_sign_in(ACCESS_WRITE)
+
+    async def async_step_access_home_only(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read, and change only this home (``homes:own``)."""
+        return await self._async_sign_in(ACCESS_HOME_ONLY)
+
+    async def async_step_access_read(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read only: monitors in Home Assistant, no home in WatchFor."""
+        return await self._async_sign_in(ACCESS_READ)
+
+    async def _async_sign_in(self, access: str) -> ConfigFlowResult:
+        self._access = access
         try:
-            client_id = await async_get_client_id(self.hass, self._server)
+            client_id = await async_get_client_id(
+                self.hass, self._server, home_only=access == ACCESS_HOME_ONLY
+            )
         except OAuthUnavailableError, RuntimeError:
             return self.async_abort(reason="oauth_unavailable")
         self.flow_impl = WatchForOAuth2Implementation(
-            self.hass, self._server, client_id
+            self.hass, self._server, client_id, SCOPES_BY_ACCESS[access]
         )
         self._entry_data = {
             CONF_AUTH_TYPE: AUTH_OAUTH,
             CONF_SERVER: self._server,
             CONF_CLIENT_ID: client_id,
+            CONF_ACCESS: access,
         }
         return await self.async_step_auth()
 
@@ -355,7 +409,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     async def _async_use_organization(self, org: Mapping[str, Any]) -> ConfigFlowResult:
         assert self._client is not None
         self._client.organization_id = str(org["id"])
-        self._can_write = org.get("role") in ("owner", "admin")
+        # Owners and admins may change things, as far as the access allows.
+        self._can_write = (
+            org.get("role") in ("owner", "admin") and self._access != ACCESS_READ
+        )
+        self._home_only = self._can_write and self._access == ACCESS_HOME_ONLY
         self._entry_data[CONF_ORGANIZATION_ID] = str(org["id"])
         self._entry_data[CONF_ORGANIZATION_NAME] = str(org.get("name") or "WatchFor")
         return await self._async_after_auth()
@@ -370,7 +428,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             server = (user_input.get("advanced") or {}).get(CONF_SERVER) or self._server
             if not valid_server(server):
                 errors["base"] = "invalid_server"
-                return self._api_key_form(errors)
+                return await self._api_key_form(errors)
             self._server = normalize_server(server)
             client = WatchForClient(
                 async_get_clientsession(self.hass),
@@ -390,7 +448,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 else:
                     client.organization_id = identity.organization.id
                     self._client = client
-                    self._can_write = identity.can_write
+                    # A key's own scope decides (0.7: "homes:own" changes
+                    # only this home).
+                    self._can_write = identity.can_write or identity.home_only
+                    self._home_only = identity.home_only
                     self._entry_data = {
                         CONF_AUTH_TYPE: AUTH_API_KEY,
                         CONF_SERVER: self._server,
@@ -398,15 +459,18 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                         CONF_ORGANIZATION_ID: identity.organization.id,
                         CONF_ORGANIZATION_NAME: identity.organization.name,
                     }
-                    if not identity.can_write and self.source not in (
+                    if not self._can_write and self.source not in (
                         SOURCE_REAUTH,
                         SOURCE_RECONFIGURE,
                     ):
                         return await self.async_step_read_only()
                     return await self._async_after_auth()
-        return self._api_key_form(errors)
+        return await self._api_key_form(errors)
 
-    def _api_key_form(self, errors: dict[str, str]) -> ConfigFlowResult:
+    async def _api_key_form(self, errors: dict[str, str]) -> ConfigFlowResult:
+        # Which key to make: read + write, or (where the server offers it)
+        # one of three accesses.
+        offers = await async_offers_home_only(self.hass, self._server)
         return self.async_show_form(
             step_id="api_key",
             data_schema=probatio.Schema(
@@ -432,6 +496,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             description_placeholders={
                 "keys_url": f"{self._server}{API_KEYS_PATH}",
                 "signup_url": self._signup_url(),
+                "scopes": describe.text(
+                    describe.language(self.hass),
+                    "key_scopes_choice" if offers else "key_scopes_write",
+                ),
             },
         )
 
@@ -603,10 +671,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             found.insert(0, describe.text(lang, "zigbee_found", names=", ".join(names)))
         used = str(plan.monitors_used if plan else self._monitor_count)
         return {
-            # One monitor for the whole home, or one per watch (no homes).
+            # One home, however many watches it has.
             "plan_line": describe.text(
                 lang,
-                "plan_line_home" if self._homes else "plan_line_monitors",
+                "plan_line_home",
                 plan=markdown_text(plan.name) if plan else "?",
                 used=used,
                 limit=limit,
@@ -628,8 +696,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             "privacy_url": PRIVACY_URL,
         }
 
-    def _package_busy(self) -> ConfigFlowResult:
-        """WatchFor said "too many requests": the same choices, submit again."""
+    def _package_busy(self, error: str = "homes_busy") -> ConfigFlowResult:
+        """The same choices again, to submit once more.
+
+        WatchFor said "too many requests", or couldn't make the home now.
+        """
         placeholders = self._package_placeholders()
         placeholders.setdefault("needed", "0")
         return self.async_show_form(
@@ -637,7 +708,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 self._package_schema(), self._package_input
             ),
-            errors={"base": "homes_busy"},
+            errors={"base": error},
             description_placeholders=placeholders,
             last_step=True,
         )
@@ -646,42 +717,19 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """What should WatchFor watch? (pre-ticked; one click to start)."""
-        errors: dict[str, str] = {}
-        if self._homes is None and self._client is not None:
-            try:
-                self._homes = await self._client.homes_available()
-            except WatchForRateLimitError:
-                # Busy is no answer: the home is asked for (POST decides).
-                self._homes = True
-            except WatchForError as err:
-                _LOGGER.debug("Homes not known (%s): monitors per watch", err)
-                self._homes = False
         placeholders = self._package_placeholders()
         if user_input is not None:
-            needed = self._monitors_needed(user_input)
-            plan = self._plan
-            if (
-                # A home is one monitor, however many watches it has.
-                not self._homes
-                and plan is not None
-                and plan.monitors_left is not None
-                and needed > plan.monitors_left
-            ):
-                errors["base"] = "plan_limit"
-                placeholders["needed"] = str(needed)
-            elif user_input.get(CONF_CHECK_REACHABLE) and self._public_url:
-                self._package_input = dict(user_input)
+            # A home is one slot, however many watches it has.
+            self._package_input = dict(user_input)
+            if user_input.get(CONF_CHECK_REACHABLE) and self._public_url:
                 return await self.async_step_outside()
-            else:
-                self._package_input = dict(user_input)
-                return await self.async_step_privacy()
+            return await self.async_step_privacy()
         placeholders.setdefault("needed", "0")
         return self.async_show_form(
             step_id="package",
             data_schema=self.add_suggested_values_to_schema(
                 self._package_schema(), user_input or {}
             ),
-            errors=errors,
             description_placeholders=placeholders,
             last_step=True,
         )
@@ -695,12 +743,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         if user_input is not None:
             merged = {**self._package_input, **user_input}
             plan = self._plan
-            needed = self._monitors_needed(merged)
             if (
                 plan is not None
                 and plan.monitors_left is not None
-                and needed > plan.monitors_left
+                and plan.monitors_left < OUTSIDE_MONITORS
             ):
+                # Two monitors that don't fit the plan: not made.
                 merged[CONF_OUTSIDE] = False
             self._package_input = merged
             return await self.async_step_privacy()
@@ -763,13 +811,6 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self._private = True
         return await self._async_start_monitoring(self._package_input)
 
-    def _monitors_needed(self, user_input: Mapping[str, Any]) -> int:
-        count = sum(1 for key in ALL_PRESETS if user_input.get(key))
-        count += len(user_input.get(CONF_SUGGESTIONS) or [])
-        if user_input.get(CONF_OUTSIDE):
-            count += 2
-        return count
-
     async def _async_start_monitoring(
         self, user_input: Mapping[str, Any]
     ) -> ConfigFlowResult:
@@ -812,67 +853,48 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._home = await self._async_register_home(client, options)
             except WatchForRateLimitError:
                 return self._package_busy()
-        waiting = self._home is not None and self._home.state == STATE_WAITING_FOR_SLOT
-        if self._home is not None and not waiting:
-            # One channel for the whole home: no monitor per watch. The home's
-            # monitor is kept as the online heartbeat too, so an older
-            # version (a downgrade) still has its dead-man switch.
-            self._entry_data[CONF_HEARTBEATS] = {
-                PRESET_ALIVE: {
-                    "monitor_id": self._home.monitor_id,
-                    "ping_url": self._home.ping_url,
-                    "name": home_name(self.hass),
-                }
-            }
+            except WatchForError as err:
+                # Not "no homes": an outage or a refusal. Nothing was made,
+                # the person submits again.
+                _LOGGER.debug("Home not registered at setup: %s", err)
+                return self._package_busy("cannot_connect")
+        outside = bool(
+            user_input.get(CONF_OUTSIDE)
+            and self._diagnosis
+            and self._region
+            # "Read + this home only" may not make other monitors.
+            and not self._home_only
+        )
+        if self._home is not None:
+            # One channel for the whole home: no monitor per watch.
+            home = self._home
             self._entry_data[CONF_HOME] = {
-                **home_data(self._home, mode=MODE_HOME, previous={}),
+                **home_data(home, previous={}),
                 "registered": sorted(d.key for d in check_defs(self.hass, options)),
                 "private_sent": self._private,
+                # What WatchFor did with this install's old monitors: told
+                # once, after setup (home.py).
+                **(
+                    {"legacy_removed": home.legacy_removed}
+                    if home.legacy_removed
+                    else {}
+                ),
+                **({"legacy_paused": home.legacy_paused} if home.legacy_paused else {}),
             }
-            if user_input.get(CONF_OUTSIDE) and self._diagnosis and self._region:
+            if outside:
                 await self._async_create_outside(client, options)
             self._options = options
             return await self.async_step_watched()
-        if self._home is not None:
-            # No free home on the plan: a monitor per watch until one is free;
-            # the claim then makes them one home by itself.
+        # No home: a read-only connection, or no homes for this organization
+        # yet (Repairs says so; asked again once a day).
+        if self._homes_unavailable:
             self._entry_data[CONF_HOME] = {
-                **home_data(self._home, mode=MODE_LEGACY, previous={}),
-                "registered": sorted(d.key for d in check_defs(self.hass, options)),
-                "private_sent": self._private,
+                "unavailable": True,
+                "unavailable_at": dt_util.utcnow().isoformat(),
             }
-        heartbeats: dict[str, Any] = {}
-        failed: list[str] = []
-        if self._can_write:
-            keys: list[tuple[str, WatchSpec | None]] = [
-                (key, None) for key, enabled in presets.items() if enabled
-            ]
-            keys.extend(
-                (WatchSpec.from_dict(w).key, WatchSpec.from_dict(w)) for w in watches
-            )
-            for key, spec in keys:
-                try:
-                    heartbeats[key] = await async_create_heartbeat(
-                        self.hass,
-                        client,
-                        options,
-                        key=key,
-                        spec=spec,
-                        min_period=self._plan.heartbeat_min_seconds
-                        if self._plan
-                        else None,
-                    )
-                    self._created.append(heartbeats[key]["name"])
-                except WatchForForbiddenError as err:
-                    failed.append(f"{key}: {err.message[:120]}")
-                    break
-                except WatchForError as err:
-                    failed.append(f"{key}: {err.message[:120]}")
-            if user_input.get(CONF_OUTSIDE) and self._diagnosis and self._region:
-                await self._async_create_outside(client, options)
-        self._entry_data[CONF_HEARTBEATS] = heartbeats
+        if outside and self._can_write:
+            await self._async_create_outside(client, options)
         title = self._entry_data.get(CONF_ORGANIZATION_NAME) or "WatchFor"
-        created = self._created_lines()
         if self.unique_id:
             self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
         self._finished = True
@@ -880,15 +902,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             title=title,
             data=self._entry_data,
             options=options,
-            description="created_partial"
-            if failed
-            else "created_waiting"
-            if waiting
-            else "created",
+            description="created_no_home" if self._can_write else "created_read_only",
             description_placeholders={
-                "created": created,
-                # WatchFor's error texts: as text, one line each.
-                "failed": "\n".join(f"• {markdown_text(item)}" for item in failed),
+                "created": self._created_lines(),
                 "privacy_url": PRIVACY_URL,
                 "dashboard_url": f"{self._server}/dashboard",
             },
@@ -897,11 +913,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     async def _async_register_home(
         self, client: WatchForClient, options: Mapping[str, Any]
     ) -> Home | None:
-        """``POST /homes`` for a new install (no claim: nothing made yet).
+        """``POST /homes`` for a new install.
 
-        None when WatchFor has no homes for this organization (yet), or
-        anything else goes wrong: the install then gets a monitor per watch,
-        as before 0.6.0.
+        None when WatchFor has no homes for this organization yet (404 or
+        403): the entry is made without a home and the integration asks
+        again once a day (home.py). Anything else is raised.
         """
         instance = await async_instance_hash(self.hass)
         body = registration_body(self.hass, instance, options, private=self._private)
@@ -915,11 +931,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         except WatchForRateLimitError:
             # Busy, never "no homes": the person submits again in a moment.
             raise
-        except WatchForError as err:
-            _LOGGER.debug("No home in WatchFor (%s): a monitor per watch", err)
+        except (WatchForNotFoundError, WatchForForbiddenError) as err:
+            _LOGGER.debug("No homes for this organization yet (%s)", err.status)
+            self._homes_unavailable = True
             return None
         if not home.id or not home.ping_url:
-            return None
+            raise WatchForError("WatchFor answered POST /homes without a home")
         # Only a home this POST made (201) is removed if the setup is closed.
         self._home_created = home.created
         if home.state == STATE_PAUSED:
@@ -935,8 +952,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 home = replace(
                     resumed,
                     ping_url=home.ping_url,
-                    claim=home.claim,
                     created=home.created,
+                    legacy_removed=home.legacy_removed,
+                    legacy_paused=home.legacy_paused,
                 )
         return home
 
@@ -1011,7 +1029,12 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 # Paused in WatchFor (re-added, resume refused): said first.
                 "headline": describe.text(
                     describe.language(self.hass),
-                    "home_headline_paused" if self._home_paused else "home_headline",
+                    "home_headline_paused"
+                    if self._home_paused
+                    else "home_headline_waiting"
+                    if self._home is not None
+                    and self._home.state == STATE_WAITING_FOR_SLOT
+                    else "home_headline",
                     home=markdown_text(home_name(self.hass)),
                 ),
                 "watched": "\n".join(
@@ -1213,8 +1236,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         """Closed before "Finish setup": the home is put back as it was.
 
         A home this setup made goes (no orphan); one it resumed is paused
-        again; one that existed is left alone. The monitors per watch of a
-        waiting home are left alone too: the flow made the entry for them.
+        again; one that existed is left alone.
         """
         if (
             self._finished

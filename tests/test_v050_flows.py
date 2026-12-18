@@ -26,9 +26,9 @@ from pytest_homeassistant.components.repairs import (
 )
 from pytest_homeassistant.typing import ClientSessionGenerator, WebSocketGenerator
 
-from custom_components.watchfor.api import Monitor
-from custom_components.watchfor.const import CONF_HEARTBEATS, CONF_WATCHES, DOMAIN
+from custom_components.watchfor.const import CONF_WATCHES, DOMAIN
 from custom_components.watchfor.repairs import (
+    AbandonedIntegrationFlow,
     NewSensorFlow,
     SensorsGoneFlow,
     SensorsMovedFlow,
@@ -54,7 +54,7 @@ from .conftest import (
     make_config_entry,
     setup_entry,
 )
-from .test_v050_gone import MONITOR, SMOKE, manager, runner, start, tick, watch
+from .test_v050_gone import SMOKE, manager, start, tick, watch
 from .test_v050_sensors import z2m_leak, zha_leak
 
 
@@ -278,35 +278,16 @@ async def test_new_sensor_flow_and_factory(
         await async_create_fix_flow(hass, "z2m_availability_zigbee2mqtt", {}),
         Z2mAvailabilityFlow,
     )
-
-
-async def test_recreate_or_remove_the_watch(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    hass_client: ClientSessionGenerator,
-) -> None:
-    """Its monitor was deleted in WatchFor: remove the watch (no error loops)."""
-    entry = await start(hass, watch(SMOKE))
-    manager(entry)._issue_missing(runner(entry))
-    assert await async_setup_component(hass, "repairs", {})
-    client = await hass_client()
-    flow = await start_repair_fix_flow(
-        client, DOMAIN, f"heartbeat_missing_{entry.entry_id}_{WATCH_KEY}"
+    # The abandoned-integration suggestions take the rest (0.7: no monitor
+    # per watch, so no "re-create the monitor" flow any more).
+    assert isinstance(
+        await async_create_fix_flow(
+            hass,
+            "abandoned_integration_e_zha",
+            {"entry_id": "e", "domain": "zha", "name": "ZHA"},
+        ),
+        AbandonedIntegrationFlow,
     )
-    with patch.object(hass.config_entries, "async_schedule_reload"):
-        result = await process_repair_fix_flow(
-            client, flow["flow_id"], {"next_step_id": "remove_watch"}
-        )
-    assert result["type"] == "create_entry"
-    assert entry.options[CONF_WATCHES] == []
-    assert WATCH_KEY not in entry.data[CONF_HEARTBEATS]
-    # The entry is gone meanwhile.
-    from custom_components.watchfor.repairs import RecreateHeartbeatFlow  # noqa: PLC0415
-
-    lost = RecreateHeartbeatFlow("nope", WATCH_KEY, "x")
-    lost.hass, lost.flow_id, lost.handler = hass, "r", DOMAIN
-    assert (await lost.async_step_remove_watch())["reason"] == "failed"
 
 
 # --------------------------------------------------------------- dashboard
@@ -775,7 +756,7 @@ async def test_silenced_groups_stale_and_reminder(
     mock_send_ping: AsyncMock,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
-    """Muted, ignored, waiting, paused; stale after 7 / 30 days; one calm reminder."""
+    """Muted, ignored, waiting; stale after 7 / 30 days; one calm reminder."""
     zha = MockConfigEntry(domain="zha")
     zha.add_to_hass(hass)
     devices = dr.async_get(hass)
@@ -796,19 +777,9 @@ async def test_silenced_groups_stale_and_reminder(
     hass.states.async_set("sensor.lock_battery", "5", {"friendly_name": "Lock battery"})
     hass.states.async_set("binary_sensor.leak_a", "off")
     leak2 = {**watch("binary_sensor.leak_a"), "id": "leak2", "name": "Water leak"}
-    data_heartbeats = {
-        WATCH_KEY: {"monitor_id": MONITOR, "ping_url": "https://watchfor.io/p/a"},
-        "watch_leak2": {
-            "monitor_id": "hb_leak2",
-            "ping_url": "https://watchfor.io/p/b",
-        },
-    }
-    from .conftest import entry_data  # noqa: PLC0415
-
     entry = await setup_entry(
         hass,
         make_config_entry(
-            data=entry_data(heartbeats=data_heartbeats),
             options=entry_options(
                 watches=[
                     watch(
@@ -825,10 +796,6 @@ async def test_silenced_groups_stale_and_reminder(
             ),
         ),
     )
-    coordinator = entry.runtime_data.coordinator
-    coordinator.data.monitors["hb_leak2"] = Monitor.from_api(
-        {"id": "hb_leak2", "name": "x", "type": "heartbeat", "status": "paused"}
-    )
     now = dt_util.utcnow()
     first = silenced_payload(hass, entry, now)
     groups = [(r["group"], r["kind"], r["name"], r["action"]) for r in first["rows"]]
@@ -839,7 +806,6 @@ async def test_silenced_groups_stale_and_reminder(
         ("ignored", "device", "Lamp", "include_device"),
         ("ignored", "entity", "Lock battery", "include_entity"),
         ("waiting", "watch", "Smoke, gas or CO alarm", "pick"),
-        ("paused", "monitor", "Water leak", "resume"),
     ]
     waiting = next(r for r in first["rows"] if r["group"] == "waiting")
     assert waiting["since"] == "2026-10-01T00:00:00+00:00"
@@ -861,7 +827,7 @@ async def test_silenced_groups_stale_and_reminder(
     assert silenced_payload(hass, entry, now + timedelta(days=9))["reminder"] is None
     month = silenced_payload(hass, entry, now + timedelta(days=31))
     assert month["reminder"] is not None
-    assert month["reminder"]["count"] == 7
+    assert month["reminder"]["count"] == 6
     memo2 = SilencedMemo(entry.runtime_data.extras)
     memo2.dismiss_reminder(month["reminder"]["signature"], now + timedelta(days=31))
     assert silenced_payload(hass, entry, now + timedelta(days=40))["reminder"] is None

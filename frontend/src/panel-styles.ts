@@ -197,6 +197,57 @@ export const panelStyles = css`
     height: 16px;
     flex: none;
   }
+  /* 0.7: a limited connection's reason, under a panel's header (where acknowledge and resolve would be). */
+  .ph + .access-note {
+    margin: -2px 0 10px;
+  }
+  /* 0.7, one mode: what the home doesn't send (watches over the check limit, Homes not available yet). */
+  .hh-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text);
+    background: color-mix(in srgb, var(--tone, var(--wf-text)) 10%, transparent);
+  }
+  .hh-note.tone-neutral {
+    --tone: var(--wf-text);
+    background: color-mix(in srgb, var(--wf-text) 6%, transparent);
+  }
+  .hh-note > .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: color-mix(in srgb, var(--tone, var(--wf-text2)) 80%, var(--wf-text));
+  }
+  .hh-note.tone-neutral > .icon {
+    color: var(--wf-text2);
+  }
+  .hh-text {
+    display: grid;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+  .hh-title {
+    font-weight: var(--wf-fw-medium);
+    overflow-wrap: anywhere;
+  }
+  .hh-note.tone-neutral .hh-title {
+    font-weight: normal;
+  }
+  .hh-sub {
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
+  }
+  .hh-note > .btn {
+    flex: none;
+    align-self: center;
+  }
   .empty .add-int {
     margin-top: 10px;
   }
@@ -1500,14 +1551,6 @@ export const panelStyles = css`
   }
   .inc-why {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
-  }
-  /* Recovering: the reason that opened it stays readable, the note says what happens now. */
-  .inc-row.tone-success .inc-why {
-    color: var(--wf-text2);
-  }
-  .inc-note {
-    font-size: var(--wf-fs-s);
-    color: color-mix(in srgb, var(--tone) 70%, var(--wf-text));
   }
   .inc-side {
     display: flex;

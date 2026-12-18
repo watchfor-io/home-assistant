@@ -22,7 +22,7 @@ from custom_components.watchfor.logbook import async_describe_events
 
 from .conftest import (
     API_KEY,
-    HEARTBEATS,
+    HOME_URL,
     MockClient,
     entry_data,
     make_config_entry,
@@ -41,23 +41,19 @@ async def test_diagnostics_api_key(
     result = await get_diagnostics_for_config_entry(hass, hass_client, init_integration)
     dumped = json.dumps(result)
     assert API_KEY not in dumped
-    for ref in HEARTBEATS.values():
-        assert ref["ping_url"] not in dumped
-    assert "secret-token" not in dumped
+    assert HOME_URL not in dumped
+    assert "home-token" not in dumped
     assert "nightly-secret" not in dumped
     assert "sensor.freezer_temperature" not in dumped
 
     assert result["entry"]["data"]["api_key"] == "**REDACTED**"
-    assert result["entry"]["data"]["heartbeats"]["alive"] == {
-        "monitor_id": "hb_alive",
-        "ping_url": "**REDACTED**",
-        "name": "Home · alive",
-        "period": "60",
-        "grace": "240",
-        "plan_min": "0",
-    }
+    assert "heartbeats" not in result["entry"]["data"]
+    home = result["entry"]["data"]["home"]
+    assert home["ping_url"] == "**REDACTED**"
+    assert home["monitor_id"] == "hb_home"
     assert result["entry"]["options"]["watches"][0]["target"] == "**REDACTED**"
     assert result["can_write"] is True
+    assert result["access"] == "write"
     assert result["plan"]["name"] == "Pro"
     assert result["coordinator"]["last_update_success"] is True
     assert result["coordinator"]["update_interval_s"] == 60
@@ -66,14 +62,29 @@ async def test_diagnostics_api_key(
     assert result["snapshot"]["open_incidents"] == 1
     assert result["snapshot"]["maintenance_windows"] == 2
     assert result["snapshot"]["summary"]["monitors_down"] == 1
-    assert result["pings_sent"] == 4
-    assert result["online_heartbeat"]["pings_sent"] == 1
+    assert "pings_sent" not in result
+    # The home's alive ping (one at start).
+    assert result["online_heartbeat"]["pings_sent"] >= 1
     assert result["online_heartbeat"]["last_error"] is None
-    watches = {w["key"]: w for w in result["watches"]}
-    assert watches["backups"]["state"] == "failing"
-    assert watches["backups"]["problems"] == 1
-    assert watches["alive"]["missing"] is False
+    assert result["online_heartbeat"]["missing"] is False
     assert result["online_heartbeat"]["last_ping"] is not None
+    watches = {w["key"]: w for w in result["watches"]}
+    assert watches["backups"] == {
+        "key": "backups",
+        "kind": "preset",
+        "state": "failing",
+        "problems": 1,
+    }
+    assert watches["alive"]["state"] == "ok"
+    # 0.7: the home, as diagnostics tell it (no token, no URL).
+    diag = result["home"]
+    assert diag["registered"] is True
+    assert diag["state"] == "active"
+    assert diag["unavailable"] is False
+    assert diag["removed"] is False
+    assert (diag["legacy_removed"], diag["legacy_paused"]) == (0, 0)
+    assert diag["over_limit"] == 0
+    assert diag["checks"] > 0
 
 
 async def test_diagnostics_oauth_without_data(
@@ -93,9 +104,10 @@ async def test_diagnostics_oauth_without_data(
             "refresh_token": "refresh-secret",
             "expires_at": time.time() + 3600,
         },
-        heartbeats={},
     )
     data.pop("api_key")
+    # No home yet (a member can't register one).
+    data.pop("home")
     entry = await setup_entry(hass, make_config_entry(data=data))
     coordinator = entry.runtime_data.coordinator
     coordinator.data = None
@@ -118,7 +130,18 @@ async def test_diagnostics_oauth_without_data(
         "maintenance_windows": 0,
         "truncated": False,
     }
-    assert result["watches"] == []
+    # A member may change nothing: read access, no home, nothing pinged.
+    assert result["can_write"] is False
+    assert result["access"] == "read"
+    assert result["online_heartbeat"] is None
+    assert result["home"]["registered"] is False
+    assert {w["key"] for w in result["watches"]} == {
+        "alive",
+        "backups",
+        "device_health",
+        "system_health",
+        "watch_abc123",
+    }
 
 
 # ----------------------------------------------------------------- logbook

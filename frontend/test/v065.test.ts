@@ -49,7 +49,6 @@ describe("never a bare Unknown (0.6.5)", () => {
     expect(pendingShort(watch({ pending: "starting" }), g, t)).toBe("Checking");
     expect(pendingShort(watch({ pending: "first_check" }), g, t)).toBe("Waiting for first check");
     expect(pendingShort(watch({ waiting: true, pending: "waiting_for_sensor" }), g, t)).toBe("Waiting for a sensor");
-    expect(pendingShort(watch({ paused_in_watchfor: true }), g, t)).toBe(g.statePaused);
     expect(pendingShort(watch(), g, t)).toBe("Checking");
     expect(watchStateWord(watch({ state: "ok" }), "ok", t, g)).toBe("OK");
   });

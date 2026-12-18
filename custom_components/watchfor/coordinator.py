@@ -44,7 +44,7 @@ from .api import (
     WatchForServerError,
 )
 from .const import (
-    CONF_HEARTBEATS,
+    CONF_HOME,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
     CONF_POLL_INTERVAL,
@@ -72,7 +72,6 @@ from .const import (
     TAG_HOME_ASSISTANT,
     markdown_text,
 )
-from .report import CAUSE_SENSORS_GONE
 
 if TYPE_CHECKING:
     from .runtime import WatchForRuntime
@@ -174,19 +173,6 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self.last_resolved: dict[str, Incident] = {}
         # Told about every incident that resolves (the dashboard remembers it).
         self.on_resolved: Callable[[Incident], None] | None = None
-        # 0.5.0: a monitor whose open incident is only about sensors gone from
-        # Home Assistant at warning severity (set by the heartbeat manager).
-        # Its incident fires no event: no speaker or light reacts to it.
-        self.quiet_monitor: Callable[[str], bool] | None = None
-        # Any incident only about gone sensors (also critical): its events say
-        # cause "sensors_gone", which the blueprints skip.
-        self.gone_monitor: Callable[[str], bool] | None = None
-        self.gone_incidents: set[int] = set()
-        # Told when WatchFor resolves an incident (the heartbeat manager).
-        self.on_incident_resolved: Callable[[Incident], None] | None = None
-        self.quiet_incidents: set[int] = set()
-        # (incident id, event type) of the last poll's events kept quiet.
-        self.quiet_events: set[tuple[int, str]] = set()
         self._base_interval = timedelta(seconds=interval)
         self._want_metrics = want_metrics
         self._want_maintenance = want_maintenance
@@ -218,17 +204,14 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
     @property
     def own_monitor_ids(self) -> set[str]:
-        """Heartbeat monitors this Home Assistant created (its watches).
+        """The home's own monitor: Home Assistant itself.
 
-        They already appear as watch sensors on the organization device, so
-        they don't get a monitor device of their own.
+        Its watches already appear as sensors on the organization device, so
+        it doesn't get a monitor device of its own.
         """
-        refs = self.config_entry.data.get(CONF_HEARTBEATS) or {}
-        return {
-            str(ref["monitor_id"])
-            for ref in refs.values()
-            if isinstance(ref, Mapping) and ref.get("monitor_id")
-        }
+        home = self.config_entry.data.get(CONF_HOME) or {}
+        monitor_id = home.get("monitor_id") if isinstance(home, Mapping) else None
+        return {str(monitor_id)} if monitor_id else set()
 
     @callback
     def seed_known_devices(self) -> None:
@@ -535,46 +518,15 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
     @callback
     def _fire_events(self, events: tuple[IncidentEvent, ...]) -> None:
-        self.quiet_events = set()
         for event in events:
             incident = event.incident
-            if (
-                event.event_type == EVENT_TYPE_OPENED
-                and incident.monitor_id
-                and self.quiet_monitor is not None
-                and self.quiet_monitor(incident.monitor_id)
-            ):
-                self.quiet_incidents.add(incident.id)
-            if (
-                event.event_type == EVENT_TYPE_OPENED
-                and incident.monitor_id
-                and self.gone_monitor is not None
-                and self.gone_monitor(incident.monitor_id)
-            ):
-                self.gone_incidents.add(incident.id)
-            quiet = incident.id in self.quiet_incidents
-            gone = incident.id in self.gone_incidents
             if event.event_type == EVENT_TYPE_RESOLVED:
-                self.quiet_incidents.discard(incident.id)
-                self.gone_incidents.discard(incident.id)
-                if self.on_incident_resolved is not None:
-                    self.on_incident_resolved(incident)
                 if incident.monitor_id:
                     # For the status entity's last_incident_* (memory only).
                     self.last_resolved[incident.monitor_id] = incident
                 if self.on_resolved is not None:
                     self.on_resolved(incident)
-            if quiet:
-                self.quiet_events.add((incident.id, event.event_type))
-                LOGGER.debug(
-                    "Incident %s (%s) is about removed sensors: no event",
-                    incident.id,
-                    event.event_type,
-                )
-                continue
             data = incident_event_data(self.hass, self.config_entry, self.client, event)
-            if gone:
-                data["cause"] = CAUSE_SENSORS_GONE
             self.hass.bus.async_fire(EVENT_INCIDENT, data)
             LOGGER.debug("Incident %s: %s", incident.id, event.event_type)
 

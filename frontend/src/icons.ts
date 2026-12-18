@@ -70,8 +70,9 @@ export const ICONS = {
   speaker: "mdi:speaker",
   light: "mdi:lightbulb-on-outline",
   tip: "mdi:lightbulb-outline",
-  sensors: "mdi:access-point",
   backup: "mdi:backup-restore",
+  lock: "mdi:lock-outline",
+  cloudOff: "mdi:cloud-off-outline",
 } as const;
 
 export const WATCH_ICONS: Record<WatchIconKey, string> = {

@@ -78,7 +78,7 @@ describe("recently", () => {
       entry({ last_resolved: { id: 7, title: "CS Test: down", monitor_id: "cs", monitor_name: "CS Test", started_at: iso(NOW - 3 * DAY - 2 * 3_600_000), resolved_at: iso(NOW - 3 * DAY), url: "https://x/incidents/7" } }, [backups()]),
       { entry_id: "e2", extras: { last_resolved: { id: 3, monitor_name: "Older", resolved_at: iso(NOW - 5 * DAY) } } },
     ];
-    const items = [watchItem("e1", backups(), new Map(), NOW)];
+    const items = [watchItem("e1", backups())];
     const rows = recently(entries, items, NOW);
     expect(rows.map((r) => [r.kind, r.name])).toEqual([
       ["incident", "CS Test"],
@@ -93,8 +93,8 @@ describe("recently", () => {
   it("leaves out old incidents, failing backups and what it doesn't know", () => {
     const old = entry({ last_resolved: { id: 1, monitor_name: "Ancient", resolved_at: iso(NOW - 40 * DAY) } });
     const noTimes = entry({ last_resolved: { id: 2, title: "No times" } });
-    const failing = watchItem("e1", backups({ state: "failing" }), new Map(), NOW);
-    const never = watchItem("e1", backups({ last_success_at: null }), new Map(), NOW);
+    const failing = watchItem("e1", backups({ state: "failing" }));
+    const never = watchItem("e1", backups({ last_success_at: null }));
     expect(recently([old, noTimes], [failing, never], NOW)).toEqual([]);
     // Without a start time the duration is unknown; the title stands in for a missing monitor name.
     const titled = entry({ last_resolved: { id: 9, title: "Shop: run failed", resolved_at: iso(NOW - DAY) } });
@@ -111,16 +111,14 @@ describe("one tip", () => {
     speakers: true,
     batteries: true,
     batteryWatched: false,
-    sensorGroupsUrl: "https://x/monitors/m1",
   };
 
   it("offers the first one that is news, never a dismissed or used one, and only to admins", () => {
     expect(pickTip(base)).toBe("flash_lights");
     expect(pickTip({ ...base, usage: { flash: true } })).toBe("announce");
     expect(pickTip({ ...base, dismissed: ["flash_lights"], usage: { announce: true } })).toBe("battery_watch");
-    expect(pickTip({ ...base, lights: false, speakers: false, batteryWatched: true })).toBe("sensor_groups");
-    expect(pickTip({ ...base, lights: false, speakers: false, batteries: false, sensorGroupsUrl: null })).toBeNull();
-    expect(pickTip({ ...base, dismissed: ["flash_lights", "announce", "battery_watch", "sensor_groups"] })).toBeNull();
+    expect(pickTip({ ...base, lights: false, speakers: false, batteryWatched: true })).toBeNull();
+    expect(pickTip({ ...base, dismissed: ["flash_lights", "announce", "battery_watch"] })).toBeNull();
     expect(pickTip({ ...base, admin: false })).toBeNull();
   });
 
@@ -134,10 +132,10 @@ describe("one tip", () => {
     } as unknown as HomeAssistant;
     const dh: WfWatch = { id: "device_health", name: "Device health", state: "ok", scope: { integrations: 3, watched: 40, batteries: 12 } };
     const entries: WfEntry[] = [
-      entry({ usage: { automations: true, flash: true }, tips_dismissed: ["announce"], sensor_groups_offer: null }),
-      { entry_id: "e2", extras: { usage: { announce: true }, tips_dismissed: ["battery_watch"], sensor_groups_offer: "https://x/monitors/m2" } },
+      entry({ usage: { automations: true, flash: true }, tips_dismissed: ["announce"] }),
+      { entry_id: "e2", extras: { usage: { announce: true }, tips_dismissed: ["battery_watch"] } },
     ];
-    const ctx = tipContext(hass, entries, [watchItem("e1", dh, new Map(), NOW)]);
+    const ctx = tipContext(hass, entries, [watchItem("e1", dh)]);
     expect(ctx).toEqual({
       admin: true,
       dismissed: ["announce", "battery_watch"],
@@ -146,11 +144,11 @@ describe("one tip", () => {
       speakers: false,
       batteries: true,
       batteryWatched: true,
-      sensorGroupsUrl: "https://x/monitors/m2",
     });
-    expect(pickTip(ctx)).toBe("sensor_groups");
+    // Lights, but they already flash; announcing and batteries are taken care of: nothing to offer.
+    expect(pickTip(ctx)).toBeNull();
     // A watch of its own for batteries counts too; without hass nothing is known.
-    const own = watchItem("e1", { id: "w1", name: "Low batteries", state: "ok" }, new Map(), NOW);
+    const own = watchItem("e1", { id: "w1", name: "Low batteries", state: "ok" });
     expect(tipContext(undefined, [], [own])).toMatchObject({ admin: false, lights: false, batteryWatched: true });
   });
 

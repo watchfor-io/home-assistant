@@ -12,7 +12,6 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import Any, Final
-from urllib.parse import quote
 
 from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
@@ -28,7 +27,7 @@ import probatio
 
 from . import describe
 from .api import Monitor
-from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED, with_query
+from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
@@ -340,6 +339,10 @@ def build_entry_payload(
         "watches": watches,
         # 0.6.0: the home in WatchFor (None before it is registered).
         "home": runtime.heartbeats.home.facts(),
+        # 0.7: no homes for this organization yet (nothing goes to WatchFor),
+        # and what the connection may change there (write, home_only, read).
+        "homes_unavailable": runtime.heartbeats.home.unavailable,
+        "access": runtime.access,
         # 0.7: the machine Home Assistant runs on (the Host tile and dialog).
         "host": {
             **runtime.heartbeats.host.card(),
@@ -367,7 +370,6 @@ def _extras(
     client = runtime.client
     extras = runtime.extras
     shown = [m for m in monitors if m.get("in_home_assistant")]
-    offer = runtime.heartbeats.sensor_groups_offer()
     devices = {
         device.id
         for device in dr.async_entries_for_config_entry(
@@ -385,13 +387,6 @@ def _extras(
         "last_resolved": extras.last_resolved if extras else None,
         "usage": extras.usage(devices) if extras else {},
         "tips_dismissed": extras.dismissed if extras else [],
-        # Its alerting tab, as "Rules in WatchFor" (0.6.5).
-        "sensor_groups_offer": with_query(
-            client.dashboard_url(f"/monitors/{quote(offer, safe='')}"),
-            tab="alerting",
-        )
-        if offer
-        else None,
     }
 
 
@@ -435,7 +430,6 @@ def home_health_only(payload: dict[str, Any]) -> dict[str, Any]:
             **payload["extras"],
             "maintenance": [],
             "last_resolved": None,
-            "sensor_groups_offer": None,
         },
         "monitors_hidden": True,
     }
@@ -456,12 +450,9 @@ def build_payload_for(
 
 
 def _home_monitor_ids(entry: WatchForConfigEntry) -> set[str]:
-    """The home's own monitors (the home's and its watches'): home health."""
-    heartbeats = entry.runtime_data.heartbeats
-    ids = {runner.monitor_id or "" for runner in heartbeats.runners.values()}
-    ids.add(heartbeats.home.monitor_id)
-    ids.discard("")
-    return ids
+    """The home's own monitor: home health."""
+    home = entry.runtime_data.heartbeats.home.monitor_id
+    return {home} if home else set()
 
 
 def _monitor_entries(

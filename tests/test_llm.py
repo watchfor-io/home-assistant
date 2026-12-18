@@ -351,7 +351,10 @@ async def test_starter_package_propose_and_confirm(
     assert "backups" in keys
     assert "leak" in keys
     assert "alive" not in keys
-    assert result.data["free_monitor_slots"] is None
+    # One home, however many watches: no monitor slots to count (0.7).
+    assert "free_monitor_slots" not in result.data
+    assert "monitors_needed" not in result.data
+    assert result.data["note"] == "Nothing was set up. Ask the user to confirm."
     assert entry.options["presets"] == {"alive": True, "backups": False}
 
     with pytest.raises(HomeAssistantError, match="administrator"):
@@ -373,6 +376,7 @@ async def test_starter_package_propose_and_confirm(
         )
     assert result.error is False
     assert result.data["created"] == ["backups", "leak"]
+    assert "this home's checks" in result.data["note"]
     assert entry.options["presets"]["backups"] is True
     assert any(
         w["target"]["entity_id"] == [leak.entity_id] for w in entry.options["watches"]
@@ -389,17 +393,25 @@ async def test_starter_package_limits(
     init_integration: MockConfigEntry,
     hass_admin_user: User,
 ) -> None:
-    """Plan slots and read-only connections are respected."""
+    """A full plan doesn't matter (one home); only a read-only connection stops it."""
     tool = watchfor_llm.StarterPackageTool()
     allow_changes(hass, init_integration)
-    coordinator = init_integration.runtime_data.coordinator
-    coordinator.plan = make_plan(max_monitors=5)
-    result = await run(
-        hass, tool, {"confirmed": True, "keys": ["a", "b"]}, hass_admin_user
-    )
-    assert result.error is True
-    assert "only 0 are free" in result.data["error"]
-    init_integration.runtime_data.can_write = False
+    runtime = init_integration.runtime_data
+    runtime.coordinator.plan = make_plan(max_monitors=5)
+    # "Read + this home only": the watches are the home's, so they may change.
+    runtime.can_write = False
+    runtime.home_only = True
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await run(
+            hass, tool, {"confirmed": True, "keys": ["zigbee"]}, hass_admin_user
+        )
+    assert result.error is False
+    assert result.data["created"] == ["zigbee"]
+    reload.assert_called_once_with(init_integration.entry_id)
+    # Read-only: refused, nothing changed.
+    runtime.home_only = False
+    before = dict(init_integration.options)
     result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
     assert result.error is True
     assert "read-only" in result.data["error"]
+    assert dict(init_integration.options) == before

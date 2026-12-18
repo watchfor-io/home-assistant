@@ -1,6 +1,6 @@
 /* Pure view-model logic: normalising, classifying, filtering, sorting, summarising. No DOM. */
 
-import { formatPercent, toMillis } from "./format";
+import { formatPercent } from "./format";
 import { goneStrings } from "./gone-i18n";
 import type { Strings } from "./i18n";
 import type {
@@ -112,24 +112,14 @@ export interface WatchItem extends ItemBase {
   kind: "watches";
   w: WfWatch;
   watchState: "ok" | "failing" | "unknown";
-  /** The WatchFor heartbeat monitor behind this watch (its incident is shown on the watch row). */
-  linked: WfMonitor | null;
-  /** OK again and reported so; WatchFor is closing the incident (0.3.1+ integrations). */
-  recovering: boolean;
 }
 
-/** How long "recovering" may last; an incident still open after that needs a look after all. */
-export const RECOVERING_FOR_MS = 5 * 60_000;
-
-export function isRecovering(i: Item | null | undefined): boolean {
-  return !!i && i.kind === "watches" && i.recovering;
-}
-
-/** The open incident an item carries (monitor's own, or the linked monitor's for a watch). */
+/**
+ * The open incident an item carries: a monitor's own. A watch has none of its own (0.7: one mode): its incidents are
+ * the home monitor's, listed in its Details by the names of its checks.
+ */
 export function itemIncident(i: Item): OpenIncident | null {
-  if (i.kind === "monitors") return i.m.open_incident ?? null;
-  if (i.kind === "watches") return i.linked?.open_incident ?? null;
-  return null;
+  return i.kind === "monitors" ? (i.m.open_incident ?? null) : null;
 }
 export type Item = MonitorItem | HostItem | WatchItem;
 
@@ -197,23 +187,12 @@ export function hostItem(entryId: string, h: WfHost): HostItem {
   };
 }
 
-export function watchItem(entryId: string, w: WfWatch, monitors: Map<string, WfMonitor>, now = Date.now()): WatchItem {
+export function watchItem(entryId: string, w: WfWatch): WatchItem {
   const watchState = normalizeWatchState(w.state);
-  const linked = w.monitor_id ? monitors.get(w.monitor_id) : undefined;
-  // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch
-  // set to critical, or its monitor down / a critical incident); low batteries, a door left open or
-  // backups are warnings → amber. Older integrations send no severity: red, as before.
-  const critical =
-    w.severity === undefined || w.severity === null || w.severity === "critical" || linked?.status === "down" ||
-    (!!linked?.open_incident && !linked.open_incident.acknowledged && linked.open_incident.severity === "critical");
+  // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch set to critical);
+  // low batteries, a door left open or backups are warnings → amber. Older integrations send no severity: red.
+  const critical = w.severity === undefined || w.severity === null || w.severity === "critical";
   let severity: Severity = watchState === "failing" ? (critical ? "problem" : "warning") : watchState === "ok" ? "ok" : "neutral";
-  // Recovered and reported OK: WatchFor closes the incident on that report, give it a few minutes.
-  const okAt = toMillis(w.ok_reported_at ?? null);
-  const started = toMillis(linked?.open_incident?.started_at ?? null);
-  const recovering =
-    watchState === "ok" && !!linked?.open_incident && okAt !== null && now - okAt < RECOVERING_FOR_MS && (started === null || okAt >= started);
-  // Recovered at home but the WatchFor incident is still open → needs attention (acknowledge/resolve).
-  if (severity !== "problem" && linked?.open_incident && !recovering) severity = "warning";
   // 0.5.0: a sensor gone from Home Assistant always needs someone to decide (also with "notification only").
   if ((severity === "ok" || severity === "neutral") && (w.sensors_gone?.length ?? 0) > 0) severity = "warning";
   return {
@@ -224,14 +203,11 @@ export function watchItem(entryId: string, w: WfWatch, monitors: Map<string, WfM
     name: str(w.name) || str(w.id),
     severity,
     status: watchState === "failing" ? "down" : watchState === "ok" ? "up" : "unknown",
-    // 0.6.5: the watch's own binary sensor (its more-info, its automations); the monitor's only for an older
-    // integration that doesn't send it.
-    entityId: w.entity_id || linked?.entity_id || null,
-    url: linked?.dashboard_url || null,
+    // 0.6.5: the watch's own binary sensor (its more-info, its automations).
+    entityId: w.entity_id || null,
+    url: null,
     w,
     watchState,
-    linked: linked ?? null,
-    recovering,
   };
 }
 
@@ -253,16 +229,9 @@ export function collectItems(payload: StatusPayload | undefined, opts: FilterOpt
     if (!entry || typeof entry !== "object") continue;
     if (opts.entryId && entry.entry_id !== opts.entryId) continue;
     const monitors = Array.isArray(entry.monitors) ? entry.monitors : [];
-    const byId = new Map<string, WfMonitor>();
-    for (const m of monitors) if (m && m.id) byId.set(m.id, m);
-    // A watch and its heartbeat monitor are one thing: when watches are shown, the monitor folds into the watch row.
-    const folded = new Set<string>();
-    if (opts.show.includes("watches") && Array.isArray(entry.watches)) {
-      for (const w of entry.watches) if (w?.monitor_id && byId.has(w.monitor_id)) folded.add(w.monitor_id);
-    }
     if (opts.show.includes("monitors")) {
       for (const m of monitors) {
-        if (!m || !m.id || folded.has(m.id)) continue;
+        if (!m || !m.id) continue;
         if (tags.length) {
           const mt = Array.isArray(m.tags) ? m.tags.map((x) => String(x).toLowerCase()) : [];
           if (!tags.some((t) => mt.includes(t))) continue;
@@ -275,7 +244,7 @@ export function collectItems(payload: StatusPayload | undefined, opts: FilterOpt
       for (const h of entry.hosts) if (h && h.id) out.push(hostItem(entry.entry_id, h));
     }
     if (opts.show.includes("watches") && Array.isArray(entry.watches)) {
-      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w, byId));
+      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w));
     }
   }
   return out;
@@ -360,10 +329,9 @@ export function buildSection(kind: ShowKind, sorted: Item[], maxRows: number, ui
   const folded = { ok: 0, paused: 0, neutral: 0, waiting: [] as string[], total: 0 };
   if (foldHealthy) {
     for (const i of healthy) {
-      const why = notJudged(i);
       if (i.severity === "ok") folded.ok++;
-      else if (i.severity === "paused" || why === "paused") folded.paused++;
-      else if (why === "waiting") folded.waiting.push(i.name);
+      else if (i.severity === "paused") folded.paused++;
+      else if (notJudged(i) === "waiting") folded.waiting.push(i.name);
       else folded.neutral++;
     }
     folded.total = healthy.length;
@@ -422,13 +390,12 @@ export function pendingLabel(t: Strings, names: readonly string[]): string {
 }
 
 /**
- * Why an item is neither OK nor failing: a watch waiting for a sensor or paused in WatchFor says so; anything else
- * is waiting for its first check. 0.6.4: "2 waiting for first check" counted a watch waiting for a sensor too.
+ * Why an item is neither OK nor failing: a watch waiting for a sensor says so; anything else is waiting for its first
+ * check. 0.6.4: "2 waiting for first check" counted a watch waiting for a sensor too.
  */
-export function notJudged(i: Item): "waiting" | "paused" | "pending" | null {
+export function notJudged(i: Item): "waiting" | "pending" | null {
   if (i.severity !== "neutral") return null;
   if (i.kind === "watches" && i.w.waiting) return "waiting";
-  if (i.kind === "watches" && i.w.paused_in_watchfor) return "paused";
   return "pending";
 }
 
@@ -455,8 +422,7 @@ export function issueText(i: Item, t: Strings, numberLocale?: string, language?:
     if (i.status === "degraded") return t.issueDegraded(i.name);
     return i.name;
   }
-  if (i.watchState === "failing") return t.issueFailing(i.name);
-  return i.linked?.open_incident ? t.issueIncident(i.name) : i.name;
+  return i.watchState === "failing" ? t.issueFailing(i.name) : i.name;
 }
 
 export function summarize(
@@ -476,8 +442,8 @@ export function summarize(
   const waiting: string[] = [];
   for (const i of items) {
     const why = notJudged(i);
-    // Paused in WatchFor reads as paused; waiting for a sensor and not checked yet are named below.
-    counts[why === "paused" ? "paused" : i.severity]++;
+    // Waiting for a sensor and not checked yet are named below.
+    counts[i.severity]++;
     if (why === "waiting") waiting.push(i.name);
     else if (why === "pending") pending.push(i.name);
     kinds[i.kind]++;

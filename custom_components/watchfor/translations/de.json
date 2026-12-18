@@ -20,7 +20,7 @@
       },
       "api_key": {
         "title": "API-Schlüssel einfügen",
-        "description": "Erstelle einen Schlüssel in WatchFor: [Settings → API keys]({keys_url}). Wähle die Berechtigung **Read + write**, damit Home Assistant seine Heartbeat-Monitore anlegen und Vorfälle quittieren kann.\n\nKein WatchFor-Konto? [Erstelle ein kostenloses]({signup_url}).",
+        "description": "Erstelle einen Schlüssel in WatchFor: [Settings → API keys]({keys_url}). {scopes}\n\nKein WatchFor-Konto? [Erstelle ein kostenloses]({signup_url}).",
         "data": {
           "api_key": "API-Schlüssel"
         },
@@ -105,7 +105,7 @@
       },
       "reauth_confirm": {
         "title": "Erneut bei WatchFor anmelden",
-        "description": "Die WatchFor-Anmeldung für {organization} ist abgelaufen. Melde dich erneut an, damit die Monitore in Home Assistant aktuell bleiben. (Home Assistant hat in der Zwischenzeit weiter seine Heartbeats an WatchFor gesendet.)"
+        "description": "Die WatchFor-Anmeldung für {organization} ist abgelaufen. Melde dich erneut an, damit die Monitore in Home Assistant aktuell bleiben. (Home Assistant hat in der Zwischenzeit weiter an WatchFor gemeldet.)"
       },
       "watched": {
         "title": "Fast geschafft",
@@ -143,6 +143,20 @@
           "share_names": "Alarme nennen Sensor, Raum und Batteriestand: „Küche Wassermelder: nass“.",
           "private_names": "Nur Probleme und Zahlen verlassen dein Zuhause. Deine eigenen Überwachungen heißen „Watch 1“, „Watch 2“ …"
         }
+      },
+      "access": {
+        "title": "Was darf Home Assistant in WatchFor ändern?",
+        "description": "Das kannst du später unter Konfigurieren ändern (du meldest dich erneut an).",
+        "menu_options": {
+          "access_write": "Lesen + Schreiben (empfohlen)",
+          "access_home_only": "Lesen + nur dieses Zuhause",
+          "access_read": "Nur lesen"
+        },
+        "menu_option_descriptions": {
+          "access_write": "Dieses Zuhause, deine Monitore, Vorfälle und Wartung: quittieren und pausieren direkt aus Home Assistant.",
+          "access_home_only": "Geringster Zugriff: Home Assistant ändert nur dieses Zuhause. Vorfälle quittierst und Monitore pausierst du in WatchFor.",
+          "access_read": "Deine Monitore in Home Assistant, aber kein Zuhause in WatchFor: Nichts überwacht dieses Zuhause von außen."
+        }
       }
     },
     "progress": {
@@ -153,7 +167,6 @@
       "invalid_server": "Verwende eine https://-Adresse (einfaches http nur für einen Server auf diesem Computer).",
       "invalid_auth": "Dieser Schlüssel funktioniert nicht. Stelle sicher, dass du den ganzen Schlüssel kopiert hast und er nicht widerrufen wurde.",
       "cannot_connect": "WatchFor ist nicht erreichbar. Prüfe die Internetverbindung von Home Assistant und versuche es erneut.",
-      "plan_limit": "Dafür braucht es {needed} Monitore, dein Tarif hat aber nur {free_slots} frei. Entferne ein paar Haken oder wähle einen größeren Tarif.",
       "unknown": "Etwas Unerwartetes ist schiefgelaufen. Versuche es erneut.",
       "homes_busy": "WatchFor ist gerade ausgelastet (zu viele Anfragen). Warte kurz und wähle erneut OK: Nichts wurde doppelt eingerichtet."
     },
@@ -177,13 +190,12 @@
       "oauth_implementation_unavailable": "Die Anmeldung mit WatchFor ist gerade nicht verfügbar. Verwende stattdessen einen API-Schlüssel."
     },
     "create_entry": {
-      "created": "WatchFor überwacht jetzt dein Zuhause. In WatchFor angelegt:\n{created}\n\nAlarme gehen dorthin, wohin auch deine WatchFor-Benachrichtigungen gehen (standardmäßig per E-Mail). Im [WatchFor-Dashboard]({dashboard_url}) kannst du Slack, Telegram, Discord, ntfy oder einen anderen der 16 Kanaltypen hinzufügen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
-      "created_partial": "WatchFor überwacht jetzt dein Zuhause. In WatchFor angelegt:\n{created}\n\nNicht angelegt:\n{failed}\n\nAlarme gehen dorthin, wohin auch deine WatchFor-Benachrichtigungen gehen (standardmäßig per E-Mail). Im [WatchFor-Dashboard]({dashboard_url}) kannst du Slack, Telegram, Discord, ntfy oder einen anderen der 16 Kanaltypen hinzufügen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
       "default": "WatchFor ist verbunden.",
       "created_home_more": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAußerdem angelegt:\n{created}\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen.",
       "created_home": "WatchFor überwacht **{home}** jetzt als ein Zuhause: eine Verbindung und ein Bericht für alle Überwachungen. [Das Zuhause in WatchFor öffnen]({home_url}).\n\nAlarme verschickt WatchFor selbst, sie kommen also auch an, wenn zu Hause Strom oder Internet ausfällt. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant jetzt fragt, Geräte zu benennen und Bereichen zuzuordnen, kannst du einfach **Überspringen und abschließen** wählen.",
-      "created_waiting": "Alle Zuhause deines Tarifs sind belegt, deshalb hat vorerst jeder Wächter wie bisher einen eigenen WatchFor-Monitor:\n{created}\n\nSobald ein Zuhause frei wird (entferne eines unter WatchFor › Zuhause oder wechsle in einen größeren Tarif), werden sie von selbst ein Zuhause. Bis dahin steht ein Hinweis unter Einstellungen › Reparaturen. [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen.",
-      "created_home_paused": "**{home}** ist in WatchFor, aber das Zuhause ist dort **pausiert**: Es gehen keine Alarme raus, bis du es fortsetzt ([Zuhause öffnen]({home_url})). Bis dahin erinnert dich Einstellungen › Reparaturen daran.\n\n[Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen."
+      "created_home_paused": "**{home}** ist in WatchFor, aber das Zuhause ist dort **pausiert**: Es gehen keine Alarme raus, bis du es fortsetzt ([Zuhause öffnen]({home_url})). Bis dahin erinnert dich Einstellungen › Reparaturen daran.\n\n[Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zu wählen, kannst du einfach **Überspringen und beenden** wählen.",
+      "created_no_home": "WatchFor Homes ist für deine Organisation noch nicht verfügbar, daher überwacht WatchFor dieses Zuhause noch nicht von außen. Deine Wächter werden in Home Assistant geprüft, und ein Hinweis unter Einstellungen › Reparaturen sagt Bescheid, wenn sich das ändert; Home Assistant fragt WatchFor einmal am Tag.\n\nAußerdem angelegt:\n{created}\n\n[WatchFor öffnen]({dashboard_url}). [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen.",
+      "created_read_only": "Deine WatchFor-Monitore sind jetzt in Home Assistant. Mit einer Nur-Lesen-Verbindung überwacht WatchFor dieses Zuhause nicht von außen.\n\n[WatchFor öffnen]({dashboard_url}). [Was dein Zuhause verlässt]({privacy_url}).\n\nWenn Home Assistant dich jetzt bittet, Geräte zu benennen und Bereiche zuzuweisen, kannst du einfach **Überspringen und fertigstellen** wählen."
     }
   },
   "options": {
@@ -193,24 +205,24 @@
         "menu_options": {
           "add_watch": "Wächter hinzufügen",
           "manage_watches": "Wächter bearbeiten oder entfernen",
-          "sensor_groups": "Sensorgruppen: WatchFor bewertet",
           "presets": "Eingebaute Wächter (online, Backups, Geräte, System, Zigbee)",
           "devices": "Gerätezustand und Zigbee",
           "monitors": "In Home Assistant angezeigte Monitore",
           "ai": "KI-Assistenten verbinden",
           "advanced": "Erweiterte Einstellungen",
-          "gone": "Wenn Sensoren verschwinden"
+          "gone": "Wenn Sensoren verschwinden",
+          "access": "Zugriff"
         },
         "menu_option_descriptions": {
           "add_watch": "Alarm von außen, wenn zu Hause etwas nicht stimmt – ein Wasserleck, eine offen gelassene Tür, ein zu warmer Gefrierschrank.",
           "manage_watches": "Die Regel eines Wächters ändern oder ihn entfernen.",
-          "sensor_groups": "Wächter, die WatchFor anhand der Sensorwerte bewertet, und welche Sensoren Home Assistant sendet.",
           "presets": "Die fertigen Wächter ein- oder ausschalten.",
           "devices": "Welche Integrationen der Gerätezustand überwacht, welche Überbleibsel ignoriert werden, Zigbee-Koordinatoren.",
           "monitors": "Welche WatchFor-Monitore hier zu Geräten werden, und das Dashboard in der Seitenleiste.",
           "ai": "Frag einen KI-Assistenten „Was ist ausgefallen?“ oder lass ihn Vorfälle quittieren.",
           "advanced": "Zeiten, Schwellenwerte, ignorierte Geräte und was beim Entfernen passiert.",
-          "gone": "Was ein Wächter tut, wenn ein Sensor gelöscht, umbenannt oder neu gekoppelt wird."
+          "gone": "Was ein Wächter tut, wenn ein Sensor gelöscht, umbenannt oder neu gekoppelt wird.",
+          "access": "Was Home Assistant in WatchFor ändern darf: Lesen + Schreiben, nur dieses Zuhause oder nur lesen."
         }
       },
       "add_watch": {
@@ -290,15 +302,11 @@
       },
       "watch_confirm": {
         "title": "Passt das so?",
-        "description": "**{preview}**\n\nDieser Wächter umfasst derzeit {count}. Beim Speichern wird ein WatchFor-Monitor angelegt."
+        "description": "**{preview}**\n\nDieser Wächter umfasst derzeit {count}. Beim Speichern kommt er zu den Prüfungen dieses Zuhauses in WatchFor."
       },
       "watch_confirm_private": {
         "title": "Passt das so?",
-        "description": "**{preview}**\n\nDieser Wächter umfasst derzeit {count}. Beim Speichern wird ein WatchFor-Monitor angelegt.\n\n🔒 Dieser Wächter umfasst eine Person, ein Smartphone oder einen Standortsensor. WatchFor erfährt nur, dass die Regel zutrifft – niemals, wo sich jemand aufhält."
-      },
-      "sensor_groups": {
-        "title": "Sensorgruppen: WatchFor bewertet",
-        "description": "WatchFor bewertet diese Wächter mit den in WatchFor eingerichteten Sensorgruppen (Wasserleck, Rauch, Batterien, Geräte offline …). Home Assistant sendet die Werte der aufgeführten Sensoren – alle paar Minuten, Änderungen bei Wasser, Rauch, Gas und CO sofort – und bewertet diese Wächter nicht mehr selbst. Jeder Name öffnet die Regeln dieses Wächters in WatchFor.\n\n{watches}\n\nPro Sensor gesendet: Name, Entitäts-ID (außer in den erweiterten Einstellungen ausgeschaltet), Bereich, Typ, Wert oder Zustand, Einheit und wann er sich geändert hat. Bewegungs-, Belegungs- und Anwesenheitssensoren und andere Sensoren ohne sendenswerten Wert: nur, ob sie online sind. Nie gesendet: Attribute, Personen, Telefone, Orte. [Was dein Zuhause verlässt]({privacy_url})"
+        "description": "**{preview}**\n\nDieser Wächter umfasst derzeit {count}. Beim Speichern kommt er zu den Prüfungen dieses Zuhauses in WatchFor.\n\n🔒 Dieser Wächter umfasst eine Person, ein Smartphone oder einen Standortsensor. WatchFor erfährt nur, dass die Regel zutrifft – niemals, wo sich jemand aufhält."
       },
       "manage_watches": {
         "title": "Wächter bearbeiten oder entfernen",
@@ -314,16 +322,14 @@
           "backups": "Backups",
           "device_health": "Gerätezustand",
           "system_health": "Systemzustand",
-          "zigbee": "Zigbee-Koordinator",
-          "remove_mode": "Wenn du einen ausschaltest"
+          "zigbee": "Zigbee-Koordinator"
         },
         "data_description": {
           "alive": "Alarmiert dich innerhalb von Minuten von außen, wenn Home Assistant, der Strom oder das Internet ausfällt. Geplante Neustarts lösen nie einen Alarm aus.",
           "backups": "Alarmiert, wenn ein automatisches Backup fehlschlägt oder 3 Tage lang keins gelungen ist. Setzt automatische Backups voraus (Einstellungen › System › Backups).",
           "device_health": "Alarmiert, wenn Geräte ausfallen oder eine Batterie schwach wird (Grenzwerte unter „Erweiterte Einstellungen“).",
           "system_health": "Alarmiert, wenn Updates 2 Wochen lang warten, Reparaturen offen sind oder eine Integration nicht geladen werden kann.",
-          "zigbee": "Ein Alarm, wenn die Zigbee2MQTT-Bridge oder ZHA 2 Minuten lang ausfällt; der Gerätezustand listet dann nicht jedes einzelne Zigbee-Gerät auf.",
-          "remove_mode": "Was mit dem WatchFor-Monitor eines ausgeschalteten Wächters passiert."
+          "zigbee": "Ein Alarm, wenn die Zigbee2MQTT-Bridge oder ZHA 2 Minuten lang ausfällt; der Gerätezustand listet dann nicht jedes einzelne Zigbee-Gerät auf."
         }
       },
       "devices": {
@@ -398,9 +404,7 @@
           "assist_actions": "Assist darf Änderungen vornehmen",
           "voice_acknowledge": "Sprachassistenten dürfen Vorfälle quittieren",
           "report_ok_items": "Fehlerfreie Sensoren in Berichte aufnehmen",
-          "send_entity_ids": "Entitäts-IDs mit den Sensorwerten senden",
           "poll_interval": "WatchFor abfragen alle",
-          "silence_minutes": "Alarmieren, wenn Home Assistant länger still ist als",
           "restart_grace_minutes": "Ein geplanter Neustart darf höchstens dauern",
           "unavailable_minutes": "Ein Gerät gilt als ausgefallen nach",
           "include_unknown": "„Unbekannt“ auch als ausgefallen zählen",
@@ -419,9 +423,7 @@
           "assist_actions": "Erlaubt einem KI-Assistenten, Vorfälle zu quittieren, Wartungen zu starten und Wächter einzurichten, wenn ein Home-Assistant-Administrator darum bittet. Er fragt vorher nach, aber Text aus WatchFor könnte ihn täuschen – schalte das nur ein, wenn du es brauchst. Aus: Er kann WatchFor nur lesen.",
           "voice_acknowledge": "Sprachassistenten wissen nicht, wer spricht, daher können sie WatchFor standardmäßig nur lesen. Schalte das ein, damit sie auch Vorfälle quittieren können – sonst nichts.",
           "report_ok_items": "Jeder Bericht an WatchFor listet die überwachten Sensoren mit Problem auf; ist das an, auch die fehlerfreien (Name, Bereich, Zustand), bis 10 KB. Aus: nur Probleme und Anzahlen.",
-          "send_entity_ids": "Nur für Wächter, die WatchFor bewertet (Sensorgruppen): Die Berichte enthalten die Entitäts-ID jedes Sensors (z. B. binary_sensor.kitchen_leak), das hilft dem Support. Aus: nur ein nicht rückverfolgbarer Schlüssel (Namen werden weiter gesendet).",
           "poll_interval": "Wie oft Home Assistant WatchFor nach Neuigkeiten fragt (alle 60 s ≈ 1–2 Anfragen pro Minute).",
-          "silence_minutes": "Der Wächter „Home Assistant online“ alarmiert, wenn WatchFor so lange nichts hört. Mit diesen Einstellungen und Ihrem Tarif alarmiert WatchFor nach etwa {alive_detect} Min. ohne Kontakt.",
           "restart_grace_minutes": "Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst.",
           "unavailable_minutes": "Der Gerätezustand zählt ein Gerät als ausgefallen, wenn es so lange nicht verfügbar ist.",
           "include_unknown": "Manche Integrationen zeigen „Unbekannt“ statt „Nicht verfügbar“, wenn ein Gerät ausgefallen ist.",
@@ -430,8 +432,8 @@
           "exclude_devices": "Werden nie vom Gerätezustand gezählt – z. B. ein Gerät, das du absichtlich ausgesteckt hast.",
           "update_days": "Der Systemzustand alarmiert, wenn ein Update länger wartet.",
           "backup_max_age_hours": "Der Wächter „Backups“ alarmiert, wenn das letzte erfolgreiche automatische Backup älter ist.",
-          "extra_tags": "Werden jedem WatchFor-Monitor hinzugefügt, den diese Home-Assistant-Instanz anlegt, z. B. um mehrere Zuhause zu gruppieren.",
-          "remove_mode": "Was mit den WatchFor-Monitoren passiert, die diese Home-Assistant-Instanz angelegt hat.",
+          "extra_tags": "Werden den Prüfungen von außen hinzugefügt, die diese Home-Assistant-Instanz anlegt, z. B. um mehrere Zuhause zu gruppieren.",
+          "remove_mode": "Was mit diesem Zuhause und den Prüfungen von außen in WatchFor passiert.",
           "battery_critical": "Eine Batterie mit diesem Stand oder weniger ist kritisch: WatchFor meldet es sofort. Darf nicht höher sein als die Grenze für schwache Batterien.",
           "battery_critical_safety": "Dasselbe für Batterien von Wasser-, Rauch-, Gas- und Türsensoren, die eine Sicherheitsüberwachung abdeckt: Sie warnen früher.",
           "private_mode": "Berichte enthalten nur Probleme und Zahlen: keine Sensor-, Geräte- oder Raumnamen, keine Entitäts-IDs, keine Batterieprozente, und deine eigenen Überwachungen heißen „Watch 1“, „Watch 2“ … Ein Alarm lautet dann „Wasserleck · 1 sensor reports a problem“, und welcher es ist, siehst du in Home Assistant."
@@ -440,7 +442,7 @@
       },
       "gone": {
         "title": "Wenn Sensoren verschwinden",
-        "description": "Ein Sensor kann aus Home Assistant verschwinden: ein Gerät entfernt, eine Integration ersetzt (ZHA → Zigbee2MQTT), eine Entität umbenannt. Einem umbenannten Sensor folgt der Wächter von selbst; für die anderen Fälle entscheidest du hier.\n\nEin Vorfall funktioniert wie eine Aufgabe: Er bleibt offen, bis du den Sensor ersetzt, ihn aus dem Wächter entfernst oder den Wächter auf einen Sensor warten lässt. Löst du ihn in WatchFor, zählt das als „Auf einen Sensor warten“: Der Wächter wartet dann still, sein WatchFor-Monitor ist pausiert. Bei „Nur Benachrichtigung in Home Assistant“ wartet der Wächter sofort auf einen Sensor, und unter Reparaturen wirst du gefragt, was zu tun ist.\n\n{home_note}",
+        "description": "Ein Sensor kann aus Home Assistant verschwinden: ein Gerät entfernt, eine Integration ersetzt (ZHA → Zigbee2MQTT), eine Entität umbenannt. Einem umbenannten Sensor folgt der Wächter von selbst; für die anderen Fälle entscheidest du hier.\n\nDer Bericht des Zuhauses nennt die verschwundenen Sensoren, bis du den Sensor ersetzt, ihn aus dem Wächter entfernst oder den Wächter auf einen Sensor warten lässt (seine Prüfung ist dann in WatchFor pausiert, der Verlauf bleibt erhalten). Bei „Nur Benachrichtigung in Home Assistant“ wartet der Wächter sofort auf einen Sensor, und unter Reparaturen wirst du gefragt, was zu tun ist.\n\n{home_note}",
         "data": {
           "gone_all": "Alle Sensoren eines Wächters sind weg",
           "gone_some": "Einige Sensoren eines Wächters sind weg",
@@ -476,14 +478,15 @@
         "data": {
           "replacement": "Neuer Sensor"
         }
+      },
+      "access": {
+        "title": "Zugriff",
+        "description": "Jetzt: **{current}**. Um das zu ändern, meldest du dich erneut bei WatchFor an und wählst dort den Zugriff. Sende ab, um zu starten."
       }
     },
     "error": {
       "attribute_private": "Standortattribute (Breitengrad, Adresse, …) können nicht überwacht werden – sie würden dein Zuhause verlassen.",
       "target_required": "Wähle mindestens eine Entität, ein Gerät, einen Bereich, eine Etage, ein Label oder eine Integration.",
-      "plan_limit": "Dein WatchFor-Tarif hat keinen freien Monitor mehr. Entferne einen Wächter oder wähle einen größeren Tarif.",
-      "forbidden": "WatchFor hat abgelehnt: Dieser Schlüssel oder dieses Konto darf keine Monitore anlegen (braucht Schreibzugriff).",
-      "cannot_connect": "WatchFor ist nicht erreichbar. Versuche es erneut.",
       "critical_above_low": "Eine kritische Grenze darf nicht höher sein als die Grenze für schwache Batterien.",
       "safety_below_critical": "Die Grenze für Sicherheitssensoren darf nicht unter der kritischen Grenze liegen."
     },
@@ -493,7 +496,8 @@
       "mcp_failed": "Die Anmeldung konnte nicht vorbereitet werden: {error}",
       "not_loaded": "WatchFor läuft gerade nicht (prüfe die Verbindung), daher können Wächter nicht geändert werden.",
       "nothing_gone": "Nichts zu beheben: Die Sensoren sind zurück, oder der Wächter wurde geändert.",
-      "failed": "Der Wächter konnte nicht geändert werden: {error}"
+      "failed": "Der Wächter konnte nicht geändert werden: {error}",
+      "reauth_started": "Home Assistant bittet dich, dich erneut bei WatchFor anzumelden: Öffne die Benachrichtigung in den Einstellungen."
     }
   },
   "selector": {
@@ -553,16 +557,14 @@
     "watch_action": {
       "options": {
         "edit": "Bearbeiten",
-        "remove_delete": "Entfernen und seinen WatchFor-Monitor löschen",
-        "remove_pause": "Entfernen und seinen WatchFor-Monitor pausieren (Verlauf bleibt)",
-        "remove_keep": "Entfernen, WatchFor-Monitor behalten",
-        "fix_sensors": "Fehlende Sensoren beheben"
+        "fix_sensors": "Fehlende Sensoren beheben",
+        "remove": "Entfernen"
       }
     },
     "remove_mode": {
       "options": {
-        "delete": "Die angelegten Monitore löschen",
-        "pause": "Sie pausieren (Verlauf bleibt)",
+        "delete": "Das Zuhause und die angelegten Prüfungen löschen",
+        "pause": "Das Zuhause pausieren (Verlauf bleibt)",
         "keep": "Weiterlaufen lassen"
       }
     },
@@ -952,40 +954,9 @@
       "title": "{limit} von {total} WatchFor-Monitoren angezeigt",
       "description": "{organization} hat {total} Monitore; Home Assistant zeigt die ersten {limit}, um schlank zu bleiben. Wähle unter WatchFor → Konfigurieren → In Home Assistant angezeigte Monitore weniger aus (zum Beispiel nur Monitore mit dem Tag home-assistant)."
     },
-    "plan_limit": {
-      "title": "WatchFor-Tarif ausgeschöpft",
-      "description": "WatchFor konnte keinen Monitor für {organization} anlegen: {error}\n\nEntferne einen Wächter unter „Konfigurieren“ oder wähle einen größeren WatchFor-Tarif; Home Assistant versucht es beim nächsten Neustart oder Neuladen erneut."
-    },
     "watch_entities_missing": {
       "title": "„{watch}“ überwacht Entitäten, die es nicht mehr gibt",
       "description": "Der Wächter „{watch}“ nennt {count} Entitäten, die Home Assistant nicht mehr hat: {entities}. Sie wurden entfernt oder umbenannt, also prüft sie niemand. Der Wächter beurteilt weiter die übrigen Entitäten; ist keine mehr übrig, meldet er WatchFor ein Problem.\n\nÖffnen Sie *Einstellungen › Geräte & Dienste › WatchFor › Konfigurieren › Wächter bearbeiten oder entfernen* und wählen Sie die Entitäten neu aus."
-    },
-    "heartbeat_failed": {
-      "title": "WatchFor-Monitor konnte nicht angelegt werden",
-      "description": "Das Anlegen eines Monitors für {organization} ist fehlgeschlagen: {error}\n\nLade die Integration neu, um es erneut zu versuchen."
-    },
-    "heartbeat_missing": {
-      "title": "WatchFor-Monitor für „{watch}“ wurde gelöscht",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Neu anlegen?",
-            "description": "Der WatchFor-Monitor hinter „{watch}“ existiert nicht mehr, daher kann dieser Wächter nicht alarmieren. Einen neuen anlegen?"
-          },
-          "init": {
-            "title": "Der WatchFor-Monitor von „{watch}“ wurde gelöscht",
-            "description": "Der WatchFor-Monitor hinter „{watch}“ existiert nicht mehr, daher kann dieser Wächter nicht alarmieren.",
-            "menu_options": {
-              "confirm": "Monitor neu anlegen",
-              "remove_watch": "Wächter entfernen"
-            }
-          }
-        },
-        "abort": {
-          "failed": "Anlegen fehlgeschlagen: {error}",
-          "reports_through_home": "Nichts zu tun: „{watch}“ meldet jetzt über das Zuhause in WatchFor, der alte Monitor wird nicht mehr gebraucht."
-        }
-      }
     },
     "entry_down": {
       "title": "{name} startet nicht: {devices} ohne Verbindung",
@@ -1113,15 +1084,14 @@
         "step": {
           "init": {
             "title": "{watch} wartet auf einen Sensor",
-            "description": "Alle Sensoren von „{watch}“ haben Home Assistant verlassen, daher wartet der Wächter auf einen Sensor: Nichts wird geprüft, sein WatchFor-Monitor ist pausiert, der Verlauf bleibt erhalten.",
+            "description": "Alle Sensoren von „{watch}“ haben Home Assistant verlassen, daher wartet der Wächter auf einen Sensor: Nichts wird geprüft, seine Prüfung ist in WatchFor pausiert, der Verlauf bleibt erhalten.",
             "menu_options": {
               "pick": "Sensor wählen…",
               "keep_waiting": "Weiter warten (keine Erinnerungen mehr)",
-              "remove_delete": "Entfernen und seinen WatchFor-Monitor löschen",
-              "remove_pause": "Entfernen und seinen WatchFor-Monitor pausieren (Verlauf bleibt)"
+              "remove": "Wächter entfernen"
             },
             "menu_option_descriptions": {
-              "pick": "Der Wächter prüft ihn ab jetzt; sein WatchFor-Monitor läuft wieder.",
+              "pick": "Der Wächter prüft ihn ab jetzt; seine Prüfung in WatchFor läuft weiter.",
               "keep_waiting": "Für den Fall, dass du später einen neuen Sensor koppelst."
             }
           },
@@ -1188,7 +1158,7 @@
         "step": {
           "init": {
             "title": "Neuen Sensor verwenden?",
-            "description": "`{entity_id}` scheint dasselbe Gerät zu sein, auf das der Wächter wartet. Verwenden? Der Wächter prüft es dann, und sein WatchFor-Monitor läuft wieder."
+            "description": "`{entity_id}` scheint dasselbe Gerät zu sein, auf das der Wächter wartet. Verwenden? Der Wächter prüft es dann, und seine Prüfung in WatchFor läuft weiter."
           }
         },
         "abort": {
@@ -1203,7 +1173,7 @@
         "step": {
           "init": {
             "title": "{old} wieder prüfen?",
-            "description": "`{entity_id}` ist genau der Sensor, auf den der Wächter wartet, und wieder in Home Assistant. Wieder prüfen? Der Wächter prüft ihn dann, und sein WatchFor-Monitor läuft wieder."
+            "description": "`{entity_id}` ist genau der Sensor, auf den der Wächter wartet, und wieder in Home Assistant. Wieder prüfen? Der Wächter prüft ihn dann, und seine Prüfung in WatchFor läuft weiter."
           }
         },
         "abort": {
@@ -1286,19 +1256,15 @@
     },
     "home_waiting_for_slot": {
       "title": "Dein WatchFor-Zuhause wartet auf einen freien Platz",
-      "description": "Der WatchFor-Tarif von {organization} hat keinen freien Platz für ein Zuhause, deshalb überwacht WatchFor dieses Zuhause noch nicht als ein Zuhause. Überwachungen, die schon einen eigenen WatchFor-Monitor hatten, behalten ihn bis dahin. Gib einen Platz frei oder wechsle den Tarif; Home Assistant stellt dann von selbst um."
-    },
-    "home_claim_blocked": {
-      "title": "WatchFor konnte die Überwachungen dieses Zuhauses noch nicht zusammenführen",
-      "description": "{reason}\n\nWatchFor hat nichts geändert: Jeder Wächter behält seinen eigenen WatchFor-Monitor und alarmiert wie bisher. Sieh dir deine Zuhause in WatchFor an ({url}); Home Assistant versucht es alle paar Stunden erneut."
+      "description": "Im WatchFor-Tarif von {organization} ist kein Platz für ein Zuhause frei, daher überwacht WatchFor dieses Zuhause noch nicht. Gib einen Platz frei oder wechsle den Tarif; das Zuhause startet von selbst."
     },
     "home_unmerged": {
-      "title": "Dieses Zuhause ist in WatchFor kein einzelnes Zuhause mehr",
+      "title": "Dieses Zuhause wurde aus WatchFor entfernt",
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Die Überwachungen wieder zu einem Zuhause zusammenführen?",
-            "description": "Das Zuhause von {organization} ist nicht mehr in WatchFor: Es wurde wieder in Monitore pro Wächter aufgeteilt oder gelöscht. Aufgeteilt meldet jeder Wächter wieder an seinen eigenen WatchFor-Monitor. Gelöscht überwacht nichts dieses Zuhause von außen, bis du die Wächter wieder gruppierst. Sende das Formular ab, um wieder ein Zuhause daraus zu machen, oder ignoriere dies, damit alles bleibt, wie es ist."
+            "title": "Dieses Zuhause wieder zu WatchFor hinzufügen?",
+            "description": "Das Zuhause von {organization} wurde aus WatchFor entfernt, daher überwacht es nichts von außen. Sende ab, um es wieder hinzuzufügen, oder ignoriere das, um es draußen zu lassen."
           }
         },
         "abort": {
@@ -1311,8 +1277,8 @@
       "description": "Das Zuhause von {organization} ist in WatchFor pausiert, daher gibt es dafür keine Alarme, auch nicht, wenn Home Assistant offline geht. Home Assistant meldet weiter. Setze es in WatchFor fort ([Zuhause öffnen]({url})); Verlauf und Einstellungen bleiben erhalten."
     },
     "home_too_many_checks": {
-      "title": "Mehr als 64 Prüfungen für ein Zuhause",
-      "description": "Ein WatchFor-Zuhause meldet höchstens {limit} Prüfungen, dieses hat {count}. Die ersten {limit} kommen in den Bericht des Zuhauses; die übrigen {left} behalten ihren eigenen WatchFor-Monitor, falls sie einen hatten, und werden sonst nicht von außen überwacht. Entferne unter „Konfigurieren“ ein paar Wächter, damit alles ins Zuhause passt."
+      "title": "Nicht an WatchFor gesendete Wächter: {count}",
+      "description": "Ein WatchFor-Zuhause hat höchstens {limit} Prüfungen. Diese Wächter liegen über der Grenze und werden nicht an WatchFor gesendet, daher überwacht sie nichts von außen: {watches}.\n\nEntferne oder kombiniere unter Konfigurieren Wächter, damit sie gesendet werden."
     },
     "new_safety_sensor": {
       "title": "Neuer Sensor {sensor}: in „{watch}“ überwachen?",
@@ -1340,6 +1306,10 @@
     "screenshot_refused": {
       "title": "Ein Bildschirmfoto von WatchFor wurde nicht geladen",
       "description": "WatchFor hat Home Assistant für {monitor} einen Link zu einem Bildschirmfoto gegeben, der nicht auf WatchFors eigenem Speicher liegt ({host}). Home Assistant hat ihn deshalb nicht geöffnet und zeigt weiter das letzte Bildschirmfoto. Dieser Hinweis verschwindet, sobald ein Bildschirmfoto lädt."
+    },
+    "homes_unavailable": {
+      "title": "WatchFor Homes ist für deine Organisation noch nicht verfügbar",
+      "description": "WatchFor Homes ist für {organization} noch nicht verfügbar, daher überwacht WatchFor dieses Zuhause nicht von außen. Deine Wächter werden weiter in Home Assistant geprüft, und deine Monitore funktionieren weiter.\n\nBleib bis dahin bei WatchFor für Home Assistant 0.6.x. Home Assistant fragt WatchFor einmal am Tag erneut; dieser Hinweis verschwindet, sobald das Zuhause eingerichtet ist."
     }
   },
   "services": {

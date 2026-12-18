@@ -3,7 +3,7 @@
 import { collectExpiries, isAliveWatch, watchDetails, type Expiry, type WatchDetails } from "./groups";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
-import { collectItems, isRecovering, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
+import { collectItems, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
 import type { StatusPayload, WfEntry } from "./types";
 import type { KpiFilter } from "./viewstate";
@@ -20,10 +20,8 @@ export interface IncidentRow {
   url: string | null;
   reason: string | null;
   monitorName: string | null;
-  /** The watch, monitor or server the incident belongs to (null when it isn't on the dashboard). */
+  /** The monitor the incident belongs to (null when it isn't on the dashboard). */
   source: Item | null;
-  /** Its watch is OK again and reported so: WatchFor is closing it. */
-  recovering: boolean;
 }
 
 export interface Base {
@@ -145,10 +143,7 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
 
 export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
   const byMonitor = new Map<string, Item>();
-  for (const i of items) {
-    if (i.kind === "monitors") byMonitor.set(`${i.entryId}|${i.id}`, i);
-    else if (i.kind === "watches" && i.w.monitor_id) byMonitor.set(`${i.entryId}|${i.w.monitor_id}`, i);
-  }
+  for (const i of items) if (i.kind === "monitors") byMonitor.set(`${i.entryId}|${i.id}`, i);
   const rows: IncidentRow[] = [];
   const seen = new Set<string>();
   for (const e of payload.entries ?? []) {
@@ -171,11 +166,10 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
         reason: x.reason ?? null,
         monitorName: x.monitor_name ?? null,
         source,
-        recovering: isRecovering(source),
       });
     }
   }
-  // Older integrations: only the incidents on monitors/watches in the payload.
+  // Older integrations: only the incidents on monitors in the payload.
   for (const i of items) {
     const inc = itemIncident(i);
     if (!inc) continue;
@@ -194,7 +188,6 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       reason: null,
       monitorName: i.name,
       source: i,
-      recovering: isRecovering(i),
     });
   }
   const started = (r: IncidentRow) => toMillis(r.startedAt) ?? 0;
@@ -259,14 +252,14 @@ export function pulseState(base: Base, available = true): { state: PulseState; p
     else warning = true;
   }
   for (const r of base.incidents) {
-    if (r.acknowledged || r.recovering) continue;
+    if (r.acknowledged) continue;
     if (isCritical(r.severity)) problem = true;
     else warning = true;
   }
   if (problem) return { state: "problem", ping: true };
   if (warning) return { state: "warning", ping: true };
   if (base.expiries.some((e) => isExpiringSoon(e.days))) return { state: "warning", ping: false };
-  if (base.incidents.some((r) => !r.recovering)) return { state: "acked", ping: false };
+  if (base.incidents.length) return { state: "acked", ping: false };
   const running = base.items.some((i) => i.severity !== "paused");
   return running ? { state: "ok", ping: false } : { state: "none", ping: false };
 }
@@ -310,10 +303,9 @@ export interface HomeHealth {
   worst: Item | null;
   /** Failing watches WatchFor treats as critical (red); the rest are warnings (amber). */
   critical: number;
-  /** Neither OK nor failing, by why (their names, so the counts say which): not checked yet, waiting for a sensor, paused in WatchFor. */
+  /** Neither OK nor failing, by why (their names, so the counts say which): not checked yet, waiting for a sensor. */
   pending: string[];
   waiting: string[];
-  paused: string[];
 }
 
 /**
@@ -321,7 +313,7 @@ export interface HomeHealth {
  * disagree. Every watch counts — "Home Assistant online" too: the panel shows it and the KPI filter selects it.
  */
 export function homeHealth(items: readonly Item[]): HomeHealth {
-  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], paused: [] };
+  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [] };
   for (const i of items) {
     if (i.kind !== "watches") continue;
     h.total++;
@@ -332,7 +324,6 @@ export function homeHealth(items: readonly Item[]): HomeHealth {
       if (!worst || (isAliveWatch(worst.w) && !isAliveWatch(i.w))) h.worst = i;
     } else if (i.watchState === "ok") h.ok++;
     else if (i.w.waiting) h.waiting.push(i.name);
-    else if (i.w.paused_in_watchfor) h.paused.push(i.name);
     else h.pending.push(i.name);
   }
   return h;

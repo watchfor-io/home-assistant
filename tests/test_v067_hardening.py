@@ -15,7 +15,6 @@ import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -27,6 +26,7 @@ from custom_components.watchfor.api import (
     Monitor,
     WatchForConnectionError,
     WatchForError,
+    WatchForNotFoundError,
 )
 from custom_components.watchfor.const import (
     CONF_HOME,
@@ -36,39 +36,24 @@ from custom_components.watchfor.const import (
     page_link,
     server_link,
 )
-from custom_components.watchfor.heartbeats import DATA_ALIVE
 from custom_components.watchfor.history import async_watch_incidents
-from custom_components.watchfor.home import (
-    MODE_HOME,
-    async_get_home_pinger,
-    home_data,
-)
-from custom_components.watchfor.repairs import (
-    RecreateHeartbeatFlow,
-    RegroupHomeFlow,
-    WaitingWatchFlow,
-    Z2mAvailabilityFlow,
-)
+from custom_components.watchfor.home import async_get_home_pinger, home_data
+from custom_components.watchfor.repairs import RegroupHomeFlow, Z2mAvailabilityFlow
 from custom_components.watchfor.z2m import Z2mError, local_url
 
 from .conftest import (
+    HOME_ID,
     ORG_NAME,
     SERVER,
-    WATCH_KEY,
     MockClient,
+    entry_data,
     entry_options,
     make_config_entry,
+    make_home,
     make_plan,
     setup_entry,
 )
 from .test_config_flow import PACKAGE_OFF, _api_key_to_package, _oauth_entry
-from .test_home import (  # noqa: F401
-    HOME_ID,
-    home_entry_data,
-    home_ping,
-    leak_home,
-    make_home,
-)
 from .test_onboarding import _choose, _watched, homes  # noqa: F401
 
 # What a WatchFor organization, a monitor or an error could be called.
@@ -78,6 +63,18 @@ EVIL = (
 )
 SAFE = markdown_text(EVIL)
 HOME_PAGE = f"{SERVER}/dashboard/organization/homes/{HOME_ID}"
+
+
+def home_entry_data(**home: Any) -> dict[str, Any]:
+    """An entry with its home registered (active), with these changes."""
+    data = entry_data()
+    data[CONF_HOME] = {**data[CONF_HOME], **home}
+    return data
+
+
+async def a_home(hass: HomeAssistant, **home: Any) -> MockConfigEntry:
+    """The default entry (its home registered), set up."""
+    return await setup_entry(hass, make_config_entry(data=home_entry_data(**home)))
 
 
 @pytest.fixture
@@ -192,17 +189,20 @@ def test_zigbee2mqtt_links_are_pages_only() -> None:
 async def test_issues_name_the_organization_as_text(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
-    """Too many monitors, a failed or refused heartbeat: escaped text."""
+    """Too many monitors, no homes yet, watches over the limit: escaped text."""
     entry = init_integration
     hass.config_entries.async_update_entry(entry, title=EVIL)
     entry.runtime_data.coordinator._update_scope_issue(500, True)
     escaped(placeholders(hass, f"too_many_monitors_{entry.entry_id}")["organization"])
-    heartbeats = entry.runtime_data.heartbeats
-    for plan_limit in (True, False):
-        heartbeats._issue_heartbeat_failed(WatchForError(EVIL), plan_limit=plan_limit)
-        found = placeholders(hass, f"heartbeat_failed_{entry.entry_id}")
-        escaped(found["organization"])
-        escaped(found["error"])
+    home = entry.runtime_data.heartbeats.home
+    home._unavailable_issue()
+    escaped(placeholders(hass, f"homes_unavailable_{entry.entry_id}")["organization"])
+    # A watch named like WatchFor text, over the 64 checks: its name as text.
+    with patch.object(type(home), "over_limit", return_value=[EVIL, "Freezer"]):
+        home._sync_limit_issue()
+    found = placeholders(hass, f"home_too_many_checks_{entry.entry_id}")
+    escaped(found["watches"])
+    assert found["count"] == "2"
 
 
 async def test_fix_flows_show_errors_as_text(
@@ -210,18 +210,6 @@ async def test_fix_flows_show_errors_as_text(
 ) -> None:
     """WatchFor's (or Zigbee2MQTT's) error in a fix flow is text."""
     entry = init_integration
-    mock_client.create_heartbeat.side_effect = WatchForError(EVIL)
-    flow = flow_of(RecreateHeartbeatFlow, hass, entry.entry_id, "backups", "Backups")
-    result = await flow.async_step_confirm({})
-    assert result["reason"] == "failed"
-    escaped(result["description_placeholders"]["error"])
-
-    mock_client.delete_monitor.side_effect = WatchForError(EVIL)
-    flow = flow_of(WaitingWatchFlow, hass, entry.entry_id, WATCH_KEY)
-    result = await flow.async_step_remove_delete()
-    assert result["reason"] == "failed"
-    escaped(result["description_placeholders"]["error"])
-
     tip = MagicMock()
     tip.async_enable = AsyncMock(side_effect=Z2mError(EVIL))
     tip.async_restart = AsyncMock(side_effect=Z2mError(EVIL))
@@ -243,13 +231,9 @@ async def test_home_issues_and_links(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
 ) -> None:
     """Paused, waiting, gone: the organization as text, the link our own."""
-    entry = await leak_home(
-        hass, freezer, dashboard_url="https://evil.example/dashboard/homes/x"
-    )
+    entry = await a_home(hass, dashboard_url="https://evil.example/dashboard/homes/x")
     hass.config_entries.async_update_entry(entry, title=EVIL)
     home = entry.runtime_data.heartbeats.home
     # The card and the watch's "All incidents" never get the foreign link.
@@ -274,11 +258,9 @@ async def test_options_home_note_never_links_elsewhere(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
 ) -> None:
     """A home link from another host (or one that breaks Markdown): ours instead."""
-    entry = await leak_home(hass, freezer)
+    entry = await a_home(hass)
     for foreign in (
         "https://evil.example/homes/1",
         f"{SERVER}/x)[Click here](https://evil.example",
@@ -313,9 +295,7 @@ def test_alive_period_from_post_homes_is_clamped() -> None:
         (0, {"alive_seconds": "junk"}, 60),
         (0, {}, 60),
     ):
-        data = home_data(
-            make_home(alive_seconds=given), mode=MODE_HOME, previous=previous
-        )
+        data = home_data(make_home(alive_seconds=given), previous=previous)
         assert data["alive_seconds"] == expected, (given, previous)
 
 
@@ -323,30 +303,17 @@ async def test_home_pinger_clamps_and_names_the_server(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
 ) -> None:
     """A stored period out of bounds is clamped; every home ping names the server."""
-    entry = await setup_entry(
-        hass, make_config_entry(data=home_entry_data(alive_seconds=1))
-    )
+    entry = await a_home(hass, alive_seconds=1)
     pinger = async_get_home_pinger(hass, entry.entry_id)
     assert pinger is not None
     assert pinger.period == 60
     assert pinger.server == SERVER
-    assert home_ping.await_count > 0
-    assert {call.kwargs["server"] for call in home_ping.await_args_list} == {SERVER}
-    # Unloaded while the pings are still patched.
-    assert await hass.config_entries.async_unload(entry.entry_id)
-
-
-async def test_alive_pings_name_the_server(
-    hass: HomeAssistant, init_integration: MockConfigEntry, mock_send_ping: AsyncMock
-) -> None:
-    """The legacy online heartbeat and the watches' pings: only to the server."""
-    pinger = hass.data[DATA_ALIVE][init_integration.entry_id]
-    assert pinger.server == SERVER
     assert mock_send_ping.await_count > 0
     assert {c.kwargs["server"] for c in mock_send_ping.await_args_list} == {SERVER}
+    # Unloaded while the pings are still patched.
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 # ------------------------------------------------------------- setup steps
@@ -382,8 +349,8 @@ async def test_setup_shows_watchfor_text_as_text(
     escaped(result["description_placeholders"]["result"])
     hass.config_entries.flow.async_abort(result["flow_id"])
 
-    # Reachable: the region's name; then a monitor WatchFor names and a
-    # heartbeat it refuses.
+    # Reachable: the region's name; then a monitor WatchFor names (no homes
+    # for this organization yet: the entry is made without one).
     mock_client.run_diagnostic.return_value = {"success": True}
     mock_client.list_locations.return_value = {
         "data": [{"id": "x-1", "region": EVIL, "country_code": "LT"}]
@@ -393,7 +360,7 @@ async def test_setup_shows_watchfor_text_as_text(
     mock_client.create_monitor.return_value = Monitor.from_api(
         {"id": "o1", "name": EVIL, "type": "http"}
     )
-    mock_client.create_heartbeat.side_effect = WatchForError(EVIL)
+    mock_client.create_home.side_effect = WatchForNotFoundError("x", status=404)
     result = await _api_key_to_package(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**PACKAGE_OFF, "alive": True, "check_reachable": True}
@@ -404,10 +371,9 @@ async def test_setup_shows_watchfor_text_as_text(
         result["flow_id"], {"outside_checks": True}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["description"] == "created_partial"
+    assert result["description"] == "created_no_home"
     escaped(result["description_placeholders"]["created"])
-    escaped(result["description_placeholders"]["failed"])
-    assert not re.search(r"\n[^•]", result["description_placeholders"]["failed"])
+    assert not re.search(r"\n[^•]", result["description_placeholders"]["created"])
 
 
 @pytest.mark.usefixtures("auto_share_names", "no_entry_setup")
@@ -501,60 +467,33 @@ async def test_metrics_that_cant_be_read_keep_the_last_numbers(
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
 
-async def test_a_refused_ping_is_never_silent(
+async def test_a_refused_home_ping_is_never_silent(
     hass: HomeAssistant,
-    init_integration: MockConfigEntry,
+    mock_client: MockClient,
     mock_send_ping: AsyncMock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Legacy: the online heartbeat and a watch's report; gone when both deliver."""
-    entry = init_integration
+    """A home: its alive ping and its report; gone when a ping goes out."""
+    entry = await a_home(hass)
     hass.config_entries.async_update_entry(entry, title=EVIL)
     issue_id = f"ping_refused_{entry.entry_id}"
-    pinger = hass.data[DATA_ALIVE][entry.entry_id]
-    manager = entry.runtime_data.heartbeats
-    runner = manager.runners[WATCH_KEY]
+    pinger = async_get_home_pinger(hass, entry.entry_id)
+    assert pinger is not None
     mock_send_ping.side_effect = REFUSED
-    await pinger._ping()
+    await pinger._run()
     assert pinger.last_error == "ping_url_refused"
     found = placeholders(hass, issue_id)
     escaped(found["organization"])
     assert found["server"] == "https:\\/\\/watchfor.io"
     assert caplog.text.count("ping address outside https://watchfor.io") == 1
     assert "/p/" not in caplog.text
-    assert not await manager._ping(runner, ok=True, body="OK")
-    # Still one note, still one warning.
-    assert caplog.text.count("ping address outside") == 1
-
-    mock_send_ping.side_effect = None
-    await pinger._ping()
-    # The watch's own address still waits for a delivered report.
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
-    assert await manager._ping(runner, ok=True, body="OK")
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
-
-
-async def test_a_refused_home_ping_is_never_silent(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """A home: its alive ping and its report; gone when a ping goes out."""
-    entry = await leak_home(hass, freezer)
-    issue_id = f"ping_refused_{entry.entry_id}"
-    pinger = async_get_home_pinger(hass, entry.entry_id)
-    assert pinger is not None
-    home_ping.side_effect = REFUSED
-    await pinger._run()
-    assert pinger.last_error == "ping_url_refused"
-    assert placeholders(hass, issue_id)["server"] == "https:\\/\\/watchfor.io"
     home = entry.runtime_data.heartbeats.home
     await home._async_send(time.monotonic())
     assert home.last_error == "ping_url_refused"
     assert home.last_result == "not_sent"
-    home_ping.side_effect = None
+    # Still one note, still one warning.
+    assert caplog.text.count("ping address outside") == 1
+    mock_send_ping.side_effect = None
     await pinger._run()
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
     assert await hass.config_entries.async_unload(entry.entry_id)

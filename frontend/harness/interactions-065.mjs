@@ -298,18 +298,12 @@ async function leaves(pg, name, path) {
   await pg.waitForTimeout(700);
   const pick = hh.locator("watchfor-detail watchfor-gone .pick");
   check("Choose sensors → the watch's sensor picker, open", (await pick.count()) === 1 && (await pick.isVisible()));
-  // The paused watch's box has a Resume (it is in Ignored & paused too).
+  // 0.7, one mode: a watch is never "paused in WatchFor" on a monitor of its own, so there is no Resume.
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
   await hh.locator("button.wtile", { hasText: "Appliance" }).first().click();
   await pg.waitForTimeout(500);
-  const resume = hh.locator("watchfor-detail watchfor-gone").getByRole("button", { name: "Resume" });
-  check("Paused in WatchFor: Resume right there", (await resume.count()) === 1);
-  await resume.click();
-  await pg.waitForTimeout(300);
-  await pg.locator("watchfor-confirm").last().getByRole("button", { name: "Resume" }).click().catch(() => hh.locator("watchfor-confirm").getByRole("button", { name: "Resume" }).click());
-  await pg.waitForTimeout(400);
-  check("…asks, then resumes its monitor", JSON.stringify((await state(pg)).services.at(-1)) === JSON.stringify({ domain: "watchfor", service: "resume_monitor", data: { monitor_id: "hb-appliance", config_entry_id: "entry_owner" } }), JSON.stringify((await state(pg)).services.at(-1)));
+  check("no per-watch monitor to resume (one mode)", (await hh.locator("watchfor-detail").getByRole("button", { name: "Resume" }).count()) === 0);
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
   // The Repairs hint is a link.

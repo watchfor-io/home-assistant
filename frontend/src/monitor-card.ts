@@ -9,6 +9,8 @@ import { ensureHaForm, hassSignature, languageOf, moreInfo, openUrl, safeUrl, to
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon } from "./icons";
 import { findMonitor, hasResponseTime, monitorItem, severityTone, type MonitorItem } from "./model";
+import { accessNoteFor, changesWatchfor } from "./access";
+import { goneStrings } from "./gone-i18n";
 import { baseStyles } from "./styles";
 import type { HistoryDay, HistoryPayload, HomeAssistant, MonitorCardConfig, StatusPayload } from "./types";
 
@@ -293,6 +295,16 @@ export class WatchforMonitorCard extends LitElement {
         width: 16px;
         height: 16px;
         color: color-mix(in srgb, var(--tone) 75%, var(--wf-text));
+      }
+      /* 0.7: a limited connection: no Acknowledge; the lock says why (its tooltip, read out). */
+      .incident .access-note {
+        display: inline-flex;
+        padding: 4px;
+        color: var(--wf-text2);
+      }
+      .incident .access-note .icon {
+        width: 16px;
+        height: 16px;
       }
       .incident .itext {
         flex: 1;
@@ -582,7 +594,11 @@ export class WatchforMonitorCard extends LitElement {
     if (!inc) return nothing;
     const t = this._t;
     const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
-    const canAck = !inc.acknowledged && !!this._hass?.user?.is_admin;
+    const admin = !!this._hass?.user?.is_admin;
+    // 0.7: a limited connection (only this home, or read-only) can't acknowledge: it says why instead.
+    const entries = this._snap.data?.entries ?? [];
+    const canAck = !inc.acknowledged && admin && changesWatchfor(entries, item.entryId);
+    const why = !inc.acknowledged && admin && !canAck ? accessNoteFor(entries, item.entryId, goneStrings(languageOf(this._hass))) : null;
     const started = toMillis(inc.started_at ?? null);
     return html`<div class="incident tone-${item.severity === "ok" ? "warning" : severityTone(item.severity)}">
       ${icon(ICONS.incident)}
@@ -590,7 +606,9 @@ export class WatchforMonitorCard extends LitElement {
       ${inc.acknowledged ? html`<span class="chip">${icon(ICONS.check)}${t.acknowledged}</span>` : nothing}
       ${canAck
         ? html`<button class="btn" ?disabled=${this._busy} @click=${(e: Event) => this._ack(e, item)}>${this._busy ? t.acknowledging : t.acknowledge}</button>`
-        : nothing}
+        : why
+          ? html`<span class="access-note" title=${why}>${icon(ICONS.lock)}<span class="visually-hidden">${why}</span></span>`
+          : nothing}
     </div>`;
   }
 }

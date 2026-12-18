@@ -5,7 +5,6 @@ All actions change things in WatchFor, so they are admin-only.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any, NoReturn
 
 from homeassistant.config_entries import ConfigEntryState
@@ -22,7 +21,7 @@ from homeassistant.helpers.service import async_register_admin_service
 import probatio
 
 from .api import WatchForConflictError, WatchForError, WatchForForbiddenError
-from .const import CONF_HEARTBEATS, CONF_HOME, CONF_OUTSIDE_MONITORS, DOMAIN
+from .const import CONF_HOME, CONF_OUTSIDE_MONITORS, DOMAIN
 from .coordinator import WatchForConfigEntry
 from .heartbeats import monitor_name
 
@@ -265,13 +264,8 @@ MAINTENANCE_TAG = "home-assistant"
 
 
 def _install_monitors(entry: WatchForConfigEntry) -> set[str]:
-    """The monitors this install made: per watch, its home, from outside."""
-    ids = {
-        str(ref.get("monitor_id"))
-        for ref in (entry.data.get(CONF_HEARTBEATS) or {}).values()
-        if isinstance(ref, Mapping) and ref.get("monitor_id")
-    }
-    ids.update(str(m) for m in entry.data.get(CONF_OUTSIDE_MONITORS) or [])
+    """The monitors this install made: its home's, from outside."""
+    ids = {str(m) for m in entry.data.get(CONF_OUTSIDE_MONITORS) or []}
     if home_id := str((entry.data.get(CONF_HOME) or {}).get("monitor_id") or ""):
         ids.add(home_id)
     return ids

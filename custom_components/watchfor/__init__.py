@@ -4,9 +4,9 @@ Two-way integration with WatchFor (https://watchfor.io):
 
 * WatchFor → Home Assistant: monitors, hosts and incidents become devices,
   entities, events and actions.
-* Home Assistant → WatchFor: heartbeat monitors watch Home Assistant itself,
-  its backups, devices and anything the user picks — from outside, so an
-  alert still arrives when the power or the internet is gone.
+* Home Assistant → WatchFor: one home watches Home Assistant itself, its
+  backups, devices and anything the user picks — from outside, so an alert
+  still arrives when the power or the internet is gone.
 """
 
 from __future__ import annotations
@@ -41,10 +41,11 @@ from .api import (
 from .auth import WatchForOAuth2Implementation
 from .card import async_register_card
 from .const import (
+    ACCESS_READ,
     AUTH_OAUTH,
+    CONF_ACCESS,
     CONF_AUTH_TYPE,
     CONF_CLIENT_ID,
-    CONF_HEARTBEATS,
     CONF_HOME,
     CONF_ORGANIZATION_ID,
     CONF_OUTSIDE_MONITORS,
@@ -52,6 +53,8 @@ from .const import (
     DATA_FRESH_SETUP,
     DEFAULT_SERVER,
     DOMAIN,
+    LEGACY_DATA_KEYS,
+    LEGACY_OPTION_KEYS,
     LOGGER,
     NEW_DEVICE_HOLD_SECONDS,
     PLATFORMS,
@@ -68,19 +71,17 @@ from .gone import (
     NEW_SENSOR_ISSUE_PREFIX,
     WAITING_ISSUE_PREFIX,
 )
-from .heartbeats import (
-    HeartbeatManager,
-    async_delete_entry_monitors,
-    async_ensure_alive_pinger,
-    async_stop_alive_pinger,
-)
+from .heartbeats import HeartbeatManager, async_delete_monitors
 from .home import (
-    ISSUE_BLOCKED,
+    ISSUE_HOMES_UNAVAILABLE,
     ISSUE_PAUSED,
     ISSUE_TOO_MANY_CHECKS,
     ISSUE_UNMERGED,
     ISSUE_WAITING_FOR_SLOT,
+    LEGACY_HOME_KEYS,
+    async_ensure_home_pinger,
     async_remove_home_store,
+    async_stop_home_pinger,
 )
 from .runtime import WatchForRuntime
 from .safety import ISSUE_PREFIX as SAFETY_ISSUE_PREFIX
@@ -155,16 +156,44 @@ def async_build_client(
     )
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> bool:
+    """Version 2 (one mode, 0.7.0): no monitor per watch is kept any more.
+
+    The per-watch monitor references go, and what only they used. WatchFor
+    removes an install's old per-watch monitors itself when its home is
+    registered; Home Assistant never deletes or pings them.
+    """
+    if entry.version > 2:
+        # A newer version's entry (a downgrade): not ours to read.
+        return False
+    if entry.version == 1:
+        data = {k: v for k, v in entry.data.items() if k not in LEGACY_DATA_KEYS}
+        home = entry.data.get(CONF_HOME)
+        if isinstance(home, dict):
+            data[CONF_HOME] = {
+                k: v for k, v in home.items() if k not in LEGACY_HOME_KEYS
+            }
+        options = {
+            k: v for k, v in entry.options.items() if k not in LEGACY_OPTION_KEYS
+        }
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, version=2, minor_version=1
+        )
+        LOGGER.debug("WatchFor entry %s migrated to one mode", entry.title)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
     """Set up one WatchFor organization."""
     # The dead-man switch first: it needs only the stored ping URL, so an API
     # outage, a 429, a revoked key or an expired sign-in never stops it (and
     # never looks like "Home Assistant offline"). It survives setup retries.
-    async_ensure_alive_pinger(hass, entry)
+    async_ensure_home_pinger(hass, entry)
     client = async_build_client(hass, entry)
     try:
         identity = await client.get_me()
         can_write = identity.can_write
+        home_only = identity.home_only
         if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
             orgs = await client.list_organizations()
             current = next(
@@ -179,7 +208,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
                 raise ConfigEntryAuthFailed(
                     translation_domain=DOMAIN, translation_key="organization_gone"
                 )
-            can_write = current.get("role") in ("owner", "admin")
+            # Owners and admins may change things, as far as the sign-in's
+            # access allows (0.7: read + write, this home only, or read).
+            role = current.get("role") in ("owner", "admin")
+            read_only = entry.data.get(CONF_ACCESS) == ACCESS_READ
+            home_only = role and identity.home_only
+            can_write = role and not home_only and not read_only
     except WatchForAuthenticationError as err:
         raise ConfigEntryAuthFailed(
             translation_domain=DOMAIN, translation_key="auth_failed"
@@ -199,7 +233,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         coordinator.async_hold_new_devices(NEW_DEVICE_HOLD_SECONDS)
     await coordinator.async_config_entry_first_refresh()
 
-    heartbeats = HeartbeatManager(hass, entry, client, can_write=can_write)
+    heartbeats = HeartbeatManager(
+        hass, entry, client, can_write=can_write or home_only, home_only=home_only
+    )
     entry.runtime_data = WatchForRuntime(
         client=client,
         coordinator=coordinator,
@@ -207,6 +243,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         organization_id=entry.data.get(CONF_ORGANIZATION_ID) or entry.unique_id or "",
         organization_name=entry.title,
         can_write=can_write,
+        home_only=home_only,
     )
     org_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
@@ -244,9 +281,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         )
 
     entry.async_on_unload(async_at_started(hass, started))
-    LOGGER.debug(
-        "WatchFor %s set up: %s heartbeats", entry.title, len(heartbeats.runners)
-    )
+    LOGGER.debug("WatchFor %s set up: %s watches", entry.title, len(heartbeats.runners))
 
 
 @callback
@@ -280,19 +315,19 @@ def _async_enable_new_defaults(
 async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
     """Unload a config entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
-    async_stop_alive_pinger(hass, entry.entry_id)
+    async_stop_home_pinger(hass, entry.entry_id)
     if entry.disabled_by is not None:
         # Disabled (not reloading): its suggestions would go stale.
         async_delete_issues(hass, entry.entry_id)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
-    """Delete (or pause) the heartbeat monitors this entry created.
+    """Delete (or pause) the home and the from-outside checks this entry made.
 
     Also removes the sidebar dashboard this entry created (never a dashboard
     the person made).
     """
-    async_stop_alive_pinger(hass, entry.entry_id)
+    async_stop_home_pinger(hass, entry.entry_id)
     async_delete_issues(hass, entry.entry_id)
     prefixes = tuple(
         f"{prefix}_{entry.entry_id}_"
@@ -307,7 +342,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     for name in (
         ISSUE_UNMERGED,
         ISSUE_WAITING_FOR_SLOT,
-        ISSUE_BLOCKED,
+        ISSUE_HOMES_UNAVAILABLE,
         ISSUE_TOO_MANY_CHECKS,
         ISSUE_PAUSED,
     ):
@@ -331,16 +366,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     await async_remove_home_store(hass, entry.entry_id)
     home = entry.data.get(CONF_HOME) or {}
     home_id = str(home.get("id") or "")
-    home_monitor = str(home.get("monitor_id") or "")
-    # The home's own monitor (kept as the online heartbeat) goes with the home.
-    heartbeats = {
-        key: ref
-        for key, ref in (entry.data.get(CONF_HEARTBEATS) or {}).items()
-        if not (home_id and home_monitor and ref.get("monitor_id") == home_monitor)
-    }
-    for monitor_id in entry.data.get(CONF_OUTSIDE_MONITORS) or []:
-        heartbeats[f"outside_{monitor_id}"] = {"monitor_id": monitor_id}
-    if not heartbeats and not home_id:
+    outside = [str(m) for m in entry.data.get(CONF_OUTSIDE_MONITORS) or []]
+    if not outside and not home_id:
         return
     mode = entry.options.get(CONF_REMOVE_MODE, "delete")
     if mode == "keep":
@@ -348,8 +375,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     client = async_build_client(hass, entry)
     if home_id:
         # "delete": the home goes with its monitor, uptime, incidents and
-        # rules (the per-watch monitors from before 0.6.0 stay as history);
-        # "pause": the home stops alerting and keeps all of it.
+        # rules; "pause": the home stops alerting and keeps all of it.
         try:
             if mode == "delete":
                 await client.delete_home(home_id)
@@ -357,12 +383,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
                 await client.pause_home(home_id)
         except WatchForError as err:
             LOGGER.warning("Could not %s the WatchFor home: %s", mode, err.message)
-    try:
-        await async_delete_entry_monitors(
-            client, heartbeats, pause_only=mode == "pause"
-        )
-    except WatchForError as err:
-        LOGGER.warning("Could not remove WatchFor monitors: %s", err.message)
+    await async_delete_monitors(client, outside, pause_only=mode == "pause")
 
 
 async def async_remove_config_entry_device(

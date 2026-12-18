@@ -1,4 +1,4 @@
-"""Regression tests from the review of 0.6.0 (liveness, claim, mode switches)."""
+"""Regression tests from the review of 0.6.0 (liveness, registration, removal)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock, patch
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
-from homeassistant.util import dt as dt_util
 
 from custom_components.watchfor.api import (
     HomePingAnswer,
@@ -25,13 +24,7 @@ from custom_components.watchfor.const import (
     CONF_WATCHES,
     DOMAIN,
 )
-from custom_components.watchfor.home import (
-    MODE_HOME,
-    MODE_LEGACY,
-    SWITCH_LIMIT,
-    HomeChannel,
-    async_get_home_pinger,
-)
+from custom_components.watchfor.home import async_get_home_pinger
 
 from .conftest import MockClient, entry_options, make_config_entry, setup_entry
 from .test_home import (  # noqa: F401
@@ -41,41 +34,36 @@ from .test_home import (  # noqa: F401
     home_entry_data,
     home_ping,
     leak_home,
-    legacy_setup,
     make_home,
     sent,
     settle,
+    unregistered_data,
+    unregistered_setup,
 )
-
-
-def flips(modes: list[str]) -> int:
-    return sum(1 for a, b in itertools.pairwise(modes) if a != b)
 
 
 def alive_pings(ping: AsyncMock) -> int:
     return sum(1 for c in ping.call_args_list if c.args[2] is None)
 
 
-async def test_a_deleted_home_switches_once(
+async def test_a_deleted_home_is_forgotten_once(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Deleted in WatchFor: home token 404, retired monitors 410 → legacy once."""
+    """Deleted in WatchFor (home token 404): removed once, never pinged again."""
     entry = await leak_home(hass, freezer)
     mock_client.get_home.side_effect = WatchForNotFoundError("gone", status=404)
     home_ping.side_effect = WatchForError("gone", status=404)
-    mock_send_ping.side_effect = WatchForError("retired", status=410)
-    modes = []
+    removed = []
     for _ in range(40):
         await settle(hass, freezer, 15)
-        modes.append(entry.data[CONF_HOME]["mode"])
-    assert flips(modes) == 1
-    assert modes[-1] == MODE_LEGACY
+        removed.append(bool(entry.data[CONF_HOME].get("removed")))
+    assert sum(1 for a, b in itertools.pairwise(removed) if a != b) == 1
+    assert removed[-1] is True
     home = entry.data[CONF_HOME]
-    assert home["unmerged"] is True
     assert "id" not in home
     assert "ping_url" not in home
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"home_unmerged_{entry.entry_id}")
@@ -85,7 +73,7 @@ async def test_a_deleted_home_switches_once(
     assert home_ping.call_count == count
 
 
-async def test_the_kill_switch_keeps_a_claimed_home(
+async def test_the_kill_switch_keeps_the_home(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
@@ -95,14 +83,11 @@ async def test_the_kill_switch_keeps_a_claimed_home(
     """Homes switched off: /homes says 404, the home token still works."""
     entry = await leak_home(hass, freezer)
     mock_client.get_home.side_effect = WatchForNotFoundError("off", status=404)
-    mock_send_ping.side_effect = WatchForError("retired", status=410)
-    modes = []
     for _ in range(80):
         await settle(hass, freezer, 30)
-        modes.append(entry.data[CONF_HOME]["mode"])
-    assert flips(modes) == 0
-    assert modes[-1] == MODE_HOME
+        assert "removed" not in entry.data[CONF_HOME]
     assert entry.data[CONF_HOME]["ping_url"] == HOME_URL
+    assert entry.runtime_data.heartbeats.home.active
 
 
 async def test_a_404_never_stops_the_alive_ping(
@@ -125,7 +110,7 @@ async def test_a_404_never_stops_the_alive_ping(
         await settle(hass, freezer, 60)
     assert alive_pings(home_ping) > before + 15
     assert pinger.missing is False
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
+    assert entry.data[CONF_HOME]["ping_url"] == HOME_URL
 
 
 async def test_alive_backoff_doubles_to_ten_minutes(
@@ -179,24 +164,24 @@ async def test_a_lost_post_answer_does_not_wait(
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """409 "still in progress" is no block: asked again in about a minute."""
+    """409 "still in progress" is no refusal: asked again in about a minute."""
     mock_client.create_home.side_effect = WatchForConflictError(
         "A request with this Idempotency-Key is still in progress",
         status=409,
         code="conflict",
     )
-    entry = await legacy_setup(hass)
+    entry = await unregistered_setup(hass)
     await settle(hass, freezer, 1)
     assert not ir.async_get(hass).async_get_issue(
-        DOMAIN, f"home_claim_blocked_{entry.entry_id}"
+        DOMAIN, f"homes_unavailable_{entry.entry_id}"
     )
     mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
+    mock_client.create_home.return_value = make_home()
     calls = mock_client.create_home.await_count
     for _ in range(3):
         await settle(hass, freezer, 60)
     assert mock_client.create_home.await_count > calls
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
+    assert entry.runtime_data.heartbeats.home.active
 
 
 async def test_outages_back_off_with_fresh_keys(
@@ -207,7 +192,7 @@ async def test_outages_back_off_with_fresh_keys(
 ) -> None:
     """5xx/connection errors: 1, 2, 4… minutes (15 at most), a new key each time."""
     mock_client.create_home.side_effect = WatchForConnectionError("down")
-    await legacy_setup(hass)
+    await unregistered_setup(hass)
     await settle(hass, freezer, 1)
     first = mock_client.create_home.await_count
     for _ in range(4):
@@ -219,67 +204,25 @@ async def test_outages_back_off_with_fresh_keys(
     assert len(keys) == mock_client.create_home.await_count
 
 
-async def test_linked_waiting_first_report_switches_at_once(
+async def test_a_new_home_waiting_for_its_first_report_gets_it(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Linked, the home waits for its first report: home mode now."""
+    """Registered, the home waits for its first report: it goes within 60 s."""
     mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(
-        claim="linked", state="waiting_first_report"
-    )
+    mock_client.create_home.return_value = make_home(state="waiting_first_report")
     mock_client.get_home.return_value = make_home(state="waiting_first_report")
     home_ping.return_value = HomePingAnswer(200, 60, "waiting_first_report")
-    entry = await legacy_setup(hass)
-    mock_send_ping.side_effect = WatchForError("retired", status=410)
+    entry = await unregistered_setup(hass)
     waited = 0
     while waited < 120 and not sent(home_ping):
         await settle(hass, freezer, 5)
         waited += 5
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
+    assert entry.runtime_data.heartbeats.home.active
     assert waited <= 60
-
-
-async def test_at_most_a_few_reloads_an_hour(
-    hass: HomeAssistant,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Switches to legacy: SWITCH_LIMIT an hour, a refused one retried later.
-
-    A switch to home mode (the monitors per watch are retired) never waits.
-    """
-    entry = await leak_home(hass, freezer)
-    reloads: list[str] = []
-
-    def reload(entry_id: str) -> None:
-        reloads.append(entry.data[CONF_HOME]["mode"])
-
-    with patch.object(hass.config_entries, "async_schedule_reload", reload):
-        for _ in range(SWITCH_LIMIT + 2):
-            # A fresh channel per load (what a reload makes).
-            channel = HomeChannel(entry.runtime_data.heartbeats)
-            channel._switch(MODE_LEGACY, "probe")
-            channel._switch(MODE_LEGACY, "same load again")
-            await settle(hass, freezer, 60)
-        assert reloads == [MODE_LEGACY] * SWITCH_LIMIT
-        # Home mode is never refused.
-        HomeChannel(entry.runtime_data.heartbeats)._switch(MODE_HOME, "linked")
-        assert reloads[-1] == MODE_HOME
-        # The refused legacy switch happens once the hour is over.
-        await settle(hass, freezer, 3600)
-        assert reloads[-1] == MODE_LEGACY
-        # A channel stopped before its retry does nothing.
-        stopped = HomeChannel(entry.runtime_data.heartbeats)
-        entry.data[CONF_HOME]["switches"] = [dt_util.utcnow().timestamp()] * 5
-        stopped._switch(MODE_LEGACY, "probe")
-        stopped.stop()
-        count = len(reloads)
-        await settle(hass, freezer, 3700)
-        assert len(reloads) == count
 
 
 async def test_a_gone_leak_sensor_stays_safety(
@@ -313,101 +256,6 @@ async def test_a_gone_leak_sensor_stays_safety(
     last = json.loads(sent(home_ping)[-1][0])
     leak = next(c for c in last["checks"] if c["key"] == "watch_" + LEAK_WATCH["id"])
     assert leak["group"] == "safety"
-
-
-async def test_unknown_monitors_are_left_out_and_claimed_again(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """``not_found`` / ``retired`` rows: left out, POST /homes again at once."""
-    blocked = WatchForConflictError(
-        "claim_blocked",
-        status=409,
-        code="conflict",
-        reason="claim_blocked",
-        details={
-            "claim_result": {
-                "status": "blocked",
-                "blocked": [
-                    {
-                        "key": "backups",
-                        "monitor_id": "hb_backups",
-                        "reason": "not_found",
-                    },
-                    {"key": "x", "reason": "retired"},
-                    "junk",
-                ],
-            }
-        },
-    )
-    mock_client.create_home.side_effect = [blocked, make_home(claim="linked")]
-    entry = await legacy_setup(hass)
-    await settle(hass, freezer, 1)
-    assert mock_client.create_home.await_count == 2
-    second = mock_client.create_home.await_args_list[1].args[0]
-    assert "hb_backups" not in json.dumps(second["claim"])
-    assert entry.data[CONF_HOME]["dropped"] == ["hb_backups"]
-    # Settings carried over with the claim (WatchFor's afterwards).
-    assert second["claim"]["settings"]["gone_severity"] == "warning"
-    assert second["claim"]["settings"]["silence_seconds"] >= 120
-
-
-async def test_blocked_again_after_dropping_stops(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """The same unknown monitor again: no loop, Repairs says why."""
-    blocked = WatchForConflictError(
-        "claim_blocked",
-        status=409,
-        reason="claim_blocked",
-        details={
-            "claim_result": {
-                "blocked": [
-                    {"monitor_id": "hb_backups", "reason": "not_found"},
-                    {
-                        "monitor_id": "hb_device_health",
-                        "reason": "linked_elsewhere",
-                    },
-                ]
-            }
-        },
-    )
-    mock_client.create_home.side_effect = blocked
-    entry = await legacy_setup(hass)
-    await settle(hass, freezer, 1)
-    assert mock_client.create_home.await_count == 2
-    issue = ir.async_get(hass).async_get_issue(
-        DOMAIN, f"home_claim_blocked_{entry.entry_id}"
-    )
-    assert issue is not None
-    assert "another home" in issue.translation_placeholders["reason"]
-
-
-async def test_register_guards(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """One POST at a time; a forced one at most once a minute."""
-    entry = await legacy_setup(hass)
-    await settle(hass, freezer, 1)
-    home = entry.runtime_data.heartbeats.home
-    calls = mock_client.create_home.await_count
-    home._registering = True
-    await home.async_register(force=True)
-    home._registering = False
-    assert mock_client.create_home.await_count == calls
-    await home.async_register(force=True)
-    await home.async_register(force=True)
-    assert mock_client.create_home.await_count == calls + 1
 
 
 async def test_paused_home_sends_no_change_reports(
@@ -447,25 +295,33 @@ async def test_a_token_check_that_fails_changes_nothing(
     mock_client.get_home.side_effect = WatchForNotFoundError("x", status=404)
     home_ping.side_effect = WatchForConnectionError("down")
     await home._async_verify(force=True)
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
+    assert home.active
     assert entry.data[CONF_HOME]["ping_url"] == HOME_URL
 
 
-async def test_gone_twice_switches_once(
+async def test_gone_twice_is_said_once(
     hass: HomeAssistant,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """The home gone, heard twice before the reload: one switch."""
+    """The home gone, heard twice: one Repairs note, no reload."""
     entry = await leak_home(hass, freezer)
     home = entry.runtime_data.heartbeats.home
-    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+    with (
+        patch.object(hass.config_entries, "async_schedule_reload") as reload,
+        patch(
+            "custom_components.watchfor.home.ir.async_create_issue",
+            wraps=ir.async_create_issue,
+        ) as create,
+    ):
         home._home_gone()
         home._home_gone()
-    assert reload.call_count == 1
-    assert "alive" not in entry.data["heartbeats"] or (
-        entry.data["heartbeats"]["alive"]["monitor_id"] != "hb_alive"
-    )
+    assert reload.call_count == 0
+    unmerged = [
+        c for c in create.call_args_list if c.args[2].startswith("home_unmerged")
+    ]
+    assert len(unmerged) == 1
+    assert entry.data[CONF_HOME]["removed"] is True
 
 
 async def test_the_checks_list_is_sent_again_later(
@@ -487,17 +343,10 @@ async def test_the_checks_list_is_sent_again_later(
     assert entry.data[CONF_HOME]["checks_sig"]
 
 
-async def test_more_than_64_checks(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Repairs says so; a left-out watch with its own monitor keeps pinging."""
-    from .conftest import HEARTBEATS  # noqa: PLC0415
-
-    watches = [
+def _lamps(hass: HomeAssistant, count: int) -> list[dict[str, Any]]:
+    for n in range(count):
+        hass.states.async_set(f"light.lamp_{n}", "on")
+    return [
         {
             "id": f"{n:012x}",
             "name": f"Lamp {n}",
@@ -505,31 +354,95 @@ async def test_more_than_64_checks(
             "condition": "unavailable",
             "for_minutes": 15,
         }
-        for n in range(70)
+        for n in range(count)
     ]
-    for n in range(70):
-        hass.states.async_set(f"light.lamp_{n}", "on")
-    options = entry_options(**{CONF_PRESETS: {"alive": True}, CONF_WATCHES: watches})
-    data = home_entry_data()
-    last = f"watch_{69:012x}"
-    data["heartbeats"] = {
-        "alive": dict(HEARTBEATS["alive"]),
-        last: {
-            "monitor_id": "hb_last",
-            "ping_url": "https://ingest.watchfor.io/p/last",
-        },
-    }
-    entry = await setup_entry(hass, make_config_entry(data=data, options=options))
+
+
+async def test_more_than_64_checks(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Never dropped silently: the card and Repairs name the 6 left out."""
+    options = entry_options(
+        **{CONF_PRESETS: {"alive": True}, CONF_WATCHES: _lamps(hass, 70)}
+    )
+    entry = await setup_entry(
+        hass, make_config_entry(data=home_entry_data(), options=options)
+    )
     await settle(hass, freezer, 5)
+    left = [f"Lamp {n}" for n in range(64, 70)]
+    home = entry.runtime_data.heartbeats.home
+    assert home.over_limit() == left
+    facts = home.facts()
+    assert facts is not None
+    assert facts["over_limit"] == left
+    assert facts["check_limit"] == 64
+    assert home.diagnostics()["over_limit"] == 6
     issue = ir.async_get(hass).async_get_issue(
         DOMAIN, f"home_too_many_checks_{entry.entry_id}"
     )
     assert issue is not None
-    assert issue.translation_placeholders == {"count": "70", "limit": "64", "left": "6"}
-    pinged = {c.args[1] for c in mock_send_ping.await_args_list}
-    assert "https://ingest.watchfor.io/p/last" in pinged
+    assert issue.translation_placeholders == {
+        "count": "6",
+        "limit": "64",
+        "watches": "Lamp 64, Lamp 65, Lamp 66, Lamp 67, Lamp 68 and 1 more",
+    }
+    # Never sent: the first 64 checks only, none of the six.
     doc = json.loads(sent(home_ping)[-1][0])
     assert len(doc["checks"]) == 64
+    sent_keys = {c["key"] for c in doc["checks"]}
+    assert f"watch_{64:012x}" not in sent_keys
+    assert f"watch_{63:012x}" in sent_keys
+    # Their own sensors going off is judged here, never sent.
+    hass.states.async_set("light.lamp_69", "unavailable")
+    for _ in range(20):
+        await settle(hass, freezer, 60)
+    for body, _ in sent(home_ping):
+        assert f"watch_{69:012x}" not in body
+
+
+async def test_over_the_limit_without_a_home_says_nothing(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """No home (Homes off): nothing is sent anyway, so no over-limit note."""
+    mock_client.create_home.side_effect = WatchForNotFoundError("no", status=404)
+    options = entry_options(
+        **{CONF_PRESETS: {"alive": True}, CONF_WATCHES: _lamps(hass, 66)}
+    )
+    entry = await setup_entry(
+        hass, make_config_entry(data=unregistered_data(), options=options)
+    )
+    await settle(hass, freezer, 5)
+    assert not ir.async_get(hass).async_get_issue(
+        DOMAIN, f"home_too_many_checks_{entry.entry_id}"
+    )
+    assert entry.runtime_data.heartbeats.home.facts() is None
+    # Registered later: the note comes with the home.
+    mock_client.create_home.side_effect = None
+    mock_client.create_home.return_value = make_home()
+    await settle(hass, freezer, 25 * 3600)
+    issue = ir.async_get(hass).async_get_issue(
+        DOMAIN, f"home_too_many_checks_{entry.entry_id}"
+    )
+    assert issue is not None
+    assert issue.translation_placeholders["count"] == "2"
+    # Back under the limit after a removal: the note goes.
+    hass.config_entries.async_update_entry(
+        entry,
+        options={**entry.options, CONF_WATCHES: entry.options[CONF_WATCHES][:64]},
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass, freezer, 5)
+    assert not ir.async_get(hass).async_get_issue(
+        DOMAIN, f"home_too_many_checks_{entry.entry_id}"
+    )
 
 
 async def test_removal_pauses_or_deletes_the_home(
@@ -541,12 +454,7 @@ async def test_removal_pauses_or_deletes_the_home(
     """ "Pause": the home paused (history and slot kept); its monitor not twice."""
     entry = await leak_home(hass, freezer)
     hass.config_entries.async_update_entry(
-        entry,
-        options={**entry.options, "remove_mode": "pause"},
-        data={
-            **entry.data,
-            "heartbeats": {"alive": {"monitor_id": "hb_alive", "ping_url": HOME_URL}},
-        },
+        entry, options={**entry.options, "remove_mode": "pause"}
     )
     assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
@@ -635,46 +543,6 @@ async def test_home_mode_options_point_to_watchfor(
 # ------------------------------------------------- delta review (54bfe37)
 
 
-def _contract_blocked(rows: list[dict[str, Any]]) -> WatchForConflictError:
-    """409 claim_blocked as the contract's wire/rest.json writes it."""
-    return WatchForConflictError(
-        "claim_blocked",
-        status=409,
-        code="conflict",
-        reason="claim_blocked",
-        details={
-            "error": {"code": "conflict", "reason": "claim_blocked"},
-            "claim_result": {
-                "status": "blocked",
-                "linked": [],
-                "resolved_quietly": 0,
-                "not_carried": [],
-                "blocked": rows,
-            },
-        },
-    )
-
-
-async def test_a_contract_shaped_not_found_row_is_dropped(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """``{key, monitor_id, reason}``: the stale id goes, the claim is re-sent."""
-    mock_client.create_home.side_effect = [
-        _contract_blocked(
-            [{"key": "backups", "monitor_id": "hb_backups", "reason": "not_found"}]
-        ),
-        make_home(claim="linked"),
-    ]
-    entry = await legacy_setup(hass)
-    await settle(hass, freezer, 1)
-    assert mock_client.create_home.await_count == 2
-    assert entry.data[CONF_HOME]["dropped"] == ["hb_backups"]
-
-
 async def test_the_alive_ping_follows_a_report_after_an_outage(
     hass: HomeAssistant,
     home_ping: AsyncMock,  # noqa: F811
@@ -695,67 +563,6 @@ async def test_the_alive_ping_follows_a_report_after_an_outage(
         if any(c.args[2] is None for c in home_ping.call_args_list[n:]):
             break
     assert waited <= 120
-
-
-async def test_a_linked_claim_switches_even_after_many_switches(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """3 switches this hour, then a linked claim: home mode (nothing else watches)."""
-    now = dt_util.utcnow().timestamp()
-    data = home_entry_data(mode="legacy", state="", claim="")
-    data[CONF_HOME].pop("id")
-    data[CONF_HOME].pop("ping_url")
-    data[CONF_HOME]["switches"] = [now - 600, now - 400, now - 200]
-    mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
-    entry = await setup_entry(hass, make_config_entry(data=data))
-    await settle(hass, freezer, 1)
-    mock_send_ping.side_effect = WatchForError("retired", status=410)
-    for _ in range(4):
-        await settle(hass, freezer, 900)
-    assert entry.data[CONF_HOME]["mode"] == MODE_HOME
-
-
-async def test_group_again_after_a_delete_explains_retired_monitors(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    home_ping: AsyncMock,  # noqa: F811
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Deleted in WatchFor, "Group again": retired monitors left out, said so."""
-    from custom_components.watchfor.repairs import (  # noqa: PLC0415
-        async_create_fix_flow,
-    )
-
-    entry = await leak_home(hass, freezer)
-    mock_client.get_home.side_effect = WatchForNotFoundError("gone", status=404)
-    home_ping.side_effect = WatchForError("gone", status=404)
-    mock_send_ping.side_effect = WatchForError("retired", status=410)
-    for _ in range(4):
-        await settle(hass, freezer, 900)
-    issue_id = f"home_unmerged_{entry.entry_id}"
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
-    rows = [
-        {"key": None, "monitor_id": "hb_alive", "reason": "not_found"},
-        {"key": "watch_aaaaaaaaaaaa", "monitor_id": "hb_watch", "reason": "retired"},
-    ]
-    mock_client.create_home.side_effect = _contract_blocked(rows)
-    flow = await async_create_fix_flow(hass, issue_id, {"entry_id": entry.entry_id})
-    flow.hass = hass
-    await flow.async_step_init({})
-    for _ in range(4):
-        await settle(hass, freezer, 450)
-    assert mock_client.create_home.await_count >= 2
-    blocked = ir.async_get(hass).async_get_issue(
-        DOMAIN, f"home_claim_blocked_{entry.entry_id}"
-    )
-    assert blocked is not None
-    assert "retired" in blocked.translation_placeholders["reason"]
 
 
 async def test_a_paused_home_is_said_in_repairs(
@@ -788,7 +595,7 @@ async def test_every_post_says_private(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Standard mode too: ``private: false`` (a stale "on" never survives)."""
-    await legacy_setup(hass)
+    await unregistered_setup(hass)
     await settle(hass, freezer, 1)
     body = mock_client.create_home.await_args.args[0]
     assert body["private"] is False

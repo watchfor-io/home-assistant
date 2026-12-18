@@ -281,6 +281,20 @@ export const statusCardStyles = css`
     width: 16px;
     height: 16px;
   }
+  /* 0.7: a limited connection says once why Acknowledge is missing. */
+  .access-note {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 8px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+  }
+  .access-note .icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
   .sections {
     padding: 4px 0 8px;
   }
