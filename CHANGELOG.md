@@ -4,6 +4,20 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.6.4 — unreleased
+
+### Changed
+
+- **Ignored & paused is a line in Home health, not a card of its own.**
+  The WatchFor dashboard no longer has a separate "Ignored & paused" card.
+  Home health's footer says "7 ignored or paused · Review" (hidden when
+  nothing is), and Review opens a dialog with the same rows and actions as
+  before: Waiting for a sensor (Choose sensors), Paused in WatchFor
+  (Resume), Ignored for good (Count it again) and Muted until back online
+  (Stop ignoring). The tiles still say "Waiting for a sensor".
+- **A device known only by its address reads "Unnamed device (0xa4c1…)".**
+  The full address is in its tooltip.
+
 ## 0.6.3 — unreleased
 
 ### Fixed

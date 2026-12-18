@@ -523,6 +523,7 @@ export function ownerEntries(variant = "") {
           { group: "muted", kind: "battery", key: "bat:lock", name: lt ? "Spynos baterija" : "Front door lock battery", action: "unsnooze_battery", id: "sensor.lock_battery", since: iso(t - 2 * D), stale: false },
           { group: "ignored", kind: "device", key: "exd:plug", name: lt ? "Senas virtuvės kištukas" : "Old kitchen plug", action: "include_device", id: "dev-old", since: iso(t - 45 * D), by: "Anna", stale: true },
           { group: "ignored", kind: "media", key: "med:tv", name: "Samsung Q77AA 75 TV", action: "count_media_device", id: "dev-tv", since: iso(t - 6 * D), hint: "tv", stale: false },
+          { group: "ignored", kind: "device", key: "exd:raw", name: "0xa4c1384d7725cec9", action: "include_device", id: "dev-raw", since: iso(t - 9 * D), stale: false },
           { group: "waiting", kind: "watch", key: "wait:smoke", name: lt ? "Dūmai, dujos ar CO" : "Smoke, gas or CO alarm", action: "pick", watch: "smoke", since: iso(t - 3 * 3_600_000), stale: false },
           { group: "paused", kind: "monitor", key: "mon:appliance", name: lt ? "Prietaisas praneša apie problemą" : "Appliance reports a problem", action: "resume", watch: "appliance", monitor_id: "hb-appliance", since: iso(t - 33 * D), stale: true },
         ],

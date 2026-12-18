@@ -66,6 +66,10 @@ export interface GoneStrings {
   stillOffline(days: number): string;
   notCountedMedia: string;
   showAllN(n: number): string;
+  /** 0.6.4: Home health's footer line and the Review dialog. */
+  ignoredOrPaused(n: number): string;
+  chooseSensors: string;
+  unnamedDevice(short: string): string;
   showLess: string;
   resumeTitle(name: string): string;
   resumeBody: string;
@@ -140,6 +144,9 @@ const en: GoneStrings = {
   stillOffline: (days) => `Still offline after ${days} days: remove it or fix it?`,
   notCountedMedia: "TV, speaker or console, not counted",
   showAllN: (n) => `Show all ${n}`,
+  ignoredOrPaused: (n) => `${n} ignored or paused`,
+  chooseSensors: "Choose sensors",
+  unnamedDevice: (short) => `Unnamed device (${short})`,
   showLess: "Show less",
   resumeTitle: (name) => `Resume ${name}?`,
   resumeBody: "WatchFor checks it again and alerts as before.",
@@ -214,6 +221,9 @@ const lt: GoneStrings = {
   stillOffline: (days) => `Vis dar atsijungęs po ${days} d.: pašalinti ar sutvarkyti?`,
   notCountedMedia: "Televizorius, garsiakalbis ar konsolė, neskaičiuojama",
   showAllN: (n) => `Rodyti visus (${n})`,
+  ignoredOrPaused: (n) => `${n} ${plural("lt", n, { one: "ignoruojamas ar pristabdytas", few: "ignoruojami ar pristabdyti", many: "ignoruojamų ar pristabdytų", other: "ignoruojamų ar pristabdytų" })}`,
+  chooseSensors: "Pasirinkti jutiklius",
+  unnamedDevice: (short) => `Įrenginys be pavadinimo (${short})`,
   showLess: "Rodyti mažiau",
   resumeTitle: (name) => `Tęsti ${name}?`,
   resumeBody: "WatchFor vėl tikrins ir įspės kaip anksčiau.",
@@ -290,6 +300,9 @@ const de: GoneStrings = {
   stillOffline: (days) => `Nach ${days} ${plural("de", days, { one: "Tag", other: "Tagen" })} immer noch offline: entfernen oder reparieren?`,
   notCountedMedia: "Fernseher, Lautsprecher oder Konsole, nicht gezählt",
   showAllN: (n) => `Alle ${n} anzeigen`,
+  ignoredOrPaused: (n) => `${n} ignoriert oder pausiert`,
+  chooseSensors: "Sensoren wählen",
+  unnamedDevice: (short) => `Unbenanntes Gerät (${short})`,
   showLess: "Weniger anzeigen",
   resumeTitle: (name) => `${name} fortsetzen?`,
   resumeBody: "WatchFor prüft ihn wieder und alarmiert wie zuvor.",
@@ -366,6 +379,9 @@ const nl: GoneStrings = {
   stillOffline: (days) => `Na ${days} ${plural("nl", days, { one: "dag", other: "dagen" })} nog steeds offline: verwijderen of repareren?`,
   notCountedMedia: "Tv, speaker of console, niet meegeteld",
   showAllN: (n) => `Alle ${n} tonen`,
+  ignoredOrPaused: (n) => `${n} genegeerd of gepauzeerd`,
+  chooseSensors: "Sensoren kiezen",
+  unnamedDevice: (short) => `Naamloos apparaat (${short})`,
   showLess: "Minder tonen",
   resumeTitle: (name) => `${name} hervatten?`,
   resumeBody: "WatchFor controleert hem weer en waarschuwt zoals voorheen.",
@@ -442,6 +458,9 @@ const fr: GoneStrings = {
   stillOffline: (days) => `Toujours hors ligne après ${days} ${plural("fr", days, { one: "jour", other: "jours" })} : le retirer ou le réparer ?`,
   notCountedMedia: "Téléviseur, enceinte ou console, non compté",
   showAllN: (n) => `Tout afficher (${n})`,
+  ignoredOrPaused: (n) => `${n} ${plural("fr", n, { one: "ignoré ou en pause", other: "ignorés ou en pause" })}`,
+  chooseSensors: "Choisir des capteurs",
+  unnamedDevice: (short) => `Appareil sans nom (${short})`,
   showLess: "Afficher moins",
   resumeTitle: (name) => `Reprendre ${name} ?`,
   resumeBody: "WatchFor le vérifie de nouveau et alerte comme avant.",
@@ -528,6 +547,9 @@ const pl: GoneStrings = {
     `Nadal offline po ${days} ${plural("pl", days, { one: "dniu", few: "dniach", many: "dniach", other: "dniach" })}: usunąć czy naprawić?`,
   notCountedMedia: "Telewizor, głośnik lub konsola, nie liczy się",
   showAllN: (n) => `Pokaż wszystkie (${n})`,
+  ignoredOrPaused: (n) => `${n} ${plural("pl", n, { one: "ignorowany lub wstrzymany", few: "ignorowane lub wstrzymane", many: "ignorowanych lub wstrzymanych", other: "ignorowanych lub wstrzymanych" })}`,
+  chooseSensors: "Wybierz czujniki",
+  unnamedDevice: (short) => `Urządzenie bez nazwy (${short})`,
   showLess: "Pokaż mniej",
   resumeTitle: (name) => `Wznowić ${name}?`,
   resumeBody: "WatchFor znów będzie go sprawdzać i wysyłać alerty jak wcześniej.",
@@ -605,6 +627,9 @@ const es: GoneStrings = {
   stillOffline: (days) => `Sigue sin conexión tras ${days} ${plural("es", days, { one: "día", other: "días" })}: ¿quitarlo o arreglarlo?`,
   notCountedMedia: "Televisor, altavoz o consola, no se cuenta",
   showAllN: (n) => `Mostrar todo (${n})`,
+  ignoredOrPaused: (n) => `${n} ${plural("es", n, { one: "ignorado o en pausa", other: "ignorados o en pausa" })}`,
+  chooseSensors: "Elegir sensores",
+  unnamedDevice: (short) => `Dispositivo sin nombre (${short})`,
   showLess: "Mostrar menos",
   resumeTitle: (name) => `¿Reanudar ${name}?`,
   resumeBody: "WatchFor vuelve a comprobarlo y avisa como antes.",
@@ -683,6 +708,9 @@ const pt: GoneStrings = {
   stillOffline: (days) => `Continua offline após ${days} ${plural("pt", days, { one: "dia", other: "dias" })}: remover ou corrigir?`,
   notCountedMedia: "Televisor, coluna ou consola, não contabilizado",
   showAllN: (n) => `Mostrar todos (${n})`,
+  ignoredOrPaused: (n) => `${n} ${plural("pt", n, { one: "ignorado ou em pausa", other: "ignorados ou em pausa" })}`,
+  chooseSensors: "Escolher sensores",
+  unnamedDevice: (short) => `Dispositivo sem nome (${short})`,
   showLess: "Mostrar menos",
   resumeTitle: (name) => `Retomar ${name}?`,
   resumeBody: "O WatchFor volta a verificá-lo e alerta como antes.",
@@ -761,6 +789,9 @@ const ptBR: GoneStrings = {
   stillOffline: (days) => `Ainda offline após ${days} ${plural("pt-BR", days, { one: "dia", other: "dias" })}: remover ou corrigir?`,
   notCountedMedia: "TV, alto-falante ou console, não contado",
   showAllN: (n) => `Mostrar todos (${n})`,
+  ignoredOrPaused: (n) => `${n} ${plural("pt-BR", n, { one: "ignorado ou pausado", other: "ignorados ou pausados" })}`,
+  chooseSensors: "Escolher sensores",
+  unnamedDevice: (short) => `Dispositivo sem nome (${short})`,
   showLess: "Mostrar menos",
   resumeTitle: (name) => `Retomar ${name}?`,
   resumeBody: "O WatchFor volta a monitorá-lo e a alertar como antes.",

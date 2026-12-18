@@ -57,8 +57,7 @@ export function buildDashboard(config: StrategyConfig | undefined, payload: Stat
       else if (a || b) sections.push(section(4, panel((a ?? b)!, a ? {} : extraB)));
     };
     row(on("attention") ? "attention" : null, on("watches") && hasWatches ? "watches" : null);
-    // Ignored & paused (0.5.0): below the pair, above the monitors; renders nothing while empty.
-    if (on("attention")) sections.push(section(4, panel("silenced" as StrategySection)));
+    // Ignored & paused: a line in Home health's footer and its Review dialog (0.6.4), no card of its own.
     if (on("monitors")) sections.push(section(4, panel("monitors")));
     row(on("hosts") && hasHosts ? "hosts" : null, on("certificates") && hasCerts ? "certificates" : null, { limit: 6, view_all_path: "certificates" });
   }
