@@ -532,7 +532,12 @@ bridge that is away, its devices keep their last verdict ("While ZHA is
 offline, devices not checked: 12"), and without the Zigbee coordinator watch
 they become one line after *Count as offline after* ("ZHA offline (since
 18:59), devices unreachable: 12"). Your watches hold its sensors the same
-way ("ZHA offline: sensor not checked"). Where an integration has one entry per device (Shelly, ESPHome,
+way ("ZHA offline: sensor not checked"), as they do behind a Zigbee2MQTT
+bridge that is away, but only while the Zigbee coordinator watch or Device
+health tells you about the outage: with both off, a watch can't check after
+its 15 minutes and says why ("Zigbee2MQTT isn't running (1 can't report)").
+A coordinator the Zigbee coordinator watch leaves out is Device health's to
+report. Where an integration has one entry per device (Shelly, ESPHome,
 Hue, Sonos), only that device's entry counts and is named ("Shelly · Garage
 plug hasn't started…"), and stopping leaves out only that device. An entry that hasn't run for a week (left behind after a move)
 is ignored, and so is a short retry.

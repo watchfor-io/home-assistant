@@ -51,7 +51,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   reading, with no new incident. A sensor still unavailable after that gets
   its own 15 minutes; one that was already offline before the bridge went
   counts at once. Watches that check whether a sensor is unavailable work
-  as before.
+  as before. A watch is held only while something tells you about the
+  outage: the Zigbee coordinator watch, or Device health's own line. With
+  both turned off, it works as before: after its 15 minutes it can't check,
+  and says why ("Zigbee2MQTT isn't running (1 can't report)").
 - **ZHA works the same way.** While ZHA isn't running (its radio unplugged,
   say), a watch on ZHA sensors says "ZHA offline: sensor not checked" and
   keeps its last verdict, instead of "can't report". Device health keeps
@@ -66,6 +69,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - Reloading WatchFor no longer makes the Zigbee coordinator watch forget
   that ZHA ran: with the radio still away, it keeps reporting "ZHA isn't
   running" instead of waiting for ZHA to start.
+- When the Zigbee coordinator watch leaves a coordinator out, Device health
+  now says that coordinator's outage itself ("Zigbee2MQTT Bridge offline
+  (since 18:59), devices unreachable: 5"). Before, it kept the devices'
+  last verdict as if the Zigbee watch were reporting it, and nothing did.
 - While a Zigbee2MQTT bridge or ZHA is away, the dashboard adds a muted
   line where the held verdicts show (the dialog and the Needs attention
   row): "Zigbee2MQTT Bridge offline: 5 devices not checked, last known

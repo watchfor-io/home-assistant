@@ -1004,7 +1004,9 @@ HIDE_TOLERANCE: Final = timedelta(minutes=1)
 
 @callback
 def zigbee_hidden(
-    hass: HomeAssistant, entity_ids: Iterable[str]
+    hass: HomeAssistant,
+    entity_ids: Iterable[str],
+    reported: Callable[[ZigbeeCoordinator], bool] = lambda _: True,
 ) -> tuple[dict[str, tuple[str, datetime | None]], bool]:
     """Which sensors a Zigbee2MQTT bridge that is offline hides (0.7.2).
 
@@ -1015,7 +1017,9 @@ def zigbee_hidden(
     before isn't back yet). 0.7.2 review: ZHA that stopped running hides its
     own sensors the same way, once seen running since Home Assistant started
     (as the Zigbee watch counts it: one that never runs is a leftover); one
-    with a repair runs, so its sensors report as they are.
+    with a repair runs, so its sensors report as they are. Only a coordinator
+    whose outage something reports (``reported``: the Zigbee watch, Device
+    health) hides anything: a watch never holds in silence.
     """
     bridges: dict[str, tuple[str, datetime | None]] = {}
     zha: tuple[str, datetime | None] | None = None
@@ -1025,7 +1029,11 @@ def zigbee_hidden(
         if status.detail == STARTING:
             starting = True
             continue
-        if status.online is not False or status.detail in (REPAIR, NO_ENTITY):
+        if (
+            status.online is not False
+            or status.detail in (REPAIR, NO_ENTITY)
+            or not reported(coordinator)
+        ):
             continue
         if coordinator.kind == KIND_ZHA:
             if zha_ran(hass, coordinator):
@@ -1219,6 +1227,10 @@ class DeviceHealthEvaluator(Evaluator):
         self.rearmed_devices: set[str] = set()
         self.rearmed_batteries: set[str] = set()
         self.coordinator_watched = coordinator_watched
+        # 0.7.2 review: coordinators the Zigbee watch leaves out: Device
+        # health says their outage itself (never held in silence).
+        self._zigbee_excluded = set(options.get(CONF_COORDINATORS_EXCLUDED) or [])
+        self._unwatched: set[str] = set()
         # entity_id → (device_id, config entry id, integration)
         self._entities: dict[str, tuple[str, str | None, str]] = {}
         self._batteries: dict[str, tuple[str, str | None]] = {}
@@ -1984,6 +1996,9 @@ class DeviceHealthEvaluator(Evaluator):
         """Offline Zigbee2MQTT bridges (by device) and a ZHA that isn't up."""
         bridges: dict[str, tuple[str, datetime]] = {}
         zha: tuple[str, datetime] | None = None
+        self._unwatched = {
+            c.name for c in self._coordinators if c.key in self._zigbee_excluded
+        }
         for coordinator in self._coordinators:
             status = coordinator_status(self.hass, coordinator)
             if status.detail == STARTING:
@@ -2632,7 +2647,12 @@ class DeviceHealthEvaluator(Evaluator):
                 self.lang, "devices_skipped", name=coordinator_name, count=len(group)
             )
             not_checked.append(note)
-            if self.coordinator_watched or now - since < self.unavailable_for:
+            # 0.7.2 review: the Zigbee watch speaks for it unless it leaves
+            # this coordinator out; then this line does, after its time.
+            watched = (
+                self.coordinator_watched and coordinator_name not in self._unwatched
+            )
+            if watched or now - since < self.unavailable_for:
                 waiting = True
                 # Its devices are skipped at once; the note waits like the
                 # Zigbee watch does (MQTT reconnecting at startup is no news).
@@ -3877,6 +3897,11 @@ class CustomEvaluator(Evaluator):
         # "can't report" clock starts here (a grace of its own), never from
         # when the bridge went.
         self._fresh_after: dict[str, datetime] = {}
+        # 0.7.2 review: whether an enabled watch reports a coordinator being
+        # away (the Zigbee watch, or Device health's line); the manager sets
+        # it. Only then are its sensors held: a watch never holds in silence,
+        # else after its grace it can't check, the coordinator named.
+        self.coordinator_reported: Callable[[ZigbeeCoordinator], bool] = lambda _: False
         if spec.is_schedule:
             self.sends_keepalive = False
             self.tick_interval = None
@@ -4486,7 +4511,9 @@ class CustomEvaluator(Evaluator):
         """
         if not candidates and not self.hidden_since:
             return {}
-        found, starting = zigbee_hidden(self.hass, candidates)
+        found, starting = zigbee_hidden(
+            self.hass, candidates, self.coordinator_reported
+        )
         for entity_id, (_, since) in found.items():
             self.hidden_since.setdefault(entity_id, since or now)
         if not starting:

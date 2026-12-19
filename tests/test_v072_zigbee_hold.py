@@ -90,7 +90,13 @@ def sensors(hass: HomeAssistant, z2m: SimpleZ2M) -> tuple[str, str]:
     return leak, fridge
 
 
-def hold_entry(mock_client: MockClient, leak: str, fridge: str) -> MockConfigEntry:
+def hold_entry(
+    mock_client: MockClient,
+    leak: str,
+    fridge: str,
+    presets: dict[str, bool] | None = None,
+    **options: Any,
+) -> MockConfigEntry:
     """A registered home: the Zigbee watch, a leak watch (a preset key), a watch of your own."""
     for answer in ("get_home", "create_home", "rename_home"):
         getattr(mock_client, answer).side_effect = None
@@ -99,7 +105,7 @@ def hold_entry(mock_client: MockClient, leak: str, fridge: str) -> MockConfigEnt
         data=home_entry_data(features=PENDING),
         options=entry_options(
             **{
-                CONF_PRESETS: {"alive": True, "zigbee": True},
+                CONF_PRESETS: presets or {"alive": True, "zigbee": True},
                 CONF_WATCHES: [
                     {
                         "id": "leak1",
@@ -120,6 +126,7 @@ def hold_entry(mock_client: MockClient, leak: str, fridge: str) -> MockConfigEnt
                         "severity": "warning",
                     },
                 ],
+                **options,
             }
         ),
     )
@@ -481,6 +488,8 @@ async def test_a_watch_with_more_sensors_judges_the_rest(
         }
     )
     evaluator = CustomEvaluator(hass, spec)
+    # The Zigbee watch reports the bridge (the manager says so).
+    evaluator.coordinator_reported = lambda _: True
     await evaluator.async_start(lambda: None)
     assert evaluator.evaluate(NOW).ok is True
     freezer.move_to(NOW + timedelta(minutes=1))

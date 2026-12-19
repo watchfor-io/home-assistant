@@ -66,6 +66,7 @@ from .catch_up import IncidentCatchUp
 from .const import (
     ALL_PRESETS,
     CONF_ABANDON_DISMISSED,
+    CONF_COORDINATORS_EXCLUDED,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
@@ -140,6 +141,8 @@ from .z2m import Z2mAvailability
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
+
+    from .zigbee import ZigbeeCoordinator
 
 PRESET_LABELS: Final = {
     PRESET_ALIVE: "Home Assistant online",
@@ -402,6 +405,8 @@ class HeartbeatManager:
             self.gone.configure(custom)
             # 0.7: sensors ignored while they can't report.
             configure_ignored(custom, options, self)
+            # 0.7.2 review: held behind a coordinator only while it is reported.
+            custom.coordinator_reported = self._coordinator_reported
             return custom
         if key == PRESET_BACKUPS:
             return BackupEvaluator(self.hass, key, name, options)
@@ -452,6 +457,23 @@ class HeartbeatManager:
         runner = self.runners.get(PRESET_DEVICE_HEALTH)
         evaluator = runner.evaluator if runner is not None else None
         return evaluator if isinstance(evaluator, DeviceHealthEvaluator) else None
+
+    def _coordinator_reported(self, coordinator: ZigbeeCoordinator) -> bool:
+        """Whether an enabled watch reports this coordinator being away (0.7.2 review).
+
+        The Zigbee watch, unless it leaves the coordinator out; else Device
+        health's line ("Zigbee2MQTT Bridge offline (since …), devices
+        unreachable"), when it watches the coordinator's devices. A watch
+        holds sensors behind it only then: never in silence.
+        """
+        options = self.entry.options
+        presets = options.get(CONF_PRESETS) or {}
+        if presets.get(PRESET_ZIGBEE) and coordinator.key not in (
+            options.get(CONF_COORDINATORS_EXCLUDED) or []
+        ):
+            return True
+        entry_id = coordinator.config_entry_id
+        return entry_id is not None and self._device_health_covers(entry_id)
 
     def _device_health_covers(self, entry_id: str) -> bool:
         """Whether device health watches a config entry's devices."""
