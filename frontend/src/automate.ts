@@ -8,6 +8,7 @@
 import { fire, navigate } from "./ha";
 import type { Strings } from "./i18n";
 import type { Item } from "./model";
+import { plain } from "./nbsp";
 
 export interface AutomateOption {
   type: string;
@@ -67,8 +68,9 @@ function candidates(i: Item, t: Strings): AutomateOption[] {
 /** The new automation as Home Assistant's editor expects it. */
 export function automationDraft(i: Item, target: AutomateTarget, o: AutomateOption, t: Strings): Record<string, unknown> {
   return {
-    alias: t.automationName(i.name, o.label),
-    description: t.autoDescription,
+    // Stored by Home Assistant as typed text: plain spaces (the card's words join a number to its unit for display).
+    alias: plain(t.automationName(i.name, o.label)),
+    description: plain(t.autoDescription),
     triggers: [
       {
         trigger: "device",

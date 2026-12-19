@@ -13,8 +13,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   says "42 batteries · see all", and searching "batteries" (or a battery
   device's name) opens it too. Lowest first, each with its area, level (or
   Low/OK for a "battery low" sensor), when it last changed and its state:
-  Low, Critical, Offline (with its last known level), Ignored until replaced
-  or Not checked. Filter (All, Low, Offline, Ignored), search, Ignore or
+  Low, Critical, Offline (with its last known level), No reading, Ignored
+  until replaced or Not checked. Filter (All, Low, Offline, No reading when
+  one has none, Ignored), search, Ignore or
   Stop ignoring where it applies, and the device's page one click away
   (Back returns to the panel). Local only: nothing new leaves the house.
 - **Edit a watch of your own in the dashboard.** "Edit this watch" opens
@@ -103,8 +104,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   status card says the same. A host Home Assistant can't read (access
   refused, an error) is grey "Can't read" with why, never counted as OK.
 - **"Problem" only for what is critical.** A watch that sends a warning
-  says "1 needs attention" in amber on its row, its tile and the headline;
-  "1 problem" in red is for critical ones (a leak, Home Assistant offline).
+  is amber and counted as "needs attention"; red and "problem" are for
+  critical ones (a leak, Home Assistant offline).
 - **Wide screens:** Needs attention and Home health share the row 5 : 7
   from about 1600 px, the time of a row stays next to its text, and Home
   health's tiles use the space.

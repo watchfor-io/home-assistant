@@ -30,6 +30,14 @@ export function glue(text: string, keep?: (at: number) => boolean): string {
     .replace(/([<>≤≥~])( )(?=\d)/g, (_m, c: string, sp: string, at: number) => c + join(sp, at + 1));
 }
 
+/**
+ * Text that leaves the card as data (an automation's name and description, stored by Home Assistant and typed into
+ * search): plain spaces, never the display's no-break ones.
+ */
+export function plain(text: string): string {
+  return text.replace(/[\u00a0\u202f]/g, " ");
+}
+
 /** A short phrase that is one thing ("just now", "à l'instant"): every space in it no-break. */
 export function phrase(text: string): string {
   return text.replace(/ /g, NBSP);
