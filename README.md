@@ -526,7 +526,13 @@ An integration that ran in the last week and keeps failing to start for the
 running (12 devices can't report)", with what to do (disable or delete it
 after a move) and a link to its page. Repairs then offers to stop watching
 its devices (undo under *Configure*), and the issue goes by itself once it
-runs again. Where an integration has one entry per device (Shelly, ESPHome,
+runs again. ZHA that stops while Home Assistant runs (its radio unplugged,
+say) is the Zigbee coordinator's news instead: like behind a Zigbee2MQTT
+bridge that is away, its devices keep their last verdict ("While ZHA is
+offline, devices not checked: 12"), and without the Zigbee coordinator watch
+they become one line after *Count as offline after* ("ZHA offline (since
+18:59), devices unreachable: 12"). Your watches hold its sensors the same
+way ("ZHA offline: sensor not checked"). Where an integration has one entry per device (Shelly, ESPHome,
 Hue, Sonos), only that device's entry counts and is named ("Shelly · Garage
 plug hasn't started…"), and stopping leaves out only that device. An entry that hasn't run for a week (left behind after a move)
 is ignored, and so is a short retry.
@@ -723,7 +729,9 @@ yourself by hand.
 - The Zigbee coordinator watch counts a ZHA entry only after it ran once
   since Home Assistant started (an entry that never loads is usually a
   leftover after moving the radio to Zigbee2MQTT); System health still
-  reports it.
+  reports it. Device health and your watches hold ZHA's devices and sensors
+  on the same rule, so a radio unplugged while Home Assistant was off is
+  reported as ZHA failing to start, not held.
 - Added from a link (not yet in the Marketplace catalog), the repository page
   shows a placeholder icon until it is installed: before installing, Home
   Assistant only knows icons of catalog integrations. Once installed the icon

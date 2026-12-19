@@ -51,11 +51,26 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   reading, with no new incident. A sensor still unavailable after that gets
   its own 15 minutes; one that was already offline before the bridge went
   counts at once. Watches that check whether a sensor is unavailable work
-  as before, and so does a watch on ZHA sensors while ZHA isn't running.
-- While a Zigbee bridge is away, the dashboard adds a muted line where the
-  held verdicts show (the dialog and the Needs attention row): "Zigbee2MQTT
-  Bridge offline: 5 devices not checked, last known state shown". It
-  appears on Device health and on held watches, in your language.
+  as before.
+- **ZHA works the same way.** While ZHA isn't running (its radio unplugged,
+  say), a watch on ZHA sensors says "ZHA offline: sensor not checked" and
+  keeps its last verdict, instead of "can't report". Device health keeps
+  ZHA's devices' last verdict too, as it does behind a Zigbee2MQTT bridge,
+  instead of counting them as offline: "While ZHA is offline, devices not
+  checked: 3" while the Zigbee watch reports the outage, and one line ("ZHA
+  offline (since 18:59), devices unreachable: 3") without it. This applies
+  to a ZHA that has run since Home Assistant started, the same rule the
+  Zigbee coordinator watch uses. A ZHA that hasn't (a leftover after a move
+  to Zigbee2MQTT) is reported as before, and a ZHA with a repair still runs,
+  so its sensors are judged on their readings.
+- Reloading WatchFor no longer makes the Zigbee coordinator watch forget
+  that ZHA ran: with the radio still away, it keeps reporting "ZHA isn't
+  running" instead of waiting for ZHA to start.
+- While a Zigbee2MQTT bridge or ZHA is away, the dashboard adds a muted
+  line where the held verdicts show (the dialog and the Needs attention
+  row): "Zigbee2MQTT Bridge offline: 5 devices not checked, last known
+  state shown". It appears on Device health and on held watches, in your
+  language.
 - An incident's "(since 22:16)" now uses your profile's time format on the
   dashboard ("since 10:16 PM" with a 12-hour clock). Only the display
   changes: what WatchFor stores stays the same.

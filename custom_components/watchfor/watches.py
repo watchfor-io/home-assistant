@@ -144,6 +144,7 @@ from .zigbee import (
     ZigbeeCoordinator,
     async_find_coordinators,
     coordinator_status,
+    zha_ran,
 )
 
 # Domains whose entities represent physical devices for "device health".
@@ -1010,34 +1011,43 @@ def zigbee_hidden(
     Device health's rule: an offline bridge hides what hangs off it (its
     devices, or a hub they connect via); one without its connection state
     sensor hides nothing. Each sensor: (the bridge's name, since when if
-    known). Also whether a bridge's MQTT is starting (what it hid before isn't
-    back yet). ZHA that isn't running stays the watch's own news ("ZHA isn't
-    running"): its integration failing is a problem, not a bridge away.
+    known). Also whether a coordinator's integration is starting (what it hid
+    before isn't back yet). 0.7.2 review: ZHA that stopped running hides its
+    own sensors the same way, once seen running since Home Assistant started
+    (as the Zigbee watch counts it: one that never runs is a leftover); one
+    with a repair runs, so its sensors report as they are.
     """
     bridges: dict[str, tuple[str, datetime | None]] = {}
+    zha: tuple[str, datetime | None] | None = None
     starting = False
     for coordinator in async_find_coordinators(hass):
-        if coordinator.kind != KIND_Z2M or not coordinator.device_id:
-            continue
         status = coordinator_status(hass, coordinator)
         if status.detail == STARTING:
             starting = True
             continue
-        if status.online is False and status.detail != NO_ENTITY:
+        if status.online is not False or status.detail in (REPAIR, NO_ENTITY):
+            continue
+        if coordinator.kind == KIND_ZHA:
+            if zha_ran(hass, coordinator):
+                zha = (coordinator.name, status.since)
+        elif coordinator.device_id:
             bridges[coordinator.device_id] = (coordinator.name, status.since)
     hidden: dict[str, tuple[str, datetime | None]] = {}
-    if not bridges:
+    if not bridges and zha is None:
         return hidden, starting
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
     for entity_id in entity_ids:
         entry = entities.async_get(entity_id)
-        if entry is None or entry.device_id is None:
+        if entry is None:
             continue
-        for linked in _device_and_hubs(devices, entry.device_id):
-            if linked in bridges:
-                hidden[entity_id] = bridges[linked]
-                break
+        if entry.device_id is not None and bridges:
+            for linked in _device_and_hubs(devices, entry.device_id):
+                if linked in bridges:
+                    hidden[entity_id] = bridges[linked]
+                    break
+        if entity_id not in hidden and zha is not None and entry.platform == ZHA_DOMAIN:
+            hidden[entity_id] = zha
     return hidden, starting
 
 
@@ -2020,6 +2030,9 @@ class DeviceHealthEvaluator(Evaluator):
         if self.include_unknown:
             bad_states.add(STATE_UNKNOWN)
         bridges, zha = self._down_coordinators(now)
+        zha_counted = any(
+            c.kind == KIND_ZHA and zha_ran(hass, c) for c in self._coordinators
+        )
         # coordinator name → (offline since, its devices)
         skipped: dict[str, tuple[datetime, set[str]]] = {}
 
@@ -2035,6 +2048,20 @@ class DeviceHealthEvaluator(Evaluator):
             if (bridge := bridge_of(device_id)) is not None:
                 return bridge
             if zha is not None and platform == ZHA_DOMAIN:
+                return zha
+            return None
+
+        def placeholder_of(
+            device_id: str, platform: str
+        ) -> tuple[str, datetime] | None:
+            # A device whose integration isn't set up: held behind its bridge,
+            # or (0.7.2 review) behind ZHA that stopped running (its radio
+            # away), like an offline bridge, when the Zigbee watch counts it
+            # (seen running since Home Assistant started). Else it is said as
+            # ever: an integration that can't start, or a leftover's nudge.
+            if (bridge := bridge_of(device_id)) is not None:
+                return bridge
+            if zha is not None and platform == ZHA_DOMAIN and zha_counted:
                 return zha
             return None
 
@@ -2088,12 +2115,11 @@ class DeviceHealthEvaluator(Evaluator):
                     or device_id in self.snoozed_devices
                 ):
                     pass
-                elif (down := bridge_of(device_id)) is not None:
+                elif (down := placeholder_of(device_id, platform)) is not None:
                     # 0.7.1 QA: behind a Zigbee2MQTT bridge that can't speak
                     # for it (off, unavailable, unknown), also as a placeholder
                     # restored at a start (Zigbee2MQTT or its broker away):
-                    # not checked, and said so, never left out silently. ZHA's
-                    # own placeholders mean ZHA isn't set up: said below.
+                    # not checked, and said so, never left out silently.
                     skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
                 elif self._stuck(entry_id, now) and cant_reach(str(entry_id)):
                     stuck.setdefault(str(entry_id), set()).add(device_id)
@@ -3270,7 +3296,6 @@ class ZigbeeEvaluator(Evaluator):
         self.excluded = set(options.get(CONF_COORDINATORS_EXCLUDED) or [])
         self._coordinators: list[ZigbeeCoordinator] = []
         self._dirty = True
-        self._seen_running: set[str] = set()
         self._down_since: dict[str, datetime] = {}
         self._state_unsub: CALLBACK_TYPE | None = None
         # Since when the home has told WatchFor of this problem (QA final).
@@ -3379,11 +3404,11 @@ class ZigbeeEvaluator(Evaluator):
 
         for coordinator in coordinators:
             status = coordinator_status(self.hass, coordinator)
-            if coordinator.kind == KIND_ZHA:
-                if status.online is True:
-                    self._seen_running.add(coordinator.key)
-                elif coordinator.key not in self._seen_running:
-                    continue
+            if coordinator.kind == KIND_ZHA and not zha_ran(self.hass, coordinator):
+                # 0.7.2 review: seen running since Home Assistant started, as
+                # Device health and the watches count it (kept through a
+                # reload of this home).
+                continue
             if status.online is None:
                 continue
             if status.online:

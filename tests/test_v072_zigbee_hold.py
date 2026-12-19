@@ -508,7 +508,7 @@ async def test_who_hides_what(
     z2m: SimpleZ2M,
     make_entry: Any,
 ) -> None:
-    """A bridge offline hides what hangs off it; nothing else (ZHA not running is its own news)."""
+    """A bridge offline hides what hangs off it; nothing else (a ZHA that never ran)."""
     leak, _ = sensors(hass, z2m)
     plain = (
         er.async_get(hass)
@@ -531,6 +531,8 @@ async def test_who_hides_what(
     )
     hass.states.async_set(BRIDGE_ENTITY, "off")
     hidden, _ = zigbee_hidden(hass, [zha_sensor, leak])
+    # ZHA never seen running since the start: a leftover, hiding nothing (one
+    # that stopped running hides its own: tests/test_v072_zha_hold.py).
     assert set(hidden) == {leak}
 
 

@@ -43,6 +43,13 @@ NOT_LOADED: Final = "not_loaded"
 REPAIR: Final = "repair"
 STARTING: Final = "starting"
 
+# 0.7.2 review: the ZHA entries seen running since Home Assistant started
+# (``coordinator_status`` notes them, for every home of this Home Assistant).
+# Only such a ZHA counts as down: the Zigbee watch reports it, Device health
+# and the watches hold what it hides. One that never runs is usually a
+# leftover (the radio moved to Zigbee2MQTT); System health still reports it.
+ZHA_RAN: Final = "watchfor_zha_ran"
+
 
 @dataclass(frozen=True, slots=True)
 class ZigbeeCoordinator:
@@ -155,6 +162,7 @@ def coordinator_status(
                 and issue.dismissed_version is None
             ):
                 return CoordinatorStatus(False, REPAIR)
+        hass.data.setdefault(ZHA_RAN, set()).add(coordinator.key)
         return CoordinatorStatus(True, ONLINE)
     if entry.state in (
         ConfigEntryState.SETUP_IN_PROGRESS,
@@ -162,3 +170,10 @@ def coordinator_status(
     ):
         return CoordinatorStatus(None, STARTING)
     return CoordinatorStatus(False, NOT_LOADED)
+
+
+@callback
+def zha_ran(hass: HomeAssistant, coordinator: ZigbeeCoordinator) -> bool:
+    """Whether this ZHA was seen running since Home Assistant started (0.7.2)."""
+    ran: set[str] = hass.data.get(ZHA_RAN, set())
+    return coordinator.key in ran
