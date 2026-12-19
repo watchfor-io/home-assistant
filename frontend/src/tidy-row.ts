@@ -58,11 +58,13 @@ export function fitRow(el: HTMLElement): void {
   if (total <= room + 0.5 || buttons.length < 2) {
     el.dataset.fit = "line";
     el.style.removeProperty("--cols");
+    el.style.removeProperty("--tidy-gap");
     return;
   }
   const widest = Math.max(...buttons.map((c) => c.getBoundingClientRect().width));
   el.dataset.fit = "rows";
   el.style.setProperty("--cols", String(rowColumns(buttons.length, room, widest, gap)));
+  el.style.setProperty("--tidy-gap", `${gap}px`);
 }
 
 /**
@@ -75,7 +77,12 @@ export function rowColumns(count: number, room: number, widest: number, gap: num
   return cols;
 }
 
-/** The row's two layouts (its own gap and padding stay). */
+/**
+ * The row's two layouts (its own gap and padding stay). In rows, every item's basis is its border box: a link styled
+ * as a button ("Open in WatchFor", an <a>) is content-box by default, so its padding came on top of its column and it
+ * fell to a row of its own (QA 0.7.1: 3 + 2 + 1). Basis and gap are the same sums rowColumns made, so `--cols` items
+ * fill a line and one more never fits.
+ */
 export const tidyRowStyles = css`
   [data-fit="measure"] {
     flex-wrap: nowrap !important;
@@ -86,13 +93,17 @@ export const tidyRowStyles = css`
   [data-fit="rows"] > .spacer {
     display: none;
   }
+  [data-fit="rows"] > * {
+    box-sizing: border-box;
+    margin-inline: 0;
+  }
   [data-fit="rows"] > .access-note {
     flex-basis: 100%;
     order: -1;
   }
   /* Equal columns; the last row's buttons share its width (each row whole). */
   [data-fit="rows"] > :not(.spacer):not(.access-note) {
-    flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 8px) / var(--cols, 1) - 0.5px);
+    flex: 1 1 calc((100% - (var(--cols, 1) - 1) * var(--tidy-gap, 8px)) / var(--cols, 1) - 0.5px);
     min-width: 0;
   }
 `;

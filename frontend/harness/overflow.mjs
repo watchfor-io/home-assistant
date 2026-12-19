@@ -113,7 +113,7 @@ for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homebl
         }
         return "";
       });
-      if (found.out.length || !found.seen || (variant.includes("bignums") && !dh.startsWith("123 "))) {
+      if (found.out.length || !found.seen || (variant.includes("bignums") && !/^123\s/.test(dh))) {
         cut++;
         console.log(`FAIL  ${label}: ${JSON.stringify(dh)} ${found.out.slice(0, 3).join("; ")}`);
       } else console.log(`PASS  ${label} (${found.seen} lines, Device health: ${dh}; KPI lines: ${found.kpis.join(", ")})`);
