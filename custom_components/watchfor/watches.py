@@ -1849,12 +1849,17 @@ class DeviceHealthEvaluator(Evaluator):
         # coordinator name → (offline since, its devices)
         skipped: dict[str, tuple[datetime, set[str]]] = {}
 
-        def coordinator_of(
-            device_id: str, platform: str
-        ) -> tuple[str, datetime] | None:
+        def bridge_of(device_id: str) -> tuple[str, datetime] | None:
             for linked in _device_and_hubs(devices, device_id):
                 if linked in bridges:
                     return bridges[linked]
+            return None
+
+        def coordinator_of(
+            device_id: str, platform: str
+        ) -> tuple[str, datetime] | None:
+            if (bridge := bridge_of(device_id)) is not None:
+                return bridge
             if zha is not None and platform == ZHA_DOMAIN:
                 return zha
             return None
@@ -1909,6 +1914,13 @@ class DeviceHealthEvaluator(Evaluator):
                     or device_id in self.snoozed_devices
                 ):
                     pass
+                elif (down := bridge_of(device_id)) is not None:
+                    # 0.7.1 QA: behind a Zigbee2MQTT bridge that can't speak
+                    # for it (off, unavailable, unknown), also as a placeholder
+                    # restored at a start (Zigbee2MQTT or its broker away):
+                    # not checked, and said so, never left out silently. ZHA's
+                    # own placeholders mean ZHA isn't set up: said below.
+                    skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
                 elif self._stuck(entry_id, now) and cant_reach(str(entry_id)):
                     stuck.setdefault(str(entry_id), set()).add(device_id)
                     stuck_domain[str(entry_id)] = platform

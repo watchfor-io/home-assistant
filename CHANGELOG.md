@@ -138,6 +138,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - The Zigbee2MQTT tip updates at once after Turn on, Restart now or Not now,
   and when Zigbee2MQTT's own state changes, instead of after the next poll.
 - Batteries: no empty action column for users who aren't administrators.
+- **Device health no longer leaves out Zigbee2MQTT devices** after Home
+  Assistant started while Zigbee2MQTT or its broker was away: it said "1
+  device online, no low batteries" while 5 devices couldn't report. It now
+  says "While Zigbee2MQTT Bridge is offline, devices not checked: 5", as
+  for a bridge that is off.
 - **An open WatchFor dialog stays open** when an entity is renamed or added
   anywhere in Home Assistant. The WatchFor dashboard is rebuilt only when
   its layout changes (a section appears or goes) or your language does.
