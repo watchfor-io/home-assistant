@@ -9,7 +9,7 @@ import { compactDuration, formatPercent, formatResponseTime, formatUptime, relat
 import { goneStrings } from "../src/gone-i18n";
 import { heroWords } from "../src/hero-words";
 import { homeWatchStrings } from "../src/home-watch";
-import { gbText, holdText } from "../src/host";
+import { gbText, holdText, memUsedText } from "../src/host";
 import { hostStrings } from "../src/host-i18n";
 import { LANGS, strings } from "../src/i18n";
 import { glue, glueDict, NBSP } from "../src/nbsp";
@@ -17,6 +17,7 @@ import { otherHomesText } from "../src/other-homes";
 import { rateText, sizeText } from "../src/server-charts";
 import { serverStrings } from "../src/server-i18n";
 import { statusWords } from "../src/status-words";
+import { withValue } from "../src/watch-edit";
 import { editorStrings } from "../src/watch-editor-i18n";
 
 const NOW = Date.UTC(2026, 11, 19, 12, 0, 0);
@@ -161,6 +162,24 @@ describe("a number keeps its unit (QA batch 9)", () => {
     expect("1 problem").not.toBe(`1${NBSP}problem`);
     expect("1 problem").not.toMatch(/^1\u00a0problem$/);
     expect({ a: 1 }).not.toBe({ a: 1 });
+  });
+
+  it("the host dialog's memory line names its unit once (\"3.3 of 8 GB used\", never \"3.3 GB of 8 GB\")", () => {
+    const GIB = 1024 ** 3;
+    const line = (lang: string) => memUsedText(3.3 * GIB, 8 * GIB, hostStrings(lang), lang);
+    expect(line("en")).toBe(`3.3${NBSP}of 8${NBSP}GB used`);
+    expect(line("lt")).toBe(`naudojama 3,3${NBSP}iš 8${NBSP}GB`);
+    expect(line("de")).toBe(`3,3${NBSP}von 8${NBSP}GB belegt`);
+    for (const lang of LANGS) expect(line(lang).match(/GB/g), lang).toHaveLength(1);
+    expect(memUsedText(0.01 * GIB, 8 * GIB, hostStrings("en"), "en")).toBe(`<${NBSP}0.1${NBSP}of 8${NBSP}GB used`);
+    expect(memUsedText(null, 8 * GIB, hostStrings("en"), "en")).toBe("");
+    expect(memUsedText(3 * GIB, 0, hostStrings("en"), "en")).toBe("");
+  });
+
+  it("text built around a joined value keeps its joint (the editor's condition: \"below 20 %\")", () => {
+    expect(withValue("a number drops below…", `20${NBSP}%`)).toBe(`a number drops below 20${NBSP}%`);
+    expect(withValue("ein Wert unter … fällt", `20${NBSP}°C`)).toBe(`ein Wert unter 20${NBSP}°C fällt`);
+    expect(withValue("the state is…", "on")).toBe("the state is on");
   });
 
   it("sizes, times, rates and percentages", () => {

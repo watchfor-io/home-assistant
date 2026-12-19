@@ -8,7 +8,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { clockTime, numberLocale, relativeTime } from "./format";
 import { languageOf, navigate } from "./ha";
-import { barTone, dbText, gbText, holdText, HOST_ICON, hostViewOf, pctText, verdictOf, type HostKind, type HostView } from "./host";
+import { barTone, dbText, gbText, holdText, HOST_ICON, hostViewOf, memUsedText, pctText, verdictOf, type HostKind, type HostView } from "./host";
 import { DAY_MS, linePath, lineSvg, metricCard, metricCardStyles, NO_LINE, peakOf, statPoints, type StatPoint } from "./host-chart";
 import { hostStrings, type HostStrings } from "./host-i18n";
 import { strings } from "./i18n";
@@ -196,7 +196,7 @@ export class WatchforHostDialog extends LitElement {
     const sub = [view.host.installation, ago ? hs.updated(ago) : null].filter(Boolean).join(" · ");
     const admin = !!this.hass?.user?.is_admin;
     const why = view.host.unavailable === "permission" ? hs.whyPermission : hs.whyError;
-    const used = n.memUsed !== null && n.memTotal ? hs.usedOf(gbText(n.memUsed, numLoc).replace(/\sGB$/, ""), gbText(n.memTotal, numLoc)) : "";
+    const used = memUsedText(n.memUsed, n.memTotal, hs, numLoc);
     const free = n.diskFree !== null && n.diskTotal ? hs.freeOf(gbText(n.diskFree, numLoc), gbText(n.diskTotal, numLoc)) : null;
     const db =
       n.db !== null

@@ -12,6 +12,7 @@ import { live } from "lit/directives/live.js";
 import { languageOf } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS } from "./icons";
+import { nb } from "./nbsp";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 import {
@@ -614,7 +615,8 @@ export class WatchforWatchEditor extends LitElement {
     const f = editorFields(d.condition, d.trigger);
     const unit = valueUnit(this._states, this._unit(d));
     const dash = "–";
-    const num = (text: string, u: string) => `${parseNumber(text) ?? text}${u ? ` ${u}` : ""}`;
+    // QA batch 9: the number keeps its unit ("20 °C").
+    const num = (text: string, u: string) => (u ? nb(parseNumber(text) ?? text, u) : String(parseNumber(text) ?? text));
     const value = f.value === "number" ? num(d.value, unit) : f.value === "state" ? stateLabel(this._states, d.value) : f.value === "attribute" ? d.value : "";
     const rows: [string, string][] = [[s.name, d.name || dash]];
     if (f.sensors) rows.push([f.sensors === "automations" ? s.automations : s.sensors, d.entities.map((id) => entityName(id, this.data?.entities, states)).join(", ") || dash]);

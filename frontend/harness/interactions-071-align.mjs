@@ -376,8 +376,8 @@ for (const r of runs) {
 
 // ---------------------------------------------------------------- a number keeps its unit (QA batch 9, real HA)
 // "just / now", "1 / min ago", "1 / problem", "39 / Min.": at 390 in English, Lithuanian and German, the hero's
-// headline count, its "Updated 1 min ago" (?qa9=1) or "Updated just now", and a monitor down 39 min are joined
-// by a no-break space and sit on one line.
+// headline count, its "Updated 1 min ago" (?qa9=1) or "Updated just now", and a monitor down 39 min (?qa9=down: its
+// tile's "Down · 39 min") are joined by a no-break space and sit on one line.
 const JUST = { en: ["just", "now"], lt: ["ką", "tik"], de: ["gerade", "eben"] };
 // Every number in `el` (through shadow roots) with what follows it, the joint's characters, and whether both ends
 // share a line; and the "just now" phrase the same way.
@@ -404,10 +404,12 @@ const joints = (loc, just) =>
       const text = node.data;
       const el = node.parentElement;
       if (!el || !el.getClientRects().length) continue;
-      for (const m of text.matchAll(/(\d)(\s+)(?=[\p{L}%°])/gu)) {
+      // The whole number ("39", not its last digit), its joint, and the first letter after it.
+      for (const m of text.matchAll(/(\d+)(\s+)(?=[\p{L}%°])/gu)) {
         const a = m.index;
-        const b = m.index + 1 + m[2].length;
-        out.push({ kind: "number", text: text.trim().slice(0, 60), at: text.slice(a, b + 4), joint: [...m[2]].map((c) => c.codePointAt(0).toString(16)).join(","), oneLine: near(top(node, a), top(node, b)) });
+        const last = a + m[1].length - 1;
+        const b = last + 1 + m[2].length;
+        out.push({ kind: "number", text: text.trim().slice(0, 60), at: text.slice(a, b + 4), joint: [...m[2]].map((c) => c.codePointAt(0).toString(16)).join(","), oneLine: near(top(node, last), top(node, b)) });
       }
       for (const m of text.matchAll(phrase)) {
         const b = m.index + m[1].length + m[2].length;
@@ -430,26 +432,33 @@ if (!ONLY.length || ONLY.includes("units")) {
         await pg.waitForTimeout(600);
         return pg;
       };
-      // "1 problem" (the headline's count), "Updated 1 min ago", "Down · 39 min".
+      // "1 problem" (the headline's count), "Updated 1 min ago".
       let pg = await at("&qa9=1");
       const head = (await joints(card(pg, 0).locator(".headline").first(), JUST[lang])).filter((j) => j.kind === "number");
       // Its leading count (the words after it may quote a sensor's own text).
       const lead = head.filter((j) => /^\d/.test(j.text)).slice(0, 1);
-      check(`${label}: the headline's count is joined to its word ("1 problem")`, lead.length === 1 && lead[0].at.startsWith("1") && !bad(lead).length, bad(lead).join("; ") || JSON.stringify(head.slice(0, 2)));
-      const upd = (await joints(card(pg, 0).locator(".hero .meta").first(), JUST[lang])).filter((j) => j.kind === "number" && j.at.startsWith("1"));
-      check(`${label}: "Updated 1 min ago" keeps "1 min" together`, upd.length > 0 && !bad(upd).length, bad(upd).join("; ") || "not found");
-      const tiles = (await joints(card(pg, 3), JUST[lang])).filter((j) => j.kind === "number" && j.at.startsWith("39"));
-      check(`${label}: a monitor down 39 min keeps "39 min" together`, tiles.length > 0 && !bad(tiles).length, bad(tiles).join("; ") || `${tiles.length} found`);
+      check(`${label}: the headline's count is joined to its word ("1 problem")`, lead.length === 1 && /^1\D/.test(lead[0].at) && !bad(lead).length, bad(lead).join("; ") || (lead.length ? lead[0].at : JSON.stringify(head.slice(0, 2))));
+      const upd = (await joints(card(pg, 0).locator(".hero .meta").first(), JUST[lang])).filter((j) => j.kind === "number" && /^1\D/.test(j.at));
+      check(`${label}: "Updated 1 min ago" keeps "1 min" together`, upd.length > 0 && !bad(upd).length, bad(upd).join("; ") || (upd.length ? upd.map((j) => j.at).join(", ") : "not found"));
       // Every joint the card made on the dashboard holds (a name the user typed keeps its own spaces, and may wrap).
       const all = [];
       for (let n = 0; n < 4; n++) all.push(...(await joints(card(pg, n), JUST[lang])));
       const split = all.filter((j) => j.joint === "a0" && !j.oneLine).map((j) => `"${j.at}" in "${j.text}"`);
       check(`${label}: no number on the dashboard ends a line with its unit on the next`, !split.length, split.slice(0, 4).join("; "));
       await pg.close();
+      // "Down · 39 min" on the Booking calendar's tile (Monitors), and wherever else its 39 minutes are said.
+      pg = await at("&qa9=down");
+      const tile = card(pg, 3).locator("button.mtile", { hasText: "Booking calendar" }).first();
+      const meta = (await joints(tile.locator(".mt-meta"), JUST[lang])).filter((j) => j.kind === "number" && j.at.startsWith("39"));
+      check(`${label}: a monitor down 39 min keeps "39 min" together on its tile`, meta.length > 0 && !bad(meta).length, bad(meta).join("; ") || (meta.length ? meta.map((j) => j.at).join(", ") : `not found on the tile: "${((await tile.textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 60)}"`));
+      const all39 = [];
+      for (let n = 0; n < 4; n++) all39.push(...(await joints(card(pg, n), JUST[lang])).filter((j) => j.kind === "number" && j.at.startsWith("39")));
+      check(`${label}: …and everywhere else its 39 minutes are said`, all39.length > 0 && !bad(all39).length, bad(all39).join("; ") || `${all39.length} found`);
+      await pg.close();
       // "just now", whole.
       pg = await at("");
       const just = (await joints(card(pg, 0).locator(".hero .meta").first(), JUST[lang])).filter((j) => j.kind === "just");
-      check(`${label}: "Updated ${JUST[lang].join(" ")}" keeps "${JUST[lang].join(" ")}" together`, just.length > 0 && !bad(just).length, bad(just).join("; ") || "not found");
+      check(`${label}: "Updated ${JUST[lang].join(" ")}" keeps "${JUST[lang].join(" ")}" together`, just.length > 0 && !bad(just).length, bad(just).join("; ") || (just.length ? just.map((j) => j.at).join(", ") : "not found"));
       await pg.close();
     }
   }

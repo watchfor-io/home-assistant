@@ -130,6 +130,15 @@ export function gbText(bytes: number | null | undefined, numLoc?: string): strin
   return nb(nf(numLoc, 0, v < 100 ? 1 : 0).format(v), "GB");
 }
 
+/**
+ * The memory line, "3.3 of 8 GB used": the amount used without its unit (the total carries it). QA batch 9: the unit
+ * follows a no-break space, so it is dropped after any space (a plain " GB" no longer matched: "3.3 GB of 8 GB used").
+ */
+export function memUsedText(used: number | null | undefined, total: number | null | undefined, hs: Pick<HostStrings, "usedOf">, numLoc?: string): string {
+  if (used === null || used === undefined || !Number.isFinite(used) || !total) return "";
+  return hs.usedOf(gbText(used, numLoc).replace(/\s*GB$/, ""), gbText(total, numLoc));
+}
+
 /** QA batch 8: the database's size, "under 1 GB" in words below a gigabyte (its limit is set in whole GB). */
 export function dbText(bytes: number | null | undefined, hs: Pick<HostStrings, "underOneGb">, numLoc?: string): string {
   if (typeof bytes === "number" && Number.isFinite(bytes) && bytes >= 0 && bytes < GIB) return hs.underOneGb;

@@ -1364,11 +1364,20 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
     // QA: ?certonly=1, the Shop's own certificate isn't close to expiry (only the certificate monitor is).
     if (qs.get("certonly") === "1") for (const m of e.monitors ?? []) if (m.id === "shop") m.ssl_days_left = 120;
-    // QA batch 9: ?qa9=1, texts that split from their unit on real HA: the hero "Updated 1 min ago", a monitor's
-    // incident open 39 min ("Down · 39 min"; "39 Min." in German). Without it the hero says "Updated just now".
-    if (qs.get("qa9") === "1") {
-      e.updated_at = new Date(Date.now() - 65_000).toISOString();
-      for (const m of e.monitors ?? []) if (m.open_incident) m.open_incident = { ...m.open_incident, started_at: new Date(Date.now() - 39 * 60_000 - 20_000).toISOString() };
+    // QA batch 9, texts that split from their unit on real HA: ?qa9=1, the hero "Updated 1 min ago" (without it,
+    // "Updated just now"); ?qa9=down, also the Booking calendar down for 39 min ("Down · 39 min" on its tile, "39 Min."
+    // in German), its incident open (a second problem, so the headline's "1 problem" is checked with qa9=1).
+    const qa9 = qs.get("qa9");
+    if (qa9 === "1" || qa9 === "down") e.updated_at = new Date(Date.now() - 65_000).toISOString();
+    if (qa9 === "down") {
+      const started = new Date(Date.now() - 39 * 60_000 - 20_000).toISOString();
+      const m = (e.monitors ?? []).find((x) => x.id === "booking");
+      if (m) {
+        const inc = { id: 9390, title: `${m.name}: Availability Check`, started_at: started, acknowledged: false, severity: "critical" };
+        Object.assign(m, { status: "down", response_time_ms: null, open_incident: inc });
+        e.incidents = [...(e.incidents ?? []), { ...inc, monitor_id: m.id, monitor_name: m.name, rule_name: "Availability Check", url: "https://watchfor.io/dashboard/organization/incidents/9390" }];
+        e.open_incidents = (e.open_incidents ?? 0) + 1;
+      }
     }
     // 0.7.1, a section's header in each state: ?servers=hot|down|paused, ?monitors=paused (every monitor), ?hold=all
     // (every watch held after a start, nothing judged yet).

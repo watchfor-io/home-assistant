@@ -384,10 +384,13 @@ export function hiddenErrors(errors: Record<string, string>, f: EditorFieldSet):
   return Object.keys(errors).filter((k) => !(FIELD_ORDER as readonly string[]).includes(k) || !fieldShown(k, f));
 }
 
-/** A condition with its value in place of "…" ("a number drops below 20 %", "ein Wert unter 20 % fällt"). */
+/**
+ * A condition with its value in place of "…" ("a number drops below 20 %", "ein Wert unter 20 % fällt"). QA batch 9:
+ * only doubled plain spaces are merged, so the value keeps its no-break space ("20 %" never wraps).
+ */
 export function withValue(label: string, value: string): string {
   if (!value) return label.replace(/\s*…\s*/, " ").trim();
-  return label.includes("…") ? label.replace(/\s*…\s*/, ` ${value} `).replace(/\s+/g, " ").trim() : `${label} ${value}`;
+  return label.includes("…") ? label.replace(/\s*…\s*/, ` ${value} `).replace(/ {2,}/g, " ").trim() : `${label} ${value}`;
 }
 
 /** The label of a choice: the card's words, else the choice itself (a newer integration's). */
