@@ -213,7 +213,8 @@ for (const [lang, word] of [
     if (a?.cls?.includes("more-names")) reached = a;
   }
   check("Tab reaches +2 more", !!reached);
-  check("…its accessible name lists the hidden names", reached?.label === "+2 more: Shed door, Greenhouse heater", reached?.label ?? "");
+  // (The NBSP batch keeps "+2 more" together with a no-break space: the same words.)
+  check("…its accessible name lists the hidden names", reached?.label?.replace(/\u00a0/g, " ") === "+2 more: Shed door, Greenhouse heater", reached?.label ?? "");
   check("…the tooltip shows on focus", await tip.isVisible());
   check("…and names them", (await text(tip)) === "Shed door, Greenhouse heater", await text(tip));
   check("…described by its tooltip", (await more.getAttribute("aria-describedby")) === (await tip.getAttribute("id")));

@@ -243,14 +243,15 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
       const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
       const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
       const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
-      const name = txt(all('.wtile[data-watch="door"] .wn')[0]);
+      // A watch of your own: the status knows it as "watch_<id>" (the integration's key).
+      const name = txt(all('.wtile[data-watch="watch_door"] .wn, .wtile[data-watch="door"] .wn')[0]);
       const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
       return {
         name,
         sub: all(".kpi .k-sub").map((x) => txt(x)).find((x) => !!name && x.startsWith(name)) ?? "",
         row: txt(li?.querySelector(".att-sum")),
         why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
-        tile: txt(all('.wtile[data-watch="door"] .ws')[0]),
+        tile: txt(all('.wtile[data-watch="watch_door"] .ws, .wtile[data-watch="door"] .ws')[0]),
       };
     });
     // The phrase after the name and its dash (German's headline has its own "–"), without "(incident open)".
@@ -268,7 +269,9 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
     const agree = !!heroWhat && !!tileWhat && hp.every((part, n) => !!tp[n] && part.startsWith(tp[n]));
     check(`${lang}: door held: the Home health tile says the hero's words, trimmed (never "1 offline")`, agree && tp[1] === offline && !/\b1 (offline|be ryšio)\b/.test(got.sub), `${h.text} | ${got.sub}`);
     check(`${lang}: …the hero keeps the time ('${offline} ${since} …')`, new RegExp(`^${offline} ${since} \\d{1,2}:\\d{2}`).test(hp[1] ?? ""), heroWhat);
-    check(`${lang}: …its Needs attention row, its incident's row and its own tile: the hero's words`, got.row === heroWhat && got.why.includes(heroWhat) && `${got.tile.charAt(0).toLocaleLowerCase()}${got.tile.slice(1)}` === heroWhat, JSON.stringify({ heroWhat, ...got }));
+    // A row or a tile starts its own line with a capital; the hero has the phrase mid-sentence: the same words.
+    const same = (a) => !!a && !!heroWhat && `${a.charAt(0).toLocaleLowerCase()}${a.slice(1)}` === `${heroWhat.charAt(0).toLocaleLowerCase()}${heroWhat.slice(1)}`;
+    check(`${lang}: …its Needs attention row, its incident's row and its own tile: the hero's words`, same(got.row) && got.why.some(same) && same(got.tile), JSON.stringify({ heroWhat, ...got }));
     await pg.close();
   }
   // One severity per problem (QA 0.7.1, real HA): the hero, the Home health tile, the Freezer's tile, its Needs attention
@@ -306,7 +309,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
       const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
       const tile = (id) => txt(all(`.wtile[data-watch="${id}"] .ws`)[0]);
       const row = (name) => txt(all(".att > li").find((x) => txt(x).startsWith(name)));
-      return { freezerTile: tile("watch_freezer") || tile("freezer"), freezerRow: row("Freezer too warm"), leakTile: tile("water"), leakRow: row("Water leak") };
+      return { freezerTile: tile("watch_freezer") || tile("freezer"), freezerRow: row("Freezer too warm"), leakTile: tile("watch_water") || tile("water"), leakRow: row("Water leak") };
     });
     // QA 0.7.1 batch 9 (one phrase): a watch of your own says what its sensor says on its row and tile, as the hero
     // does ("Freezer thermometer: -5 °C"), never a count in another severity's word ("1 problem" beside amber).
@@ -368,7 +371,8 @@ for (const [lang, admin] of [
     const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
     const tone = (el) => (el?.className.match(/tone-(\w+)/) ?? [])[1] ?? null;
     const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
-    const tile = all('.wtile[data-watch="water"]')[0];
+    // A watch of your own: "watch_<id>" in the status (the integration's key).
+    const tile = all('.wtile[data-watch="watch_water"], .wtile[data-watch="water"]')[0];
     const okTile = all(".wtile.tone-success .ws")[0];
     const row = all(".att > li").find((li) => li.querySelector(".alerts-off"));
     const note = row?.querySelector(".alerts-off");
@@ -383,7 +387,7 @@ for (const [lang, admin] of [
       rowLink: note?.querySelector("a")?.getAttribute("href") ?? null,
       rowLinkText: txt(note?.querySelector("a")),
       rows: all(".alerts-off").length,
-      others: all(".wtile .woff").filter((x) => x.closest(".wtile")?.getAttribute("data-watch") !== "water").length,
+      others: all(".wtile .woff").filter((x) => !["water", "watch_water"].includes(x.closest(".wtile")?.getAttribute("data-watch") ?? "")).length,
     };
   });
   check(`${tag}: the leak's tile stays red and says it, neutral`, got.tileTone === "error" && got.tileNote.endsWith(words.note) && !!got.calmColor && got.tileNoteColor === got.calmColor, JSON.stringify(got));
@@ -395,7 +399,7 @@ for (const [lang, admin] of [
   );
   check(`${tag}: no note on a watch that is fine`, got.others === 0 && got.rows >= 1, JSON.stringify(got));
   // Its details dialog: the note under "What's wrong", the same link (administrators only).
-  await pg.locator('.wtile[data-watch="water"]').first().click();
+  await pg.locator('.wtile[data-watch="watch_water"], .wtile[data-watch="water"]').first().click();
   await pg.waitForTimeout(500);
   const dlg = await pg.evaluate(() => {
     const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
