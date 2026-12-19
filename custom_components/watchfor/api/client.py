@@ -38,6 +38,7 @@ from .models import (
     HOST_METRIC_RE,
     ExpiryInfo,
     Home,
+    HomeAlerting,
     HomeAlertRoute,
     HomeTestResult,
     Host,
@@ -864,6 +865,12 @@ class WatchForClient:
         """Who would be told of a Safety problem (``GET …/alert-route``)."""
         return HomeAlertRoute.from_api(
             await self.request("GET", f"/homes/{quote(home_id, safe='')}/alert-route")
+        )
+
+    async def get_home_alerting(self, home_id: str) -> HomeAlerting:
+        """The urgency WatchFor alerts with, per check (``GET …/alerting``)."""
+        return HomeAlerting.from_api(
+            await self.request("GET", f"/homes/{quote(home_id, safe='')}/alerting")
         )
 
     async def start_home_alert_route(self, home_id: str, kind: str) -> JsonDict:

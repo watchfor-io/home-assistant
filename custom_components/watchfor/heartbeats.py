@@ -1218,10 +1218,18 @@ class HeartbeatManager:
         }
 
     def _severity(self, runner: Runner) -> str:
-        """How WatchFor alerts on the watch (QA 0.7.1: never the stored "How urgent")."""
+        """How WatchFor alerts on the watch (QA 0.7.1: never the stored "How urgent").
+
+        As set in WatchFor, last read by the coordinator (its group's
+        default until then, or when WatchFor can't be read).
+        """
         evaluator = runner.evaluator
         spec = evaluator.spec if isinstance(evaluator, CustomEvaluator) else None
-        return watchfor_severity(self.hass, runner.key, spec)
+        coordinator = getattr(
+            getattr(self.entry, "runtime_data", None), "coordinator", None
+        )
+        alerting = getattr(coordinator, "home_alerting", None)
+        return watchfor_severity(self.hass, runner.key, spec, alerting)
 
     def watches_payload(self) -> list[dict[str, Any]]:
         """The ``watches`` list of the card payload."""

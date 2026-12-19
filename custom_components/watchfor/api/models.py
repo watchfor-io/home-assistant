@@ -826,6 +826,48 @@ class HomeAlertRoute:
         )
 
 
+# A row's or check's urgency in WatchFor (www lib/homes/contract/rules.ts
+# HOME_URGENCIES); "off" is ``enabled: false``, never an urgency.
+HOME_URGENCIES: Final = frozenset({"critical", "warning", "digest"})
+
+
+@dataclass(frozen=True, slots=True)
+class HomeAlerting:
+    """``GET /homes/{id}/alerting``: the urgency WatchFor alerts with (0.7.1).
+
+    Per row (``unreachable`` and each check group) and per check key, what
+    applies (the check's own override, else its row's). An unknown urgency
+    is left out: the group's default applies to it.
+    """
+
+    rows: Mapping[str, str] = field(default_factory=dict)
+    checks: Mapping[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_api(cls, data: object) -> HomeAlerting:
+        """Parse the answer."""
+        body = _dict(data)
+        rows = body.get("rows")
+        checks = body.get("checks")
+        return cls(
+            rows={
+                key: urgency
+                for row in (rows if isinstance(rows, list) else [])
+                if (key := _str(_dict(row).get("row_key")))
+                and (urgency := _str(_dict(row).get("urgency"))) in HOME_URGENCIES
+            },
+            checks={
+                key: urgency
+                for check in (checks if isinstance(checks, list) else [])
+                if (key := _str(_dict(check).get("key")))
+                and (
+                    urgency := _str(_dict(_dict(check).get("effective")).get("urgency"))
+                )
+                in HOME_URGENCIES
+            },
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class HomeTestResult:
     """One channel's outcome of a test alert."""

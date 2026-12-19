@@ -56,6 +56,7 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .api import (
     Home,
+    HomeAlerting,
     WatchForConflictError,
     WatchForConnectionError,
     WatchForError,
@@ -351,6 +352,13 @@ DEFAULT_GROUP_SEVERITY: Final = {
     GROUP_WATCHES: "warning",
 }
 SEVERITY_ORDER: Final = ("critical", "warning", "info")
+# An urgency set in WatchFor → its rules' severity (the same rules.ts table:
+# "urgency_rules" in defaults.json; the digest's rules are info).
+URGENCY_SEVERITY: Final = {
+    "critical": "critical",
+    "warning": "warning",
+    "digest": "info",
+}
 
 
 def preset_group(key: str) -> str:
@@ -358,25 +366,50 @@ def preset_group(key: str) -> str:
     return GROUP_DEVICES_OFFLINE if key == PRESET_ZIGBEE else GROUP_SYSTEM
 
 
-def watchfor_severity(hass: HomeAssistant, key: str, spec: WatchSpec | None) -> str:
+def watchfor_severity(
+    hass: HomeAssistant,
+    key: str,
+    spec: WatchSpec | None,
+    alerting: HomeAlerting | None = None,
+) -> str:
     """How WatchFor alerts on a watch's problem (QA 0.7.1: one severity).
 
-    By its check's group, as WatchFor's rows set it: the home itself and
-    Safety critical, the rest a warning (Device health: the worst of its
-    three checks). Never the "How urgent" stored in Home Assistant: WatchFor
-    alerts by group, so a Freezer stored as critical was red on the card and
-    amber in WatchFor. An open incident's own severity wins on the card.
+    The urgency WatchFor alerts its check with (``GET /homes/{id}/alerting``:
+    the check's own, else its row's), as last read; never read (or not
+    there), its group's default: the home itself and Safety critical, the
+    rest a warning. Device health: the worst of its three checks. Never the
+    "How urgent" stored in Home Assistant: WatchFor alerts by what is set
+    there, so a Freezer stored as critical was red on the card and amber in
+    WatchFor. An open incident's own severity wins on the card.
     """
     if key == PRESET_ALIVE:
-        groups = [ROW_UNREACHABLE]
+        # The home itself: a row, no check of its own.
+        pairs = [("", ROW_UNREACHABLE)]
     elif spec is not None:
-        groups = [watch_group(hass, spec)]
+        pairs = [(home_key(spec), watch_group(hass, spec))]
     elif key == PRESET_DEVICE_HEALTH:
-        groups = [GROUP_DEVICES_OFFLINE, GROUP_BATTERIES_LOW, GROUP_BATTERIES_CRITICAL]
+        pairs = [
+            (group, group)
+            for group in (
+                GROUP_DEVICES_OFFLINE,
+                GROUP_BATTERIES_LOW,
+                GROUP_BATTERIES_CRITICAL,
+            )
+        ]
     else:
-        groups = [preset_group(key)]
-    found = {DEFAULT_GROUP_SEVERITY.get(group, "warning") for group in groups}
+        pairs = [(PRESET_CHECK_KEYS.get(key, key), preset_group(key))]
+    found = {_check_severity(alerting, check, group) for check, group in pairs}
     return next(level for level in SEVERITY_ORDER if level in found)
+
+
+def _check_severity(alerting: HomeAlerting | None, check: str, group: str) -> str:
+    """One check's severity: as set in WatchFor, else its group's default."""
+    urgency = None
+    if alerting is not None:
+        urgency = alerting.checks.get(check) or alerting.rows.get(group)
+    return URGENCY_SEVERITY.get(urgency or "") or DEFAULT_GROUP_SEVERITY.get(
+        group, "warning"
+    )
 
 
 def is_private(options: Mapping[str, Any]) -> bool:

@@ -351,6 +351,9 @@ FULL_REFRESH_INTERVAL: Final = timedelta(minutes=5)
 PLAN_REFRESH: Final = timedelta(hours=1)
 METRICS_REFRESH_INTERVAL: Final = timedelta(minutes=5)
 MAINTENANCE_REFRESH_INTERVAL: Final = timedelta(minutes=15)
+# 0.7.1: the urgency WatchFor alerts the home's checks with (GET
+# /homes/{id}/alerting) is read this often, and after an incident event.
+HOME_ALERTING_REFRESH: Final = timedelta(minutes=5)
 # Certificate and domain expiry from a monitor's own page (all plans): each
 # monitor is re-read every few hours, a few monitors per poll.
 DETAIL_REFRESH_INTERVAL: Final = timedelta(hours=6)

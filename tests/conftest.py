@@ -20,6 +20,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.watchfor.api import (
     ExpiryInfo,
     Home,
+    HomeAlerting,
     HomePingAnswer,
     Host,
     Incident,
@@ -488,6 +489,8 @@ def build_client_mocks() -> dict[str, AsyncMock]:
             side_effect=WatchForNotFoundError("Not found", status=404)
         ),
         "start_home_alert_route": AsyncMock(return_value={}),
+        # 0.7.1: nothing set in WatchFor (the groups' defaults colour the card).
+        "get_home_alerting": AsyncMock(return_value=HomeAlerting()),
     }
 
 

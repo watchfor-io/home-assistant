@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .api import (
     ExpiryInfo,
+    HomeAlerting,
     Host,
     Incident,
     MaintenanceWindow,
@@ -45,6 +46,7 @@ from .api import (
     WatchForServerError,
 )
 from .const import (
+    CONF_HOME,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
     CONF_OUTSIDE_MONITORS,
@@ -60,6 +62,7 @@ from .const import (
     EVENT_TYPE_OPENED,
     EVENT_TYPE_RESOLVED,
     FULL_REFRESH_INTERVAL,
+    HOME_ALERTING_REFRESH,
     LOGGER,
     MAINTENANCE_REFRESH_INTERVAL,
     MAX_HOST_DEVICES,
@@ -70,6 +73,7 @@ from .const import (
     SCOPE_NONE,
     SCOPE_TAGS,
     SIGNAL_PLAN_UPDATED,
+    SIGNAL_STATUS_UPDATED,
     TAG_HOME_ASSISTANT,
     legacy_monitor_ids,
     markdown_text,
@@ -225,6 +229,12 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._homes_read = False
         self.devices_held = False
         self._expiry_cache: dict[str, tuple[datetime, ExpiryInfo]] = {}
+        # 0.7.1: the urgency WatchFor alerts this home's checks with, as last
+        # read (None: never read; the card then colours by the groups'
+        # defaults). An error keeps the last copy.
+        self.home_alerting: HomeAlerting | None = None
+        self._alerting_read_at: datetime | None = None
+        self._alerting_refused_until: datetime | None = None
 
     @callback
     def async_hold_new_devices(self, seconds: float) -> None:
@@ -436,6 +446,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             if incidents is not previous.incidents:
                 data.events = tuple(_diff_incidents(previous.incidents, incidents))
                 self._fire_events(data.events)
+            await self._maybe_read_alerting(now, force=bool(data.events))
             return data
 
         self._last_full = now
@@ -521,6 +532,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 _diff_incidents(mine(previous.incidents), mine(data.incidents))
             )
             self._fire_events(data.events)
+        await self._maybe_read_alerting(now, force=bool(data.events))
         self._update_scope_issue(in_scope_total, truncated)
         own = self.own_monitor_ids
         self._remove_stale_devices(
@@ -528,6 +540,42 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             hosts,
         )
         return data
+
+    async def _maybe_read_alerting(self, now: datetime, *, force: bool) -> None:
+        """The urgency WatchFor alerts this home's checks with (0.7.1).
+
+        Read at setup, every few minutes and right after an incident event
+        (never at every poll); an urgency changed in WatchFor then colours
+        the card without waiting for an incident. Never a reason to fail the
+        poll: an error keeps the last copy (403/404: not asked for an hour).
+        """
+        home = self.config_entry.data.get(CONF_HOME)
+        home_id = str(home.get("id") or "") if isinstance(home, Mapping) else ""
+        if not home_id or (
+            self._alerting_refused_until is not None
+            and now < self._alerting_refused_until
+        ):
+            return
+        if (
+            not force
+            and self._alerting_read_at is not None
+            and now - self._alerting_read_at < HOME_ALERTING_REFRESH
+        ):
+            return
+        self._alerting_read_at = now
+        try:
+            alerting = await self.client.get_home_alerting(home_id)
+        except WatchForForbiddenError, WatchForNotFoundError:
+            self._alerting_refused_until = now + HOMES_REFUSED_RETRY
+            return
+        except WatchForError as err:
+            LOGGER.debug("Home alerting not read, keeping the last copy: %s", err)
+            return
+        self._alerting_refused_until = None
+        if alerting != self.home_alerting:
+            self.home_alerting = alerting
+            # The card's colours follow at once (monitor data may be unchanged).
+            async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED)
 
     async def _home_monitors(self) -> list[Monitor]:
         """Every "home" monitor of the organization (none when not readable)."""
