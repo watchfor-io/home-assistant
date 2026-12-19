@@ -121,6 +121,27 @@ const CASES: Case[] = [
     never: /offline|be ryšio/,
   },
   {
+    // 0.7.2: System health's error spike and stopped app in their own count words on every surface (countWord), never
+    // "2 problems" or "1 integration failing".
+    state: "System health: an error spike and a stopped app",
+    kind: "counts",
+    id: "system_health",
+    watches: [
+      W("system_health", "System health", {
+        state: "failing",
+        severity: "warning",
+        reason: "Tuya: far more errors than usual",
+        problems: 2,
+        items: [
+          { kind: "error_spike", ok: false, name: "Tuya", state: "Far more errors than usual", value: 312, integration: "tuya", key: "tuya", since: ago(120) } as WfWatchItem,
+          { kind: "addon_stopped", ok: false, name: "Mosquitto broker", state: "Stopped", key: "core_mosquitto", since: ago(25) } as WfWatchItem,
+        ],
+      }),
+    ],
+    says: { en: /^1 error spike · 1 app stopped$/, lt: /^1 klaidų šuolis · 1 programėlė sustabdyta$/, de: /^1 Fehlerspitze · 1 App gestoppt$/ },
+    never: /\b[12]\s(problems?|problema|Problem|integration)\b/,
+  },
+  {
     state: "grace",
     kind: "grace",
     id: "zigbee",

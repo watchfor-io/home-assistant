@@ -192,3 +192,38 @@ describe("the mock's answers (owner) against the contract", () => {
     expect((await items()).items.some((x) => x.device_id === line?.device_id)).toBe(true);
   });
 });
+
+describe("0.7.2's System health scenes (?sys072=) against the contract", () => {
+  /** createHass reads its query options from the page's address: `query` while it builds, then the default again. */
+  const withQuery = <T>(query: string, run: () => T): T => {
+    const g = globalThis as Record<string, unknown>;
+    const before = g.location;
+    g.location = new URL(`http://harness.test/?${query}`);
+    try {
+      return run();
+    } finally {
+      g.location = before;
+    }
+  };
+
+  it.each(["1", "long", "one"])("sys072=%s: status (error spikes, stopped apps, Ignored & paused rows) fits", async (sys072) => {
+    const { hass } = withQuery(`sys072=${sys072}`, () => createHass({ scenario: "owner", pushMs: 0, variant: "allok" }));
+    const s = await status(hass);
+    expect(fits("watchfor/status", s, `status(sys072=${sys072})`)).toEqual([]);
+    const sys = s.entries[0]?.watches.find((w) => w.id === "system_health") as unknown as { items: { kind: string; key?: string }[] };
+    const kinds = new Set(sys.items.map((x) => x.kind));
+    expect(kinds.has("error_spike")).toBe(true);
+    if (sys072 !== "one") expect(kinds.has("addon_stopped")).toBe(true);
+    expect(sys.items.every((x) => typeof x.key === "string")).toBe(true);
+  });
+
+  it("Ignore and its Undo on an error spike and a stopped app answer as the integration does", async () => {
+    const { hass } = withQuery("sys072=1", () => createHass({ scenario: "owner", pushMs: 0, variant: "allok" }));
+    for (const changes of [{ snooze_error_log: "tuya" }, { ignore_addon: "core_mosquitto" }]) {
+      const set = (await hass.callWS({ type: "watchfor/settings/set", changes })) as { undo: Record<string, unknown> | null };
+      expect(fits("watchfor/settings/set", set, `settings/set(${Object.keys(changes)[0]})`)).toEqual([]);
+      const back = await hass.callWS({ type: "watchfor/settings/set", changes: set.undo ?? {} });
+      expect(fits("watchfor/settings/set", back, "settings/set(undo)")).toEqual([]);
+    }
+  });
+});

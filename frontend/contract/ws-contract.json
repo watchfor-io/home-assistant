@@ -216,7 +216,8 @@
       "title?": "string",
       "entry_state?": "string",
       "detail?": "string",
-      "device_ids?": "string[]"
+      "device_ids?": "string[]",
+      "key?": "string"
     },
     "IntegrationCount": { "name": "string", "devices": "integer" },
     "Battery": {
@@ -330,7 +331,7 @@
     },
     "SilencedRow": {
       "group": "'muted'|'ignored'|'waiting'",
-      "kind": "'device'|'battery'|'integration'|'sensor'|'entity'|'media'|'watch'",
+      "kind": "'device'|'battery'|'integration'|'sensor'|'entity'|'media'|'watch'|'errors'|'addon'",
       "key": "string",
       "name": "string",
       "action": "string",

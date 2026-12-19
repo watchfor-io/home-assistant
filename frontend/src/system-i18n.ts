@@ -5,6 +5,7 @@
  * Kept apart from i18n.ts (like cant-check-i18n.ts): a language missing a text falls back to English.
  */
 
+import { gluedOnce, nb } from "./nbsp";
 import { plural } from "./plural";
 
 export type SystemKind = "error_spike" | "addon_stopped";
@@ -32,7 +33,7 @@ export interface SystemStrings {
 
 const en: SystemStrings = {
   count: (k, n) =>
-    k === "error_spike" ? `${n} ${plural("en", n, { one: "error spike", other: "error spikes" })}` : `${n} ${plural("en", n, { one: "app", other: "apps" })} stopped`,
+    k === "error_spike" ? nb(n, plural("en", n, { one: "error spike", other: "error spikes" })) : `${nb(n, plural("en", n, { one: "app", other: "apps" }))} stopped`,
   ignoreUntilCalm: "Until it calms down",
   ignoreUntilCalmSub: "Counts again once its errors are back to normal",
   ghostUntilCalm: (name) => `${name} — ignored until it calms down`,
@@ -47,8 +48,8 @@ const en: SystemStrings = {
 const lt: SystemStrings = {
   count: (k, n) =>
     k === "error_spike"
-      ? `${n} ${plural("lt", n, { one: "klaidų šuolis", few: "klaidų šuoliai", other: "klaidų šuolių" })}`
-      : `${n} ${plural("lt", n, { one: "programėlė sustabdyta", few: "programėlės sustabdytos", other: "programėlių sustabdyta" })}`,
+      ? nb(n, plural("lt", n, { one: "klaidų šuolis", few: "klaidų šuoliai", other: "klaidų šuolių" }))
+      : nb(n, plural("lt", n, { one: "programėlė sustabdyta", few: "programėlės sustabdytos", other: "programėlių sustabdyta" })),
   ignoreUntilCalm: "Kol nurims",
   ignoreUntilCalmSub: "Vėl skaičiuojama, kai klaidų bus tiek, kiek įprasta",
   ghostUntilCalm: (name) => `${name} — ignoruojama, kol nurims`,
@@ -62,7 +63,7 @@ const lt: SystemStrings = {
 
 const de: SystemStrings = {
   count: (k, n) =>
-    k === "error_spike" ? `${n} ${plural("de", n, { one: "Fehlerspitze", other: "Fehlerspitzen" })}` : `${n} ${plural("de", n, { one: "App", other: "Apps" })} gestoppt`,
+    k === "error_spike" ? nb(n, plural("de", n, { one: "Fehlerspitze", other: "Fehlerspitzen" })) : `${nb(n, plural("de", n, { one: "App", other: "Apps" }))} gestoppt`,
   ignoreUntilCalm: "Bis es sich beruhigt",
   ignoreUntilCalmSub: "Zählt wieder, sobald die Fehler wieder normal sind",
   ghostUntilCalm: (name) => `${name} — ignoriert, bis es sich beruhigt`,
@@ -76,7 +77,7 @@ const de: SystemStrings = {
 
 const nl: SystemStrings = {
   count: (k, n) =>
-    k === "error_spike" ? `${n} ${plural("nl", n, { one: "foutpiek", other: "foutpieken" })}` : `${n} ${plural("nl", n, { one: "app", other: "apps" })} gestopt`,
+    k === "error_spike" ? nb(n, plural("nl", n, { one: "foutpiek", other: "foutpieken" })) : `${nb(n, plural("nl", n, { one: "app", other: "apps" }))} gestopt`,
   ignoreUntilCalm: "Tot het weer rustig is",
   ignoreUntilCalmSub: "Telt weer mee zodra de fouten weer normaal zijn",
   ghostUntilCalm: (name) => `${name} — genegeerd tot het weer rustig is`,
@@ -91,8 +92,8 @@ const nl: SystemStrings = {
 const fr: SystemStrings = {
   count: (k, n) =>
     k === "error_spike"
-      ? `${n} ${plural("fr", n, { one: "pic d’erreurs", other: "pics d’erreurs" })}`
-      : `${n} ${plural("fr", n, { one: "application arrêtée", other: "applications arrêtées" })}`,
+      ? nb(n, plural("fr", n, { one: "pic d’erreurs", other: "pics d’erreurs" }))
+      : nb(n, plural("fr", n, { one: "application arrêtée", other: "applications arrêtées" })),
   ignoreUntilCalm: "Jusqu’à ce que ça se calme",
   ignoreUntilCalmSub: "Compte à nouveau dès que les erreurs reviennent à la normale",
   ghostUntilCalm: (name) => `${name} — ignoré jusqu’à ce que ça se calme`,
@@ -107,8 +108,8 @@ const fr: SystemStrings = {
 const pl: SystemStrings = {
   count: (k, n) =>
     k === "error_spike"
-      ? `${n} ${plural("pl", n, { one: "skok błędów", few: "skoki błędów", many: "skoków błędów", other: "skoku błędów" })}`
-      : `${n} ${plural("pl", n, { one: "aplikacja zatrzymana", few: "aplikacje zatrzymane", many: "aplikacji zatrzymanych", other: "aplikacji zatrzymanej" })}`,
+      ? nb(n, plural("pl", n, { one: "skok błędów", few: "skoki błędów", many: "skoków błędów", other: "skoku błędów" }))
+      : nb(n, plural("pl", n, { one: "aplikacja zatrzymana", few: "aplikacje zatrzymane", many: "aplikacji zatrzymanych", other: "aplikacji zatrzymanej" })),
   ignoreUntilCalm: "Aż się uspokoi",
   ignoreUntilCalmSub: "Liczy się znowu, gdy błędów będzie tyle co zwykle",
   ghostUntilCalm: (name) => `${name} — ignorowane, aż się uspokoi`,
@@ -123,8 +124,8 @@ const pl: SystemStrings = {
 const es: SystemStrings = {
   count: (k, n) =>
     k === "error_spike"
-      ? `${n} ${plural("es", n, { one: "pico de errores", other: "picos de errores" })}`
-      : `${n} ${plural("es", n, { one: "aplicación detenida", other: "aplicaciones detenidas" })}`,
+      ? nb(n, plural("es", n, { one: "pico de errores", other: "picos de errores" }))
+      : nb(n, plural("es", n, { one: "aplicación detenida", other: "aplicaciones detenidas" })),
   ignoreUntilCalm: "Hasta que se calme",
   ignoreUntilCalmSub: "Vuelve a contar cuando los errores vuelvan a lo normal",
   ghostUntilCalm: (name) => `${name} — ignorado hasta que se calme`,
@@ -139,8 +140,8 @@ const es: SystemStrings = {
 const pt: SystemStrings = {
   count: (k, n) =>
     k === "error_spike"
-      ? `${n} ${plural("pt", n, { one: "pico de erros", other: "picos de erros" })}`
-      : `${n} ${plural("pt", n, { one: "aplicativo parado", other: "aplicativos parados" })}`,
+      ? nb(n, plural("pt", n, { one: "pico de erros", other: "picos de erros" }))
+      : nb(n, plural("pt", n, { one: "aplicativo parado", other: "aplicativos parados" })),
   ignoreUntilCalm: "Até acalmar",
   ignoreUntilCalmSub: "Volta a contar quando os erros voltarem ao normal",
   ghostUntilCalm: (name) => `${name} — ignorado até acalmar`,
@@ -156,8 +157,8 @@ const ptBR: SystemStrings = {
   ...pt,
   count: (k, n) =>
     k === "error_spike"
-      ? `${n} ${plural("pt-BR", n, { one: "pico de erros", other: "picos de erros" })}`
-      : `${n} ${plural("pt-BR", n, { one: "aplicativo parado", other: "aplicativos parados" })}`,
+      ? nb(n, plural("pt-BR", n, { one: "pico de erros", other: "picos de erros" }))
+      : nb(n, plural("pt-BR", n, { one: "aplicativo parado", other: "aplicativos parados" })),
   ignoreUntilRunning: "Até voltar a funcionar",
   ignoreUntilRunningSub: "Volta a contar assim que estiver funcionando",
   ghostUntilRunning: (name) => `${name} — ignorado até voltar a funcionar`,
@@ -166,11 +167,14 @@ const ptBR: SystemStrings = {
 
 export const SYSTEM_LANGS: Record<string, SystemStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
+/** Each table glued once (nbsp.ts): a count never splits from its words. */
+const glued = gluedOnce<SystemStrings>();
+
 /** The texts in `language` (its base language, else English). */
 export function systemStrings(language: string | undefined): SystemStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(SYSTEM_LANGS).find((k) => k.toLowerCase() === code);
-  return SYSTEM_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(SYSTEM_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }
 
 /** A System health row of 0.7.2 (its own count words and Ignore). */

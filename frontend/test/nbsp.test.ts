@@ -17,6 +17,7 @@ import { otherHomesText } from "../src/other-homes";
 import { rateText, sizeText } from "../src/server-charts";
 import { serverStrings } from "../src/server-i18n";
 import { statusWords } from "../src/status-words";
+import { systemStrings } from "../src/system-i18n";
 import { withValue } from "../src/watch-edit";
 import { editorStrings } from "../src/watch-editor-i18n";
 
@@ -38,6 +39,7 @@ const tables = (lang: string): [string, object][] => [
   ["homeWatchStrings", homeWatchStrings(lang)],
   ["heroWords", heroWords(lang)],
   ["alertsOffStrings", alertsOffStrings(lang)],
+  ["systemStrings", systemStrings(lang)],
 ];
 
 /** Every text a table gives: its words, and each function called with counts (0, 1, 2, 5, 21, 39). */
