@@ -1,0 +1,17 @@
+{
+  "request": {
+    "type": "watchfor/watches/catalog",
+    "entry_id": "01JFAKE0000000000000000001"
+  },
+  "result": {
+    "entry_id": "01JFAKE0000000000000000001",
+    "found": [],
+    "builtin": [
+      {
+        "key": "backups",
+        "label": "Backups"
+      }
+    ],
+    "can_write": true
+  }
+}

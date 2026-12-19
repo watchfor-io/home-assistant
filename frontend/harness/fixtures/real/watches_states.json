@@ -1,0 +1,27 @@
+{
+  "request": {
+    "type": "watchfor/watches/states",
+    "entry_id": "01JFAKE0000000000000000001",
+    "target": {
+      "entity_id": [
+        "sensor.freezer_thermometer_temperature"
+      ]
+    },
+    "integration": ""
+  },
+  "result": {
+    "entities": [
+      {
+        "entity_id": "sensor.freezer_thermometer_temperature",
+        "name": "Freezer thermometer Temperature"
+      }
+    ],
+    "options": [],
+    "entity_ids": [
+      "sensor.freezer_thermometer_temperature"
+    ],
+    "none_shared": false,
+    "numeric": true,
+    "unit": "°C"
+  }
+}

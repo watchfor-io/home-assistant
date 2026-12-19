@@ -26,7 +26,9 @@ const tiles = () => card(3).locator("button.mtile").count();
 
 const headline = (await card(0).locator(".headline").textContent()) ?? "";
 // 0.7 QA: the incident's state sits on its item ("someone's on it").
-check("hero headline names the problem and its incident", /1 problem: Device health — 23 devices offline · 3 low batteries \(someone's on it\)/.test(headline), headline);
+// QA 0.7.1 (real shapes): Device health is always a warning (heartbeats._severity), never "1 problem".
+const heroText = ((await card(0).locator(".headline").evaluate((e) => e.parentElement?.parentElement?.innerText)) ?? "").replace(/\s+/g, " ");
+check("hero headline names the problem and its incident", /2 need attention/.test(headline) && /Device health — 23 devices offline · 3 low batteries \(someone's on it\)/.test(heroText), heroText);
 // 0.7: the home's incident is the failing watch's (its rule carries the check's name), acknowledged: calm amber.
 check("status pulse is calm amber with a text label", (await card(0).locator(".pulse.s-warning").getAttribute("aria-label")) === "Needs attention");
 check("open incidents list shows the incident, its source (the home · the watch) and state", /Maple Street · Device health/.test((await card(1).locator(".inc-row").textContent()) ?? "") && !/Monitors ›/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
@@ -418,7 +420,8 @@ await p3.close();
   let pg = await open();
   await pg.locator("watchfor-panel-card").first().getByRole("button", { name: "WatchFor settings" }).click();
   await pg.waitForTimeout(300);
-  check("headline gear opens the settings menu (watches, device health, system health, monitors, all)", (await dlg(pg).evaluate((d) => d.open)) && (await dlg(pg).locator(".mi").count()) === 5, String(await dlg(pg).locator(".mi").count()));
+  // QA 0.7.1 (real shapes): settings/get always has the host section, so the menu always lists Host.
+  check("headline gear opens the settings menu (watches, device health, system health, monitors, host, all)", (await dlg(pg).evaluate((d) => d.open)) && (await dlg(pg).locator(".mi").count()) === 6, String(await dlg(pg).locator(".mi").count()));
   await dlg(pg).locator(".mi", { hasText: "Device health" }).click();
   await pg.waitForTimeout(200);
   check("…Device health: two lists, every integration", (await dlg(pg).locator("fieldset").first().locator("input[type=checkbox]").count()) === 5);
@@ -713,7 +716,9 @@ await p2.close();
   check("…in place after the reload", /TVs, speakers and consoles/.test((await att.locator(".dev-list li").first().textContent()) ?? ""));
   await ghost.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(900);
-  check("Undo puts it back", (await att.locator(".dev-list li.ghost").count()) === 0 && (await line("Samsung").count()) === 1 && "restore_token" in ((await sets(pg)).at(-1) ?? {}));
+  check("Undo puts it back", (await att.locator(".dev-list li.ghost").count()) === 0 && (await line("Samsung").count()) === 1 &&
+    // The real Undo (settings.py): the inverse change, sent back as it came.
+    JSON.stringify((await sets(pg)).at(-1)) === JSON.stringify({ restore_if: { ignore_media_devices: { expect: true, value: false } } }));
   // All three ignored: the last one gone, the card goes green.
   for (const [name, choice] of [["Samsung", "only"], ["Kitchen", "snooze"], ["Mi 10", "replaced"]]) {
     await line(name).hover();

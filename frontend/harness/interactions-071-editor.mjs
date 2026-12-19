@@ -5,6 +5,7 @@
 // click outside, ×, ‹), Discard or Save; "‹" goes back where it came from; someone who can't change it sees it
 // read-only with why; Lithuanian and German; keyboard only, no mouse focus ring.
 import { chromium } from "@playwright/test";
+import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
 
 const server = await serve(0);
@@ -58,8 +59,8 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   const got = (await state(pg)).watchGets?.at(-1);
   // QA 0.7.1: the id the status gives the card ("watch_<id>"; the options keep "<id>"), never a raw one it doesn't have.
   const statusIds = await hh.locator("button.wtile[data-watch]").evaluateAll((tiles) => tiles.map((b) => b.dataset.watch));
-  check("…the status knows a watch of your own as 'watch_<id>' (the integration's shape)", statusIds.includes("watch_water"), JSON.stringify(statusIds));
-  check("…read with watchfor/watches/get, by that id", got?.watch_id === "watch_water" && got?.entry_id === "entry_owner", JSON.stringify(got));
+  check("…the status knows a watch of your own as 'watch_<id>' (the integration's shape)", statusIds.includes(statusId("water")), JSON.stringify(statusIds));
+  check("…read with watchfor/watches/get, by that id", got?.watch_id === statusId("water") && got?.entry_id === "entry_owner", JSON.stringify(got));
   check("…found (never 'This watch no longer exists.')", !/no longer exists/.test(await text(dlg)));
   const act = await deepActive(pg);
   check("…the focus is in the dialog (its content, no field grabs a phone's keyboard)", act?.tag === "DIV" && act.cls.includes("body"), JSON.stringify(act));
@@ -98,7 +99,7 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await ed.getByRole("button", { name: "Save" }).click();
   await pg.waitForTimeout(400);
   const sent = (await updates(pg)).at(-1);
-  check("Save → watchfor/watches/update with every field, by the same id", sent?.watch_id === "watch_water" && sent?.entry_id === "entry_owner" && sent?.watch &&
+  check("Save → watchfor/watches/update with every field, by the same id", sent?.watch_id === statusId("water") && sent?.entry_id === "entry_owner" && sent?.watch &&
     ["name", "condition", "target", "integration", "value", "attribute", "for_minutes", "stale_hours", "stale_basis", "deadline", "trigger", "event_type", "severity", "gone_action"].every((k) => k in sent.watch), JSON.stringify(sent));
   check("…the new values", sent?.watch.name === "Water leak downstairs" && sent?.watch.for_minutes === 5 && sent?.watch.value === "on" && sent?.watch.condition === "state_is");
   check("…its own urgency kept as it was (sent along, only a hint)", sent?.watch.severity === "critical");
@@ -131,7 +132,7 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await ed.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(400);
   const back = (await updates(pg)).at(-1);
-  check("Undo saves to the same watch", back?.watch_id === "watch_water", JSON.stringify(back?.watch_id));
+  check("Undo saves to the same watch", back?.watch_id === statusId("water"), JSON.stringify(back?.watch_id));
   check("Undo saves the values before it back", back?.watch.name === "Water leak" && back?.watch.severity === "critical" && back?.watch.for_minutes === 0 && JSON.stringify(back?.watch.target.entity_id) === JSON.stringify(["binary_sensor.bathroom_leak_water_leak", "binary_sensor.kitchen_leak_water_leak"]), JSON.stringify(back?.watch));
   check("…'Undone', the form as it was", (await text(ed.locator(".saved"))) === "Undone" && (await ed.locator("#we-name").inputValue()) === "Water leak");
   check("…the focus on Save (the Undo button went away)", (await deepActive(pg))?.id === "we-save");

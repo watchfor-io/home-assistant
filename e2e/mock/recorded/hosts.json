@@ -1,0 +1,36 @@
+{
+ "data": [
+  {
+   "addresses": {
+    "primary": null,
+    "primary_v6": null,
+    "public": [],
+    "reporting_from": null
+   },
+   "agent_version": null,
+   "arch": null,
+   "cpu_cores": null,
+   "cpu_model": null,
+   "created_at": "2026-12-19T11:00:50.229Z",
+   "description": null,
+   "hardware": null,
+   "host_id": null,
+   "id": "00000000-0000-4000-9000-000000000016",
+   "kernel": null,
+   "last_seen_at": null,
+   "memory_bytes": null,
+   "metrics": null,
+   "monitor_id": "00000000-0000-4000-9000-000000000017",
+   "name": "qa-071x-capture",
+   "object": "host",
+   "os": null,
+   "push_interval_seconds": 60,
+   "status": "never",
+   "tags": [],
+   "virtualization": null
+  }
+ ],
+ "has_more": false,
+ "next_cursor": null,
+ "object": "list"
+}

@@ -1,0 +1,19 @@
+{
+  "request": {
+    "type": "watchfor/latest",
+    "entry_id": "01JFAKE0000000000000000001",
+    "monitor_id": "00000000-0000-4000-8000-000000000001"
+  },
+  "result": {
+    "monitor_id": "00000000-0000-4000-8000-000000000001",
+    "type": "tcp",
+    "checked_at": "2026-12-19T16:32:41.715849Z",
+    "metrics": [
+      {
+        "key": "ssl_certificate",
+        "value": 65,
+        "unit": "d"
+      }
+    ]
+  }
+}

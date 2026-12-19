@@ -1,5 +1,7 @@
 // Mock Home Assistant runtime for the harness: ha-card, a fake `hass` with a fake websocket, demo data.
 // Demo names are invented (no real customers).
+// QA 0.7.1: what it sends is shaped by the real payloads (real-shapes.js, fixtures/real): the real ids, every field.
+import { REAL_CHOICES, keyOf, realEntries, statusId, undoFor } from "./real-shapes.js";
 
 /* ------------------------------------------------------------------ */
 /* ha-card stand-in (same styles as HA's ha-card) */
@@ -103,7 +105,7 @@ export function demoEntries(scenario) {
     { id: "w-backups", name: "Backups", kind: "preset", state: "ok", reason: null, check_names: ["Backups"] },
     { id: "w-devices", name: "Device health", kind: "preset", state: "ok", reason: null, check_names: ["Devices offline", "Low batteries", "Critical batteries"] },
     { id: "w-system", name: "System health", kind: "preset", state: "ok", reason: null, check_names: ["System health"] },
-    { id: "w-garage", name: "Garage battery", kind: "custom", state: "failing", reason: "Garage door sensor battery at 12 % (alert below 20 %)", check_names: ["Garage battery"] },
+    { id: "w-garage", name: "Garage battery", kind: "custom", state: "failing", severity: "critical", reason: "Garage door sensor battery at 12 % (alert below 20 %)", check_names: ["Garage battery"] },
   ];
   const home = { state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "home", last_report_at: iso(t - 40_000), over_limit: [], check_limit: 64 };
   if (scenario === "allgood") {
@@ -786,13 +788,12 @@ export function ownerEntries(variant = "") {
     ];
     watchList = watchList.map((w) => ({
       ...w,
-      monitor_id: null,
       ...(w.id === "alive" ? {} : { check_names: w.id === "device_health" ? DEV : [w.name] }),
       ...(w.id === "device_health" ? { severity: "warning" } : {}),
       // Batch 3: a Lithuanian Home Assistant shows it in Lithuanian; its check names stay WatchFor's (English).
       ...(w.id === "device_health" && new URLSearchParams(location.search).get("lang") === "lt" ? { name: "Prietaisų būklė" } : {}),
     }));
-    sysFields = { ...sysFields, home: { mode: "home", state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "mon-home" } };
+    sysFields = { ...sysFields, home: { state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "mon-home", last_report_at: iso(t - 40_000), over_limit: [], check_limit: 64 } };
     // -others: two other homes in the organization have a problem (the integration leaves their checks out).
     if (variant === "homeinc-others") sysFields.other_homes = { problems: 2, url: "https://watchfor.io/dashboard/organization/homes" };
   }
@@ -814,6 +815,10 @@ export function ownerEntries(variant = "") {
     watchList = [...watches, W("freezer", "Freezer too warm", "custom")].map((w) => {
       const base = { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [], safety: ["water", "smoke", "door"].includes(w.id) };
       if (w.id === "device_health" && variant === "cantcheck-problem") return { ...w, safety: false };
+      // -problem's real problem (QA 0.7.1, real shapes): Device health is always a warning, so a watch of your own
+      // set to critical is failing.
+      if (w.id === "appliance" && variant === "cantcheck-problem")
+        return { ...base, state: "failing", severity: "critical", reason: "Washing machine problem: Problem", problems: 1, items: [{ kind: "state", name: "Washing machine problem", state: "on", entity_id: "binary_sensor.washing_machine_problem" }] };
       // -warn (stage QA): a warning beside them (the Zigbee coordinator, amber): the Safety ones still lead.
       if (w.id === "device_health" && variant === "cantcheck-warn") return { ...w, safety: false, severity: "warning" };
       if (variant === "cantcheck-one" && w.id !== "freezer") return base;
@@ -1419,7 +1424,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // 0.6.7: "Administrators only" and a user who isn't one: the integration sends the home's health only.
   const hidden = new URLSearchParams(location.search).get("monitorshidden") === "1";
   const healthOnly = (e) => ({ ...e, organization: null, open_incidents: 0, monitors_total: 0, expiry_pending: 0, monitors: [], hosts: [], incidents: [], expiring: [], monitors_hidden: true });
-  const payload = () => ({ entries: statusIds(hidden ? entries.map(healthOnly) : entries) });
+  // The entries as the integration sends them (real-shapes.js): status ids "watch_<12 hex>", every always-sent field.
+  const payload = () => ({ entries: hidden ? realEntries(entries).map(healthOnly) : realEntries(entries) });
   // "Ignore" in the harness: the reload drops the lines (Undo puts them back); the last one
   // gone, Home Assistant reports OK and WatchFor closes the incident a moment later.
   let ignoredLines = [];
@@ -1442,12 +1448,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     const dh = entries.flatMap((e) => e.watches ?? []).find((w) => w.id === "device_health" && Array.isArray(w.items));
     if (!dh) return null;
     let undo = null;
-    if (changes.restore_token) {
-      const back = ignoredLines.filter((x) => x.token === changes.restore_token);
-      ignoredLines = ignoredLines.filter((x) => x.token !== changes.restore_token);
+    // The card sends Undo's change back as it got it (settings.py: the inverse change, never a token).
+    const undoKey = JSON.stringify(changes);
+    if (ignoredLines.some((x) => x.token === undoKey)) {
+      const back = ignoredLines.filter((x) => x.token === undoKey);
+      ignoredLines = ignoredLines.filter((x) => x.token !== undoKey);
       dh.items = [...dh.items, ...back.map((x) => x.item)];
     } else {
-      const token = String(Math.random());
       const drop = (x) =>
         (changes.exclude_device && x.device_id === changes.exclude_device) ||
         (changes.snooze_device && x.device_id === changes.snooze_device) ||
@@ -1458,9 +1465,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         (typeof changes.battery_threshold === "number" && x.kind === "battery" && x.value >= changes.battery_threshold);
       const gone = dh.items.filter(drop);
       if (!gone.length) return null;
+      undo = undoFor(changes, { battery_threshold: dh.battery_threshold ?? 20, ignore_media_devices: scenario === "mediaquiet", unavailable_minutes: 15 });
+      const token = JSON.stringify(undo);
       ignoredLines.push(...gone.map((item) => ({ token, item })));
       dh.items = dh.items.filter((x) => !drop(x));
-      undo = { restore_token: token };
     }
     dh.problems = dh.items.length;
     const wasFailing = dh.state === "failing";
@@ -1633,9 +1641,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
             unsnooze_config_entry: "snooze_config_entry",
           };
           const key = Object.keys(msg.changes).find((k) => k in back);
-          if (key) return new Promise((res) => setTimeout(() => res({ changed: [key], undo: { [back[key]]: msg.changes[key] } }), 200));
+          if (key && ignoredLines.some((x) => x.token === JSON.stringify(msg.changes))) {
+            const undo = applyIgnore(msg.changes);
+            return new Promise((res) => setTimeout(() => res({ changed: [key], undo, skipped: [] }), 200));
+          }
+          if (key) return new Promise((res) => setTimeout(() => res({ changed: [key], undo: { [back[key]]: msg.changes[key] }, skipped: [] }), 200));
           const undo = applyEntryIgnore(msg.changes) ?? applyIgnore(msg.changes);
-          return new Promise((res) => setTimeout(() => res({ changed: Object.keys(msg.changes), undo }), 200));
+          return new Promise((res) => setTimeout(() => res({ changed: Object.keys(msg.changes), undo, skipped: [] }), 200));
         }
         return Promise.resolve({
           entry_id: "entry_owner",
@@ -1668,7 +1680,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
               { id: "ent-tado", name: "Tado (tado°)", until: "until_loaded" },
             ],
           },
-          ...(hostKind ? { host: hostSettingsFor(hostKind, entries[0]?.host) } : {}),
+          // The integration always sends it (no host to read: available false).
+          host: hostSettingsFor(hostKind ?? "none", entries[0]?.host),
         });
       }
       if (msg.type === "watchfor/status") return Promise.resolve(payload());
@@ -1682,9 +1695,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "watchfor/watches/get") {
         state.watchGets = [...(state.watchGets ?? []), msg];
         if (qs.get("watchget") === "fail") return Promise.reject({ code: "home_assistant_error", message: "WatchFor isn't loaded" });
-        const found = customWatch(entries, msg.watch_id);
+        const found = customWatch(entries, keyOf(msg.watch_id));
         if (!found) return Promise.reject({ code: "not_found", message: "No such watch" });
-        const cfg = editedWatch(found.w, edited);
+        const cfg = { ...editedWatch(found.w, edited), id: statusId(found.w.id) };
         const readOnly = access === "read";
         return new Promise((res) =>
           setTimeout(
@@ -1692,7 +1705,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
               res({
                 entry_id: found.e.entry_id,
                 watch: cfg,
-                choices: EDIT_CHOICES,
+                choices: REAL_CHOICES,
                 can_edit: admin && !readOnly,
                 reason: !admin ? "admin_only" : readOnly ? "read_only" : null,
                 entities: (cfg.target.entity_id ?? []).map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? REMEMBERED_NAMES[id] ?? id })),
@@ -1716,9 +1729,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         state.watchUpdates = [...(state.watchUpdates ?? []), msg];
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
         if (access === "read") return Promise.reject({ code: "read_only", message: "The WatchFor connection is read-only" });
-        const found = customWatch(entries, msg.watch_id);
+        const found = customWatch(entries, keyOf(msg.watch_id));
         if (!found) return Promise.reject({ code: "not_found", message: "No such watch" });
-        const { watch, errors } = checkWatch({ ...editedWatch(found.w, edited), ...msg.watch, id: `watch_${found.w.id}` });
+        const { watch, errors } = checkWatch({ ...editedWatch(found.w, edited), ...msg.watch, id: statusId(found.w.id) });
         if (Object.keys(errors).length) return new Promise((res) => setTimeout(() => res({ saved: false, errors }), 150));
         edited.set(found.w.id, watch);
         // The integration reloads quietly, with a real home's timings (QA 0.7.1, stage): a renamed watch's sensor is
@@ -1729,7 +1742,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         if (renamed) setTimeout(() => globalThis.__registryChanged?.(), 450);
         setTimeout(() => listeners.forEach((l) => l()), 600);
         setTimeout(() => {
-          const again = customWatch(entries, msg.watch_id);
+          const again = customWatch(entries, keyOf(msg.watch_id));
           if (again) {
             again.w.name = watch.name;
             again.w.severity = watch.severity;
@@ -1929,13 +1942,8 @@ const EDITOR_STATES = Object.fromEntries(
     st("automation.water_the_garden", "on", "Water the garden"),
   ].map((x) => [x.entity_id, x]),
 );
-const EDIT_CHOICES = {
-  conditions: ["unavailable", "below", "above", "state_is", "state_not", "stale", "attribute_is", "happens_by"],
-  severities: ["warning", "critical"],
-  gone_actions: ["default", "critical", "warning", "notify"],
-  triggers: ["automation", "state", "event"],
-  stale_bases: ["last_reported", "last_updated", "last_changed"],
-};
+// The integration's choices (fixtures/real: watches/get), order included.
+const EDIT_CHOICES = REAL_CHOICES;
 const EDIT_DEFAULTS = { condition: "unavailable", target: {}, integration: "", value: "", attribute: "", for_minutes: 0, stale_hours: 24, stale_basis: "last_reported", deadline: "07:00", trigger: "state", event_type: "", severity: "warning", gone_action: "default" };
 // The demo homes' watches of your own, as Configure › Add a watch keeps them.
 const EDIT_WATCHES = {
@@ -2009,28 +2017,6 @@ const HA_STATE_WORDS = {
   de: { binary_sensor: { moisture: { on: "Nass", off: "Trocken" }, door: { on: "Offen", off: "Geschlossen" }, _: { on: "An", off: "Aus" } }, cover: { _: { closed: "Geschlossen", open: "Offen" } } },
 };
 
-/**
- * QA 0.7.1 (stage: "This watch no longer exists." for every watch): the payload as the integration sends it. The
- * options (and these fixtures) keep a watch of your own as "<id>"; the status knows it by its key, "watch_<id>" (its
- * id, its checks' keys, its incidents' check_key, its "waiting" row). The mock used to send "<id>" and hid the bug.
- */
-function statusIds(list) {
-  return list.map((e) => {
-    const own = new Set((e.watches ?? []).filter((w) => w.kind === "custom" && !String(w.id).startsWith("watch_")).map((w) => w.id));
-    if (!own.size) return e;
-    const key = (k) => (own.has(k) ? `watch_${k}` : k);
-    const rows = e.silenced?.rows;
-    return {
-      ...e,
-      watches: e.watches.map((w) => ({ ...w, id: key(w.id), ...(Array.isArray(w.check_keys) ? { check_keys: w.check_keys.map(key) } : {}) })),
-      ...(Array.isArray(e.incidents) ? { incidents: e.incidents.map((r) => (r.check_key ? { ...r, check_key: key(r.check_key) } : r)) } : {}),
-      ...(Array.isArray(rows)
-        ? { silenced: { ...e.silenced, rows: rows.map((r) => (r.kind === "watch" && own.has(r.watch) ? { ...r, watch: key(r.watch), key: `wait:${key(r.watch)}` } : r)) } }
-        : {}),
-    };
-  });
-}
-
 /** watches_ws._watch: the card's "watch_<id>" or the options' "<id>", either finds it. */
 function customWatch(entries, id) {
   const raw = String(id).startsWith("watch_") ? String(id).slice("watch_".length) : String(id);
@@ -2040,7 +2026,7 @@ function customWatch(entries, id) {
 
 /** The editor's view of a watch: its id as the card knows it ("watch_<id>"). */
 function editedWatch(w, edited) {
-  return { ...EDIT_DEFAULTS, ...(EDIT_WATCHES[w.id] ?? {}), ...(edited.get(w.id) ?? {}), id: `watch_${w.id}`, name: edited.get(w.id)?.name ?? w.name };
+  return { ...EDIT_DEFAULTS, ...(EDIT_WATCHES[w.id] ?? {}), ...(edited.get(w.id) ?? {}), id: statusId(w.id), name: edited.get(w.id)?.name ?? w.name };
 }
 
 /** watch_edit.check_watch: the settings as kept, and what is wrong ({field: code}). */

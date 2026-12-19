@@ -385,6 +385,8 @@ export interface LatestPayload {
   checked_at?: string | null;
   metrics?: LatestMetric[];
   error?: string;
+  /** With error "rate_limited": seconds until it may ask again. */
+  retry_after?: number | null;
 }
 
 const LATEST_TTL_MS = 60_000;

@@ -1,0 +1,9 @@
+{
+ "nobody_told": false,
+ "recipients": [
+  {
+   "kind": "email",
+   "label": "d***@resend.dev"
+  }
+ ]
+}

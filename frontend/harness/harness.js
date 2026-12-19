@@ -2,6 +2,7 @@
 import "./ha-icon.js";
 import "../watchfor-card.js";
 import { createHass } from "./mock.js";
+import { statusId } from "./real-shapes.js";
 
 const q = new URLSearchParams(location.search);
 const view = q.get("view") || "overview";
@@ -215,4 +216,5 @@ const views = {
 };
 
 await views[view]?.();
-window.__wf = { hassCache, ready: true };
+// statusId: a watch of your own's status id ("watch_<12 hex>", real-shapes.js), for checks that run in the page.
+window.__wf = { hassCache, ready: true, statusId };

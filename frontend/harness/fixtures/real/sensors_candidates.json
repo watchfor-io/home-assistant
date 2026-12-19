@@ -1,0 +1,11 @@
+{
+  "request": {
+    "type": "watchfor/sensors/candidates",
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch": "watch_aeab70d0a700",
+    "entity_id": "sensor.freezer_thermometer_temperature"
+  },
+  "result": {
+    "candidates": []
+  }
+}

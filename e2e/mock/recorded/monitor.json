@@ -1,0 +1,192 @@
+{
+ "active": true,
+ "alerting_state": null,
+ "alerts_muted": false,
+ "alerts_muted_until": null,
+ "available_metrics": [
+  {
+   "default_severity": "critical",
+   "example_value": "false",
+   "label": "Up / Down (probe status)",
+   "metric": "success",
+   "recommended_operator": "==",
+   "region_scoped": false,
+   "value_type": "boolean"
+  },
+  {
+   "default_severity": "warning",
+   "example_value": "1",
+   "label": "Certificate chain incomplete (1=yes) \u2014 the server leaves out the intermediate certificate: browsers fetch it, apps and API clients fail",
+   "metric": "metrics['tls.chain_incomplete']",
+   "recommended_operator": "==",
+   "region_scoped": false,
+   "value_type": "number"
+  },
+  {
+   "default_severity": "warning",
+   "example_value": "1",
+   "label": "Blocked by bot protection (1=yes) \u2014 the site's bot protection answered the check with a challenge or block page instead of the site; measured with botProtectionAsWarning on",
+   "metric": "metrics['http.bot_blocked']",
+   "recommended_operator": "==",
+   "region_scoped": false,
+   "value_type": "number"
+  },
+  {
+   "default_severity": "warning",
+   "example_value": "429",
+   "label": "Status from bot protection \u2014 the HTTP status the site's bot protection answered with (403, 429 \u2026); set with http.bot_blocked = 1",
+   "metric": "metrics['http.bot_status_code']",
+   "recommended_operator": "==",
+   "region_scoped": false,
+   "value_type": "number"
+  },
+  {
+   "alias_of": "metrics['http.status_code']",
+   "default_severity": "critical",
+   "example_value": "[\"2xx\",\"3xx\"]",
+   "label": "HTTP status code",
+   "metric": "status_code",
+   "recommended_operator": "not_in_groups",
+   "region_scoped": false,
+   "value_type": "status_groups"
+  },
+  {
+   "default_severity": "warning",
+   "example_value": "2000",
+   "label": "Response time (ms)",
+   "metric": "response_time",
+   "recommended_operator": ">",
+   "region_scoped": true,
+   "value_type": "number"
+  },
+  {
+   "alias_of": "metrics['http.body_regexp_match']",
+   "default_severity": "critical",
+   "example_value": "0",
+   "label": "Body keyword / regexp match (1=ok, 0=failed)",
+   "metric": "http.body_regexp_match",
+   "recommended_operator": "==",
+   "region_scoped": false,
+   "value_type": "number"
+  },
+  {
+   "alias_of": "metrics['http.ssl_days_until_expiry']",
+   "default_severity": "warning",
+   "example_value": "14",
+   "label": "SSL days until expiry",
+   "metric": "ssl_expiry",
+   "recommended_operator": "<",
+   "region_scoped": false,
+   "value_type": "number"
+  }
+ ],
+ "config": {
+  "authType": "none",
+  "botProtectionAsWarning": true,
+  "followRedirects": true,
+  "ipVersion": "any",
+  "method": "GET",
+  "notificationGroupIds": [
+   "00000000-0000-4000-9000-000000000021"
+  ],
+  "requestHeaders": [],
+  "timeoutSeconds": 30,
+  "tlsBrowserMode": true
+ },
+ "config_warnings": [],
+ "created_at": "2026-12-19T10:52:34.083Z",
+ "current_incident": null,
+ "dependencies": [
+  {
+   "confidence": "high",
+   "evidence": [
+    {
+     "confidence": "high",
+     "detail": "elliott.ns.cloudflare.com",
+     "source": "dns_ns"
+    },
+    {
+     "confidence": "medium",
+     "detail": "served by Cloudflare (VNO)",
+     "source": "http_headers"
+    },
+    {
+     "confidence": "medium",
+     "detail": "example.com is in AS13335 (Cloudflare)",
+     "source": "asn"
+    }
+   ],
+   "name": "Cloudflare",
+   "pop": "VNO",
+   "role": "cdn",
+   "service": "cloudflare",
+   "sources": [
+    "dns_ns",
+    "http_headers",
+    "asn"
+   ],
+   "state": "suggested",
+   "status_tracked": true,
+   "vendor_official_status": null,
+   "vendor_status": "degraded"
+  }
+ ],
+ "description": null,
+ "has_notification_route": true,
+ "has_probe_data": true,
+ "history_reset_at": null,
+ "id": "00000000-0000-4000-9000-000000000003",
+ "interval_seconds": 60,
+ "last_check": {
+  "at": "2026-12-19T11:06:20.000Z",
+  "diagnosis": null,
+  "duration_ms": 23,
+  "error": null,
+  "error_code": null,
+  "location": "Vilnius, Lithuania",
+  "location_id": "00000000-0000-4000-9000-000000000022",
+  "status_code": 200,
+  "success": true
+ },
+ "latest": {
+  "cert_days_left": 65,
+  "checked_at": "2026-12-19T11:06:20.000Z",
+  "kind": "http",
+  "redirects_count": 0,
+  "status_code": 200,
+  "ttfb_ms": 23.4
+ },
+ "locations": [
+  "00000000-0000-4000-9000-000000000022"
+ ],
+ "locations_detail": [
+  {
+   "city": "Vilnius",
+   "country_code": "LT",
+   "id": "00000000-0000-4000-9000-000000000022",
+   "name": "Vilnius, Lithuania",
+   "region": "Europe"
+  }
+ ],
+ "maintenance": false,
+ "name": "QA 071x capture site",
+ "next_check_estimate_at": "2026-12-19T11:07:20.000Z",
+ "notification_groups": [
+  {
+   "id": "00000000-0000-4000-9000-000000000021",
+   "name": "On-Call"
+  }
+ ],
+ "object": "monitor",
+ "required_capabilities": [],
+ "scheduling_strategy": "roundrobin",
+ "status": "up",
+ "status_reason": "ok",
+ "status_since": null,
+ "tags": [
+  "home-assistant"
+ ],
+ "target": "https://example.com",
+ "type": "http",
+ "updated_at": "2026-12-19T10:52:49.055Z"
+}

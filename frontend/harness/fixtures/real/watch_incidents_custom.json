@@ -1,0 +1,14 @@
+{
+  "request": {
+    "type": "watchfor/watch/incidents",
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch": "watch_aeab70d0a700"
+  },
+  "result": {
+    "watch": "watch_aeab70d0a700",
+    "supported": true,
+    "total": 0,
+    "all_url": "https://watchfor.io/dashboard/organization/homes/00000000-0000-4000-8000-000000000010?tab=incidents",
+    "incidents": []
+  }
+}

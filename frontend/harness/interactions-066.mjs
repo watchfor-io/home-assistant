@@ -3,6 +3,8 @@
 // ("Unsaved changes · Discard · Save"); a home watch lists its own incidents (warnings too) even when it still
 // names the monitor it had before the home; "What's checked" when a watch is OK.
 import { chromium } from "@playwright/test";
+// QA 0.7.1 (real shapes): watches, device health, system health, monitors, host (settings/get always sends it), all.
+const MENU_ITEMS = 6;
 import { serve } from "./serve.mjs";
 
 const server = await serve(0);
@@ -62,7 +64,7 @@ const outside = async (pg) => {
   await pg.waitForTimeout(200);
   await gs.getByRole("button", { name: "Back" }).click();
   await pg.waitForTimeout(200);
-  check("gear › System health › ‹ returns to the menu", (await gs.locator(".mi").count()) === 5);
+  check("gear › System health › ‹ returns to the menu", (await gs.locator(".mi").count()) === MENU_ITEMS);
   await gs.locator(".mi", { hasText: "Add or edit watches" }).click();
   await pg.waitForTimeout(300);
   await gs.getByRole("button", { name: "Change: System health" }).click();
@@ -72,12 +74,12 @@ const outside = async (pg) => {
   check("gear › watches › System health › ‹ → watches", (await title(gs)) === "Watches");
   await gs.getByRole("button", { name: "Back" }).click();
   await pg.waitForTimeout(200);
-  check("…‹ again → the menu", (await gs.locator(".mi").count()) === 5);
+  check("…‹ again → the menu", (await gs.locator(".mi").count()) === MENU_ITEMS);
   await gs.getByRole("button", { name: "Close" }).click();
   await pg.waitForTimeout(200);
   await card(pg, 0).getByRole("button", { name: "WatchFor settings" }).click();
   await pg.waitForTimeout(400);
-  check("closing closes the whole stack (it opens at the menu again)", (await gs.locator(".mi").count()) === 5);
+  check("closing closes the whole stack (it opens at the menu again)", (await gs.locator(".mi").count()) === MENU_ITEMS);
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
 

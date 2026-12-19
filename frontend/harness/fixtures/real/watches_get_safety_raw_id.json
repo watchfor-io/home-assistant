@@ -1,0 +1,73 @@
+{
+  "request": {
+    "type": "watchfor/watches/get",
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch_id": "3dd483cb00ce"
+  },
+  "result": {
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch": {
+      "id": "watch_3dd483cb00ce",
+      "name": "Water leak",
+      "target": {},
+      "integration": "",
+      "condition": "state_is",
+      "value": "on",
+      "attribute": "",
+      "for_minutes": 0,
+      "stale_hours": 24,
+      "stale_basis": "last_reported",
+      "deadline": "07:00",
+      "trigger": "state",
+      "event_type": "",
+      "severity": "critical",
+      "gone_action": "default"
+    },
+    "urgency": {
+      "group": "safety",
+      "url": "https://watchfor.io/dashboard/organization/homes/00000000-0000-4000-8000-000000000010?tab=alerting"
+    },
+    "choices": {
+      "conditions": [
+        "below",
+        "above",
+        "state_is",
+        "state_not",
+        "unavailable",
+        "stale",
+        "attribute_is",
+        "happens_by"
+      ],
+      "severities": [
+        "warning",
+        "critical"
+      ],
+      "gone_actions": [
+        "default",
+        "critical",
+        "warning",
+        "notify"
+      ],
+      "triggers": [
+        "automation",
+        "state",
+        "event"
+      ],
+      "stale_bases": [
+        "last_reported",
+        "last_updated",
+        "last_changed"
+      ]
+    },
+    "can_edit": true,
+    "reason": null,
+    "entities": [],
+    "states": {
+      "options": [],
+      "entity_ids": [],
+      "none_shared": false,
+      "numeric": false,
+      "unit": null
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "request": {
+    "type": "watchfor/watches/get",
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch_id": "watch_aeab70d0a700"
+  },
+  "result": {
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch": {
+      "id": "watch_aeab70d0a700",
+      "name": "Freezer too warm",
+      "target": {
+        "entity_id": [
+          "sensor.freezer_thermometer_temperature"
+        ]
+      },
+      "integration": "",
+      "condition": "above",
+      "value": "-12",
+      "attribute": "",
+      "for_minutes": 20,
+      "stale_hours": 24,
+      "stale_basis": "last_reported",
+      "deadline": "07:00",
+      "trigger": "state",
+      "event_type": "",
+      "severity": "critical",
+      "gone_action": "default"
+    },
+    "urgency": {
+      "group": "watches",
+      "url": "https://watchfor.io/dashboard/organization/homes/00000000-0000-4000-8000-000000000010?tab=alerting"
+    },
+    "choices": {
+      "conditions": [
+        "below",
+        "above",
+        "state_is",
+        "state_not",
+        "unavailable",
+        "stale",
+        "attribute_is",
+        "happens_by"
+      ],
+      "severities": [
+        "warning",
+        "critical"
+      ],
+      "gone_actions": [
+        "default",
+        "critical",
+        "warning",
+        "notify"
+      ],
+      "triggers": [
+        "automation",
+        "state",
+        "event"
+      ],
+      "stale_bases": [
+        "last_reported",
+        "last_updated",
+        "last_changed"
+      ]
+    },
+    "can_edit": true,
+    "reason": null,
+    "entities": [
+      {
+        "entity_id": "sensor.freezer_thermometer_temperature",
+        "name": "Freezer thermometer Temperature"
+      }
+    ],
+    "states": {
+      "options": [],
+      "entity_ids": [
+        "sensor.freezer_thermometer_temperature"
+      ],
+      "none_shared": false,
+      "numeric": true,
+      "unit": "°C"
+    }
+  }
+}

@@ -52,6 +52,13 @@ from custom_components.watchfor.const import (
 from custom_components.watchfor.heartbeats import RESTART_WINDOW_CLEANUP_DELAY
 from custom_components.watchfor.home import install_facts
 
+# QA 0.7.1: every watchfor/* answer is held to the card's websocket contract.
+from .ws_contract_plugin import (  # noqa: F401
+    pytest_sessionfinish,
+    pytest_testnodedown,
+    ws_contract_checked,
+)
+
 ORG_ID = "org_acme"
 ORG_NAME = "Acme Home"
 API_KEY = "wf_live_supersecretkey_0123456789"

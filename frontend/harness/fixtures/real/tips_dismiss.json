@@ -1,0 +1,10 @@
+{
+  "request": {
+    "type": "watchfor/tips/dismiss",
+    "entry_id": "01JFAKE0000000000000000001",
+    "tip": "battery_watch"
+  },
+  "result": {
+    "dismissed": "battery_watch"
+  }
+}

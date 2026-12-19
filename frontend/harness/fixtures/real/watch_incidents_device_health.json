@@ -1,0 +1,14 @@
+{
+  "request": {
+    "type": "watchfor/watch/incidents",
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch": "device_health"
+  },
+  "result": {
+    "watch": "device_health",
+    "supported": true,
+    "total": 0,
+    "all_url": "https://watchfor.io/dashboard/organization/homes/00000000-0000-4000-8000-000000000010?tab=incidents",
+    "incidents": []
+  }
+}

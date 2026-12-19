@@ -1,0 +1,62 @@
+{
+ "attention": {
+  "silent_monitors": 0
+ },
+ "expiring": {
+  "certificates": {
+   "expired": 0,
+   "monitored": 1,
+   "within_30_days": 0,
+   "within_7_days": 0
+  },
+  "domains": {
+   "expired": 0,
+   "monitored": 0,
+   "within_30_days": 0,
+   "within_7_days": 0
+  },
+  "soonest": [
+   {
+    "days_left": 65,
+    "expires_at": "2027-02-22T23:53:08.000Z",
+    "kind": "certificate",
+    "monitor_id": "00000000-0000-4000-9000-000000000002",
+    "name": "QA 071x capture cert",
+    "target": "example.com"
+   }
+  ]
+ },
+ "fleet": {
+  "health_score": 100,
+  "hosts_counted": 0,
+  "hosts_online": 0,
+  "monitors_active": 2,
+  "monitors_up": 2
+ },
+ "hosts": {
+  "never": 1,
+  "offline": 0,
+  "online": 0,
+  "stale": 0,
+  "total": 1
+ },
+ "incidents": {
+  "acknowledged": 0,
+  "firing": 9,
+  "firing_critical": 1,
+  "firing_warning": 6,
+  "started_24h": 17
+ },
+ "monitors": {
+  "active": 2,
+  "degraded": 0,
+  "down": 0,
+  "health_score": 100,
+  "paused": 0,
+  "total": 2,
+  "unknown": 0,
+  "up": 2
+ },
+ "object": "summary",
+ "open_maintenance_windows": 0
+}

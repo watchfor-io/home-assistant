@@ -5,6 +5,7 @@
 // German. And (QA on real HA) every built-in check's and suggested watch's name in the user's language.
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+import { statusId } from "./real-shapes.js";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -161,14 +162,14 @@ for (const [lang, notSeen, held, english] of [
   const row = ((await pg.locator("watchfor-panel-card").nth(2).locator(".att-panel li.att-row").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
   check(`${lang}: not in Home Assistant right now, in the user's words (hero and Needs attention)`, head.includes(notSeen) && row.includes(notSeen) && !(english && (english.test(head) || english.test(row))), `${head} | ${row.slice(0, 160)}`);
   // Its dialog says it the same way.
-  await pg.locator("watchfor-panel-card").nth(2).locator('button.wtile[data-watch="watch_freezer"]').click();
+  await pg.locator("watchfor-panel-card").nth(2).locator(`button.wtile[data-watch="${statusId("freezer")}"]`).click();
   await pg.waitForTimeout(500);
   const dlg = ((await pg.locator("watchfor-panel-card").nth(2).locator("watchfor-detail dialog").textContent()) ?? "").replace(/\s+/g, " ");
   check(`${lang}: …and its dialog`, dlg.includes(notSeen), dlg.slice(0, 200));
   await pg.close();
   const hp = await open(`view=v2&scenario=owner&variant=cantcheck-held&lang=${lang}`);
   const hhead = ((await hp.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
-  const tile = ((await hp.locator("watchfor-panel-card").nth(2).locator('button.wtile[data-watch="watch_water"] .ws').textContent()) ?? "").replace(/\s+/g, " ").trim();
+  const tile = ((await hp.locator("watchfor-panel-card").nth(2).locator(`button.wtile[data-watch="${statusId("water")}"] .ws`).textContent()) ?? "").replace(/\s+/g, " ").trim();
   check(`${lang}: a held alarm in Home Assistant's own word for the user ('${held}')`, hhead.toLowerCase().includes(held) && tile.toLowerCase().includes(held) && !(english && (english.test(hhead) || english.test(tile))), `${hhead} | ${tile}`);
   await hp.close();
 }
@@ -181,10 +182,10 @@ for (const [lang, notSeen, held, english] of [
     backups: "Atsarginės kopijos",
     device_health: "Prietaisų būklė",
     system_health: "Sistemos būklė",
-    watch_water: "Vandens nuotėkis",
-    watch_smoke: "Dūmų, dujų ar CO aliarmas",
-    watch_door: "Paliktos atviros durys ar langas",
-    watch_appliance: "Prietaisas praneša apie gedimą",
+    [statusId("water")]: "Vandens nuotėkis",
+    [statusId("smoke")]: "Dūmų, dujų ar CO aliarmas",
+    [statusId("door")]: "Paliktos atviros durys ar langas",
+    [statusId("appliance")]: "Prietaisas praneša apie gedimą",
   };
   const EN = ["Backups", "Device health", "System health", "Water leak", "Smoke, gas or CO alarm", "Door or window left open", "Appliance reports a problem", "Zigbee coordinator", "Freezer too warm"];
   for (const renamed of [false, true]) {
@@ -192,7 +193,7 @@ for (const [lang, notSeen, held, english] of [
     const pg = await open(`view=v2&scenario=owner&variant=allok&host=ok&lang=lt${renamed ? "&renamed=1" : ""}`);
     const hh = pg.locator("watchfor-panel-card").nth(2);
     const tiles = Object.fromEntries(await hh.locator("button.wtile[data-watch]").evaluateAll((els) => els.map((e) => [e.dataset.watch, e.querySelector(".wn")?.textContent.trim()])));
-    const want = { ...LT, ...(renamed ? { watch_smoke: "Upstairs smoke alarm" } : {}) };
+    const want = { ...LT, ...(renamed ? { [statusId("smoke")]: "Upstairs smoke alarm" } : {}) };
     const wrong = Object.entries(want).filter(([id, name]) => tiles[id] !== name);
     check(`${tag}: every preset tile in Lithuanian${renamed ? ", the renamed one as typed" : ""}`, !wrong.length && Object.keys(tiles).length === Object.keys(want).length, JSON.stringify(tiles));
     check(`${tag}: …beside the host tile's own Lithuanian name`, ((await hh.locator("button.host-wtile .wn").textContent()) ?? "").trim() === "Home Assistant kompiuteris");

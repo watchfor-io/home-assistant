@@ -1,0 +1,69 @@
+{
+  "request": {
+    "type": "watchfor/settings/get",
+    "entry_id": "01JFAKE0000000000000000001"
+  },
+  "result": {
+    "entry_id": "01JFAKE0000000000000000001",
+    "device_health": {
+      "integrations": [
+        {
+          "domain": "mqtt",
+          "label": "MQTT (Zigbee2MQTT) · 5 devices"
+        },
+        {
+          "domain": "google_translate",
+          "label": "Google Translate text-to-speech · 1 device"
+        },
+        {
+          "domain": "met",
+          "label": "Meteorologisk institutt (Met.no) · 1 device"
+        }
+      ],
+      "devices": [
+        "mqtt",
+        "google_translate",
+        "met"
+      ],
+      "batteries": [
+        "mqtt",
+        "google_translate",
+        "met"
+      ],
+      "battery_threshold": 20,
+      "excluded_devices": [],
+      "excluded_entities": [],
+      "snoozed": [],
+      "ignore_media": true,
+      "not_counted": [],
+      "counted_media": [],
+      "unavailable_minutes": 15,
+      "kept": []
+    },
+    "system_health": {
+      "update_days": 14,
+      "integration_grace_minutes": 15,
+      "ignored": []
+    },
+    "monitors": {
+      "scope": "all",
+      "tags": [
+        "home-assistant"
+      ],
+      "show_hosts": true
+    },
+    "host": {
+      "enabled": true,
+      "available": true,
+      "unavailable": null,
+      "cpu_pct": 90,
+      "cpu_for_min": 15,
+      "mem_pct": 90,
+      "mem_for_min": 15,
+      "disk_pct": 90,
+      "disk_free_min_gb": 2,
+      "db_max_gb": null,
+      "db_bytes": 647168
+    }
+  }
+}

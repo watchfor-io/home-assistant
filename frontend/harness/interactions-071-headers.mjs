@@ -4,6 +4,7 @@
 // contrast: a header with a tile above it (Home health, Monitors, Servers, Open incidents) is exactly that tile's icon.
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+import { statusId } from "./real-shapes.js";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -58,6 +59,8 @@ const CASES = [
   // Needs attention are amber like Open incidents (red before: the mock's watch carries no severity, as before 0.3.1).
   ["Device health, its warning incident nobody acknowledged", "variant=unack", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning", Monitors: "warning", "Certificates & domains": "warning" }],
   ["acknowledged: someone's on it", "", { "Open incidents": "work", "Home health": "error" }],
+  // QA 0.7.1 (real shapes): red needs a critical problem; a watch of your own WatchFor alerts on as critical.
+  ["critical (a watch of your own WatchFor alerts on as critical)", "variant=cantcheck-problem", { "Needs attention": "error", "Home health": "error" }],
   ["a server over a limit", "variant=allok&servers=hot", { "Needs attention": "warning", Servers: "warning", Monitors: "success" }],
   ["a server offline", "variant=allok&servers=down", { "Needs attention": "error", Servers: "error" }],
   ["everything paused", "variant=allok&monitors=paused&servers=paused", { Monitors: "neutral", Servers: "neutral", "Needs attention": "success", "Home health": "success" }],
@@ -244,14 +247,14 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
       const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
       const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
       // A watch of your own: the status knows it as "watch_<id>" (the integration's key).
-      const name = txt(all('.wtile[data-watch="watch_door"] .wn, .wtile[data-watch="door"] .wn')[0]);
+      const name = txt(all(`.wtile[data-watch="${window.__wf.statusId("door")}"] .wn`)[0]);
       const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
       return {
         name,
         sub: all(".kpi .k-sub").map((x) => txt(x)).find((x) => !!name && x.startsWith(name)) ?? "",
         row: txt(li?.querySelector(".att-sum")),
         why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
-        tile: txt(all('.wtile[data-watch="watch_door"] .ws, .wtile[data-watch="door"] .ws')[0]),
+        tile: txt(all(`.wtile[data-watch="${window.__wf.statusId("door")}"] .ws`)[0]),
       };
     });
     // The phrase after the name and its dash (German's headline has its own "–"), without "(incident open)".
@@ -309,7 +312,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
       const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
       const tile = (id) => txt(all(`.wtile[data-watch="${id}"] .ws`)[0]);
       const row = (name) => txt(all(".att > li").find((x) => txt(x).startsWith(name)));
-      return { freezerTile: tile("watch_freezer") || tile("freezer"), freezerRow: row("Freezer too warm"), leakTile: tile("watch_water") || tile("water"), leakRow: row("Water leak") };
+      return { freezerTile: tile(window.__wf.statusId("freezer")), freezerRow: row("Freezer too warm"), leakTile: tile(window.__wf.statusId("water")), leakRow: row("Water leak") };
     });
     // QA 0.7.1 batch 9 (one phrase): a watch of your own says what its sensor says on its row and tile, as the hero
     // does ("Freezer thermometer: -5 °C"), never a count in another severity's word ("1 problem" beside amber).
@@ -372,7 +375,7 @@ for (const [lang, admin] of [
     const tone = (el) => (el?.className.match(/tone-(\w+)/) ?? [])[1] ?? null;
     const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
     // A watch of your own: "watch_<id>" in the status (the integration's key).
-    const tile = all('.wtile[data-watch="watch_water"], .wtile[data-watch="water"]')[0];
+    const tile = all(`.wtile[data-watch="${window.__wf.statusId("water")}"]`)[0];
     const okTile = all(".wtile.tone-success .ws")[0];
     const row = all(".att > li").find((li) => li.querySelector(".alerts-off"));
     const note = row?.querySelector(".alerts-off");
@@ -387,7 +390,7 @@ for (const [lang, admin] of [
       rowLink: note?.querySelector("a")?.getAttribute("href") ?? null,
       rowLinkText: txt(note?.querySelector("a")),
       rows: all(".alerts-off").length,
-      others: all(".wtile .woff").filter((x) => !["water", "watch_water"].includes(x.closest(".wtile")?.getAttribute("data-watch") ?? "")).length,
+      others: all(".wtile .woff").filter((x) => x.closest(".wtile")?.getAttribute("data-watch") !== window.__wf.statusId("water")).length,
     };
   });
   check(`${tag}: the leak's tile stays red and says it, neutral`, got.tileTone === "error" && got.tileNote.endsWith(words.note) && !!got.calmColor && got.tileNoteColor === got.calmColor, JSON.stringify(got));
@@ -399,7 +402,7 @@ for (const [lang, admin] of [
   );
   check(`${tag}: no note on a watch that is fine`, got.others === 0 && got.rows >= 1, JSON.stringify(got));
   // Its details dialog: the note under "What's wrong", the same link (administrators only).
-  await pg.locator('.wtile[data-watch="watch_water"], .wtile[data-watch="water"]').first().click();
+  await pg.locator(`.wtile[data-watch="${statusId("water")}"]`).first().click();
   await pg.waitForTimeout(500);
   const dlg = await pg.evaluate(() => {
     const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();

@@ -1,0 +1,16 @@
+{
+  "request": {
+    "type": "watchfor/watches/states",
+    "entry_id": "01JFAKE0000000000000000001",
+    "target": {},
+    "integration": ""
+  },
+  "result": {
+    "entities": [],
+    "options": [],
+    "entity_ids": [],
+    "none_shared": false,
+    "numeric": false,
+    "unit": null
+  }
+}

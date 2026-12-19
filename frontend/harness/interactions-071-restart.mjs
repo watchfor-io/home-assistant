@@ -3,6 +3,7 @@
 // reported before is back. Its tile, Home health's line and its dialog in EN/LT/DE; a watch without a count (System
 // health) keeps its time. Every line fits (wraps, never cut) at 1440/1280/768/390.
 import { chromium } from "@playwright/test";
+import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
 
 const server = await serve(0);
@@ -57,7 +58,7 @@ for (const [lang, want] of Object.entries(LANGS)) {
   const pg = await open(`variant=restart-back&lang=${lang}`);
   const dh = await tileLine(pg, "device_health");
   check(`${lang}: Device health's tile counts the devices back (never a fixed time)`, dh === want.devices, dh);
-  const water = await tileLine(pg, "watch_water");
+  const water = await tileLine(pg, statusId("water"));
   check(`${lang}: a held watch counts its sensors`, water === want.sensors, water);
   const sys = await tileLine(pg, "system_health");
   check(`${lang}: a watch without a count keeps its time`, want.system.test(sys), sys);
@@ -70,7 +71,7 @@ for (const [lang, want] of Object.entries(LANGS)) {
   check(`${lang}: the dialog says it is judged once they are back, the time the latest`, want.dialog.test(body), body.slice(0, 260));
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
-  await card(pg, 2).locator('.wtile[data-watch="watch_water"]').first().click();
+  await card(pg, 2).locator(`.wtile[data-watch="${statusId("water")}"]`).first().click();
   await pg.waitForTimeout(400);
   const waterBody = await text(card(pg, 2).locator("watchfor-detail dialog"));
   check(`${lang}: …for sensors too`, want.water.test(waterBody), waterBody.slice(0, 260));
@@ -292,7 +293,7 @@ for (const [lang, want] of Object.entries(EMPTY)) {
   const pg = await open(`variant=restart-empty&lang=${lang}`);
   const dh = await tileLine(pg, "device_health");
   check(`${lang}: nothing to wait for: Device health says no count ('${want.tile}')`, dh === want.tile, dh);
-  const water = await tileLine(pg, "watch_water");
+  const water = await tileLine(pg, statusId("water"));
   check(`${lang}: …a held watch with 0 of 0 sensors too`, water === want.tile, water);
   const hh = await text(card(pg, 0).locator(".kpi").nth(1).locator(".k-sub"));
   check(`${lang}: …Home health's line names it without a count`, hh.includes(want.health) && !/\d+\s+(of|iš|von)\s+\d+/.test(hh), hh);
@@ -310,7 +311,7 @@ for (const [lang, want] of Object.entries(EMPTY)) {
 {
   const NO_READING = /-2 °C when last seen · no reading since \d{1,2}:\d{2}/;
   const pg = await open("variant=cantcheck-nan");
-  const tile = card(pg, 2).locator('button.wtile[data-watch="watch_freezer"]');
+  const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("freezer")}"]`);
   const tileText = await text(tile);
   check("nan: the Freezer tile is the alarm: '-2 °C when last seen · no reading since …' (never 'offline')", NO_READING.test(tileText) && !/offline/i.test(tileText), tileText);
   const row = card(pg, 2).locator(".att-row", { hasText: "Freezer" }).first();
@@ -326,7 +327,7 @@ for (const [lang, want] of Object.entries(EMPTY)) {
   await pg.keyboard.press("Escape");
   await pg.close();
   const lt = await open("variant=cantcheck-nan&lang=lt");
-  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="watch_freezer"]'));
+  const ltTile = await text(card(lt, 2).locator(`button.wtile[data-watch="${statusId("freezer")}"]`));
   check("…lt: 'Paskutinį kartą: -2 °C · be rodmens nuo …' (never 'be ryšio')", /Paskutinį kartą: -2 °C · be rodmens nuo \d{1,2}:\d{2}/.test(ltTile) && !/ryšio/.test(ltTile), ltTile);
   await lt.close();
 }
@@ -334,7 +335,7 @@ for (const [lang, want] of Object.entries(EMPTY)) {
 // A sensor seen before, deleted a minute ago (inside the grace): "Not in Home Assistant right now", never "not seen yet".
 {
   const pg = await open("variant=cantcheck-notinha");
-  const water = await tileLine(pg, "watch_water");
+  const water = await tileLine(pg, statusId("water"));
   check("deleted sensor: 'Not in Home Assistant right now' (never 'Sensors not seen yet')", water === "Not in Home Assistant right now", water);
   const everything = await allText(pg);
   check("…'not seen yet' appears nowhere", !/not seen yet/i.test(everything), "");
@@ -364,7 +365,7 @@ for (const [lang, want] of Object.entries(EMPTY)) {
   const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
   const rowText = await text(row);
   check("OK again: Needs attention says 'OK again — closing the incident' (amber), never '1 watched, all OK'", ((await row.getAttribute("class")) ?? "").includes("tone-warning") && rowText.includes("OK again — closing the incident") && !/all OK/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
-  const tile = card(pg, 2).locator('button.wtile[data-watch="watch_water"]');
+  const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("water")}"]`);
   check("…its tile the same", (await text(tile)).includes("OK again — closing the incident"), await text(tile));
   await pg.close();
   const lt = await open("variant=ok-closing&lang=lt");

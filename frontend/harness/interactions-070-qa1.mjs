@@ -3,6 +3,7 @@
 // leads before warnings, and Home health keeps "· N can't check". Ignore names the sensor; a 24-hour mute is listed
 // on its own. The hero names each item with its reason and its incident's state.
 import { chromium } from "@playwright/test";
+import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
 
 const server = await serve(0);
@@ -77,7 +78,8 @@ for (const [q, why] of [
 }
 {
   const pg = await open("variant=cantcheck-problem");
-  check("a critical problem still leads; '3 can't check' under it", /^1 problem: Device health/.test(await head(pg)) && /3 can't check/.test(await sub(pg)), `${await head(pg)} | ${await sub(pg)}`);
+  // QA 0.7.1 (real shapes): Device health is always a warning; the critical problem is a watch of your own.
+  check("a critical problem still leads; '3 can't check' under it", /^1 problem: Appliance reports a problem/.test(await head(pg)) && /3 can't check/.test(await sub(pg)), `${await head(pg)} | ${await sub(pg)}`);
   check("…and Home health keeps it: '· 3 can't check'", /· 3 can't check$/.test(await text(kpi(pg, "Home health").locator(".k-sub"))), await text(kpi(pg, "Home health").locator(".k-sub")));
   await pg.close();
 }
@@ -139,7 +141,7 @@ for (const [q, why] of [
 {
   const HELD = /wet when last seen · offline since \d{1,2}:\d{2}/i;
   const pg = await open("variant=cantcheck-held");
-  const tile = card(pg, 2).locator('button.wtile[data-watch="watch_water"]');
+  const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("water")}"]`);
   const tileText = await text(tile);
   check("held alarm: the Water leak tile is the alarm (red): 'Wet when last seen · offline since …' — never '1 offline' or 'Can't check'", ((await tile.getAttribute("class")) ?? "").includes("tone-error") && /Wet when last seen · offline since \d{1,2}:\d{2}/.test(tileText) && !/1 offline|can't check/i.test(tileText), `${await tile.getAttribute("class")} | ${tileText}`);
   const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
@@ -156,7 +158,7 @@ for (const [q, why] of [
   await pg.close();
   // The same words in Lithuanian (the reading as Home Assistant said it).
   const lt = await open("variant=cantcheck-held&lang=lt");
-  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="watch_water"]'));
+  const ltTile = await text(card(lt, 2).locator(`button.wtile[data-watch="${statusId("water")}"]`));
   // 0.7.1 QA: Home Assistant's own word for the user ("šlapias"), never the English "wet" beside Lithuanian.
   check("…lt: 'Paskutinį kartą: šlapias · be ryšio nuo …'", /Paskutinį kartą: šlapias · be ryšio nuo \d{1,2}:\d{2}/.test(ltTile) && !/\bwet\b/.test(ltTile), ltTile);
   await lt.close();
@@ -184,11 +186,13 @@ for (const [q, why] of [
   check("…each with its reason, the incident's state on its own item", (await sub(pg)) === "Device health — 23 devices offline · 3 low batteries (someone's on it) · Shop — certificate expires in 9 days", await sub(pg));
   await pg.close();
   const one = await open("variant=");
-  check("one: 'Device health — … (someone's on it)', the others with their reasons (the certificate once)", /^1 problem: Device health — 23 devices offline · 3 low batteries \(someone's on it\)$/.test(await head(one)) && (await sub(one)) === "Also needs attention: Shop — certificate expires in 9 days", `${await head(one)} | ${await sub(one)}`);
+  // QA 0.7.1 (real shapes): Device health is a warning (never a problem), so the owner's home has two that need
+  // attention, each with its reason and the incident's state on its own.
+  check("the owner's home: 'Device health — … (someone's on it)', the certificate with its reason (once)", (await head(one)) === "2 need attention" && (await sub(one)) === "Device health — 23 devices offline · 3 low batteries (someone's on it) · Shop — certificate expires in 9 days", `${await head(one)} | ${await sub(one)}`);
   await one.close();
   // A certificate monitor alone: its name without the repeated noun.
   const alone = await open("variant=&certonly=1");
-  check("a certificate monitor alone: 'shop.maplestreet.studio — certificate expires in 9 days' (never '… certificate — certificate …')", (await sub(alone)) === "Also needs attention: shop.maplestreet.studio — certificate expires in 9 days", await sub(alone));
+  check("a certificate monitor alone: 'shop.maplestreet.studio — certificate expires in 9 days' (never '… certificate — certificate …')", (await sub(alone)).endsWith("· shop.maplestreet.studio — certificate expires in 9 days") && !/certificate — certificate/.test(await sub(alone)), await sub(alone));
   await alone.close();
   const open2 = await open("variant=homeinc-open");
   check("not acknowledged: '(incident open)' on its item", /Device health — 23 devices offline · 3 low batteries \(incident open\)/.test(await sub(open2)), await sub(open2));
@@ -329,7 +333,7 @@ for (const [q, why] of [
     ["variant=unack", 2],
     ["variant=&certonly=1", 2], // the certificate monitor alone: its own row, counted
     ["variant=cantcheck", 3],
-    ["variant=cantcheck-problem", 4],
+    ["variant=cantcheck-problem", 5],
     ["variant=cantcheck-warn", 4],
     ["variant=allok&host=disk", 1],
   ];

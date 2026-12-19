@@ -227,7 +227,8 @@ for (const [variant, lang] of ["en", "lt", "de"].flatMap((l) => [["cantcheck", l
 {
   const pg = await open("variant=cantcheck-problem");
   const head = await text(card(pg, 0).locator(".headline"));
-  check("a problem leads the headline", /^Problem: 1 problem|1 problem/.test(head) && head.includes("Device health"), head);
+  // QA 0.7.1 (real shapes): Device health is always a warning; the problem is a critical watch of your own.
+  check("a problem leads the headline", /^Problem: 1 problem|1 problem/.test(head) && head.includes("Appliance reports a problem"), head);
   check("…'3 can't check' under it", (await text(card(pg, 0).locator(".subline"))).endsWith("3 can't check"), await text(card(pg, 0).locator(".subline")));
   const rows = await card(pg, 2).locator(".att-panel li.att-row").evaluateAll((els) => els.map((e) => (e.classList.contains("cant-row") ? "cant" : "row")));
   check("Needs attention: the problem first, then the Safety nudge", rows[0] === "row" && rows.includes("cant"), rows.join(","));

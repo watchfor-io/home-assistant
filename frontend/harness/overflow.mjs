@@ -1,6 +1,7 @@
 // Nothing sticks out of its tile: every tile, light/dark, 390/768/1440/2560, every card language (LANGS=en,de to narrow).
 // 0.7 batch 2: and nothing is cut off (no ellipsis, no clamp) where a tile or a Home health line says something.
 import { chromium } from "@playwright/test";
+import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
 
 const server = await serve(0);
@@ -301,7 +302,7 @@ const editorFit = () => {
   }
   return { out, seen };
 };
-const WATER = { en: "watch_water", lt: "watch_water", de: "watch_water" };
+const WATER = { en: statusId("water"), lt: statusId("water"), de: statusId("water") };
 for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
   for (const width of [1440, 1280, 768, 390]) {
     for (const who of ["admin", "readonly", "list"]) {
@@ -322,7 +323,7 @@ for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
         await page.waitForTimeout(400);
         await look("watches list");
       } else {
-        await hh.locator(`.wtile[data-watch="${WATER[lang] ?? "watch_water"}"]`).first().click();
+        await hh.locator(`.wtile[data-watch="${WATER[lang] ?? statusId("water")}"]`).first().click();
         await page.waitForTimeout(400);
         await hh.locator("watchfor-detail footer button[aria-haspopup=dialog]").click();
         await page.waitForTimeout(500);

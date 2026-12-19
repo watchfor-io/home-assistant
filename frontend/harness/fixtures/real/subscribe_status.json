@@ -1,0 +1,670 @@
+{
+  "request": {
+    "type": "watchfor/subscribe_status"
+  },
+  "event": {
+    "entries": [
+      {
+        "entry_id": "01JFAKE0000000000000000001",
+        "organization": {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Load test",
+          "dashboard_url": "https://watchfor.io/dashboard/organization"
+        },
+        "updated_at": "2026-12-19T16:32:14.952477+00:00",
+        "open_incidents": 1,
+        "health_score": 83,
+        "monitors_total": 6,
+        "monitors_truncated": false,
+        "expiry_pending": 0,
+        "expiring": [],
+        "monitors": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Mail server",
+            "type": "tcp",
+            "category": "network",
+            "target": "mail.example.com:25",
+            "status": "down",
+            "response_time_ms": 365,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-19T16:31:45+00:00",
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": {
+              "id": 4242,
+              "url": "https://watchfor.io/dashboard/organization/incidents/4242",
+              "title": "Mail server: Down",
+              "started_at": null,
+              "acknowledged": true,
+              "severity": "critical"
+            },
+            "entity_id": "binary_sensor.mail_server_status",
+            "device_id": "feed0000000000000000000000000001",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/00000000-0000-4000-8000-000000000001",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "DNS",
+            "type": "dns",
+            "category": "dns",
+            "target": "example.com",
+            "status": "up",
+            "response_time_ms": 323,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-19T16:31:45+00:00",
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.dns_status",
+            "device_id": "feed0000000000000000000000000002",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/00000000-0000-4000-8000-000000000004",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Nightly backup",
+            "type": "heartbeat",
+            "category": "heartbeat",
+            "target": "",
+            "status": "up",
+            "response_time_ms": 329,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-19T16:31:45+00:00",
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.nightly_backup_status",
+            "device_id": "feed0000000000000000000000000003",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/00000000-0000-4000-8000-000000000005",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "name": "Router",
+            "type": "icmp",
+            "category": "network",
+            "target": "192.0.2.1",
+            "status": "up",
+            "response_time_ms": 356,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-19T16:31:45+00:00",
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.router_status",
+            "device_id": "feed0000000000000000000000000004",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/00000000-0000-4000-8000-000000000006",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "name": "Shop",
+            "type": "http",
+            "category": "website",
+            "target": "https://shop.example.com",
+            "status": "up",
+            "response_time_ms": 287,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-19T16:31:45+00:00",
+            "ssl_days_left": 65,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.shop_status",
+            "device_id": "feed0000000000000000000000000005",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/00000000-0000-4000-8000-000000000007",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "Shop certificate",
+            "type": "ssl",
+            "category": "ssl",
+            "target": "shop.example.com",
+            "status": "up",
+            "response_time_ms": 69,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-19T16:31:45+00:00",
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.shop_certificate_status",
+            "device_id": "feed0000000000000000000000000006",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/00000000-0000-4000-8000-000000000008",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          }
+        ],
+        "incidents": [
+          {
+            "id": 4242,
+            "title": "Mail server: Down",
+            "monitor_id": "00000000-0000-4000-8000-000000000001",
+            "monitor_name": "Mail server",
+            "rule_name": "Down",
+            "check_key": null,
+            "severity": "critical",
+            "acknowledged": true,
+            "started_at": "2026-12-19T15:36:35.983152+00:00",
+            "reason": "Open repairs (3): sensor ×3",
+            "url": "https://watchfor.io/dashboard/organization/incidents/4242"
+          }
+        ],
+        "hosts": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "edge-1",
+            "status": "online",
+            "cpu_pct": 23.5,
+            "mem_pct": 41,
+            "disk_pct": 57,
+            "last_seen_at": "2026-12-19T16:13:35.981445+00:00",
+            "entity_id": "binary_sensor.edge_1_online",
+            "device_id": "feed0000000000000000000000000007",
+            "triggers": [
+              "went_offline",
+              "came_online",
+              "disk_above"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/hosts/00000000-0000-4000-8000-000000000002"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "nas",
+            "status": "online",
+            "cpu_pct": 63.5,
+            "mem_pct": 41,
+            "disk_pct": 57,
+            "last_seen_at": "2026-12-19T16:13:35.981461+00:00",
+            "entity_id": "binary_sensor.nas_online",
+            "device_id": "feed0000000000000000000000000008",
+            "triggers": [
+              "went_offline",
+              "came_online",
+              "disk_above"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/hosts/00000000-0000-4000-8000-000000000009"
+          }
+        ],
+        "watches": [
+          {
+            "id": "alive",
+            "name": "Home Assistant online",
+            "kind": "preset",
+            "state": "ok",
+            "reason": null,
+            "check_names": [
+              "Home Assistant unreachable",
+              "Home Assistant: checks not reporting"
+            ],
+            "check_keys": [
+              "alive"
+            ],
+            "severity": "critical",
+            "missing": [],
+            "icon": "mdi:home-assistant",
+            "icon_hint": "ha",
+            "problems": 0,
+            "items": [],
+            "last_ping_at": "2026-12-19T16:32:14.948798+00:00",
+            "ping_every_s": 60,
+            "alert_after_s": 300,
+            "entity_id": "binary_sensor.watchfor_load_test_home_assistant_online",
+            "device_id": "feed0000000000000000000000000009",
+            "triggers": [
+              "watch_problem",
+              "watch_ok"
+            ]
+          },
+          {
+            "id": "device_health",
+            "name": "Device health",
+            "kind": "preset",
+            "state": "failing",
+            "reason": "Hallway motion: 15 %",
+            "check_names": [
+              "Devices offline",
+              "Low batteries",
+              "Critical batteries"
+            ],
+            "check_keys": [
+              "devices_offline",
+              "batteries_low",
+              "batteries_critical"
+            ],
+            "severity": "warning",
+            "missing": [],
+            "icon": "mdi:devices",
+            "icon_hint": "devices",
+            "problems": 1,
+            "items": [
+              {
+                "kind": "battery",
+                "ok": false,
+                "name": "Hallway motion",
+                "value": 15,
+                "unit": "%",
+                "entity_id": "sensor.hallway_motion_battery",
+                "device_id": "feed0000000000000000000000000010",
+                "icon": "mdi:battery-alert",
+                "integration": "mqtt",
+                "threshold": 20
+              }
+            ],
+            "last_ping_at": "2026-12-19T16:32:22.957502+00:00",
+            "ping_every_s": 600,
+            "alert_after_s": null,
+            "scope": {
+              "integrations": 3,
+              "watched": 3,
+              "batteries": 3
+            },
+            "integrations": {
+              "mqtt": {
+                "name": "MQTT",
+                "devices": 4
+              }
+            },
+            "battery_threshold": 20,
+            "batteries": [
+              {
+                "entity_id": "sensor.hallway_motion_battery",
+                "device_id": "feed0000000000000000000000000010",
+                "name": "Hallway motion",
+                "area": "Hallway",
+                "level": 15,
+                "binary": false,
+                "low": null,
+                "status": "low",
+                "last_changed": "2026-12-19T16:32:16.355446+00:00",
+                "safety": false
+              },
+              {
+                "entity_id": "sensor.freezer_thermometer_battery",
+                "device_id": "feed0000000000000000000000000011",
+                "name": "Freezer thermometer",
+                "area": "Kitchen",
+                "level": 64,
+                "binary": false,
+                "low": null,
+                "status": "ok",
+                "last_changed": "2026-12-19T16:32:16.360726+00:00",
+                "safety": false
+              },
+              {
+                "entity_id": "sensor.front_door_battery",
+                "device_id": "feed0000000000000000000000000012",
+                "name": "Front door",
+                "area": "Hallway",
+                "level": 100,
+                "binary": false,
+                "low": null,
+                "status": "ok",
+                "last_changed": "2026-12-19T16:32:16.348508+00:00",
+                "safety": true
+              }
+            ],
+            "ignored": 0,
+            "not_counted": 0,
+            "abandoned": [],
+            "entity_id": "binary_sensor.watchfor_load_test_device_health",
+            "device_id": "feed0000000000000000000000000009",
+            "triggers": [
+              "watch_problem",
+              "watch_ok"
+            ]
+          },
+          {
+            "id": "system_health",
+            "name": "System health",
+            "kind": "preset",
+            "state": "ok",
+            "reason": "No pending updates, repairs or failing integrations",
+            "check_names": [
+              "System health"
+            ],
+            "check_keys": [
+              "system_health"
+            ],
+            "severity": "warning",
+            "missing": [],
+            "icon": "mdi:cog-outline",
+            "icon_hint": "system",
+            "problems": 0,
+            "items": [],
+            "last_ping_at": "2026-12-19T16:32:22.957502+00:00",
+            "ping_every_s": 600,
+            "alert_after_s": null,
+            "entity_id": "binary_sensor.watchfor_load_test_system_health",
+            "device_id": "feed0000000000000000000000000009",
+            "triggers": [
+              "watch_problem",
+              "watch_ok"
+            ]
+          },
+          {
+            "id": "zigbee",
+            "name": "Zigbee coordinator",
+            "kind": "preset",
+            "state": "ok",
+            "reason": "Online: Zigbee2MQTT Bridge",
+            "check_names": [
+              "Zigbee coordinator"
+            ],
+            "check_keys": [
+              "zigbee"
+            ],
+            "severity": "warning",
+            "missing": [],
+            "icon": "mdi:zigbee",
+            "icon_hint": "zigbee",
+            "problems": 0,
+            "items": [],
+            "last_ping_at": "2026-12-19T16:32:22.957502+00:00",
+            "ping_every_s": 600,
+            "alert_after_s": null,
+            "entity_id": "binary_sensor.watchfor_load_test_zigbee_coordinator",
+            "device_id": "feed0000000000000000000000000009",
+            "triggers": [
+              "watch_problem",
+              "watch_ok"
+            ]
+          },
+          {
+            "id": "watch_3dd483cb00ce",
+            "name": "Water leak",
+            "kind": "custom",
+            "state": "unknown",
+            "reason": "Waiting for a sensor: pair one and pick it in this watch",
+            "check_names": [
+              "Water leak"
+            ],
+            "check_keys": [
+              "leak"
+            ],
+            "severity": "critical",
+            "missing": [],
+            "icon": "mdi:eye-check-outline",
+            "icon_hint": "custom",
+            "problems": 0,
+            "items": [],
+            "pending": "waiting_for_sensor",
+            "pending_until": null,
+            "last_ping_at": "2026-12-19T16:32:22.957502+00:00",
+            "ping_every_s": 600,
+            "alert_after_s": null,
+            "sensors_gone": [],
+            "sensors_off": [],
+            "cant_report": [],
+            "waiting": true,
+            "waiting_for": [],
+            "gone_mode": "warning",
+            "fix_url": "/config/repairs",
+            "safety": true,
+            "cant_check": [],
+            "entity_id": "binary_sensor.watchfor_load_test_water_leak",
+            "device_id": "feed0000000000000000000000000009",
+            "triggers": [
+              "watch_problem",
+              "watch_ok"
+            ]
+          },
+          {
+            "id": "watch_aeab70d0a700",
+            "name": "Freezer too warm",
+            "kind": "custom",
+            "state": "ok",
+            "reason": "1 watched, all OK",
+            "check_names": [
+              "Freezer too warm"
+            ],
+            "check_keys": [
+              "watch_aeab70d0a700"
+            ],
+            "severity": "warning",
+            "missing": [],
+            "icon": "mdi:thermometer",
+            "icon_hint": "temperature",
+            "problems": 0,
+            "items": [],
+            "last_ping_at": "2026-12-19T16:32:22.957502+00:00",
+            "ping_every_s": 600,
+            "alert_after_s": null,
+            "sensors_gone": [],
+            "sensors_off": [],
+            "cant_report": [],
+            "waiting": false,
+            "waiting_for": [],
+            "gone_mode": "warning",
+            "fix_url": "/config/repairs",
+            "safety": false,
+            "cant_check": [],
+            "entity_id": "binary_sensor.watchfor_load_test_freezer_too_warm",
+            "device_id": "feed0000000000000000000000000009",
+            "triggers": [
+              "watch_problem",
+              "watch_ok"
+            ]
+          },
+          {
+            "id": "watch_ee246fb6e591",
+            "name": "Door or window left open",
+            "kind": "custom",
+            "state": "ok",
+            "reason": "1 watched, all OK",
+            "check_names": [
+              "Door or window left open"
+            ],
+            "check_keys": [
+              "door_window"
+            ],
+            "severity": "critical",
+            "missing": [],
+            "icon": "mdi:door",
+            "icon_hint": "door",
+            "problems": 0,
+            "items": [],
+            "last_ping_at": "2026-12-19T16:32:22.957502+00:00",
+            "ping_every_s": 600,
+            "alert_after_s": null,
+            "sensors_gone": [],
+            "sensors_off": [],
+            "cant_report": [],
+            "waiting": false,
+            "waiting_for": [],
+            "gone_mode": "warning",
+            "fix_url": "/config/repairs",
+            "safety": true,
+            "cant_check": [],
+            "entity_id": "binary_sensor.watchfor_load_test_door_or_window_left_open",
+            "device_id": "feed0000000000000000000000000009",
+            "triggers": [
+              "watch_problem",
+              "watch_ok"
+            ]
+          }
+        ],
+        "home": {
+          "state": "active",
+          "url": "https://watchfor.io/dashboard/organization/homes/00000000-0000-4000-8000-000000000010",
+          "last_report_at": "2026-12-19T16:32:22.957502+00:00",
+          "monitor_id": "00000000-0000-4000-8000-000000000011",
+          "alerting_url": "https://watchfor.io/dashboard/organization/homes/00000000-0000-4000-8000-000000000010?tab=alerting",
+          "over_limit": [],
+          "check_limit": 64
+        },
+        "homes_unavailable": false,
+        "upgraded": false,
+        "home_blocked": false,
+        "home_removed": false,
+        "access": "write",
+        "other_homes": null,
+        "host": {
+          "source": "psutil",
+          "unavailable": null,
+          "enabled": true,
+          "status": "ok",
+          "installation": "Home Assistant Container",
+          "hardware_page": null,
+          "limits": {
+            "cpu_pct": 90,
+            "cpu_for_s": 900,
+            "mem_pct": 90,
+            "mem_for_s": 900,
+            "disk_pct": 90,
+            "disk_free_min_bytes": 2147483648,
+            "db_max_bytes": null
+          },
+          "verdicts": {
+            "host_cpu": "ok",
+            "host_memory": "ok",
+            "host_disk": "ok"
+          },
+          "over_since": {},
+          "reading": {
+            "cpu_pct": 8.9,
+            "mem_pct": 31.8,
+            "disk_pct": 66.4,
+            "disk_free_bytes": 155416240128,
+            "disk_total_bytes": 487863541760,
+            "mem_used_bytes": 20613238784,
+            "mem_total_bytes": 64908255232,
+            "db_bytes": 647168,
+            "sampled_at": "2026-12-19T16:32:14.977228+00:00"
+          },
+          "sensors": {
+            "host_cpu": "sensor.home_assistant_host_cpu",
+            "host_memory": "sensor.home_assistant_host_memory",
+            "host_disk": "sensor.home_assistant_host_disk",
+            "host_disk_free": "sensor.home_assistant_host_free_disk_space",
+            "host_database": "sensor.home_assistant_host_database_size"
+          },
+          "check": true
+        },
+        "z2m_availability": {
+          "state": "off",
+          "dismissed": true,
+          "hours": 25,
+          "sensors": 1,
+          "url": null
+        },
+        "long_offline": [],
+        "silenced": {
+          "rows": [
+            {
+              "group": "waiting",
+              "kind": "watch",
+              "key": "wait:watch_3dd483cb00ce",
+              "name": "Water leak",
+              "action": "pick",
+              "watch": "watch_3dd483cb00ce",
+              "since": "2026-12-19T16:29:33.978888+00:00",
+              "by": null,
+              "stale": false
+            }
+          ],
+          "reminder": null
+        },
+        "extras": {
+          "maintenance": [],
+          "last_resolved": null,
+          "usage": {
+            "automations": false,
+            "flash": false,
+            "announce": false
+          },
+          "tips_dismissed": [
+            "battery_watch"
+          ]
+        },
+        "available": true
+      }
+    ]
+  }
+}
