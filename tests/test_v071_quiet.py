@@ -7,16 +7,22 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryDisabler,
+    ConfigEntryState,
+)
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+import pytest
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.watchfor.api.exceptions import WatchForConnectionError
-from custom_components.watchfor.const import DOMAIN
+from custom_components.watchfor.const import CONF_RESTART_GRACE_MINUTES, DOMAIN
 from custom_components.watchfor.heartbeats import DATA_RESULTS_CARRY
+from custom_components.watchfor.home import DATA_CARRY
 from custom_components.watchfor.host import DATA_HOST_CARRY, KIND_CPU
 from custom_components.watchfor.quiet import (
     CARRIES,
@@ -29,7 +35,7 @@ from custom_components.watchfor.quiet import (
     take_carry,
 )
 
-from .conftest import MockClient, make_config_entry, setup_entry
+from .conftest import MockClient, entry_options, make_config_entry, setup_entry
 from .test_home import home_ping  # noqa: F401
 from .test_options_flow import _configure, _finish, _open, _schema
 
@@ -263,3 +269,83 @@ async def test_a_quiet_reload_retried_at_once_still_carries(
     assert entry.runtime_data.heartbeats.host._over == {KIND_CPU: since}
     for key in CARRIES:
         assert entry.entry_id not in hass.data.get(key, {})
+
+
+@pytest.mark.parametrize(
+    ("quiet", "grace", "after", "kept"),
+    [
+        (False, None, timedelta(minutes=14), True),
+        (True, None, timedelta(minutes=14), True),
+        (True, None, timedelta(minutes=16), False),
+        (False, 30, timedelta(minutes=20), True),
+    ],
+    ids=["plain", "quiet", "past-the-grace", "own-grace"],
+)
+async def test_the_home_goes_on_only_within_the_restart_grace(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    quiet: bool,
+    grace: int | None,
+    after: timedelta,
+    kept: bool,
+) -> None:
+    """Set up again within the restart grace: the same boot (no restart).
+
+    Later than it (15 minutes, or the grace the person set): a new boot.
+    """
+    options = entry_options(**({CONF_RESTART_GRACE_MINUTES: grace} if grace else {}))
+    entry = await setup_entry(hass, make_config_entry(options=options))
+    boot = entry.runtime_data.heartbeats.home.boot
+    if quiet:
+        mark_quiet(hass, entry.entry_id)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    freezer.tick(after)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (entry.runtime_data.heartbeats.home.boot == boot) is kept
+    assert entry.entry_id not in hass.data[DATA_CARRY]
+
+
+async def test_enabled_again_days_later_is_a_new_boot(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Disabled, then enabled two days on: a start, never the old boot."""
+    entry = await setup_entry(hass, make_config_entry())
+    boot = entry.runtime_data.heartbeats.home.boot
+    await hass.config_entries.async_set_disabled_by(
+        entry.entry_id, ConfigEntryDisabler.USER
+    )
+    await hass.async_block_till_done()
+    assert entry.entry_id in hass.data[DATA_CARRY]
+    freezer.tick(timedelta(days=2))
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, None)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.heartbeats.home.boot != boot
+
+
+async def test_a_setup_that_failed_for_days_is_a_new_boot(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A reload whose setup kept failing (WatchFor unreachable) for days."""
+    entry = await setup_entry(hass, make_config_entry())
+    boot = entry.runtime_data.heartbeats.home.boot
+    mock_client.get_me.side_effect = WatchForConnectionError("down")
+    assert not await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.entry_id in hass.data[DATA_CARRY]
+    freezer.tick(timedelta(days=2))
+    mock_client.get_me.side_effect = None
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.heartbeats.home.boot != boot

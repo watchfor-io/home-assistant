@@ -730,6 +730,9 @@ class _Carry:
     # and when Home Assistant had started (what reported since is back).
     released: set[str] = field(default_factory=set)
     ha_started_at: datetime | None = None
+    # When the entry unloaded: a setup later than the restart grace (one
+    # that failed, a disable and enable days apart) starts afresh.
+    written_at: datetime = field(default_factory=dt_util.utcnow)
 
 
 # The entries' carried state between unload and setup (a reload).
@@ -807,9 +810,16 @@ class HomeChannel:
         # drops late reports of the boots it saw replaced. A reload (options
         # saved) goes on with the same boot and count, and the last verdicts:
         # never a restart nor a burst of "unknown" for unchanged checks.
-        self._carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
+        carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
             self.entry.entry_id, None
         )
+        if (
+            carried is not None
+            and dt_util.utcnow() - carried.written_at > manager.restart_grace
+        ):
+            # Not a reload but a later start: a new boot, nothing carried.
+            carried = None
+        self._carried = carried
         self.boot = self._carried.boot if self._carried else secrets.token_urlsafe(16)
         self.seq = self._carried.seq if self._carried else 0
         # The start's hold goes on through a reload (set up while it lasted).
@@ -1093,6 +1103,7 @@ class HomeChannel:
             tracks={k: replace(t) for k, t in self._tracks.items()},
             released=set(self.manager.released),
             ha_started_at=self.manager.ha_started_at,
+            written_at=dt_util.utcnow(),
         )
 
     def _save(self) -> None:
