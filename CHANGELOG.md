@@ -4,6 +4,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.1 — unreleased
+
 ## 0.7.0 — unreleased
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
