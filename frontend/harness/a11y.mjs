@@ -57,6 +57,9 @@ const V071 = {
   v2serveroffline: "&scenario=owner&variant=allok&servers=1",
   v2servererror: "&scenario=owner&variant=allok&servers=1",
   v2serverdenied: "&scenario=owner&variant=allok&servers=1&serversdenied=1",
+  // QA r6: a new server ("Since …", its first bucket's tooltip), and one 7-day bucket (dots).
+  v2servernew: "&scenario=owner&variant=allok&servers=1&newservers=1",
+  v2serveronebucket: "&scenario=owner&variant=allok&servers=1&newservers=1",
 };
 // 0.7.1: the watch editor (as opened, a field wrong, the sensor search open, saved with Undo, read-only).
 const V071E = {
@@ -230,13 +233,22 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
       await page.waitForTimeout(200);
     }
     if (V071[view]) {
-      const name = { v2serveroffline: "backup-box", v2servererror: "staging-2" }[view] ?? "edge-eu-1";
+      const name = { v2serveroffline: "backup-box", v2servererror: "staging-2", v2servernew: "fresh-vm", v2serveronebucket: "just-added" }[view] ?? "edge-eu-1";
       await page.locator("watchfor-panel-card").filter({ has: page.locator("ul.hlist") }).first().locator("button.hrow", { hasText: name }).click();
       await page.waitForTimeout(600);
       if (view === "v2serverdialog") {
         await page.locator("watchfor-server-charts .plot").first().focus();
         await page.keyboard.press("ArrowLeft");
         await page.waitForTimeout(150);
+      }
+      if (view === "v2servernew") {
+        await page.locator("watchfor-server-charts .plot").first().focus();
+        await page.keyboard.press("Home");
+        await page.waitForTimeout(150);
+      }
+      if (view === "v2serveronebucket") {
+        await page.locator("watchfor-server-charts").getByRole("button", { name: "7 d" }).click();
+        await page.waitForTimeout(600);
       }
     }
     if (view === "tileslocked") {

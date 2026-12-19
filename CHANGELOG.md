@@ -8,7 +8,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ### Added
 
-- **Server charts:** click a server for its last 24 hours (or 7 days) of CPU, memory, disk and more, with peaks and times; fetched only when you open it.
+- **Server charts:** click a server for its last 24 hours (or 7 days) of CPU, memory, disk and more, with peaks and times; fetched only when you open it. A server that started reporting recently is charted from its first reading ("Since 13:15"), never with an empty stretch or a peak before it.
 - **Batteries: every battery device in one list.** Device health's tile
   says "42 batteries · see all", and searching "batteries" (or a battery
   device's name) opens it too. Lowest first, each with its area, level (or

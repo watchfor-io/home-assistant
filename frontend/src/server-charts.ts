@@ -6,13 +6,20 @@
  * (host-chart.ts), so both host views look the same.
  *
  * An error, a full budget or "Administrators only" says so calmly; the instant numbers (the slot) stay on an error.
+ *
+ * The window (as the WatchFor web app's host card, www #605): a server whose readings start inside the range is shown
+ * from its first reading, "Since 13:15", filled from the left, until it has the whole "Last 24 hours" (or 7 days). No
+ * time is shown before that first reading: a peak or a tooltip of the first bucket says the window's start. Every
+ * bucket is drawn: a lone one (a gap on both sides, or the only one) as a dot, so a peak is never claimed for nothing.
  */
 
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { clockTime, formatPercent, nf, numberLocale, percentSuffix, toMillis } from "./format";
+import { capitalize, clockTime, formatPercent, nf, numberLocale, percentSuffix, toMillis } from "./format";
+import { sinceLabel } from "./groups";
 import { languageOf } from "./ha";
-import { DAY_MS, LINE_H, lineSvg, metricCard, metricCardStyles, NO_LINE, seriesPath, type LinePoint } from "./host-chart";
+import { DAY_MS, LINE_H, LINE_W, lineSvg, metricCard, metricCardStyles, NO_LINE, type LinePoint } from "./host-chart";
 import { hostStrings, type HostStrings } from "./host-i18n";
+import { strings } from "./i18n";
 import { icon, ICONS } from "./icons";
 import type { HostItem } from "./model";
 import { serverStrings, type ServerStrings } from "./server-i18n";
@@ -70,6 +77,7 @@ export interface ChartModel {
   /** The agent doesn't send it (an older version). */
   missing: boolean;
   last: ServerPoint | null;
+  /** Its highest bucket and when (never before the window's start). */
   peak: { value: number; at: number } | null;
   /** The top of its scale (100 for a percentage). */
   max: number;
@@ -81,8 +89,11 @@ export interface ChartModel {
 }
 
 export interface ServerModel {
+  /** The window drawn: the range, or from the first reading when it came inside the range. */
   from: number;
   span: number;
+  /** The window starts at the first reading ("Since 13:15"); null: the whole range ("Last 24 hours"). */
+  since: number | null;
   /** A gap longer than this breaks the line (two buckets missing). */
   gapMs: number;
   charts: ChartModel[];
@@ -153,12 +164,16 @@ function byTime(points: readonly ServerPoint[]): Map<number, number> {
 /**
  * The charts of one answer: CPU and memory always (said "not sent" when the agent doesn't), each disk (the fullest
  * now first) or one "not sent", load and network only when the agent sends them.
+ *
+ * Readings that start inside the range (more than a gap after its start: a new server) make the window start at the
+ * first bucket with one, "Since 13:15", and end at the newest (now, once it went quiet). `finer`: when the same
+ * server's finer buckets (its 24 hours, for the 7 days' hourly ones) place its first reading later within that first
+ * bucket, the window starts there.
  */
-export function serverModel(p: ServerChartsPayload, range: ServerRange, now: number): ServerModel {
+export function serverModel(p: ServerChartsPayload, range: ServerRange, now: number, finer: number | null = null): ServerModel {
   const s = p.series ?? {};
-  const span = RANGE_MS[range];
   const to = toMillis(p.to ?? null) ?? now;
-  const from = toMillis(p.from ?? null) ?? to - span;
+  const rangeFrom = toMillis(p.from ?? null) ?? to - RANGE_MS[range];
   const step = (typeof p.step_s === "number" && p.step_s > 0 ? p.step_s : RANGE_STEP_S[range]) * 1000;
   const cpu = chart("cpu", "pct", s.cpu);
   cpu.iowait = new Map(toLine(s.iowait).map((p) => [p.t, p]));
@@ -192,7 +207,71 @@ export function serverModel(p: ServerChartsPayload, range: ServerRange, now: num
     net.tx = byTime(tx);
     charts.push(net);
   }
-  return { from, span, gapMs: step * 3, charts, empty: charts.every((c) => !c.points.length) };
+  const gapMs = step * 3;
+  const firsts = charts.flatMap((c) => (c.points.length ? [c.points[0]!.t] : []));
+  const first = firsts.length ? Math.min(...firsts) : null;
+  let since: number | null = null;
+  if (first !== null && first - rangeFrom > gapMs) {
+    // WatchFor's 7-day buckets are hourly: the 24 hours' 5-minute ones place the first reading within it.
+    since = finer !== null && finer > first && finer - first < 2 * step ? finer : first;
+    for (const c of charts) if (c.peak && c.peak.at < since) c.peak = { ...c.peak, at: since };
+  }
+  const from = since ?? rangeFrom;
+  // While the readings go on, the newest bucket (the one filling now) is the right edge; a server gone quiet keeps the
+  // time since its last one.
+  const newest = Math.max(...charts.map((c) => c.last?.t ?? -Infinity));
+  const end = since !== null && to - newest <= gapMs ? newest : to;
+  const span = since !== null ? Math.max(end - since, step) : RANGE_MS[range];
+  return { from, span, since, gapMs, charts, empty: charts.every((c) => !c.points.length) };
+}
+
+/** A bucket's time as shown (a tooltip, a peak): never before the window's first reading. */
+export function shownTime(m: Pick<ServerModel, "since">, t: number): number {
+  return m.since !== null && t < m.since ? m.since : t;
+}
+
+/** The charts' heading: "Since 13:15" ("Since yesterday 23:00", "Since Mon 13:00"), else "Last 24 hours" / "Last 7 days". */
+export function windowLabel(m: Pick<ServerModel, "since"> | null, range: ServerRange, now: number, lang: string, hour12?: boolean): string {
+  const since = m?.since ?? null;
+  if (since !== null) {
+    const words = sinceLabel(since, now, strings(lang), lang, hour12);
+    if (words) return capitalize(words);
+  }
+  const s = serverStrings(lang);
+  return range === "24h" ? s.last24h : s.last7d;
+}
+
+export interface Plot {
+  /** The line's pieces (two buckets or more each); "" without any. */
+  path: string;
+  /** The buckets alone between gaps (or the only one), in % of the plot: drawn as dots. */
+  dots: { x: number; y: number }[];
+}
+
+/**
+ * A chart's line from `from` over `span` ms on a 0–`max` scale: a gap longer than `gapMs` starts a new piece, a piece
+ * of one bucket is a dot (else nothing would show it), a bucket a little before `from` (its start, while the window
+ * starts at the first reading) sits at the left edge.
+ */
+export function plotOf(points: readonly LinePoint[], from: number, span: number, max: number, gapMs: number): Plot {
+  const top = max > 0 ? max : 1;
+  const pieces: { x: number; y: number }[][] = [];
+  let prev = -Infinity;
+  for (const p of points) {
+    if (p.v === null) continue;
+    const t = Math.max(p.t, from);
+    if (!pieces.length || t - prev > gapMs) pieces.push([]);
+    const y = LINE_H - 2 - (Math.max(0, Math.min(top, p.v)) / top) * (LINE_H - 4);
+    pieces[pieces.length - 1]!.push({ x: ((t - from) / span) * LINE_W, y });
+    prev = t;
+  }
+  let path = "";
+  const dots: Plot["dots"] = [];
+  for (const piece of pieces) {
+    if (piece.length === 1) dots.push({ x: (piece[0]!.x / LINE_W) * 100, y: (piece[0]!.y / LINE_H) * 100 });
+    else path += piece.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)},${q.y.toFixed(1)}`).join("");
+  }
+  return { path, dots };
 }
 
 /** "512 B/s", "12.3 kB/s", "1.2 MB/s" (decimal units, as network speeds are). */
@@ -254,6 +333,8 @@ export class WatchforServerCharts extends LitElement {
   declare _tip: { key: string; i: number; gapAt: number | null } | null;
   hass: HomeAssistant | undefined;
   private _opened = "";
+  /** Each answer's charts, worked out once (not on every tooltip move). */
+  private _models = new WeakMap<ServerChartsPayload, { finer: number | null; model: ServerModel }>();
 
   constructor() {
     super();
@@ -278,6 +359,23 @@ export class WatchforServerCharts extends LitElement {
 
   private get _numLoc(): string | undefined {
     return numberLocale(this.hass?.locale, this._lang);
+  }
+
+  /** The user's 12/24-hour choice (undefined: the language's). */
+  private get _h12(): boolean | undefined {
+    const f = this.hass?.locale?.time_format;
+    return f === "12" ? true : f === "24" ? false : undefined;
+  }
+
+  /** The charts of an answer; for 7 days, the 24 hours' first reading (when read) places a new server's start. */
+  private _model(range: ServerRange, d: ServerChartsPayload): ServerModel {
+    const day = range === "7d" ? this._data["24h"] : undefined;
+    const finer = day && typeof day === "object" && !day.error ? this._model("24h", day).since : null;
+    const hit = this._models.get(d);
+    if (hit && hit.finer === finer) return hit.model;
+    const model = serverModel(d, range, Date.now(), finer);
+    this._models.set(d, { finer, model });
+    return model;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -372,11 +470,11 @@ export class WatchforServerCharts extends LitElement {
    * "14:05 · average 31% · highest 99% · I/O wait 9%" (with WatchFor's highest sample), "14:05 · 78% · I/O wait 9%"
    * (without), "14:05 · in 1.2 MB/s · out 80 kB/s · highest 13 MB/s", "14:05 · no data".
    */
-  private _tipText(c: ChartModel, p: ServerPoint, gapAt: number | null): string {
+  private _tipText(c: ChartModel, m: ServerModel, p: ServerPoint, gapAt: number | null): string {
     const s = this._s;
-    if (gapAt !== null) return `${this._time(gapAt)} · ${s.tipNoData}`;
+    if (gapAt !== null) return `${this._time(shownTime(m, gapAt))} · ${s.tipNoData}`;
     const value = this._value(c, p.v);
-    const parts = [this._time(p.t), p.hi === null ? value : s.tipAvg(value)];
+    const parts = [this._time(shownTime(m, p.t)), p.hi === null ? value : s.tipAvg(value)];
     if (c.rx || c.tx) parts.splice(1, 1, s.inOut(rateText(c.rx?.get(p.t) ?? 0, this._numLoc), rateText(c.tx?.get(p.t) ?? 0, this._numLoc)));
     if (p.hi !== null) parts.push(s.tipHighest(this._value(c, p.hi)));
     const io = c.iowait?.get(p.t);
@@ -395,12 +493,12 @@ export class WatchforServerCharts extends LitElement {
   }
 
   /** CPU: its I/O wait's peak; memory: swap; load: what it is; network: in and out now. */
-  private _facts(c: ChartModel): string {
+  private _facts(c: ChartModel, m: ServerModel): string {
     const s = this._s;
     const numLoc = this._numLoc;
     if (c.key === "cpu" && c.iowait?.size) {
       const peak = peakOfLine([...c.iowait.values()]);
-      return peak ? s.iowait(finePct(peak.value, numLoc, this._lang), this._time(peak.at)) : "";
+      return peak ? s.iowait(finePct(peak.value, numLoc, this._lang), this._time(shownTime(m, peak.at))) : "";
     }
     if (c.key === "mem" && c.swap !== undefined) return c.swap ? s.swap(sizeText(c.swap, numLoc)) : s.noSwap;
     if (c.key === "load") return s.loadHint;
@@ -410,24 +508,23 @@ export class WatchforServerCharts extends LitElement {
 
   /* ---------------------------------------------------------------- render */
 
-  private _plot(c: ChartModel, m: ServerModel, title: string, offline: boolean): TemplateResult {
-    const path = seriesPath(c.points, m.from, m.span, c.max, m.gapMs);
-    if (!path) return NO_LINE;
+  private _plot(c: ChartModel, m: ServerModel, title: string, windowText: string, offline: boolean): TemplateResult {
+    const g = plotOf(c.points, m.from, m.span, c.max, m.gapMs);
+    if (!g.path && !g.dots.length) return NO_LINE;
     const n = c.points.length;
     const tip = this._tip?.key === c.key ? this._tip : null;
     const i = Math.max(0, Math.min(n - 1, tip?.i ?? n - 1));
     const p = c.points[i]!;
     const gapAt = tip?.gapAt ?? null;
-    const text = this._tipText(c, p, gapAt);
+    const text = this._tipText(c, m, p, gapAt);
     const at = gapAt ?? p.t;
     const x = Math.max(0, Math.min(100, ((at - m.from) / m.span) * 100));
     const y = ((LINE_H - 2 - (Math.max(0, Math.min(c.max, p.v ?? 0)) / c.max) * (LINE_H - 4)) / LINE_H) * 100;
-    const range = this._range === "24h" ? this._s.last24h : this._s.last7d;
     return html`<div
       class="plot"
       tabindex="0"
       role="slider"
-      aria-label=${`${title}, ${range}`}
+      aria-label=${`${title}, ${windowText}`}
       aria-valuemin="0"
       aria-valuemax=${n - 1}
       aria-valuenow=${i}
@@ -443,7 +540,8 @@ export class WatchforServerCharts extends LitElement {
         if (this._tip?.key === c.key) this._tip = null;
       }}
     >
-      ${lineSvg(path, null)}
+      ${lineSvg(g.path, null)}
+      ${g.dots.map((q) => html`<span class="pt" style="left:${q.x}%;top:${q.y}%" aria-hidden="true"></span>`)}
       ${tip
         ? html`<span class="guide" style="left:${x}%"></span>
             ${gapAt === null ? html`<span class="dot ${offline ? "off" : ""}" style="left:${x}%;top:${y}%"></span>` : nothing}
@@ -452,7 +550,7 @@ export class WatchforServerCharts extends LitElement {
     </div>`;
   }
 
-  private _card(c: ChartModel, m: ServerModel, idx: number, now: number | null, offline: boolean, version: string | null): TemplateResult {
+  private _card(c: ChartModel, m: ServerModel, windowText: string, idx: number, now: number | null, offline: boolean, version: string | null): TemplateResult {
     const s = this._s;
     const hs = this._hs;
     const title = this._title(c);
@@ -462,7 +560,9 @@ export class WatchforServerCharts extends LitElement {
     const value = v === null ? (c.missing ? statusWords(this._lang).notSent : statusWords(this._lang).noReport) : this._value(c, v);
     const tone = c.kind === "pct" ? pctTone(v, offline || c.missing) : offline || c.missing ? "neutral" : "success";
     const short = this._range === "24h" ? s.r24h : s.r7d;
-    const caption = c.missing ? s.notSent(version) : c.peak ? `${short} · ${hs.peak(this._value(c, c.peak.value), this._time(c.peak.at))}` : s.noData;
+    // "24 h · peak 99% at 13:40"; since the first reading the heading says the window: "Peak 8% at 13:15".
+    const peak = c.peak ? hs.peak(this._value(c, c.peak.value), this._time(c.peak.at)) : "";
+    const caption = c.missing ? s.notSent(version) : peak ? (m.since !== null ? capitalize(peak) : `${short} · ${peak}`) : s.noData;
     const full = c.key.startsWith("disk") && v !== null && v >= 90 && !offline;
     return metricCard({
       id: `wf-srv-${idx}`,
@@ -471,8 +571,8 @@ export class WatchforServerCharts extends LitElement {
       chip: full ? html`<span class="chip tone-${tone}">${s.almostFull}</span>` : nothing,
       value,
       caption,
-      plot: this._plot(c, m, title, offline),
-      facts: this._facts(c),
+      plot: this._plot(c, m, title, windowText, offline),
+      facts: this._facts(c, m),
       cls: "srv-m",
     });
   }
@@ -509,7 +609,8 @@ export class WatchforServerCharts extends LitElement {
     const seen = toMillis(item.h.last_seen_at ?? null);
     const loading = !d || d === "loading";
     const failed = !loading && !!d.error;
-    const model = !loading && !failed ? serverModel(d, this._range, Date.now()) : null;
+    const model = !loading && !failed ? this._model(this._range, d) : null;
+    const windowText = windowLabel(model, this._range, Date.now(), this._lang, this._h12);
     const lastAt = seen ?? (model ? Math.max(0, ...model.charts.map((c) => c.last?.t ?? 0)) || null : null);
     const offlineNote = offline ? (lastAt ? s.offlineSince(this._time(lastAt)) : s.offline) : null;
     const h = item.h;
@@ -520,7 +621,7 @@ export class WatchforServerCharts extends LitElement {
     };
     return html`<div class="srv" aria-busy=${loading ? "true" : "false"} @pointerdown=${this._away}>
       <div class="srv-head">
-        <h3 id="wf-srv-range">${this._range === "24h" ? s.last24h : s.last7d}</h3>
+        <h3 id="wf-srv-range">${windowText}</h3>
         <div class="range" role="group" aria-label=${s.rangeLabel}>
           ${SERVER_RANGES.map(
             (r) => html`<button aria-pressed=${r === this._range ? "true" : "false"} @click=${() => this._pick(r)}>${r === "24h" ? s.r24h : s.r7d}</button>`,
@@ -538,7 +639,7 @@ export class WatchforServerCharts extends LitElement {
               <slot></slot>`
           : model?.empty
             ? html`<p class="note" role="status">${s.noDataYet}</p>`
-            : model!.charts.map((c, idx) => this._card(c, model!, idx, nowOf(c), offline, d.agent_version ?? null))}
+            : model!.charts.map((c, idx) => this._card(c, model!, windowText, idx, nowOf(c), offline, d.agent_version ?? null))}
     </div>`;
   }
 
@@ -652,6 +753,19 @@ export class WatchforServerCharts extends LitElement {
         pointer-events: none;
       }
       .dot.off {
+        background: var(--wf-neutral);
+      }
+      /* A bucket alone (a gap on both sides, or the only one): the line's colour, a little wider than the line. */
+      .pt {
+        position: absolute;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--tone, var(--wf-ok));
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+      .metric.tone-neutral .pt {
         background: var(--wf-neutral);
       }
       .tip {

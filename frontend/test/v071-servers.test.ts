@@ -10,10 +10,13 @@ import {
   nearestIndex,
   pctTone,
   peakOfLine,
+  plotOf,
   rateText,
   serverModel,
+  shownTime,
   sizeText,
   toLine,
+  windowLabel,
   type RawPoint,
   type ServerChartsPayload,
 } from "../src/server-charts";
@@ -222,6 +225,143 @@ describe("a server's chart model", () => {
     expect(pctTone(95, false)).toBe("error");
     expect(pctTone(99, true)).toBe("neutral");
     expect(pctTone(null, false)).toBe("neutral");
+  });
+});
+
+describe("a new server: the window starts at its first reading (QA r6)", () => {
+  // Local times, so the words don't depend on the machine's time zone.
+  const local = (d: number, h: number, m: number): number => new Date(2026, 11, d, h, m).getTime();
+  const sec = (ms: number): number => ms / 1000;
+  const NOW = local(19, 15, 21);
+  // 24 hours from WatchFor: its from/to, 5-minute buckets (seconds), each value per bucket from `firstMs`.
+  const day = (firstMs: number, values: number[], extra: Partial<ServerChartsPayload["series"]> = {}): ServerChartsPayload => ({
+    host_id: "h",
+    range: "24h",
+    step_s: 300,
+    from: new Date(NOW - DAY_MS).toISOString(),
+    to: new Date(NOW).toISOString(),
+    series: { cpu: values.map((v, i) => [sec(firstMs) + i * 300, v] as RawPoint), mem: values.map((v, i) => [sec(firstMs) + i * 300, v] as RawPoint), ...extra },
+  });
+  const h24 = (d: number) => new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+
+  it('a full day of readings: the whole range, "Last 24 hours"', () => {
+    const m = serverModel(day(NOW - DAY_MS + 40_000, Array.from({ length: 288 }, () => 20)), "24h", NOW);
+    expect(m.since).toBeNull();
+    expect(m.from).toBe(NOW - DAY_MS);
+    expect(m.span).toBe(DAY_MS);
+    expect(windowLabel(m, "24h", NOW, "en", false)).toBe("Last 24 hours");
+    expect(windowLabel(m, "7d", NOW, "lt", false)).toBe("Paskutinės 7 dienos");
+    // A first bucket a little after the range's start (WatchFor's buckets, a short gap) is still the whole day.
+    expect(serverModel(day(NOW - DAY_MS + 14 * 60_000, [20, 21]), "24h", NOW).since).toBeNull();
+    // Nothing read yet: no window of its own.
+    expect(windowLabel(serverModel(day(NOW, []), "24h", NOW), "24h", NOW, "en")).toBe("Last 24 hours");
+  });
+
+  it('readings since 13:15: "Since 13:15", the lines from the left edge', () => {
+    const first = local(19, 13, 15);
+    const m = serverModel(day(first, Array.from({ length: 26 }, (_, i) => 10 + i)), "24h", NOW);
+    expect(m.since).toBe(first);
+    expect(m.from).toBe(first);
+    // To the newest bucket (15:20, filling now): the line fills the width.
+    expect(m.span).toBe(25 * 300_000);
+    expect(windowLabel(m, "24h", NOW, "en", false)).toBe("Since 13:15");
+    expect(windowLabel(m, "24h", NOW, "en", true)).toMatch(/^Since 01:15\sPM$/);
+    const cpu = m.charts[0]!;
+    const g = plotOf(cpu.points, m.from, m.span, cpu.max, m.gapMs);
+    // No empty left side: the line starts at x = 0 and reaches the newest bucket near the right edge.
+    expect(g.path.startsWith("M0.0,")).toBe(true);
+    const xs = [...g.path.matchAll(/[ML]([\d.]+),/g)].map((x) => Number(x[1]));
+    expect(Math.max(...xs)).toBe(300);
+    expect(g.dots).toEqual([]);
+    // Gone quiet an hour ago: the window still ends now, the quiet hour shows.
+    const quiet = serverModel(day(first, Array.from({ length: 14 }, () => 10)), "24h", NOW);
+    expect(quiet.span).toBe(NOW - first);
+    // Every language says it, with its time, starting with a capital.
+    for (const lang of LANGS) {
+      const words = windowLabel(m, "24h", NOW, lang, false);
+      expect(words, lang).toContain("13:15");
+      expect(words.charAt(0), lang).toBe(words.charAt(0).toLocaleUpperCase());
+      expect(words, lang).not.toBe(serverStrings(lang).last24h);
+    }
+    expect(windowLabel(m, "24h", NOW, "lt", false)).toBe("Nuo 13:15");
+    expect(windowLabel(m, "24h", NOW, "de", false)).toBe("Seit 13:15");
+    expect(windowLabel(m, "24h", NOW, "pt-BR", false)).toBe("Desde 13:15");
+  });
+
+  it('since another day: "Since yesterday 23:00", then the weekday', () => {
+    const late = local(18, 23, 0);
+    const m = serverModel(day(late, [5, 6, 7]), "24h", NOW);
+    expect(windowLabel(m, "24h", NOW, "en", false)).toBe("Since yesterday 23:00");
+    expect(windowLabel(m, "24h", NOW, "lt", false)).toBe("Nuo vakar 23:00");
+    const week = { since: local(16, 9, 0) };
+    expect(windowLabel(week, "7d", NOW, "en", false)).toMatch(/^Since [A-Z][a-z]{2} 09:00$/);
+  });
+
+  it("no time before the first reading: the peak and the tooltips say the window's start", () => {
+    const first = local(19, 13, 15);
+    // /boot: flat, so its peak is the first bucket (13:15, its start).
+    const m = serverModel(day(first, [8, 8, 8, 8], { disks: [{ mount: "/boot", points: [0, 1, 2, 3].map((i) => [sec(first) + i * 300, 8] as RawPoint) }] }), "24h", NOW);
+    const boot = m.charts.find((c) => c.key === "disk:/boot")!;
+    expect(boot.peak).toEqual({ value: 8, at: first });
+    expect(h24(boot.peak!.at)).toBe("13:15");
+    for (const c of m.charts) if (c.peak) expect(c.peak.at, c.key).toBeGreaterThanOrEqual(m.since!);
+    expect(shownTime(m, first - 300_000)).toBe(first);
+    expect(shownTime(m, first + 300_000)).toBe(first + 300_000);
+    // The whole range: a bucket's own start (its readings came before the range).
+    expect(shownTime({ since: null }, first - 300_000)).toBe(first - 300_000);
+  });
+
+  it("7 days: hourly buckets, the 24 hours' first reading places the start; one bucket is a dot", () => {
+    const hour = local(19, 13, 0);
+    const first5 = local(19, 13, 15);
+    const week: ServerChartsPayload = {
+      host_id: "h",
+      range: "7d",
+      step_s: 1800,
+      from: new Date(NOW - 7 * DAY_MS).toISOString(),
+      to: new Date(NOW).toISOString(),
+      series: { cpu: [[sec(hour), 90, 99]], mem: [[sec(hour), 65]] },
+    };
+    // Alone: the hourly bucket's start.
+    const alone = serverModel(week, "7d", NOW);
+    expect(alone.since).toBe(hour);
+    expect(windowLabel(alone, "7d", NOW, "en", false)).toBe("Since 13:00");
+    // With the 24 hours read: 13:15, and nothing said before it (the peak, the tooltip).
+    const m = serverModel(week, "7d", NOW, first5);
+    expect(m.since).toBe(first5);
+    expect(m.from).toBe(first5);
+    expect(windowLabel(m, "7d", NOW, "en", false)).toBe("Since 13:15");
+    const cpu = m.charts[0]!;
+    expect(cpu.peak).toEqual({ value: 99, at: first5 });
+    expect(shownTime(m, cpu.points[0]!.t)).toBe(first5);
+    // The one bucket is drawn: a dot at the left edge, no line to claim anything else.
+    const g = plotOf(cpu.points, m.from, m.span, cpu.max, m.gapMs);
+    expect(g.path).toBe("");
+    expect(g.dots).toHaveLength(1);
+    expect(g.dots[0]!.x).toBe(0);
+    expect(g.dots[0]!.y).toBeGreaterThan(0);
+    expect(g.dots[0]!.y).toBeLessThan(20);
+    // A finer time outside the first bucket (another reading, a gap) isn't taken.
+    expect(serverModel(week, "7d", NOW, hour + 2 * 3_600_000).since).toBe(hour);
+    expect(serverModel(week, "7d", NOW, hour - 60_000).since).toBe(hour);
+    // An old server's 7 days: WatchFor's first hourly bucket up to an hour after the range's start is the whole range.
+    const old = { ...week, series: { cpu: [[sec(NOW - 7 * DAY_MS) + 3540, 5], [sec(NOW) - 600, 6]] as RawPoint[] } };
+    expect(serverModel(old, "7d", NOW).since).toBeNull();
+  });
+
+  it("every bucket is drawn: one alone between gaps is a dot, the rest lines", () => {
+    const m = serverModel(payload({ cpu: pts([10, 11, null, null, null, 40, null, null, null, 12, 13]) }), "24h", 0);
+    const cpu = m.charts[0]!;
+    const g = plotOf(cpu.points, m.from, m.span, cpu.max, m.gapMs);
+    expect(g.path.match(/M/g)).toHaveLength(2);
+    expect(g.dots).toHaveLength(1);
+    expect(g.dots[0]!.x).toBeCloseTo(((5 * 300) / 86_400) * 100, 5);
+    // The peak (40%) is that dot: drawn.
+    expect(cpu.peak).toEqual({ value: 40, at: at(5) * 1000 });
+    // As the shared line drew a full range before (same points, same pieces).
+    const shared = seriesPath(cpu.points, m.from, m.span, cpu.max, m.gapMs);
+    expect(shared.replace(/M[\d.]+,[\d.]+(?=M|$)/g, "")).toBe(g.path);
+    expect(plotOf([], 0, 1, 100, 1)).toEqual({ path: "", dots: [] });
   });
 });
 

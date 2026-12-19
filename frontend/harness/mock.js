@@ -1196,7 +1196,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // ?homeremoved=1: the home was removed in WatchFor (Repairs offers to add it again).
   const removed = qs.get("homeremoved") === "1";
   // 0.7.1: WatchFor servers with their charts.
-  if (qs.get("servers") === "1") for (const e of entries) e.hosts = serverHosts();
+  if (qs.get("servers") === "1") for (const e of entries) e.hosts = serverHosts(now(), qs.get("newservers") === "1");
   const words = BACKEND_WORDS[language] ?? BACKEND_WORDS.en;
   for (const e of entries) {
     // The names as the integration sends them in Home Assistant's language (a renamed watch keeps its own).
@@ -2132,8 +2132,10 @@ export function hostStats(ids, kind) {
 // is refused ("Administrators only" set while the panel was open). Each bucket carries its highest sample, as WatchFor
 // sends it since www #604 (home-nas: a 30-second CPU spike to 88 % 9 hours ago that its 5-minute average hides);
 // ?oldserver=1: a WatchFor from before, averages only.
+// QA r6, ?newservers=1 adds two new servers: fresh-vm (its first reading 2 hours ago, a flat /boot) and just-added
+// (20 minutes ago: one 7-day bucket). WatchFor buckets them as it does: 5 minutes for 24 hours, hourly rollups for 7 days.
 const DASH_HOSTS = "https://watchfor.io/dashboard/organization/hosts/";
-export function serverHosts(t = now()) {
+export function serverHosts(t = now(), fresh = false) {
   const H = (id, name, status, cpu, mem, disk, seenMin, extra = {}) => ({
     id, name, status, cpu_pct: cpu, mem_pct: mem, disk_pct: disk, last_seen_at: iso(t - seenMin * 60_000),
     entity_id: `binary_sensor.watchfor_${id.replace(/-/g, "_")}_online`, device_id: `dev-${id}`, triggers: ["offline", "online"], dashboard_url: `${DASH_HOSTS}${id}`, ...extra,
@@ -2144,11 +2146,66 @@ export function serverHosts(t = now()) {
     H("backup", "backup-box", "offline", null, null, null, 187),
     H("pi", "pi-garage", "online", 23, null, 58, 0.7),
     H("staging", "staging-2", "online", 6, 35, 47, 0.6),
+    ...(fresh ? [H("fresh", "fresh-vm", "online", 14, 38, 41, 0.4), H("newest", "just-added", "online", 90, 65, 66, 0.3)] : []),
   ];
 }
-const SERVER_AGENT = { "edge-1": "0.9.2", nas: "0.9.2", backup: "0.9.0", pi: "0.6.1", staging: "0.9.2" };
+const SERVER_AGENT = { "edge-1": "0.9.2", nas: "0.9.2", backup: "0.9.0", pi: "0.6.1", staging: "0.9.2", fresh: "0.9.2", newest: "0.9.2" };
+// The new servers' first reading, seconds before now (never on a bucket's start, as in QA r6: 13:19 in the 13:15 one).
+export const NEW_SERVER_FIRST_S = { fresh: 7200, newest: 1200 };
+function newServerMetrics(hostId, range, t) {
+  const to = Math.floor(t / 1000);
+  const firstSample = to - NEW_SERVER_FIRST_S[hostId];
+  // 24 h: 5-minute buckets; 7 d: WatchFor's hourly rollups (its 30-minute step leaves the half hours empty).
+  const width = range === "7d" ? 3600 : 300;
+  const r = rng(hash(`${hostId}|${range}|new`));
+  const rows = { cpu: [], iowait: [], load: [], mem: [], swap: [], rx: [], tx: [], root: [], boot: [] };
+  for (let at = Math.floor(firstSample / width) * width, i = 0; at < to; at += width, i++) {
+    // just-added: one 7-day bucket (its first hour).
+    if (hostId === "newest" && range === "7d" && i > 0) break;
+    const P = (v, hi, digits = 2) => [at, +v.toFixed(digits), +Math.max(v, hi).toFixed(digits)];
+    const cpu = hostId === "newest" ? 88 + r() * 3 : 9 + r() * 6 + (i === 9 ? 40 : 0);
+    rows.cpu.push(P(cpu, hostId === "newest" ? 99 : cpu * 1.2 + 2));
+    const io = 0.3 + r();
+    rows.iowait.push(P(io, io * 1.5));
+    const load = 0.2 + r() * 0.3;
+    rows.load.push(P(load, load * 1.3));
+    const mem = (hostId === "newest" ? 64 : 37) + r() * 1.5;
+    rows.mem.push(P(mem, mem + 0.4));
+    rows.swap.push(P(0, 0, 0));
+    const rx = 120_000 + r() * 60_000;
+    rows.rx.push(P(rx, rx * 2, 0));
+    const tx = 30_000 + r() * 20_000;
+    rows.tx.push(P(tx, tx * 1.7, 0));
+    const root = (hostId === "newest" ? 66 : 40.5 + i * 0.02) + r() * 0.1;
+    rows.root.push(P(root, root + 0.05));
+    rows.boot.push(P(8, 8));
+  }
+  return {
+    host_id: hostId,
+    range,
+    step_s: range === "7d" ? 1800 : 300,
+    from: iso((to - (range === "7d" ? 7 * 86_400 : 86_400)) * 1000),
+    to: iso(to * 1000),
+    agent_version: SERVER_AGENT[hostId],
+    url: `${DASH_HOSTS}${hostId}`,
+    series: {
+      cpu: rows.cpu,
+      iowait: rows.iowait,
+      load: rows.load,
+      mem: rows.mem,
+      swap: rows.swap,
+      net_rx: rows.rx,
+      net_tx: rows.tx,
+      disks: [
+        { mount: "/", points: rows.root },
+        { mount: "/boot", points: rows.boot },
+      ],
+    },
+  };
+}
 const serverReads = new Map();
 export function serverMetrics(hostId, range, t = now(), oldServer = false) {
+  if (hostId in NEW_SERVER_FIRST_S) return newServerMetrics(hostId, range, t);
   const step = range === "7d" ? 1800 : 300;
   const span = range === "7d" ? 7 * 86_400 : 86_400;
   const to = Math.floor(t / 1000);
@@ -2167,7 +2224,8 @@ export function serverMetrics(hostId, range, t = now(), oldServer = false) {
     // [t, average, highest sample] (an older WatchFor: [t, average]).
     const P = (v, hi, digits = 2) => (oldServer ? [at, +v.toFixed(digits)] : [at, +v.toFixed(digits), +Math.max(v, hi).toFixed(digits)]);
     const cpu = Math.min(99.4, base + r() * 5 + burst + (range === "7d" && hostId === "edge-1" && i % 97 === 40 ? 70 : 0));
-    const spike = hostId === "nas" && Math.abs(age - 9) < 0.04 ? 88 : 0;
+    // The bucket nearest 9 hours ago (half a bucket either side: always exactly one in 24 hours).
+    const spike = hostId === "nas" && (range === "7d" ? Math.abs(age - 9) < 0.04 : Math.abs(to - at - 9 * 3600) <= 150) ? 88 : 0;
     rows.cpu.push(P(cpu, Math.min(100, spike || cpu * 1.15 + 2)));
     const io = 0.4 + r() * 1.2 + (burst ? burst / 10 : 0);
     rows.iowait.push(P(io, io * 1.6));
