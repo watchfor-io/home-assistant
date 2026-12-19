@@ -36,7 +36,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   link for administrators. A watch keeps what it had. The panel colours a
   watch's problem as WatchFor alerts on it: red when critical, amber for a
   warning; it reads the home's Alerting settings every 5 minutes and after
-  each incident, so a change there shows without an incident.
+  each incident, so a change there shows without an incident. A watch whose
+  alerts are turned off there keeps its colour and says "Alerts off in
+  WatchFor" where it shows a problem, with a link for administrators to turn
+  them on again.
 - **Faster check after a restart.** After Home Assistant restarts, Device
   health, the Zigbee coordinator and your watches no longer wait the whole
   restart grace (15 minutes by default) before they judge. They judge as

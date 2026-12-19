@@ -483,12 +483,23 @@ def build_payload_for(
     """The payload as ``user`` may see it (home health only where admins-only)."""
     return {
         "entries": [
-            build_entry_payload(hass, entry)
-            if monitors_visible(entry, user)
-            else home_health_only(build_entry_payload(hass, entry))
+            _admin_links(
+                build_entry_payload(hass, entry)
+                if monitors_visible(entry, user)
+                else home_health_only(build_entry_payload(hass, entry)),
+                user,
+            )
             for entry in _loaded_entries(hass, entry_id)
         ]
     }
+
+
+def _admin_links(payload: dict[str, Any], user: User | None) -> dict[str, Any]:
+    """The home's Alerting page for administrators only (0.7.1, as the editor's)."""
+    home = payload.get("home")
+    if not home or (user is not None and user.is_admin):
+        return payload
+    return {**payload, "home": {**home, "alerting_url": None}}
 
 
 def _home_monitor_ids(entry: WatchForConfigEntry) -> set[str]:

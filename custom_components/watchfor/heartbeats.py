@@ -53,6 +53,7 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .abandoned import async_sync_issues, async_sync_stuck_issues, suggestions
 from .api import (
+    HomeAlerting,
     MaintenanceWindow,
     WatchForClient,
     WatchForError,
@@ -102,6 +103,7 @@ from .home import (
     async_ensure_home_pinger,
     async_get_home_pinger,
     is_private,
+    watchfor_alerts_off,
     watchfor_severity,
 )
 from .home_report import REFRESH_SECONDS
@@ -201,6 +203,12 @@ async def async_monitor_tags(
         if clean and clean not in tags:
             tags.append(clean)
     return tags
+
+
+def _spec_of(runner: Runner) -> WatchSpec | None:
+    """A watch of your own's spec (None for a built-in one)."""
+    evaluator = runner.evaluator
+    return evaluator.spec if isinstance(evaluator, CustomEvaluator) else None
 
 
 @dataclass(slots=True)
@@ -1223,13 +1231,16 @@ class HeartbeatManager:
         As set in WatchFor, last read by the coordinator (its group's
         default until then, or when WatchFor can't be read).
         """
-        evaluator = runner.evaluator
-        spec = evaluator.spec if isinstance(evaluator, CustomEvaluator) else None
+        return watchfor_severity(
+            self.hass, runner.key, _spec_of(runner), self._home_alerting()
+        )
+
+    def _home_alerting(self) -> HomeAlerting | None:
+        """What WatchFor alerts with, as the coordinator last read it."""
         coordinator = getattr(
             getattr(self.entry, "runtime_data", None), "coordinator", None
         )
-        alerting = getattr(coordinator, "home_alerting", None)
-        return watchfor_severity(self.hass, runner.key, spec, alerting)
+        return getattr(coordinator, "home_alerting", None)
 
     def watches_payload(self) -> list[dict[str, Any]]:
         """The ``watches`` list of the card payload."""
@@ -1265,6 +1276,18 @@ class HeartbeatManager:
                     # How WatchFor alerts on it: the card colours a failing
                     # watch red (critical) or amber (warning) from this.
                     "severity": self._severity(runner),
+                    # 0.7.1: every check of it turned off in WatchFor (the card
+                    # says so where it shows a problem).
+                    **(
+                        {"alerts_off": True}
+                        if watchfor_alerts_off(
+                            self.hass,
+                            runner.key,
+                            _spec_of(runner),
+                            self._home_alerting(),
+                        )
+                        else {}
+                    ),
                     # Named in the watch, gone from Home Assistant (0.4.3+).
                     "missing": list(runner.evaluator.missing)
                     if isinstance(runner.evaluator, CustomEvaluator)

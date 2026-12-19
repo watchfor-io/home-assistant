@@ -28,6 +28,7 @@ import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
 import { heldWordFor } from "./watch-names";
+import { alertsOffStrings, renderAlertsOffNote, showsAlertsOff } from "./alerts-off";
 import { okMark, statusWords } from "./status-words";
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
@@ -56,6 +57,8 @@ export interface DetailOpts {
   access?: WfAccess | null;
   /** QA 0.7: the "Your watches" rows (for a watch of your own's "Edit this watch"). */
   watchRows?: () => WatchRow[];
+  /** 0.7.1: the home's Alerting page in WatchFor (administrators only), for a check turned off there. */
+  alertingUrl?: string | null;
 }
 
 export class WatchforDetail extends LitElement {
@@ -89,6 +92,7 @@ export class WatchforDetail extends LitElement {
   private _last: { item: Item; incidents: IncidentRow[]; opts: DetailOpts } | null = null;
   /** 0.7: what the item's connection may change in WatchFor. */
   private _access: WfAccess = "write";
+  private _alertingUrl: string | null = null;
   declare _busy: string;
   declare _pins: string[];
   hass: HomeAssistant | undefined;
@@ -146,6 +150,7 @@ export class WatchforDetail extends LitElement {
   show(item: Item, hass: HomeAssistant, incidents: IncidentRow[] = [], opts: DetailOpts = {}): void {
     this.hass = hass;
     this._access = accessOf({ access: opts.access ?? null });
+    this._alertingUrl = opts.alertingUrl ?? null;
     this._autoOpen = false;
     this._opened++;
     this._item = item;
@@ -589,6 +594,17 @@ export class WatchforDetail extends LitElement {
         width: 16px;
         height: 16px;
       }
+      /* 0.7.1: "Alerts off in WatchFor · Turn on in WatchFor": the link as the dialog's other links. */
+      .alerts-off {
+        flex-wrap: wrap;
+      }
+      .alerts-off .turn-on {
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+        text-decoration: none;
+      }
+      .alerts-off .turn-on:hover {
+        text-decoration: underline;
+      }
       /* 0.7: a limited connection says why acknowledge, resolve, check now and pause are missing. */
       footer .access-note {
         display: inline-flex;
@@ -951,6 +967,7 @@ export class WatchforDetail extends LitElement {
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
+        ${i.kind === "watches" && showsAlertsOff(i) ? renderAlertsOffNote(this.hass?.user?.is_admin ? this._alertingUrl : null, alertsOffStrings(lang)) : nothing}
         ${i.kind === "hosts"
           ? html`<watchfor-server-charts .hass=${hass} .item=${i} .session=${this._opened}>${this._hostBars(i, numLoc, lang)}</watchfor-server-charts>`
           : nothing}

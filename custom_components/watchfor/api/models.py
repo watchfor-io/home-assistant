@@ -837,11 +837,14 @@ class HomeAlerting:
 
     Per row (``unreachable`` and each check group) and per check key, what
     applies (the check's own override, else its row's). An unknown urgency
-    is left out: the group's default applies to it.
+    is left out: the group's default applies to it. ``*_enabled``: whether
+    WatchFor alerts on it at all (only rows and checks that say so).
     """
 
     rows: Mapping[str, str] = field(default_factory=dict)
     checks: Mapping[str, str] = field(default_factory=dict)
+    rows_enabled: Mapping[str, bool] = field(default_factory=dict)
+    checks_enabled: Mapping[str, bool] = field(default_factory=dict)
 
     @classmethod
     def from_api(cls, data: object) -> HomeAlerting:
@@ -849,6 +852,10 @@ class HomeAlerting:
         body = _dict(data)
         rows = body.get("rows")
         checks = body.get("checks")
+        row_list = [_dict(row) for row in (rows if isinstance(rows, list) else [])]
+        check_list = [
+            _dict(check) for check in (checks if isinstance(checks, list) else [])
+        ]
         return cls(
             rows={
                 key: urgency
@@ -864,6 +871,20 @@ class HomeAlerting:
                     urgency := _str(_dict(_dict(check).get("effective")).get("urgency"))
                 )
                 in HOME_URGENCIES
+            },
+            rows_enabled={
+                key: enabled
+                for row in row_list
+                if (key := _str(row.get("row_key")))
+                and isinstance(enabled := row.get("enabled"), bool)
+            },
+            checks_enabled={
+                key: enabled
+                for check in check_list
+                if (key := _str(check.get("key")))
+                and isinstance(
+                    enabled := _dict(check.get("effective")).get("enabled"), bool
+                )
             },
         )
 

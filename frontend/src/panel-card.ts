@@ -96,6 +96,7 @@ import { hostStrings } from "./host-i18n";
 import { accessNoteFor, changesWatchfor, homeBlocked, homeRemoved, homesUnavailable, homesUnavailableNew, notWatched, overLimit } from "./access";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 import { heldWordFor, notSeenYet } from "./watch-names";
+import { alertingUrl, alertsOffStrings, renderAlertsOffRow, showsAlertsOff } from "./alerts-off";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
 const ADD_INTEGRATION = "/config/integrations/dashboard/add?domain=watchfor";
@@ -523,6 +524,8 @@ export class WatchforPanelCard extends LitElement {
     d.show(i, this._hass, this._incidentsOf(i), {
       homeMonitorId: entry?.home?.monitor_id ?? null,
       access: entry?.access ?? null,
+      // 0.7.1: where a check turned off in WatchFor is turned on again (administrators only).
+      alertingUrl: this._alertingUrl(i.entryId),
       watchRows: () => this._watchRows(i.entryId),
     });
     return d;
@@ -2060,6 +2063,7 @@ export class WatchforPanelCard extends LitElement {
         </div>
       </div>
       ${this._foldedLine(i)}
+      ${i.kind === "watches" && showsAlertsOff(i) ? renderAlertsOffRow(this._alertingUrl(i.entryId), alertsOffStrings(this._lang)) : nothing}
       ${this._stillReported(i, !!inc) ? this._resolvedNote() : nothing}
       ${this._devList(i, d, open)}
     </li>`;
@@ -2159,11 +2163,13 @@ export class WatchforPanelCard extends LitElement {
               const ping = relativeTime(i.w.last_ping_at ?? null, this._now, t);
               state = [state, ping ? t.lastPing(ping) : null, only && i.w.alert_after_s ? t.alertsAfter(Math.round(i.w.alert_after_s / 60)) : null].filter(Boolean).join(" · ");
             }
+            // 0.7.1: WatchFor won't alert on it (its checks turned off there): said under its problem, its colour kept.
+            const off = showsAlertsOff(i) ? alertsOffStrings(this._lang).note : null;
             // 0.7.1: Device health's tile opens every battery too ("42 batteries · see all"): its own button, under it.
             const batteries = i.w.id === "device_health" && Array.isArray(i.w.batteries) ? i.w.batteries.length : 0;
             return html`${before}<li class=${batteries ? "wcell has-link" : ""}><button class="wtile tone-${tone}" data-watch=${i.w.id} @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
-              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot ? "pend" : ""}" title=${state}>${tone === "success" ? okMark() : nothing}${state}</span></span>
+              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot ? "pend" : ""}" title=${off ? `${state} · ${off}` : state}>${tone === "success" ? okMark() : nothing}${state}${off ? html`<span class="woff"> · ${off}</span>` : nothing}</span></span>
               ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true, inc.critical)}</span>` : nothing}
             </button>${batteries
               ? html`<button class="wlink tone-${tone}" data-batteries @click=${() => this._batOpen()}>${wholeParts(batteryStrings(this._lang).seeAll(batteries))}</button>`
@@ -2749,6 +2755,11 @@ export class WatchforPanelCard extends LitElement {
   }
 
   /** The note: resolved here, the monitor still reports the problem (WatchFor opens a new incident if it continues). */
+  /** 0.7.1: the home's Alerting page in WatchFor, for administrators only (null for anyone else). */
+  private _alertingUrl(entryId: string): string | null {
+    return this._hass?.user?.is_admin ? alertingUrl(this._base?.entries, entryId) : null;
+  }
+
   private _resolvedNote(): TemplateResult {
     return html`<div class="still" role="note">${icon(ICONS.incident)}<span>${this._t.resolvedStill}</span></div>`;
   }

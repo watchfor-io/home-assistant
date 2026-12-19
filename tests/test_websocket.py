@@ -168,6 +168,8 @@ async def test_status_payload(
         "url": f"{DASH}/homes/{HOME_ID}",
         "last_report_at": ANY,
         "monitor_id": "hb_home",
+        # 0.7.1: its Alerting page (the test user is an administrator).
+        "alerting_url": f"{DASH}/homes/{HOME_ID}?tab=alerting",
         "over_limit": [],
         "check_limit": 64,
     }

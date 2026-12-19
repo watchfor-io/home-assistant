@@ -1227,6 +1227,30 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         if (w.id === "alive") Object.assign(w, { state: "unknown", pending: "no_home", reason: null, last_ping_at: null, ping_every_s: null, alert_after_s: null });
       }
     }
+    // 0.7.1: ?alertsoff=1, a leak (Safety, critical) whose check is turned off in WatchFor (Alerting): no incident, red
+    // as ever, "Alerts off in WatchFor" where it shows; the home's Alerting page for administrators only (as sent).
+    if (qs.get("alertsoff") === "1") {
+      if (e.home) e.home = { ...e.home, alerting_url: admin ? "https://watchfor.io/dashboard/organization/homes/home-1?tab=alerting" : null };
+      const water = (e.watches ?? []).find((w) => w.id === "water");
+      const lt = qs.get("lang") === "lt";
+      const sensor = lt ? "Vonios nuotėkio jutiklis" : "Bathroom leak sensor";
+      const wet = lt ? "Šlapia" : "Wet";
+      if (water) {
+        Object.assign(water, {
+          state: "failing",
+          severity: "critical",
+          safety: true,
+          alerts_off: true,
+          reason: `${sensor}: ${wet.toLowerCase()}`,
+          problems: 1,
+          items: [{ kind: "entity", ok: false, name: sensor, since: new Date(Date.now() - 3 * 60_000).toISOString(), state: wet, entity_id: "binary_sensor.bathroom_leak" }],
+          check_keys: ["water"],
+          missing: [],
+          sensors_gone: [],
+          cant_check: [],
+        });
+      }
+    }
     if (qs.get("sysrows") === "1") {
       const sys = (e.watches ?? []).find((w) => w.id === "system_health");
       if (sys) {

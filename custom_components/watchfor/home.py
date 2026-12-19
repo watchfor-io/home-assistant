@@ -91,6 +91,7 @@ from .const import (
     home_url,
     integration_url,
     markdown_text,
+    with_query,
 )
 from .home_report import (
     CAUSE_SENSORS_GONE,
@@ -382,13 +383,41 @@ def watchfor_severity(
     there, so a Freezer stored as critical was red on the card and amber in
     WatchFor. An open incident's own severity wins on the card.
     """
+    pairs = _check_pairs(hass, key, spec)
+    found = {_check_severity(alerting, check, group) for check, group in pairs}
+    return next(level for level in SEVERITY_ORDER if level in found)
+
+
+def watchfor_alerts_off(
+    hass: HomeAssistant,
+    key: str,
+    spec: WatchSpec | None,
+    alerting: HomeAlerting | None,
+) -> bool:
+    """Every check of the watch turned off in WatchFor (0.7.1): no alert at all.
+
+    As last read (the check's own, else its row's); never read: False (the
+    defaults alert on everything).
+    """
+    if alerting is None:
+        return False
+    return not any(
+        alerting.checks_enabled.get(check, alerting.rows_enabled.get(group, True))
+        for check, group in _check_pairs(hass, key, spec)
+    )
+
+
+def _check_pairs(
+    hass: HomeAssistant, key: str, spec: WatchSpec | None
+) -> list[tuple[str, str]]:
+    """A watch's checks in WatchFor: (check key, its group's row)."""
     if key == PRESET_ALIVE:
         # The home itself: a row, no check of its own.
-        pairs = [("", ROW_UNREACHABLE)]
-    elif spec is not None:
-        pairs = [(home_key(spec), watch_group(hass, spec))]
-    elif key == PRESET_DEVICE_HEALTH:
-        pairs = [
+        return [("", ROW_UNREACHABLE)]
+    if spec is not None:
+        return [(home_key(spec), watch_group(hass, spec))]
+    if key == PRESET_DEVICE_HEALTH:
+        return [
             (group, group)
             for group in (
                 GROUP_DEVICES_OFFLINE,
@@ -396,10 +425,7 @@ def watchfor_severity(
                 GROUP_BATTERIES_CRITICAL,
             )
         ]
-    else:
-        pairs = [(PRESET_CHECK_KEYS.get(key, key), preset_group(key))]
-    found = {_check_severity(alerting, check, group) for check, group in pairs}
-    return next(level for level in SEVERITY_ORDER if level in found)
+    return [(PRESET_CHECK_KEYS.get(key, key), preset_group(key))]
 
 
 def _check_severity(alerting: HomeAlerting | None, check: str, group: str) -> str:
@@ -2821,6 +2847,9 @@ class HomeChannel:
             # 0.6.5: a watch's recent incidents are the home monitor's, told
             # apart by rule name (WatchFor names a check's rule after it).
             "monitor_id": self.monitor_id or None,
+            # 0.7.1: its Alerting page in WatchFor (a check turned off there is
+            # turned on again there); the payload keeps it for admins only.
+            "alerting_url": with_query(self.url, tab="alerting"),
             # 0.7: watches beyond the 64 checks, never sent to WatchFor (their
             # names, for one honest line in Home health).
             "over_limit": self.over_limit(),

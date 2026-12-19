@@ -296,6 +296,71 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
   await pg.close();
 }
 
+// 0.7.1 (coordinator): a check turned off in WatchFor (Alerting) keeps its real colour (a wet leak stays red) and says
+// so where it shows its problem: its Needs attention row, its Home health tile and its details dialog, neutral, with
+// "Turn on in WatchFor" (the home's Alerting page) for administrators only. English and Lithuanian; no note on a watch
+// that is fine.
+for (const [lang, admin] of [
+  ["en", true],
+  ["lt", true],
+  ["en", false],
+]) {
+  const words = lang === "lt" ? { note: "WatchFor įspėjimai išjungti", turnOn: "Įjungti WatchFor" } : { note: "Alerts off in WatchFor", turnOn: "Turn on in WatchFor" };
+  const url = "https://watchfor.io/dashboard/organization/homes/home-1?tab=alerting";
+  const tag = `alerts off (${lang}, ${admin ? "admin" : "not admin"})`;
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  pg.on("pageerror", (e) => check(`no page errors (${tag})`, false, e.message));
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=allok&alertsoff=1&lang=${lang}${admin ? "" : "&admin=0"}`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(700);
+  const got = await pg.evaluate(() => {
+    const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const tone = (el) => (el?.className.match(/tone-(\w+)/) ?? [])[1] ?? null;
+    const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+    const tile = all('.wtile[data-watch="water"]')[0];
+    const okTile = all(".wtile.tone-success .ws")[0];
+    const row = all(".att > li").find((li) => li.querySelector(".alerts-off"));
+    const note = row?.querySelector(".alerts-off");
+    return {
+      tileTone: tone(tile),
+      tileNote: txt(tile?.querySelector(".woff")),
+      tileNoteColor: tile?.querySelector(".woff") ? getComputedStyle(tile.querySelector(".woff")).color : null,
+      calmColor: okTile ? getComputedStyle(okTile).color : null,
+      rowTone: tone(row),
+      rowNote: txt(note?.querySelector(".hh-title")),
+      rowNeutral: !!note?.classList.contains("tone-neutral"),
+      rowLink: note?.querySelector("a")?.getAttribute("href") ?? null,
+      rowLinkText: txt(note?.querySelector("a")),
+      rows: all(".alerts-off").length,
+      others: all(".wtile .woff").filter((x) => x.closest(".wtile")?.getAttribute("data-watch") !== "water").length,
+    };
+  });
+  check(`${tag}: the leak's tile stays red and says it, neutral`, got.tileTone === "error" && got.tileNote.endsWith(words.note) && !!got.calmColor && got.tileNoteColor === got.calmColor, JSON.stringify(got));
+  check(`${tag}: its Needs attention row stays red, with the neutral note`, got.rowTone === "error" && got.rowNote === words.note && got.rowNeutral, JSON.stringify(got));
+  check(
+    `${tag}: ${admin ? "'Turn on in WatchFor' opens the home's Alerting page" : "no link for a user who isn't an administrator"}`,
+    admin ? got.rowLink === url && got.rowLinkText === words.turnOn : got.rowLink === null,
+    `${got.rowLink} | ${got.rowLinkText}`,
+  );
+  check(`${tag}: no note on a watch that is fine`, got.others === 0 && got.rows >= 1, JSON.stringify(got));
+  // Its details dialog: the note under "What's wrong", the same link (administrators only).
+  await pg.locator('.wtile[data-watch="water"]').first().click();
+  await pg.waitForTimeout(500);
+  const dlg = await pg.evaluate(() => {
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const detail = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.querySelector("watchfor-detail")).find((d) => d?.shadowRoot?.querySelector("dialog[open]"));
+    const note = detail?.shadowRoot?.querySelector("dialog[open] .alerts-off");
+    return { note: txt(note?.querySelector("span")), link: note?.querySelector("a")?.getAttribute("href") ?? null, linkText: txt(note?.querySelector("a")) };
+  });
+  check(
+    `${tag}: the details dialog says it ${admin ? "with the link" : "without a link"}`,
+    dlg.note === words.note && (admin ? dlg.link === url && dlg.linkText === words.turnOn : dlg.link === null),
+    JSON.stringify(dlg),
+  );
+  await pg.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} header check(s) failed` : "section headers: every icon says its section's state");

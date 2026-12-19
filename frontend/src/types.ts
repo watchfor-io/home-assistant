@@ -135,6 +135,8 @@ export interface WfWatch {
   not_counted?: number | null;
   /** 0.3.1+: how WatchFor alerts on this watch; a failing "warning" watch is amber, "critical" red. */
   severity?: "critical" | "warning" | string | null;
+  /** 0.7.1+: every check of it turned off in WatchFor (WatchFor won't alert; the card says so on a problem). */
+  alerts_off?: boolean | null;
   abandoned?: WfAbandoned[] | null;
   /** The watch's binary sensor and the organization device (0.3.0+), for device automations. */
   entity_id?: string | null;
@@ -320,6 +322,8 @@ export interface WfHome {
   /** 0.7+, waiting for a slot: where to free one (WatchFor's Homes page) and the plans. */
   slots_url?: string | null;
   plans_url?: string | null;
+  /** 0.7.1+: the home's Alerting page in WatchFor (administrators only; null for anyone else). */
+  alerting_url?: string | null;
 }
 
 /** 0.7+: the machine Home Assistant runs on: readings, limits, verdicts and its sensors. */

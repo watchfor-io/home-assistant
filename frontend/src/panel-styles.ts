@@ -276,6 +276,10 @@ export const panelStyles = css`
     flex: none;
     align-self: center;
   }
+  /* 0.7.1: "Alerts off in WatchFor" under a Needs attention row: lined up with the row's words, as its other notes. */
+  .att-row > .hh-note {
+    margin: 0 8px 8px 56px;
+  }
   /* 0.7: "+2 more" over the limit: a real button (Tab, Enter), its names in a tooltip on hover, focus or click. */
   .more-wrap {
     position: relative;
@@ -1327,6 +1331,10 @@ export const panelStyles = css`
   /* 0.6.5: why there is no verdict yet ends in when: wrapped rather than losing the time. */
   .ws.pend {
     white-space: normal;
+  }
+  /* 0.7.1: "· Alerts off in WatchFor" after a problem: muted, never the problem's colour. */
+  .ws .woff {
+    color: var(--wf-text2);
   }
   .wtile.tone-error .ws {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
