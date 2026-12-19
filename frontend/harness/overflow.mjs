@@ -300,7 +300,7 @@ const editorFit = () => {
   }
   return { out, seen };
 };
-const WATER = { en: "water", lt: "water", de: "water" };
+const WATER = { en: "watch_water", lt: "watch_water", de: "watch_water" };
 for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
   for (const width of [1440, 1280, 768, 390]) {
     for (const who of ["admin", "readonly", "list"]) {
@@ -321,7 +321,7 @@ for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
         await page.waitForTimeout(400);
         await look("watches list");
       } else {
-        await hh.locator(`.wtile[data-watch="${WATER[lang] ?? "water"}"]`).first().click();
+        await hh.locator(`.wtile[data-watch="${WATER[lang] ?? "watch_water"}"]`).first().click();
         await page.waitForTimeout(400);
         await hh.locator("watchfor-detail footer button[aria-haspopup=dialog]").click();
         await page.waitForTimeout(500);

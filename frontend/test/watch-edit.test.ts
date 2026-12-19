@@ -166,6 +166,10 @@ describe("the error messages", () => {
     expect(errorText("brand_new_code", en)).toBe(en.errors.other);
     expect(errorText("name_required", editorStrings("lt"))).toBe("Įrašykite pavadinimą.");
     expect(errorText("value_number", editorStrings("de"))).toBe("Gib eine Zahl ein, z. B. 20 oder -12.");
+    // Review 0.7.1: over-long input and too many sensors, said plainly.
+    expect([errorText("too_long", en), errorText("too_many", en)]).toEqual(["That's too long. Shorten it.", "Too many at once: pick fewer."]);
+    expect(errorText("too_long", editorStrings("lt"))).toBe("Per ilga. Sutrumpinkite.");
+    expect(errorText("too_many", editorStrings("de"))).toBe("Zu viele auf einmal: wähle weniger aus.");
   });
   it("the first field wrong, in the order shown; errors on fields not shown are said apart", () => {
     const f = editorFields("above", "state");

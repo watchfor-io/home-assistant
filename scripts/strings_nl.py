@@ -1466,6 +1466,7 @@ S["config"]["step"].pop("reauth_home")
 # 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
 S["options"]["error"]["value_number"] = "Vul een getal in, bijvoorbeeld 20 of 4,5."
 S["options"]["error"]["value_required"] = "Vul dit in."
+S["options"]["error"]["too_long"] = "Dat is te lang. Maak het korter."
 
 if __name__ == "__main__":
     write_language("nl", S)

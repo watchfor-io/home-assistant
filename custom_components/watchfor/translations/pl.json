@@ -503,7 +503,8 @@
       "critical_above_low": "Próg krytyczny nie może być wyższy niż próg słabej baterii.",
       "safety_below_critical": "Próg dla czujników bezpieczeństwa nie może być niższy niż próg krytyczny.",
       "value_number": "Wpisz liczbę, np. 20 lub 4,5.",
-      "value_required": "Wypełnij to pole."
+      "value_required": "Wypełnij to pole.",
+      "too_long": "To jest za długie. Skróć to."
     },
     "abort": {
       "ai_done": "Nic nie zmieniono. Narzędzia WatchFor pozostają dostępne dla twojego asystenta AI.",

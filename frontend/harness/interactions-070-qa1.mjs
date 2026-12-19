@@ -139,7 +139,7 @@ for (const [q, why] of [
 {
   const HELD = /wet when last seen · offline since \d{1,2}:\d{2}/i;
   const pg = await open("variant=cantcheck-held");
-  const tile = card(pg, 2).locator('button.wtile[data-watch="water"]');
+  const tile = card(pg, 2).locator('button.wtile[data-watch="watch_water"]');
   const tileText = await text(tile);
   check("held alarm: the Water leak tile is the alarm (red): 'Wet when last seen · offline since …' — never '1 offline' or 'Can't check'", ((await tile.getAttribute("class")) ?? "").includes("tone-error") && /Wet when last seen · offline since \d{1,2}:\d{2}/.test(tileText) && !/1 offline|can't check/i.test(tileText), `${await tile.getAttribute("class")} | ${tileText}`);
   const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
@@ -156,7 +156,7 @@ for (const [q, why] of [
   await pg.close();
   // The same words in Lithuanian (the reading as Home Assistant said it).
   const lt = await open("variant=cantcheck-held&lang=lt");
-  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="water"]'));
+  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="watch_water"]'));
   check("…lt: 'Paskutinį kartą: wet · be ryšio nuo …'", /Paskutinį kartą: wet · be ryšio nuo \d{1,2}:\d{2}/.test(ltTile), ltTile);
   await lt.close();
 }

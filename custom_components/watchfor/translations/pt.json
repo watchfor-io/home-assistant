@@ -503,7 +503,8 @@
       "critical_above_low": "Um limite crítico não pode ser superior ao limite de bateria fraca.",
       "safety_below_critical": "O limite dos sensores de segurança não pode ser inferior ao limite crítico.",
       "value_number": "Escreva um número, como 20 ou 4,5.",
-      "value_required": "Preencha este campo."
+      "value_required": "Preencha este campo.",
+      "too_long": "É demasiado longo. Encurte-o."
     },
     "abort": {
       "ai_done": "Nada foi alterado. As ferramentas do WatchFor continuam disponíveis para o seu assistente de IA.",

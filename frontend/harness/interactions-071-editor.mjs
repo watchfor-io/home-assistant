@@ -55,7 +55,11 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   check("Edit this watch (a watch of your own) → its editor, in the panel", (await isOpen(dlg)) && (await title(dlg)) === "Water leak" && (await pg.evaluate(() => location.pathname)) === PANEL);
   check("…the watch's dialog closed behind it", !(await det.locator("dialog[aria-labelledby=wf-d-title]").evaluate((d) => d.open)));
   const got = (await state(pg)).watchGets?.at(-1);
-  check("…read with watchfor/watches/get", got?.watch_id === "water" && got?.entry_id === "entry_owner", JSON.stringify(got));
+  // QA 0.7.1: the id the status gives the card ("watch_<id>"; the options keep "<id>"), never a raw one it doesn't have.
+  const statusIds = await hh.locator("button.wtile[data-watch]").evaluateAll((tiles) => tiles.map((b) => b.dataset.watch));
+  check("…the status knows a watch of your own as 'watch_<id>' (the integration's shape)", statusIds.includes("watch_water"), JSON.stringify(statusIds));
+  check("…read with watchfor/watches/get, by that id", got?.watch_id === "watch_water" && got?.entry_id === "entry_owner", JSON.stringify(got));
+  check("…found (never 'This watch no longer exists.')", !/no longer exists/.test(await text(dlg)));
   const act = await deepActive(pg);
   check("…the focus is in the dialog (its content, no field grabs a phone's keyboard)", act?.tag === "DIV" && act.cls.includes("body"), JSON.stringify(act));
   check("…its name", (await ed.locator("#we-name").inputValue()) === "Water leak");
@@ -86,7 +90,7 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await ed.getByRole("button", { name: "Save" }).click();
   await pg.waitForTimeout(400);
   const sent = (await updates(pg)).at(-1);
-  check("Save → watchfor/watches/update with every field", sent?.watch_id === "water" && sent?.entry_id === "entry_owner" && sent?.watch &&
+  check("Save → watchfor/watches/update with every field, by the same id", sent?.watch_id === "watch_water" && sent?.entry_id === "entry_owner" && sent?.watch &&
     ["name", "condition", "target", "integration", "value", "attribute", "for_minutes", "stale_hours", "stale_basis", "deadline", "trigger", "event_type", "severity", "gone_action"].every((k) => k in sent.watch), JSON.stringify(sent));
   check("…the new values", sent?.watch.name === "Water leak downstairs" && sent?.watch.for_minutes === 5 && sent?.watch.severity === "warning" && sent?.watch.value === "on" && sent?.watch.condition === "state_is");
   check("…its sensors, and the area kept as it was", JSON.stringify(sent?.watch.target) === JSON.stringify({ area_id: ["basement"], entity_id: ["binary_sensor.bathroom_leak_water_leak", "binary_sensor.boiler_room_leak_water_leak"] }), JSON.stringify(sent?.watch.target));
@@ -99,6 +103,7 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await ed.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(400);
   const back = (await updates(pg)).at(-1);
+  check("Undo saves to the same watch", back?.watch_id === "watch_water", JSON.stringify(back?.watch_id));
   check("Undo saves the values before it back", back?.watch.name === "Water leak" && back?.watch.severity === "critical" && back?.watch.for_minutes === 0 && JSON.stringify(back?.watch.target.entity_id) === JSON.stringify(["binary_sensor.bathroom_leak_water_leak", "binary_sensor.kitchen_leak_water_leak"]), JSON.stringify(back?.watch));
   check("…'Undone', the form as it was", (await text(ed.locator(".saved"))) === "Undone" && (await ed.locator("#we-name").inputValue()) === "Water leak" && (await ed.locator("#we-severity").inputValue()) === "critical");
   check("…the focus on Save (the Undo button went away)", (await deepActive(pg))?.id === "we-save");
@@ -150,6 +155,11 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await pg.waitForTimeout(400);
   check("the integration says no (attribute_private) → said under Attribute", /^Location attributes \(latitude, address, …\) can't be watched/.test(await text(ed.locator("#we-attribute-err"))) && (await updates(pg)).length === before + 1);
   check("…the focus on it", (await deepActive(pg))?.id === "we-attribute");
+  // Review 0.7.1: over-long input comes back as a field error, never kept.
+  await ed.locator("#we-attribute").fill("a".repeat(300));
+  await ed.getByRole("button", { name: "Save" }).click();
+  await pg.waitForTimeout(400);
+  check("an attribute of 300 characters: 'That's too long. Shorten it.' under it", (await text(ed.locator("#we-attribute-err"))) === "That's too long. Shorten it.", await text(ed.locator("#we-attribute-err")));
 
   // Must happen by: the time, what has to happen, a custom event's type; no sensors for an event.
   await ed.locator("#we-condition").selectOption("happens_by");

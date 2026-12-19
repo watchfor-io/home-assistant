@@ -919,6 +919,13 @@ export class WatchforPanelCard extends LitElement {
       return { text: incText.charAt(0).toUpperCase() + incText.slice(1), sub: [titles, soon ? soon.line : ""].filter(Boolean).join(" · ") };
     }
     if (soon) return { text: soon.text, sub: soon.sub };
+    // QA 0.7.1 (a fresh install): never "All good" while Home health isn't: a watch not judged yet says why, as the tile
+    // does ("Home health: 5 of 8 OK" · "3 sensors unavailable"; "Checking after restart" while Home Assistant starts).
+    const h = homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) });
+    if (h.pending.length) {
+      const starting = b.items.some((i) => i.kind === "watches" && h.pending.includes(i.name) && i.w.pending === "starting");
+      return { text: starting ? capitalize(goneStrings(this._lang).checkingSoon) : `${t.kpiHealth}: ${t.kpiHealthOk(h.ok, h.total)}`, sub: this._healthWhy(b, h) };
+    }
     // 0.6.5: "All good" and nothing else; the tiles say how many of what (no "39 monitors up · 2 hosts online …").
     return { text: b.summary.headline || t.noItemsTitle, sub: "" };
   }
@@ -1007,6 +1014,7 @@ export class WatchforPanelCard extends LitElement {
       host: hostNeedsAttention(this._host(b)),
       cant: cantCheckItems(b.items, this._now),
       watched: homeWatch(b.entries).state === "watched",
+      pending: homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) }).pending.length,
     });
     const tone = p.state === "problem" ? "error" : p.state === "warning" ? "warning" : p.state === "ok" ? "success" : p.state === "acked" ? "work" : "neutral";
     const updated = relativeTime(b.updatedAt, this._now, t);

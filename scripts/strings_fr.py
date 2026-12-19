@@ -1470,6 +1470,7 @@ S["config"]["step"].pop("reauth_home")
 # 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
 S["options"]["error"]["value_number"] = "Saisissez un nombre, par exemple 20 ou 4,5."
 S["options"]["error"]["value_required"] = "Remplissez ce champ."
+S["options"]["error"]["too_long"] = "C'est trop long. Raccourcissez-le."
 
 if __name__ == "__main__":
     write_language("fr", S)

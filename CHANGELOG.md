@@ -56,7 +56,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **The headline's dot and words never disagree.** A certificate or domain
   expiring within 30 days made the dot amber while the headline said "All
   good"; it now says what is coming up ("1 thing coming up: shop.example —
-  certificate expires in 21 days"). "All good" comes only with a green dot.
+  certificate expires in 21 days"). "All good" comes only with a green dot,
+  and never while a watch isn't checked yet (Home Assistant starting, its
+  sensors unavailable): the headline then says what Home health says ("Home
+  health: 5 of 8 OK · 3 sensors unavailable") beside a calm grey dot.
 - **Wide screens:** Needs attention and Home health share the row 5 : 7
   from about 1600 px, the time of a row stays next to its text, and Home
   health's tiles use the space.

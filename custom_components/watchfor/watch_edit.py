@@ -91,6 +91,34 @@ def _number(value: object) -> float | None:
     return number if math.isfinite(number) else None
 
 
+# Longest text a watch keeps (a state is at most 255 characters in Home
+# Assistant; an event type and an integration's domain at most 64).
+TEXT_MAX: Final = 255
+NAME_TEXT_MAX: Final = 64
+# Most ids of one kind in a target (an id at most TEXT_MAX long).
+TARGET_LIST_MAX: Final = 500
+
+
+def _too_long(value: str, limit: int = TEXT_MAX) -> bool:
+    return len(value) > limit
+
+
+def _target_size_error(raw: object) -> str:
+    """The target's size: "too_many" ids of one kind, "too_long" an id, else ""."""
+    if not isinstance(raw, Mapping):
+        return ""
+    for key in TARGET_KEYS:
+        items = raw.get(key)
+        items = [items] if isinstance(items, str) else items
+        if not isinstance(items, list | tuple):
+            continue
+        if len(items) > TARGET_LIST_MAX:
+            return "too_many"
+        if any(isinstance(i, str) and _too_long(i) for i in items):
+            return "too_long"
+    return ""
+
+
 def clean_target(raw: object) -> dict[str, list[str]]:
     """A target as kept: lists of entity, device, area and label ids."""
     target: dict[str, list[str]] = {}
@@ -126,6 +154,10 @@ def check_watch(fields: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, st
     out["integration"] = str(fields.get("integration") or "").strip()
     if code := target_error(out["target"], out["integration"], condition):
         errors["target"] = code
+    if code := _target_size_error(fields.get("target")):
+        errors["target"] = code
+    if _too_long(out["integration"], NAME_TEXT_MAX):
+        errors["integration"] = "too_long"
     value = str(fields.get("value") if fields.get("value") is not None else "").strip()
     out["value"] = value
     out["attribute"] = str(fields.get("attribute") or "").strip()
@@ -141,6 +173,10 @@ def check_watch(fields: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, st
             errors["attribute"] = code
         elif not out["attribute"]:
             errors["attribute"] = "value_required"
+    if _too_long(value):
+        errors["value"] = "too_long"
+    if _too_long(out["attribute"]):
+        errors["attribute"] = "too_long"
     minutes = _number(fields.get("for_minutes", 0))
     if minutes is None or not 0 <= minutes <= FOR_MINUTES_MAX:
         errors["for_minutes"] = "for_minutes_range"
@@ -163,12 +199,16 @@ def check_watch(fields: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, st
     if condition == CONDITION_HAPPENS_BY:
         if out["trigger"] == TRIGGER_EVENT:
             out["value"] = ""
+            errors.pop("value", None)
             if not out["event_type"]:
                 errors["event_type"] = "event_type_required"
+            elif _too_long(out["event_type"], NAME_TEXT_MAX):
+                errors["event_type"] = "too_long"
         else:
             out["event_type"] = ""
             if out["trigger"] == TRIGGER_AUTOMATION:
                 out["value"] = ""
+                errors.pop("value", None)
     severity = str(fields.get("severity") or "warning")
     if severity not in SEVERITIES:
         errors["severity"] = "severity_invalid"
@@ -348,8 +388,13 @@ async def async_state_choices(
     their states aren't known (a value is typed). ``numeric``/``unit``: all
     of them are numbers now (the unit when they share one).
     """
-    ids = sorted(entity_ids)[:_MAX_COMPARED]
     registry = er.async_get(hass)
+    # Only entities Home Assistant has (a made-up id isn't looked at).
+    ids = sorted(
+        entity_id
+        for entity_id in entity_ids
+        if hass.states.get(entity_id) is not None or registry.async_get(entity_id)
+    )[:_MAX_COMPARED]
     components = {entity_id.partition(".")[0] for entity_id in ids}
     components |= {
         entry.platform for entity_id in ids if (entry := registry.async_get(entity_id))

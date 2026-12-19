@@ -57,7 +57,7 @@ for (const [lang, want] of Object.entries(LANGS)) {
   const pg = await open(`variant=restart-back&lang=${lang}`);
   const dh = await tileLine(pg, "device_health");
   check(`${lang}: Device health's tile counts the devices back (never a fixed time)`, dh === want.devices, dh);
-  const water = await tileLine(pg, "water");
+  const water = await tileLine(pg, "watch_water");
   check(`${lang}: a held watch counts its sensors`, water === want.sensors, water);
   const sys = await tileLine(pg, "system_health");
   check(`${lang}: a watch without a count keeps its time`, want.system.test(sys), sys);
@@ -70,7 +70,7 @@ for (const [lang, want] of Object.entries(LANGS)) {
   check(`${lang}: the dialog says it is judged once they are back, the time the latest`, want.dialog.test(body), body.slice(0, 260));
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
-  await card(pg, 2).locator('.wtile[data-watch="water"]').first().click();
+  await card(pg, 2).locator('.wtile[data-watch="watch_water"]').first().click();
   await pg.waitForTimeout(400);
   const waterBody = await text(card(pg, 2).locator("watchfor-detail dialog"));
   check(`${lang}: …for sensors too`, want.water.test(waterBody), waterBody.slice(0, 260));

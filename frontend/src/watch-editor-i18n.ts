@@ -23,6 +23,8 @@ export type EditorErrorCode =
   | "condition_invalid"
   | "severity_invalid"
   | "gone_action_invalid"
+  | "too_long"
+  | "too_many"
   | "other";
 
 export interface EditorStrings {
@@ -163,6 +165,8 @@ const en: EditorStrings = {
     condition_invalid: "Pick when to alert.",
     severity_invalid: "Pick how urgent it is.",
     gone_action_invalid: "Pick one of the options.",
+    too_long: "That's too long. Shorten it.",
+    too_many: "Too many at once: pick fewer.",
     other: "This can't be saved as it is.",
   },
   notSaved: "Not saved. Check the marked fields.",
@@ -246,6 +250,8 @@ const lt: EditorStrings = {
     condition_invalid: "Pasirinkite, kada įspėti.",
     severity_invalid: "Pasirinkite skubumą.",
     gone_action_invalid: "Pasirinkite vieną iš parinkčių.",
+    too_long: "Per ilga. Sutrumpinkite.",
+    too_many: "Per daug iš karto: pasirinkite mažiau.",
     other: "Taip išsaugoti negalima.",
   },
   notSaved: "Neišsaugota. Patikrinkite pažymėtus laukus.",
@@ -329,6 +335,8 @@ const de: EditorStrings = {
     condition_invalid: "Wähle, wann gewarnt wird.",
     severity_invalid: "Wähle die Dringlichkeit.",
     gone_action_invalid: "Wähle eine der Optionen.",
+    too_long: "Das ist zu lang. Bitte kürzen.",
+    too_many: "Zu viele auf einmal: wähle weniger aus.",
     other: "So lässt es sich nicht speichern.",
   },
   notSaved: "Nicht gespeichert. Prüfe die markierten Felder.",
@@ -412,6 +420,8 @@ const nl: EditorStrings = {
     condition_invalid: "Kies wanneer je gewaarschuwd wilt worden.",
     severity_invalid: "Kies hoe dringend het is.",
     gone_action_invalid: "Kies een van de opties.",
+    too_long: "Dat is te lang. Maak het korter.",
+    too_many: "Te veel tegelijk: kies er minder.",
     other: "Zo kan het niet worden opgeslagen.",
   },
   notSaved: "Niet opgeslagen. Controleer de gemarkeerde velden.",
@@ -495,6 +505,8 @@ const fr: EditorStrings = {
     condition_invalid: "Choisissez quand alerter.",
     severity_invalid: "Choisissez le niveau d'urgence.",
     gone_action_invalid: "Choisissez l'une des options.",
+    too_long: "C'est trop long. Raccourcissez-le.",
+    too_many: "Trop d'éléments. Choisissez-en moins.",
     other: "Impossible d'enregistrer en l'état.",
   },
   notSaved: "Non enregistré. Vérifiez les champs signalés.",
@@ -578,6 +590,8 @@ const pl: EditorStrings = {
     condition_invalid: "Wybierz, kiedy alarmować.",
     severity_invalid: "Wybierz, jak pilne to jest.",
     gone_action_invalid: "Wybierz jedną z opcji.",
+    too_long: "To jest za długie. Skróć to.",
+    too_many: "Za dużo naraz: wybierz mniej.",
     other: "Nie da się tego tak zapisać.",
   },
   notSaved: "Nie zapisano. Sprawdź zaznaczone pola.",
@@ -661,6 +675,8 @@ const es: EditorStrings = {
     condition_invalid: "Elige cuándo avisar.",
     severity_invalid: "Elige la urgencia.",
     gone_action_invalid: "Elige una de las opciones.",
+    too_long: "Es demasiado largo. Acórtalo.",
+    too_many: "Demasiados a la vez: elige menos.",
     other: "No se puede guardar así.",
   },
   notSaved: "No se ha guardado. Revisa los campos marcados.",
@@ -744,6 +760,8 @@ const pt: EditorStrings = {
     condition_invalid: "Escolha quando alertar.",
     severity_invalid: "Escolha a urgência.",
     gone_action_invalid: "Escolha uma das opções.",
+    too_long: "É demasiado longo. Encurte-o.",
+    too_many: "Demasiados de uma vez: escolha menos.",
     other: "Não é possível guardar assim.",
   },
   notSaved: "Não guardado. Verifique os campos assinalados.",
@@ -827,6 +845,8 @@ const ptBR: EditorStrings = {
     condition_invalid: "Escolha quando alertar.",
     severity_invalid: "Escolha a urgência.",
     gone_action_invalid: "Escolha uma das opções.",
+    too_long: "Está longo demais. Encurte.",
+    too_many: "Muitos de uma vez: escolha menos.",
     other: "Não dá para salvar assim.",
   },
   notSaved: "Não salvo. Confira os campos marcados.",

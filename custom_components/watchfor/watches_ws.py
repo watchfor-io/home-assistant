@@ -9,6 +9,7 @@ in Configure › Add a watch.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any
 
@@ -191,14 +192,26 @@ def ws_add(
 
 
 def _watch(entry: WatchForConfigEntry, watch_id: str) -> dict[str, Any] | None:
+    """A watch of your own by its id, as the card has it or as the options do.
+
+    The card knows a watch by its status id ("watch_<id>", the watch's key);
+    the options keep "<id>". Either finds it.
+    """
     return next(
         (
             dict(w)
             for w in entry.options.get(CONF_WATCHES) or []
-            if isinstance(w, dict) and w.get("id") == watch_id
+            if isinstance(w, dict)
+            and w.get("id")
+            and watch_id in (w["id"], WatchSpec.from_dict(w).key)
         ),
         None,
     )
+
+
+def _shown(watch: Mapping[str, Any]) -> dict[str, Any]:
+    """The editor's view of a watch, its id as the card knows it (round trips)."""
+    return {**editable(watch), "id": WatchSpec.from_dict(watch).key}
 
 
 def _choices() -> dict[str, list[str]]:
@@ -237,7 +250,7 @@ async def ws_get(
         return
     admin = connection.user is not None and connection.user.is_admin
     writable = entry.runtime_data.can_change_home
-    shown = editable(watch)
+    shown = _shown(watch)
     ids = resolve_entities(hass, shown["target"], shown["integration"])
     shown["value"] = shown_value(hass, shown["condition"], ids, shown["value"])
     reason = None
@@ -259,6 +272,7 @@ async def ws_get(
     )
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {
         probatio.Required("type"): "watchfor/watches/states",
@@ -275,7 +289,9 @@ async def ws_states(
 ) -> None:
     """What the editor's chosen sensors can be, as Home Assistant says it.
 
-    Asked again whenever the sensors change in the editor.
+    Asked again whenever the sensors change in the editor: administrators
+    only (the editor is read-only for anyone else; ``get`` gives them the
+    watch's own sensors' states).
     """
     if _entry(hass, msg.get("entry_id")) is None:
         connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
@@ -334,7 +350,7 @@ def ws_update(
     ]
     if WatchSpec.from_dict(stored) == WatchSpec.from_dict(watch):
         # Nothing that matters changed: no reload, nothing sent.
-        connection.send_result(msg["id"], {"saved": True, "watch": editable(stored)})
+        connection.send_result(msg["id"], {"saved": True, "watch": _shown(stored)})
         return
     LOGGER.info(
         "Watch changed from the WatchFor dashboard by %s: %s",
@@ -345,4 +361,4 @@ def ws_update(
         entry, options={**entry.options, CONF_WATCHES: watches}
     )
     async_quiet_reload(hass, entry.entry_id)
-    connection.send_result(msg["id"], {"saved": True, "watch": editable(stored)})
+    connection.send_result(msg["id"], {"saved": True, "watch": _shown(stored)})

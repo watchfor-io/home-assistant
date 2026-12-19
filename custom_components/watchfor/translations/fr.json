@@ -503,7 +503,8 @@
       "critical_above_low": "Un seuil critique ne peut pas dépasser le seuil de pile faible.",
       "safety_below_critical": "Le seuil des capteurs de sécurité ne peut pas être inférieur au seuil critique.",
       "value_number": "Saisissez un nombre, par exemple 20 ou 4,5.",
-      "value_required": "Remplissez ce champ."
+      "value_required": "Remplissez ce champ.",
+      "too_long": "C'est trop long. Raccourcissez-le."
     },
     "abort": {
       "ai_done": "Rien n'a changé. Les outils WatchFor restent disponibles pour votre assistant IA.",

@@ -503,7 +503,8 @@
       "critical_above_low": "Eine kritische Grenze darf nicht höher sein als die Grenze für schwache Batterien.",
       "safety_below_critical": "Die Grenze für Sicherheitssensoren darf nicht unter der kritischen Grenze liegen.",
       "value_number": "Gib eine Zahl ein, z. B. 20 oder 4,5.",
-      "value_required": "Füll dieses Feld aus."
+      "value_required": "Füll dieses Feld aus.",
+      "too_long": "Das ist zu lang. Bitte kürzen."
     },
     "abort": {
       "ai_done": "Nichts geändert. Die WatchFor-Tools bleiben für deinen KI-Assistenten verfügbar.",

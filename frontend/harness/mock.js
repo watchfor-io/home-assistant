@@ -1097,7 +1097,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // 0.6.7: "Administrators only" and a user who isn't one: the integration sends the home's health only.
   const hidden = new URLSearchParams(location.search).get("monitorshidden") === "1";
   const healthOnly = (e) => ({ ...e, organization: null, open_incidents: 0, monitors_total: 0, expiry_pending: 0, monitors: [], hosts: [], incidents: [], expiring: [], monitors_hidden: true });
-  const payload = () => ({ entries: hidden ? entries.map(healthOnly) : entries });
+  const payload = () => ({ entries: statusIds(hidden ? entries.map(healthOnly) : entries) });
   // "Ignore" in the harness: the reload drops the lines (Undo puts them back); the last one
   // gone, Home Assistant reports OK and WatchFor closes the incident a moment later.
   let ignoredLines = [];
@@ -1345,7 +1345,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         if (access === "read") return Promise.reject({ code: "read_only", message: "The WatchFor connection is read-only" });
         const found = customWatch(entries, msg.watch_id);
         if (!found) return Promise.reject({ code: "not_found", message: "No such watch" });
-        const { watch, errors } = checkWatch({ ...editedWatch(found.w, edited), ...msg.watch, id: found.w.id });
+        const { watch, errors } = checkWatch({ ...editedWatch(found.w, edited), ...msg.watch, id: `watch_${found.w.id}` });
         if (Object.keys(errors).length) return new Promise((res) => setTimeout(() => res({ saved: false, errors }), 150));
         edited.set(found.w.id, watch);
         // The integration reloads quietly: the watch's new name (and how urgent) come with the next status.
@@ -1583,13 +1583,38 @@ function stateChoices(ids, states, language) {
   return { options, none_shared: Array.isArray(shared) && shared.length === 0, numeric, unit: units.size === 1 ? [...units][0] : null };
 }
 
+/**
+ * QA 0.7.1 (stage: "This watch no longer exists." for every watch): the payload as the integration sends it. The
+ * options (and these fixtures) keep a watch of your own as "<id>"; the status knows it by its key, "watch_<id>" (its
+ * id, its checks' keys, its incidents' check_key, its "waiting" row). The mock used to send "<id>" and hid the bug.
+ */
+function statusIds(list) {
+  return list.map((e) => {
+    const own = new Set((e.watches ?? []).filter((w) => w.kind === "custom" && !String(w.id).startsWith("watch_")).map((w) => w.id));
+    if (!own.size) return e;
+    const key = (k) => (own.has(k) ? `watch_${k}` : k);
+    const rows = e.silenced?.rows;
+    return {
+      ...e,
+      watches: e.watches.map((w) => ({ ...w, id: key(w.id), ...(Array.isArray(w.check_keys) ? { check_keys: w.check_keys.map(key) } : {}) })),
+      ...(Array.isArray(e.incidents) ? { incidents: e.incidents.map((r) => (r.check_key ? { ...r, check_key: key(r.check_key) } : r)) } : {}),
+      ...(Array.isArray(rows)
+        ? { silenced: { ...e.silenced, rows: rows.map((r) => (r.kind === "watch" && own.has(r.watch) ? { ...r, watch: key(r.watch), key: `wait:${key(r.watch)}` } : r)) } }
+        : {}),
+    };
+  });
+}
+
+/** watches_ws._watch: the card's "watch_<id>" or the options' "<id>", either finds it. */
 function customWatch(entries, id) {
-  for (const e of entries) for (const w of e.watches ?? []) if (w.id === id && w.kind === "custom") return { e, w };
+  const raw = String(id).startsWith("watch_") ? String(id).slice("watch_".length) : String(id);
+  for (const e of entries) for (const w of e.watches ?? []) if (w.id === raw && w.kind === "custom") return { e, w };
   return null;
 }
 
+/** The editor's view of a watch: its id as the card knows it ("watch_<id>"). */
 function editedWatch(w, edited) {
-  return { ...EDIT_DEFAULTS, ...(EDIT_WATCHES[w.id] ?? {}), ...(edited.get(w.id) ?? {}), id: w.id, name: edited.get(w.id)?.name ?? w.name };
+  return { ...EDIT_DEFAULTS, ...(EDIT_WATCHES[w.id] ?? {}), ...(edited.get(w.id) ?? {}), id: `watch_${w.id}`, name: edited.get(w.id)?.name ?? w.name };
 }
 
 /** watch_edit.check_watch: the settings as kept, and what is wrong ({field: code}). */
@@ -1610,6 +1635,13 @@ function checkWatch(f) {
   }
   const integration = String(f.integration ?? "").trim();
   if (!Object.keys(target).length && !integration && condition !== "happens_by") errors.target = "target_required";
+  // Review 0.7.1: over-long input is a field error (a state is at most 255 characters; an event type, a domain 64).
+  for (const k of ["entity_id", "device_id", "area_id", "label_id"]) {
+    const list = f.target?.[k] ?? [];
+    if (list.length > 500) errors.target = "too_many";
+    else if (list.some((x) => typeof x === "string" && x.length > 255)) errors.target = "too_long";
+  }
+  if (integration.length > 64) errors.integration = "too_long";
   let value = String(f.value ?? "").trim();
   const attribute = String(f.attribute ?? "").trim();
   if (condition === "above" || condition === "below") {
@@ -1620,6 +1652,8 @@ function checkWatch(f) {
     if (["latitude", "longitude", "gps_accuracy", "location", "address", "altitude"].includes(attribute.toLowerCase())) errors.attribute = "attribute_private";
     else if (!attribute) errors.attribute = "value_required";
   }
+  if (value.length > 255) errors.value = "too_long";
+  if (attribute.length > 255) errors.attribute = "too_long";
   const minutes = num(f.for_minutes ?? 0);
   if (minutes === null || minutes < 0 || minutes > 1440) errors.for_minutes = "for_minutes_range";
   const hours = num(f.stale_hours ?? 24);
@@ -1631,10 +1665,15 @@ function checkWatch(f) {
   if (condition === "happens_by") {
     if (trigger === "event") {
       value = "";
+      delete errors.value;
       if (!eventType) errors.event_type = "event_type_required";
+      else if (eventType.length > 64) errors.event_type = "too_long";
     } else {
       eventType = "";
-      if (trigger === "automation") value = "";
+      if (trigger === "automation") {
+        value = "";
+        delete errors.value;
+      }
     }
   }
   const severity = String(f.severity || "warning");

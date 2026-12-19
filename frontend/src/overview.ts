@@ -292,6 +292,11 @@ export interface HeroFacts {
   cant: readonly WatchItem[];
   /** WatchFor watches this home (not "no home", not waiting for a slot). */
   watched: boolean;
+  /**
+   * QA 0.7.1 (a fresh install): how many watches Home health counts as not judged yet (Home Assistant starting, their
+   * sensors unavailable, their first check). Never "All good" then, never green: the hero says what the tile says.
+   */
+  pending?: number;
 }
 
 /**
@@ -302,7 +307,8 @@ export function heroDot(base: Base, f: HeroFacts): { state: PulseState; ping: bo
   const pulse = pulseState(base, f.available);
   const host = f.host && (pulse.state === "ok" || pulse.state === "none" || pulse.state === "acked") ? { state: "warning" as const, ping: true } : pulse;
   const cant = f.cant.length && (host.state === "ok" || host.state === "none") ? { state: cantTone(f.cant) === "warning" ? ("warning" as const) : ("none" as const), ping: false } : host;
-  return !f.watched && (cant.state === "ok" || cant.state === "none") ? { state: "warning", ping: false } : cant;
+  const watched = !f.watched && (cant.state === "ok" || cant.state === "none") ? { state: "warning" as const, ping: false } : cant;
+  return f.pending && watched.state === "ok" ? { state: "none", ping: false } : watched;
 }
 
 /**
@@ -310,7 +316,9 @@ export function heroDot(base: Base, f: HeroFacts): { state: PulseState; ping: bo
  * up, and WatchFor watches the home. Then its dot is never amber or red (the dot and the words never disagree).
  */
 export function heroAllGood(base: Base, f: Omit<HeroFacts, "available">): boolean {
-  return f.watched && !f.host && !f.cant.length && !base.items.some(needsAttention) && !base.incidents.length && !soonExpiries(base).length;
+  return (
+    f.watched && !f.host && !f.cant.length && !f.pending && !base.items.some(needsAttention) && !base.incidents.length && !soonExpiries(base).length
+  );
 }
 
 export interface Visible {

@@ -77,6 +77,28 @@ BASE = {
         ),
         ({"severity": "loud"}, {"severity": "severity_invalid"}),
         ({"gone_action": "shout"}, {"gone_action": "gone_action_invalid"}),
+        # Over-long input (review 0.7.1): a field error, never kept.
+        ({"value": "9" * 256}, {"value": "too_long"}),
+        ({"condition": "state_is", "value": "x" * 256}, {"value": "too_long"}),
+        (
+            {"condition": "attribute_is", "attribute": "a" * 256, "value": "1"},
+            {"attribute": "too_long"},
+        ),
+        (
+            {
+                "condition": "happens_by",
+                "trigger": "event",
+                "event_type": "e" * 65,
+                "target": {},
+            },
+            {"event_type": "too_long"},
+        ),
+        ({"integration": "z" * 65}, {"integration": "too_long"}),
+        (
+            {"target": {"entity_id": [f"sensor.s{i}" for i in range(501)]}},
+            {"target": "too_many"},
+        ),
+        ({"target": {"area_id": "a" * 256}}, {"target": "too_long"}),
     ],
 )
 def test_one_set_of_checks(change: dict[str, Any], errors: dict[str, str]) -> None:
@@ -139,6 +161,30 @@ def test_kept_as_the_options_flow_keeps_it() -> None:
     shown = editable({**previous, **cleaned})
     assert shown["gone_action"] == "default"
     assert target_error({}, "zha", "above") == ""
+    # Room to the limits; a long value dropped with its trigger is no error.
+    assert (
+        check_watch(
+            {
+                **BASE,
+                "value": "1" * 255,
+                "target": {"entity_id": [f"sensor.s{i}" for i in range(500)]},
+                "integration": "z" * 64,
+            }
+        )[1]
+        == {}
+    )
+    assert (
+        check_watch(
+            {
+                **BASE,
+                "condition": "happens_by",
+                "trigger": "automation",
+                "value": "x" * 300,
+                "target": {"entity_id": ["automation.backup"]},
+            }
+        )[1]
+        == {}
+    )
     assert attribute_error(None) == ""
 
 
@@ -268,6 +314,17 @@ async def test_only_administrators_save(
         {"type": "watchfor/watches/update", "watch_id": WATCH_ID, "watch": {}},
     )
     assert refused["error"]["code"] == "unauthorized"
+    # The read-only editor still shows the watch's own sensors' states.
+    assert "options" in got["result"]["states"]
+    # Asking what other sensors can be: administrators only.
+    states = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/states",
+            "target": {"entity_id": ["sensor.freezer_temperature"]},
+        },
+    )
+    assert states["error"]["code"] == "unauthorized"
 
 
 async def test_a_kept_state_without_a_state(hass: HomeAssistant) -> None:
@@ -401,7 +458,15 @@ async def test_the_states_to_pick_from(
     both = await states("sensor.temp", "sensor.count")
     assert (both["numeric"], both["unit"]) == (True, "°C")
     assert (await states())["numeric"] is False
-    assert (await states("sensor.missing"))["numeric"] is False
+    # Known to Home Assistant but without a state yet: not a number now.
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    no_state = er.async_get(hass).async_get_or_create("sensor", "demo", "no_state")
+    assert (await states(no_state.entity_id))["numeric"] is False
+    # Only entities Home Assistant has: a made-up one isn't looked at.
+    made_up = await states("binary_sensor.leak", "binary_sensor.made_up")
+    assert made_up["options"] == leak["options"]
+    assert (await states("lock.made_up"))["options"] == []
     # Not loaded: not found.
     gone = await _ws(
         client,
@@ -469,3 +534,57 @@ async def test_states_in_home_assistants_language(
         shown_value(hass, "state_is", ["binary_sensor.a", "lock.b"], "open") == "open"
     )
     assert shown_value(hass, "above", ["binary_sensor.a"], "open") == "open"
+
+
+async def test_the_card_finds_a_watch_by_its_status_id(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """QA 0.7.1: the card opens a watch by the id the status gives it.
+
+    The status says "watch_<id>", the options keep "<id>": both find it, the
+    editor answers with the status form (a round trip stays the same) and an
+    unknown id is not found.
+    """
+    entry = await setup_entry(hass, make_config_entry())
+    client = await hass_ws_client(hass)
+    status = (await _ws(client, {"type": "watchfor/status"}))["result"]
+    custom = [
+        w for e in status["entries"] for w in e["watches"] if w.get("kind") == "custom"
+    ]
+    assert [w["id"] for w in custom] == [WATCH_KEY]
+    card_id = custom[0]["id"]
+    got = await _ws(client, {"type": "watchfor/watches/get", "watch_id": card_id})
+    assert got["result"]["watch"]["id"] == card_id
+    assert got["result"]["watch"]["name"] == "Freezer"
+    saved = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": got["result"]["watch"]["id"],
+            "watch": {"for_minutes": 30},
+        },
+    )
+    assert saved["result"]["saved"] is True
+    assert saved["result"]["watch"]["id"] == card_id
+    await hass.async_block_till_done(wait_background_tasks=True)
+    kept = entry.options[CONF_WATCHES][0]
+    assert (kept["id"], kept["for_minutes"]) == (WATCH_ID, 30)
+    # The options' own id works too; the same watch.
+    raw = await _ws(client, {"type": "watchfor/watches/get", "watch_id": WATCH_ID})
+    assert raw["result"]["watch"]["id"] == card_id
+    # Unknown, a preset's key or a doubled prefix: not found.
+    for unknown in ("nope", "watch_nope", "device_health", f"watch_{card_id}"):
+        for command in ("get", "update"):
+            answer = await _ws(
+                client,
+                {
+                    "type": f"watchfor/watches/{command}",
+                    "watch_id": unknown,
+                    **({"watch": {}} if command == "update" else {}),
+                },
+            )
+            assert answer["error"]["code"] == "not_found", (unknown, command)

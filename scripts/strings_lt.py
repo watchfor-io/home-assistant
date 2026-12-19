@@ -1479,6 +1479,7 @@ S["config"]["step"].pop("reauth_home")
 # 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
 S["options"]["error"]["value_number"] = "Įveskite skaičių, pvz., 20 arba 4,5."
 S["options"]["error"]["value_required"] = "Užpildykite šį lauką."
+S["options"]["error"]["too_long"] = "Per ilga. Sutrumpinkite."
 
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():

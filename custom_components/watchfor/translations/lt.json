@@ -503,7 +503,8 @@
       "critical_above_low": "Kritinė riba negali būti didesnė už senkančios baterijos ribą.",
       "safety_below_critical": "Saugumo jutiklių riba negali būti mažesnė už kritinę ribą.",
       "value_number": "Įveskite skaičių, pvz., 20 arba 4,5.",
-      "value_required": "Užpildykite šį lauką."
+      "value_required": "Užpildykite šį lauką.",
+      "too_long": "Per ilga. Sutrumpinkite."
     },
     "abort": {
       "ai_done": "Nieko nepakeista. WatchFor įrankiai lieka pasiekiami jūsų AI asistentui.",

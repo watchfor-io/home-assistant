@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cantCheckItems } from "../src/cant-check";
 import { homeWatch } from "../src/home-watch";
 import { strings } from "../src/i18n";
-import { baseFor, heroAllGood, heroDot, soonExpiries } from "../src/overview";
+import { baseFor, heroAllGood, heroDot, homeHealth, soonExpiries } from "../src/overview";
 import type { StatusPayload, WfEntry, WfMonitor, WfWatch } from "../src/types";
 
 const t = strings("en");
@@ -35,13 +35,32 @@ const SCENARIOS: [string, WfEntry][] = [
   ["start hold (checks again at …)", entry({ watches: [W("alive", { kind: "preset" }), W("system_health", { kind: "preset", state: "unknown", pending: "starting" } as Partial<WfWatch>)] })],
   ["no home (nothing watches it from outside)", entry({ home: null } as Partial<WfEntry>)],
   ["waiting for a slot", entry({ home: { state: "waiting_for_slot", monitor_id: "home" } } as Partial<WfEntry>)],
+  // QA 0.7.1 (stage, a fresh install): three watches whose sensors are unavailable, not "can't check" yet.
+  [
+    "a fresh install, sensors unavailable",
+    entry({
+      watches: [
+        W("alive", { kind: "preset" }),
+        W("backups", { kind: "preset" }),
+        ...["water", "door", "freezer"].map((id) => W(`watch_${id}`, { state: "unknown", pending: "sensors_unavailable", reason: "Can't report right now (1): a sensor" } as Partial<WfWatch>)),
+      ],
+    }),
+  ],
 ];
+
+/** The hero's facts, as the panel gives them. */
+const factsOf = (b: NonNullable<ReturnType<typeof baseFor>>) => ({
+  host: false,
+  cant: cantCheckItems(b.items, NOW),
+  watched: homeWatch(b.entries).state === "watched",
+  pending: homeHealth(b.items, { now: NOW }).pending.length,
+});
 
 describe("the hero's dot and its words never disagree (0.7.1)", () => {
   it.each(SCENARIOS)("%s", (_name, e) => {
     const payload: StatusPayload = { entries: [e] };
     const b = baseFor(payload, { tags: [] }, t, "en", "en")!;
-    const facts = { host: false, cant: cantCheckItems(b.items, NOW), watched: homeWatch(b.entries).state === "watched" };
+    const facts = factsOf(b);
     const dot = heroDot(b, { ...facts, available: true });
     const allGood = heroAllGood(b, facts);
     // Never "All good" with an amber or red dot …
@@ -53,10 +72,10 @@ describe("the hero's dot and its words never disagree (0.7.1)", () => {
   it("the cases themselves: green only when all is fine; coming up is a calm amber, named", () => {
     const of = (e: WfEntry) => {
       const b = baseFor({ entries: [e] }, { tags: [] }, t, "en", "en")!;
-      const facts = { host: false, cant: cantCheckItems(b.items, NOW), watched: homeWatch(b.entries).state === "watched" };
+      const facts = factsOf(b);
       return { b, dot: heroDot(b, { ...facts, available: true }), allGood: heroAllGood(b, facts) };
     };
-    const [ok, soon, warn, crit, cant, held, , none, waiting] = SCENARIOS.map(([, e]) => of(e));
+    const [ok, soon, warn, crit, cant, held, start, none, waiting, fresh] = SCENARIOS.map(([, e]) => of(e));
     expect([ok!.dot.state, ok!.allGood]).toEqual(["ok", true]);
     expect([soon!.dot, soon!.allGood, soonExpiries(soon!.b).map((x) => x.days)]).toEqual([{ state: "warning", ping: false }, false, [21]]);
     expect([warn!.dot.state, warn!.allGood]).toEqual(["warning", false]);
@@ -65,6 +84,12 @@ describe("the hero's dot and its words never disagree (0.7.1)", () => {
     expect([held!.dot.state, held!.allGood]).toEqual(["problem", false]);
     expect([none!.dot.state, none!.allGood]).toEqual(["warning", false]);
     expect([waiting!.dot.state, waiting!.allGood]).toEqual(["warning", false]);
+    // QA 0.7.1: not judged yet (Home Assistant starting; a fresh install's unavailable sensors): never "All good",
+    // never green (a calm grey: nothing is wrong yet, nothing is known to be fine either).
+    expect([start!.dot, start!.allGood]).toEqual([{ state: "none", ping: false }, false]);
+    expect([fresh!.dot, fresh!.allGood]).toEqual([{ state: "none", ping: false }, false]);
+    const h = homeHealth(fresh!.b.items, { now: NOW });
+    expect([h.ok, h.total, [...h.pending].sort()]).toEqual([2, 5, ["watch_door", "watch_freezer", "watch_water"]]);
     // A crossed host limit: amber, and the hero names it (never "All good").
     const host = { host: true, cant: [], watched: true };
     expect(heroDot(ok!.b, { ...host, available: true }).state).toBe("warning");

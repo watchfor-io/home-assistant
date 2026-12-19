@@ -191,14 +191,19 @@ for (const [variant, lang] of ["en", "lt", "de"].flatMap((l) => [["cantcheck", l
 // ---------------------------------------------------------------- not while Home Assistant starts, not for a blip
 {
   const pg = await open("variant=cantcheck-start");
-  check("Home Assistant just started: no 'can't check' yet (All good)", (await text(card(pg, 0).locator(".headline"))).endsWith("All good"));
+  // QA 0.7.1 (a fresh install on stage): never "All good" while Home health isn't; the hero says what the tile says, calm.
+  const head = await text(card(pg, 0).locator(".headline"));
+  const sub = await text(card(pg, 0).locator(".subline"));
+  check("Home Assistant just started: no 'can't check' yet, never 'All good' — what Home health says", /Home health: \d+ of \d+ OK$/.test(head) && /sensor unavailable: Water leak, Freezer too warm/.test(sub), `${head} | ${sub}`);
+  check("…a calm grey dot (nothing wrong yet, nothing known fine either)", ((await card(pg, 0).locator(".hero .pulse").getAttribute("class")) ?? "").includes("s-none"));
   check("…no grouped line", (await cantRow(pg).count()) === 0);
   check("…Home health keeps the watches' own words", /sensor unavailable: Water leak, Freezer too warm/.test(await text(healthKpi(pg).locator(".k-sub"))), await text(healthKpi(pg).locator(".k-sub")));
   await pg.close();
 }
 {
   const pg = await open("variant=cantcheck-blip");
-  check("a sensor unavailable for 2 minutes: no nudge yet", (await text(card(pg, 0).locator(".headline"))).endsWith("All good") && (await cantRow(pg).count()) === 0);
+  const head = await text(card(pg, 0).locator(".headline"));
+  check("a sensor unavailable for 2 minutes: no nudge yet, and no 'All good' either", /Home health: \d+ of \d+ OK$/.test(head) && (await cantRow(pg).count()) === 0, head);
   await pg.close();
 }
 
