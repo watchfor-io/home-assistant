@@ -201,8 +201,8 @@ describe("the hero says a certificate once (QA)", () => {
 
   it("QA batch 8: a name ending in a status word stays whole", async () => {
     const { withoutRepeatedNoun } = await import("../src/hero-words");
-    expect(withoutRepeatedNoun("qa071 down", "Down · qa071-nothing.innospike.invalid.example.com")).toBe("qa071 down");
-    expect(withoutRepeatedNoun("qa071 up", "Down · watchfor-stage.innospike.com")).toBe("qa071 up");
+    expect(withoutRepeatedNoun("qa071 down", "Down · nothing-here.example.invalid")).toBe("qa071 down");
+    expect(withoutRepeatedNoun("qa071 up", "Down · status.example.net")).toBe("qa071 up");
     for (const [name, what] of [
       ["Router offline", "Offline"],
       ["API up", "Up · 120 ms"],

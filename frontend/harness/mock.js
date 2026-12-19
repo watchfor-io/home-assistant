@@ -456,10 +456,10 @@ export function ownerEntries(variant = "") {
     const down = (id, name, target, inc) =>
       mon({ id, name, type: "http", target, status: "down", response_time_ms: null, uptime_pct_30d: 97.4, tags: ["ha-demo"], open_incident: { id: inc, title: `${name}: Availability Check`, started_at: iso(t - 2 * MIN), acknowledged: false, severity: "critical" } });
     const qa = [
-      down("qa-down", "qa071 down", "https://qa071-nothing.innospike.invalid.example.com", 8101),
-      down("qa-up", "qa071 up", "https://watchfor-stage.innospike.com", 8102),
-      mon({ id: "qa-paused", name: "qa071 paused", type: "http", target: "https://watchfor-stage.innospike.com", status: "paused", response_time_ms: null, uptime_pct_30d: null, tags: ["ha-demo"] }),
-      mon({ id: "qa-cert", name: "qa071 cert", type: "ssl", target: "watchfor-stage.innospike.com:443", status: "up", response_time_ms: 0, uptime_pct_30d: 100, tags: ["ha-demo"] }),
+      down("qa-down", "qa071 down", "https://nothing-here.example.invalid", 8101),
+      down("qa-up", "qa071 up", "https://status.example.net", 8102),
+      mon({ id: "qa-paused", name: "qa071 paused", type: "http", target: "https://status.example.net", status: "paused", response_time_ms: null, uptime_pct_30d: null, tags: ["ha-demo"] }),
+      mon({ id: "qa-cert", name: "qa071 cert", type: "ssl", target: "status.example.net:443", status: "up", response_time_ms: 0, uptime_pct_30d: 100, tags: ["ha-demo"] }),
     ];
     for (const m of qa) m.device_id = `dev-${m.id}`;
     mlist = [...mlist.filter((m) => m.type === "home" || m.type === "heartbeat"), ...qa];
