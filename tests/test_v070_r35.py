@@ -22,6 +22,7 @@ from custom_components.watchfor.api import (
     Monitor,
     WatchForForbiddenError,
     WatchForNotFoundError,
+    WatchForRateLimitError,
     WatchForServerError,
 )
 from custom_components.watchfor.api.client import _error_from_response
@@ -447,6 +448,37 @@ async def test_upgrade_repost_is_tried_again(
         assert manager.home._facts_retry_at is None
         await tick(5000.0)
         assert mock_client.create_home.await_count == 3
+
+
+@pytest.mark.parametrize(
+    ("error", "wait"),
+    [
+        (WatchForNotFoundError("no homes", status=404), 86400.0),
+        (WatchForForbiddenError("not yours", status=403), 86400.0),
+        (WatchForRateLimitError("busy", status=429, retry_after=120.0), 120.0),
+        (WatchForRateLimitError("busy", status=429, retry_after=None), 60.0),
+    ],
+)
+async def test_upgrade_repost_refused_follows_the_daily_rhythm(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    error: Exception,
+    wait: float,
+) -> None:
+    """A clear answer isn't hammered: 403/404 once a day, 429 when told."""
+    home = {
+        **home_data(state="active"),
+        "mode": "home",
+        "sent_facts": ["0.6.7", "2026.12.2"],
+    }
+    mock_client.create_home.side_effect = error
+    with patch("custom_components.watchfor.home.time.monotonic", return_value=1000.0):
+        entry = await setup_entry(hass, _v1_entry(home))
+        manager = entry.runtime_data.heartbeats
+        assert mock_client.create_home.await_count == 1
+        assert manager.home._facts_retry_at == 1000.0 + wait
+        assert manager.home._facts_backoff == 0.0
 
 
 def test_backoff() -> None:

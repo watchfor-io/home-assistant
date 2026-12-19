@@ -1508,7 +1508,9 @@ class HomeChannel:
         claim is linked, its own settings (it applies a claim's settings only
         before that). After an upgrade WatchFor learns from it what to do
         with the old per-watch monitors, so a failure is tried again from the
-        minute tick (1 minute, doubling to 15), never only at the next start.
+        minute tick, never only at the next start: a passing failure (no
+        answer, 5xx) after 1 minute, doubling to 15; a clear refusal (403,
+        404) once a day, like the registration; busy (429) when WatchFor says.
         """
         now = dt_util.utcnow()
         body = registration_body(
@@ -1518,6 +1520,17 @@ class HomeChannel:
             home = await self.manager.client.create_home(
                 body, idempotency_key=self._idempotency_key(body, now)
             )
+        except WatchForRateLimitError as err:
+            self._facts_retry_at = time.monotonic() + max(
+                err.retry_after or RETRY_FAST_SECONDS, 1.0
+            )
+            return
+        except (WatchForNotFoundError, WatchForForbiddenError) as err:
+            LOGGER.debug("Versions refused by WatchFor (HTTP %s)", err.status)
+            self._facts_retry_at = (
+                time.monotonic() + REGISTER_RETRY_UNAVAILABLE.total_seconds()
+            )
+            return
         except WatchForError as err:
             LOGGER.debug("Versions not sent to WatchFor: %s %s", err.status, err.reason)
             self._facts_backoff = backoff(
