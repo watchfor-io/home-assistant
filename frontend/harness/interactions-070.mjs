@@ -301,17 +301,20 @@ for (const [lang, word] of [
 
 // ---------------------------------------------------------------- QA: a watch of your own, edited in the panel
 {
-  // Its sensors are gone: "Edit this watch" opens its sensor picker (stays in its dialog).
+  // Its sensors are gone: the sensor picker stays in its dialog (Replace…); 0.7.1: "Edit this watch" opens its editor.
   const pg = await open("scenario=owner&variant=gone050");
   const hh = card(pg, 2);
   await hh.locator("button.wtile", { hasText: "Water leak" }).first().click();
   await pg.waitForTimeout(500);
   const det = hh.locator("watchfor-detail");
+  await det.locator("watchfor-gone").getByRole("button", { name: "Replace…" }).first().click();
+  await pg.waitForTimeout(500);
+  const pick = det.locator("watchfor-gone .pick");
+  check("gone sensors: the sensor picker, in its dialog", (await pick.count()) === 1 && (await pick.isVisible()));
   await det.getByRole("button", { name: "Edit this watch" }).click();
   await pg.waitForTimeout(700);
-  const pick = det.locator("watchfor-gone .pick");
-  check("gone sensors: Edit this watch → its sensor picker, open", (await pick.count()) === 1 && (await pick.isVisible()));
-  check("…no settings dialog, still in the panel", (await hh.locator("watchfor-settings dialog[open]").count()) === 0 && (await pg.evaluate(() => location.pathname)) === "/harness/index.html");
+  const ed = hh.locator("watchfor-settings dialog[open] watchfor-watch-editor");
+  check("…Edit this watch → its editor, still in the panel", (await ed.count()) === 1 && (await pg.evaluate(() => location.pathname)) === "/harness/index.html");
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
   // The Watches list: that watch's row offers its sensor picker; only Something else leaves.

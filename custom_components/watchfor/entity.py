@@ -16,6 +16,7 @@ from . import describe
 from .api import Host, Monitor
 from .const import DOMAIN, VERSION
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
+from .quiet import QuietReloadEntity
 
 MANUFACTURER = "WatchFor"
 
@@ -439,7 +440,7 @@ def org_device_info(coordinator: WatchForCoordinator) -> DeviceInfo:
     )
 
 
-class WatchForEntity(CoordinatorEntity[WatchForCoordinator]):
+class WatchForEntity(QuietReloadEntity, CoordinatorEntity[WatchForCoordinator]):
     """Common base."""
 
     _attr_has_entity_name = True

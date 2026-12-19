@@ -437,7 +437,7 @@
           "voice_acknowledge": "Voice assistants don't know who is speaking, so by default they can only read WatchFor. Turn this on to let them acknowledge incidents too — nothing else.",
           "report_ok_items": "Each report to WatchFor lists the watched sensors with a problem; with this on it also lists the ones that are fine (name, area, state), up to 10 KB. Off: problems and counts only.",
           "poll_interval": "How often Home Assistant asks WatchFor for news (every 60 s ≈ 1–2 requests a minute).",
-          "restart_grace_minutes": "A planned restart opens a maintenance window this long, so it doesn't alert.",
+          "restart_grace_minutes": "The longest wait after a restart. A planned restart opens a maintenance window this long, so it doesn't alert; it ends as soon as Home Assistant is back. Checks judge as soon as every device that was online is back, at the latest after this time.",
           "unavailable_minutes": "Device health counts a device as gone when it stays unavailable this long.",
           "include_unknown": "Some integrations show “unknown” instead of “unavailable” when a device is gone.",
           "battery_threshold": "A battery at or below this counts as low.",
@@ -501,7 +501,10 @@
       "attribute_private": "Location attributes (latitude, address, …) can't be watched — they would leave your home.",
       "target_required": "Pick at least one entity, device, area, floor, label or integration.",
       "critical_above_low": "A critical limit can't be higher than the low battery limit.",
-      "safety_below_critical": "The limit for safety sensors can't be lower than the critical limit."
+      "safety_below_critical": "The limit for safety sensors can't be lower than the critical limit.",
+      "value_number": "Enter a number, like 20 or 4.5.",
+      "value_required": "Fill this in.",
+      "too_long": "That's too long. Shorten it."
     },
     "abort": {
       "ai_done": "Nothing changed. WatchFor's tools stay available to your AI assistant.",

@@ -407,7 +407,7 @@ S = {
                     "send_entity_ids": "Alleen voor bewakingen die WatchFor beoordeelt (sensorgroepen): de rapporten bevatten de entiteit-ID van elke sensor (bijv. binary_sensor.kitchen_leak), handig voor support. Uit: alleen een sleutel die niet te herleiden is (namen worden nog steeds verstuurd).",
                     "poll_interval": "Hoe vaak Home Assistant WatchFor om nieuws vraagt (elke 60 s ≈ 1–2 verzoeken per minuut).",
                     "silence_minutes": "De bewaking ‘Home Assistant online’ waarschuwt als WatchFor zo lang niets hoort. Met deze instellingen en je abonnement waarschuwt WatchFor na ongeveer {alive_detect} min zonder contact.",
-                    "restart_grace_minutes": "Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt.",
+                    "restart_grace_minutes": "De langste wachttijd na een herstart. Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt; het eindigt zodra Home Assistant terug is. Controles oordelen zodra alle apparaten die eerder online waren terug zijn, uiterlijk na deze tijd.",
                     "unavailable_minutes": "Apparaatstatus telt een apparaat als weg als het zo lang niet beschikbaar blijft.",
                     "include_unknown": "Sommige integraties tonen ‘onbekend’ in plaats van ‘niet beschikbaar’ als een apparaat weg is.",
                     "battery_threshold": "Apparaatstatus waarschuwt als een batterij onder deze grens zakt.",
@@ -1462,6 +1462,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}), kies ⋮ › **Opnieuw configureren** en meld je aan als eigenaar of beheerder van de organisatie."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Vul een getal in, bijvoorbeeld 20 of 4,5."
+S["options"]["error"]["value_required"] = "Vul dit in."
+S["options"]["error"]["too_long"] = "Dat is te lang. Maak het korter."
 
 if __name__ == "__main__":
     write_language("nl", S)

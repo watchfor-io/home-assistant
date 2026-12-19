@@ -51,6 +51,7 @@ from .gone import (
     GoneSensors,
 )
 from .home import ISSUE_HOME_BLOCKED, ISSUE_UNMERGED, REFUSAL_KEYS
+from .quiet import async_quiet_reload
 from .safety import (
     ISSUE_PREFIX as SAFETY_ISSUE_PREFIX,
     add_to_watch,
@@ -121,7 +122,7 @@ class AbandonedIntegrationFlow(RepairsFlow):
             "Options changed from Repairs: device health no longer watches %s",
             self.domain,
         )
-        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        async_quiet_reload(self.hass, entry.entry_id)
         return self.async_create_entry(data={})
 
     async def async_step_keep_watching(
@@ -195,7 +196,7 @@ class EntryDownFlow(IntegrationDownFlow):
             len(self.devices),
             self.domain,
         )
-        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        async_quiet_reload(self.hass, entry.entry_id)
         return self.async_create_entry(data={})
 
 
@@ -737,7 +738,7 @@ class RegroupHomeFlow(RepairsFlow):
         data = dict(entry.data)
         data.pop(CONF_HOME, None)
         self.hass.config_entries.async_update_entry(entry, data=data)
-        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        async_quiet_reload(self.hass, entry.entry_id)
         return self.async_create_entry(data={})
 
 
@@ -786,7 +787,7 @@ class ReconnectFlow(RepairsFlow):
                     self.hass, DOMAIN, f"{ISSUE_HOME_BLOCKED}_{entry.entry_id}"
                 )
                 # The home is asked for again at once (the reload).
-                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                async_quiet_reload(self.hass, entry.entry_id)
                 return self.async_create_entry(data={})
         known = entry.data.get(CONF_HOME)
         reason = known.get("blocked_reason") if isinstance(known, dict) else None

@@ -23,8 +23,20 @@ export const baseStyles = css`
     --wf-fs-l: var(--ha-font-size-l, 16px);
     --wf-fw-medium: var(--ha-font-weight-medium, 500);
     display: block;
+    /* 0.7.1: every count, level, percentage and time in figures of one width (columns and updates stay put). */
+    font-variant-numeric: tabular-nums;
   }
   .tone-success { --tone: var(--wf-ok); }
+  /* 0.7.1: a good state's check mark, green, beside its word ("✓ All OK"). */
+  .okmark {
+    width: 1em;
+    height: 1em;
+    flex: none;
+    vertical-align: -0.125em;
+    margin-inline-end: 0.25em;
+    fill: currentColor;
+    color: color-mix(in srgb, var(--wf-ok) 85%, var(--wf-text));
+  }
   .tone-error { --tone: var(--wf-error); }
   .tone-warning { --tone: var(--wf-warn); }
   .tone-neutral { --tone: var(--wf-neutral); }

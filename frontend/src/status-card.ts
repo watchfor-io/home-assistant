@@ -17,6 +17,7 @@ import {
   toMillis,
 } from "./format";
 import { heldLine } from "./cant-check";
+import { okMark } from "./status-words";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { ensureHaForm, fire, hassSignature, languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
@@ -49,6 +50,7 @@ import { watchStateWord } from "./pending";
 import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, type Query } from "./search";
 import { baseStyles, statusCardStyles } from "./styles";
 import type { HomeAssistant, ShowKind, StatusCardConfig } from "./types";
+import { heldWordFor } from "./watch-names";
 
 const TICK_MS = 30_000;
 const STALE_MS = 10 * 60_000;
@@ -249,6 +251,7 @@ export class WatchforStatusCard extends LitElement {
       tags: c.tags,
       monitorTypes: c.monitorTypes,
       statusFilter: "all",
+      language: this._lang,
     });
     let filtered = applyStatusFilter(scope, c.statusFilter);
     this._q = parseQuery(this._query);
@@ -527,7 +530,16 @@ export class WatchforStatusCard extends LitElement {
     if (s.folded.neutral) extra.push(t.pending(s.folded.neutral));
     if (s.folded.waiting.length) extra.push(waitingLabel(this._lang, s.folded.waiting));
     if (s.folded.unwatched.length) extra.push(unwatchedLabel(this._lang, s.folded.unwatched));
-    const main = s.folded.ok ? t.moreUp(s.folded.ok, s.kind) : "";
+    // 0.7.1: "36 monitors up" when nothing is listed above it ("36 more up" said "more" than what?).
+    const main = s.folded.ok
+      ? s.rows.length
+        ? t.moreUp(s.folded.ok, s.kind)
+        : s.kind === "monitors"
+          ? t.monitorsUp(s.folded.ok)
+          : s.kind === "hosts"
+            ? t.hostsOnline(s.folded.ok)
+            : t.watchesOk(s.folded.ok)
+      : "";
     const label = [main, ...extra].filter(Boolean);
     const compact = this._config?.layout === "compact";
     return html`<button class="fold tone-success" aria-expanded=${s.expanded ? "true" : "false"} @click=${() => this._toggleFold(s.kind)}>
@@ -563,7 +575,8 @@ export class WatchforStatusCard extends LitElement {
       const rel = relativeTime(m.last_check_at, now, t);
       const checked = rel ? (hasResponseTime(m) ? t.checked(rel) : t.lastPing(rel)) : null;
       if (i.severity === "ok") {
-        return html`${[m.maintenance ? t.maintenance : null, target, checked].filter(Boolean).join(" · ")}`;
+        // 0.7.1: up says so, green with its check mark, then where and when.
+        return html`${okMark()}${[m.maintenance ? t.maintenance : t.status.up, target, checked].filter(Boolean).join(" · ")}`;
       }
       const lead = i.sslWarn && i.status === "up" && typeof m.ssl_days_left === "number" ? t.sslDays(m.ssl_days_left) : this._statusLabel(i);
       const rest = [target, checked].filter(Boolean).join(" · ");
@@ -576,7 +589,7 @@ export class WatchforStatusCard extends LitElement {
         const what = i.hottest.what === "cpu" ? t.cpu : i.hottest.what === "ram" ? t.ram : t.disk;
         return html`<span class="lead">${what} ${formatPercent(i.hottest.pct, this._numLocale, this._lang)}</span> · ${label}${seen ? ` · ${t.lastSeen(seen)}` : ""}`;
       }
-      return html`${i.severity === "ok" ? label : html`<span class="lead">${label}</span>`}${seen ? ` · ${t.lastSeen(seen)}` : ""}`;
+      return html`${i.severity === "ok" ? html`${okMark()}${label}` : html`<span class="lead">${label}</span>`}${seen ? ` · ${t.lastSeen(seen)}` : ""}`;
     }
     if (i.watchState === "failing") {
       // QA (safety): an alarm that stands while its sensor can't report says what it read: "Wet when last seen · offline
@@ -586,12 +599,12 @@ export class WatchforStatusCard extends LitElement {
       return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${i.w.reason}` : nothing}`;
     }
     const kind = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
-    return html`${i.severity === "ok" ? `${this._statusLabel(i)} · ${kind}` : html`<span class="lead">${this._statusLabel(i)}</span> · ${kind}`}`;
+    return html`${i.severity === "ok" ? html`${okMark()}${this._statusLabel(i)} · ${kind}` : html`<span class="lead">${this._statusLabel(i)}</span> · ${kind}`}`;
   }
 
   /** A held alarm in words ("Wet when last seen · offline since 07:07"), mid-sentence in lower case; null otherwise. */
   private _held(i: WatchItem, lower: boolean): string | null {
-    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now));
+    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang));
     return line && lower ? line.charAt(0).toLowerCase() + line.slice(1) : line;
   }
 

@@ -7,7 +7,7 @@ blueprint:
     is picked as a device; WatchFor confirms the outage from several places
     before it reports "down".
   domain: automation
-  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.7.0/blueprints/automation/watchfor/monitor_down_actions.yaml
+  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.7.1/blueprints/automation/watchfor/monitor_down_actions.yaml
   author: WatchFor
   homeassistant:
     min_version: "2026.12.0"

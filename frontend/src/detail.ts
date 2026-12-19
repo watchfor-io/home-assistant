@@ -19,12 +19,15 @@ import { automateOptions, automateTarget, automationDraft, navigatePath, openAut
 import { confirmIn, type WatchforConfirm } from "./confirm";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
-import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
+import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
+import { TidyRow, tidyRowStyles } from "./tidy-row";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
+import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
+import { heldWordFor } from "./watch-names";
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
 export interface WatchIncidents {
@@ -89,6 +92,8 @@ export class WatchforDetail extends LitElement {
   declare _pins: string[];
   hass: HomeAssistant | undefined;
   private _confirming = "";
+  /** 0.7.1: a new number each time it opens (a server's charts are read again then, never in the poll). */
+  private _opened = 0;
 
   constructor() {
     super();
@@ -115,6 +120,14 @@ export class WatchforDetail extends LitElement {
     super.disconnectedCallback();
     this._unGhosts?.();
     this._unGhosts = null;
+    this._footer.detach();
+  }
+
+  /** 0.7.1: the footer's buttons on one line, or in whole rows (never one alone). */
+  private _footer = new TidyRow();
+
+  protected override updated(): void {
+    this._footer.attach(this.renderRoot.querySelector<HTMLElement>("footer"));
   }
 
   private get t(): Strings {
@@ -133,6 +146,7 @@ export class WatchforDetail extends LitElement {
     this.hass = hass;
     this._access = accessOf({ access: opts.access ?? null });
     this._autoOpen = false;
+    this._opened++;
     this._item = item;
     this._openIncidents = incidents;
     this._h24 = null;
@@ -307,6 +321,7 @@ export class WatchforDetail extends LitElement {
 
   static override styles = [
     baseStyles,
+    tidyRowStyles,
     css`
       dialog {
         width: min(640px, calc(100vw - 24px));
@@ -520,8 +535,21 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         white-space: nowrap;
       }
+      /* 0.7.1: an incident's title wraps at words, never letter by letter ("S y s t e m" at 390 px): it keeps about
+         10em beside its times, else the times move to a line of their own (on a phone: under the title). */
       .items li.inc {
-        align-items: flex-start;
+        align-items: baseline;
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
+      /* 0.7.1 (owner: one baseline): the title and its times on one baseline; the icons from the top. */
+      .items li.inc > .sev,
+      .items li.inc > .icon-btn {
+        align-self: flex-start;
+      }
+      .items li.inc .n {
+        flex: 1 1 10em;
+        overflow-wrap: break-word;
       }
       .items li.inc > * {
         margin-top: 2px;
@@ -649,7 +677,18 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-m);
       }
       .incident .grow {
+        flex-grow: 999;
         min-width: 160px;
+      }
+      /* 0.7.1 (owner: never a ragged wrap): its state and buttons are one group at the right; on a narrow dialog the
+         group wraps whole, as a row of its own (never "Resolve" alone under the title). */
+      .incident .inc-acts {
+        flex: 1 1 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
       }
       footer {
         display: flex;
@@ -805,6 +844,17 @@ export class WatchforDetail extends LitElement {
           padding-left: 28px;
           white-space: normal;
         }
+        /* The title beside its icon and its WatchFor link; when and how long under it. */
+        .items li.inc .n {
+          flex-basis: calc(100% - 80px);
+        }
+        .items li.inc .s {
+          order: 5;
+          flex-basis: 100%;
+          margin-top: 0;
+          padding-left: 28px;
+          white-space: normal;
+        }
       }
     `,
   ];
@@ -880,7 +930,7 @@ export class WatchforDetail extends LitElement {
           (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
             ${icon(ICONS.incident)}
             <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now, t.durUnits)}</span>` : nothing}</span>
-            ${x.acknowledged
+            <span class="inc-acts">${x.acknowledged
               ? html`<span class="chip tone-work">${icon(ICONS.check)}${t.acknowledged}</span>`
               : writes
                 ? html`<button class="btn" title=${t.ackHint} ?disabled=${!!this._busy} aria-label=${`${t.acknowledge}: ${x.title}`}
@@ -889,11 +939,13 @@ export class WatchforDetail extends LitElement {
             ${writes
               ? html`<button class="btn text" title=${t.resolveHint} ?disabled=${!!this._busy} aria-label=${`${t.resolve}: ${x.title}`}
                   @click=${() => this._resolve(x.id, x.title, i)}>${this._busy === `res:${x.id}` ? t.resolving : t.resolve}</button>`
-              : nothing}
+              : nothing}</span>
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
-        ${i.kind === "hosts" ? this._hostBars(i, numLoc, lang) : nothing}
+        ${i.kind === "hosts"
+          ? html`<watchfor-server-charts .hass=${hass} .item=${i} .session=${this._opened}>${this._hostBars(i, numLoc, lang)}</watchfor-server-charts>`
+          : nothing}
         ${i.kind === "monitors" && hasResponseTime(i.m) ? this._spark() : nothing}
         ${i.kind === "monitors" ? this._uptime(numLoc, lang) : nothing}
         ${i.kind !== "hosts" ? this._incidents(lang) : nothing}
@@ -910,7 +962,7 @@ export class WatchforDetail extends LitElement {
               this._pins = pinned();
             }}>${icon(isPinned ? ICONS.unpin : ICONS.pin)}${isPinned ? t.unpin : t.pin}</button>`
           : nothing}
-        ${i.kind === "watches" && admin ? this._editWatch(i) : nothing}
+        ${i.kind === "watches" ? this._editWatch(i, admin) : nothing}
         <span class="spacer"></span>
         ${limited ? html`<span class="note access-note" role="note">${icon(ICONS.lock, "icon sm")}${limited}</span>` : nothing}
         ${monitorId && writes
@@ -936,12 +988,21 @@ export class WatchforDetail extends LitElement {
    * "Edit this watch" (0.6.5): a built-in check opens its own settings right here (System health, Device health);
    * "Home Assistant online" has nothing to change. QA 0.7: a watch of your own stays in the panel too: its sensor
    * picker when its sensors are gone, else the Watches list with this watch highlighted (only "Something else"
-   * there goes to Home Assistant's Configure).
+   * there goes to Home Assistant's Configure). 0.7.1: a watch of your own opens its editor (its sensor picker stays
+   * in this dialog); someone who isn't an administrator sees its settings there, read-only.
    */
-  private _editWatch(i: Extract<Item, { kind: "watches" }>): TemplateResult | typeof nothing {
+  private _editWatch(i: Extract<Item, { kind: "watches" }>, admin: boolean): TemplateResult | typeof nothing {
     const t = this.t;
-    const section = watchSettingsSection(String(i.w.id));
+    const section = watchSettingsSection(String(i.w.id), i.w.kind);
     if (!section) return nothing;
+    if (section === "edit_watch") {
+      return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
+        const rows = this._last?.opts.watchRows?.() ?? [];
+        this.close();
+        if (this.hass) openSettings(this.renderRoot, this.hass, i.entryId, "edit_watch", rows, this._reopen, String(i.w.id));
+      }}>${icon(ICONS.settings)}${admin ? t.editThisWatch : editorStrings(languageOf(this.hass)).seeSettings}</button>`;
+    }
+    if (!admin) return nothing;
     if (section === "ha") {
       return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
         if (hasGoneFacts(i.w)) {
@@ -1041,7 +1102,7 @@ export class WatchforDetail extends LitElement {
       if (gone.length || facts !== nothing) return html`<div>${goneBlock(false)}${facts}${scope}</div>`;
       // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
       if (item?.kind === "watches" && item.watchState === "unknown") {
-        const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now);
+        const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now, lang);
         // 0.7: not watched from outside (no home) is no "pending": a cloud, not a clock.
         const whyIcon = w.pending === "no_home" ? ICONS.cloudOff : ICONS.pending;
         return why ? html`<div><div class="note pend" role="note">${icon(whyIcon, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;
@@ -1056,7 +1117,7 @@ export class WatchforDetail extends LitElement {
     // Only device health can leave a device out (the exclusions are its settings).
     const ctx = ignoreContext(w, admin);
     // QA (safety): a held alarm says what the sensor last read, never just "1 offline".
-    const held = heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale));
+    const held = heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale), heldWordFor(this.hass, lang));
     const heldWords = held ? held.charAt(0).toLowerCase() + held.slice(1) : null;
     return html`<div>
       <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t)}</h3>
@@ -1075,7 +1136,7 @@ export class WatchforDetail extends LitElement {
           // 0.6.5: a failing integration: what fails in plain words, Open device, Ignore.
           if (x.entryId) {
             return html`<li class="ent"><watchfor-entry-row .hass=${this.hass} .entryId=${item?.entryId ?? null} .watchKey=${item?.key ?? ""} .item=${x}
-              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .leave=${() => this.close()}></watchfor-entry-row></li>`;
+              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .whole=${true} .leave=${() => this.close()}></watchfor-entry-row></li>`;
           }
           const kind = mediaKind(x.hint);
           const when = sinceLabel(x.sinceMs, now, t, lang, h12);
@@ -1172,14 +1233,16 @@ export class WatchforDetail extends LitElement {
     const start = toMillis(x.started_at ?? null);
     const end = toMillis(x.resolved_at ?? null);
     const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
-    const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
-    const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
+    // As everywhere (and the history bars above): missing or "critical" is red; "warning", "info" (a low battery): amber.
+    const critical = isCritical(x.severity);
+    const sev = critical ? "error" : "warning";
+    const sevText = critical ? t.severityCritical : t.severityWarning;
     const url = safeUrl(x.url ?? null);
     const when = relativeTime(x.started_at ?? null, Date.now(), t);
     // QA 3: "opened 1 h ago · lasted 59 min" (never "1 h ago · 59 min").
     const hw = heroWords(languageOf(this.hass));
     return html`<li class="inc">
-      <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
+      <span class="sev tone-${sev}" title=${sevText}>${icon(ICONS.incident)}<span class="visually-hidden">${sevText}${t.colon}</span></span>
       <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
       <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[
         when ? hw.opened(when) : null,

@@ -16,6 +16,7 @@ import type {
   WfMonitor,
   WfWatch,
 } from "./types";
+import { watchDisplayName } from "./watch-names";
 
 export type Severity = "problem" | "warning" | "neutral" | "paused" | "ok";
 export type Tone = "error" | "warning" | "success" | "neutral" | "paused";
@@ -27,6 +28,15 @@ export const SSL_WARN_DAYS = 14;
 export const ATTENTION_PAGE = 50;
 export const HEALTHY_PAGE = 50;
 export const DEFAULT_MAX_ROWS = 12;
+
+/**
+ * Whether an incident (or a watch) is critical: red. The integration's history bars decide the same way: a missing
+ * or empty severity is critical (older data has no severity: red, as before), and only "critical" is red; "warning",
+ * "info" (a low battery) and anything else are calm: amber. Every red-or-amber choice from a severity asks this.
+ */
+export function isCritical(severity: string | null | undefined): boolean {
+  return !severity || severity === "critical";
+}
 
 export function severityTone(s: Severity): Tone {
   switch (s) {
@@ -218,7 +228,11 @@ export function hostItem(entryId: string, h: WfHost): HostItem {
   };
 }
 
-export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident[] = []): WatchItem {
+/**
+ * `language`: the user's; a built-in check or a suggested watch still under its default name is named in it (0.7.1 QA,
+ * like the host tile), a name the person typed stays as typed.
+ */
+export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident[] = [], language?: string): WatchItem {
   const watchState = normalizeWatchState(w.state);
   // 0.7: its incidents are the home monitor's about one of its checks: by key (QA: in any language), else by the
   // rule's name (an older integration).
@@ -229,8 +243,7 @@ export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident
   // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch set to critical,
   // a critical incident nobody acknowledged); low batteries, a door left open or backups are warnings → amber.
   // Older integrations send no severity: red.
-  const critical =
-    w.severity === undefined || w.severity === null || w.severity === "critical" || (!!incident && !incident.acknowledged && incident.severity === "critical");
+  const critical = isCritical(w.severity) || (!!incident && !incident.acknowledged && isCritical(incident.severity));
   let severity: Severity = watchState === "failing" ? (critical ? "problem" : "warning") : watchState === "ok" ? "ok" : "neutral";
   // OK at home but its WatchFor incident still open → needs attention (acknowledge/resolve; the integration polls
   // WatchFor again shortly after a watch turns OK, so this is brief when WatchFor closes it).
@@ -245,7 +258,7 @@ export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident
     key: `${entryId}:w:${str(w.id)}`,
     id: str(w.id),
     entryId,
-    name: str(w.name) || str(w.id),
+    name: language ? watchDisplayName(w, language) : str(w.name) || str(w.id),
     severity,
     status: watchState === "failing" ? "down" : watchState === "ok" ? "up" : "unknown",
     // 0.6.5: the watch's own binary sensor (its more-info, its automations).
@@ -264,6 +277,8 @@ export interface FilterOptions {
   tags: string[];
   monitorTypes: string[];
   statusFilter: StatusFilter;
+  /** The user's language: built-in checks' and suggested watches' default names in it (0.7.1 QA). */
+  language?: string | undefined;
 }
 
 /** Items in scope (entry + kinds + tags + types), before the status filter. */
@@ -295,7 +310,7 @@ export function collectItems(payload: StatusPayload | undefined, opts: FilterOpt
     }
     if (opts.show.includes("watches") && Array.isArray(entry.watches)) {
       const home = homeIncidents(entry);
-      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w, home));
+      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w, home, opts.language));
     }
   }
   return out;

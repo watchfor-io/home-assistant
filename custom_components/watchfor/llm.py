@@ -30,7 +30,7 @@ Hardening (0.6.7):
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 import time
 from typing import Any, Final, get_args, override
@@ -61,6 +61,7 @@ from .discovery import async_discover
 from .entity import MONITOR_TYPE_NAMES
 from .heartbeats import PRESET_LABELS, monitor_name
 from .other_homes import own_home_monitor
+from .quiet import async_quiet_reload
 from .sanitize import NAME_MAX, TARGET_MAX, TEXT_MAX, tool_enum, tool_text
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 from .zigbee import async_find_coordinators
@@ -213,6 +214,46 @@ def _incident(incident: Incident) -> JsonObjectType:
     }
 
 
+def say_status(
+    lang: str,
+    *,
+    monitors: tuple[int, int, int, int] | None,
+    incidents: int | None,
+    watches: Sequence[Mapping[str, Any]],
+) -> str:
+    """0.7.1: the status in words, in Home Assistant's language (Assist).
+
+    "all 36 monitors are up · no open incidents · all Home Assistant watches
+    OK"; a problem is named with its number ("2 monitors down"), never a bare
+    zero. ``monitors``: total, up, down, slow (None: hidden from this user);
+    ``incidents``: how many are open (None: hidden).
+    """
+    parts: list[str] = []
+    if monitors is not None and monitors[0]:
+        total, up, down, slow = monitors
+        if down or slow:
+            if down:
+                parts.append(describe.plural(lang, "say_down", down))
+            if slow:
+                parts.append(describe.plural(lang, "say_slow", slow))
+        else:
+            parts.append(describe.plural(lang, "say_all_up", up or total))
+    if incidents is not None:
+        parts.append(
+            describe.plural(lang, "say_incidents", incidents)
+            if incidents
+            else describe.text(lang, "say_no_incidents")
+        )
+    failing = sum(1 for w in watches if w.get("state") == "failing")
+    if watches:
+        parts.append(
+            describe.plural(lang, "say_watches_failing", failing)
+            if failing
+            else describe.text(lang, "say_watches_ok")
+        )
+    return " · ".join(parts)
+
+
 def _watch(watch: Mapping[str, Any]) -> JsonObjectType:
     """A home watch for the assistant: its state, and its name and reason."""
     return {
@@ -322,7 +363,9 @@ class StatusTool(llm.Tool):
     title = "WatchFor status"
     description = (
         "Overall WatchFor status: counts of monitors up/down, monitors with "
-        "problems, open incidents and Home Assistant's own watches." + DATA_NOTE
+        "problems, open incidents and Home Assistant's own watches. Answer "
+        "with the summary's words (it says 'all 36 monitors are up', 'no open "
+        "incidents'): never read out a bare zero." + DATA_NOTE
     )
     parameters = probatio.Schema({})
     annotations = llm.ToolAnnotations(
@@ -344,11 +387,16 @@ class StatusTool(llm.Tool):
             data = runtime.coordinator.data
             if data is None:
                 continue
-            watches = [_watch(w) for w in runtime.heartbeats.watches_payload()]
+            payload = runtime.heartbeats.watches_payload()
+            watches = [_watch(w) for w in payload]
+            lang = describe.language(hass)
             if not monitors_visible(entry, user):
                 organizations.append(
                     {
                         "monitors_hidden": ADMINS_ONLY_NOTE,
+                        "summary": say_status(
+                            lang, monitors=None, incidents=None, watches=payload
+                        ),
                         "home_assistant_watches": watches,  # type: ignore[dict-item]
                     }
                 )
@@ -368,6 +416,18 @@ class StatusTool(llm.Tool):
             incidents = [_incident(i) for i in data.incidents.values()][:20]
             organizations.append(
                 {
+                    # 0.7.1: the status in words, to answer with.
+                    "summary": say_status(
+                        lang,
+                        monitors=(
+                            data.summary.monitors_total,
+                            data.summary.monitors_up,
+                            data.summary.monitors_down,
+                            data.summary.monitors_degraded,
+                        ),
+                        incidents=len(data.incidents),
+                        watches=payload,
+                    ),
                     "monitors_total": data.summary.monitors_total,
                     "monitors_up": data.summary.monitors_up,
                     "monitors_down": data.summary.monitors_down,
@@ -724,7 +784,7 @@ class StarterPackageTool(llm.Tool):
         hass.config_entries.async_update_entry(
             entry, options={**options, CONF_PRESETS: presets, CONF_WATCHES: watches}
         )
-        hass.config_entries.async_schedule_reload(entry.entry_id)
+        async_quiet_reload(hass, entry.entry_id)
         return llm.ToolResult(
             data={
                 "created": sorted(wanted),

@@ -442,18 +442,24 @@ def _window(window_id: str, name: str, monitor_ids: list[str]) -> MaintenanceWin
 async def test_restart_window_cleanup(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
-    init_integration: MockConfigEntry,
     mock_client: MockClient,
+    mock_send_ping: AsyncMock,
 ) -> None:
-    """Once Home Assistant is back our restart window is removed (only ours)."""
+    """Once Home Assistant is back our restart window is removed (only ours).
+
+    0.7.1: at the home's first alive ping that got through (here at once),
+    never again at the 90 s timer.
+    """
     name = "test home · Home Assistant restart"
     mock_client.list_maintenance_windows.return_value = [
         _window("mine", name, [HOME_MONITOR]),
         _window("foreign", name, [HOME_MONITOR, "someone_else"]),
         _window("other", "Router", [HOME_MONITOR]),
     ]
-    await advance(hass, freezer, 91)
+    await setup_entry(hass, make_config_entry())
     mock_client.list_maintenance_windows.assert_any_await(state="active", max_items=50)
+    mock_client.delete_maintenance_window.assert_awaited_once_with("mine")
+    await advance(hass, freezer, 91)
     mock_client.delete_maintenance_window.assert_awaited_once_with("mine")
 
 

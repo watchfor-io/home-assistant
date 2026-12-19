@@ -159,7 +159,8 @@ const sent = (pg) =>
   check("a Needs attention line", (await row.count()) === 1 && (await text(row.locator(".att-sum"))) === "Disk 92% full — over your 90% limit (2.4 GB free)");
   check("…counted", (await text(card(pg, 2).locator(".att-panel .count"))) === "1");
   // QA: the tile's short form (the hero and Needs attention say the whole sentence).
-  check("Home health counts it as one of the home's checks: 8 of 9 OK · Host: Disk 92% — over its limit", (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-value"))) === "8 of 9 OK" && (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-sub"))) === "Host: Disk 92% — over its limit");
+  // 0.7.1 (owner): the hero's word on the tile ("1 needs attention"), never a calm count beside the headline.
+  check("Home health counts it as one of the home's checks: 1 needs attention · Host: Disk 92% — over its limit", (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-value"))) === "1 needs attention" && (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-sub"))) === "Host: Disk 92% — over its limit");
   await row.locator("button.att-hit").click();
   await pg.waitForTimeout(500);
   const d = card(pg, 2).locator("watchfor-host-dialog dialog");
@@ -249,11 +250,12 @@ const sent = (pg) =>
 // The host is one of the home's checks only when WatchFor takes it as one (registered, not off); then the headline,
 // the Home health tile, Needs attention and the Home health panel's tiles all count it. Else it is local information.
 for (const [kind, want] of [
-  ["disk", { head: "Disk 92% full — over your 90% limit (2.4 GB free)", value: "8 of 9 OK", sub: "Host: Disk 92% — over its limit", att: 1, tiles: 9, hostTile: "Disk 92% — over its limit" }],
-  ["ok", { head: "All good", value: "9 of 9 OK", sub: "", att: 0, tiles: 9, hostTile: "OK" }],
-  ["off", { head: "All good", value: "8 of 8 OK", sub: "", att: 0, tiles: 8, hostTile: null }],
-  ["none", { head: "All good", value: "8 of 8 OK", sub: "", att: 0, tiles: 8, hostTile: null }],
-  ["disk-local", { head: "Disk 92% full — over your 90% limit (2.4 GB free)", value: "8 of 8 OK", sub: "", att: 1, tiles: 8, hostTile: null }],
+  ["disk", { head: "Disk 92% full — over your 90% limit (2.4 GB free)", value: "1 needs attention", sub: "Host: Disk 92% — over its limit", att: 1, tiles: 9, hostTile: "Disk 92% — over its limit" }],
+  ["ok", { head: "All good", value: "All OK", sub: "9 watches", att: 0, tiles: 9, hostTile: "OK" }],
+  ["off", { head: "All good", value: "All OK", sub: "8 watches", att: 0, tiles: 8, hostTile: null }],
+  ["none", { head: "All good", value: "All OK", sub: "8 watches", att: 0, tiles: 8, hostTile: null }],
+  // 0.7.1 (owner): the hero names the disk, so Home health does too (amber), never "All OK" beside it.
+  ["disk-local", { head: "Disk 92% full — over your 90% limit (2.4 GB free)", value: "1 needs attention", sub: "Host: Disk 92% — over its limit", att: 1, tiles: 8, hostTile: null }],
 ]) {
   const pg = await open(`host=${kind}`);
   const head = await text(card(pg, 0).locator(".headline"));

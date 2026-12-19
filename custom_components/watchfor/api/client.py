@@ -9,7 +9,7 @@ library later without changes.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 import json
@@ -35,11 +35,13 @@ from .exceptions import (
     WatchForValidationError,
 )
 from .models import (
+    HOST_METRIC_RE,
     ExpiryInfo,
     Home,
     HomeAlertRoute,
     HomeTestResult,
     Host,
+    HostMetrics,
     Incident,
     JsonDict,
     KeyIdentity,
@@ -67,6 +69,15 @@ MAX_RESPONSE_BYTES: Final = 5 * 1024 * 1024
 # The Prometheus export grows with every monitor (~12 lines each) and is
 # parsed line by line: a larger cap, still a cap.
 MAX_METRICS_BYTES: Final = 16 * 1024 * 1024
+# A host's metric series (``GET /hosts/{id}/metrics``): per-core and
+# per-interface rows of a large machine for 7 days stay well under this.
+MAX_HOST_METRICS_BYTES: Final = 4 * 1024 * 1024
+# The ranges WatchFor buckets a host's series for, and the most metric names
+# one request may ask for (the server refuses more).
+HOST_METRICS_RANGES: Final = ("1h", "6h", "24h", "7d", "30d")
+HOST_METRICS_MAX_NAMES: Final = 28
+# Machine-wide CPU series only (newer servers); an older one refuses it.
+PER_CORE_PARAM: Final = "per_core"
 # An error answer is only ever shown cut to 300 characters.
 MAX_ERROR_BODY_BYTES: Final = 64 * 1024
 READ_CHUNK: Final = 64 * 1024
@@ -235,6 +246,9 @@ class WatchForClient:
         self.request_count = 0
         self.rate_limit_remaining: int | None = None
         self.rate_limit_limit: int | None = None
+        # GET /hosts/{id}/metrics takes per_core (www #604); False once this
+        # server refused it as unknown (an older WatchFor), for good.
+        self.host_metrics_per_core_param = True
 
     @property
     def base_url(self) -> str:
@@ -594,6 +608,59 @@ class WatchForClient:
             Host.from_api(row)
             async for row in self._paginate("/hosts", {}, max_items=max_items)
         ]
+
+    @staticmethod
+    def host_path(host_id: str, *rest: str) -> str:
+        """``/hosts/{id}`` (and what follows it), the id escaped."""
+        return "/".join(("/hosts", quote(host_id, safe=""), *rest))
+
+    async def get_host_metrics(
+        self,
+        host_id: str,
+        range_key: str,
+        metrics: Sequence[str],
+        *,
+        per_core: bool = True,
+    ) -> HostMetrics:
+        """Bucketed series of one host (``GET /hosts/{id}/metrics``).
+
+        ``range_key`` is one of 1h, 6h, 24h, 7d, 30d; ``metrics`` the agent's
+        metric names (1–28). Anything else is refused before it is sent.
+        ``per_core=False`` asks for the machine-wide CPU series only
+        (``per_core=false``). A server from before that parameter refuses it
+        (400 naming it): asked again once without it, and never sent to this
+        server again; the per-core rows then come back and the caller keeps
+        the machine-wide ones.
+        """
+        if range_key not in HOST_METRICS_RANGES:
+            raise WatchForValidationError(f"Unknown range {range_key[:20]!r}")
+        names = list(dict.fromkeys(metrics))
+        if not names or len(names) > HOST_METRICS_MAX_NAMES:
+            raise WatchForValidationError("Between 1 and 28 metric names")
+        if not all(HOST_METRIC_RE.fullmatch(name) for name in names):
+            raise WatchForValidationError("Not a metric name")
+        path = self.host_path(host_id, "metrics")
+        params: dict[str, str | int] = {"metrics": ",".join(names), "range": range_key}
+        if not per_core and self.host_metrics_per_core_param:
+            try:
+                return HostMetrics.from_api(
+                    await self.request(
+                        "GET",
+                        path,
+                        params={**params, "per_core": "false"},
+                        max_bytes=MAX_HOST_METRICS_BYTES,
+                    )
+                )
+            except WatchForValidationError as err:
+                if err.status != 400 or PER_CORE_PARAM not in err.message:
+                    raise
+                _LOGGER.debug("WatchFor doesn't know per_core yet; not sending it")
+                self.host_metrics_per_core_param = False
+        return HostMetrics.from_api(
+            await self.request(
+                "GET", path, params=params, max_bytes=MAX_HOST_METRICS_BYTES
+            )
+        )
 
     # --------------------------------------------------------------- incidents
 

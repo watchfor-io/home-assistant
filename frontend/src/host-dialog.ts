@@ -5,66 +5,20 @@
  * Assistant's Hardware page (Home Assistant OS only). A native <dialog>: Escape and a click outside close it.
  */
 
-import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { clockTime, numberLocale, relativeTime } from "./format";
 import { languageOf, navigate } from "./ha";
 import { barTone, gbText, holdText, HOST_ICON, hostViewOf, pctText, verdictOf, type HostKind, type HostView } from "./host";
+import { DAY_MS, linePath, lineSvg, metricCard, metricCardStyles, NO_LINE, peakOf, statPoints, type StatPoint } from "./host-chart";
 import { hostStrings, type HostStrings } from "./host-i18n";
 import { strings } from "./i18n";
 import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
+import { TidyRow, tidyRowStyles } from "./tidy-row";
 import type { HomeAssistant, WfEntry } from "./types";
 
-/** One 5-minute bucket of Home Assistant's statistics. */
-export interface StatPoint {
-  start: number;
-  mean: number | null;
-  max: number | null;
-}
-
-const DAY_MS = 86_400_000;
-const LINE_W = 300;
-const LINE_H = 44;
-
-/** `recorder/statistics_during_period`'s rows → points (start in ms, ISO or epoch). */
-export function statPoints(rows: unknown): StatPoint[] {
-  if (!Array.isArray(rows)) return [];
-  const out: StatPoint[] = [];
-  for (const r of rows as Record<string, unknown>[]) {
-    const raw = r?.start;
-    const start = typeof raw === "number" ? (raw < 1e12 ? raw * 1000 : raw) : typeof raw === "string" ? Date.parse(raw) : Number.NaN;
-    if (!Number.isFinite(start)) continue;
-    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-    out.push({ start, mean: num(r.mean), max: num(r.max) });
-  }
-  return out.sort((a, b) => a.start - b.start);
-}
-
-/** The highest reading of the day and when (the bucket's start). */
-export function peakOf(points: readonly StatPoint[]): { value: number; at: number } | null {
-  let best: { value: number; at: number } | null = null;
-  for (const p of points) {
-    const v = p.max ?? p.mean;
-    if (v !== null && (!best || v > best.value)) best = { value: v, at: p.start };
-  }
-  return best;
-}
-
-/** A 0–100 % line over the last 24 hours (gaps where nothing was read). */
-export function linePath(points: readonly StatPoint[], now: number, w = LINE_W, h = LINE_H): string {
-  const from = now - DAY_MS;
-  let d = "";
-  let prev = -Infinity;
-  for (const p of points) {
-    if (p.mean === null || p.start < from) continue;
-    const x = (((p.start - from) / DAY_MS) * w).toFixed(1);
-    const y = (h - 2 - (Math.max(0, Math.min(100, p.mean)) / 100) * (h - 4)).toFixed(1);
-    // A gap longer than 20 minutes starts a new piece.
-    d += `${p.start - prev > 20 * 60_000 ? "M" : "L"}${x},${y}`;
-    prev = p.start;
-  }
-  return d;
-}
+// 0.7.1: the lines' parts are shared with a WatchFor server's charts (host-chart.ts).
+export { linePath, peakOf, statPoints, type StatPoint };
 
 export class WatchforHostDialog extends LitElement {
   static override properties = {
@@ -82,6 +36,18 @@ export class WatchforHostDialog extends LitElement {
     super();
     this._view = null;
     this._stats = null;
+  }
+
+  /** 0.7.1: the footer's buttons on one line, or in whole rows (never one alone). */
+  private _footer = new TidyRow();
+
+  protected override updated(): void {
+    this._footer.attach(this.renderRoot.querySelector<HTMLElement>("footer"));
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._footer.detach();
   }
 
   get isOpen(): boolean {
@@ -196,27 +162,22 @@ export class WatchforHostDialog extends LitElement {
           : hs.noHistory;
     const path = linePath(points, this._now);
     const label = `${title}, ${caption}`;
-    return html`<section class="metric tone-${tone}" aria-labelledby="wf-h-${kind}">
-      <div class="mtop">
-        <h3 id="wf-h-${kind}">${title}</h3>
-        ${verdict === "problem" && view.enabled
+    return metricCard({
+      id: `wf-h-${kind}`,
+      title,
+      tone,
+      chip:
+        verdict === "problem" && view.enabled
           ? html`<span class="chip tone-warning">${hs.overLimit}</span>`
           : overFor && view.enabled
             ? html`<span class="chip tone-warning">${hs.overFor(overFor)}</span>`
-            : nothing}
-        <span class="mv">${pctText(value, numLoc, lang)}</span>
-      </div>
-      <div class="cap">${caption}</div>
-      ${path
-        ? html`<svg class="line" viewBox="0 0 ${LINE_W} ${LINE_H}" preserveAspectRatio="none" role="img" aria-label=${label}>
-            ${svg`<path d=${path} vector-effect="non-scaling-stroke"></path>`}
-          </svg>`
-        : html`<div class="noline" aria-hidden="true"></div>`}
-      <div class="mfoot">
-        ${facts ? html`<span>${facts}</span>` : html`<span></span>`}
-        <span class="rule">${this._rule(view, kind, numLoc, lang)}</span>
-      </div>
-    </section>`;
+            : nothing,
+      value: pctText(value, numLoc, lang),
+      caption,
+      plot: path ? lineSvg(path, label) : NO_LINE,
+      facts,
+      rule: this._rule(view, kind, numLoc, lang),
+    });
   }
 
   protected override render(): TemplateResult {
@@ -277,6 +238,8 @@ export class WatchforHostDialog extends LitElement {
 
   static override styles = [
     baseStyles,
+    metricCardStyles,
+    tidyRowStyles,
     css`
       dialog {
         width: min(600px, calc(100vw - 24px));
@@ -344,77 +307,14 @@ export class WatchforHostDialog extends LitElement {
         background: color-mix(in srgb, var(--wf-text) 6%, transparent);
         font-size: var(--wf-fs-s);
       }
-      .metric {
-        display: grid;
-        gap: 6px;
-        padding: 14px 18px 12px;
-        border: 1px solid var(--wf-divider);
-        border-radius: 14px;
-      }
-      .mtop {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-      }
-      h3 {
-        margin: 0;
-        font-size: var(--wf-fs-l);
-        font-weight: 500;
-        overflow-wrap: anywhere;
-      }
-      .mv {
-        margin-inline-start: auto;
-        font-size: 22px;
-        font-weight: 400;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
-      .metric.tone-warning .mv {
-        color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
-      }
-      .cap {
-        font-size: var(--wf-fs-xs);
-        color: var(--wf-text2);
-      }
-      svg.line {
-        display: block;
-        width: 100%;
-        height: 44px;
-        overflow: visible;
-      }
-      svg.line path {
-        fill: none;
-        stroke: var(--tone, var(--wf-ok));
-        stroke-width: 2;
-        stroke-linejoin: round;
-        stroke-linecap: round;
-      }
-      .metric.tone-neutral svg.line path {
-        stroke: var(--wf-neutral);
-      }
       .db.over {
         color: color-mix(in srgb, var(--wf-warning) 80%, var(--wf-text));
       }
-      .noline {
-        height: 22px;
-        border-bottom: 2px dashed var(--wf-divider);
-      }
-      .mfoot {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 4px 16px;
-        font-size: var(--wf-fs-s);
-        color: var(--wf-text2);
-      }
-      .rule {
-        margin-inline-start: auto;
-        text-align: end;
-      }
+      /* 0.7.1 (owner: one style): on the right, as the other dialogs' buttons. */
       footer {
         display: flex;
         flex-wrap: wrap;
+        justify-content: flex-end;
         gap: 8px;
         padding: 12px 24px 20px;
         border-top: 1px solid var(--wf-divider);
@@ -435,9 +335,6 @@ export class WatchforHostDialog extends LitElement {
         }
         footer {
           padding: 12px 16px 16px;
-        }
-        .metric {
-          padding: 12px 14px 10px;
         }
       }
     `,

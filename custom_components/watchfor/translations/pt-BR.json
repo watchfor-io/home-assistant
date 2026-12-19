@@ -437,7 +437,7 @@
           "voice_acknowledge": "Assistentes de voz não sabem quem está falando, então, por padrão, só podem ler o WatchFor. Ative para permitir que também reconheçam incidentes — nada além disso.",
           "report_ok_items": "Cada relatório enviado ao WatchFor lista os sensores monitorados com problema; com esta opção ativada, lista também os que estão bem (nome, área, estado), até 10 KB. Desativada: apenas problemas e contagens.",
           "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 requisições por minuto).",
-          "restart_grace_minutes": "Uma reinicialização planejada abre uma janela de manutenção com essa duração, para não gerar alerta.",
+          "restart_grace_minutes": "A espera mais longa após uma reinicialização. Uma reinicialização planejada abre uma janela de manutenção com essa duração, para não gerar alerta; ela termina assim que o Home Assistant volta. As verificações avaliam assim que todos os dispositivos que estavam online voltam, no máximo após esse tempo.",
           "unavailable_minutes": "A Saúde dos dispositivos considera um dispositivo desconectado quando ele fica indisponível por esse tempo.",
           "include_unknown": "Algumas integrações mostram “desconhecido” em vez de “indisponível” quando um dispositivo some.",
           "battery_threshold": "Uma bateria nesse nível ou abaixo conta como fraca.",
@@ -501,7 +501,10 @@
       "attribute_private": "Atributos de localização (latitude, endereço, …) não podem ser monitorados — eles sairiam da sua casa.",
       "target_required": "Escolha pelo menos uma entidade, dispositivo, área, andar, etiqueta ou integração.",
       "critical_above_low": "Um limite crítico não pode ser maior que o limite de bateria fraca.",
-      "safety_below_critical": "O limite dos sensores de segurança não pode ser menor que o limite crítico."
+      "safety_below_critical": "O limite dos sensores de segurança não pode ser menor que o limite crítico.",
+      "value_number": "Digite um número, como 20 ou 4,5.",
+      "value_required": "Preencha este campo.",
+      "too_long": "Está longo demais. Encurte."
     },
     "abort": {
       "ai_done": "Nada foi alterado. As ferramentas do WatchFor continuam disponíveis para seu assistente de IA.",

@@ -20,15 +20,22 @@ import { hostChanges, hostDraft, hostDraftDirty, hostDraftValid, renderHostSetti
 import { numberLocale } from "./format";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
+import type { WatchGetResult } from "./watch-edit";
+import type { WatchforWatchEditor } from "./watch-editor";
+import { editorStrings } from "./watch-editor-i18n";
+import { foundText, presetName, suggestionName } from "./watch-names";
 
-export type SettingsSection = "menu" | "device_health" | "monitors" | "system_health" | "watches" | "add_watch" | "host";
+export type SettingsSection = "menu" | "device_health" | "monitors" | "system_health" | "watches" | "add_watch" | "host" | "edit_watch";
 
 /** A watch in the dialog's list ("Your watches"): its name, its state in words, and where its settings are. */
 export interface WatchRow {
   id: string;
   name: string;
   state: string;
-  /** A built-in check with its own section here; else Home Assistant's Configure (null: nothing to change). */
+  /**
+   * A built-in check with its own section here, a watch of your own its editor ("edit_watch", 0.7.1); else Home
+   * Assistant's Configure (null: nothing to change).
+   */
   section: SettingsSection | "ha" | null;
   /** QA 0.7: a watch of your own whose sensors are gone: its sensor picker (in its own dialog). */
   pick?: () => void;
@@ -43,12 +50,14 @@ export interface WatchCatalog {
 }
 
 /** Where "Edit this watch" goes for a watch (0.6.5): its own section here, Configure for the rest, or nowhere. */
-export function watchSettingsSection(id: string): WatchRow["section"] {
+export function watchSettingsSection(id: string, kind?: string | null): WatchRow["section"] {
   if (id === "device_health" || id === "zigbee") return "device_health";
   if (id === "system_health") return "system_health";
   // "Home Assistant online" has nothing to change.
   if (id === "alive") return null;
-  // A watch of your own, Backups (its age): Configure in Home Assistant (no link opens an options flow).
+  // 0.7.1: a watch of your own has its editor right here.
+  if (kind === "custom") return "edit_watch";
+  // Backups (its age): Configure in Home Assistant (no link opens an options flow).
   return "ha";
 }
 
@@ -183,6 +192,9 @@ export class WatchforSettings extends LitElement {
     _added: { state: true },
     _stack: { state: true },
     _ask: { state: true },
+    _watch: { state: true },
+    _watchErr: { state: true },
+    _watchTitle: { state: true },
   };
   declare _section: SettingsSection;
   declare _data: SettingsPayload | null;
@@ -210,6 +222,12 @@ export class WatchforSettings extends LitElement {
   declare _stack: SettingsSection[];
   /** 0.6.6: leaving with unsaved edits waits for Save or Discard ("close" or "back"). */
   declare _ask: "close" | "back" | null;
+  /** 0.7.1, the watch editor: the watch as read (null while reading), why it can't be read, its name once saved. */
+  declare _watch: WatchGetResult | null;
+  declare _watchErr: "not_found" | "failed" | null;
+  declare _watchTitle: string | null;
+  /** The watch the editor is for. */
+  private _watchId: string | null = null;
   /** The dialog this one was opened from (a watch's Details): "‹" on the first step returns to it. */
   private _onBack: (() => void) | null = null;
   hass: HomeAssistant | undefined;
@@ -231,6 +249,9 @@ export class WatchforSettings extends LitElement {
     this._added = new Set();
     this._stack = [];
     this._ask = null;
+    this._watch = null;
+    this._watchErr = null;
+    this._watchTitle = null;
   }
 
   private get g(): GoneStrings {
@@ -266,6 +287,17 @@ export class WatchforSettings extends LitElement {
     this._watches = watches;
     this._added = new Set();
     this._catalog = null;
+    if (section === "edit_watch") {
+      // 0.7.1: a watch of your own, from its dialog: only the watch is read (anyone may see it; admins change it).
+      this._watchId = focus;
+      this._focus = null;
+      await this._loadWatch();
+      await this.updateComplete;
+      const d = this.renderRoot.querySelector("dialog");
+      if (d && !d.open) d.showModal();
+      this._focusBody();
+      return;
+    }
     try {
       const data = await hass.callWS<SettingsPayload>({ type: "watchfor/settings/get", ...(entryId ? { entry_id: entryId } : {}) });
       this._data = data;
@@ -302,6 +334,49 @@ export class WatchforSettings extends LitElement {
     this._section = section;
     if (section === "watches" || section === "add_watch") void this._loadCatalog();
   }
+
+  /** 0.7.1: "Change" on a watch of your own in the list: its editor, one step further ("‹" comes back). */
+  private _openEditor(id: string): void {
+    this._watchId = id;
+    this._watch = null;
+    this._watchErr = null;
+    this._watchTitle = null;
+    this._go("edit_watch");
+    void this._loadWatch().then(() => this._focusBody());
+  }
+
+  private async _loadWatch(): Promise<void> {
+    const id = this._watchId;
+    if (!this.hass || !id) return;
+    this._watch = null;
+    this._watchErr = null;
+    try {
+      const r = await this.hass.callWS<WatchGetResult>({ type: "watchfor/watches/get", ...(this._entryId ? { entry_id: this._entryId } : {}), watch_id: id });
+      if (this._watchId !== id) return;
+      if (r.entry_id) this._entryId = r.entry_id;
+      this._watch = r;
+    } catch (err) {
+      if (this._watchId !== id) return;
+      const code = err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
+      this._watchErr = code === "not_found" ? "not_found" : "failed";
+    }
+  }
+
+  private _editor(): WatchforWatchEditor | null {
+    return this.renderRoot?.querySelector("watchfor-watch-editor") as WatchforWatchEditor | null;
+  }
+
+  /** A step just shown: the focus goes to its content (a keyboard goes on from there; no field grabs a phone's keyboard). */
+  private _focusBody(): void {
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".body")?.focus());
+  }
+
+  /** Saved in the editor: its new name (the title, the list) right away; the card follows with the reload. */
+  private _watchSaved = (ev: CustomEvent<{ watch: { id: string; name: string } }>): void => {
+    const w = ev.detail.watch;
+    this._watchTitle = w.name;
+    this._watches = this._watches.map((x) => (x.id === w.id ? { ...x, name: w.name } : x));
+  };
 
   /** Add a found sensor or turn a built-in check on; the entry reloads and the card follows. */
   private async _add(kind: "suggestion" | "preset", key: string, label: string): Promise<void> {
@@ -354,6 +429,7 @@ export class WatchforSettings extends LitElement {
 
   /** Edits on the step shown that aren't saved (0.6.6: leaving asks first). */
   get dirty(): boolean {
+    if (this._section === "edit_watch") return !!this._editor()?.dirty;
     const dr = this._draft;
     if (!dr || !this._data) return false;
     const base = settingsDraft(this._data);
@@ -389,8 +465,11 @@ export class WatchforSettings extends LitElement {
     this._ask = null;
     if (kind === "back" && this._stack.length) {
       this._reset();
+      const from = this._section === "edit_watch" ? this._watchId : null;
       this._section = this._stack[this._stack.length - 1]!;
       this._stack = this._stack.slice(0, -1);
+      // Back from a watch's editor: its row's Change has the focus again.
+      if (from) void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`button[data-wid="${CSS.escape(from)}"]`)?.focus());
       return;
     }
     const back = kind === "back" ? this._onBack : null;
@@ -408,6 +487,8 @@ export class WatchforSettings extends LitElement {
 
   private _escape = (ev: Event): void => {
     ev.preventDefault();
+    // The editor's sensor list closes first.
+    if (this._section === "edit_watch" && this._editor()?.closeList()) return;
     this._leave("close");
   };
 
@@ -416,6 +497,10 @@ export class WatchforSettings extends LitElement {
     this._stack = [];
     this._ask = null;
     this._tag = "";
+    this._watch = null;
+    this._watchErr = null;
+    this._watchTitle = null;
+    this._watchId = null;
     this._reset();
   };
 
@@ -441,6 +526,14 @@ export class WatchforSettings extends LitElement {
     } finally {
       this._busy = false;
     }
+  }
+
+  /** "Unsaved changes · Save" in the editor: saved, then on the way out; a field that's wrong keeps you here. */
+  private async _saveEditor(): Promise<void> {
+    const kind = this._ask ?? "close";
+    const ed = this._editor();
+    this._ask = null;
+    if (ed && (await ed.save())) this._doLeave(kind);
   }
 
   /** One left-out line: its reason, the way back in, and (once used) an inline Undo. */
@@ -635,6 +728,18 @@ export class WatchforSettings extends LitElement {
     }
   }
 
+  /** 0.7.1: a watch of your own (read-only with why, for someone who can't change it). */
+  private _editWatch(): TemplateResult {
+    const es = editorStrings(languageOf(this.hass));
+    if (this._watchErr) {
+      return html`<p class="lead" role="alert">${this._watchErr === "not_found" ? es.notFound : es.loadFailed}</p>
+        ${this.hass?.user?.is_admin ? html`<div class="actions"><button class="btn outline" @click=${this._all}>${this.t.allSettings}</button></div>` : nothing}`;
+    }
+    if (!this._watch) return html`<p class="lead" aria-busy="true">${es.loading}</p>`;
+    return html`<watchfor-watch-editor .hass=${this.hass} .data=${this._watch} .entryId=${this._entryId}
+      .onAll=${this.hass?.user?.is_admin ? this._all : null} @watchfor-watch-saved=${this._watchSaved}></watchfor-watch-editor>`;
+  }
+
   /** 0.7: the limits of the machine Home Assistant runs on (or why there is nothing to read here). */
   private _hostSection(): TemplateResult {
     const t = this.t;
@@ -702,6 +807,8 @@ export class WatchforSettings extends LitElement {
     const t = this.t;
     const g = this.g;
     const c = this._catalog;
+    // 0.7.1 QA: built-in checks and suggestions named in the user's language (Home Assistant sends its own).
+    const lang = languageOf(this.hass);
     const blocked = c && !c.can_write ? g.readOnly : null;
     const addRow = (kind: "suggestion" | "preset", key: string, label: string, sub: string, verb: string) => {
       const done = this._added.has(`${kind}:${key}`);
@@ -717,9 +824,17 @@ export class WatchforSettings extends LitElement {
         ? html`<fieldset>
             <legend>${g.yourWatches}</legend>
             ${this._watches.map(
-              (w) => html`<div class="ex ${w.id === this._focus ? "focused" : ""}" tabindex=${w.id === this._focus ? "-1" : nothing}>
+              (w) => html`<div class="ex ${w.id === this._focus ? "focused" : ""} ${w.section === "edit_watch" && w.pick ? "two" : ""}" tabindex=${w.id === this._focus ? "-1" : nothing}>
                 <span><span class="xn">${w.name}</span> <span class="until">· ${w.state}</span></span>
-                ${w.section === "ha"
+                ${w.section === "edit_watch"
+                  ? // 0.7.1: a watch of your own: its editor here (and its sensor picker when its sensors are gone).
+                    html`<span class="xb">${w.pick
+                      ? html`<button class="btn text sm" aria-label=${`${g.chooseSensors}${t.colon}${w.name}`} @click=${() => {
+                          this.close();
+                          w.pick?.();
+                        }}>${g.chooseSensors}</button>`
+                      : nothing}<button class="btn text sm" data-wid=${w.id} aria-label=${`${t.change}${t.colon}${w.name}`} @click=${() => this._openEditor(w.id)}>${t.change}</button></span>`
+                  : w.section === "ha"
                   ? // A watch of your own: changed here only by its sensors (when they're gone); anything else is
                     // "Something else" below (Home Assistant's Configure), never a second way out per row.
                     w.pick
@@ -741,13 +856,15 @@ export class WatchforSettings extends LitElement {
         ${!c
           ? html`<div class="ex"><span class="until">…</span></div>`
           : c.found.length
-            ? c.found.map((x) => addRow("suggestion", x.key, x.label, [x.found, x.preview].filter(Boolean).join(" · "), g.addThis))
+            ? c.found.map((x) =>
+                addRow("suggestion", x.key, suggestionName(x.key, lang) ?? x.label, [foundText(x.key, x.count, lang) ?? x.found, x.preview].filter(Boolean).join(" · "), g.addThis),
+              )
             : html`<div class="ex"><span class="until">${g.nothingNew}</span></div>`}
       </fieldset>
       ${c?.builtin.length
         ? html`<fieldset>
             <legend>${g.builtInOff}</legend>
-            ${c.builtin.map((x) => addRow("preset", x.key, x.label, "", g.turnOn))}
+            ${c.builtin.map((x) => addRow("preset", x.key, presetName(x.key, lang) ?? x.label, "", g.turnOn))}
           </fieldset>`
         : nothing}
       <div class="ex else">
@@ -784,6 +901,7 @@ export class WatchforSettings extends LitElement {
       watches: g.watchesTitle,
       add_watch: g.addWatchTitle,
       host: hostStrings(languageOf(this.hass)).settingsTitle,
+      edit_watch: this._watchTitle ?? this._watch?.watch.name ?? this._watches.find((w) => w.id === this._watchId)?.name ?? editorStrings(languageOf(this.hass)).title,
     };
     const title = titles[this._section];
     // "‹" only when there is somewhere to go back to: a step before this one, or the dialog it came from.
@@ -807,13 +925,17 @@ export class WatchforSettings extends LitElement {
               this._doLeave(kind);
             }}>${g.discard}</button>
             <button class="btn sm" ?disabled=${this._busy} @click=${() => {
+              if (this._section === "edit_watch") {
+                void this._saveEditor();
+                return;
+              }
               const c = this._changes();
               if (c) void this._save(c);
             }}>${this._busy ? t.saving : t.save}</button>
           </div>`
         : nothing}
       <div class="body" tabindex="0" role="region" aria-labelledby="wf-s-title">
-        ${!this._data || !this._draft ? nothing : this._body()}
+        ${this._section === "edit_watch" ? this._editWatch() : !this._data || !this._draft ? nothing : this._body()}
       </div>
     </dialog>`;
   }
@@ -1023,6 +1145,18 @@ export class WatchforSettings extends LitElement {
       }
       .ex .until.sub {
         display: block;
+      }
+      /* 0.7.1: a watch of your own's row: Choose sensors (when they're gone) and Change, as a pair (under the name
+         when they don't fit beside it). */
+      .ex .xb {
+        display: inline-flex;
+        gap: 4px;
+      }
+      .ex.two {
+        flex-wrap: wrap;
+      }
+      .ex.two .xb {
+        margin-inline-start: auto;
       }
       .ex .added {
         display: inline-flex;

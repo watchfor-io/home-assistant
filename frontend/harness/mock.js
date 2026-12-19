@@ -255,6 +255,52 @@ const OFFLINE = [
 ];
 const LOW_BATTERY = [["Bathroom TH sensor", 0], ["Mi T&H sensor", 1], ["Kitchen motion sensor", 4]];
 
+/**
+ * 0.7.1: Device health's every battery device (the Batteries view), as the integration sends it: lowest first.
+ * The three low ones match its "3 low batteries"; one offline (its last level), one ignored until replaced, one not
+ * checked (a phone), binary ones. ?batteries=many: 60 devices with long names and areas (overflow, keyboard).
+ */
+function batteryList(t, variant) {
+  const many = typeof location !== "undefined" && new URLSearchParams(location.search).get("batteries") === "many";
+  const lt = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "lt";
+  const ago = (min) => new Date(t - min * 60_000).toISOString();
+  const row = (name, area, level, status, min, extra = {}) => ({
+    entity_id: `sensor.${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "_")}_battery`,
+    device_id: `dev-bat-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    name,
+    area,
+    level,
+    binary: false,
+    low: null,
+    status,
+    last_changed: ago(min),
+    safety: false,
+    ...extra,
+  });
+  const rows = [
+    row("Bathroom TH sensor", lt ? "Vonia" : "Bathroom", 0, "critical", 300),
+    row("Mi T&H sensor", lt ? "Miegamasis" : "Bedroom", 1, "critical", 1500),
+    row("Back door contact", lt ? "Koridorius" : "Hallway", null, "low", 40, { binary: true, low: true }),
+    row("Kitchen motion sensor", lt ? "Virtuvė" : "Kitchen", 4, "low", 90),
+    row("Front door lock", lt ? "Koridorius" : "Hallway", 9, "snoozed", 2 * 1440),
+    row("Garden thermometer", lt ? "Sodas" : "Garden", 23, "offline", 3 * 1440),
+    row("Mi 10", null, 38, "not_checked", 20),
+    row("Bathroom leak sensor", lt ? "Vonia" : "Bathroom", 64, "ok", 600, { safety: true }),
+    row("Smoke alarm hallway", lt ? "Koridorius" : "Hallway", 81, "ok", 4000, { safety: true }),
+    row("Window contact living room", lt ? "Svetainė" : "Living room", null, "ok", 7000, { binary: true, low: false }),
+    row("Remote", null, 100, "ok", 12000),
+  ];
+  if (!many) return rows;
+  const areas = lt ? ["Svetainė", "Virtuvė", "Miegamasis", "Vaikų kambarys", "Garažas", "Rūsys"] : ["Living room", "Kitchen", "Bedroom", "Children's room upstairs", "Garage", "Basement storage room"];
+  const extra = Array.from({ length: 50 }, (_, i) => {
+    const level = (i * 7) % 101;
+    const status = i % 13 === 0 ? "offline" : i % 11 === 0 ? "not_checked" : level <= 5 ? "critical" : level <= 20 ? "low" : "ok";
+    const name = i % 5 === 0 ? `Aqara temperature and humidity sensor in the ${areas[i % areas.length]} near the window ${i + 1}` : `Zigbee door sensor ${i + 1}`;
+    return row(name, areas[i % areas.length], level, status, 30 + i * 97);
+  });
+  return [...rows, ...extra].sort((a, b) => (a.level ?? (a.low ? 0.5 : 101)) - (b.level ?? (b.low ? 0.5 : 101)) || a.name.localeCompare(b.name));
+}
+
 export function ownerEntries(variant = "") {
   // 0.6.5 entry fields of a scenario (home, long offline, Ignored & paused rows).
   let sysFields = {};
@@ -315,16 +361,19 @@ export function ownerEntries(variant = "") {
     mon({ id: "home", name: "Maple Street", type: "home", target: null, status: "up", response_time_ms: null, uptime_pct_30d: 99.1, tags: ["home-assistant"],
       open_incident: { id: 5101, title: "Devices offline", started_at: iso(t - 7 * 60_000), acknowledged: true } }),
   ];
+  // 0.7.1: ?servers=nodata, servers that never reported (the Servers tile says so, never "0 online").
+  const noData = typeof location !== "undefined" && new URLSearchParams(location.search).get("servers") === "nodata";
   const hosts = [
     { id: "edge-1", name: "edge-eu-1", status: "online", cpu_pct: 7, mem_pct: 27, disk_pct: 33, last_seen_at: iso(t - 40_000), entity_id: "binary_sensor.watchfor_edge_eu_1_online", dashboard_url: "https://watchfor.io/dashboard/organization/hosts/edge-1" },
     { id: "nas", name: "home-nas", status: "online", cpu_pct: 3, mem_pct: 41, disk_pct: 72, last_seen_at: iso(t - 25_000), entity_id: "binary_sensor.watchfor_home_nas_online", dashboard_url: "https://watchfor.io/dashboard/organization/hosts/nas" },
   ];
+  if (noData) for (const h of hosts) Object.assign(h, { status: "pending", cpu_pct: null, mem_pct: null, disk_pct: null, last_seen_at: null });
   // As the integration sends them with a home: every watch's check names but the home's own ("online").
   const W = (id, name, kind, extra = {}) => ({ id, name, kind, state: "ok", reason: null, ...(id === "alive" ? {} : { check_names: [name] }), ...extra });
   const watches = [
     W("alive", "Home Assistant online", "preset"),
     W("backups", "Backups", "preset", { reason: "Last successful backup 03:12" }),
-    W("device_health", "Device health", "preset", { state: "failing", reason, problems: items.length, items, check_names: ["Devices offline", "Low batteries", "Critical batteries"] }),
+    W("device_health", "Device health", "preset", { state: "failing", reason, problems: items.length, items, check_names: ["Devices offline", "Low batteries", "Critical batteries"], battery_threshold: 20, batteries: batteryList(t, variant) }),
     W("system_health", "System health", "preset"),
     W("water", "Water leak", "custom"),
     W("smoke", "Smoke, gas or CO alarm", "custom"),
@@ -343,6 +392,8 @@ export function ownerEntries(variant = "") {
   // Device health tells the card what it covers (0.2.2).
   const dh = watches.find((w) => w.id === "device_health");
   if (dh) dh.scope = { integrations: 7, watched: 5, batteries: 4 };
+  // 0.7.1 QA: a watch the person renamed keeps the name as typed (in any language).
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("renamed") === "1") watches.find((w) => w.id === "smoke").name = "Upstairs smoke alarm";
   // 0.3.0: Home Assistant device ids (and watch entities) for the Automate… menu.
   for (const m of monitors) m.device_id = `dev-${m.id}`;
   for (const h of hosts) h.device_id = `dev-${h.id}`;
@@ -371,6 +422,29 @@ export function ownerEntries(variant = "") {
     mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
     watchList = watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] }));
     exp = [];
+  }
+  // 0.7.1 QA (real HA, Home Assistant in English): the freezer watch's sensor isn't in Home Assistant right now (it
+  // was re-paired), its earlier incident still open. As the integration sends it: its reason in Home Assistant's
+  // language, the sensors it waits for by name.
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("notseen") === "1") {
+    watchList = [
+      ...watchList,
+      {
+        ...W("freezer", "Freezer too warm", "custom"),
+        state: "unknown",
+        pending: "not_seen_yet",
+        pending_until: null,
+        pending_sensors: ["Freezer thermometer"],
+        reason: "Not in Home Assistant right now (1): Freezer thermometer",
+        check_keys: ["freezer"],
+        entity_id: "binary_sensor.watchfor_freezer",
+        device_id: "dev-org",
+      },
+    ];
+    incidents = [
+      ...incidents,
+      { id: 5120, title: "Freezer too warm", rule_name: "Freezer too warm", check_key: "freezer", monitor_id: "home", monitor_name: "Maple Street", severity: "warning", acknowledged: false, started_at: iso(t - 25 * MIN), reason: "Freezer thermometer: -9 °C (above -15 °C)", url: "https://watchfor.io/dashboard/organization/incidents/5120" },
+    ];
   }
   // All clear, with what "Needs attention" adds (0.4.5): coming up, recently, one tip.
   let extras = null;
@@ -447,6 +521,23 @@ export function ownerEntries(variant = "") {
       },
     };
   }
+  if (variant === "restart-back") {
+    // 0.7.1: just restarted. Device health waits for the devices that were online before (9 of 12 back), the water
+    // leak watch (a problem before the restart) for its sensor; System health says when it judges, as before.
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
+    exp = [];
+    const held = (w, back, total, unit) => ({ ...w, state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: iso(t + 13 * MIN), back, total, back_unit: unit });
+    watchList = watches.map((w) =>
+      w.id === "device_health"
+        ? held(w, 9, 12, "devices")
+        : w.id === "water"
+          ? held(w, 0, 1, "sensors")
+          : w.id === "system_health"
+            ? { ...w, state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: iso(t + 4 * MIN) }
+            : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant === "unavail") {
     // 0.6.7 (seen on a real home): three watches whose sensors are unavailable, nothing failing.
     incidents = [];
@@ -461,22 +552,43 @@ export function ownerEntries(variant = "") {
         : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
   }
+  if (variant.startsWith("homeinc-lowbattery")) {
+    // QA r8 (seen on a real home): everything else fine, Device health failing with one low battery only. WatchFor
+    // opens its incident with severity "info" (a low battery is digest-level): amber everywhere, never red.
+    // -sys (r5): and System health failing (3 open repairs), its incident a warning.
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
+    exp = [];
+    const kitchen = items.find((x) => x.kind === "battery" && x.name === "Kitchen motion sensor");
+    const repairs = ["Zigbee coordinator firmware", "Backup location unreachable", "Deprecated YAML option"].map((name) => ({ kind: "repair", name, state: "open" }));
+    watchList = watches.map((w) =>
+      w.id === "device_health"
+        ? { ...w, severity: "warning", reason: "Low batteries (1): Kitchen motion sensor 4 %", problems: 1, items: [kitchen] }
+        : w.id === "system_health" && variant === "homeinc-lowbattery-sys"
+          ? { ...w, state: "failing", severity: "warning", reason: "3 open repairs", problems: 3, items: repairs }
+          : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant.startsWith("homeinc")) {
     // 0.7, home mode: the watches' incidents are the home monitor's, one rule per check named after it.
-    // homeinc: Device health's incident acknowledged; -open: nobody has; -nomatch: a rule no watch has (unchanged).
+    // homeinc: Device health's incident acknowledged; -open: nobody has; -nomatch: a rule no watch has (unchanged);
+    // -lowbattery: a low battery only, its incident "info" (nobody acknowledged it).
     const DEV = ["Devices offline", "Batteries low", "Batteries critical"];
-    const rule = variant === "homeinc-nomatch" ? "Garage door left open" : DEV[0];
+    const low = variant.startsWith("homeinc-lowbattery");
+    const rule = variant === "homeinc-nomatch" ? "Garage door left open" : low ? DEV[1] : DEV[0];
     const acked = variant === "homeinc" || variant === "homeinc-others";
-    const inc = { id: 5101, title: rule, rule_name: rule, monitor_id: "mon-home", monitor_name: "Linden Cottage", severity: "warning", acknowledged: acked, started_at: iso(t - 7 * MIN), reason: null, url: "https://watchfor.io/dashboard/organization/incidents/5101" };
+    const inc = { id: low ? 5104 : 5101, title: rule, rule_name: rule, monitor_id: "mon-home", monitor_name: "Linden Cottage", severity: low ? "info" : "warning", acknowledged: acked, started_at: iso(t - (low ? 12 : 7) * MIN), reason: low ? "Kitchen motion sensor 4 %" : null, url: `https://watchfor.io/dashboard/organization/incidents/${low ? 5104 : 5101}` };
     incidents = [inc];
+    if (variant === "homeinc-lowbattery-sys") {
+      incidents.push({ id: 5105, title: "System health", rule_name: "System health", monitor_id: "mon-home", monitor_name: "Linden Cottage", severity: "warning", acknowledged: false, started_at: iso(t - 30 * MIN), reason: "3 open repairs", url: "https://watchfor.io/dashboard/organization/incidents/5105" });
+    }
     // No monitor per watch: the home's own (Home Assistant online and every check) is one, never a tile.
     mlist = [
       // (one mode's demo home monitor "home" is replaced by this one).
       ...mlist.filter((m) => m.id !== "hb-devices" && m.id !== "home"),
       mon({ id: "mon-home", name: "Linden Cottage", type: "heartbeat", target: "/p/home", status: "degraded", response_time_ms: null, uptime_pct_30d: 99.4, tags: ["home-assistant"],
-        open_incident: { id: inc.id, title: inc.title, started_at: inc.started_at, acknowledged: acked, severity: "warning" } }),
+        open_incident: { id: inc.id, title: inc.title, started_at: inc.started_at, acknowledged: acked, severity: inc.severity } }),
     ];
-    watchList = watches.map((w) => ({
+    watchList = watchList.map((w) => ({
       ...w,
       monitor_id: null,
       ...(w.id === "alive" ? {} : { check_names: w.id === "device_health" ? DEV : [w.name] }),
@@ -523,7 +635,8 @@ export function ownerEntries(variant = "") {
           items: [{ kind: "offline", name: "Bathroom leak sensor", since: ago(9), device_id: "dev-bath-leak" }],
           check_keys: ["water"],
           cant_check: [],
-          alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9), last: "wet" }],
+          // 0.7.1: with the reading as kept, so the card words it in the user's language ("šlapias").
+          alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9), last: "wet", reading: { kind: "state", state: "on", domain: "binary_sensor", device_class: "moisture", platform: "zha" } }],
         };
       }
       if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
@@ -937,6 +1050,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const blocked = qs.get("homeblocked") === "1";
   // ?homeremoved=1: the home was removed in WatchFor (Repairs offers to add it again).
   const removed = qs.get("homeremoved") === "1";
+  // 0.7.1: WatchFor servers with their charts.
+  if (qs.get("servers") === "1") for (const e of entries) e.hosts = serverHosts();
   const words = BACKEND_WORDS[language] ?? BACKEND_WORDS.en;
   for (const e of entries) {
     // The names as the integration sends them in Home Assistant's language (a renamed watch keeps its own).
@@ -1006,6 +1121,23 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
     // QA: ?certonly=1, the Shop's own certificate isn't close to expiry (only the certificate monitor is).
     if (qs.get("certonly") === "1") for (const m of e.monitors ?? []) if (m.id === "shop") m.ssl_days_left = 120;
+    // 0.7.1, a section's header in each state: ?servers=hot|down|paused, ?monitors=paused (every monitor), ?hold=all
+    // (every watch held after a start, nothing judged yet).
+    const servers = qs.get("servers");
+    if (servers === "hot") e.hosts = (e.hosts ?? []).map((h, i) => (i === 0 ? { ...h, disk_pct: 93 } : h));
+    if (servers === "down") e.hosts = (e.hosts ?? []).map((h, i) => (i === 0 ? { ...h, status: "offline" } : h));
+    if (servers === "paused") e.hosts = (e.hosts ?? []).map((h) => ({ ...h, status: "paused" }));
+    if (qs.get("monitors") === "paused") e.monitors = (e.monitors ?? []).map((m) => (m.type === "home" ? m : { ...m, status: "paused", open_incident: null }));
+    // 0.7.1: ?longrow=1, a Needs attention row and a Recently row long enough to wrap in a wide panel.
+    if (qs.get("longrow") === "1") {
+      const long = "checkout, payment confirmation and order tracking for every region (EU west, US east, Asia Pacific), behind the CDN";
+      for (const m of e.monitors ?? []) if (m.id === "shop" || m.id === "shop-api") m.name = `${m.id === "shop" ? "Shop" : "Shop API"} ${long}`;
+      if (e.extras?.last_resolved) e.extras.last_resolved.monitor_name = `Shop API ${long}`;
+    }
+    if (qs.get("hold") === "all") {
+      const until = new Date(Date.now() + 4 * 60_000).toISOString();
+      for (const w of e.watches ?? []) Object.assign(w, { state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: until });
+    }
     if (over && e.home) {
       const names = ["Pool pump", "Garage freezer", "Attic humidity", "Shed door", "Greenhouse heater", "Aquarium filter", "Boiler room leak"];
       e.home.over_limit = names.slice(0, over);
@@ -1015,7 +1147,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // 0.6.7: "Administrators only" and a user who isn't one: the integration sends the home's health only.
   const hidden = new URLSearchParams(location.search).get("monitorshidden") === "1";
   const healthOnly = (e) => ({ ...e, organization: null, open_incidents: 0, monitors_total: 0, expiry_pending: 0, monitors: [], hosts: [], incidents: [], expiring: [], monitors_hidden: true });
-  const payload = () => ({ entries: hidden ? entries.map(healthOnly) : entries });
+  const payload = () => ({ entries: statusIds(hidden ? entries.map(healthOnly) : entries) });
   // "Ignore" in the harness: the reload drops the lines (Undo puts them back); the last one
   // gone, Home Assistant reports OK and WatchFor closes the incident a moment later.
   let ignoredLines = [];
@@ -1080,7 +1212,39 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     setTimeout(() => listeners.forEach((l) => l()), 600);
     return undo;
   };
+  // 0.7.1: the Batteries view's rows follow a change (the entry reloads; its next report says it), graded as Home
+  // Assistant does (critical at 5 %, Safety 10 %, low at the threshold).
+  const applyBatteryStatus = (changes) => {
+    let hit = false;
+    for (const w of entries.flatMap((e) => e.watches ?? [])) {
+      if (w.id !== "device_health" || !Array.isArray(w.batteries)) continue;
+      for (const b of w.batteries) {
+        let next = null;
+        if (changes.snooze_battery === b.entity_id) next = "snoozed";
+        else if (changes.exclude_entity === b.entity_id) next = "not_checked";
+        else if (changes.unsnooze_battery === b.entity_id && b.status === "snoozed") {
+          if (b.binary) next = b.low ? (b.safety ? "critical" : "low") : "ok";
+          else if (typeof b.level !== "number") next = "offline";
+          else next = b.level <= (b.safety ? 10 : 5) ? "critical" : b.level <= (w.battery_threshold ?? 20) ? "low" : "ok";
+        }
+        if (next) {
+          b.status = next;
+          hit = true;
+        }
+      }
+    }
+    if (!hit) return;
+    entries = JSON.parse(JSON.stringify(entries));
+    setTimeout(() => listeners.forEach((l) => l()), 600);
+  };
   const listeners = new Set();
+  // Tests: a report now, as it is (a periodic one: nothing changed yet).
+  state.report = () => {
+    entries = JSON.parse(JSON.stringify(entries));
+    listeners.forEach((l) => l());
+  };
+  // 0.7.1: watches of your own as saved from the editor (by id).
+  const edited = new Map();
 
   function mutate() {
     const t = now();
@@ -1133,9 +1297,19 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (notSetUp) return unknown();
       if (failing) return failure();
       if (msg.type === "watchfor/settings/get" || msg.type === "watchfor/settings/set") {
-        state.settings = [...(state.settings ?? []), msg];
+        const late = msg.__late === true;
+        if (!late) state.settings = [...(state.settings ?? []), msg];
         if (new URLSearchParams(location.search).get("nosettings") === "1") return unknown();
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        // ?settings=slow: Home Assistant answers a change after 4 s (and only then reports it); ?settings=fail: it
+        // refuses it (nothing changes); ?settings=stale: it answers, but its reports don't say it yet.
+        const mode = new URLSearchParams(location.search).get("settings");
+        if (msg.type === "watchfor/settings/set" && mode === "fail") {
+          return new Promise((_, rej) => setTimeout(() => rej({ code: "home_assistant_error", message: "Couldn't save the settings (timeout)" }), 400));
+        }
+        if (msg.type === "watchfor/settings/set" && mode === "slow" && !late) {
+          return new Promise((res, rej) => setTimeout(() => hass.callWS({ ...msg, __late: true }).then(res, rej), 4000));
+        }
         if (msg.type === "watchfor/settings/set" && msg.changes.host_resources) {
           // 0.7: the host's limits; the entry reloads and the card follows.
           const c = msg.changes.host_resources;
@@ -1168,6 +1342,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
           return new Promise((res) => setTimeout(() => res({ changed: [sensorKey.includes("snooze") ? "snoozed_sensors" : "ignored_sensors"], undo, skipped: [] }), 150));
         }
         if (msg.type === "watchfor/settings/set") {
+          if (mode !== "stale") applyBatteryStatus(msg.changes);
           // The list's own lines (0.4.5): each has its way back.
           const back = {
             include_device: "exclude_device",
@@ -1223,16 +1398,65 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         if (new URLSearchParams(location.search).get("nostats") === "1") return Promise.resolve({});
         return new Promise((res) => setTimeout(() => res(hostStats(msg.statistic_ids, hostKind)), 120));
       }
+      // 0.7.1: a watch of your own, read and saved from the panel's editor (?watchget=fail: it can't be read).
+      if (msg.type === "watchfor/watches/get") {
+        state.watchGets = [...(state.watchGets ?? []), msg];
+        if (qs.get("watchget") === "fail") return Promise.reject({ code: "home_assistant_error", message: "WatchFor isn't loaded" });
+        const found = customWatch(entries, msg.watch_id);
+        if (!found) return Promise.reject({ code: "not_found", message: "No such watch" });
+        const cfg = editedWatch(found.w, edited);
+        const readOnly = access === "read";
+        return new Promise((res) =>
+          setTimeout(
+            () =>
+              res({
+                entry_id: found.e.entry_id,
+                watch: cfg,
+                choices: EDIT_CHOICES,
+                can_edit: admin && !readOnly,
+                reason: !admin ? "admin_only" : readOnly ? "read_only" : null,
+                entities: (cfg.target.entity_id ?? []).map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? id })),
+                states: stateChoices(cfg.target.entity_id ?? [], hass.states, language),
+              }),
+            120,
+          ),
+        );
+      }
+      // What the editor's chosen sensors can be (asked again whenever they change).
+      if (msg.type === "watchfor/watches/states") {
+        state.watchStates = [...(state.watchStates ?? []), msg];
+        const ids = msg.target?.entity_id ?? [];
+        return new Promise((res) =>
+          setTimeout(() => res({ entities: ids.map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? id })), ...stateChoices(ids, hass.states, language) }), 80),
+        );
+      }
+      if (msg.type === "watchfor/watches/update") {
+        state.watchUpdates = [...(state.watchUpdates ?? []), msg];
+        if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        if (access === "read") return Promise.reject({ code: "read_only", message: "The WatchFor connection is read-only" });
+        const found = customWatch(entries, msg.watch_id);
+        if (!found) return Promise.reject({ code: "not_found", message: "No such watch" });
+        const { watch, errors } = checkWatch({ ...editedWatch(found.w, edited), ...msg.watch, id: `watch_${found.w.id}` });
+        if (Object.keys(errors).length) return new Promise((res) => setTimeout(() => res({ saved: false, errors }), 150));
+        edited.set(found.w.id, watch);
+        // The integration reloads quietly: the watch's new name (and how urgent) come with the next status.
+        found.w.name = watch.name;
+        found.w.severity = watch.severity;
+        entries = JSON.parse(JSON.stringify(entries));
+        setTimeout(() => listeners.forEach((l) => l()), 300);
+        return new Promise((res) => setTimeout(() => res({ saved: true, watch }), 150));
+      }
       // 0.6.5: the watches dialog.
       if (msg.type === "watchfor/watches/catalog") {
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
         return Promise.resolve({
           entry_id: "entry_owner",
           found: [
-            { key: "leak", label: "Water leak", found: "3 sensors found", preview: "Bathroom leak, Kitchen leak, Boiler room leak", count: 3 },
-            { key: "freezer", label: "Freezer temperature", found: "1 sensor found", preview: "Garage freezer", count: 1 },
+            // 0.7.1 QA: as Home Assistant sends them (its own language: English here).
+            { key: "leak", label: "Water leak", found: "leak sensors: 3", preview: "Bathroom leak, Kitchen leak, Boiler room leak", count: 3 },
+            { key: "freezer", label: "Freezer too warm", found: "freezer thermometers: 1", preview: "Garage freezer", count: 1 },
           ],
-          builtin: [{ key: "zigbee", label: "Zigbee network" }],
+          builtin: [{ key: "zigbee", label: "Zigbee coordinator" }],
           can_write: new URLSearchParams(location.search).get("readonly") !== "1",
         });
       }
@@ -1259,7 +1483,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "blueprint/list") {
         return Promise.resolve(
           new URLSearchParams(location.search).get("blueprints") === "1"
-            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.7.0/blueprints/automation/watchfor/flash_lights.yaml" } } }
+            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.7.1/blueprints/automation/watchfor/flash_lights.yaml" } } }
             : {},
         );
       }
@@ -1294,6 +1518,11 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         userData[msg.key] = msg.value;
         state.userData = { ...userData };
         return Promise.resolve(null);
+      }
+      // 0.7.1: a server's charts, read when its dialog opens.
+      if (msg.type === "watchfor/host/metrics") {
+        state.hostMetrics = [...(state.hostMetrics ?? []), msg];
+        return serverMetricsCall(msg, new URLSearchParams(location.search));
       }
       if (msg.type === "watchfor/latest") {
         state.latest = (state.latest ?? 0) + 1;
@@ -1341,6 +1570,15 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     entities: {},
     themes: { darkMode: dark },
     hassUrl: (p = "") => p,
+    // 0.7.1 QA: Home Assistant's own state words (hass.formatEntityState), from its translations (binary_sensor,
+    // cover) in the user's language; a state it has no word for comes back as it is.
+    formatEntityState: (stateObj, state) => {
+      const raw = state ?? stateObj.state;
+      const domain = String(stateObj.entity_id).split(".")[0];
+      const dc = stateObj.attributes?.device_class ?? "_";
+      const words = HA_STATE_WORDS[language] ?? HA_STATE_WORDS.en;
+      return words[domain]?.[dc]?.[raw] ?? words[domain]?._?.[raw] ?? raw;
+    },
   };
   // A home with lights, a speaker and battery sensors (the all-clear tips need them).
   if (/^allclear-(tip|many)/.test(variant)) {
@@ -1349,6 +1587,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     hass.states["sensor.front_door_battery"] = { entity_id: "sensor.front_door_battery", state: "76", attributes: { device_class: "battery", friendly_name: "Front door battery" } };
   }
   if (hostKind) Object.assign(hass.states, hostSensorStates(entries[0]?.host));
+  // 0.7.1: the sensors and automations the watch editor finds ("Add a sensor"), an area and a device it names.
+  Object.assign(hass.states, EDITOR_STATES);
+  hass.areas = { basement: { area_id: "basement", name: "Basement" } };
+  hass.devices = { "dev-garage-door": { id: "dev-garage-door", name: "Garage door opener", name_by_user: null } };
   for (const e of entries) {
     for (const m of e.monitors) if (m.entity_id) {
       hass.states[m.entity_id] = { entity_id: m.entity_id, state: m.status === "down" ? "on" : "off", attributes: { friendly_name: m.name } };
@@ -1356,6 +1598,214 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
   }
   return { hass, state, push: () => { mutate(); listeners.forEach((l) => l()); } };
+}
+
+/* ------------------------------------------------------------------ */
+/* 0.7.1: the watch editor (the integration's watch_edit.py: the settings it keeps, its checks). */
+
+const st = (id, state, name, extra = {}) => ({ entity_id: id, state, attributes: { friendly_name: name, ...extra } });
+const EDITOR_STATES = Object.fromEntries(
+  [
+    st("binary_sensor.bathroom_leak_water_leak", "off", "Bathroom leak sensor", { device_class: "moisture" }),
+    st("binary_sensor.kitchen_leak_water_leak", "off", "Kitchen leak sensor", { device_class: "moisture" }),
+    st("binary_sensor.boiler_room_leak_water_leak", "off", "Boiler room leak sensor", { device_class: "moisture" }),
+    st("binary_sensor.water_leak_2_water_leak", "off", "Water leak 2", { device_class: "moisture" }),
+    st("binary_sensor.hallway_smoke_smoke", "off", "Hallway smoke detector", { device_class: "smoke" }),
+    st("binary_sensor.front_door_contact", "off", "Front door", { device_class: "door" }),
+    st("binary_sensor.back_door_contact", "off", "Back door", { device_class: "door" }),
+    st("binary_sensor.washing_machine_problem", "off", "Washing machine problem", { device_class: "problem" }),
+    st("sensor.garage_freezer_temperature", "-18.4", "Garage freezer temperature", { device_class: "temperature", unit_of_measurement: "°C" }),
+    st("sensor.attic_humidity", "54", "Attic humidity", { device_class: "humidity", unit_of_measurement: "%" }),
+    st("sensor.washing_machine_status", "idle", "Washing machine status", { device_class: "enum", options: ["idle", "washing", "rinsing", "spinning", "finished", "error"] }),
+    st("sensor.router_wan_status", "connected", "Router internet"),
+    st("automation.nightly_backup", "on", "Nightly backup"),
+    st("automation.water_the_garden", "on", "Water the garden"),
+  ].map((x) => [x.entity_id, x]),
+);
+const EDIT_CHOICES = {
+  conditions: ["unavailable", "below", "above", "state_is", "state_not", "stale", "attribute_is", "happens_by"],
+  severities: ["warning", "critical"],
+  gone_actions: ["default", "critical", "warning", "notify"],
+  triggers: ["automation", "state", "event"],
+  stale_bases: ["last_reported", "last_updated", "last_changed"],
+};
+const EDIT_DEFAULTS = { condition: "unavailable", target: {}, integration: "", value: "", attribute: "", for_minutes: 0, stale_hours: 24, stale_basis: "last_reported", deadline: "07:00", trigger: "state", event_type: "", severity: "warning", gone_action: "default" };
+// The demo homes' watches of your own, as Configure › Add a watch keeps them.
+const EDIT_WATCHES = {
+  water: { condition: "state_is", value: "on", severity: "critical", target: { entity_id: ["binary_sensor.bathroom_leak_water_leak", "binary_sensor.kitchen_leak_water_leak"], area_id: ["basement"] } },
+  smoke: { condition: "state_is", value: "on", severity: "critical", gone_action: "critical", target: { entity_id: ["binary_sensor.hallway_smoke_smoke"] } },
+  door: { condition: "state_is", value: "on", for_minutes: 10, target: { entity_id: ["binary_sensor.front_door_contact", "binary_sensor.back_door_contact"], device_id: ["dev-garage-door"] } },
+  appliance: { condition: "state_is", value: "on", target: { entity_id: ["binary_sensor.washing_machine_problem"] } },
+  freezer: { condition: "above", value: "-12", for_minutes: 20, target: { entity_id: ["sensor.garage_freezer_temperature"] } },
+  "w-garage": { condition: "below", value: "20", target: { entity_id: ["sensor.garage_door_battery"] } },
+};
+
+// Home Assistant's words for the states (the integration sends them in its language).
+const STATE_WORDS = {
+  moisture: { en: ["Wet", "Dry"], lt: ["Šlapias", "Sausas"], de: ["Nass", "Trocken"] },
+  door: { en: ["Open", "Closed"], lt: ["Atidaryta", "Uždaryta"], de: ["Offen", "Geschlossen"] },
+  smoke: { en: ["Detected", "Clear"], lt: ["Aptikta", "Švaru"], de: ["Erkannt", "Frei"] },
+  problem: { en: ["Problem", "OK"], lt: ["Problema", "Gerai"], de: ["Problem", "OK"] },
+  default: { en: ["On", "Off"], lt: ["Įjungta", "Išjungta"], de: ["An", "Aus"] },
+};
+const ENUM_WORDS = {
+  en: { idle: "Idle", washing: "Washing", rinsing: "Rinsing", spinning: "Spinning", finished: "Finished", error: "Error" },
+  lt: { idle: "Neveikia", washing: "Skalbia", rinsing: "Skalauja", spinning: "Gręžia", finished: "Baigta", error: "Klaida" },
+  de: { idle: "Leerlauf", washing: "Waschen", rinsing: "Spülen", spinning: "Schleudern", finished: "Fertig", error: "Fehler" },
+};
+
+/** watch_edit.async_state_choices: the states every sensor shares, labelled ("Wet / Open" for a mix). */
+function stateChoices(ids, states, language) {
+  const lang = ["lt", "de"].includes(language) ? language : "en";
+  const known = (id) => {
+    const domain = id.split(".")[0];
+    const opts = states[id]?.attributes?.options;
+    if (Array.isArray(opts) && opts.length) return opts;
+    return ["binary_sensor", "automation", "switch", "input_boolean"].includes(domain) ? ["on", "off"] : null;
+  };
+  const label = (id, raw) => {
+    const attrs = states[id]?.attributes ?? {};
+    if (attrs.device_class === "enum") return ENUM_WORDS[lang][raw] ?? raw;
+    const words = (STATE_WORDS[attrs.device_class] ?? STATE_WORDS.default)[lang];
+    return raw === "on" ? words[0] : raw === "off" ? words[1] : raw;
+  };
+  let shared = null;
+  for (const id of ids) {
+    const k = known(id);
+    if (k === null) {
+      shared = null;
+      break;
+    }
+    shared = shared === null ? [...k] : shared.filter((x) => k.includes(x));
+  }
+  const options = (shared ?? []).map((raw) => ({ value: raw, label: [...new Set(ids.map((id) => label(id, raw)))].slice(0, 3).join(" / ") }));
+  const units = new Set(ids.map((id) => states[id]?.attributes?.unit_of_measurement).filter(Boolean));
+  const numeric = ids.length > 0 && ids.every((id) => !!states[id]?.attributes?.unit_of_measurement || (states[id] && Number.isFinite(Number(states[id].state))));
+  return { options, none_shared: Array.isArray(shared) && shared.length === 0, numeric, unit: units.size === 1 ? [...units][0] : null };
+}
+
+/** Home Assistant's own state translations (core binary_sensor and cover strings) the card asks hass for. */
+const HA_STATE_WORDS = {
+  en: { binary_sensor: { moisture: { on: "Wet", off: "Dry" }, door: { on: "Open", off: "Closed" }, _: { on: "On", off: "Off" } }, cover: { _: { closed: "Closed", open: "Open" } } },
+  lt: { binary_sensor: { moisture: { on: "Šlapias", off: "Sausas" }, door: { on: "Atidaryta", off: "Uždaryta" }, _: { on: "Įjungta", off: "Išjungta" } }, cover: { _: { closed: "Uždaryta", open: "Atidaryta" } } },
+  de: { binary_sensor: { moisture: { on: "Nass", off: "Trocken" }, door: { on: "Offen", off: "Geschlossen" }, _: { on: "An", off: "Aus" } }, cover: { _: { closed: "Geschlossen", open: "Offen" } } },
+};
+
+/**
+ * QA 0.7.1 (stage: "This watch no longer exists." for every watch): the payload as the integration sends it. The
+ * options (and these fixtures) keep a watch of your own as "<id>"; the status knows it by its key, "watch_<id>" (its
+ * id, its checks' keys, its incidents' check_key, its "waiting" row). The mock used to send "<id>" and hid the bug.
+ */
+function statusIds(list) {
+  return list.map((e) => {
+    const own = new Set((e.watches ?? []).filter((w) => w.kind === "custom" && !String(w.id).startsWith("watch_")).map((w) => w.id));
+    if (!own.size) return e;
+    const key = (k) => (own.has(k) ? `watch_${k}` : k);
+    const rows = e.silenced?.rows;
+    return {
+      ...e,
+      watches: e.watches.map((w) => ({ ...w, id: key(w.id), ...(Array.isArray(w.check_keys) ? { check_keys: w.check_keys.map(key) } : {}) })),
+      ...(Array.isArray(e.incidents) ? { incidents: e.incidents.map((r) => (r.check_key ? { ...r, check_key: key(r.check_key) } : r)) } : {}),
+      ...(Array.isArray(rows)
+        ? { silenced: { ...e.silenced, rows: rows.map((r) => (r.kind === "watch" && own.has(r.watch) ? { ...r, watch: key(r.watch), key: `wait:${key(r.watch)}` } : r)) } }
+        : {}),
+    };
+  });
+}
+
+/** watches_ws._watch: the card's "watch_<id>" or the options' "<id>", either finds it. */
+function customWatch(entries, id) {
+  const raw = String(id).startsWith("watch_") ? String(id).slice("watch_".length) : String(id);
+  for (const e of entries) for (const w of e.watches ?? []) if (w.id === raw && w.kind === "custom") return { e, w };
+  return null;
+}
+
+/** The editor's view of a watch: its id as the card knows it ("watch_<id>"). */
+function editedWatch(w, edited) {
+  return { ...EDIT_DEFAULTS, ...(EDIT_WATCHES[w.id] ?? {}), ...(edited.get(w.id) ?? {}), id: `watch_${w.id}`, name: edited.get(w.id)?.name ?? w.name };
+}
+
+/** watch_edit.check_watch: the settings as kept, and what is wrong ({field: code}). */
+function checkWatch(f) {
+  const errors = {};
+  const num = (v) => {
+    const n = Number(String(v ?? "").trim().replace(",", "."));
+    return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null;
+  };
+  const name = String(f.name ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, 80);
+  if (!name) errors.name = "name_required";
+  const condition = String(f.condition ?? "");
+  if (!EDIT_CHOICES.conditions.includes(condition)) errors.condition = "condition_invalid";
+  const target = {};
+  for (const k of ["entity_id", "device_id", "area_id", "label_id"]) {
+    const list = [...new Set((f.target?.[k] ?? []).filter((x) => typeof x === "string" && x))];
+    if (list.length) target[k] = list;
+  }
+  const integration = String(f.integration ?? "").trim();
+  if (!Object.keys(target).length && !integration && condition !== "happens_by") errors.target = "target_required";
+  // Review 0.7.1: over-long input is a field error (a state is at most 255 characters; an event type, a domain 64).
+  for (const k of ["entity_id", "device_id", "area_id", "label_id"]) {
+    const list = f.target?.[k] ?? [];
+    if (list.length > 500) errors.target = "too_many";
+    else if (list.some((x) => typeof x === "string" && x.length > 255)) errors.target = "too_long";
+  }
+  if (integration.length > 64) errors.integration = "too_long";
+  let value = String(f.value ?? "").trim();
+  const attribute = String(f.attribute ?? "").trim();
+  if (condition === "above" || condition === "below") {
+    if (!value) errors.value = "value_required";
+    else if (num(value) === null) errors.value = "value_number";
+  } else if ((condition === "state_is" || condition === "state_not") && !value) errors.value = "value_required";
+  else if (condition === "attribute_is") {
+    if (["latitude", "longitude", "gps_accuracy", "location", "address", "altitude"].includes(attribute.toLowerCase())) errors.attribute = "attribute_private";
+    else if (!attribute) errors.attribute = "value_required";
+  }
+  if (value.length > 255) errors.value = "too_long";
+  if (attribute.length > 255) errors.attribute = "too_long";
+  const minutes = num(f.for_minutes ?? 0);
+  if (minutes === null || minutes < 0 || minutes > 1440) errors.for_minutes = "for_minutes_range";
+  const hours = num(f.stale_hours ?? 24);
+  if (condition === "stale" && (hours === null || hours < 0.25 || hours > 720)) errors.stale_hours = "stale_hours_range";
+  const deadline = String(f.deadline || "07:00").slice(0, 5);
+  if (condition === "happens_by" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(deadline)) errors.deadline = "deadline_invalid";
+  const trigger = EDIT_CHOICES.triggers.includes(f.trigger) ? f.trigger : "state";
+  let eventType = String(f.event_type ?? "").trim();
+  if (condition === "happens_by") {
+    if (trigger === "event") {
+      value = "";
+      delete errors.value;
+      if (!eventType) errors.event_type = "event_type_required";
+      else if (eventType.length > 64) errors.event_type = "too_long";
+    } else {
+      eventType = "";
+      if (trigger === "automation") {
+        value = "";
+        delete errors.value;
+      }
+    }
+  }
+  const severity = String(f.severity || "warning");
+  if (!EDIT_CHOICES.severities.includes(severity)) errors.severity = "severity_invalid";
+  const gone = String(f.gone_action || "default");
+  if (!EDIT_CHOICES.gone_actions.includes(gone)) errors.gone_action = "gone_action_invalid";
+  const watch = {
+    id: f.id,
+    name,
+    target,
+    integration,
+    condition,
+    value,
+    attribute,
+    for_minutes: minutes ?? 0,
+    stale_hours: hours ?? 24,
+    stale_basis: EDIT_CHOICES.stale_bases.includes(f.stale_basis) ? f.stale_basis : "last_reported",
+    deadline,
+    trigger,
+    event_type: eventType,
+    severity,
+    gone_action: gone,
+  };
+  return { watch, errors };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1407,6 +1857,8 @@ export function hostFor(hostKind) {
   };
   if (kind === "none") return { source: null, unavailable: "no_source", enabled: true, status: null, installation: "Home Assistant Core", hardware_page: null, limits: base.limits, verdicts: {}, over_since: {}, reading: null, sensors: {}, check: false };
   if (kind === "denied") return { ...base, unavailable: "permission", verdicts: {}, reading: null };
+  // 0.7.1: ?host=first, the first reading not taken yet ("No report yet", never "—").
+  if (kind === "first") return { ...base, status: "unknown", verdicts: {}, over_since: {}, reading: null };
   // QA 2: ?host=db, the database over its 1 GB limit (the dialog marks it as the disk).
   if (kind === "db") return { ...base, status: "problem", limits: { ...base.limits, db_max_bytes: GIB }, verdicts: { ...base.verdicts, host_database: "problem" } };
   // Container or Core: psutil, no Hardware page to open.
@@ -1465,4 +1917,97 @@ export function hostStats(ids, kind) {
     out[id] = rows;
   }
   return out;
+}
+
+// 0.7.1: WatchFor servers with their charts (?servers=1): a bursty CPU (edge-eu-1, a 40-minute gap after an agent
+// restart), a disk near full (home-nas), an offline box (its last values), an older agent that doesn't send memory
+// (pi-garage, 0.6.1), and one whose first read fails (staging-2: "Try again" reads it). ?serversdenied=1: every read
+// is refused ("Administrators only" set while the panel was open). Each bucket carries its highest sample, as WatchFor
+// sends it since www #604 (home-nas: a 30-second CPU spike to 88 % 9 hours ago that its 5-minute average hides);
+// ?oldserver=1: a WatchFor from before, averages only.
+const DASH_HOSTS = "https://watchfor.io/dashboard/organization/hosts/";
+export function serverHosts(t = now()) {
+  const H = (id, name, status, cpu, mem, disk, seenMin, extra = {}) => ({
+    id, name, status, cpu_pct: cpu, mem_pct: mem, disk_pct: disk, last_seen_at: iso(t - seenMin * 60_000),
+    entity_id: `binary_sensor.watchfor_${id.replace(/-/g, "_")}_online`, device_id: `dev-${id}`, triggers: ["offline", "online"], dashboard_url: `${DASH_HOSTS}${id}`, ...extra,
+  });
+  return [
+    H("edge-1", "edge-eu-1", "online", 11, 27, 33, 0.5),
+    H("nas", "home-nas", "online", 4, 41, 94, 0.4),
+    H("backup", "backup-box", "offline", null, null, null, 187),
+    H("pi", "pi-garage", "online", 23, null, 58, 0.7),
+    H("staging", "staging-2", "online", 6, 35, 47, 0.6),
+  ];
+}
+const SERVER_AGENT = { "edge-1": "0.9.2", nas: "0.9.2", backup: "0.9.0", pi: "0.6.1", staging: "0.9.2" };
+const serverReads = new Map();
+export function serverMetrics(hostId, range, t = now(), oldServer = false) {
+  const step = range === "7d" ? 1800 : 300;
+  const span = range === "7d" ? 7 * 86_400 : 86_400;
+  const to = Math.floor(t / 1000);
+  const first = Math.ceil((to - span) / step) * step;
+  const r = rng(hash(`${hostId}|${range}`));
+  // backup-box went offline 3 h 7 min ago: nothing after.
+  const end = hostId === "backup" ? to - 187 * 60 : to;
+  const rows = { cpu: [], iowait: [], load: [], mem: [], swap: [], rx: [], tx: [], root: [], media: [], boot: [] };
+  let i = 0;
+  for (let at = first; at < end; at += step, i++) {
+    const age = (to - at) / 3600; // hours ago
+    // edge-eu-1: an agent restart 6 h ago left 40 minutes without data.
+    if (hostId === "edge-1" && range === "24h" && age > 5.5 && age < 6.2) continue;
+    const burst = hostId === "edge-1" ? (Math.abs(age - 3.1) < 0.09 ? 86 : Math.abs(age - 11.4) < 0.13 ? 53 : Math.abs(age - 19.8) < 0.06 ? 67 : 0) : 0;
+    const base = { "edge-1": 9, nas: 3, backup: 18, pi: 21, staging: 5 }[hostId] ?? 10;
+    // [t, average, highest sample] (an older WatchFor: [t, average]).
+    const P = (v, hi, digits = 2) => (oldServer ? [at, +v.toFixed(digits)] : [at, +v.toFixed(digits), +Math.max(v, hi).toFixed(digits)]);
+    const cpu = Math.min(99.4, base + r() * 5 + burst + (range === "7d" && hostId === "edge-1" && i % 97 === 40 ? 70 : 0));
+    const spike = hostId === "nas" && Math.abs(age - 9) < 0.04 ? 88 : 0;
+    rows.cpu.push(P(cpu, Math.min(100, spike || cpu * 1.15 + 2)));
+    const io = 0.4 + r() * 1.2 + (burst ? burst / 10 : 0);
+    rows.iowait.push(P(io, io * 1.6));
+    const load = 0.15 + r() * 0.35 + burst / 26;
+    rows.load.push(P(load, load * 1.3));
+    const mem = { "edge-1": 26, nas: 40, backup: 55, pi: 0, staging: 34 }[hostId] + r() * 2.5;
+    rows.mem.push(P(mem, mem + 0.6));
+    rows.swap.push(P(hostId === "nas" ? 125_829_120 : 0, hostId === "nas" ? 125_829_120 : 0, 0));
+    const rx = 180_000 + r() * 90_000 + burst * 140_000;
+    rows.rx.push(P(rx, rx * 2.2, 0));
+    const tx = 40_000 + r() * 30_000 + burst * 9_000;
+    rows.tx.push(P(tx, tx * 1.8, 0));
+    const climb = (span - (to - at)) / span;
+    const root = { "edge-1": 33, nas: 91.2 + climb * 3.3, backup: 48, pi: 58, staging: 47 }[hostId] + r() * 0.15;
+    rows.root.push(P(root, root + 0.05));
+    rows.media.push(P(61 + r() * 0.2, 61.3));
+    rows.boot.push(P(22.4, 22.4));
+  }
+  const old = hostId === "pi";
+  const disks = [{ mount: "/", points: rows.root }];
+  if (hostId === "nas") disks.unshift({ mount: "/boot", points: rows.boot }, { mount: "/srv/media", points: rows.media });
+  return {
+    host_id: hostId,
+    range,
+    step_s: step,
+    from: iso((to - span) * 1000),
+    to: iso(to * 1000),
+    agent_version: SERVER_AGENT[hostId] ?? null,
+    url: `${DASH_HOSTS}${hostId}`,
+    series: {
+      cpu: rows.cpu,
+      iowait: old ? null : rows.iowait,
+      load: old || hostId === "backup" ? null : rows.load,
+      mem: old ? null : rows.mem,
+      swap: old ? null : rows.swap,
+      net_rx: old || hostId === "backup" ? null : rows.rx,
+      net_tx: old || hostId === "backup" ? null : rows.tx,
+      disks,
+    },
+  };
+}
+export function serverMetricsCall(msg, qs) {
+  if (qs.get("serversdenied") === "1") return Promise.reject({ code: "unauthorized", message: "Only Home Assistant administrators can see this organization's WatchFor monitors, hosts and incidents here." });
+  const key = `${msg.host_id}|${msg.range ?? "24h"}`;
+  const n = (serverReads.get(key) ?? 0) + 1;
+  serverReads.set(key, n);
+  if (msg.host_id === "staging" && n === 1) return new Promise((res) => setTimeout(() => res({ host_id: msg.host_id, range: msg.range ?? "24h", error: "unavailable" }), 120));
+  if (!SERVER_AGENT[msg.host_id]) return Promise.reject({ code: "not_found", message: "Unknown host" });
+  return new Promise((res) => setTimeout(() => res(serverMetrics(msg.host_id, msg.range ?? "24h", now(), qs.get("oldserver") === "1")), 180));
 }

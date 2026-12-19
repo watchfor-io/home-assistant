@@ -23,6 +23,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_WATCHES, DOMAIN
+from .quiet import async_quiet_reload
 from .sensors import shared_memory
 from .watches import GROUP_KEYS, resolve_entities
 
@@ -192,7 +193,7 @@ def async_save(
     LOGGER.info("Watches changed (%s): %s", who, "; ".join(done))
     if changed:
         hass.config_entries.async_update_entry(entry, options=options)
-    hass.config_entries.async_schedule_reload(entry.entry_id)
+    async_quiet_reload(hass, entry.entry_id)
     return True
 
 

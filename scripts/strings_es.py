@@ -406,7 +406,7 @@ S = {
                     "send_entity_ids": "Solo para las vigilancias que evalúa WatchFor (grupos de sensores): los informes incluyen el ID de entidad de cada sensor (p. ej. binary_sensor.kitchen_leak), útil para el soporte. Desactivado: solo una clave que no se puede rastrear (los nombres se siguen enviando).",
                     "poll_interval": "Cada cuánto pregunta Home Assistant a WatchFor si hay novedades (cada 60 s ≈ 1–2 peticiones por minuto).",
                     "silence_minutes": "La vigilancia «Home Assistant en línea» avisa cuando WatchFor no recibe nada durante este tiempo. Con estos ajustes y tu plan, WatchFor avisa tras unos {alive_detect} min sin contacto.",
-                    "restart_grace_minutes": "Un reinicio planificado abre una ventana de mantenimiento de esta duración, para que no genere avisos.",
+                    "restart_grace_minutes": "La espera más larga tras un reinicio. Un reinicio planificado abre una ventana de mantenimiento de esta duración, para que no genere avisos; termina en cuanto Home Assistant vuelve. Las comprobaciones evalúan en cuanto vuelven todos los dispositivos que estaban en línea, a más tardar tras este tiempo.",
                     "unavailable_minutes": "Salud de dispositivos da un dispositivo por desaparecido cuando sigue sin estar disponible durante este tiempo.",
                     "include_unknown": "Algunas integraciones muestran «Desconocido» en lugar de «No disponible» cuando un dispositivo ha desaparecido.",
                     "battery_threshold": "Salud de dispositivos avisa cuando una batería baja de este valor.",
@@ -1466,6 +1466,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Vuelve a conectar para que WatchFor pueda añadir esta casa: abre [WatchFor en Ajustes › Dispositivos y servicios]({url}), elige ⋮ › **Reconfigurar** e inicia sesión como propietario o administrador de la organización."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Escribe un número, como 20 o 4,5."
+S["options"]["error"]["value_required"] = "Rellena este campo."
+S["options"]["error"]["too_long"] = "Es demasiado largo. Acórtalo."
 
 if __name__ == "__main__":
     write_language("es", S)

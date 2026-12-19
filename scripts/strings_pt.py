@@ -410,7 +410,7 @@ S = {
                     "send_entity_ids": "Apenas para as monitorizações que o WatchFor avalia (grupos de sensores): os relatórios incluem o ID de entidade de cada sensor (p. ex. binary_sensor.kitchen_leak), útil para o suporte. Desativado: apenas uma chave que não pode ser rastreada (os nomes continuam a ser enviados).",
                     "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 pedidos por minuto).",
                     "silence_minutes": "A monitorização «Home Assistant online» alerta quando o WatchFor não recebe nada durante este tempo. Com estas definições e o seu plano, o WatchFor alerta após cerca de {alive_detect} min sem contacto.",
-                    "restart_grace_minutes": "Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas.",
+                    "restart_grace_minutes": "A espera mais longa após um reinício. Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas; termina assim que o Home Assistant volta. As verificações avaliam assim que voltam todos os dispositivos que estavam online, o mais tardar após este tempo.",
                     "unavailable_minutes": "A Saúde dos dispositivos considera um dispositivo desaparecido quando fica indisponível durante este tempo.",
                     "include_unknown": "Algumas integrações mostram «desconhecido» em vez de «indisponível» quando um dispositivo desaparece.",
                     "battery_threshold": "A Saúde dos dispositivos alerta quando uma bateria fica abaixo deste valor.",
@@ -1465,6 +1465,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Volte a ligar para o WatchFor poder adicionar esta casa: abra [o WatchFor em Definições › Dispositivos e serviços]({url}), escolha ⋮ › **Reconfigurar** e inicie sessão como proprietário ou administrador da organização."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Escreva um número, como 20 ou 4,5."
+S["options"]["error"]["value_required"] = "Preencha este campo."
+S["options"]["error"]["too_long"] = "É demasiado longo. Encurte-o."
 
 if __name__ == "__main__":
     write_language("pt", S)

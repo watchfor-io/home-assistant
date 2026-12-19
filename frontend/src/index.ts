@@ -8,7 +8,9 @@ import { WatchforEntryRow } from "./entry-row";
 import { WatchforGone } from "./gone";
 import { WatchforHostDialog } from "./host-dialog";
 import { WatchforIgnore } from "./ignore";
+import { WatchforServerCharts } from "./server-charts";
 import { WatchforSettings } from "./settings";
+import { WatchforWatchEditor } from "./watch-editor";
 import { WatchforMonitorCardEditor, WatchforPanelCardEditor, WatchforStatusCardEditor, WatchforStrategyEditor } from "./editors";
 import { WatchforPanelCard } from "./panel-card";
 import { resolveMonitor, WatchforMonitorCard } from "./monitor-card";
@@ -41,6 +43,8 @@ define("watchfor-ignore", WatchforIgnore);
 define("watchfor-entry-row", WatchforEntryRow);
 define("watchfor-gone", WatchforGone);
 define("watchfor-host-dialog", WatchforHostDialog);
+define("watchfor-server-charts", WatchforServerCharts);
+define("watchfor-watch-editor", WatchforWatchEditor);
 define("ll-strategy-dashboard-watchfor", WatchforDashboardStrategy as unknown as CustomElementConstructor);
 
 interface CustomCardEntry {

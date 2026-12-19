@@ -397,7 +397,7 @@ S = {
                     "send_entity_ids": "Tik patikroms, kurias vertina WatchFor (jutiklių grupės): ataskaitose yra kiekvieno jutiklio subjekto ID (pvz., binary_sensor.kitchen_leak) – tai padeda pagalbai. Išjungus – tik neatsekamas raktas (pavadinimai vis tiek siunčiami).",
                     "poll_interval": "Kaip dažnai Home Assistant klausia WatchFor naujienų (kas 60 s – apie 1–2 užklausos per minutę).",
                     "silence_minutes": "Patikra „Home Assistant veikia“ įspėja, kai WatchFor tiek laiko nieko negirdi. Su šiais nustatymais ir jūsų planu WatchFor įspėja maždaug po {alive_detect} min be ryšio.",
-                    "restart_grace_minutes": "Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra.",
+                    "restart_grace_minutes": "Ilgiausias laukimas po paleidimo iš naujo. Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra; jis baigiasi, kai tik Home Assistant vėl veikia. Patikros vertina, kai tik grįžta visi prieš tai veikę prietaisai, vėliausiai po šio laiko.",
                     "unavailable_minutes": "Prietaisų būklė laiko prietaisą dingusiu, kai jis tiek laiko nepasiekiamas.",
                     "include_unknown": "Kai kurios integracijos dingusį prietaisą rodo kaip „nežinoma“, o ne „nepasiekiama“.",
                     "battery_threshold": "Prietaisų būklė įspėja, kai baterija žemiau šios ribos.",
@@ -1475,6 +1475,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus: atidarykite [WatchFor skiltyje Nustatymai › Įrenginiai ir paslaugos]({url}), pasirinkite ⋮ › **Perkonfigūruoti** ir prisijunkite kaip organizacijos savininkas ar administratorius."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Įveskite skaičių, pvz., 20 arba 4,5."
+S["options"]["error"]["value_required"] = "Užpildykite šį lauką."
+S["options"]["error"]["too_long"] = "Per ilga. Sutrumpinkite."
 
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():

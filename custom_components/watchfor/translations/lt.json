@@ -437,7 +437,7 @@
           "voice_acknowledge": "Balso asistentai nežino, kas kalba, todėl numatytai gali tik skaityti WatchFor. Įjunkite, kad jie galėtų ir perimti incidentus – nieko daugiau.",
           "report_ok_items": "Kiekviena ataskaita WatchFor išvardija stebimus jutiklius su problema; įjungus – ir tvarkingus (pavadinimas, sritis, būsena), iki 10 KB. Išjungus – tik problemos ir skaičiai.",
           "poll_interval": "Kaip dažnai Home Assistant klausia WatchFor naujienų (kas 60 s – apie 1–2 užklausos per minutę).",
-          "restart_grace_minutes": "Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra.",
+          "restart_grace_minutes": "Ilgiausias laukimas po paleidimo iš naujo. Planinis paleidimas iš naujo atidaro tokio ilgio priežiūros langą, todėl įspėjimo nėra; jis baigiasi, kai tik Home Assistant vėl veikia. Patikros vertina, kai tik grįžta visi prieš tai veikę prietaisai, vėliausiai po šio laiko.",
           "unavailable_minutes": "Prietaisų būklė laiko prietaisą dingusiu, kai jis tiek laiko nepasiekiamas.",
           "include_unknown": "Kai kurios integracijos dingusį prietaisą rodo kaip „nežinoma“, o ne „nepasiekiama“.",
           "battery_threshold": "Baterija, kurios įkrova tokia ar mažesnė, laikoma senkančia.",
@@ -501,7 +501,10 @@
       "attribute_private": "Vietos atributų (platuma, adresas, …) stebėti negalima – jie išeitų iš namų.",
       "target_required": "Pasirinkite bent vieną subjektą, prietaisą, sritį, aukštą, etiketę ar integraciją.",
       "critical_above_low": "Kritinė riba negali būti didesnė už senkančios baterijos ribą.",
-      "safety_below_critical": "Saugumo jutiklių riba negali būti mažesnė už kritinę ribą."
+      "safety_below_critical": "Saugumo jutiklių riba negali būti mažesnė už kritinę ribą.",
+      "value_number": "Įveskite skaičių, pvz., 20 arba 4,5.",
+      "value_required": "Užpildykite šį lauką.",
+      "too_long": "Per ilga. Sutrumpinkite."
     },
     "abort": {
       "ai_done": "Nieko nepakeista. WatchFor įrankiai lieka pasiekiami jūsų AI asistentui.",

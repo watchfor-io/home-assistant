@@ -7,6 +7,7 @@
  * the payload, so the tile moves every minute without a new status push.
  */
 
+import { statusWords } from "./status-words";
 import { css, html, type TemplateResult } from "lit";
 import { formatPercent, nf } from "./format";
 import type { HostStrings } from "./host-i18n";
@@ -127,7 +128,8 @@ export function gbText(bytes: number | null | undefined, numLoc?: string): strin
 }
 
 export function pctText(v: number | null | undefined, numLoc?: string, lang?: string): string {
-  return formatPercent(v ?? null, numLoc, lang) ?? "—";
+  // 0.7.1: no reading is said in words ("No report yet"), never a bare "—".
+  return formatPercent(v ?? null, numLoc, lang) ?? statusWords(lang).noReport;
 }
 
 /** "15 min", "1 h", "1 h 30 min" ("" for at once). */
@@ -210,7 +212,7 @@ export function renderHostTile(view: HostView, hs: HostStrings, numLoc: string |
   return html`<button class="kpi host-tile tone-${tileTone(view)}" aria-haspopup="dialog" aria-label=${hs.tileLabel(values)} @click=${open}>
     <span class="k-top"><span class="k-icon">${icon(HOST_ICON)}</span><span class="k-title">${hs.tile}</span></span>
     ${unreadable
-      ? html`<span class="k-value">${view.host.unavailable ? hs.cantRead : "—"}</span><span class="k-sub">${why}</span>`
+      ? html`<span class="k-value">${view.host.unavailable ? hs.cantRead : statusWords(lang).noReport}</span><span class="k-sub">${why}</span>`
       : html`<span class="hbars" aria-hidden="true">
           ${rows.map(
             ([kind, label, v]) => html`<span class="hb tone-${barTone(view, kind, v)}">
@@ -252,7 +254,8 @@ export function hostMatches(view: HostView, words: readonly string[], hs: HostSt
 
 /**
  * The Host tile's bars, and the top row with six tiles: one row on a wide screen, 2 × 3 below ~1280 px, 3 × 2 on
- * a phone (never 5 + 1). Seven (with an expiring certificate): 4 + 3.
+ * a phone (never 5 + 1). Seven (with an expiring certificate): 4 + 3; in a narrow panel 3 + 3 + 1 and on a phone
+ * 2 + 2 + 2 + 1, the last a whole row.
  */
 export const hostStyles = css`
   .host-tile .hbars {
@@ -302,6 +305,15 @@ export const hostStyles = css`
   @container (max-width: 1040px) {
     .kpis.n6 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  /* 0.7.1: seven in a narrow panel: 3 + 3 and the last a whole row (four columns were too narrow for their words). */
+  @container (max-width: 760px) {
+    .kpis.n7 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .kpis.n7 > :last-child {
+      grid-column: 1 / -1;
     }
   }
   @container (max-width: 540px) {

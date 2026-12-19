@@ -117,7 +117,9 @@ from .const import (
 from .discovery import watch_name
 from .fixes import Fix, apply_fixes, forget_fixed
 from .home import has_home
+from .quiet import async_quiet_reload, mark_quiet
 from .repairs import SensorSteps
+from .watch_edit import check_watch, stored_watch, target_error
 from .watches import (
     CONDITION_ABOVE,
     CONDITION_ATTRIBUTE_IS,
@@ -128,14 +130,12 @@ from .watches import (
     CONDITION_STATE_NOT,
     CONDITION_UNAVAILABLE,
     CONDITIONS,
-    LOCATION_ATTRIBUTES,
     TRIGGER_AUTOMATION,
     TRIGGER_EVENT,
     TRIGGER_STATE,
     CustomEvaluator,
     WatchSpec,
     describe_rule,
-    has_target,
     integration_device_counts,
     resolve_entities,
     watch_has_sensitive,
@@ -359,6 +359,9 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         """
         before = self.config_entry.options
         changed = {k for k in {*data, *before} if data.get(k) != before.get(k)}
+        if changed and not changed <= IN_PLACE_OPTIONS:
+            # Home Assistant reloads the entry: its entities keep their state.
+            mark_quiet(self.hass, self.config_entry.entry_id)
         if changed and changed <= IN_PLACE_OPTIONS:
             self.automatic_reload = False
             runtime = getattr(self.config_entry, "runtime_data", None)
@@ -381,7 +384,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         ):
             # Only a sensor of an empty area forgotten: no options change to
             # reload on, so reload here.
-            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            async_quiet_reload(self.hass, entry.entry_id)
         return self.async_create_entry(data=options)
 
     def _loaded(self) -> bool:
@@ -433,12 +436,8 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         if user_input is not None:
             target = user_input.get("target") or {}
             integration = (user_input.get("integration") or "").strip()
-            if (
-                not has_target(target)
-                and not integration
-                and user_input["condition"] != CONDITION_HAPPENS_BY
-            ):
-                errors["target"] = "target_required"
+            if code := target_error(target, integration, user_input["condition"]):
+                errors["target"] = code
             else:
                 self._draft.update(user_input)
                 self._draft["target"] = target
@@ -525,8 +524,17 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 user_input["value"] = str(user_input.pop(value_key))
             if user_input.get("gone_action") == "default":
                 user_input["gone_action"] = ""
-            if str(user_input.get("attribute", "")).casefold() in LOCATION_ATTRIBUTES:
-                errors["attribute"] = "attribute_private"
+            # The same checks as the dashboard's editor (watch_edit.py), for
+            # the fields this step shows.
+            _, found = check_watch({**self._draft, **user_input})
+            errors = {
+                field: code
+                for field, code in found.items()
+                if field in ("value", "attribute")
+            }
+            if errors:
+                if "value" in errors:
+                    errors[value_key] = errors.pop("value")
             else:
                 self._draft.update(user_input)
                 return await self.async_step_watch_confirm()
@@ -685,12 +693,9 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         """Show the plain-language rule; save adds it to the home's checks."""
         draft = dict(self._draft)
         draft.setdefault("id", self._editing or uuid.uuid4().hex[:12])
-        if has_target(draft.get("target") or {}) or draft.get("integration"):
-            # Something to watch again: no longer waiting for a sensor.
-            draft["waiting"] = False
-            draft.pop("waiting_for", None)
-            draft.pop("waiting_since", None)
-        spec = WatchSpec.from_dict(draft)
+        # As the dashboard's editor keeps it (watch_edit.py).
+        stored = stored_watch(draft)
+        spec = WatchSpec.from_dict(stored)
         ids = resolve_entities(self.hass, spec.target, spec.integration)
         preview = describe_rule(self.hass, spec, ids)
         if user_input is not None:
@@ -699,9 +704,6 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 for w in self.config_entry.options.get(CONF_WATCHES) or []
                 if w["id"] != spec.id
             ]
-            stored = {
-                k: v for k, v in draft.items() if k in WatchSpec.__dataclass_fields__
-            }
             # The reload sends the home's new list of checks.
             return self.async_create_entry(
                 data={**self.config_entry.options, CONF_WATCHES: [*watches, stored]}

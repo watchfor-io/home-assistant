@@ -258,6 +258,11 @@ describe("incident colours follow WatchFor's severity", () => {
     expect(isCritical("critical")).toBe(true);
     // Older data without a severity stays red.
     expect(isCritical(null)).toBe(true);
+    expect(isCritical(undefined)).toBe(true);
+    expect(isCritical("")).toBe(true);
+    // QA r8: a low battery is "info": amber, like a warning (the history bars: only "critical" is down).
+    expect(isCritical("info")).toBe(false);
+    expect(isCritical("something new")).toBe(false);
     const make = (severity: string) =>
       baseFor(
         {
@@ -280,6 +285,13 @@ describe("incident colours follow WatchFor's severity", () => {
     const crit = make("critical");
     expect(itemIncidents(crit, crit.items[0]!)!.critical).toBe(true);
     expect(pulseState(crit).state).toBe("problem");
+    // Every severity: the item's chip and the hero's pulse (its words: "Problem" only when red).
+    for (const [severity, red] of [["critical", true], ["warning", false], ["info", false], ["", true]] as const) {
+      const b = make(severity);
+      expect(itemIncidents(b, b.items[0]!)!.critical, severity).toBe(red);
+      expect(pulseState(b).state, severity).toBe(red ? "problem" : "warning");
+      expect(t.pulse[pulseState(b).state], severity).toBe(red ? "Problem" : "Needs attention");
+    }
   });
 });
 

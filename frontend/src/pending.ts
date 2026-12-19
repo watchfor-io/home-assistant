@@ -7,7 +7,9 @@
 import { clockTime } from "./format";
 import type { GoneStrings } from "./gone-i18n";
 import type { Strings } from "./i18n";
+import { type BackUnit, restartStrings } from "./restart-i18n";
 import type { HassLocale, WfWatch } from "./types";
+import { notSeenYet } from "./watch-names";
 
 /** The reasons the integration sends (watches.py PENDING_*). */
 export const PENDING_CODES = [
@@ -26,7 +28,24 @@ export const PENDING_CODES = [
   "waiting_for_slot",
 ] as const;
 
-type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting">;
+type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors">;
+
+/**
+ * 0.7.1: a watch held after a restart, with a count of what it waits for ("9 of 12 devices back"); null without one (an
+ * older integration, a watch that counts nothing, or nothing to wait for).
+ */
+export function backCount(w: PendingWatch): { back: number; total: number; unit: BackUnit } | null {
+  if (w.pending !== "starting" || typeof w.back !== "number" || typeof w.total !== "number" || w.total <= 0) return null;
+  return { back: Math.max(0, Math.min(w.back, w.total)), total: w.total, unit: w.back_unit === "sensors" ? "sensors" : "devices" };
+}
+
+/** A held watch's tile after a restart: "Checking after restart · 9 of 12 devices back", else "Checks again at 19:42". */
+export function startingLine(w: PendingWatch, g: GoneStrings, lang: string, locale?: HassLocale, now = Date.now()): string {
+  const count = backCount(w);
+  if (count) return restartStrings(lang).checkingBack(count.back, count.total, count.unit);
+  const time = clockTime(w.pending_until ?? null, locale, now);
+  return time ? g.checkingFrom(time) : g.checkingSoon;
+}
 
 /** The short word for a tile or a row: "Checking", "Waiting for first check", "Waiting for a sensor", … */
 export function pendingShort(w: PendingWatch, g: GoneStrings, t: Strings): string {
@@ -45,14 +64,17 @@ export function watchStateWord(w: PendingWatch, state: string, t: Strings, g: Go
 
 /**
  * The full sentence for the dialog ("Home Assistant just started. System health is judged from 19:42, so a restart
- * can't raise a false alarm."), or null when the integration's own reason says it best.
+ * can't raise a false alarm."), or null when the integration's own reason says it best. 0.7.1: held after a restart
+ * with a count, in `lang`: judged once what reported before is back, the time the latest.
  */
-export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name: string, g: GoneStrings, locale?: HassLocale, now = Date.now()): string | null {
+export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name: string, g: GoneStrings, locale?: HassLocale, now = Date.now(), lang = "en"): string | null {
   switch (w.pending) {
     case "starting":
     case "zigbee_waiting": {
       if (w.pending === "zigbee_waiting") return w.reason || null;
       const time = clockTime(w.pending_until ?? null, locale, now);
+      const count = backCount(w);
+      if (count) return restartStrings(lang).pendBack(name, count.back, count.total, count.unit, time || null);
       return time ? g.pendStarting(name, time) : g.pendStartingNoTime(name);
     }
     case "first_check":
@@ -60,13 +82,16 @@ export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name:
     case "no_home":
       return g.pendNoHome;
     default:
-      return w.reason || null;
+      // 0.7.1 QA: "Not in Home Assistant right now (1): …" in the user's language when the sensors came with it.
+      return notSeenYet(w, lang) ?? (w.reason || null);
   }
 }
 
-/** The tile's subline for a watch held by the start ("System health: checking after restart, from 19:42"). */
-export function pendingTileNote(w: PendingWatch, name: string, g: GoneStrings, locale?: HassLocale, now = Date.now()): string | null {
+/**
+ * The tile's subline for a watch held by the start ("System health: checks again at 19:42"; 0.7.1, with a count:
+ * "Device health: checking after restart · 9 of 12 devices back").
+ */
+export function pendingTileNote(w: PendingWatch, name: string, g: GoneStrings, locale?: HassLocale, now = Date.now(), lang = "en"): string | null {
   if (w.pending !== "starting") return null;
-  const time = clockTime(w.pending_until ?? null, locale, now);
-  return `${name}: ${time ? g.checkingFrom(time) : g.checkingSoon}`;
+  return `${name}: ${startingLine(w, g, lang, locale, now)}`;
 }

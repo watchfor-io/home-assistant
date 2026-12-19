@@ -92,3 +92,41 @@ export function hassSignature(hass: HomeAssistant | undefined): string {
     hass.themes?.darkMode ? "d" : "l",
   ].join("|");
 }
+
+/**
+ * 0.7.1 QA: a state in Home Assistant's own words in the user's language ("closed" → "Uždaryta" for a Lithuanian
+ * user), for a state the integration sent raw. Home Assistant's `formatEntityState` on the entity (its translation
+ * key, its device class), else its translations by domain and device class, else the state as it came. The entity
+ * may be gone: then what is known of it (`hint`) stands in.
+ */
+export function formatEntityStateWord(
+  hass: HomeAssistant | undefined,
+  entityId: string,
+  state: string,
+  hint: { domain?: string | undefined; device_class?: string | undefined } = {},
+): string {
+  if (!hass || !state) return state;
+  const live = hass.states?.[entityId];
+  const deviceClass = hint.device_class || (typeof live?.attributes?.device_class === "string" ? live.attributes.device_class : "");
+  if (typeof hass.formatEntityState === "function") {
+    try {
+      const stateObj = { entity_id: entityId, state, ...live, attributes: { ...(live?.attributes ?? {}), ...(deviceClass ? { device_class: deviceClass } : {}) } };
+      const word = hass.formatEntityState({ ...stateObj, state }, state);
+      if (word) return word;
+    } catch {
+      // An older or partial frontend: its translations below.
+    }
+  }
+  const domain = hint.domain || entityId.split(".")[0] || "";
+  if (typeof hass.localize === "function" && domain) {
+    for (const key of [
+      deviceClass ? `component.${domain}.entity_component.${deviceClass}.state.${state}` : null,
+      `component.${domain}.entity_component._.state.${state}`,
+    ]) {
+      if (!key) continue;
+      const word = hass.localize(key);
+      if (word) return word;
+    }
+  }
+  return state;
+}

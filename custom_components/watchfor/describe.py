@@ -96,6 +96,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: {last} when last seen · offline {since}",
         "item_alarm_held": "{name}: alarm when last seen · offline {since}",
+        "say_no_incidents": "no open incidents",
+        "say_watches_ok": "all Home Assistant watches OK",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "smoke detected",
+        "detected_carbon_monoxide": "CO detected",
+        "detected_gas": "gas detected",
         "not_seen_yet": "Not in Home Assistant right now ({count}): {items}",
         "nothing_to_check": "Nothing to check",
         "note_turned_off": "Turned off ({count}): {items}",
@@ -148,6 +154,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Checking: Home Assistant just started. System health is judged from {time}, so a restart can't raise a false alarm",
         "checking_ha_starting": "Checking: Home Assistant is still starting. System health is judged 5 minutes after it has started",
         "checking_devices_after_start": "Checking: Home Assistant just started and devices are still reporting back. Device health is judged from {time}",
+        "checking_devices_back": "Checking: Home Assistant just restarted. Devices back: {back} of {total}. Device health is judged once all are back, at {time} at the latest",
         "system_ok": "No pending updates, repairs or failing integrations",
         "outside_not_public": "Home Assistant isn't reachable from the internet — that's normal and safe. Home Assistant reports to WatchFor by itself: a heartbeat tells WatchFor within minutes if Home Assistant, the power or the internet stops.",
         "rule_run_failed": "Problem reported",
@@ -273,6 +280,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items}: nėra ryšio",
         "item_alarm_last": "{name}: paskutinį kartą {last} · nėra ryšio {since}",
         "item_alarm_held": "{name}: paskutinį kartą aliarmas · nėra ryšio {since}",
+        "say_no_incidents": "atvirų incidentų nėra",
+        "say_watches_ok": "visi Home Assistant stebėjimai tvarkoje",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "aptikti dūmai",
+        "detected_carbon_monoxide": "aptiktas CO",
+        "detected_gas": "aptiktos dujos",
         "not_seen_yet": "Šiuo metu nėra Home Assistant ({count}): {items}",
         "nothing_to_check": "Nėra ką tikrinti",
         "note_turned_off": "Išjungti ({count}): {items}",
@@ -325,6 +338,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Tikrinama: Home Assistant ką tik paleistas. Sistemos būklė vertinama nuo {time}, kad paleidimas iš naujo nesukeltų netikro aliarmo",
         "checking_ha_starting": "Tikrinama: Home Assistant dar paleidžiamas. Sistemos būklė vertinama praėjus 5 minutėms po paleidimo",
         "checking_devices_after_start": "Tikrinama: Home Assistant ką tik paleistas, prietaisai dar jungiasi. Prietaisų būklė vertinama nuo {time}",
+        "checking_devices_back": "Tikrinama: Home Assistant ką tik paleistas iš naujo. Grįžo prietaisų: {back} iš {total}. Prietaisų būklė bus įvertinta, kai grįš visi, vėliausiai {time}",
         "system_ok": "Nėra laukiančių atnaujinimų, remontų ar neveikiančių integracijų",
         "outside_not_public": "Home Assistant nepasiekiamas iš interneto – tai normalu ir saugu. Home Assistant pats praneša WatchFor: gyvybės signalas per kelias minutes praneš, jei sustos Home Assistant, dings elektra ar internetas.",
         "outside_ask": "Home Assistant turi interneto adresą ({url}). Jei norite, WatchFor tikrinimo serveriai gali jį vieną kartą patikrinti iš išorės – pažymėkite langelį žemiau.",
@@ -450,6 +464,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: zuletzt {last} · offline {since}",
         "item_alarm_held": "{name}: zuletzt Alarm · offline {since}",
+        "say_no_incidents": "keine offenen Vorfälle",
+        "say_watches_ok": "alle Home-Assistant-Überwachungen in Ordnung",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "Rauch erkannt",
+        "detected_carbon_monoxide": "CO erkannt",
+        "detected_gas": "Gas erkannt",
         "not_seen_yet": "Gerade nicht in Home Assistant ({count}): {items}",
         "nothing_to_check": "Nichts zu prüfen",
         "note_turned_off": "Deaktiviert ({count}): {items}",
@@ -502,6 +522,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Wird geprüft: Home Assistant wurde gerade gestartet. Der Systemzustand wird ab {time} bewertet, damit ein Neustart keinen Fehlalarm auslöst",
         "checking_ha_starting": "Wird geprüft: Home Assistant startet noch. Der Systemzustand wird 5 Minuten nach dem Start bewertet",
         "checking_devices_after_start": "Wird geprüft: Home Assistant wurde gerade gestartet, Geräte melden sich noch zurück. Der Gerätezustand wird ab {time} bewertet",
+        "checking_devices_back": "Wird geprüft: Home Assistant wurde gerade neu gestartet. Geräte zurück: {back} von {total}. Der Gerätezustand wird bewertet, sobald alle zurück sind, spätestens um {time}",
         "system_ok": "Keine wartenden Updates, offenen Reparaturen oder fehlerhaften Integrationen",
         "outside_not_public": "Home Assistant ist aus dem Internet nicht erreichbar – das ist normal und sicher. Home Assistant meldet sich selbst bei WatchFor: Ein Heartbeat sagt WatchFor innerhalb von Minuten Bescheid, wenn Home Assistant, der Strom oder das Internet ausfällt.",
         "rule_run_failed": "Problem gemeldet",
@@ -627,6 +648,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: laatst gezien {last} · offline {since}",
         "item_alarm_held": "{name}: laatst gezien alarm · offline {since}",
+        "say_no_incidents": "geen open incidenten",
+        "say_watches_ok": "alle Home Assistant-controles in orde",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "rook gedetecteerd",
+        "detected_carbon_monoxide": "CO gedetecteerd",
+        "detected_gas": "gas gedetecteerd",
         "not_seen_yet": "Nu niet in Home Assistant ({count}): {items}",
         "nothing_to_check": "Niets te controleren",
         "note_turned_off": "Uitgeschakeld ({count}): {items}",
@@ -679,6 +706,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Bezig met controleren: Home Assistant is net gestart. De systeemstatus wordt beoordeeld vanaf {time}, zodat een herstart geen vals alarm geeft",
         "checking_ha_starting": "Bezig met controleren: Home Assistant start nog. De systeemstatus wordt 5 minuten na het starten beoordeeld",
         "checking_devices_after_start": "Bezig met controleren: Home Assistant is net gestart en apparaten melden zich nog. De apparaatstatus wordt beoordeeld vanaf {time}",
+        "checking_devices_back": "Bezig met controleren: Home Assistant is net opnieuw gestart. Apparaten terug: {back} van {total}. De apparaatstatus wordt beoordeeld zodra ze allemaal terug zijn, uiterlijk om {time}",
         "system_ok": "Geen wachtende updates, reparaties of falende integraties",
         "outside_not_public": "Home Assistant is niet bereikbaar vanaf het internet — dat is normaal en veilig. Home Assistant meldt zich zelf bij WatchFor: een heartbeat laat WatchFor binnen enkele minuten weten dat Home Assistant, de stroom of het internet is uitgevallen.",
         "rule_run_failed": "Probleem gemeld",
@@ -804,6 +832,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} hors ligne",
         "item_alarm_last": "{name} : {last} au dernier relevé · hors ligne {since}",
         "item_alarm_held": "{name} : alarme au dernier relevé · hors ligne {since}",
+        "say_no_incidents": "aucun incident ouvert",
+        "say_watches_ok": "toutes les surveillances Home Assistant sont OK",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "fumée détectée",
+        "detected_carbon_monoxide": "CO détecté",
+        "detected_gas": "gaz détecté",
         "not_seen_yet": "Absents de Home Assistant pour l'instant ({count}) : {items}",
         "nothing_to_check": "Rien à vérifier",
         "note_turned_off": "Désactivés ({count}) : {items}",
@@ -856,6 +890,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Vérification : Home Assistant vient de démarrer. L'état du système est évalué à partir de {time}, pour qu'un redémarrage ne déclenche pas de fausse alerte",
         "checking_ha_starting": "Vérification : Home Assistant démarre encore. L'état du système est évalué 5 minutes après son démarrage",
         "checking_devices_after_start": "Vérification : Home Assistant vient de démarrer et les appareils se reconnectent. L'état des appareils est évalué à partir de {time}",
+        "checking_devices_back": "Vérification : Home Assistant vient de redémarrer. Appareils de retour : {back} sur {total}. L'état des appareils est évalué dès qu'ils sont tous de retour, au plus tard à {time}",
         "system_ok": "Aucune mise à jour en attente, aucune correction ni intégration en échec",
         "outside_not_public": "Home Assistant n'est pas accessible depuis Internet — c'est normal et sûr. Home Assistant donne lui-même de ses nouvelles à WatchFor : un signal de vie (heartbeat) prévient WatchFor en quelques minutes si Home Assistant s'arrête ou si le courant ou Internet est coupé.",
         "rule_run_failed": "Problème signalé",
@@ -981,6 +1016,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items}: brak połączenia",
         "item_alarm_last": "{name}: ostatnio {last} · brak połączenia {since}",
         "item_alarm_held": "{name}: ostatnio alarm · brak połączenia {since}",
+        "say_no_incidents": "brak otwartych incydentów",
+        "say_watches_ok": "wszystkie obserwacje Home Assistant w porządku",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "wykryto dym",
+        "detected_carbon_monoxide": "wykryto CO",
+        "detected_gas": "wykryto gaz",
         "not_seen_yet": "Chwilowo nie ma w Home Assistant ({count}): {items}",
         "nothing_to_check": "Nie ma czego sprawdzać",
         "note_turned_off": "Wyłączone ({count}): {items}",
@@ -1033,6 +1074,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Sprawdzanie: Home Assistant właśnie się uruchomił. Stan systemu jest oceniany od {time}, aby restart nie wywołał fałszywego alarmu",
         "checking_ha_starting": "Sprawdzanie: Home Assistant wciąż się uruchamia. Stan systemu jest oceniany 5 minut po uruchomieniu",
         "checking_devices_after_start": "Sprawdzanie: Home Assistant właśnie się uruchomił, urządzenia jeszcze się zgłaszają. Stan urządzeń jest oceniany od {time}",
+        "checking_devices_back": "Sprawdzanie: Home Assistant właśnie się zrestartował. Urządzenia z powrotem: {back} z {total}. Stan urządzeń zostanie oceniony, gdy wrócą wszystkie, najpóźniej o {time}",
         "system_ok": "Brak oczekujących aktualizacji, problemów do naprawy i niedziałających integracji",
         "outside_not_public": "Home Assistant nie jest osiągalny z internetu – to normalne i bezpieczne. Home Assistant sam zgłasza się do WatchFor: dzięki sygnałowi życia (heartbeat) WatchFor w ciągu kilku minut wykryje, że Home Assistant przestał działać albo zabrakło prądu lub internetu.",
         "rule_run_failed": "Zgłoszono problem",
@@ -1158,6 +1200,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sin conexión",
         "item_alarm_last": "{name}: {last} la última vez · sin conexión {since}",
         "item_alarm_held": "{name}: alarma la última vez · sin conexión {since}",
+        "say_no_incidents": "ningún incidente abierto",
+        "say_watches_ok": "todas las vigilancias de Home Assistant bien",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "humo detectado",
+        "detected_carbon_monoxide": "CO detectado",
+        "detected_gas": "gas detectado",
         "not_seen_yet": "Ahora no están en Home Assistant ({count}): {items}",
         "nothing_to_check": "Nada que comprobar",
         "note_turned_off": "Desactivados ({count}): {items}",
@@ -1210,6 +1258,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Comprobando: Home Assistant acaba de iniciarse. El estado del sistema se evalúa desde las {time}, para que un reinicio no dé una falsa alarma",
         "checking_ha_starting": "Comprobando: Home Assistant aún se está iniciando. El estado del sistema se evalúa 5 minutos después de iniciarse",
         "checking_devices_after_start": "Comprobando: Home Assistant acaba de iniciarse y los dispositivos aún se están reconectando. El estado de los dispositivos se evalúa desde las {time}",
+        "checking_devices_back": "Comprobando: Home Assistant acaba de reiniciarse. Dispositivos de vuelta: {back} de {total}. El estado de los dispositivos se evalúa en cuanto vuelvan todos, a más tardar a las {time}",
         "system_ok": "Sin actualizaciones pendientes, reparaciones ni integraciones con fallos",
         "outside_not_public": "Home Assistant no es accesible desde internet, y eso es normal y seguro. Home Assistant informa a WatchFor por su cuenta: un latido avisa a WatchFor en pocos minutos si Home Assistant deja de funcionar, se va la luz o se cae internet.",
         "rule_run_failed": "Problema notificado",
@@ -1335,6 +1384,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sem ligação",
         "item_alarm_last": "{name}: {last} da última vez · sem ligação {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem ligação {since}",
+        "say_no_incidents": "nenhum incidente aberto",
+        "say_watches_ok": "todas as vigilâncias do Home Assistant OK",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "fumo detetado",
+        "detected_carbon_monoxide": "CO detetado",
+        "detected_gas": "gás detetado",
         "not_seen_yet": "Neste momento não estão no Home Assistant ({count}): {items}",
         "nothing_to_check": "Nada para verificar",
         "note_turned_off": "Desativados ({count}): {items}",
@@ -1387,6 +1442,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "A verificar: o Home Assistant acabou de arrancar. O estado do sistema é avaliado a partir das {time}, para que um reinício não dê um falso alarme",
         "checking_ha_starting": "A verificar: o Home Assistant ainda está a arrancar. O estado do sistema é avaliado 5 minutos depois de arrancar",
         "checking_devices_after_start": "A verificar: o Home Assistant acabou de arrancar e os dispositivos ainda estão a reconectar. O estado dos dispositivos é avaliado a partir das {time}",
+        "checking_devices_back": "A verificar: o Home Assistant acabou de reiniciar. Dispositivos de volta: {back} de {total}. O estado dos dispositivos é avaliado assim que voltarem todos, o mais tardar às {time}",
         "system_ok": "Sem atualizações nem correções pendentes, nem integrações com falhas",
         "outside_not_public": "O Home Assistant não está acessível a partir da internet — isso é normal e seguro. O Home Assistant reporta ao WatchFor por si próprio: um sinal de vida avisa o WatchFor em poucos minutos se o Home Assistant parar ou se faltar a luz ou a internet.",
         "rule_run_failed": "Problema reportado",
@@ -1512,6 +1568,12 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sem conexão",
         "item_alarm_last": "{name}: {last} da última vez · sem conexão {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem conexão {since}",
+        "say_no_incidents": "nenhum incidente aberto",
+        "say_watches_ok": "todos os monitoramentos do Home Assistant OK",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "fumaça detectada",
+        "detected_carbon_monoxide": "CO detectado",
+        "detected_gas": "gás detectado",
         "not_seen_yet": "Fora do Home Assistant no momento ({count}): {items}",
         "nothing_to_check": "Nada para verificar",
         "note_turned_off": "Desativados ({count}): {items}",
@@ -1564,6 +1626,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_after_start": "Verificando: o Home Assistant acabou de iniciar. O estado do sistema é avaliado a partir das {time}, para que um reinício não gere um alarme falso",
         "checking_ha_starting": "Verificando: o Home Assistant ainda está iniciando. O estado do sistema é avaliado 5 minutos depois de iniciar",
         "checking_devices_after_start": "Verificando: o Home Assistant acabou de iniciar e os dispositivos ainda estão reconectando. O estado dos dispositivos é avaliado a partir das {time}",
+        "checking_devices_back": "Verificando: o Home Assistant acabou de reiniciar. Dispositivos de volta: {back} de {total}. O estado dos dispositivos é avaliado assim que todos voltarem, no máximo às {time}",
         "system_ok": "Nenhuma atualização pendente, reparo em aberto ou integração com falha",
         "outside_not_public": "O Home Assistant não pode ser acessado pela internet — isso é normal e seguro. O Home Assistant se reporta sozinho ao WatchFor: um heartbeat (sinal de vida) avisa o WatchFor em poucos minutos se o Home Assistant, a energia ou a internet cair.",
         "rule_run_failed": "Problema informado",
@@ -1872,6 +1935,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} battery-powered device",
             "other": "{n} battery-powered devices",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "your monitor is up",
+            "one": "{n} monitor is up",
+            "other": "all {n} monitors are up",
+        },
+        "say_down": {
+            "one": "{n} monitor down",
+            "other": "{n} monitors down",
+        },
+        "say_slow": {
+            "one": "{n} monitor slow",
+            "other": "{n} monitors slow",
+        },
+        "say_incidents": {
+            "one": "{n} open incident",
+            "other": "{n} open incidents",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home Assistant watch needs attention",
+            "other": "{n} Home Assistant watches need attention",
+        },
         "kind_leak": {"one": "{n} leak sensor", "other": "{n} leak sensors"},
         "kind_smoke": {
             "one": "{n} smoke, gas or CO alarm",
@@ -1954,6 +2039,33 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "few": "{n} prietaisai su baterijomis",
             "other": "{n} prietaisų su baterijomis",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "monitorius veikia",
+            "one": "visi {n} monitoriai veikia",
+            "few": "visi {n} monitoriai veikia",
+            "other": "visi {n} monitorių veikia",
+        },
+        "say_down": {
+            "one": "{n} monitorius neveikia",
+            "few": "{n} monitoriai neveikia",
+            "other": "{n} monitorių neveikia",
+        },
+        "say_slow": {
+            "one": "{n} monitorius lėtas",
+            "few": "{n} monitoriai lėti",
+            "other": "{n} monitorių lėti",
+        },
+        "say_incidents": {
+            "one": "{n} atviras incidentas",
+            "few": "{n} atviri incidentai",
+            "other": "{n} atvirų incidentų",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home Assistant stebėjimui reikia dėmesio",
+            "few": "{n} Home Assistant stebėjimams reikia dėmesio",
+            "other": "{n} Home Assistant stebėjimų reikia dėmesio",
+        },
         "kind_leak": {
             "one": "{n} nuotėkio jutiklis",
             "few": "{n} nuotėkio jutikliai",
@@ -2029,6 +2141,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} batteriebetriebenes Gerät",
             "other": "{n} batteriebetriebene Geräte",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "der Monitor läuft",
+            "one": "{n} Monitor läuft",
+            "other": "alle {n} Monitore laufen",
+        },
+        "say_down": {
+            "one": "{n} Monitor ausgefallen",
+            "other": "{n} Monitore ausgefallen",
+        },
+        "say_slow": {
+            "one": "{n} Monitor langsam",
+            "other": "{n} Monitore langsam",
+        },
+        "say_incidents": {
+            "one": "{n} offener Vorfall",
+            "other": "{n} offene Vorfälle",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home-Assistant-Überwachung braucht Aufmerksamkeit",
+            "other": "{n} Home-Assistant-Überwachungen brauchen Aufmerksamkeit",
+        },
         "kind_leak": {"one": "{n} Wassermelder", "other": "{n} Wassermelder"},
         "kind_smoke": {
             "one": "{n} Rauch-, Gas- oder CO-Melder",
@@ -2093,6 +2227,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} apparaat op batterij",
             "other": "{n} apparaten op batterij",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "de monitor is up",
+            "one": "{n} monitor is up",
+            "other": "alle {n} monitors zijn up",
+        },
+        "say_down": {
+            "one": "{n} monitor down",
+            "other": "{n} monitors down",
+        },
+        "say_slow": {
+            "one": "{n} monitor traag",
+            "other": "{n} monitors traag",
+        },
+        "say_incidents": {
+            "one": "{n} open incident",
+            "other": "{n} open incidenten",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home Assistant-controle vraagt aandacht",
+            "other": "{n} Home Assistant-controles vragen aandacht",
+        },
         "kind_leak": {"one": "{n} lekkagesensor", "other": "{n} lekkagesensoren"},
         "kind_smoke": {
             "one": "{n} rook-, gas- of CO-melder",
@@ -2156,6 +2312,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "battery_device": {
             "one": "{n} appareil sur batterie",
             "other": "{n} appareils sur batterie",
+        },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "le moniteur fonctionne",
+            "one": "{n} moniteur fonctionne",
+            "other": "les {n} moniteurs fonctionnent",
+        },
+        "say_down": {
+            "one": "{n} moniteur en panne",
+            "other": "{n} moniteurs en panne",
+        },
+        "say_slow": {
+            "one": "{n} moniteur lent",
+            "other": "{n} moniteurs lents",
+        },
+        "say_incidents": {
+            "one": "{n} incident ouvert",
+            "other": "{n} incidents ouverts",
+        },
+        "say_watches_failing": {
+            "one": "{n} surveillance Home Assistant demande de l'attention",
+            "other": "{n} surveillances Home Assistant demandent de l'attention",
         },
         "kind_leak": {"one": "{n} capteur de fuite", "other": "{n} capteurs de fuite"},
         "kind_smoke": {
@@ -2235,6 +2413,33 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "few": "{n} urządzenia na baterie",
             "many": "{n} urządzeń na baterie",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "monitor działa",
+            "one": "wszystkie {n} monitory działają",
+            "few": "wszystkie {n} monitory działają",
+            "many": "wszystkie {n} monitorów działa",
+        },
+        "say_down": {
+            "one": "{n} monitor nie działa",
+            "few": "{n} monitory nie działają",
+            "many": "{n} monitorów nie działa",
+        },
+        "say_slow": {
+            "one": "{n} monitor wolny",
+            "few": "{n} monitory wolne",
+            "many": "{n} monitorów wolnych",
+        },
+        "say_incidents": {
+            "one": "{n} otwarty incydent",
+            "few": "{n} otwarte incydenty",
+            "many": "{n} otwartych incydentów",
+        },
+        "say_watches_failing": {
+            "one": "{n} obserwacja Home Assistant wymaga uwagi",
+            "few": "{n} obserwacje Home Assistant wymagają uwagi",
+            "many": "{n} obserwacji Home Assistant wymaga uwagi",
+        },
         "kind_leak": {
             "one": "{n} czujnik zalania",
             "few": "{n} czujniki zalania",
@@ -2310,6 +2515,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} dispositivo con batería",
             "other": "{n} dispositivos con batería",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "el monitor funciona",
+            "one": "{n} monitor funciona",
+            "other": "los {n} monitores funcionan",
+        },
+        "say_down": {
+            "one": "{n} monitor caído",
+            "other": "{n} monitores caídos",
+        },
+        "say_slow": {
+            "one": "{n} monitor lento",
+            "other": "{n} monitores lentos",
+        },
+        "say_incidents": {
+            "one": "{n} incidente abierto",
+            "other": "{n} incidentes abiertos",
+        },
+        "say_watches_failing": {
+            "one": "{n} vigilancia de Home Assistant necesita atención",
+            "other": "{n} vigilancias de Home Assistant necesitan atención",
+        },
         "kind_leak": {"one": "{n} sensor de fuga", "other": "{n} sensores de fuga"},
         "kind_smoke": {
             "one": "{n} detector de humo, gas o CO",
@@ -2377,6 +2604,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} dispositivo a bateria",
             "other": "{n} dispositivos a bateria",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "o monitor funciona",
+            "one": "{n} monitor funciona",
+            "other": "os {n} monitores funcionam",
+        },
+        "say_down": {
+            "one": "{n} monitor em baixo",
+            "other": "{n} monitores em baixo",
+        },
+        "say_slow": {
+            "one": "{n} monitor lento",
+            "other": "{n} monitores lentos",
+        },
+        "say_incidents": {
+            "one": "{n} incidente aberto",
+            "other": "{n} incidentes abertos",
+        },
+        "say_watches_failing": {
+            "one": "{n} vigilância do Home Assistant precisa de atenção",
+            "other": "{n} vigilâncias do Home Assistant precisam de atenção",
+        },
         "kind_leak": {"one": "{n} sensor de fuga", "other": "{n} sensores de fuga"},
         "kind_smoke": {
             "one": "{n} detetor de fumo, gás ou CO",
@@ -2443,6 +2692,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "battery_device": {
             "one": "dispositivos com bateria: {n}",
             "other": "dispositivos com bateria: {n}",
+        },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "o monitor está funcionando",
+            "one": "{n} monitor está funcionando",
+            "other": "os {n} monitores estão funcionando",
+        },
+        "say_down": {
+            "one": "{n} monitor fora do ar",
+            "other": "{n} monitores fora do ar",
+        },
+        "say_slow": {
+            "one": "{n} monitor lento",
+            "other": "{n} monitores lentos",
+        },
+        "say_incidents": {
+            "one": "{n} incidente aberto",
+            "other": "{n} incidentes abertos",
+        },
+        "say_watches_failing": {
+            "one": "{n} monitoramento do Home Assistant precisa de atenção",
+            "other": "{n} monitoramentos do Home Assistant precisam de atenção",
         },
         "kind_leak": {
             "one": "{n} sensor de vazamento",
@@ -2674,19 +2945,70 @@ def _device_class(hass: HomeAssistant, entity_id: str) -> str | None:
 
 def state_label(hass: HomeAssistant, state: State) -> str:
     """Return the state as people see it in the UI (e.g. "Wet" for a leak)."""
+    return translate_state(hass, reading_of(hass, state))
+
+
+def reading_of(hass: HomeAssistant, state: State) -> dict[str, str]:
+    """A state with what translates it (0.7.1): kept with a held alarm, worded later.
+
+    The word is made when it is shown, in Home Assistant's language then (a
+    language switch never leaves an old-language word behind).
+    """
     entry = er.async_get(hass).async_get(state.entity_id)
     device_class = state.attributes.get("device_class")
+    return {
+        "kind": "state",
+        "state": state.state,
+        "domain": state.domain,
+        "platform": (entry.platform if entry else None) or "",
+        "translation_key": (entry.translation_key if entry else None) or "",
+        "device_class": str(device_class) if device_class else "",
+    }
+
+
+def translate_state(hass: HomeAssistant, reading: Mapping[str, str]) -> str:
+    """A kept state in Home Assistant's language now ("Wet"; raw when not loaded)."""
+    state = reading.get("state", "")
     try:
         return async_translate_state(
             hass,
-            state.state,
-            state.domain,
-            entry.platform if entry else None,
-            entry.translation_key if entry else None,
-            str(device_class) if device_class else None,
+            state,
+            reading.get("domain", ""),
+            reading.get("platform") or None,
+            reading.get("translation_key") or None,
+            reading.get("device_class") or None,
         )
     except Exception:  # noqa: BLE001 - translations not loaded: raw state
-        return state.state
+        return state
+
+
+# Binary sensors whose "on" Home Assistant words as a bare "Detected": we say what.
+DETECTED_CLASSES: Final = frozenset({"smoke", "carbon_monoxide", "gas"})
+
+
+def reading_word(hass: HomeAssistant, reading: Mapping[str, str]) -> str:
+    """A held alarm's reading in a word, in Home Assistant's language now.
+
+    "wet", "open", "-2 °C", "smoke detected" (smoke, CO and gas say what was
+    detected); "" when nothing was kept (an alarm kept before 0.7.1).
+    """
+    state = reading.get("state", "")
+    kind = reading.get("kind", "")
+    if not state or not kind:
+        return ""
+    if kind == "number":
+        unit = reading.get("unit", "")
+        return f"{state} {unit}" if unit else state
+    if kind != "state":
+        return state
+    device_class = reading.get("device_class", "")
+    if (
+        reading.get("domain") == "binary_sensor"
+        and state == "on"
+        and device_class in DETECTED_CLASSES
+    ):
+        return text(language(hass), f"detected_{device_class}")
+    return lower_state(translate_state(hass, reading))
 
 
 def value_label(hass: HomeAssistant, entity_ids: Iterable[str], value: str) -> str:

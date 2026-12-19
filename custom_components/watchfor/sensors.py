@@ -483,8 +483,10 @@ class SensorMemory:
     ``unavailable``: watch key → entity id → since when it can't report.
     ``alarm``: watch key → entity id → its last real reading, when that was
     the alarm (0.7): ``{"since": ISO, "text": "Bathroom leak sensor: wet",
-    "last": "wet"}`` (``last``: the reading in a word or two, for "wet when
-    last seen"; empty for a private sensor).
+    "last": "wet", "reading": {...}}``. ``reading`` (0.7.1) is the state and
+    what translates it (platform, translation key, device class, unit): the
+    word is made when shown, in the language then. ``last`` is the word it
+    was given (all an alarm kept by 0.7.0 has); empty for a private sensor.
     While the sensor can't report the alarm stands, also after a restart.
     """
 
@@ -499,7 +501,7 @@ class SensorMemory:
         self.notified: set[str] = set()
         self.covered: dict[str, list[str]] = {}
         self.unavailable: dict[str, dict[str, str]] = {}
-        self.alarm: dict[str, dict[str, dict[str, str]]] = {}
+        self.alarm: dict[str, dict[str, dict[str, Any]]] = {}
         self.loaded = False
 
     async def async_load(self) -> None:
@@ -547,6 +549,7 @@ class SensorMemory:
                         "since": str(a["since"]),
                         "text": str(a.get("text") or ""),
                         "last": str(a.get("last") or ""),
+                        "reading": _reading_row(a.get("reading")),
                     }
                     for e, a in v.items()
                     if isinstance(a, dict) and a.get("since")
@@ -654,22 +657,36 @@ class SensorMemory:
         if changed:
             self.save()
 
-    def alarm_facts(self, key: str) -> dict[str, tuple[datetime, str, str]]:
-        """A watch's sensors whose last real reading was the alarm: since when, what it said, its word."""
-        out: dict[str, tuple[datetime, str, str]] = {}
+    def alarm_facts(
+        self, key: str
+    ) -> dict[str, tuple[datetime, str, str, dict[str, str]]]:
+        """A watch's held alarms: since when, what it said, its word, its reading."""
+        out: dict[str, tuple[datetime, str, str, dict[str, str]]] = {}
         for entity_id, raw in (self.alarm.get(key) or {}).items():
             if (when := dt_util.parse_datetime(raw.get("since", ""))) is not None:
-                out[entity_id] = (when, raw.get("text", ""), raw.get("last", ""))
+                out[entity_id] = (
+                    when,
+                    raw.get("text", ""),
+                    raw.get("last", ""),
+                    _reading_row(raw.get("reading")),
+                )
         return out
 
     @callback
     def set_alarm(
-        self, key: str, alarm: Mapping[str, tuple[datetime, str, str]]
+        self,
+        key: str,
+        alarm: Mapping[str, tuple[datetime, str, str, Mapping[str, str]]],
     ) -> None:
         """Store a watch's held alarms (only when they changed)."""
         raw = {
-            e: {"since": t.isoformat(), "text": text, "last": last}
-            for e, (t, text, last) in alarm.items()
+            e: {
+                "since": t.isoformat(),
+                "text": text,
+                "last": last,
+                "reading": dict(reading),
+            }
+            for e, (t, text, last, reading) in alarm.items()
         }
         before = self.alarm.get(key) or {}
         if raw == before:
@@ -717,6 +734,13 @@ class SensorMemory:
                 del store[key]
         if before != (len(self.snapshots), len(self.gone), len(self.notified)):
             self.save()
+
+
+def _reading_row(raw: Any) -> dict[str, str]:
+    """A kept reading as strings; nothing when missing (an alarm kept by 0.7.0)."""
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k): str(v) for k, v in raw.items() if v is not None}
 
 
 DATA_MEMORY: Final = f"{DOMAIN}_sensor_memory"

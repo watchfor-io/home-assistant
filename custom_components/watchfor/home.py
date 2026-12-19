@@ -205,6 +205,8 @@ STORE_VERSION: Final = 1
 STORE_SAVE_DELAY: Final = 10.0
 
 SIGNAL_HOME_STATE: Final = "watchfor_home_state_{}"
+# 0.7.1: an alive ping got through (a restart's window can go at once).
+SIGNAL_HOME_ALIVE: Final = "watchfor_home_alive_{}"
 DATA_HOME_ALIVE: Final = f"{DOMAIN}_home_pingers"
 ISSUE_WAITING_FOR_SLOT: Final = "home_waiting_for_slot"
 ISSUE_UNMERGED: Final = "home_unmerged"
@@ -724,6 +726,13 @@ class _Carry:
     booted_at: datetime | None = None
     hold_until: datetime | None = None
     tracks: dict[str, _Track] = field(default_factory=dict)
+    # 0.7.1: the watches whose start hold ended early (what they read is back),
+    # and when Home Assistant had started (what reported since is back).
+    released: set[str] = field(default_factory=set)
+    ha_started_at: datetime | None = None
+    # When the entry unloaded: a setup later than the restart grace (one
+    # that failed, a disable and enable days apart) starts afresh.
+    written_at: datetime = field(default_factory=dt_util.utcnow)
 
 
 # The entries' carried state between unload and setup (a reload).
@@ -801,9 +810,16 @@ class HomeChannel:
         # drops late reports of the boots it saw replaced. A reload (options
         # saved) goes on with the same boot and count, and the last verdicts:
         # never a restart nor a burst of "unknown" for unchanged checks.
-        self._carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
+        carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
             self.entry.entry_id, None
         )
+        if (
+            carried is not None
+            and dt_util.utcnow() - carried.written_at > manager.restart_grace
+        ):
+            # Not a reload but a later start: a new boot, nothing carried.
+            carried = None
+        self._carried = carried
         self.boot = self._carried.boot if self._carried else secrets.token_urlsafe(16)
         self.seq = self._carried.seq if self._carried else 0
         # The start's hold goes on through a reload (set up while it lasted).
@@ -812,6 +828,8 @@ class HomeChannel:
             self._hold_floor = self._carried.hold_until
             if manager.booted_at is None:
                 manager.booted_at = self._carried.booted_at
+            manager.released = set(self._carried.released)
+            manager.ha_started_at = self._carried.ha_started_at
         self._store: Store[dict[str, Any]] = Store(
             self.hass, STORE_VERSION, f"{DOMAIN}.home_{self.entry.entry_id}"
         )
@@ -1083,6 +1101,9 @@ class HomeChannel:
             booted_at=self.manager.booted_at,
             hold_until=self._start_until(dt_util.utcnow()),
             tracks={k: replace(t) for k, t in self._tracks.items()},
+            released=set(self.manager.released),
+            ha_started_at=self.manager.ha_started_at,
+            written_at=dt_util.utcnow(),
         )
 
     def _save(self) -> None:
@@ -2118,6 +2139,23 @@ class HomeChannel:
             until = self._hold_floor
         return until if now < until else None
 
+    def hold_end(self) -> datetime | None:
+        """When the start's hold ends at the latest (None: not starting now)."""
+        return self._start_until(dt_util.utcnow())
+
+    def _released(self, key: str) -> bool:
+        """0.7.1: the start's hold ended early for this check's watch.
+
+        Everything it reads that reported before the restart is back, so its
+        verdict goes at once (the watch decides; see ``Evaluator.start_hold``).
+        """
+        released = self.manager.released
+        return bool(released) and any(
+            key in keys
+            for runner_key, keys in self.check_keys().items()
+            if runner_key in released
+        )
+
     def _held_at_start(self, check: Check, now: datetime) -> Check:
         """Never a "recovered" WatchFor didn't see, while Home Assistant starts.
 
@@ -2125,7 +2163,8 @@ class HomeChannel:
         stale (a Zigbee bridge still down reads as fine within its grace). A
         check whose last verdict sent was a problem stays "starting" until the
         start's hold ends, so WatchFor never resolves (and reopens) it. Any
-        check still "starting" says until when.
+        check still "starting" says until when (the latest). 0.7.1: the hold
+        ends early for a watch once what it reads is back.
         """
         until = self._start_until(now)
         if until is None:
@@ -2137,6 +2176,7 @@ class HomeChannel:
             check.status == STATUS_OK
             and track is not None
             and track.status == STATUS_PROBLEM
+            and not self._released(check.key)
         ):
             return replace(
                 check,
@@ -2964,6 +3004,7 @@ class HomeAlivePinger:
         self.last_ping = dt_util.utcnow()
         self.last_error = None
         self.heard(answer.alive_seconds, answer.home_state)
+        async_dispatcher_send(self.hass, SIGNAL_HOME_ALIVE.format(self.entry_id))
 
     @callback
     def heard(self, alive_seconds: int | None, state: str | None) -> None:

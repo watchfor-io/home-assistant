@@ -414,7 +414,7 @@ S = {
                     "send_entity_ids": "Tylko dla obserwacji ocenianych przez WatchFor (grupy czujników): raporty zawierają identyfikator encji każdego czujnika (np. binary_sensor.kitchen_leak), co pomaga wsparciu. Wyłączone: tylko klucz, którego nie da się odtworzyć (nazwy są nadal wysyłane).",
                     "poll_interval": "Jak często Home Assistant pyta WatchFor o nowości (co 60 s ≈ 1–2 zapytania na minutę).",
                     "silence_minutes": "Obserwacja „Home Assistant online” wysyła alert, gdy WatchFor nie dostaje żadnego sygnału przez tyle czasu. Przy tych ustawieniach i Twoim planie WatchFor wysyła alert po około {alive_detect} min bez kontaktu.",
-                    "restart_grace_minutes": "Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu.",
+                    "restart_grace_minutes": "Najdłuższe oczekiwanie po ponownym uruchomieniu. Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu; kończy się, gdy tylko Home Assistant znów działa. Kontrole oceniają, gdy tylko wrócą wszystkie urządzenia, które wcześniej były online, najpóźniej po tym czasie.",
                     "unavailable_minutes": "Kondycja urządzeń uznaje urządzenie za utracone, gdy jest niedostępne przez tyle czasu.",
                     "include_unknown": "Niektóre integracje pokazują „nieznany” zamiast „niedostępny”, gdy urządzenie zniknie.",
                     "battery_threshold": "Kondycja urządzeń wysyła alert, gdy bateria spadnie poniżej tej wartości.",
@@ -1460,6 +1460,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Połącz się ponownie, aby WatchFor mógł dodać ten dom: otwórz [WatchFor w Ustawienia › Urządzenia oraz usługi]({url}), wybierz ⋮ › **Zmień konfigurację** i zaloguj się jako właściciel lub administrator organizacji."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Wpisz liczbę, np. 20 lub 4,5."
+S["options"]["error"]["value_required"] = "Wypełnij to pole."
+S["options"]["error"]["too_long"] = "To jest za długie. Skróć to."
 
 if __name__ == "__main__":
     write_language("pl", S)

@@ -9,6 +9,7 @@ in Configure › Add a watch.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any
 
@@ -28,6 +29,22 @@ from .const import (
 from .coordinator import WatchForConfigEntry
 from .discovery import Suggestion, async_discover
 from .heartbeats import preset_label
+from .quiet import async_quiet_reload
+from .watch_edit import (
+    EDITABLE,
+    GONE_ACTIONS,
+    SEVERITIES,
+    STALE_BASES,
+    TRIGGERS,
+    async_state_choices,
+    check_watch,
+    clean_target,
+    editable,
+    entity_names,
+    shown_value,
+    stored_watch,
+)
+from .watches import CONDITIONS, WatchSpec, resolve_entities
 from .zigbee import async_find_coordinators
 
 LOGGER = logging.getLogger(__name__)
@@ -38,6 +55,9 @@ def async_setup_watches_ws(hass: HomeAssistant) -> None:
     """Register the commands."""
     websocket_api.async_register_command(hass, ws_catalog)
     websocket_api.async_register_command(hass, ws_add)
+    websocket_api.async_register_command(hass, ws_get)
+    websocket_api.async_register_command(hass, ws_states)
+    websocket_api.async_register_command(hass, ws_update)
 
 
 def _entry(hass: HomeAssistant, entry_id: str | None) -> WatchForConfigEntry | None:
@@ -164,5 +184,181 @@ def ws_add(
         label,
     )
     hass.config_entries.async_update_entry(entry, options=options)
-    hass.config_entries.async_schedule_reload(entry.entry_id)
+    async_quiet_reload(hass, entry.entry_id)
     connection.send_result(msg["id"], {"added": label})
+
+
+# ------------------------------------------------- edit a watch (0.7.1)
+
+
+def _watch(entry: WatchForConfigEntry, watch_id: str) -> dict[str, Any] | None:
+    """A watch of your own by its id, as the card has it or as the options do.
+
+    The card knows a watch by its status id ("watch_<id>", the watch's key);
+    the options keep "<id>". Either finds it.
+    """
+    return next(
+        (
+            dict(w)
+            for w in entry.options.get(CONF_WATCHES) or []
+            if isinstance(w, dict)
+            and w.get("id")
+            and watch_id in (w["id"], WatchSpec.from_dict(w).key)
+        ),
+        None,
+    )
+
+
+def _shown(watch: Mapping[str, Any]) -> dict[str, Any]:
+    """The editor's view of a watch, its id as the card knows it (round trips)."""
+    return {**editable(watch), "id": WatchSpec.from_dict(watch).key}
+
+
+def _choices() -> dict[str, list[str]]:
+    return {
+        "conditions": list(CONDITIONS),
+        "severities": list(SEVERITIES),
+        "gone_actions": list(GONE_ACTIONS),
+        "triggers": list(TRIGGERS),
+        "stale_bases": list(STALE_BASES),
+    }
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/watches/get",
+        probatio.Optional("entry_id"): str,
+        probatio.Required("watch_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_get(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """A watch of your own's settings, for the dashboard's editor.
+
+    Anyone may read them; only an administrator with a connection that may
+    change the home can save (``can_edit``, with the reason when not).
+    ``states``: what its sensors can be (``watchfor/watches/states``).
+    """
+    entry = _entry(hass, msg.get("entry_id"))
+    watch = _watch(entry, msg["watch_id"]) if entry is not None else None
+    if entry is None or watch is None:
+        connection.send_error(msg["id"], "not_found", "No such watch")
+        return
+    admin = connection.user is not None and connection.user.is_admin
+    writable = entry.runtime_data.can_change_home
+    shown = _shown(watch)
+    ids = resolve_entities(hass, shown["target"], shown["integration"])
+    shown["value"] = shown_value(hass, shown["condition"], ids, shown["value"])
+    reason = None
+    if not admin:
+        reason = "admin_only"
+    elif not writable:
+        reason = "read_only"
+    connection.send_result(
+        msg["id"],
+        {
+            "entry_id": entry.entry_id,
+            "watch": shown,
+            "choices": _choices(),
+            "can_edit": reason is None,
+            "reason": reason,
+            "entities": entity_names(hass, shown["target"]),
+            "states": await async_state_choices(hass, ids),
+        },
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/watches/states",
+        probatio.Optional("entry_id"): str,
+        probatio.Required("target"): dict,
+        probatio.Optional("integration", default=""): str,
+    }
+)
+@websocket_api.async_response
+async def ws_states(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """What the editor's chosen sensors can be, as Home Assistant says it.
+
+    Asked again whenever the sensors change in the editor: administrators
+    only (the editor is read-only for anyone else; ``get`` gives them the
+    watch's own sensors' states).
+    """
+    if _entry(hass, msg.get("entry_id")) is None:
+        connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
+        return
+    target = clean_target(msg["target"])
+    ids = resolve_entities(hass, target, msg["integration"])
+    connection.send_result(
+        msg["id"],
+        {
+            "entities": entity_names(hass, target),
+            **await async_state_choices(hass, ids),
+        },
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/watches/update",
+        probatio.Optional("entry_id"): str,
+        probatio.Required("watch_id"): str,
+        probatio.Required("watch"): dict,
+    }
+)
+@callback
+def ws_update(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Save a watch of your own from the dashboard (the options flow's checks).
+
+    Field errors come back as ``{"saved": false, "errors": {field: code}}``.
+    Saved: the options change and the entry reloads quietly; its check key
+    stays, so WatchFor's check (its history, an open alarm) is the same one.
+    """
+    entry = _entry(hass, msg.get("entry_id"))
+    watch = _watch(entry, msg["watch_id"]) if entry is not None else None
+    if entry is None or watch is None:
+        connection.send_error(msg["id"], "not_found", "No such watch")
+        return
+    if not entry.runtime_data.can_change_home:
+        connection.send_error(
+            msg["id"], "read_only", "The WatchFor connection is read-only"
+        )
+        return
+    fields = {k: v for k, v in msg["watch"].items() if k in EDITABLE}
+    cleaned, errors = check_watch({**editable(watch), **fields})
+    if errors:
+        connection.send_result(msg["id"], {"saved": False, "errors": errors})
+        return
+    stored = stored_watch(cleaned, previous=watch)
+    watches = [
+        stored if isinstance(w, dict) and w.get("id") == watch["id"] else w
+        for w in entry.options.get(CONF_WATCHES) or []
+    ]
+    if WatchSpec.from_dict(stored) == WatchSpec.from_dict(watch):
+        # Nothing that matters changed: no reload, nothing sent.
+        connection.send_result(msg["id"], {"saved": True, "watch": _shown(stored)})
+        return
+    LOGGER.info(
+        "Watch changed from the WatchFor dashboard by %s: %s",
+        connection.user.name if connection.user else "?",
+        stored.get("name"),
+    )
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_WATCHES: watches}
+    )
+    async_quiet_reload(hass, entry.entry_id)
+    connection.send_result(msg["id"], {"saved": True, "watch": _shown(stored)})

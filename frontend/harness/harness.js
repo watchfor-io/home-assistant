@@ -83,7 +83,7 @@ async function renderStrategy(viewIdx) {
   // The Certificates tab stays once it was generated, even if every certificate monitor is later deleted.
   const view = cfg.views[viewIdx] ?? { title: "Certificates & domains", sections: [{ cards: [{ type: "custom:watchfor-panel-card", part: "certificates" }] }] };
   haChrome(viewIdx, [...cfg.views.map((v) => v.title), ...(cfg.views[viewIdx] ? [] : [view.title])]);
-  root.className = "sections-view";
+  root.className = q.get("wide") === "1" ? "sections-view wide" : "sections-view";
   for (const section of view.sections) {
     for (const cc of section.cards) {
       const el = document.createElement(cc.type.replace("custom:", ""));

@@ -139,7 +139,7 @@ for (const [q, why] of [
 {
   const HELD = /wet when last seen · offline since \d{1,2}:\d{2}/i;
   const pg = await open("variant=cantcheck-held");
-  const tile = card(pg, 2).locator('button.wtile[data-watch="water"]');
+  const tile = card(pg, 2).locator('button.wtile[data-watch="watch_water"]');
   const tileText = await text(tile);
   check("held alarm: the Water leak tile is the alarm (red): 'Wet when last seen · offline since …' — never '1 offline' or 'Can't check'", ((await tile.getAttribute("class")) ?? "").includes("tone-error") && /Wet when last seen · offline since \d{1,2}:\d{2}/.test(tileText) && !/1 offline|can't check/i.test(tileText), `${await tile.getAttribute("class")} | ${tileText}`);
   const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
@@ -156,8 +156,9 @@ for (const [q, why] of [
   await pg.close();
   // The same words in Lithuanian (the reading as Home Assistant said it).
   const lt = await open("variant=cantcheck-held&lang=lt");
-  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="water"]'));
-  check("…lt: 'Paskutinį kartą: wet · be ryšio nuo …'", /Paskutinį kartą: wet · be ryšio nuo \d{1,2}:\d{2}/.test(ltTile), ltTile);
+  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="watch_water"]'));
+  // 0.7.1 QA: Home Assistant's own word for the user ("šlapias"), never the English "wet" beside Lithuanian.
+  check("…lt: 'Paskutinį kartą: šlapias · be ryšio nuo …'", /Paskutinį kartą: šlapias · be ryšio nuo \d{1,2}:\d{2}/.test(ltTile) && !/\bwet\b/.test(ltTile), ltTile);
   await lt.close();
 }
 
@@ -269,9 +270,10 @@ for (const [q, why] of [
     const heroCant = plus ? Number(plus[1]) + 1 : /can't check$/.test(h) ? 1 : Number(/(\d+) can't check/.exec(sl)?.[1] ?? 0);
     const tileCant = Number(/(\d+) can't check/.exec(ks)?.[1] ?? 0);
     const heroProblems = Number(/^(\d+) problems?/.exec(h)?.[1] ?? 0) + (/Also needs attention: Device health/.test(sl) ? 1 : 0);
-    const tileProblems = Number(/^(\d+) problems?$/.exec(kv)?.[1] ?? 0);
-    const heroHost = /Disk \d+% full/.test(`${h} ${sl}`) ? 1 : 0;
+    // 0.7.1 (owner): the tile's word is the hero's ("1 problem", "2 need attention"), the host included in it.
     const tileHost = /Host: /.test(ks) ? 1 : 0;
+    const tileProblems = Number(/^(\d+) (?:problems?|needs? attention)$/.exec(kv)?.[1] ?? 0) + Number(/(\d+) needs? attention/.exec(ks)?.[1] ?? 0) - tileHost;
+    const heroHost = /Disk \d+% full/.test(`${h} ${sl}`) ? 1 : 0;
     return { heroCant, tileCant, heroProblems, tileProblems, heroHost, tileHost, h, sl, kv, ks };
   };
   for (const q of ["variant=cantcheck", "variant=cantcheck-problem", "variant=cantcheck-warn", "variant=allok&host=disk"]) {
@@ -313,11 +315,12 @@ for (const [q, why] of [
     const mv = (await monitors.count()) ? await text(monitors.locator(".k-value")) : "";
     const ms = (await monitors.count()) ? await text(monitors.locator(".k-sub")) : "";
     const tiles =
-      Number(/^(\d+) problems?$/.exec(hv)?.[1] ?? 0) +
+      // 0.7.1 (owner): Home health's word is the hero's, the host counted in it ("1 needs attention · Host: …").
+      Number(/^(\d+) (?:problems?|needs? attention)$/.exec(hv)?.[1] ?? 0) +
+      Number(/(\d+) needs? attention/.exec(hsub)?.[1] ?? 0) +
       Number(/(\d+) can't check/.exec(hsub)?.[1] ?? 0) +
-      (/Host: /.test(hsub) ? 1 : 0) +
       Number(/^(\d+) down$/.exec(mv)?.[1] ?? 0) +
-      Number(/(\d+) needs? attention/.exec(ms)?.[1] ?? 0);
+      Number(/(\d+) needs? attention/.exec(`${mv} · ${ms}`)?.[1] ?? 0); // the value when nothing is down, else the line
     return { hero, badge, tiles, h, sl, hv, hsub, mv, ms };
   };
   const scenarios = [
@@ -349,6 +352,52 @@ for (const [q, why] of [
     check("…and opens its own dialog (details, Open in WatchFor)", /shop\.maplestreet\.studio certificate/.test(dlg) && /Open in WatchFor/.test(dlg), dlg.slice(0, 160));
   }
   await pg.close();
+}
+
+// ---------------------------------------------------------------- 0.7.1: the fold under the Monitors filter
+{
+  // The Monitors tile, its filter line and Needs attention count the folded certificate once, and the site's row
+  // says which certificate monitor is in it (one click to its own dialog).
+  const pg = await open("variant=homeinc");
+  const tileM = kpi(pg, "Monitors");
+  await tileM.first().click();
+  await pg.waitForTimeout(500);
+  const tileSub = `${await text(tileM.locator(".k-value"))} · ${await text(tileM.locator(".k-sub"))}`;
+  const line = await text(card(pg, 0).locator(".active-filter .mc"));
+  const badge = await text(card(pg, 2).locator(".att-panel .count"));
+  check("Monitors filter: the tile, its line and the badge all say 1 (the certificate counted with its site)", /1 needs attention/.test(tileSub) && /1 needs attention/.test(line) && badge === "1", `${tileSub} | ${line} | ${badge}`);
+  const fold = card(pg, 2).locator(".att-row", { hasText: "Shop" }).first().locator(".att-fold");
+  check("…the Shop row: 'Its certificate monitor: shop.maplestreet.studio certificate — SSL 9 d'", /^Its certificate monitor: shop\.maplestreet\.studio certificate — SSL 9 d$/.test(await text(fold)), await text(fold));
+  await fold.getByRole("button", { name: /shop\.maplestreet\.studio certificate/ }).click();
+  await pg.waitForTimeout(500);
+  const dlg = await text(pg.locator("watchfor-panel-card").locator("watchfor-detail dialog[open]").first());
+  check("…its name opens the certificate monitor's own dialog (Open in WatchFor there)", /shop\.maplestreet\.studio certificate/.test(dlg) && /Open in WatchFor/.test(dlg), dlg.slice(0, 140));
+  await pg.close();
+  // Its own incident: its own row, counted (nothing folded).
+  const lt = await open("variant=homeinc&lang=lt");
+  check("…lt: 'Jo sertifikato monitorius: …'", /^Jo sertifikato monitorius: shop\.maplestreet\.studio certificate/.test(await text(card(lt, 2).locator(".att-fold").first())), await text(card(lt, 2).locator(".att-fold").first()));
+  await lt.close();
+}
+
+// ---------------------------------------------------------------- 0.7.1: the dot and the words never disagree
+{
+  // Everything fine but a certificate in 21 days (the many-items home, 2560 wide): a calm amber dot, and the
+  // headline says what is coming up, never "All good". A home with nothing coming up: green, "All good".
+  const WANT = {
+    en: /^1 thing coming up: shop\.maplestreet\.studio — certificate expires in 21 days$/,
+    lt: /^1 dalykas artėja: shop\.maplestreet\.studio certificate — sertifikatas baigiasi po 21 dienos$/,
+    de: /^1 Sache steht an: shop\.maplestreet\.studio certificate — Zertifikat läuft in 21 Tagen ab$/,
+  };
+  for (const [lang, want] of Object.entries(WANT)) {
+    const pg = await open(`variant=allclear-many&lang=${lang}`, { width: 2560, height: 1400 });
+    const h = await head(pg);
+    const dot = await pulse(pg);
+    check(`2560/${lang}: amber dot, and the words say why ('${h}')`, dot.includes("s-warning") && want.test(h) && !/All good|Viskas gerai|Alles gut/.test(h), `${dot} | ${h}`);
+    await pg.close();
+  }
+  const ok = await open("variant=allok", { width: 2560, height: 1400 });
+  check("2560: nothing coming up: green and 'All good'", (await pulse(ok)).includes("s-ok") && (await head(ok)) === "All good", `${await pulse(ok)} | ${await head(ok)}`);
+  await ok.close();
 }
 
 await browser.close();
