@@ -206,6 +206,8 @@ S = {
             },
             "watch_details": {
                 "title": "Condition settings",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Below",
                     "above_value": "Above",
@@ -215,7 +217,6 @@ S = {
                     "for_minutes": "Lasts at least",
                     "stale_hours": "Silent for more than",
                     "stale_basis": "Count as a sign of life",
-                    "severity": "How urgent",
                 },
                 "data_description": {
                     "below_value": "A number in the entity's own unit, e.g. 20 for 20 %.",
@@ -225,22 +226,21 @@ S = {
                     "attribute": "As shown under Attributes in the entity's details.",
                     "for_minutes": "Ignore short blips: alert only when it lasts this long.",
                     "stale_basis": "What counts as the entity still being alive.",
-                    "severity": "Critical alerts can page you; warnings are quieter.",
                 },
             },
             "watch_schedule": {
                 "title": "Must happen by",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Deadline (every day)",
                     "trigger": "What has to happen",
                     "for_minutes": "Grace after the deadline",
-                    "severity": "How urgent",
                 },
                 "data_description": {
                     "deadline": "In Home Assistant's time zone.",
                     "trigger": "One of the picked automations runs, what you picked changes state, or a custom event fires.",
                     "for_minutes": "WatchFor alerts this many minutes after the deadline if it still hasn't happened.",
-                    "severity": "Critical alerts can page you; warnings are quieter.",
                 },
             },
             "watch_event": {
@@ -458,7 +458,6 @@ S = {
                 "event": "A custom event fires",
             }
         },
-        "severity": {"options": {"warning": "Warning", "critical": "Critical"}},
         "watch_action": {
             "options": {
                 "edit": "Edit",

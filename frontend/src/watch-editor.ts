@@ -25,6 +25,7 @@ import {
   errorText,
   firstError,
   hiddenErrors,
+  NAME_MAX,
   parseNumber,
   readOnlyReason,
   sensorMatches,
@@ -33,6 +34,7 @@ import {
   stateField,
   stateLabel,
   targetExtras,
+  userStateLabels,
   valueUnit,
   watchDraft,
   withCondition,
@@ -148,7 +150,7 @@ export class WatchforWatchEditor extends LitElement {
       this._undo = null;
       this._query = "";
       this._open = false;
-      this._states = this._baseStates = this.data.states ?? null;
+      this._states = this._baseStates = userStateLabels(this.data.states ?? null, this.hass);
       this._other = startsOther(this._states, this._draft.value);
     }
   }
@@ -179,7 +181,7 @@ export class WatchforWatchEditor extends LitElement {
       r = null;
     }
     if (asked !== this._statesAsked || !this._draft) return;
-    this._states = r;
+    this._states = userStateLabels(r, this.hass);
     if (startsOther(r, this._draft.value)) this._other = true;
   }
   get dirty(): boolean {
@@ -281,6 +283,8 @@ export class WatchforWatchEditor extends LitElement {
       return true;
     }
     const before = draftPayload(this._base);
+    // Its fields and buttons are off while it saves: a focus in them would fall to the page, so it goes back.
+    const focused = (this.renderRoot as ShadowRoot).activeElement as HTMLElement | null;
     this._busy = true;
     try {
       const r = await this._send(draftPayload(d));
@@ -293,6 +297,7 @@ export class WatchforWatchEditor extends LitElement {
       }
       this._done(r, "saved");
       this._undo = before;
+      if (focused?.id) void this._focus(focused.id);
       return true;
     } finally {
       this._busy = false;
@@ -415,9 +420,9 @@ export class WatchforWatchEditor extends LitElement {
     </div>`;
   }
 
-  private _text(id: string, field: keyof WatchDraft, opts: { inputmode?: string; narrow?: boolean; type?: string } = {}) {
+  private _text(id: string, field: keyof WatchDraft, opts: { inputmode?: string; narrow?: boolean; type?: string; maxlength?: number } = {}) {
     return (by: string | typeof nothing, invalid: boolean) => html`<input id=${id} class=${opts.narrow ? "narrow" : ""} type=${opts.type ?? "text"}
-      inputmode=${opts.inputmode ?? nothing} autocomplete="off" spellcheck="false"
+      inputmode=${opts.inputmode ?? nothing} maxlength=${opts.maxlength ?? nothing} autocomplete="off" spellcheck="false"
       .value=${String(this._draft![field])} aria-describedby=${by} aria-invalid=${invalid ? "true" : "false"} ?disabled=${this._busy}
       @input=${(e: Event) => this._set({ ...this._draft!, [field]: (e.target as HTMLInputElement).value }, id.slice(3))}
       @change=${() => this._check(id.slice(3))} />`;
@@ -449,8 +454,9 @@ export class WatchforWatchEditor extends LitElement {
         ? html`<ul class="chips">
             ${d.entities.map((id) => {
               const name = entityName(id, this.data?.entities, states);
+              // QA 0.7.1: one no longer in Home Assistant by the name it had, said removed (its id stays in the tooltip).
               return html`<li class="chip tone-neutral ${states[id] ? "" : "gone"}" title=${id}>
-                <span class="cn">${name}</span>
+                <span class="cn">${name}</span>${states[id] ? nothing : html` <span class="cg">${s.removedTag}</span>`}
                 <button class="x" type="button" aria-label=${s.remove(name)} ?disabled=${this._busy} @click=${() => this._remove(id)}>${icon(ICONS.close)}</button>
               </li>`;
             })}
@@ -535,7 +541,7 @@ export class WatchforWatchEditor extends LitElement {
     const unit = valueUnit(this._states, this._unit(d));
     const hidden = hiddenErrors(this._errors, f);
     return html`<div class="form">
-      ${this._field("we-name", s.name, this._text("we-name", "name"))}
+      ${this._field("we-name", s.name, this._text("we-name", "name", { maxlength: NAME_MAX }))}
       ${this._sensors(d, f)}
       ${this._field("we-condition", s.condition, this._select("we-condition", c.conditions, s.conditions, d.condition, (v) => {
         const next = withCondition(this._draft!, v);
@@ -561,7 +567,7 @@ export class WatchforWatchEditor extends LitElement {
       ${f.forMinutes
         ? this._field("we-for_minutes", f.forMinutes === "grace" ? s.grace : s.forMinutes, this._text("we-for_minutes", "forMinutes", { inputmode: "decimal", narrow: true }), f.forMinutes === "grace" ? "" : s.forHint, s.minutes)
         : nothing}
-      ${this._field("we-severity", s.severity, this._select("we-severity", c.severities, s.severities, d.severity, (v) => this._set({ ...this._draft!, severity: v }, "severity")), s.severityHint)}
+      ${this._urgency()}
       ${f.gone ? this._field("we-gone_action", s.gone, this._select("we-gone_action", c.gone_actions, s.goneActions, d.goneAction, (v) => this._set({ ...this._draft!, goneAction: v }, "gone_action"))) : nothing}
       ${this._failure !== null
         ? html`<p class="alert" role="alert">${icon(ICONS.warning)}<span>${this._failure || s.notSaved}${hidden.map((k) => html` ${errorText(this._errors[k]!, s)}`)}</span></p>`
@@ -578,6 +584,26 @@ export class WatchforWatchEditor extends LitElement {
           <button id="we-save" class="btn" type="button" ?disabled=${this._busy} @click=${() => void this.save()}>${this._busy ? t.saving : t.save}</button>
         </span>
       </div>
+    </div>`;
+  }
+
+  /**
+   * QA 0.7.1: how urgent its alerts are is set in WatchFor per group (Safety critical, the rest warnings, by default);
+   * the watch's own choice was never used, so it isn't offered. Its value stays (sent along as a hint).
+   */
+  private _urgencyText(): string {
+    const s = this._s;
+    return this.data?.urgency?.group === "safety" ? s.urgencySafety : s.urgencyWatches;
+  }
+
+  private _urgency(): TemplateResult {
+    const url = this.hass?.user?.is_admin ? this.data?.urgency?.url : null;
+    return html`<div class="field urgency" role="group" aria-labelledby="we-urgency">
+      <span class="k" id="we-urgency">${this._s.severity}</span>
+      <span class="hint">${this._urgencyText()}</span>
+      ${url
+        ? html`<a class="btn text sm go" href=${url} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${this._t.openInWatchfor}</a>`
+        : nothing}
     </div>`;
   }
 
@@ -602,7 +628,7 @@ export class WatchforWatchEditor extends LitElement {
     if (f.eventType) rows.push([s.eventType, d.eventType || dash]);
     if (f.value === "reach") rows.push([s.reachState, d.value ? stateLabel(this._states, d.value) : s.anyChange]);
     if (f.forMinutes) rows.push([f.forMinutes === "grace" ? s.grace : s.forMinutes, num(d.forMinutes, s.minutes)]);
-    rows.push([s.severity, choiceLabel(s.severities, d.severity)]);
+    rows.push([s.severity, this._urgencyText()]);
     if (f.gone) rows.push([s.gone, choiceLabel(s.goneActions, d.goneAction)]);
     return html`<p class="why" role="note">${icon(ICONS.lock)}<span>${why}</span></p>
       <dl class="ro">${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
@@ -635,6 +661,7 @@ export class WatchforWatchEditor extends LitElement {
         font-size: var(--wf-fs-s);
       }
       .field > label,
+      .field > .k,
       legend {
         font-weight: var(--wf-fw-medium);
         color: var(--wf-text);
@@ -737,8 +764,7 @@ export class WatchforWatchEditor extends LitElement {
         white-space: normal;
         color: var(--wf-text);
       }
-      .chips .chip.gone .cn {
-        text-decoration: line-through;
+      .chips .chip .cg {
         color: var(--wf-text2);
       }
       .chip .cn {
@@ -816,6 +842,10 @@ export class WatchforWatchEditor extends LitElement {
       .none {
         padding: 6px 2px;
         color: var(--wf-text2);
+      }
+      .urgency .go {
+        justify-self: start;
+        margin-inline-start: -8px;
       }
       .also {
         margin: 2px 0 0;

@@ -253,9 +253,10 @@ With "notification only" the watch waits at once and Repairs asks. The
 home's report carries `cause: sensors_gone` for that check and the Repairs
 link.
 
-**Behaviour change:** any custom watch now reports a problem, at its own
-severity, when one of its sensors has been unavailable for 15 minutes or
-more. A sensor whose integration is switched off counts the same way; only
+**Behaviour change:** any custom watch now reports a problem (as urgent as
+WatchFor sets its group: Safety critical, the rest warnings, changed in
+WatchFor › Home › Alerting) when one of its sensors has been unavailable for
+15 minutes or more. A sensor whose integration is switched off counts the same way; only
 a sensor you turned off yourself is left out.
 
 A monitor paused in WatchFor (by you, or by Home Assistant for a waiting
@@ -448,7 +449,7 @@ itself and keeps itself up to date.
 - **Status headline** that names the problem and its incident ("1 problem:
   Device health — 4 low batteries · incident open, acknowledged") next to a
   live status pulse in WatchFor's colours: red = something critical is wrong
-  (a monitor down, Home Assistant offline, a watch set to critical, a critical
+  (a monitor down, Home Assistant offline, a Safety watch such as a leak, a critical
   incident) and nobody acknowledged it, amber = a warning (a low battery, a
   door left open, backups) or a certificate/domain expiring within 30 days,
   blue = every open incident is acknowledged, green = all clear (also while

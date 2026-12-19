@@ -235,6 +235,8 @@ S = {
             },
             "watch_details": {
                 "title": "Ustawienia warunku",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Poniżej",
                     "above_value": "Powyżej",
@@ -244,7 +246,6 @@ S = {
                     "for_minutes": "Trwa co najmniej",
                     "stale_hours": "Brak danych dłużej niż",
                     "stale_basis": "Co liczy się jako oznaka życia",
-                    "severity": "Jak pilne",
                 },
                 "data_description": {
                     "below_value": "Liczba w jednostce encji, np. 20 dla 20%.",
@@ -254,22 +255,21 @@ S = {
                     "attribute": "Tak jak w sekcji „Atrybuty” w szczegółach encji.",
                     "for_minutes": "Ignoruj chwilowe wahania: alert tylko wtedy, gdy stan utrzymuje się tak długo.",
                     "stale_basis": "Po czym poznać, że encja wciąż działa.",
-                    "severity": "Alerty krytyczne mogą cię obudzić; ostrzeżenia są cichsze.",
                 },
             },
             "watch_schedule": {
                 "title": "Musi się wydarzyć do",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Termin (codziennie)",
                     "trigger": "Co ma się wydarzyć",
                     "for_minutes": "Zapas po terminie",
-                    "severity": "Jak pilne",
                 },
                 "data_description": {
                     "deadline": "W strefie czasowej Home Assistant.",
                     "trigger": "Uruchamia się jedna z wybranych automatyzacji, wybrany element zmienia stan lub wywoływane jest własne zdarzenie.",
                     "for_minutes": "WatchFor wyśle alert tyle minut po terminie, jeśli nadal nic się nie wydarzyło.",
-                    "severity": "Alerty krytyczne mogą cię obudzić; ostrzeżenia są cichsze.",
                 },
             },
             "watch_event": {
@@ -481,7 +481,6 @@ S = {
                 "event": "Wywoływane jest własne zdarzenie",
             }
         },
-        "severity": {"options": {"warning": "Ostrzeżenie", "critical": "Krytyczny"}},
         "watch_action": {
             "options": {
                 "edit": "Edytuj",

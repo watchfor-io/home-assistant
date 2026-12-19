@@ -507,6 +507,8 @@ export interface HomeAssistant {
   locale?: HassLocale;
   language?: string;
   states: Record<string, HassEntityLike>;
+  /** Home Assistant's entity registry (for display): a new object whenever it changes. */
+  entities?: Record<string, unknown>;
   /** Home Assistant's own state words in the user's language (2023.9+), and its translations. */
   formatEntityState?(stateObj: HassEntityLike, state?: string): string;
   localize?(key: string, ...args: unknown[]): string;

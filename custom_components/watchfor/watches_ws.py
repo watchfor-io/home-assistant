@@ -20,15 +20,21 @@ import probatio
 
 from .const import (
     ALL_PRESETS,
+    CONF_HOME,
     CONF_PRESETS,
+    CONF_SERVER,
     CONF_WATCHES,
+    DEFAULT_SERVER,
     DOMAIN,
     PRESET_ALIVE,
     PRESET_ZIGBEE,
+    home_url,
+    with_query,
 )
 from .coordinator import WatchForConfigEntry
 from .discovery import Suggestion, async_discover
 from .heartbeats import preset_label
+from .home import has_home, watch_group
 from .quiet import async_quiet_reload
 from .watch_edit import (
     EDITABLE,
@@ -242,6 +248,9 @@ async def ws_get(
     Anyone may read them; only an administrator with a connection that may
     change the home can save (``can_edit``, with the reason when not).
     ``states``: what its sensors can be (``watchfor/watches/states``).
+    ``urgency``: WatchFor sets how urgent per group, never from the watch's
+    own ``severity`` (QA 0.7.1): its group, and for an administrator the
+    home's Alerting tab.
     """
     entry = _entry(hass, msg.get("entry_id"))
     watch = _watch(entry, msg["watch_id"]) if entry is not None else None
@@ -258,15 +267,34 @@ async def ws_get(
         reason = "admin_only"
     elif not writable:
         reason = "read_only"
+    alerting = (
+        with_query(
+            home_url(
+                str(entry.data.get(CONF_SERVER) or DEFAULT_SERVER),
+                entry.data.get(CONF_HOME),
+            ),
+            tab="alerting",
+        )
+        if admin and has_home(entry)
+        else None
+    )
     connection.send_result(
         msg["id"],
         {
             "entry_id": entry.entry_id,
             "watch": shown,
+            "urgency": {
+                "group": watch_group(hass, WatchSpec.from_dict(watch)),
+                "url": alerting,
+            },
             "choices": _choices(),
             "can_edit": reason is None,
             "reason": reason,
-            "entities": entity_names(hass, shown["target"]),
+            "entities": entity_names(
+                hass,
+                shown["target"],
+                entry.runtime_data.heartbeats.gone.memory.snapshots,
+            ),
             "states": await async_state_choices(hass, ids),
         },
     )
@@ -293,7 +321,8 @@ async def ws_states(
     only (the editor is read-only for anyone else; ``get`` gives them the
     watch's own sensors' states).
     """
-    if _entry(hass, msg.get("entry_id")) is None:
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None:
         connection.send_error(msg["id"], "not_found", "WatchFor isn't loaded")
         return
     target = clean_target(msg["target"])
@@ -301,7 +330,9 @@ async def ws_states(
     connection.send_result(
         msg["id"],
         {
-            "entities": entity_names(hass, target),
+            "entities": entity_names(
+                hass, target, entry.runtime_data.heartbeats.gone.memory.snapshots
+            ),
             **await async_state_choices(hass, ids),
         },
     )

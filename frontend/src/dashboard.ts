@@ -5,13 +5,15 @@
  *   2. needs attention (each problem once) · home health (the Home Assistant watches)
  *   3. every monitor in a dense grid grouped by type (pinned favourites as large tiles)
  *   4. servers · certificates & domains (+ a full "Certificates & domains" view)
- * HA regenerates it when the entity registry changes; every panel updates live by itself.
+ * HA regenerates it when the entity registry changes and the layout would too (generatedLayout); every panel
+ * updates live by itself.
  */
 
 import { normalizeStrategyConfig } from "./config";
+import { languageOf } from "./ha";
 import { collectExpiries } from "./groups";
 import { strings } from "./i18n";
-import type { StatusPayload, StrategyConfig, StrategySection } from "./types";
+import type { HomeAssistant, StatusPayload, StrategyConfig, StrategySection } from "./types";
 
 type CardConfig = Record<string, unknown>;
 interface SectionConfig {
@@ -75,4 +77,43 @@ export function buildDashboard(config: StrategyConfig | undefined, payload: Stat
     });
   }
   return { title: "WatchFor", views };
+}
+
+/** The layout each dashboard was last generated with (its config as the key), once WatchFor had reported entries. */
+const generated = new Map<string, string>();
+/** As Home Assistant hands it to generate() (shouldRegenerate gets it raw): a legacy `{ type, options }` flattened. */
+const asGenerated = (config: StrategyConfig | undefined): StrategyConfig | undefined => {
+  const c = config as (StrategyConfig & { options?: unknown }) | undefined;
+  return c && Object.keys(c).length === 2 && c.options && typeof c.options === "object" ? ({ ...c, ...c.options, options: undefined } as StrategyConfig) : c;
+};
+const layoutKey = (config: StrategyConfig | undefined) => JSON.stringify(normalizeStrategyConfig(asGenerated(config)));
+
+/** The dashboard as generated now, remembered to tell later whether a registry change needs a new one. */
+export function generatedLayout(config: StrategyConfig | undefined, payload: StatusPayload | undefined, language: string) {
+  const layout = buildDashboard(config, payload, language);
+  if (payload?.entries?.length) generated.set(layoutKey(config), JSON.stringify(layout));
+  else generated.delete(layoutKey(config));
+  return layout;
+}
+
+/**
+ * QA 0.7.1: Home Assistant regenerates a strategy dashboard (every card new, an open dialog gone) whenever the entity
+ * registry changes. A watch renamed in the editor renames its entity a second after Save, so the editor vanished with
+ * its Undo. The layout comes from WatchFor's status alone: once WatchFor is set up, only a different layout (a section
+ * appears or goes) needs a new dashboard; before that, every change does (WatchFor's entities are being added).
+ */
+export function layoutChanged(config: StrategyConfig | undefined, payload: StatusPayload | undefined, language: string): boolean {
+  const last = generated.get(layoutKey(config));
+  if (last === undefined || !payload?.entries?.length) return true;
+  return last !== JSON.stringify(buildDashboard(asGenerated(config), payload, language));
+}
+
+/**
+ * The strategy's shouldRegenerate (Home Assistant 2026.7+ asks it on every hass change; without it, the entity
+ * registry alone decides): a new language, or the entity registry changed and the layout would differ.
+ */
+export function dashboardStale(config: StrategyConfig | undefined, oldHass: HomeAssistant, newHass: HomeAssistant, payload: StatusPayload | undefined): boolean {
+  if (languageOf(oldHass) !== languageOf(newHass)) return true;
+  if (oldHass.entities === newHass.entities) return false;
+  return layoutChanged(config, payload, languageOf(newHass));
 }

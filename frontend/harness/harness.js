@@ -84,15 +84,45 @@ async function renderStrategy(viewIdx) {
   const view = cfg.views[viewIdx] ?? { title: "Certificates & domains", sections: [{ cards: [{ type: "custom:watchfor-panel-card", part: "certificates" }] }] };
   haChrome(viewIdx, [...cfg.views.map((v) => v.title), ...(cfg.views[viewIdx] ? [] : [view.title])]);
   root.className = q.get("wide") === "1" ? "sections-view wide" : "sections-view";
-  for (const section of view.sections) {
-    for (const cc of section.cards) {
-      const el = document.createElement(cc.type.replace("custom:", ""));
-      el.setConfig(cc);
-      el.hass = hass;
-      root.append(el);
+  const mount = (view) => {
+    for (const section of view.sections) {
+      for (const cc of section.cards) {
+        const el = document.createElement(cc.type.replace("custom:", ""));
+        el.setConfig(cc);
+        el.hass = hass;
+        root.append(el);
+      }
     }
-  }
+  };
+  mount(view);
   window.__strategyConfig = cfg;
+  // As Home Assistant's dashboard panel (2026.12): every change hands it a new hass; it asks the strategy's
+  // shouldRegenerate (2026.7+), else compares its registry dependencies (?nohook=1: an HA without the hook), and 200 ms
+  // later builds every card anew, an open dialog in one of them gone with it.
+  let regen;
+  globalThis.__hassChanged = (patch) => {
+    const old = { ...hass };
+    Object.assign(hass, patch);
+    window.__hassChecks = (window.__hassChecks ?? 0) + 1;
+    const again = Strategy.shouldRegenerate && q.get("nohook") !== "1"
+      ? Strategy.shouldRegenerate({ type: "custom:watchfor" }, old, hass)
+      : Strategy.registryDependencies.some((k) => old[k] !== hass[k]);
+    for (const el of root.children) el.hass = hass;
+    if (!again) return;
+    clearTimeout(regen);
+    regen = setTimeout(async () => {
+      const next = await Strategy.generate({ type: "custom:watchfor" }, hass);
+      window.__regenerated = (window.__regenerated ?? 0) + 1;
+      root.replaceChildren();
+      mount(next.views[viewIdx] ?? view);
+      window.__strategyConfig = next;
+    }, 200);
+  };
+  // An entity renamed or added anywhere in Home Assistant (this panel, another tab, an integration).
+  globalThis.__registryChanged = () => {
+    window.__registryChanges = (window.__registryChanges ?? 0) + 1;
+    globalThis.__hassChanged({ entities: { ...hass.entities } });
+  };
 }
 
 const views = {

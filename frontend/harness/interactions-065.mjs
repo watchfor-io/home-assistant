@@ -377,7 +377,9 @@ async function leaves(pg, name, path) {
       (await ws.locator("watchfor-watch-editor").count()) === 1,
   );
   check("…in view, with its fields", (await ws.locator("watchfor-watch-editor #we-name").isVisible()) && (await ws.locator("watchfor-watch-editor #we-name").inputValue()) === "Water leak");
-  check("…no way out to Home Assistant but All settings", (await ws.locator("a").count()) === 0);
+  // QA 0.7.1: its one link is WatchFor's Alerting (how urgent is set there), in a new tab.
+  const links = await ws.locator("a").evaluateAll((as) => as.map((a) => `${a.getAttribute("href")}|${a.getAttribute("target")}`));
+  check("…no way out to Home Assistant but All settings", links.length === 1 && /^https:\/\/watchfor\.io\/.*tab=alerting\|_blank$/.test(links[0]), JSON.stringify(links));
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
   // "Home Assistant online" has nothing to change: no Edit.

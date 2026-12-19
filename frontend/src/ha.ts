@@ -112,7 +112,8 @@ export function formatEntityStateWord(
     try {
       const stateObj = { entity_id: entityId, state, ...live, attributes: { ...(live?.attributes ?? {}), ...(deviceClass ? { device_class: deviceClass } : {}) } };
       const word = hass.formatEntityState({ ...stateObj, state }, state);
-      if (word) return word;
+      // Its raw value back is no word: its translations below may have one.
+      if (word && word !== state) return word;
     } catch {
       // An older or partial frontend: its translations below.
     }

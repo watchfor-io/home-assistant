@@ -51,9 +51,6 @@ alive_description = "Alarmiert dich innerhalb von Minuten von außen, wenn Home 
 system_health_description = "Alarmiert, wenn Updates 2 Wochen lang warten, Reparaturen offen sind oder eine Integration nicht geladen werden kann."
 ignore_orphaned = "Geräte nicht laufender Integrationen ignorieren"
 ignore_orphaned_description = "Geräte einer deaktivierten, nicht geladenen oder entfernten Integration bleiben dauerhaft „Nicht verfügbar“: Das sind Überbleibsel, keine ausgefallenen Geräte."
-severity_description = (
-    "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser."
-)
 mcp_section = {
     "advanced": {
         "name": "Erweitert: alle WatchFor-Tools",
@@ -251,6 +248,8 @@ S = {
             },
             "watch_details": {
                 "title": "Einstellungen der Bedingung",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Unter",
                     "above_value": "Über",
@@ -260,7 +259,6 @@ S = {
                     "for_minutes": "Dauert mindestens",
                     "stale_hours": "Keine Meldung seit mehr als",
                     "stale_basis": "Als Lebenszeichen gilt",
-                    "severity": "Dringlichkeit",
                 },
                 "data_description": {
                     "below_value": "Eine Zahl in der Einheit der Entität, z. B. 20 für 20 %.",
@@ -270,22 +268,21 @@ S = {
                     "attribute": "So, wie es in den Details der Entität unter „Attribute“ steht.",
                     "for_minutes": "Kurze Aussetzer ignorieren: Nur alarmieren, wenn es so lange anhält.",
                     "stale_basis": "Woran zu erkennen ist, dass die Entität noch lebt.",
-                    "severity": severity_description,
                 },
             },
             "watch_schedule": {
                 "title": "Tägliche Frist",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Frist (jeden Tag)",
                     "trigger": "Was passieren muss",
                     "for_minutes": "Nachfrist",
-                    "severity": "Dringlichkeit",
                 },
                 "data_description": {
                     "deadline": "In der Zeitzone von Home Assistant.",
                     "trigger": "Eine der ausgewählten Automationen läuft, das Ausgewählte ändert seinen Zustand oder ein eigenes Ereignis wird ausgelöst.",
                     "for_minutes": "WatchFor alarmiert so viele Minuten nach der Frist, wenn es dann immer noch nicht passiert ist.",
-                    "severity": severity_description,
                 },
             },
             "watch_event": {
@@ -484,7 +481,6 @@ S = {
                 "event": "Ein eigenes Ereignis wird ausgelöst",
             }
         },
-        "severity": {"options": {"warning": "Warnung", "critical": "Kritisch"}},
         "watch_action": {
             "options": {
                 "edit": "Bearbeiten",

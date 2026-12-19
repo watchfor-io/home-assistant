@@ -1499,8 +1499,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
                 choices: EDIT_CHOICES,
                 can_edit: admin && !readOnly,
                 reason: !admin ? "admin_only" : readOnly ? "read_only" : null,
-                entities: (cfg.target.entity_id ?? []).map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? id })),
-                states: stateChoices(cfg.target.entity_id ?? [], hass.states, language),
+                entities: (cfg.target.entity_id ?? []).map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? REMEMBERED_NAMES[id] ?? id })),
+                states: stateChoices(cfg.target.entity_id ?? [], hass.states, SERVER_LANGUAGE()),
+                // QA 0.7.1: how urgent is WatchFor's, per group (water, smoke and door are Safety here).
+                urgency: { group: ["water", "smoke", "door"].includes(found.w.id) ? "safety" : "watches", url: admin ? "https://watchfor.io/dashboard/organization/homes/home-1?tab=alerting" : null },
               }),
             120,
           ),
@@ -1511,7 +1513,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         state.watchStates = [...(state.watchStates ?? []), msg];
         const ids = msg.target?.entity_id ?? [];
         return new Promise((res) =>
-          setTimeout(() => res({ entities: ids.map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? id })), ...stateChoices(ids, hass.states, language) }), 80),
+          setTimeout(() => res({ entities: ids.map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? REMEMBERED_NAMES[id] ?? id })), ...stateChoices(ids, hass.states, SERVER_LANGUAGE()) }), 80),
         );
       }
       if (msg.type === "watchfor/watches/update") {
@@ -1523,11 +1525,23 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         const { watch, errors } = checkWatch({ ...editedWatch(found.w, edited), ...msg.watch, id: `watch_${found.w.id}` });
         if (Object.keys(errors).length) return new Promise((res) => setTimeout(() => res({ saved: false, errors }), 150));
         edited.set(found.w.id, watch);
-        // The integration reloads quietly: the watch's new name (and how urgent) come with the next status.
-        found.w.name = watch.name;
-        found.w.severity = watch.severity;
-        entries = JSON.parse(JSON.stringify(entries));
-        setTimeout(() => listeners.forEach((l) => l()), 300);
+        // The integration reloads quietly, with a real home's timings (QA 0.7.1, stage): a renamed watch's sensor is
+        // renamed in the entity registry (+450 ms: Home Assistant hands every card a new hass and may regenerate the
+        // dashboard), a report from before the reload still has the old name (+600 ms), and once the entry is loaded
+        // again the new one comes (+1100 ms). The mock used to apply it at once and hid the editor vanishing.
+        const renamed = found.w.name !== watch.name;
+        if (renamed) setTimeout(() => globalThis.__registryChanged?.(), 450);
+        setTimeout(() => listeners.forEach((l) => l()), 600);
+        setTimeout(() => {
+          const again = customWatch(entries, msg.watch_id);
+          if (again) {
+            again.w.name = watch.name;
+            again.w.severity = watch.severity;
+          }
+          entries = JSON.parse(JSON.stringify(entries));
+          state.reloads = (state.reloads ?? 0) + 1;
+          listeners.forEach((l) => l());
+        }, 1100);
         return new Promise((res) => setTimeout(() => res({ saved: true, watch }), 150));
       }
       // 0.6.5: the watches dialog.
@@ -1650,6 +1664,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     user: { is_admin: admin, name: "Demo" },
     locale: { language, number_format: "language", time_format: "24" },
     language,
+    config: { language: SERVER_LANGUAGE() },
     states: {},
     entities: {},
     themes: { darkMode: dark },
@@ -1673,6 +1688,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   if (hostKind) Object.assign(hass.states, hostSensorStates(entries[0]?.host));
   // 0.7.1: the sensors and automations the watch editor finds ("Add a sensor"), an area and a device it names.
   Object.assign(hass.states, EDITOR_STATES);
+  // ?gone=1: the freezer's sensor removed from Home Assistant (the integration remembers its name).
+  if (new URLSearchParams(location.search).get("gone") === "1") delete hass.states["sensor.garage_freezer_temperature"];
   hass.areas = { basement: { area_id: "basement", name: "Basement" } };
   hass.devices = { "dev-garage-door": { id: "dev-garage-door", name: "Garage door opener", name_by_user: null } };
   for (const e of entries) {
@@ -1681,6 +1698,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       hass.entities[m.entity_id] = { platform: "watchfor", device_id: `dev-${m.id}` };
     }
   }
+  // The states in this user's language (Home Assistant 2023.9+); ?noformat=1: an HA without it.
+  if (new URLSearchParams(location.search).get("noformat") !== "1") hass.formatEntityState = (stateObj, raw) => stateWord(stateObj, raw ?? stateObj.state, hass.locale.language);
   return { hass, state, push: () => { mutate(); listeners.forEach((l) => l()); } };
 }
 
@@ -1724,6 +1743,12 @@ const EDIT_WATCHES = {
   "w-garage": { condition: "below", value: "20", target: { entity_id: ["sensor.garage_door_battery"] } },
 };
 
+/** QA 0.7.1: a sensor removed from Home Assistant, by the name the integration remembers (watch_edit.entity_names). */
+const REMEMBERED_NAMES = { "sensor.garage_freezer_temperature": "Garage freezer temperature" };
+
+/** QA 0.7.1: the integration words states in the server's language (?server=lt), English by default. */
+const SERVER_LANGUAGE = () => new URLSearchParams(location.search).get("server") || "en";
+
 // Home Assistant's words for the states (the integration sends them in its language).
 const STATE_WORDS = {
   moisture: { en: ["Wet", "Dry"], lt: ["Šlapias", "Sausas"], de: ["Nass", "Trocken"] },
@@ -1738,21 +1763,25 @@ const ENUM_WORDS = {
   de: { idle: "Leerlauf", washing: "Waschen", rinsing: "Spülen", spinning: "Schleudern", finished: "Fertig", error: "Fehler" },
 };
 
-/** watch_edit.async_state_choices: the states every sensor shares, labelled ("Wet / Open" for a mix). */
-function stateChoices(ids, states, language) {
+/** Home Assistant's word for a state, in a language (hass.formatEntityState in the browser; the server's own). */
+function stateWord(stateObj, raw, language) {
   const lang = ["lt", "de"].includes(language) ? language : "en";
+  const attrs = stateObj?.attributes ?? {};
+  if (attrs.device_class === "enum") return ENUM_WORDS[lang][raw] ?? raw;
+  if (!String(stateObj?.entity_id ?? "").startsWith("binary_sensor.")) return raw === "on" || raw === "off" ? STATE_WORDS.default[lang][raw === "on" ? 0 : 1] : raw;
+  const words = (STATE_WORDS[attrs.device_class] ?? STATE_WORDS.default)[lang];
+  return raw === "on" ? words[0] : raw === "off" ? words[1] : raw;
+}
+
+/** watch_edit.async_state_choices: the states every sensor shares, labelled ("Wet / Open" for a mix) in the server's language. */
+function stateChoices(ids, states, language) {
   const known = (id) => {
     const domain = id.split(".")[0];
     const opts = states[id]?.attributes?.options;
     if (Array.isArray(opts) && opts.length) return opts;
     return ["binary_sensor", "automation", "switch", "input_boolean"].includes(domain) ? ["on", "off"] : null;
   };
-  const label = (id, raw) => {
-    const attrs = states[id]?.attributes ?? {};
-    if (attrs.device_class === "enum") return ENUM_WORDS[lang][raw] ?? raw;
-    const words = (STATE_WORDS[attrs.device_class] ?? STATE_WORDS.default)[lang];
-    return raw === "on" ? words[0] : raw === "off" ? words[1] : raw;
-  };
+  const label = (id, raw) => stateWord(states[id] ?? { entity_id: id }, raw, language);
   let shared = null;
   for (const id of ids) {
     const k = known(id);
@@ -1765,7 +1794,8 @@ function stateChoices(ids, states, language) {
   const options = (shared ?? []).map((raw) => ({ value: raw, label: [...new Set(ids.map((id) => label(id, raw)))].slice(0, 3).join(" / ") }));
   const units = new Set(ids.map((id) => states[id]?.attributes?.unit_of_measurement).filter(Boolean));
   const numeric = ids.length > 0 && ids.every((id) => !!states[id]?.attributes?.unit_of_measurement || (states[id] && Number.isFinite(Number(states[id].state))));
-  return { options, none_shared: Array.isArray(shared) && shared.length === 0, numeric, unit: units.size === 1 ? [...units][0] : null };
+  const present = ids.filter((id) => states[id]);
+  return { options, entity_ids: present, none_shared: Array.isArray(shared) && shared.length === 0, numeric, unit: units.size === 1 ? [...units][0] : null };
 }
 
 /** Home Assistant's own state translations (core binary_sensor and cover strings) the card asks hass for. */
@@ -1816,8 +1846,10 @@ function checkWatch(f) {
     const n = Number(String(v ?? "").trim().replace(",", "."));
     return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null;
   };
-  const name = String(f.name ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, 80);
+  const name = String(f.name ?? "").split(/\s+/).filter(Boolean).join(" ");
   if (!name) errors.name = "name_required";
+  // QA 0.7.1: refused over 80, never cut and saved.
+  else if (name.length > 80) errors.name = "too_long";
   const condition = String(f.condition ?? "");
   if (!EDIT_CHOICES.conditions.includes(condition)) errors.condition = "condition_invalid";
   const target = {};

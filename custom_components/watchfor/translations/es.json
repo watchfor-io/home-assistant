@@ -256,6 +256,7 @@
       },
       "watch_details": {
         "title": "Configuración de la condición",
+        "description": "{urgency}",
         "data": {
           "below_value": "Por debajo de",
           "above_value": "Por encima de",
@@ -265,7 +266,6 @@
           "for_minutes": "Dura al menos",
           "stale_hours": "Sin informar durante más de",
           "stale_basis": "Cuenta como señal de vida",
-          "severity": "Urgencia",
           "gone_action": "Si desaparecen todos los sensores de esta vigilancia"
         },
         "data_description": {
@@ -276,23 +276,21 @@
           "attribute": "Tal como aparece en Atributos, en los detalles de la entidad.",
           "for_minutes": "Ignora los cambios momentáneos: solo avisa si dura al menos este tiempo.",
           "stale_basis": "Qué indica que la entidad sigue viva.",
-          "severity": "Los avisos críticos pueden alertarte con urgencia; las advertencias son más discretas.",
           "gone_action": "Por ejemplo, «Incidente crítico» para tu único detector de humo."
         }
       },
       "watch_schedule": {
         "title": "Hora límite diaria",
+        "description": "{urgency}",
         "data": {
           "deadline": "Hora límite (cada día)",
           "trigger": "Qué tiene que ocurrir",
-          "for_minutes": "Margen tras la hora límite",
-          "severity": "Urgencia"
+          "for_minutes": "Margen tras la hora límite"
         },
         "data_description": {
           "deadline": "En la zona horaria de Home Assistant.",
           "trigger": "Se ejecuta una de las automatizaciones elegidas, lo que has elegido cambia de estado o se dispara un evento personalizado.",
-          "for_minutes": "WatchFor avisa este número de minutos después de la hora límite si aún no ha ocurrido.",
-          "severity": "Los avisos críticos pueden alertarte con urgencia; las advertencias son más discretas."
+          "for_minutes": "WatchFor avisa este número de minutos después de la hora límite si aún no ha ocurrido."
         }
       },
       "watch_event": {
@@ -562,12 +560,6 @@
         "state": "Lo que he elegido cambia de estado",
         "automation": "Se ejecuta una de las automatizaciones elegidas",
         "event": "Se dispara un evento personalizado"
-      }
-    },
-    "severity": {
-      "options": {
-        "warning": "Advertencia",
-        "critical": "Crítico"
       }
     },
     "watch_action": {

@@ -256,6 +256,7 @@
       },
       "watch_details": {
         "title": "Ustawienia warunku",
+        "description": "{urgency}",
         "data": {
           "below_value": "Poniżej",
           "above_value": "Powyżej",
@@ -265,7 +266,6 @@
           "for_minutes": "Trwa co najmniej",
           "stale_hours": "Brak danych dłużej niż",
           "stale_basis": "Co liczy się jako oznaka życia",
-          "severity": "Jak pilne",
           "gone_action": "Gdy znikną wszystkie czujniki tej obserwacji"
         },
         "data_description": {
@@ -276,23 +276,21 @@
           "attribute": "Tak jak w sekcji „Atrybuty” w szczegółach encji.",
           "for_minutes": "Ignoruj chwilowe wahania: alert tylko wtedy, gdy stan utrzymuje się tak długo.",
           "stale_basis": "Po czym poznać, że encja wciąż działa.",
-          "severity": "Alerty krytyczne mogą cię obudzić; ostrzeżenia są cichsze.",
           "gone_action": "Na przykład „Incydent krytyczny” dla jedynego czujnika dymu."
         }
       },
       "watch_schedule": {
         "title": "Musi się wydarzyć do",
+        "description": "{urgency}",
         "data": {
           "deadline": "Termin (codziennie)",
           "trigger": "Co ma się wydarzyć",
-          "for_minutes": "Zapas po terminie",
-          "severity": "Jak pilne"
+          "for_minutes": "Zapas po terminie"
         },
         "data_description": {
           "deadline": "W strefie czasowej Home Assistant.",
           "trigger": "Uruchamia się jedna z wybranych automatyzacji, wybrany element zmienia stan lub wywoływane jest własne zdarzenie.",
-          "for_minutes": "WatchFor wyśle alert tyle minut po terminie, jeśli nadal nic się nie wydarzyło.",
-          "severity": "Alerty krytyczne mogą cię obudzić; ostrzeżenia są cichsze."
+          "for_minutes": "WatchFor wyśle alert tyle minut po terminie, jeśli nadal nic się nie wydarzyło."
         }
       },
       "watch_event": {
@@ -554,12 +552,6 @@
         "state": "Wybrany element zmienia stan",
         "automation": "Uruchamia się jedna z wybranych automatyzacji",
         "event": "Wywoływane jest własne zdarzenie"
-      }
-    },
-    "severity": {
-      "options": {
-        "warning": "Ostrzeżenie",
-        "critical": "Krytyczny"
       }
     },
     "watch_action": {

@@ -3,13 +3,22 @@
  * dashboard in one click (layout in dashboard.ts).
  */
 
-import { buildDashboard } from "./dashboard";
+import { dashboardStale, generatedLayout } from "./dashboard";
 import { statusSource } from "./data";
 import { ensureHaForm, languageOf } from "./ha";
 import type { HomeAssistant, StatusPayload, StrategyConfig } from "./types";
 
 export class WatchforDashboardStrategy extends HTMLElement {
   static registryDependencies = ["entities"] as const;
+
+  /**
+   * Asked by Home Assistant on every change (2026.7+; still honoured for custom strategies in 2027.1): a new dashboard
+   * only when its layout or language would differ, so a renamed entity no longer closes an open dialog (QA 0.7.1).
+   * Without it Home Assistant falls back to registryDependencies, as before.
+   */
+  static shouldRegenerate(config: StrategyConfig, oldHass: HomeAssistant, newHass: HomeAssistant): boolean {
+    return dashboardStale(config, oldHass, newHass, statusSource(newHass).snapshot.data);
+  }
 
   static async generate(config: StrategyConfig, hass: HomeAssistant) {
     let payload = statusSource(hass).snapshot.data;
@@ -20,7 +29,7 @@ export class WatchforDashboardStrategy extends HTMLElement {
         payload = undefined;
       }
     }
-    return buildDashboard(config, payload, languageOf(hass));
+    return generatedLayout(config, payload, languageOf(hass));
   }
 
   static async getConfigElement(): Promise<HTMLElement> {

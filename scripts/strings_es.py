@@ -51,7 +51,6 @@ reason = {"reason": {"name": "Motivo"}}
 alive_description = "Te avisa desde fuera en pocos minutos si Home Assistant deja de funcionar, se va la luz o se cae internet. Los reinicios planificados nunca generan avisos."
 system_health_description = "Avisa cuando hay actualizaciones pendientes desde hace 2 semanas, reparaciones pendientes o una integración que no se carga."
 ignore_orphaned_description = "Los dispositivos de una integración deshabilitada, no cargada o eliminada se quedan «No disponible» para siempre: son restos, no dispositivos que se hayan desconectado."
-severity_description = "Los avisos críticos pueden alertarte con urgencia; las advertencias son más discretas."
 ai_advanced = {
     "advanced": {
         "name": "Avanzado: todas las herramientas de WatchFor",
@@ -249,6 +248,8 @@ S = {
             },
             "watch_details": {
                 "title": "Configuración de la condición",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Por debajo de",
                     "above_value": "Por encima de",
@@ -258,7 +259,6 @@ S = {
                     "for_minutes": "Dura al menos",
                     "stale_hours": "Sin informar durante más de",
                     "stale_basis": "Cuenta como señal de vida",
-                    "severity": "Urgencia",
                 },
                 "data_description": {
                     "below_value": "Un número en la unidad de la propia entidad, p. ej., 20 para 20 %.",
@@ -268,22 +268,21 @@ S = {
                     "attribute": "Tal como aparece en Atributos, en los detalles de la entidad.",
                     "for_minutes": "Ignora los cambios momentáneos: solo avisa si dura al menos este tiempo.",
                     "stale_basis": "Qué indica que la entidad sigue viva.",
-                    "severity": severity_description,
                 },
             },
             "watch_schedule": {
                 "title": "Hora límite diaria",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Hora límite (cada día)",
                     "trigger": "Qué tiene que ocurrir",
                     "for_minutes": "Margen tras la hora límite",
-                    "severity": "Urgencia",
                 },
                 "data_description": {
                     "deadline": "En la zona horaria de Home Assistant.",
                     "trigger": "Se ejecuta una de las automatizaciones elegidas, lo que has elegido cambia de estado o se dispara un evento personalizado.",
                     "for_minutes": "WatchFor avisa este número de minutos después de la hora límite si aún no ha ocurrido.",
-                    "severity": severity_description,
                 },
             },
             "watch_event": {
@@ -481,7 +480,6 @@ S = {
                 "event": "Se dispara un evento personalizado",
             }
         },
-        "severity": {"options": {"warning": "Advertencia", "critical": "Crítico"}},
         "watch_action": {
             "options": {
                 "edit": "Editar",

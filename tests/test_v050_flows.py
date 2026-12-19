@@ -435,7 +435,6 @@ async def test_options_gone_settings_override_and_fix(
         {
             "state": "on",
             "for_minutes": 0,
-            "severity": "critical",
             "gone_action": "default",
         },
     )

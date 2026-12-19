@@ -18,16 +18,24 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Stop ignoring where it applies, and the device's page one click away
   (Back returns to the panel). Local only: nothing new leaves the house.
 - **Edit a watch of your own in the dashboard.** "Edit this watch" opens
-  its settings right there: name, sensors, condition, how long, how urgent
-  and what happens when its sensors leave Home Assistant. A state is picked
-  in Home Assistant's own words ("Wet", "Open"), with "Other value…" for
-  anything else; a number shows its unit. The same checks as Configure ›
-  Add a watch; saving keeps the watch's history and any open alert in
-  WatchFor. Anyone can see a watch's settings there; administrators change
-  them.
+  its settings right there: name, sensors, condition, how long and what
+  happens when its sensors leave Home Assistant. A state is picked in
+  Home Assistant's own words, in your language ("Wet", "Open"), with
+  "Other value…" for anything else; a number shows its unit. The same
+  checks as Configure › Add a watch; saving keeps the watch's history and
+  any open alert in WatchFor, and the dashboard stays open (Undo too) while
+  the change applies. Anyone can see a watch's settings there;
+  administrators change them.
 
 ### Changed
 
+- **How urgent a watch is: set in WatchFor.** WatchFor decides it per
+  group (Safety alerts are critical, the rest warnings, unless you change
+  that in WatchFor › Home › Alerting) and never used a watch's own choice.
+  Configure › Add a watch no longer asks; it says where it is set, with a
+  link for administrators. A watch keeps what it had. The panel colours a
+  watch's problem the same way: red when critical, amber for a warning; an
+  open incident by its own severity.
 - **Faster check after a restart.** After Home Assistant restarts, Device
   health, the Zigbee coordinator and your watches no longer wait the whole
   restart grace (15 minutes by default) before they judge. They judge as
@@ -81,6 +89,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   and never while a watch isn't checked yet (Home Assistant starting, its
   sensors unavailable): the headline then says what Home health says ("Home
   health: 5 of 8 OK · 3 sensors unavailable") beside a calm grey dot.
+- **One "Checking" while Home health waits.** Just set up, during the
+  hold after a restart, or before a server's first reading: the headline,
+  the Home health tile and its header, and Needs attention are the same
+  calm grey "Checking", never a green "All clear" beside a grey dot.
 - **Wide screens:** Needs attention and Home health share the row 5 : 7
   from about 1600 px, the time of a row stays next to its text, and Home
   health's tiles use the space.
@@ -111,6 +123,17 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ### Fixed
 
+- The headline names a watch's reason once ("Door or window left open —
+  Hall door Contact: open", no longer "— 1 problem"), and its "also needs
+  attention" list says why for each ("edge-eu-1 — CPU 97%").
+- The Zigbee2MQTT tip updates at once after Turn on, Restart now or Not now,
+  and when Zigbee2MQTT's own state changes, instead of after the next poll.
+- Batteries: no empty action column for users who aren't administrators.
+- **An open WatchFor dialog stays open** when an entity is renamed or added
+  anywhere in Home Assistant. The WatchFor dashboard is rebuilt only when
+  its layout changes (a section appears or goes) or your language does.
+- A watch's name over 80 characters is refused with "That's too long",
+  in the dashboard and in Configure alike, instead of being cut.
 - A temperature sensor reporting "nan" or "inf" no longer releases a held
   alarm, and never raises a new one: it is no reading, like "unknown".
 - **Recent incidents on a phone:** in a watch's or a monitor's details, an

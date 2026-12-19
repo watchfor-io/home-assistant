@@ -9,6 +9,7 @@
  */
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { statusSource } from "./data";
 import { absoluteTime } from "./format";
 import { goneStrings, type GoneStrings } from "./gone-i18n";
 import { languageOf, navigate, toast } from "./ha";
@@ -376,6 +377,8 @@ export class WatchforSettings extends LitElement {
     const w = ev.detail.watch;
     this._watchTitle = w.name;
     this._watches = this._watches.map((x) => (x.id === w.id ? { ...x, name: w.name } : x));
+    // QA 0.7.1: the tile, Needs attention and the details too, before the integration's reload reports it.
+    if (this.hass) statusSource(this.hass).renameWatch(w.id, w.name);
   };
 
   /** Add a found sensor or turn a built-in check on; the entry reloads and the card follows. */

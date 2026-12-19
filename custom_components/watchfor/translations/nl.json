@@ -256,6 +256,7 @@
       },
       "watch_details": {
         "title": "Voorwaarde-instellingen",
+        "description": "{urgency}",
         "data": {
           "below_value": "Onder",
           "above_value": "Boven",
@@ -265,7 +266,6 @@
           "for_minutes": "Duurt minstens",
           "stale_hours": "Stil langer dan",
           "stale_basis": "Telt als levensteken",
-          "severity": "Hoe dringend",
           "gone_action": "Als alle sensoren van deze bewaking weg zijn"
         },
         "data_description": {
@@ -276,23 +276,21 @@
           "attribute": "Zoals getoond onder Attributen in de details van de entiteit.",
           "for_minutes": "Negeer korte haperingen: alleen waarschuwen als het zo lang duurt.",
           "stale_basis": "Wat telt als teken dat de entiteit nog leeft.",
-          "severity": "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger.",
           "gone_action": "Bijvoorbeeld ‘Kritiek incident’ voor je enige rookmelder."
         }
       },
       "watch_schedule": {
         "title": "Moet gebeuren vóór",
+        "description": "{urgency}",
         "data": {
           "deadline": "Uiterste tijd (elke dag)",
           "trigger": "Wat moet er gebeuren",
-          "for_minutes": "Speling na de uiterste tijd",
-          "severity": "Hoe dringend"
+          "for_minutes": "Speling na de uiterste tijd"
         },
         "data_description": {
           "deadline": "In de tijdzone van Home Assistant.",
           "trigger": "Een van de gekozen automatiseringen wordt uitgevoerd, wat je hebt gekozen verandert van status, of er wordt een eigen gebeurtenis afgevuurd.",
-          "for_minutes": "WatchFor waarschuwt zoveel minuten na de uiterste tijd als het dan nog steeds niet is gebeurd.",
-          "severity": "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger."
+          "for_minutes": "WatchFor waarschuwt zoveel minuten na de uiterste tijd als het dan nog steeds niet is gebeurd."
         }
       },
       "watch_event": {
@@ -562,12 +560,6 @@
         "state": "Wat ik heb gekozen, verandert van status",
         "automation": "Een van de gekozen automatiseringen wordt uitgevoerd",
         "event": "Een eigen gebeurtenis wordt afgevuurd"
-      }
-    },
-    "severity": {
-      "options": {
-        "warning": "Waarschuwing",
-        "critical": "Kritiek"
       }
     },
     "watch_action": {

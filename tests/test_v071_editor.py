@@ -20,6 +20,7 @@ from custom_components.watchfor.watch_edit import (
 )
 
 from .conftest import (
+    HOME_DASHBOARD,
     WATCH_ID,
     WATCH_KEY,
     MockClient,
@@ -99,6 +100,12 @@ BASE = {
             {"target": "too_many"},
         ),
         ({"target": {"area_id": "a" * 256}}, {"target": "too_long"}),
+        # QA 0.7.1: a name over 80 was cut and saved; refused like the others.
+        ({"name": "n" * 300}, {"name": "too_long"}),
+        ({"name": "n" * 81}, {"name": "too_long"}),
+        ({"name": "n" * 80}, {}),
+        # Spaces don't count twice.
+        ({"name": "  " + "n " * 40}, {}),
     ],
 )
 def test_one_set_of_checks(change: dict[str, Any], errors: dict[str, str]) -> None:
@@ -208,6 +215,12 @@ async def test_the_editor_reads_and_saves_a_watch(
     assert [e["entity_id"] for e in result["entities"]] == [
         "sensor.freezer_temperature"
     ]
+    # QA 0.7.1: how urgent is WatchFor's, per group; an administrator gets the
+    # home's Alerting tab.
+    assert result["urgency"] == {
+        "group": "watches",
+        "url": f"{HOME_DASHBOARD}?tab=alerting",
+    }
     missing = await _ws(client, {"type": "watchfor/watches/get", "watch_id": "nope"})
     assert missing["error"]["code"] == "not_found"
     # Field errors: nothing saved.
@@ -316,6 +329,8 @@ async def test_only_administrators_save(
     assert refused["error"]["code"] == "unauthorized"
     # The read-only editor still shows the watch's own sensors' states.
     assert "options" in got["result"]["states"]
+    # How urgent, in words; the link to WatchFor's Alerting is for administrators.
+    assert got["result"]["urgency"] == {"group": "watches", "url": None}
     # Asking what other sensors can be: administrators only.
     states = await _ws(
         client,
@@ -358,15 +373,212 @@ async def test_configure_says_the_same_as_the_editor(
     result = await _configure(
         hass,
         result,
-        {"above_value": "warm", "for_minutes": 0, "severity": "warning"},
+        {"above_value": "warm", "for_minutes": 0},
     )
     assert result["errors"] == {"above_value": "value_number"}
     result = await _configure(
         hass,
         result,
-        {"above_value": "-12", "for_minutes": 0, "severity": "warning"},
+        {"above_value": "-12", "for_minutes": 0},
     )
     assert result["step_id"] == "watch_confirm"
+
+
+async def test_a_removed_sensor_keeps_its_name(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """QA 0.7.1: a sensor gone from Home Assistant by the name it had, not its id."""
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            options=entry_options(
+                watches=[
+                    {
+                        "id": "two",
+                        "name": "Freezers",
+                        "target": {
+                            "entity_id": [
+                                "sensor.freezer_temperature",
+                                "sensor.garage_freezer_temperature",
+                            ]
+                        },
+                        "condition": "above",
+                        "value": "-12",
+                        "for_minutes": 0,
+                    }
+                ]
+            )
+        ),
+    )
+    hass.states.async_remove("sensor.freezer_temperature")
+    memory = entry.runtime_data.heartbeats.gone.memory
+    memory.snapshots["sensor.freezer_temperature"] = {"name": "Chest freezer"}
+    client = await hass_ws_client(hass)
+    got = await _ws(client, {"type": "watchfor/watches/get", "watch_id": "two"})
+    assert got["result"]["entities"] == [
+        # Remembered by the watch.
+        {"entity_id": "sensor.freezer_temperature", "name": "Chest freezer"},
+        # Never seen: from its id.
+        {
+            "entity_id": "sensor.garage_freezer_temperature",
+            "name": "Garage freezer temperature",
+        },
+    ]
+    states = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/states",
+            "target": {"entity_id": ["sensor.freezer_temperature"]},
+        },
+    )
+    assert states["result"]["entities"] == [
+        {"entity_id": "sensor.freezer_temperature", "name": "Chest freezer"}
+    ]
+
+
+async def test_a_long_name_is_refused_on_both_paths(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """QA 0.7.1: 300 characters were cut to 80 and saved; now refused."""
+    from .test_options_flow import _configure, _open  # noqa: PLC0415
+
+    entry = await setup_entry(hass, make_config_entry())
+    client = await hass_ws_client(hass)
+    refused = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": WATCH_ID,
+            "watch": {"name": "F" * 300},
+        },
+    )
+    assert refused["result"] == {"saved": False, "errors": {"name": "too_long"}}
+    assert entry.options[CONF_WATCHES][0]["name"] == "Freezer"
+    result = await _open(hass, entry, "add_watch")
+    result = await _configure(
+        hass,
+        result,
+        {
+            "name": "F" * 81,
+            "target": {"entity_id": ["sensor.freezer_temperature"]},
+            "condition": "above",
+        },
+    )
+    assert (result["step_id"], result["errors"]) == ("add_watch", {"name": "too_long"})
+    result = await _configure(
+        hass,
+        result,
+        {
+            "name": "F" * 80,
+            "target": {"entity_id": ["sensor.freezer_temperature"]},
+            "condition": "above",
+        },
+    )
+    assert result["step_id"] == "watch_details"
+
+
+async def test_configure_says_where_urgency_is_set(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """QA 0.7.1: no "How urgent" field; a line on where WatchFor sets it."""
+    from .test_options_flow import _configure, _open  # noqa: PLC0415
+
+    entry = await setup_entry(hass, make_config_entry())
+    result = await _open(hass, entry, "add_watch")
+    result = await _configure(
+        hass,
+        result,
+        {
+            "name": "Freezer",
+            "target": {"entity_id": ["sensor.freezer_temperature"]},
+            "condition": "above",
+        },
+    )
+    assert "severity" not in {str(k) for k in result["data_schema"].schema}
+    assert result["description_placeholders"]["urgency"] == (
+        "**How urgent:** set in WatchFor › Home › Alerting ([open it]"
+        f"({HOME_DASHBOARD}?tab=alerting)). Your own watches send warnings"
+        " unless you change that there."
+    )
+    # "Must happen by" says it on its own step.
+    result = await _open(hass, entry, "add_watch")
+    result = await _configure(
+        hass,
+        result,
+        {
+            "name": "Daily backup",
+            "condition": "happens_by",
+        },
+    )
+    assert result["step_id"] == "watch_schedule"
+    assert "severity" not in {str(k) for k in result["data_schema"].schema}
+    assert (
+        "Your own watches send warnings"
+        in (result["description_placeholders"]["urgency"])
+    )
+
+
+async def test_safety_urgency_without_a_home(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """A Safety watch says critical; no home in WatchFor: no link."""
+    from custom_components.watchfor.const import CONF_HOME  # noqa: PLC0415
+
+    from .test_options_flow import _configure, _open  # noqa: PLC0415
+
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            options=entry_options(
+                watches=[
+                    {
+                        "id": "leakw",
+                        "name": "Leak",
+                        "target": {"entity_id": ["binary_sensor.leak"]},
+                        "condition": "state_is",
+                        "value": "on",
+                        "for_minutes": 0,
+                        "severity": "critical",
+                        "group": "safety",
+                    }
+                ]
+            ),
+        ),
+    )
+    # A home not (yet) in WatchFor.
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOME: None})
+    result = await _open(hass, entry, "manage_watches")
+    result = await _configure(hass, result, {"watch": "leakw", "action": "edit"})
+    result = await _configure(
+        hass,
+        result,
+        {
+            "name": "Leak",
+            "target": {"entity_id": ["binary_sensor.leak"]},
+            "condition": "state_is",
+        },
+    )
+    assert result["step_id"] == "watch_details"
+    assert result["description_placeholders"]["urgency"] == (
+        "**How urgent:** set in WatchFor › Home › Alerting. Safety alerts are"
+        " critical unless you change that there."
+    )
+    result = await _configure(hass, result, {"state": "on", "for_minutes": 0})
+    await _configure(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # The watch keeps the choice it had (sent along as a hint).
+    assert entry.options[CONF_WATCHES][0]["severity"] == "critical"
 
 
 def _sensors(hass: HomeAssistant) -> None:
@@ -427,6 +639,9 @@ async def test_the_states_to_pick_from(
     ]
     assert (leak["none_shared"], leak["numeric"], leak["unit"]) == (False, False, None)
     assert leak["entities"] == [{"entity_id": "binary_sensor.leak", "name": "Leak"}]
+    # QA 0.7.1: the sensors compared, so the dashboard words them in its user's
+    # language (the labels are the server's, its fallback).
+    assert leak["entity_ids"] == ["binary_sensor.leak"]
     # A leak sensor and a door: the states they share, both words.
     mix = await states("binary_sensor.leak", "binary_sensor.door")
     assert mix["options"] == [
@@ -466,6 +681,7 @@ async def test_the_states_to_pick_from(
     # Only entities Home Assistant has: a made-up one isn't looked at.
     made_up = await states("binary_sensor.leak", "binary_sensor.made_up")
     assert made_up["options"] == leak["options"]
+    assert made_up["entity_ids"] == ["binary_sensor.leak"]
     assert (await states("lock.made_up"))["options"] == []
     # Not loaded: not found.
     gone = await _ws(
@@ -501,6 +717,8 @@ async def test_states_in_home_assistants_language(
                         "value": "wet",
                         "for_minutes": 0,
                         "severity": "critical",
+                        # Made from the leak suggestion.
+                        "group": "safety",
                     }
                 ]
             )
@@ -516,6 +734,8 @@ async def test_states_in_home_assistants_language(
         {"value": "on", "label": "Šlapias"},
         {"value": "off", "label": "Sausas"},
     ]
+    # A Safety watch: critical in WatchFor, whatever its own choice says.
+    assert got["urgency"]["group"] == "safety"
     saved = await _ws(
         client,
         {

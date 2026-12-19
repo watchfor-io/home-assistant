@@ -46,6 +46,7 @@ async function fromDialog(pg, watch = "Water leak", button = "Edit this watch") 
   return { hh, det: hh.locator("watchfor-detail"), dlg, ed: dlg.locator("watchfor-watch-editor") };
 }
 const title = async (dlg) => text(dlg.locator("h2#wf-s-title"));
+const tileNames = (hh) => hh.locator("button.wtile[data-watch] .wn").allTextContents();
 const isOpen = (loc) => loc.evaluate((d) => d.open);
 
 // ---------------------------------------------------------------- from the watch's dialog: edit, save, Undo, back
@@ -69,7 +70,15 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   check("…its condition, in plain words", (await ed.locator("#we-condition").inputValue()) === "state_is" && (await text(ed.locator("#we-condition option:checked"))) === "the state is…");
   check("…the state it alerts on: a select of Home Assistant's words (the raw value behind)", (await ed.locator("select#we-value").inputValue()) === "on" && (await text(ed.locator("#we-value option:checked"))) === "Wet" && (await text(ed.locator("label[for=we-value]"))) === "State");
   check("…its states, then 'Other value…' last", JSON.stringify(await ed.locator("#we-value option").allTextContents()) === JSON.stringify(["Wet", "Dry", "Other value…"]), JSON.stringify(await ed.locator("#we-value option").allTextContents()));
-  check("…how urgent, and if its sensors are removed", (await ed.locator("#we-severity").inputValue()) === "critical" && (await ed.locator("#we-gone_action").inputValue()) === "default");
+  // QA 0.7.1: WatchFor sets how urgent per group and never used the watch's own choice: a line, not a field.
+  const urgency = ed.locator(".urgency");
+  check("…how urgent: no choice, a line on where WatchFor sets it", (await ed.locator("#we-severity").count()) === 0 &&
+    (await text(urgency)) === "How urgent Set in WatchFor: Safety alerts are critical unless you change that there. Open in WatchFor", await text(urgency));
+  const go = urgency.getByRole("link", { name: "Open in WatchFor" });
+  check("…'Open in WatchFor': the home's Alerting tab, in a new tab", (await go.getAttribute("href")) === "https://watchfor.io/dashboard/organization/homes/home-1?tab=alerting" &&
+    (await go.getAttribute("target")) === "_blank" && /noopener/.test((await go.getAttribute("rel")) ?? ""));
+  check("…the group named for screen readers", (await urgency.getAttribute("role")) === "group" && (await urgency.getAttribute("aria-labelledby")) === "we-urgency");
+  check("…if its sensors are removed", (await ed.locator("#we-gone_action").inputValue()) === "default");
   check("…every field has a label", await ed.evaluate((el) => [...el.shadowRoot.querySelectorAll("input, select")].every((x) => x.labels?.length || x.getAttribute("aria-label"))));
 
   // Edit: a new name, one sensor out, one in (by searching), 5 minutes, a warning.
@@ -86,27 +95,49 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await pg.waitForTimeout(100);
   check("…a click adds it as a chip (and the list closes)", (await ed.locator(".chips .chip .cn").allTextContents()).includes("Boiler room leak sensor") && (await ed.locator("#we-add").getAttribute("aria-expanded")) === "false");
   await ed.locator("#we-for_minutes").fill("5");
-  await ed.locator("#we-severity").selectOption("warning");
   await ed.getByRole("button", { name: "Save" }).click();
   await pg.waitForTimeout(400);
   const sent = (await updates(pg)).at(-1);
   check("Save → watchfor/watches/update with every field, by the same id", sent?.watch_id === "watch_water" && sent?.entry_id === "entry_owner" && sent?.watch &&
     ["name", "condition", "target", "integration", "value", "attribute", "for_minutes", "stale_hours", "stale_basis", "deadline", "trigger", "event_type", "severity", "gone_action"].every((k) => k in sent.watch), JSON.stringify(sent));
-  check("…the new values", sent?.watch.name === "Water leak downstairs" && sent?.watch.for_minutes === 5 && sent?.watch.severity === "warning" && sent?.watch.value === "on" && sent?.watch.condition === "state_is");
+  check("…the new values", sent?.watch.name === "Water leak downstairs" && sent?.watch.for_minutes === 5 && sent?.watch.value === "on" && sent?.watch.condition === "state_is");
+  check("…its own urgency kept as it was (sent along, only a hint)", sent?.watch.severity === "critical");
   check("…its sensors, and the area kept as it was", JSON.stringify(sent?.watch.target) === JSON.stringify({ area_id: ["basement"], entity_id: ["binary_sensor.bathroom_leak_water_leak", "binary_sensor.boiler_room_leak_water_leak"] }), JSON.stringify(sent?.watch.target));
   check("…'Saved' with Undo, the dialog stays", (await text(ed.locator(".saved"))) === "Saved" && (await ed.getByRole("button", { name: "Undo" }).count()) === 1 && (await isOpen(dlg)));
   check("…the title follows the new name", (await title(dlg)) === "Water leak downstairs");
-  await pg.waitForTimeout(400);
-  check("…and the card too (the integration reloads)", (await hh.locator("button.wtile", { hasText: "Water leak downstairs" }).count()) === 1);
+  // QA 0.7.1 (real HA): the tile kept the old name for over a minute; now it follows at once, before the reload.
+  check("…and the tile at once (before the integration has reloaded)", (await state(pg)).reloads === undefined &&
+    (await hh.locator("button.wtile", { hasText: "Water leak downstairs" }).count()) === 1 && !(await tileNames(hh)).includes("Water leak"));
   check("…nothing left unsaved", !(await dlg.evaluate((d) => d.getRootNode().host.dirty)));
+  // QA 0.7.1 (real HA): the rename's reload renamed the entity, Home Assistant regenerated the dashboard and the editor
+  // vanished a second after Save, Undo with it. The mock reloads as a real home does (registry change at +450 ms, an
+  // old report at +600 ms, the new one at +1100 ms) and the harness regenerates as Home Assistant's panel does.
+  await pg.waitForTimeout(3000);
+  const regen = await pg.evaluate(() => ({ changes: window.__registryChanges ?? 0, regenerated: window.__regenerated ?? 0 }));
+  check("3 s after Save: the entity registry changed, the dashboard was not rebuilt", regen.changes === 1 && regen.regenerated === 0, JSON.stringify(regen));
+  check("…the editor still open: 'Saved' and Undo still there", (await isOpen(dlg)) && (await text(ed.locator(".saved"))) === "Saved" && (await ed.getByRole("button", { name: "Undo" }).count()) === 1);
+  const inEditor = await pg.evaluate(() => {
+    let a = document.activeElement;
+    const hosts = [];
+    while (a?.shadowRoot?.activeElement) {
+      hosts.push(a.tagName);
+      a = a.shadowRoot.activeElement;
+    }
+    return hosts.includes("WATCHFOR-WATCH-EDITOR") ? a.id : null;
+  });
+  check("…the focus still in the editor (on Save)", inEditor === "we-save", String(inEditor));
+  check("…the integration reloaded and says the new name too (the tile keeps it)", (await state(pg)).reloads === 1 && (await hh.locator("button.wtile", { hasText: "Water leak downstairs" }).count()) === 1);
 
   await ed.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(400);
   const back = (await updates(pg)).at(-1);
   check("Undo saves to the same watch", back?.watch_id === "watch_water", JSON.stringify(back?.watch_id));
   check("Undo saves the values before it back", back?.watch.name === "Water leak" && back?.watch.severity === "critical" && back?.watch.for_minutes === 0 && JSON.stringify(back?.watch.target.entity_id) === JSON.stringify(["binary_sensor.bathroom_leak_water_leak", "binary_sensor.kitchen_leak_water_leak"]), JSON.stringify(back?.watch));
-  check("…'Undone', the form as it was", (await text(ed.locator(".saved"))) === "Undone" && (await ed.locator("#we-name").inputValue()) === "Water leak" && (await ed.locator("#we-severity").inputValue()) === "critical");
+  check("…'Undone', the form as it was", (await text(ed.locator(".saved"))) === "Undone" && (await ed.locator("#we-name").inputValue()) === "Water leak");
   check("…the focus on Save (the Undo button went away)", (await deepActive(pg))?.id === "we-save");
+  check("…the tile has the old name back at once", (await tileNames(hh)).includes("Water leak") && !(await tileNames(hh)).includes("Water leak downstairs"));
+  await pg.waitForTimeout(1500);
+  check("…after its reload too, the editor still open", (await state(pg)).reloads === 2 && (await isOpen(dlg)) && (await tileNames(hh)).includes("Water leak") && !(await pg.evaluate(() => window.__regenerated)));
 
   // ‹ goes back to the watch's dialog.
   await dlg.getByRole("button", { name: "Back", exact: true }).click();
@@ -146,6 +177,21 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await ed.locator("#we-for_minutes").blur();
   check("…2000 minutes: 'From 0 to 1440 minutes.'", (await text(ed.locator("#we-for_minutes-err"))) === "From 0 to 1440 minutes.");
   await ed.locator("#we-for_minutes").fill("0");
+
+  // QA 0.7.1: a name of 300 characters was cut to 80 and saved.
+  check("the name takes at most 80 characters", (await ed.locator("#we-name").getAttribute("maxlength")) === "80");
+  await ed.locator("#we-name").fill("N".repeat(300));
+  check("…typing more stops at 80", (await ed.locator("#we-name").inputValue()).length === 80);
+  // A longer one kept from before (set as it was, not typed): refused with the same words as a value.
+  await ed.locator("#we-name").evaluate((el) => {
+    el.value = "N".repeat(120);
+    el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  });
+  const sentBefore = (await updates(pg)).length;
+  await ed.getByRole("button", { name: "Save" }).click();
+  await pg.waitForTimeout(200);
+  check("…a longer one: 'That's too long. Shorten it.' under it, nothing sent", (await text(ed.locator("#we-name-err"))) === "That's too long. Shorten it." && (await updates(pg)).length === sentBefore);
+  await ed.locator("#we-name").fill("Water leak");
 
   // The integration's own check: a location attribute.
   await ed.locator("#we-condition").selectOption("attribute_is");
@@ -297,7 +343,7 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   check("…Save, closed, the name back", !(await isOpen(dlg)) && (await updates(pg)).at(-1)?.watch.name === "Water leak");
 
   ({ dlg, ed, det } = await fromDialog(pg));
-  await ed.locator("#we-severity").selectOption("warning");
+  await ed.locator("#we-for_minutes").fill("3");
   await dlg.getByRole("button", { name: "Back", exact: true }).click();
   await pg.waitForTimeout(200);
   check("‹ with an edit: asks", (await isOpen(dlg)) && (await dlg.locator(".unsaved").count()) === 1);
@@ -397,7 +443,8 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   check("…why, in plain words", (await text(ed.locator(".why"))) === "Only administrators can change watches.");
   check("…no field, no Save", (await ed.locator("input, select").count()) === 0 && (await ed.getByRole("button", { name: "Save" }).count()) === 0 && (await dlg.getByRole("button", { name: "All settings in Home Assistant" }).count()) === 0);
   const ro = await ed.locator("dl.ro > div").evaluateAll((rows) => rows.map((r) => `${r.querySelector("dt").textContent}: ${r.querySelector("dd").textContent}`));
-  check("…what it watches and when it alerts", ro.includes("Sensors: Bathroom leak sensor, Kitchen leak sensor") && ro.includes("Alert when: the state is Wet") && ro.includes("How urgent: Critical") && ro.includes("Lasts at least: 0 min"), JSON.stringify(ro));
+  check("…no 'Open in WatchFor' for someone who isn't an administrator", (await ed.getByRole("link", { name: "Open in WatchFor" }).count()) === 0);
+  check("…what it watches and when it alerts", ro.includes("Sensors: Bathroom leak sensor, Kitchen leak sensor") && ro.includes("Alert when: the state is Wet") && ro.includes("How urgent: Set in WatchFor: Safety alerts are critical unless you change that there.") && ro.includes("Lasts at least: 0 min"), JSON.stringify(ro));
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
   check("…Escape closes it (nothing to ask)", !(await isOpen(dlg)));
@@ -417,14 +464,36 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await pg.close();
 }
 
+// ---------------------------------------------------------------- a sensor removed from Home Assistant
+{
+  for (const [lang, watch, button, chip, remove] of [
+    ["en", "Freezer too warm", "Edit this watch", "Garage freezer temperature (removed)", "Remove Garage freezer temperature"],
+    ["lt", "Freezer too warm", "Keisti šią patikrą", "Garage freezer temperature (pašalintas)", "Pašalinti: Garage freezer temperature"],
+  ]) {
+    const pg = await open(`variant=cantcheck&gone=1&lang=${lang}`);
+    const { ed } = await fromDialog(pg, watch, button);
+    const c = ed.locator(".chips .chip.gone");
+    // QA 0.7.1: it showed "sensor.garage_freezer_temperature" struck through, its × "Remove sensor.garage_…".
+    check(`${lang}: a removed sensor's chip: its name and '(removed)', never its id`, (await c.count()) === 1 && (await text(c)) === chip && (await c.getAttribute("title")) === "sensor.garage_freezer_temperature", await text(c));
+    check(`${lang}: …its × says its name`, (await c.locator("button.x").getAttribute("aria-label")) === remove, await c.locator("button.x").getAttribute("aria-label"));
+    await pg.close();
+  }
+}
+
 // ---------------------------------------------------------------- Lithuanian and German
 {
   const pg = await open("lang=lt");
   const { dlg, ed } = await fromDialog(pg, "Vandens nuotėkis", "Keisti šią patikrą");
   check("LT: the watch's own name is the title", (await title(dlg)) === "Vandens nuotėkis");
   const labels = await ed.evaluate((el) => [...el.shadowRoot.querySelectorAll("label, legend")].map((x) => x.textContent.trim()));
-  check("LT: the fields in Lithuanian", JSON.stringify(labels) === JSON.stringify(["Pavadinimas", "Jutikliai", "Įspėti, kai", "Būsena", "Trunka bent", "Skubumas", "Jei visi jos jutikliai pašalinami iš Home Assistant"]), JSON.stringify(labels));
+  check("LT: the fields in Lithuanian", JSON.stringify(labels) === JSON.stringify(["Pavadinimas", "Jutikliai", "Įspėti, kai", "Būsena", "Trunka bent", "Jei visi jos jutikliai pašalinami iš Home Assistant"]), JSON.stringify(labels));
   check("…the condition and the buttons", (await text(ed.locator("#we-condition option:checked"))) === "būsena yra…" && (await ed.getByRole("button", { name: "Išsaugoti" }).count()) === 1);
+  check("…how urgent in Lithuanian", (await text(ed.locator(".urgency .hint"))) === "Nustatoma WatchFor: saugumo įspėjimai yra kritiniai, nebent tai ten pakeisite." &&
+    (await text(ed.locator(".urgency .k"))) === "Skubumas" && (await ed.locator(".urgency a", { hasText: "Atidaryti WatchFor" }).count()) === 1);
+  // QA 0.7.1: an English server, a Lithuanian user: Home Assistant's words in Lithuanian (the integration sends English).
+  const server = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].hass.config.language);
+  check("LT user, EN server: the states in Lithuanian", server === "en" &&
+    JSON.stringify(await ed.locator("#we-value option").allTextContents()) === JSON.stringify(["Šlapias", "Sausas", "Kita reikšmė…"]), JSON.stringify(await ed.locator("#we-value option").allTextContents()));
   await ed.locator("#we-name").fill("");
   await ed.getByRole("button", { name: "Išsaugoti" }).click();
   await pg.waitForTimeout(200);
@@ -435,10 +504,24 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   await pg.close();
 }
 {
+  // An HA without formatEntityState: the integration's words (the server's language), never nothing.
+  const pg = await open("lang=lt&noformat=1");
+  const { ed } = await fromDialog(pg, "Vandens nuotėkis", "Keisti šią patikrą");
+  check("LT user, no formatEntityState: the integration's words", JSON.stringify(await ed.locator("#we-value option").allTextContents()) === JSON.stringify(["Wet", "Dry", "Kita reikšmė…"]), JSON.stringify(await ed.locator("#we-value option").allTextContents()));
+  await pg.close();
+}
+{
+  // A Lithuanian server, an English user: English.
+  const pg = await open("server=lt");
+  const { ed } = await fromDialog(pg);
+  check("EN user, LT server: the states in English", JSON.stringify(await ed.locator("#we-value option").allTextContents()) === JSON.stringify(["Wet", "Dry", "Other value…"]), JSON.stringify(await ed.locator("#we-value option").allTextContents()));
+  await pg.close();
+}
+{
   const pg = await open("lang=de");
   const { ed } = await fromDialog(pg, "Wasserleck", "Diesen Wächter bearbeiten");
   const labels = await ed.evaluate((el) => [...el.shadowRoot.querySelectorAll("label, legend")].map((x) => x.textContent.trim()));
-  check("DE: the fields in German", JSON.stringify(labels) === JSON.stringify(["Name", "Sensoren", "Warnen, wenn", "Zustand", "Dauert mindestens", "Dringlichkeit", "Wenn alle seine Sensoren aus Home Assistant entfernt werden"]), JSON.stringify(labels));
+  check("DE: the fields in German", JSON.stringify(labels) === JSON.stringify(["Name", "Sensoren", "Warnen, wenn", "Zustand", "Dauert mindestens", "Wenn alle seine Sensoren aus Home Assistant entfernt werden"]), JSON.stringify(labels));
   check("…'Außerdem überwacht: Basement (Bereich)'", /Außerdem überwacht: Basement \(Bereich\)/.test(await text(ed.locator(".also"))));
   await ed.locator("#we-condition").selectOption("below");
   await ed.locator("#we-value").fill("viel");

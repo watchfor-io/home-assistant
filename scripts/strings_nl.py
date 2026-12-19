@@ -61,9 +61,6 @@ mcp_section = {
 ignore_orphaned_description = "Apparaten van een integratie die is uitgeschakeld, niet geladen of verwijderd, blijven voorgoed ‘niet beschikbaar’: restanten, geen apparaten die zijn weggevallen."
 alive_description = "Waarschuwt je binnen enkele minuten van buitenaf als Home Assistant, de stroom of het internet uitvalt. Een geplande herstart geeft nooit een melding."
 system_health_description = "Waarschuwt als updates 2 weken wachten, er reparaties openstaan of een integratie niet laadt."
-severity_description = (
-    "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger."
-)
 next_steps = "Meldingen gaan naar dezelfde plek als je WatchFor-notificaties (standaard e-mail). In het [WatchFor-dashboard]({dashboard_url}) kun je Slack, Telegram, Discord, ntfy of een ander kanaaltype toevoegen (16 typen in totaal). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
 
 S = {
@@ -250,6 +247,8 @@ S = {
             },
             "watch_details": {
                 "title": "Voorwaarde-instellingen",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Onder",
                     "above_value": "Boven",
@@ -259,7 +258,6 @@ S = {
                     "for_minutes": "Duurt minstens",
                     "stale_hours": "Stil langer dan",
                     "stale_basis": "Telt als levensteken",
-                    "severity": "Hoe dringend",
                 },
                 "data_description": {
                     "below_value": "Een getal in de eenheid van de entiteit, bijvoorbeeld 20 voor 20%.",
@@ -269,22 +267,21 @@ S = {
                     "attribute": "Zoals getoond onder Attributen in de details van de entiteit.",
                     "for_minutes": "Negeer korte haperingen: alleen waarschuwen als het zo lang duurt.",
                     "stale_basis": "Wat telt als teken dat de entiteit nog leeft.",
-                    "severity": severity_description,
                 },
             },
             "watch_schedule": {
                 "title": "Moet gebeuren vóór",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Uiterste tijd (elke dag)",
                     "trigger": "Wat moet er gebeuren",
                     "for_minutes": "Speling na de uiterste tijd",
-                    "severity": "Hoe dringend",
                 },
                 "data_description": {
                     "deadline": "In de tijdzone van Home Assistant.",
                     "trigger": "Een van de gekozen automatiseringen wordt uitgevoerd, wat je hebt gekozen verandert van status, of er wordt een eigen gebeurtenis afgevuurd.",
                     "for_minutes": "WatchFor waarschuwt zoveel minuten na de uiterste tijd als het dan nog steeds niet is gebeurd.",
-                    "severity": severity_description,
                 },
             },
             "watch_event": {
@@ -482,7 +479,6 @@ S = {
                 "event": "Een eigen gebeurtenis wordt afgevuurd",
             }
         },
-        "severity": {"options": {"warning": "Waarschuwing", "critical": "Kritiek"}},
         "watch_action": {
             "options": {
                 "edit": "Wijzigen",

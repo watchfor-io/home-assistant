@@ -248,6 +248,8 @@ S = {
             },
             "watch_details": {
                 "title": "Réglages de la condition",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Inférieur à",
                     "above_value": "Supérieur à",
@@ -257,7 +259,6 @@ S = {
                     "for_minutes": "Dure au moins",
                     "stale_hours": "Sans nouvelles depuis plus de",
                     "stale_basis": "Compte comme signe de vie",
-                    "severity": "Niveau d'urgence",
                 },
                 "data_description": {
                     "below_value": "Un nombre dans l'unité de l'entité, par exemple 20 pour 20 %.",
@@ -267,22 +268,21 @@ S = {
                     "attribute": "Tel qu'affiché sous Attributs dans les détails de l'entité.",
                     "for_minutes": "Ignorer les écarts brefs : n'alerter que si cela dure au moins ce temps.",
                     "stale_basis": "Ce qui montre que l'entité est toujours en vie.",
-                    "severity": severity_help,
                 },
             },
             "watch_schedule": {
                 "title": "Doit avoir lieu avant",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Heure limite (chaque jour)",
                     "trigger": "Ce qui doit se produire",
                     "for_minutes": "Délai de grâce après l'heure limite",
-                    "severity": "Niveau d'urgence",
                 },
                 "data_description": {
                     "deadline": "Dans le fuseau horaire de Home Assistant.",
                     "trigger": "L'une des automatisations choisies s'exécute, ce que vous avez choisi change d'état, ou un événement personnalisé est déclenché.",
                     "for_minutes": "WatchFor alerte ce nombre de minutes après l'heure limite si rien ne s'est encore produit.",
-                    "severity": severity_help,
                 },
             },
             "watch_event": {
@@ -482,7 +482,6 @@ S = {
                 "event": "Un événement personnalisé est déclenché",
             }
         },
-        "severity": {"options": {"warning": "Avertissement", "critical": "Critique"}},
         "watch_action": {
             "options": {
                 "edit": "Modifier",

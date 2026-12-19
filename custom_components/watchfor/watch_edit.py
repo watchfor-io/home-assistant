@@ -19,6 +19,7 @@ from homeassistant.helpers.translation import async_load_integrations
 
 from .const import GONE_ALL_MODES
 from .describe import normalize_state_value, state_label
+from .sensors import display_name
 from .watches import (
     CONDITION_ABOVE,
     CONDITION_ATTRIBUTE_IS,
@@ -103,6 +104,11 @@ def _too_long(value: str, limit: int = TEXT_MAX) -> bool:
     return len(value) > limit
 
 
+def name_error(name: str) -> str:
+    """A watch's name over NAME_MAX: "too_long" (the editor and Configure alike)."""
+    return "too_long" if _too_long(" ".join(name.split()), NAME_MAX) else ""
+
+
 def _target_size_error(raw: object) -> str:
     """The target's size: "too_many" ids of one kind, "too_long" an id, else ""."""
     if not isinstance(raw, Mapping):
@@ -142,9 +148,12 @@ def check_watch(fields: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, st
     """
     errors: dict[str, str] = {}
     out: dict[str, Any] = {}
-    name = " ".join(str(fields.get("name") or "").split())[:NAME_MAX]
+    name = " ".join(str(fields.get("name") or "").split())
     if not name:
         errors["name"] = "name_required"
+    elif code := name_error(name):
+        # QA 0.7.1: refused, never cut to fit and saved.
+        errors["name"] = code
     out["name"] = name
     condition = str(fields.get("condition") or "")
     if condition not in CONDITIONS:
@@ -260,13 +269,23 @@ def editable(watch: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def entity_names(
-    hass: HomeAssistant, target: Mapping[str, Any]
+    hass: HomeAssistant,
+    target: Mapping[str, Any],
+    snapshots: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
-    """The target's sensors with the names Home Assistant shows."""
+    """The target's sensors with the names Home Assistant shows.
+
+    One no longer in Home Assistant: the name it had (QA 0.7.1: its chip
+    showed "sensor.freezer_…"), as the watch remembers it, else from its id.
+    """
     result = []
     for entity_id in target.get("entity_id") or []:
         state = hass.states.get(entity_id)
-        name = state.name if state is not None else entity_id
+        name = (
+            state.name
+            if state is not None
+            else display_name(hass, entity_id, (snapshots or {}).get(entity_id))
+        )
         result.append({"entity_id": entity_id, "name": name})
     return result
 
@@ -383,10 +402,13 @@ async def async_state_choices(
     """What the chosen sensors can be, labelled as Home Assistant shows them.
 
     ``options``: the states every chosen sensor shares (raw ``value``, the
-    ``label`` in Home Assistant's language; "Wet / Open" when kinds differ).
-    ``none_shared``: their states are known but they share none. Neither:
-    their states aren't known (a value is typed). ``numeric``/``unit``: all
-    of them are numbers now (the unit when they share one).
+    ``label`` in the server's language; "Wet / Open" when kinds differ).
+    ``entity_ids``: the sensors compared, so the dashboard words the states
+    in its user's language (QA 0.7.1: an English server showed a Lithuanian
+    user "Wet"); the label is its fallback. ``none_shared``: their states
+    are known but they share none. Neither: their states aren't known (a
+    value is typed). ``numeric``/``unit``: all of them are numbers now (the
+    unit when they share one).
     """
     registry = er.async_get(hass)
     # Only entities Home Assistant has (a made-up id isn't looked at).
@@ -423,6 +445,7 @@ async def async_state_choices(
     }
     return {
         "options": options,
+        "entity_ids": ids,
         "none_shared": shared == [],
         "numeric": bool(ids) and all(_number_state(state) for state in now),
         "unit": units.pop() if len(units) == 1 else None,

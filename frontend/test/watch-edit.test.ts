@@ -300,7 +300,8 @@ describe("texts in every language", () => {
   it("every choice the integration offers has words", () => {
     for (const s of Object.values(EDITOR_LANGS)) {
       for (const c of DEFAULT_CHOICES.conditions) expect(s.conditions).toHaveProperty(c);
-      for (const c of DEFAULT_CHOICES.severities) expect(s.severities).toHaveProperty(c);
+      // QA 0.7.1: how urgent isn't a choice here (WatchFor sets it per group): one line for each group instead.
+      expect(s.urgencySafety).not.toBe(s.urgencyWatches);
       for (const c of DEFAULT_CHOICES.gone_actions) expect(s.goneActions).toHaveProperty(c);
       for (const c of DEFAULT_CHOICES.triggers) expect(s.triggers).toHaveProperty(c);
       for (const c of DEFAULT_CHOICES.stale_bases) expect(s.staleBases).toHaveProperty(c);

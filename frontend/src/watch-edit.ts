@@ -5,6 +5,8 @@
  * Pure functions only (the element is watch-editor.ts).
  */
 
+import { formatEntityStateWord } from "./ha";
+import type { HomeAssistant } from "./types";
 import type { EditorErrorCode, EditorStrings } from "./watch-editor-i18n";
 
 export interface WatchTarget {
@@ -50,10 +52,44 @@ export interface WatchChoices {
  * shared by none, and whether they're numbers (the unit when they share one).
  */
 export interface StateChoices {
+  /** `label`: Home Assistant's word in the server's language (shown only when the browser has none, userStateLabels). */
   options: { value: string; label: string }[];
   none_shared: boolean;
   numeric?: boolean;
   unit?: string | null;
+  /** 0.7.1: the sensors compared (its area's and device's too), to word the states for this user. */
+  entity_ids?: string[] | null;
+}
+
+/** A watch's name, at most (watch_edit.NAME_MAX). */
+export const NAME_MAX = 80;
+
+/** As the integration joins them ("Wet / Open"), at most 3. */
+const MAX_LABELS = 3;
+
+/** A state in this user's words, "" when Home Assistant has none (its raw value counts as none). */
+function userStateWord(hass: HomeAssistant, id: string, value: string): string {
+  const word = formatEntityStateWord(hass, id, value);
+  return word && word !== value ? word : "";
+}
+
+/**
+ * QA 0.7.1: the states in this user's language, as Home Assistant words them for them (an English server, a
+ * Lithuanian user: "Šlapias", not "Wet"). Where the browser has no word for a state (an integration's own it hasn't
+ * loaded), the integration's (in the server's language); an older integration without `entity_ids`: as sent.
+ */
+export function userStateLabels(states: StateChoices | null, hass: HomeAssistant | undefined): StateChoices | null {
+  const ids = states?.entity_ids ?? [];
+  if (!states || !hass || (typeof hass.formatEntityState !== "function" && typeof hass.localize !== "function") || !ids.length) return states;
+  const options = states.options.map((o) => {
+    const words: string[] = [];
+    for (const id of ids) {
+      const word = userStateWord(hass, id, o.value);
+      if (word && !words.includes(word)) words.push(word);
+    }
+    return { ...o, label: words.slice(0, MAX_LABELS).join(" / ") || o.label || o.value };
+  });
+  return { ...states, options };
 }
 
 /** `watchfor/watches/states`. */
@@ -72,6 +108,8 @@ export interface WatchGetResult {
   entities?: { entity_id: string; name: string }[] | null;
   /** 0.7.1: what its sensors can be (older integrations: none, the value is typed). */
   states?: StateChoices | null;
+  /** QA 0.7.1: how urgent it is comes from its group in WatchFor; `url`: the home's Alerting tab (administrators). */
+  urgency?: { group?: string | null; url?: string | null } | null;
 }
 
 /** `watchfor/watches/update`. */
@@ -307,7 +345,10 @@ const DEADLINE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function clientErrors(d: WatchDraft): Record<string, EditorErrorCode> {
   const f = editorFields(d.condition, d.trigger);
   const out: Record<string, EditorErrorCode> = {};
-  if (!d.name.trim()) out.name = "name_required";
+  const name = d.name.split(/\s+/).filter(Boolean).join(" ");
+  if (!name) out.name = "name_required";
+  // QA 0.7.1: as the integration checks it (it used to cut a longer one to 80 and save it).
+  else if (name.length > NAME_MAX) out.name = "too_long";
   const hasTarget = d.entities.length > 0 || Object.values(d.target).some((l) => (l?.length ?? 0) > 0) || !!d.integration.trim();
   if (f.targetRequired && !hasTarget) out.target = "target_required";
   if (f.value === "number") {

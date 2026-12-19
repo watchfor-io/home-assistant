@@ -8,7 +8,6 @@ export type EditorCondition = "unavailable" | "below" | "above" | "state_is" | "
 export type EditorTrigger = "automation" | "state" | "event";
 export type EditorStaleBasis = "last_reported" | "last_updated" | "last_changed";
 export type EditorGoneAction = "default" | "critical" | "warning" | "notify";
-export type EditorSeverity = "warning" | "critical";
 /** `watchfor/watches/update`'s field codes (and "other" for one the card doesn't know yet). */
 export type EditorErrorCode =
   | "name_required"
@@ -39,6 +38,8 @@ export interface EditorStrings {
   addSensor: string;
   addAutomation: string;
   remove(name: string): string;
+  /** QA 0.7.1: after a sensor's name on its chip when it is no longer in Home Assistant. */
+  removedTag: string;
   noMatch: string;
   /** What the watch also checks that the card can't change (devices, areas, labels, an integration). */
   alsoWatched: string;
@@ -78,8 +79,9 @@ export interface EditorStrings {
   minutes: string;
   hours: string;
   severity: string;
-  severities: Record<EditorSeverity, string>;
-  severityHint: string;
+  /** QA 0.7.1: how urgent its alerts are is WatchFor's, per group (the watch's own choice is only a hint). */
+  urgencySafety: string;
+  urgencyWatches: string;
   gone: string;
   goneActions: Record<EditorGoneAction, string>;
   errors: Record<EditorErrorCode, string>;
@@ -103,6 +105,7 @@ const en: EditorStrings = {
   addSensor: "Add a sensor",
   addAutomation: "Add an automation",
   remove: (name) => `Remove ${name}`,
+  removedTag: "(removed)",
   noMatch: "Nothing found",
   alsoWatched: "Also watched",
   kinds: { device: "device", area: "area", label: "label", integration: "integration" },
@@ -148,8 +151,8 @@ const en: EditorStrings = {
   minutes: "min",
   hours: "h",
   severity: "How urgent",
-  severities: { warning: "Warning", critical: "Critical" },
-  severityHint: "Critical alerts can page you; warnings are quieter.",
+  urgencySafety: "Set in WatchFor: Safety alerts are critical unless you change that there.",
+  urgencyWatches: "Set in WatchFor: your own watches send warnings unless you change that there.",
   gone: "If all its sensors are removed from Home Assistant",
   goneActions: { default: "As set for every watch", critical: "Critical incident", warning: "Warning incident", notify: "Home Assistant notification only" },
   errors: {
@@ -188,6 +191,7 @@ const lt: EditorStrings = {
   addSensor: "Pridėti jutiklį",
   addAutomation: "Pridėti automatizaciją",
   remove: (name) => `Pašalinti: ${name}`,
+  removedTag: "(pašalintas)",
   noMatch: "Nieko nerasta",
   alsoWatched: "Dar stebima",
   kinds: { device: "prietaisas", area: "sritis", label: "etiketė", integration: "integracija" },
@@ -233,8 +237,8 @@ const lt: EditorStrings = {
   minutes: "min.",
   hours: "val.",
   severity: "Skubumas",
-  severities: { warning: "Perspėjimas", critical: "Kritinis" },
-  severityHint: "Kritiniai įspėjimai gali jus pažadinti; perspėjimai – tylesni.",
+  urgencySafety: "Nustatoma WatchFor: saugumo įspėjimai yra kritiniai, nebent tai ten pakeisite.",
+  urgencyWatches: "Nustatoma WatchFor: jūsų patikros siunčia perspėjimus, nebent tai ten pakeisite.",
   gone: "Jei visi jos jutikliai pašalinami iš Home Assistant",
   goneActions: { default: "Kaip nustatyta visoms patikroms", critical: "Kritinis incidentas", warning: "Perspėjimo lygio incidentas", notify: "Tik Home Assistant pranešimas" },
   errors: {
@@ -273,6 +277,7 @@ const de: EditorStrings = {
   addSensor: "Sensor hinzufügen",
   addAutomation: "Automation hinzufügen",
   remove: (name) => `${name} entfernen`,
+  removedTag: "(entfernt)",
   noMatch: "Nichts gefunden",
   alsoWatched: "Außerdem überwacht",
   kinds: { device: "Gerät", area: "Bereich", label: "Label", integration: "Integration" },
@@ -318,8 +323,8 @@ const de: EditorStrings = {
   minutes: "Min.",
   hours: "Std.",
   severity: "Dringlichkeit",
-  severities: { warning: "Warnung", critical: "Kritisch" },
-  severityHint: "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser.",
+  urgencySafety: "Wird in WatchFor eingestellt: Sicherheitsalarme sind kritisch, außer du änderst das dort.",
+  urgencyWatches: "Wird in WatchFor eingestellt: Deine eigenen Wächter senden Warnungen, außer du änderst das dort.",
   gone: "Wenn alle seine Sensoren aus Home Assistant entfernt werden",
   goneActions: { default: "Wie für alle Wächter eingestellt", critical: "Kritischer Vorfall", warning: "Vorfall als Warnung", notify: "Nur Benachrichtigung in Home Assistant" },
   errors: {
@@ -358,6 +363,7 @@ const nl: EditorStrings = {
   addSensor: "Sensor toevoegen",
   addAutomation: "Automatisering toevoegen",
   remove: (name) => `${name} verwijderen`,
+  removedTag: "(verwijderd)",
   noMatch: "Niets gevonden",
   alsoWatched: "Ook bewaakt",
   kinds: { device: "apparaat", area: "ruimte", label: "label", integration: "integratie" },
@@ -403,8 +409,8 @@ const nl: EditorStrings = {
   minutes: "min",
   hours: "uur",
   severity: "Hoe dringend",
-  severities: { warning: "Waarschuwing", critical: "Kritiek" },
-  severityHint: "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger.",
+  urgencySafety: "Ingesteld in WatchFor: veiligheidsmeldingen zijn kritiek, tenzij je dat daar wijzigt.",
+  urgencyWatches: "Ingesteld in WatchFor: je eigen bewakingen sturen waarschuwingen, tenzij je dat daar wijzigt.",
   gone: "Als al haar sensoren uit Home Assistant verdwijnen",
   goneActions: { default: "Zoals ingesteld voor alle bewakingen", critical: "Kritiek incident", warning: "Waarschuwingsincident", notify: "Alleen een melding in Home Assistant" },
   errors: {
@@ -443,6 +449,7 @@ const fr: EditorStrings = {
   addSensor: "Ajouter un capteur",
   addAutomation: "Ajouter une automatisation",
   remove: (name) => `Retirer ${name}`,
+  removedTag: "(retiré)",
   noMatch: "Aucun résultat",
   alsoWatched: "Surveille aussi",
   kinds: { device: "appareil", area: "pièce", label: "étiquette", integration: "intégration" },
@@ -488,8 +495,8 @@ const fr: EditorStrings = {
   minutes: "min",
   hours: "h",
   severity: "Niveau d'urgence",
-  severities: { warning: "Avertissement", critical: "Critique" },
-  severityHint: "Les alertes critiques peuvent vous prévenir en urgence ; les avertissements sont plus discrets.",
+  urgencySafety: "Réglé dans WatchFor : les alertes de sécurité sont critiques, sauf si vous le changez là-bas.",
+  urgencyWatches: "Réglé dans WatchFor : vos propres surveillances envoient des avertissements, sauf si vous le changez là-bas.",
   gone: "Si tous ses capteurs sont retirés de Home Assistant",
   goneActions: { default: "Comme réglé pour toutes les surveillances", critical: "Incident critique", warning: "Incident d'avertissement", notify: "Notification Home Assistant uniquement" },
   errors: {
@@ -528,6 +535,7 @@ const pl: EditorStrings = {
   addSensor: "Dodaj czujnik",
   addAutomation: "Dodaj automatyzację",
   remove: (name) => `Usuń: ${name}`,
+  removedTag: "(usunięty)",
   noMatch: "Nic nie znaleziono",
   alsoWatched: "Obserwuje też",
   kinds: { device: "urządzenie", area: "obszar", label: "etykieta", integration: "integracja" },
@@ -573,8 +581,8 @@ const pl: EditorStrings = {
   minutes: "min",
   hours: "godz.",
   severity: "Jak pilne",
-  severities: { warning: "Ostrzeżenie", critical: "Krytyczny" },
-  severityHint: "Alerty krytyczne mogą cię obudzić; ostrzeżenia są cichsze.",
+  urgencySafety: "Ustawiane w WatchFor: alerty bezpieczeństwa są krytyczne, chyba że zmienisz to tam.",
+  urgencyWatches: "Ustawiane w WatchFor: twoje obserwacje wysyłają ostrzeżenia, chyba że zmienisz to tam.",
   gone: "Gdy wszystkie jej czujniki znikną z Home Assistant",
   goneActions: { default: "Jak ustawiono dla wszystkich obserwacji", critical: "Incydent krytyczny", warning: "Incydent ostrzegawczy", notify: "Tylko powiadomienie w Home Assistant" },
   errors: {
@@ -613,6 +621,7 @@ const es: EditorStrings = {
   addSensor: "Añadir un sensor",
   addAutomation: "Añadir una automatización",
   remove: (name) => `Quitar ${name}`,
+  removedTag: "(eliminado)",
   noMatch: "No se ha encontrado nada",
   alsoWatched: "También vigila",
   kinds: { device: "dispositivo", area: "área", label: "etiqueta", integration: "integración" },
@@ -658,8 +667,8 @@ const es: EditorStrings = {
   minutes: "min",
   hours: "h",
   severity: "Urgencia",
-  severities: { warning: "Advertencia", critical: "Crítico" },
-  severityHint: "Los avisos críticos pueden alertarte con urgencia; las advertencias son más discretas.",
+  urgencySafety: "Se ajusta en WatchFor: los avisos de seguridad son críticos, salvo que lo cambies allí.",
+  urgencyWatches: "Se ajusta en WatchFor: tus propias vigilancias envían advertencias, salvo que lo cambies allí.",
   gone: "Si todos sus sensores desaparecen de Home Assistant",
   goneActions: { default: "Como en todas las vigilancias", critical: "Incidente crítico", warning: "Incidente de advertencia", notify: "Solo notificación de Home Assistant" },
   errors: {
@@ -698,6 +707,7 @@ const pt: EditorStrings = {
   addSensor: "Adicionar um sensor",
   addAutomation: "Adicionar uma automatização",
   remove: (name) => `Remover ${name}`,
+  removedTag: "(removido)",
   noMatch: "Nada encontrado",
   alsoWatched: "Também monitoriza",
   kinds: { device: "dispositivo", area: "área", label: "etiqueta", integration: "integração" },
@@ -743,8 +753,8 @@ const pt: EditorStrings = {
   minutes: "min",
   hours: "h",
   severity: "Urgência",
-  severities: { warning: "Aviso", critical: "Crítico" },
-  severityHint: "Os alertas críticos podem chamar por si; os avisos são mais discretos.",
+  urgencySafety: "Definido no WatchFor: os alertas de segurança são críticos, a menos que o altere lá.",
+  urgencyWatches: "Definido no WatchFor: as suas monitorizações enviam avisos, a menos que o altere lá.",
   gone: "Se todos os seus sensores forem removidos do Home Assistant",
   goneActions: { default: "Como em todas as monitorizações", critical: "Incidente crítico", warning: "Incidente de aviso", notify: "Só notificação do Home Assistant" },
   errors: {
@@ -783,6 +793,7 @@ const ptBR: EditorStrings = {
   addSensor: "Adicionar um sensor",
   addAutomation: "Adicionar uma automação",
   remove: (name) => `Remover ${name}`,
+  removedTag: "(removido)",
   noMatch: "Nada encontrado",
   alsoWatched: "Também verifica",
   kinds: { device: "dispositivo", area: "área", label: "etiqueta", integration: "integração" },
@@ -828,8 +839,8 @@ const ptBR: EditorStrings = {
   minutes: "min",
   hours: "h",
   severity: "Urgência",
-  severities: { warning: "Aviso", critical: "Crítico" },
-  severityHint: "Alertas críticos podem acionar você com urgência; avisos são mais discretos.",
+  urgencySafety: "Definido no WatchFor: alertas de segurança são críticos, a menos que você mude isso lá.",
+  urgencyWatches: "Definido no WatchFor: suas verificações enviam avisos, a menos que você mude isso lá.",
   gone: "Se todos os sensores dela sumirem do Home Assistant",
   goneActions: { default: "Como definido para todas as verificações", critical: "Incidente crítico", warning: "Incidente de aviso", notify: "Só notificação do Home Assistant" },
   errors: {

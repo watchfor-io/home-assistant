@@ -116,10 +116,11 @@ from .const import (
 )
 from .discovery import watch_name
 from .fixes import Fix, apply_fixes, forget_fixed
-from .home import has_home
+from .home import has_home, watch_group
+from .home_report import GROUP_SAFETY
 from .quiet import async_quiet_reload, mark_quiet
 from .repairs import SensorSteps
-from .watch_edit import check_watch, stored_watch, target_error
+from .watch_edit import check_watch, name_error, stored_watch, target_error
 from .watches import (
     CONDITION_ABOVE,
     CONDITION_ATTRIBUTE_IS,
@@ -186,14 +187,6 @@ class _TimeSelectorNoSeconds(TimeSelector):
     """
 
     CONFIG_SCHEMA = make_selector_config_schema({probatio.Optional("no_second"): bool})
-
-
-def _severity_selector() -> SelectSelector:
-    return SelectSelector(
-        SelectSelectorConfig(
-            options=["warning", "critical"], translation_key="severity"
-        )
-    )
 
 
 def _default_state(ids: list[str]) -> str:
@@ -438,7 +431,10 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             integration = (user_input.get("integration") or "").strip()
             if code := target_error(target, integration, user_input["condition"]):
                 errors["target"] = code
-            else:
+            # As the dashboard's editor: a longer name is refused, not cut.
+            if code := name_error(str(user_input.get("name") or "")):
+                errors["name"] = code
+            if not errors:
                 self._draft.update(user_input)
                 self._draft["target"] = target
                 self._draft["integration"] = integration
@@ -586,9 +582,6 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                     "for_minutes", default=float(d.get("for_minutes", default_minutes))
                 )
             ] = _number(0, 1440, 1, "min")
-        fields[probatio.Required("severity", default=d.get("severity", "warning"))] = (
-            _severity_selector()
-        )
         fields[
             probatio.Required("gone_action", default=d.get("gone_action") or "default")
         ] = SelectSelector(
@@ -601,6 +594,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             step_id="watch_details",
             data_schema=probatio.Schema(fields),
             errors=errors,
+            description_placeholders={"urgency": self._urgency_note()},
         )
 
     async def async_step_watch_schedule(
@@ -642,12 +636,27 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             probatio.Required(
                 "for_minutes", default=float(d.get("for_minutes", 10))
             ): _number(0, 1440, 1, "min"),
-            probatio.Required(
-                "severity", default=d.get("severity", "warning")
-            ): _severity_selector(),
         }
         return self.async_show_form(
-            step_id="watch_schedule", data_schema=probatio.Schema(fields)
+            step_id="watch_schedule",
+            data_schema=probatio.Schema(fields),
+            description_placeholders={"urgency": self._urgency_note()},
+        )
+
+    def _urgency_note(self) -> str:
+        """How urgent: WatchFor's, per group, with a link to the home's Alerting.
+
+        QA 0.7.1: WatchFor never used the watch's own choice, so it isn't
+        asked; a watch keeps the one it has (sent along as a hint).
+        """
+        lang = describe.language(self.hass)
+        draft = {"id": self._editing or "new", **self._draft}
+        group = watch_group(self.hass, WatchSpec.from_dict(stored_watch(draft)))
+        url = self._alerting_url()
+        return describe.text(
+            lang,
+            "urgency_safety" if group == GROUP_SAFETY else "urgency_watches",
+            link=describe.text(lang, "urgency_link", url=url) if url else "",
         )
 
     async def async_step_watch_event(
@@ -1104,8 +1113,8 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
 
     # ------------------------------------------------------------ advanced
 
-    def _home_note(self, key: str) -> str:
-        """Where a setting lives now (in a WatchFor home), else nothing."""
+    def _alerting_url(self) -> str:
+        """The home's Alerting tab in WatchFor, or nothing without a home."""
         if not has_home(self.config_entry):
             return ""
         # The home on this entry's own server (0.6.5: a custom server was sent
@@ -1114,9 +1123,12 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             str(self.config_entry.data.get(CONF_SERVER) or DEFAULT_SERVER),
             self.config_entry.data.get(CONF_HOME),
         )
-        return describe.text(
-            describe.language(self.hass), key, url=with_query(url, tab="alerting")
-        )
+        return with_query(url, tab="alerting")
+
+    def _home_note(self, key: str) -> str:
+        """Where a setting lives now (in a WatchFor home), else nothing."""
+        url = self._alerting_url()
+        return describe.text(describe.language(self.hass), key, url=url) if url else ""
 
     async def async_step_advanced(
         self, user_input: dict[str, Any] | None = None

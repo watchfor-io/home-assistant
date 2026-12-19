@@ -218,6 +218,8 @@ S = {
             },
             "watch_details": {
                 "title": "Sąlygos nustatymai",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Mažiau nei",
                     "above_value": "Daugiau nei",
@@ -227,7 +229,6 @@ S = {
                     "for_minutes": "Trunka bent",
                     "stale_hours": "Tyli ilgiau nei",
                     "stale_basis": "Gyvybės ženklu laikyti",
-                    "severity": "Skubumas",
                 },
                 "data_description": {
                     "below_value": "Skaičius subjekto matavimo vienetais, pvz., 20, jei 20 %.",
@@ -237,22 +238,21 @@ S = {
                     "attribute": "Kaip rodoma subjekto informacijos skiltyje „Atributai“.",
                     "for_minutes": "Neįspėti dėl trumpų šuolių: įspėti tik tada, kai trunka tiek laiko.",
                     "stale_basis": "Kas rodo, kad subjektas vis dar gyvas.",
-                    "severity": "Kritiniai įspėjimai gali jus pažadinti; perspėjimai – tylesni.",
                 },
             },
             "watch_schedule": {
                 "title": "Turi įvykti iki",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Terminas (kasdien)",
                     "trigger": "Kas turi įvykti",
                     "for_minutes": "Papildomas laikas po termino",
-                    "severity": "Skubumas",
                 },
                 "data_description": {
                     "deadline": "Home Assistant laiko juosta.",
                     "trigger": "Paleidžiama viena iš pasirinktų automatizacijų, pasikeičia pasirinkto subjekto būsena arba įvyksta pasirinktinis įvykis.",
                     "for_minutes": "WatchFor įspės praėjus tiek minučių po termino, jei to vis dar neįvyko.",
-                    "severity": "Kritiniai įspėjimai gali jus pažadinti; perspėjimai – tylesni.",
                 },
             },
             "watch_event": {
@@ -472,7 +472,6 @@ S = {
                 "event": "Įvyksta pasirinktinis įvykis",
             }
         },
-        "severity": {"options": {"warning": "Perspėjimas", "critical": "Kritinis"}},
         "watch_action": {
             "options": {
                 "edit": "Keisti",
