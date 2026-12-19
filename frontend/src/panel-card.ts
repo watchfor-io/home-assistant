@@ -70,7 +70,7 @@ import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
-import { pendingTileNote, startingLine, watchStateWord } from "./pending";
+import { graceLine, pendingTileNote, startingIncidentLines, startingLine, watchStateWord } from "./pending";
 import { hostPhrase, itemPhrase, namedPhrase, phraseOn, type ItemPhrase } from "./item-phrase";
 import {
   daysSince,
@@ -998,12 +998,22 @@ export class WatchforPanelCard extends LitElement {
     const h = homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) });
     if (checkingCount(h)) {
       const starting = b.items.some((i) => i.kind === "watches" && h.pending.includes(i.name) && i.w.pending === "starting");
+      // 0.7.1 QA (owner rule): the only thing being checked is a grace: one honest sentence that names it ("Checking
+      // Zigbee2MQTT Bridge — offline, waiting 2 min"), never "Home health: 8 of 9 OK" above it.
+      const grace = checkingCount(h) === 1 && !starting ? this._graceOf(b, h) : null;
+      if (grace) return { text: capitalize(grace), sub: "" };
       return { text: starting ? capitalize(goneStrings(this._lang).checkingSoon) : `${t.kpiHealth}: ${t.kpiHealthOk(h.ok, h.total)}`, sub: this._healthWhy(b, h) };
     }
     // QA 0.7.1: the host check that can't read can't check: said, never "All good".
     if (hostCantRead(h)) return this._hostCant(b);
     // 0.6.5: "All good" and nothing else; the tiles say how many of what (no "39 monitors up · 2 hosts online …").
     return { text: b.summary.headline || t.noItemsTitle, sub: "" };
+  }
+
+  /** 0.7.1 QA: the grace line of the one watch Home health is checking, if it is in its grace. */
+  private _graceOf(b: Base, h: ReturnType<typeof homeHealth>): string | null {
+    const i = b.items.find((x): x is WatchItem => x.kind === "watches" && h.checking.includes(x.name));
+    return i ? graceLine(i.w, this._lang, this._now) : null;
   }
 
   /**
@@ -1069,6 +1079,7 @@ export class WatchforPanelCard extends LitElement {
       details: this._base?.details,
       time: (v) => clockTime(v, this._hass?.locale, this._now),
       heldWord: heldWordFor(this._hass, this._lang),
+      locale: this._hass?.locale,
     });
   }
 
@@ -1496,8 +1507,11 @@ export class WatchforPanelCard extends LitElement {
       ${rows.length
         ? html`<ul class="incs">${rows.map((r) => {
             const since = sinceLabel(toMillis(r.startedAt), this._now, t, this._lang, this._h12);
+            // 0.7.1 QA batch 9: its watch held after a restart: the incident keeps its own text, the hold is its own grey
+            // line under it in the tile's words ("Checking after restart · 0 of 5 devices back").
+            const held = r.source?.kind === "watches" ? startingIncidentLines(r.source.w, r.reason, goneStrings(this._lang), this._lang, this._hass?.locale, this._now) : null;
             // A home's check (its incident is the home monitor's, which is up): the reason that opened it.
-            const why = (r.source ? phraseOn("incidentRow", this._itemPhrase(r.source), this._lang) : "") || (r.reason ?? "");
+            const why = held ? held.why : (r.source ? phraseOn("incidentRow", this._itemPhrase(r.source), this._lang) : "") || (r.reason ?? "");
             const url = safeUrl(r.url ?? r.source?.url ?? null);
             const rowTone = incidentRowTone(r);
             const writes = admin && changesWatchfor(b.entries, r.entryId);
@@ -1507,6 +1521,7 @@ export class WatchforPanelCard extends LitElement {
                 <span class="inc-title">${r.title}</span>
                 <span class="inc-src">${this._incidentSource(r)}</span>
                 ${why ? html`<span class="inc-why">${why}</span>` : nothing}
+                ${held ? html`<span class="inc-hold">${held.hold}</span>` : nothing}
               </span>
               <span class="inc-side">
                 ${since ? html`<span class="since" title=${absoluteTime(toMillis(r.startedAt), this._hass?.locale) ?? ""}>${since}</span>` : nothing}
@@ -2005,12 +2020,16 @@ export class WatchforPanelCard extends LitElement {
     const d = i.kind === "watches" ? this._base?.details.get(i.key) : null;
     const open = autoOpen ? !this._shut.has(i.key) : this._open.has(i.key);
     let summary = "";
+    let starting: string | null = null;
     let sinceMs: number | null = null;
     let path: string;
     if (i.kind === "watches") {
       path = WATCH_ICONS[watchIconKey(i.w)];
-      // QA 0.7.1 (batch 9): the hero's phrase (item-phrase.ts), the state's word only when it has none.
-      summary = phraseOn("attentionRow", this._itemPhrase(i), this._lang) || watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
+      // QA 0.7.1 (batch 9): the hero's phrase (item-phrase.ts), the state's word only when it has none; held after a
+      // restart, it reads grey ("starting").
+      const phrase = this._itemPhrase(i);
+      starting = phrase.kind === "starting" ? phrase.long : null;
+      summary = phraseOn("attentionRow", phrase, this._lang) || watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
       sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
     } else if (i.kind === "hosts") {
       path = ICONS.server;
@@ -2035,7 +2054,7 @@ export class WatchforPanelCard extends LitElement {
           <span class="status-icon">${icon(path)}</span>
           <span class="att-text">
             <span class="att-name">${this._name(i.name, this._vis?.q)}</span>
-            <span class="att-sum">${summary}</span>
+            <span class="att-sum ${starting ? "pend" : ""}">${summary}</span>
           </span>
           ${since ? html`<span class="since" title=${sinceMs ? (absoluteTime(sinceMs, this._hass?.locale) ?? "") : ""}>${since}</span>` : nothing}
           ${expandable ? icon(open ? ICONS.chevronUp : ICONS.chevronDown, "icon chev") : nothing}
@@ -2775,6 +2794,10 @@ export class WatchforPanelCard extends LitElement {
     if (!hosts.length) return html``;
     const visible = hosts.filter((i) => this._visible(i)).sort((a, c) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[c.severity] || a.name.localeCompare(c.name));
     if (!this._shown("hosts", visible.length)) return html``;
+    // 0.7.1 QA: each bar is as wide as its label needs at its widest ("Datenträger 100 %", laid unseen under the
+    // label), the same in every row: a fixed 64 px let German's "Datenträger 33 %" stick out of the row.
+    const most = formatPercent(100, this._numLoc, this._lang);
+    const widest = (k: string) => html`<span class="hb-g" aria-hidden="true">${k} <b>${most}</b></span>`;
     return html`<section class="panel">
       ${this._head(ICONS.server, t.kpiServers, html`<span class="ph-meta">${this._tiles ? "" : t.domHosts(visible.length, visible.filter((h) => h.status === "down").length)}</span>${this._chooseShown()}`, hostsTone(computeKpis(b).hosts), t.fromWatchfor)}
       ${visible.length
@@ -2796,8 +2819,8 @@ export class WatchforPanelCard extends LitElement {
               ${bars.some((x) => x.v !== null)
                 ? html`<span class="h-bars">${bars.map(({ key, k, v }) =>
                     v === null
-                      ? html`<span class="hb none" data-k=${key} aria-hidden="true"></span>`
-                      : html`<span class="hb ${v >= 95 ? "err" : v >= RESOURCE_WARN_PCT ? "warn" : ""}" data-k=${key}><span class="hb-l">${k} <b>${formatPercent(v, this._numLoc, this._lang)}</b></span><span class="hb-t"><span style="width:${v}%"></span></span></span>`,
+                      ? html`<span class="hb none" data-k=${key} aria-hidden="true">${widest(k)}</span>`
+                      : html`<span class="hb ${v >= 95 ? "err" : v >= RESOURCE_WARN_PCT ? "warn" : ""}" data-k=${key}>${widest(k)}<span class="hb-l">${k} <b>${formatPercent(v, this._numLoc, this._lang)}</b></span><span class="hb-t"><span style="width:${v}%"></span></span></span>`,
                   )}</span>`
                 : nothing}
             </button>${this._goLink(i)}</li>`;

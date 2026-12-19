@@ -1047,6 +1047,10 @@ export const panelStyles = css`
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
     overflow-wrap: anywhere;
   }
+  /* 0.7.1 QA batch 9: held after a restart: grey "Checking after restart · 0 of 5 devices back" (not judged yet). */
+  .att-sum.pend {
+    color: var(--wf-text2);
+  }
   .since {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
@@ -1699,19 +1703,29 @@ export const panelStyles = css`
     gap: 10px;
     flex: none;
   }
+  /* 0.7.1 QA: at least 64 px, wider when the language's label needs it (its widest, "Datenträger 100 %", is laid unseen
+     under the label: the same width in every row, so CPU, RAM and Disk keep their columns). */
   .hb {
-    width: 64px;
+    min-width: 64px;
     display: grid;
     gap: 3px;
     font-size: 11px;
     color: var(--wf-text2);
   }
   /* 0.7.1 (owner: text left, numbers right): "CPU" at the bar's start, "42 %" at its end. */
-  .hb-l {
+  .hb-l,
+  .hb-g {
+    grid-area: 1 / 1;
     display: flex;
     justify-content: space-between;
     gap: 4px;
     white-space: nowrap;
+  }
+  .hb-g {
+    visibility: hidden;
+  }
+  .hb-t {
+    grid-area: 2 / 1;
   }
   .hb b {
     color: var(--wf-text);
@@ -1873,7 +1887,8 @@ export const panelStyles = css`
     font-weight: var(--wf-fw-medium);
   }
   .inc-src,
-  .inc-why {
+  .inc-why,
+  .inc-hold {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
   }

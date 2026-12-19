@@ -4,7 +4,7 @@
  * (`pending`) and an end (`pending_until`); an older integration sends neither and reads "Checking".
  */
 
-import { clockTime } from "./format";
+import { capitalize, clockTime } from "./format";
 import type { GoneStrings } from "./gone-i18n";
 import type { Strings } from "./i18n";
 import { type BackUnit, restartStrings } from "./restart-i18n";
@@ -89,6 +89,34 @@ export function startingLine(w: PendingWatch, g: GoneStrings, lang: string, loca
   if (nothingToWaitFor(w)) return g.checkingSoon;
   const time = clockTime(w.pending_until ?? null, locale, now);
   return time ? g.checkingFrom(time) : g.checkingSoon;
+}
+
+/**
+ * 0.7.1 QA batch 9: a watch held after a restart, as a row says it (Needs attention, the hero's list, beside an open
+ * incident's own text): the tile's words, built from the codes and numbers in the user's language ("checking after
+ * restart · 0 of 5 devices back"), never the integration's sentence (English: "Checking: Home Assistant just
+ * restarted. Devices back: …"). Mid-sentence form, as startingLine; capitalize it where a line starts. Null when the
+ * start doesn't hold it.
+ */
+export function startingRowLine(w: PendingWatch, g: GoneStrings, lang: string, locale?: HassLocale, now = Date.now()): string | null {
+  return w.pending === "starting" && !w.waiting ? startingLine(w, g, lang, locale, now) : null;
+}
+
+/**
+ * 0.7.1 QA batch 9: an open incident whose watch is held after a restart ("Low batteries", Device health waiting for
+ * its devices). The incident keeps its own text (`why`: WatchFor's reason, "" without one; its title is untouched) and
+ * the hold is a grey line of its own in the tile's words (`hold`). Null when the start doesn't hold the watch.
+ */
+export function startingIncidentLines(
+  w: PendingWatch | null | undefined,
+  reason: string | null | undefined,
+  g: GoneStrings,
+  lang: string,
+  locale?: HassLocale,
+  now = Date.now(),
+): { why: string; hold: string } | null {
+  const line = w ? startingRowLine(w, g, lang, locale, now) : null;
+  return line ? { why: reason ?? "", hold: capitalize(line) } : null;
 }
 
 /** The short word for a tile or a row: "Checking", "Waiting for first check", "Waiting for a sensor", … */

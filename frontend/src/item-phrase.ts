@@ -17,11 +17,12 @@ import { hostProblemShort, hostProblemText, type HostView } from "./host";
 import type { HostStrings } from "./host-i18n";
 import type { Strings } from "./i18n";
 import { closingWords, hostReason, type Item, type MonitorItem, type WatchItem } from "./model";
-import { graceLine } from "./pending";
+import { graceLine, startingRowLine } from "./pending";
+import type { HassLocale } from "./types";
 import { notSeenYet } from "./watch-names";
 
 /** Which words an item has, in this order for a watch (the first that applies). */
-export type PhraseKind = "cant" | "closing" | "held" | "grace" | "own" | "counts" | "gone" | "said" | "server" | "monitor" | "host" | "none";
+export type PhraseKind = "cant" | "closing" | "held" | "grace" | "starting" | "own" | "counts" | "gone" | "said" | "server" | "monitor" | "host" | "none";
 
 export interface ItemPhrase {
   kind: PhraseKind;
@@ -43,6 +44,8 @@ export interface PhraseCtx {
   time: (value: string | number | null) => string | null;
   /** A held alarm's reading in the user's language (heldWordFor), else the integration's word. */
   heldWord?: HeldWord | undefined;
+  /** The user's locale (its clock format), for "Checks again at 19:42". */
+  locale?: HassLocale | undefined;
 }
 
 /** Where an item's phrase shows. The Home health tile summarizes, so it reads the short one; the rest the long one. */
@@ -85,6 +88,10 @@ function watchPhrase(i: WatchItem, c: PhraseCtx): ItemPhrase {
   // Bad, not alerting yet: "checking Zigbee2MQTT Bridge — offline, waiting 2 min".
   const grace = i.watchState === "unknown" ? graceLine(w, c.lang, c.now) : null;
   if (grace) return same("grace", grace);
+  // QA 0.7.1 (batch 9): held after a restart: the tile's words in the user's language ("checking after restart · 0 of
+  // 5 devices back"), never the integration's sentence.
+  const starting = startingRowLine(w, g, c.lang, c.locale, c.now);
+  if (starting) return same("starting", lowerFirst(starting, c.lang));
   // A watch of your own says what its sensors say ("Hall door Contact: open"), never its count.
   const own = ownWatchReason(w);
   if (own) return same("own", own);
@@ -116,8 +123,10 @@ export function itemPhrase(i: Item, c: PhraseCtx): ItemPhrase {
 /** The phrase as `surface` shows it: the Home health tile the short one, a watch's tile at the start of its line. */
 export function phraseOn(surface: PhraseSurface, p: ItemPhrase, lang?: string): string {
   if (surface === "healthTile") return p.short;
-  if (surface === "watchTile") return upperFirst(p.long, lang);
-  return p.long;
+  // A row or a tile starts a line of its own: a capital ("Closed when last seen · offline since 03:57 PM"); the
+  // headline has it mid-sentence ("Door or window left open — closed when last seen …").
+  if (surface === "hero") return p.long;
+  return upperFirst(p.long, lang);
 }
 
 /** An item named with its phrase, as the hero and the Home health tile say it: "Door or window left open — …". */

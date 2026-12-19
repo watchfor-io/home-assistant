@@ -382,8 +382,9 @@ for (const [lang, want] of Object.entries(EMPTY)) {
     const tile = card(pg, 2).locator('button.wtile[data-watch="zigbee"]');
     const tileText = await text(tile);
     check(`${lang}: grace: the tile is grey and names the check ('${words}')`, ((await tile.getAttribute("class")) ?? "").includes("tone-neutral") && tileText.includes(words), `${await tile.getAttribute("class")} | ${tileText}`);
-    const hero = `${await text(card(pg, 0).locator(".headline"))} | ${(await card(pg, 0).locator(".subline").count()) ? await text(card(pg, 0).locator(".subline")) : ""}`;
-    check(`${lang}: …the hero: never 'All good', names the check`, !/All good|Viskas gerai/.test(hero) && hero.includes(words), hero);
+    const headline = (await text(card(pg, 0).locator(".headline"))).replace(/^[^:]+: /, "");
+    const hero = `${headline} | ${(await card(pg, 0).locator(".subline").count()) ? await text(card(pg, 0).locator(".subline")) : ""}`;
+    check(`${lang}: …the hero: one sentence that names the check ('${words}'), never 'All good'`, headline === words && !/All good|Viskas gerai|8 of 9|8 iš 9/.test(hero), hero);
     const dot = (await card(pg, 0).locator(".pulse").first().getAttribute("class")) ?? "";
     check(`${lang}: …its dot: grey, never green`, /\bs-none\b/.test(dot) && !/\bs-ok\b/.test(dot), dot);
     const hh = await text(card(pg, 0).locator(".kpi").nth(1));
@@ -401,8 +402,39 @@ for (const [lang, want] of Object.entries(EMPTY)) {
   await over.close();
 }
 
+// ---------------------------------------------------------------- QA batch 9: held, its incident open
+// Device health held after a restart (0 of 5 back), its "Low batteries" incident open. Needs attention and the incident
+// row said the integration's English sentence ("Checking: Home Assistant just restarted. Devices back: 0 of 5. …"),
+// in LT and DE too. Every row says the tile's words; the incident keeps its own text, the hold a grey line of its own.
+const HELD_INC = {
+  en: { name: "Device health", words: "Checking after restart · 0 of 5 devices back" },
+  lt: { name: "Prietaisų būklė", words: "Tikrinama po paleidimo · grįžo 0 iš 5 prietaisų" },
+  de: { name: "Gerätezustand", words: "Prüfung nach Neustart · 0 von 5 Geräten zurück" },
+};
+for (const [lang, want] of Object.entries(HELD_INC)) {
+  const pg = await open(`variant=restart-inc&lang=${lang}`);
+  const dh = await tileLine(pg, "device_health");
+  check(`${lang}: held, its incident open: the tile's words`, dh === want.words, dh);
+  const att = card(pg, 2).locator(".att-row").filter({ has: pg.locator(".att-name", { hasText: want.name }) });
+  const sum = att.locator(".att-sum");
+  const attWords = (await att.count()) ? await text(sum) : "(no row)";
+  const grey = (await att.count()) ? await sum.first().evaluate((el) => el.classList.contains("pend")) : false;
+  check(`${lang}: …Needs attention says the tile's words (grey), never the integration's sentence`, attWords === dh && grey, attWords);
+  const inc = card(pg, 1).locator(".inc-row").filter({ has: pg.locator(".inc-title", { hasText: "Low batteries" }) });
+  const found = (await inc.count()) === 1;
+  const why = found ? await text(inc.locator(".inc-why")) : "";
+  const hold = found && (await inc.locator(".inc-hold").count()) ? await text(inc.locator(".inc-hold")) : "";
+  check(`${lang}: …the incident keeps its own text ("Low batteries", its reason)`, found && why === "Low batteries (1): Mi 10 12 %", why || "(no row)");
+  check(`${lang}: …and the hold is its own grey line in the tile's words`, hold === dh, hold || "(none)");
+  const holdGrey = found && hold ? await inc.locator(".inc-hold").first().evaluate((el) => getComputedStyle(el).color === getComputedStyle(el.parentElement.querySelector(".inc-src")).color) : false;
+  check(`${lang}: …grey as the row's source line`, holdGrey);
+  const all = await pg.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.textContent ?? "").join(" "));
+  check(`${lang}: …the integration's sentence is nowhere on the panel`, !/Devices back:|just restarted/.test(all), (all.match(/.{0,40}(Devices back:|just restarted).{0,40}/) ?? [""])[0]);
+  await pg.close();
+}
+
 // Every new line fits (wraps, never cut) at 1440/1280/768/390.
-for (const q of ["variant=restart-empty&lang=de", "variant=cantcheck-nan", "variant=cantcheck-nan&lang=lt", "variant=cantcheck-notinha&lang=pt", "variant=zigbee-back&lang=de", "variant=grace&lang=de", "variant=ok-closing&lang=pl"]) {
+for (const q of ["variant=restart-inc&lang=de", "variant=restart-empty&lang=de", "variant=cantcheck-nan", "variant=cantcheck-nan&lang=lt", "variant=cantcheck-notinha&lang=pt", "variant=zigbee-back&lang=de", "variant=grace&lang=de", "variant=ok-closing&lang=pl"]) {
   for (const width of [1440, 1280, 768, 390]) {
     const pg = await open(q, { width, height: 1000 });
     const cut = await pg.evaluate((sels) => {

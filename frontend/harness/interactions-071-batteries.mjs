@@ -309,12 +309,15 @@ const openFromTile = async (pg) => {
       headers: [...d.querySelectorAll('[role="columnheader"]')].map((h) => h.textContent.trim()),
       cells: [...d.querySelectorAll('.brow')].map((r) => r.querySelectorAll('[role="cell"]').length),
       tracks: getComputedStyle(t).gridTemplateColumns.split(" ").length,
+      // Each row on one line: its state beside its name, never wrapped under it.
+      wrapped: [...d.querySelectorAll(".brow")].filter((r) => r.querySelector(".b-state").getBoundingClientRect().top >= r.querySelector(".b-n").getBoundingClientRect().bottom).length,
       text: d.textContent,
     };
   });
+  // The level is two columns (its bar, its value on the right): four headers over five tracks.
   check(
-    "not an administrator: no action column (no cells, no \"Actions\" header), four columns",
-    cols.act === 0 && cols.headers.length === 4 && !cols.headers.includes("Actions") && !/\bActions\b/.test(cols.text) && cols.cells.every((n) => n === 4) && cols.tracks === 4,
+    "not an administrator: no action column (no cells, no \"Actions\" header), four columns, each row on one line",
+    cols.act === 0 && cols.headers.length === 4 && !cols.headers.includes("Actions") && !/\bActions\b/.test(cols.text) && cols.cells.every((n) => n === 4) && cols.tracks === 5 && cols.wrapped === 0,
     JSON.stringify({ ...cols, text: undefined }),
   );
   {
@@ -322,7 +325,8 @@ const openFromTile = async (pg) => {
     const ad = await open("");
     await openFromTile(ad);
     const a = await dialog(ad).evaluate((d) => ({ headers: d.querySelectorAll('[role="columnheader"]').length, tracks: getComputedStyle(d.querySelector(".btable")).gridTemplateColumns.split(" ").length, sr: d.querySelector(".b-head .b-act .visually-hidden")?.textContent }));
-    check("an administrator: five columns, the last one's header \"Actions\" for a screen reader", a.headers === 5 && a.tracks === 5 && a.sr === "Actions", JSON.stringify(a));
+    // Five headers over six tracks (the level's bar and value).
+    check("an administrator: five columns, the last one's header \"Actions\" for a screen reader", a.headers === 5 && a.tracks === 6 && a.sr === "Actions", JSON.stringify(a));
     await ad.close();
   }
   // Narrow (a phone) without actions: name, level and when stacked, the state beside; nothing sticks out.

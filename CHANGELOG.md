@@ -163,7 +163,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   (never "1 device online" beside a check that isn't judged yet), and a
   watch held by the restart says the same about its sensors. With nothing
   to wait for (a new install without devices) it says "Checking after
-  restart", never "0 of 0", on the card too.
+  restart", never "0 of 0", on the card too. Needs attention and an open
+  incident's row say the tile's words in your language (the incident keeps
+  its own text, the wait a grey line under it), never an English sentence.
 - **Waiting before an alert reads "checking", never "OK".** Inside the
   Zigbee coordinator's 2-minute grace a bridge that is off read "Online:
   Zigbee2MQTT Bridge" beside a green dot. A check that is bad but not

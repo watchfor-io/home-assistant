@@ -565,6 +565,42 @@ export function ownerEntries(variant = "") {
             : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
   }
+  if (variant === "restart-inc") {
+    // QA batch 9 (real HA, DE/LT): Device health held after a restart (0 of 5 devices back), its "Low batteries"
+    // incident still open, nobody on it. The watch's reason as the integration sends it: English, whatever the
+    // user's language; the card says the tile's words in every row and the incident keeps its own text.
+    const until = iso(t + 14 * MIN);
+    const end = new Date(t + 14 * MIN);
+    const at = `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`;
+    const reason = "Low batteries (1): Mi 10 12 %";
+    incidents = [
+      { id: 5131, monitor_id: "home", monitor_name: "Maple Street", title: "Low batteries", rule_name: "Low batteries", acknowledged: false, severity: "warning", started_at: iso(t - 104 * MIN), reason, url: "https://watchfor.io/dashboard/organization/incidents/5131" },
+    ];
+    mlist = mlist.map((m) => ({
+      ...m,
+      status: m.status === "paused" ? "paused" : "up",
+      open_incident: m.id === "home" ? { id: 5131, title: "Low batteries", started_at: iso(t - 104 * MIN), acknowledged: false, severity: "warning" } : null,
+      ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left,
+      domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 41) : m.domain_days_left,
+    }));
+    exp = [];
+    watchList = watches.map((w) =>
+      w.id === "device_health"
+        ? {
+            ...w,
+            state: "unknown",
+            reason: `Checking: Home Assistant just restarted. Devices back: 0 of 5. Device health is judged once all are back, at ${at} at the latest`,
+            problems: 0,
+            items: [],
+            pending: "starting",
+            pending_until: until,
+            back: 0,
+            total: 5,
+            back_unit: "devices",
+          }
+        : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant.startsWith("door-open")) {
     // QA 0.7.1 (real HA): the door left open. The watch as the integration sends it (taken from a real watchfor/status:
     // failing, its sensor by name with its reading, an "entity" item), WatchFor's incident on the home's check, nobody

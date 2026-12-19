@@ -588,8 +588,10 @@ export const batteryStyles = css`
     border: 1px solid var(--wf-divider);
     border-radius: 12px;
   }
+  /* Without actions: the same columns less the last (the level is two of them: a 4-track grid put each row's state
+     on a line of its own under the name). */
   .btable.no-act {
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.3fr);
+    grid-template-columns: minmax(0, 2.4fr) 48px auto minmax(0, 1.1fr) max-content;
   }
   .b-head,
   .brow,
