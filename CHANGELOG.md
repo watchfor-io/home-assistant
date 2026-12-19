@@ -61,6 +61,23 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - A temperature sensor reporting "nan" or "inf" no longer releases a held
   alarm, and never raises a new one: it is no reading, like "unknown".
 
+- **Wide screens:** Needs attention and Home health share the row 5 : 7
+  from about 1600 px, the time of a row stays next to its text, and Home
+  health's tiles use the space.
+- **Section icons show their state:** every panel's header icon (Needs
+  attention, Home health, Monitors, Servers, Certificates & domains) is green
+  when all is OK, amber when something needs a look, red when something is
+  critical or down, and grey when there is nothing to judge, in the colours
+  of the tiles above. Needs attention is amber, no longer red, when it lists
+  only warnings; the Servers tile turns amber for a server over a limit and
+  says so.
+
+### Fixed
+
+- **Recent incidents on a phone:** in a watch's or a monitor's details, an
+  incident's title wraps at words instead of breaking letter by letter
+  ("S y s t e m"); when and how long go under it.
+
 ## 0.7.0 — unreleased
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on

@@ -190,10 +190,18 @@
         grid-template-columns: minmax(0, 1fr) !important;
         gap: 16px !important;
         padding: 16px 32px 32px !important;
-        max-width: 1600px !important;
-        margin: 0 !important;
+        /* As Home Assistant's sections view with max_columns 4: at most 4 columns of 500 px and 3 gaps of 32 px (plus
+           its 32 px sides), centred (0.7.1: was 1600 px, so 2560 px screens looked narrower here than in Home Assistant). */
+        box-sizing: border-box;
+        width: 100%;
+        max-width: calc(4 * 500px + 3 * 32px + 2 * 32px) !important;
+        margin: 0 auto !important;
         align-items: start;
         align-content: start;
+      }
+      /* ?wide=1: no 4-column cap (a theme that widens Home Assistant's columns, or a full-width view). */
+      .sections-view.wide {
+        max-width: none !important;
       }
       @media (max-width: 870px) {
         body.ha-chrome {

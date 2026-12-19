@@ -410,7 +410,8 @@ export interface Kpis {
   health: HomeHealth;
   /** ``pending``: the names of monitors not checked yet (neither up nor down). */
   monitors: { up: number; down: number; warn: number; paused: number; total: number; pending: string[] };
-  hosts: { online: number; offline: number; total: number };
+  /** ``warn``: online but over a limit or degraded (0.7.1: the Servers tile and header turn amber). */
+  hosts: { online: number; offline: number; warn: number; total: number };
   incidents: { open: number; acked: number };
   expiring: Expiry | null;
 }
@@ -456,7 +457,7 @@ export function computeKpis(base: Base): Kpis {
     ha: { state: "none", item: null },
     health: homeHealth(base.items, { now: Date.now(), host: hostCheckOf(base.entries) }),
     monitors: { up: 0, down: 0, warn: 0, paused: 0, total: 0, pending: [] },
-    hosts: { online: 0, offline: 0, total: 0 },
+    hosts: { online: 0, offline: 0, warn: 0, total: 0 },
     incidents: { open: base.summary.incidents, acked: base.summary.acked },
     expiring: base.expiries.find((e) => isExpiringSoon(e.days)) ?? null,
   };
@@ -477,7 +478,10 @@ export function computeKpis(base: Base): Kpis {
     } else {
       k.hosts.total++;
       if (i.status === "down") k.hosts.offline++;
-      else if (i.status === "up" || i.status === "degraded") k.hosts.online++;
+      else if (i.status === "up" || i.status === "degraded") {
+        k.hosts.online++;
+        if (i.severity === "warning") k.hosts.warn++;
+      }
     }
   }
   return k;

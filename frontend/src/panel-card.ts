@@ -41,6 +41,7 @@ import {
 } from "./overview";
 import { hasResponseTime, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
 import { panelStyles } from "./panel-styles";
+import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentsTone, monitorsTone, watchesToLook } from "./section-tone";
 import { blueprintImportPath, importedBlueprint, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
 import { highlightRanges, search, type Query, type SearchResult } from "./search";
 import { baseStyles } from "./styles";
@@ -1141,10 +1142,10 @@ export class WatchforPanelCard extends LitElement {
     const waiting = homeWatch(b.entries).state === "waiting";
     if (waiting) {
       // 0.7 QA: nothing checks it from outside while the home waits for a slot (never "Online · checked from outside").
-      tiles.push({ id: "ha", tone: "warning", path: ICONS.ha, title: t.kpiHa, value: goneStrings(this._lang).pendShort.no_home ?? "", sub: homeWatchStrings(this._lang).waitingTile });
+      tiles.push({ id: "ha", tone: haTone(k.ha.state, true), path: ICONS.ha, title: t.kpiHa, value: goneStrings(this._lang).pendShort.no_home ?? "", sub: homeWatchStrings(this._lang).waitingTile });
     } else tiles.push({
       id: "ha",
-      tone: k.ha.state === "ok" ? "success" : k.ha.state === "failing" ? "error" : "neutral",
+      tone: haTone(k.ha.state),
       path: ICONS.ha,
       title: t.kpiHa,
       value:
@@ -1173,7 +1174,7 @@ export class WatchforPanelCard extends LitElement {
       const hs = hostStrings(this._lang);
       tiles.push({
         id: "health",
-        tone: h.critical ? "error" : h.failing || h.cantSafety || notSent ? "warning" : h.cantCheck.length ? "neutral" : "success",
+        tone: healthTone(h, { notSent, look: watchesToLook(b.items) }),
         path: h.worst ? WATCH_ICONS[watchIconKey((h.worst as Extract<Item, { kind: "watches" }>).w)] : hostFails ? HOST_ICON : h.cantCheck.length ? CANT_CHECK_ICON : WATCH_ICONS.generic,
         title: t.kpiHealth,
         value: watchFails ? t.problems(h.failing) : t.kpiHealthOk(h.ok, h.total),
@@ -1202,7 +1203,7 @@ export class WatchforPanelCard extends LitElement {
       // 0.6.5: the value says "39 up"; the line only names the exceptions ("38 up · 1 paused" beside "1 down").
       tiles.push({
         id: "monitors",
-        tone: m.down ? "error" : m.warn ? "warning" : "success",
+        tone: monitorsTone(m),
         path: ICONS.pulse,
         title: t.kpiMonitors,
         value: m.down ? t.kpiDown(m.down) : t.kpiUp(m.up),
@@ -1219,12 +1220,13 @@ export class WatchforPanelCard extends LitElement {
     if (k.hosts.total) {
       tiles.push({
         id: "hosts",
-        tone: k.hosts.offline ? "error" : "success",
+        tone: hostsTone(k.hosts),
         path: ICONS.server,
         title: t.kpiServers,
         value: k.hosts.offline ? `${k.hosts.offline} ${t.hostStatus.down!.toLowerCase()}` : t.kpiOnline(k.hosts.online),
-        // "2 online" needs no "all 2 servers online" under it; beside "1 offline" the rest are named.
-        sub: k.hosts.offline && k.hosts.online ? t.kpiOnline(k.hosts.online) : "",
+        // "2 online" needs no "all 2 servers online" under it; beside "1 offline" the rest are named. 0.7.1: amber
+        // over a limit, and why ("1 needs attention").
+        sub: [k.hosts.offline && k.hosts.online ? t.kpiOnline(k.hosts.online) : null, k.hosts.warn ? t.needAttention(k.hosts.warn) : null].filter(Boolean).join(" · "),
       });
     }
     const open = b.incidents.length || k.incidents.open;
@@ -1234,14 +1236,7 @@ export class WatchforPanelCard extends LitElement {
     if (!this._monitorsHidden(b)) tiles.push({
       id: "incidents",
       // Not acknowledged → red (amber when only warnings); only acknowledged ones → blue.
-      tone:
-        open - acked > 0
-          ? b.incidents.length && !b.incidents.some((r) => !r.acknowledged && isCritical(r.severity))
-            ? "warning"
-            : "error"
-          : acked > 0
-            ? "work"
-            : "success",
+      tone: incidentsTone(b.incidents, { open, acked }),
       path: ICONS.incident,
       title: t.kpiIncidents,
       value: open ? String(open) : t.kpiNone,
@@ -1368,7 +1363,7 @@ export class WatchforPanelCard extends LitElement {
     // 0.7: a limited connection (only this home, or read-only) can't acknowledge or resolve: said once, here.
     const limited = admin ? rows.map((r) => accessNoteFor(b.entries, r.entryId, goneStrings(this._lang))).find((x) => !!x) : null;
     return html`<section class="panel" aria-labelledby="wf-inc">
-      ${this._head(ICONS.incident, t.incidentsTitle, rows.length ? html`<span class="ph-meta">${t.domIncidents(rows.length, rows.filter((r) => r.acknowledged).length)}</span>` : nothing, rows.some((r) => !r.acknowledged && isCritical(r.severity)) ? "error" : rows.some((r) => !r.acknowledged) ? "warning" : rows.some((r) => r.acknowledged) ? "work" : "success")}
+      ${this._head(ICONS.incident, t.incidentsTitle, rows.length ? html`<span class="ph-meta">${t.domIncidents(rows.length, rows.filter((r) => r.acknowledged).length)}</span>` : nothing, incidentsTone(rows))}
       ${limited ? this._accessNote(limited) : nothing}
       ${rows.length
         ? html`<ul class="incs">${rows.map((r) => {
@@ -1463,17 +1458,15 @@ export class WatchforPanelCard extends LitElement {
     if (!rows.length && !hostRow && !cantRow && (this._vs.filter || this._vis?.active)) return html``;
     // The first problem with a device list opens by itself when only a few things need attention.
     const firstExpandable = rows.find((r) => r.kind === "watches" && (this._base?.details.get(r.key)?.items.length ?? 0) > 0);
+    // 0.7.1: the header and its badge in one colour: red for anything critical, amber for warnings, green when all is
+    // clear; only watches that can't check: as calm as their line (amber for Safety, else grey).
+    const tone = attentionTone({
+      problems: rows.filter((i) => i.severity === "problem").length,
+      warnings: rows.filter((i) => i.severity !== "problem" && !settled(i)).length + (hostRow ? 1 : 0) + (hw.state === "waiting" ? 1 : 0),
+      cant,
+    });
     return html`<section class="panel att-panel" aria-labelledby="wf-att">
-      ${((calm) =>
-        this._head(
-          ICONS.warning,
-          t.needsAttention,
-          count ? html`<span class="count tone-${rows.some((r) => r.severity === "problem") ? "error" : calm ?? "warning"}">${count}</span>` : nothing,
-          count ? (calm ?? "error") : "success",
-        ))(
-        // 0.7: only watches that can't check: as calm as their line (amber for Safety, else grey).
-        cantRow && !rows.length && !hostRow ? cantTone(cant) : null,
-      )}
+      ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${tone}">${count}</span>` : nothing, tone)}
       ${limited ? this._accessNote(limited) : nothing}
       ${rows.length || hostRow || cantRow || slotRow !== nothing
         ? html`<ul class="att">${slotRow}${rows.filter((i) => i.severity === "problem").map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${cantFirst ? cantRow : nothing}${hostRow ?? nothing}${rows
@@ -1965,7 +1958,16 @@ export class WatchforPanelCard extends LitElement {
         : null;
     const hostRank = health.host === "problem" ? 0 : health.host === "ok" ? 2 : 3;
     return html`<section class="panel">
-      ${this._head(ICONS.home, only ? t.kpiHa : t.homeHealth, html`<span class="ph-meta">${only || this._tiles ? "" : t.kpiHealthOk(health.ok, health.total)}</span>`, "neutral", t.fromHa)}
+      ${this._head(
+        ICONS.home,
+        only ? t.kpiHa : t.homeHealth,
+        html`<span class="ph-meta">${only || this._tiles ? "" : t.kpiHealthOk(health.ok, health.total)}</span>`,
+        // 0.7.1: the worst of its tiles, as the Home health tile above says it (only Home Assistant's: as its tile).
+        only
+          ? haTone(computeKpis(b).ha.state, homeWatch(b.entries).state === "waiting")
+          : healthTone(health, { notSent: overLimit(b.entries).reduce((n, o) => n + o.names.length, 0), look: watchesToLook(b.items) }),
+        t.fromHa,
+      )}
       ${this._admin && !only ? this._abandoned(b) : nothing}
       ${only ? nothing : this._homeNotes(b)}
       ${watches.length || hostTile
@@ -2372,7 +2374,7 @@ export class WatchforPanelCard extends LitElement {
     // 0.6.5: the counts are the Monitors tile's; the header repeats them only on a card without tiles.
     const meta = this._vis?.q && !this._vis.q.empty ? t.resultsN(visible.length) : this._tiles ? "" : t.domMonitors(visible.length, c("problem"), c("warning"), c("ok") + c("neutral"), c("paused"));
     return html`<section class="panel">
-      ${this._head(ICONS.pulse, t.kpiMonitors, html`<span class="ph-meta">${meta}</span>${this._chooseShown()}`, "neutral", t.fromWatchfor)}
+      ${this._head(ICONS.pulse, t.kpiMonitors, html`<span class="ph-meta">${meta}</span>${this._chooseShown()}`, monitorsTone(computeKpis(b).monitors), t.fromWatchfor)}
       ${pins.length
         ? html`<div class="pins" role="group" aria-label=${t.pinned} data-pins=${pins.join(",")} @watchfor-monitor-details=${(e: CustomEvent<{ monitorId: string }>) => {
             const m = monitors.find((x) => x.id === e.detail.monitorId);
@@ -2538,7 +2540,7 @@ export class WatchforPanelCard extends LitElement {
     const visible = hosts.filter((i) => this._visible(i)).sort((a, c) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[c.severity] || a.name.localeCompare(c.name));
     if (!this._shown("hosts", visible.length)) return html``;
     return html`<section class="panel">
-      ${this._head(ICONS.server, t.kpiServers, html`<span class="ph-meta">${this._tiles ? "" : t.domHosts(visible.length, visible.filter((h) => h.status === "down").length)}</span>${this._chooseShown()}`, "neutral", t.fromWatchfor)}
+      ${this._head(ICONS.server, t.kpiServers, html`<span class="ph-meta">${this._tiles ? "" : t.domHosts(visible.length, visible.filter((h) => h.status === "down").length)}</span>${this._chooseShown()}`, hostsTone(computeKpis(b).hosts), t.fromWatchfor)}
       ${visible.length
         ? html`<ul class="hlist">${visible.map((i) => {
             const seen = relativeTime(i.h.last_seen_at, this._now, t);
@@ -2598,9 +2600,9 @@ export class WatchforPanelCard extends LitElement {
     const soon = all.filter((e) => isExpiringSoon(e.days)).length;
     const add = safeUrl(b.orgUrl ? `${b.orgUrl}/monitors?create=ssl` : null);
     return html`<section class="panel">
-      ${this._head(ICONS.cert, t.certsTitle, nothing, "neutral", t.fromWatchfor)}
+      ${this._head(ICONS.cert, t.certsTitle, nothing, certsTone(b.expiries), t.fromWatchfor)}
       ${all.length
-        ? html`<div class="c-summary tone-${soon ? expiryTone(all[0]!.days) : "success"}">${t.certsSummary(certs, all.length - certs, soon)}${b.expiryPending ? ` · ${t.certsReading(b.expiryPending)}` : ""}</div>
+        ? html`<div class="c-summary tone-${certsTone(all)}">${t.certsSummary(certs, all.length - certs, soon)}${b.expiryPending ? ` · ${t.certsReading(b.expiryPending)}` : ""}</div>
             <div class="ctable" role="table" aria-label=${t.certsTitle}>
               <div class="c-head" role="row">
                 <span role="columnheader">${t.colName}</span><span role="columnheader">${t.colKind}</span>

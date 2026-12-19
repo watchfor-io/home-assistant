@@ -4,7 +4,7 @@ import { css } from "lit";
 export const panelStyles = css`
   :host {
     height: 100%;
-    container-type: inline-size;
+    container: wf-card / inline-size;
   }
   .row {
     display: grid;
@@ -31,6 +31,36 @@ export const panelStyles = css`
       flex: 1 0 auto;
       align-content: start;
     }
+  }
+  /* 0.7.1, wide screens: from about 1600 px (1560, so a 1920 px screen gets it with or without a scrollbar) Home health
+     gets the larger share. Its tiles take more columns, each wide enough for a watch's name on one line (156 px would
+     give 7 narrow columns at 2560 px, names in 3 lines). The card's own width: each panel is a container too. */
+  @container wf-card (min-width: 1560px) {
+    .row.n2.eq {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    .row.n2.eq .wgrid:not(.one) {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+    /* Needs attention's words don't stretch: a row's time ("since 10:12", "resolved 3 d ago") and a tip's buttons
+       sit right after them, not at the far edge; a long line still wraps whole (the time stays on the row). A tip
+       hugs what it says. The row stays clickable across. */
+    .att-panel .att-text,
+    .att-panel .xt {
+      flex: 0 1 auto;
+    }
+    .att-panel .xtip:not(.z2m) {
+      width: fit-content;
+    }
+  }
+  /* 0.7.1: Needs attention keeps a readable line (about 900 px) however wide its panel is, so a row's time and buttons
+     stay next to its words; the rest of the panel stays empty. Its list bleeds 8 px on each side, as before. */
+  .att-panel > .att {
+    max-width: calc(900px + 16px);
+  }
+  .att-panel .xsec,
+  .att-panel .xtip {
+    max-width: 900px;
   }
 
   /* all clear: coming up, recently, one tip */
@@ -324,11 +354,18 @@ export const panelStyles = css`
   .ph.tone-error {
     --tone: var(--wf-error);
   }
+  /* 0.7.1: a section's header icon says its state, in the hero tiles' colours (amber was grey here before). */
+  .ph.tone-warning {
+    --tone: var(--wf-warn);
+  }
   .ph.tone-success {
     --tone: var(--wf-ok);
   }
   .ph.tone-work {
     --tone: var(--wf-work);
+  }
+  .ph.tone-neutral {
+    --tone: var(--wf-neutral);
   }
   .ph-src {
     margin-left: 8px;
@@ -344,7 +381,8 @@ export const panelStyles = css`
     display: grid;
     place-items: center;
     color: var(--tone);
-    background: color-mix(in srgb, var(--tone) 14%, transparent);
+    /* As a hero tile's icon (.k-icon). */
+    background: color-mix(in srgb, var(--tone) 16%, transparent);
     flex: none;
   }
   .ph-icon .icon {

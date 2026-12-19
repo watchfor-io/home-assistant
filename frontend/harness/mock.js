@@ -1071,6 +1071,23 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
     // QA: ?certonly=1, the Shop's own certificate isn't close to expiry (only the certificate monitor is).
     if (qs.get("certonly") === "1") for (const m of e.monitors ?? []) if (m.id === "shop") m.ssl_days_left = 120;
+    // 0.7.1, a section's header in each state: ?servers=hot|down|paused, ?monitors=paused (every monitor), ?hold=all
+    // (every watch held after a start, nothing judged yet).
+    const servers = qs.get("servers");
+    if (servers === "hot") e.hosts = (e.hosts ?? []).map((h, i) => (i === 0 ? { ...h, disk_pct: 93 } : h));
+    if (servers === "down") e.hosts = (e.hosts ?? []).map((h, i) => (i === 0 ? { ...h, status: "offline" } : h));
+    if (servers === "paused") e.hosts = (e.hosts ?? []).map((h) => ({ ...h, status: "paused" }));
+    if (qs.get("monitors") === "paused") e.monitors = (e.monitors ?? []).map((m) => (m.type === "home" ? m : { ...m, status: "paused", open_incident: null }));
+    // 0.7.1: ?longrow=1, a Needs attention row and a Recently row long enough to wrap in a wide panel.
+    if (qs.get("longrow") === "1") {
+      const long = "checkout, payment confirmation and order tracking for every region (EU west, US east, Asia Pacific), behind the CDN";
+      for (const m of e.monitors ?? []) if (m.id === "shop" || m.id === "shop-api") m.name = `${m.id === "shop" ? "Shop" : "Shop API"} ${long}`;
+      if (e.extras?.last_resolved) e.extras.last_resolved.monitor_name = `Shop API ${long}`;
+    }
+    if (qs.get("hold") === "all") {
+      const until = new Date(Date.now() + 4 * 60_000).toISOString();
+      for (const w of e.watches ?? []) Object.assign(w, { state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: until });
+    }
     if (over && e.home) {
       const names = ["Pool pump", "Garage freezer", "Attic humidity", "Shed door", "Greenhouse heater", "Aquarium filter", "Boiler room leak"];
       e.home.over_limit = names.slice(0, over);

@@ -523,8 +523,16 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         white-space: nowrap;
       }
+      /* 0.7.1: an incident's title wraps at words, never letter by letter ("S y s t e m" at 390 px): it keeps about
+         10em beside its times, else the times move to a line of their own (on a phone: under the title). */
       .items li.inc {
         align-items: flex-start;
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
+      .items li.inc .n {
+        flex: 1 1 10em;
+        overflow-wrap: break-word;
       }
       .items li.inc > * {
         margin-top: 2px;
@@ -805,6 +813,17 @@ export class WatchforDetail extends LitElement {
         .items li.line .s {
           order: 5;
           flex-basis: 100%;
+          padding-left: 28px;
+          white-space: normal;
+        }
+        /* The title beside its icon and its WatchFor link; when and how long under it. */
+        .items li.inc .n {
+          flex-basis: calc(100% - 80px);
+        }
+        .items li.inc .s {
+          order: 5;
+          flex-basis: 100%;
+          margin-top: 0;
           padding-left: 28px;
           white-space: normal;
         }
