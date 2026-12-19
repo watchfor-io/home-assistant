@@ -5,6 +5,7 @@
  */
 import { css, html, nothing, type TemplateResult } from "lit";
 import { plural } from "./plural";
+import { okMark } from "./status-words";
 import type { WfBattery, WfEntry } from "./types";
 
 export type BatteryFilter = "all" | "low" | "offline" | "ignored";
@@ -459,7 +460,7 @@ export function renderBatteryTable(o: BatteryTableOpts): TemplateResult {
               <span class="b-v">${level.text}</span>
             </span>
             <span role="cell" class="b-changed">${changed ?? ""}</span>
-            <span role="cell" class="b-state"><span class="chip tone-${batteryTone(r.status)}">${s.status[r.status as BatteryStatus] ?? r.status}</span></span>
+            <span role="cell" class="b-state"><span class="chip tone-${batteryTone(r.status)}">${r.status === "ok" ? okMark() : nothing}${s.status[r.status as BatteryStatus] ?? r.status}</span></span>
             <span role="cell" class="b-act">${o.action(r, n)}</span>
           </div>`;
         })

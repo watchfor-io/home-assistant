@@ -633,7 +633,10 @@ async def test_read_tools_visibility(
     org = status.data["organizations"][0]
     assert len(org["home_assistant_watches"]) == 5
     if hidden:
-        assert set(org) == {"monitors_hidden", "home_assistant_watches"}
+        # 0.7.1: the home's watches in words too (no monitor, no incident).
+        assert set(org) == {"monitors_hidden", "summary", "home_assistant_watches"}
+        assert "monitor" not in org["summary"]
+        assert "incident" not in org["summary"]
         assert org["monitors_hidden"] == ADMINS_ONLY_NOTE
         assert "Acme" not in json.dumps(status.data)
         assert "API" not in json.dumps(status.data)

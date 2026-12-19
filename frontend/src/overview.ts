@@ -57,7 +57,7 @@ export function baseFor(
   lang: string,
 ): Base | null {
   if (!payload) return null;
-  const key = `${scope.entryId ?? ""}|${scope.tags.join(",")}|${t.lang}|${numLocale ?? ""}`;
+  const key = `${scope.entryId ?? ""}|${scope.tags.join(",")}|${t.lang}|${lang}|${numLocale ?? ""}`;
   let byScope = cache.get(payload);
   const hit = byScope?.get(key);
   if (hit) return hit;
@@ -67,6 +67,7 @@ export function baseFor(
     tags: scope.tags,
     monitorTypes: [],
     statusFilter: "all",
+    language: lang,
   });
   const now = Date.now();
   const details = new Map<string, WatchDetails | null>();

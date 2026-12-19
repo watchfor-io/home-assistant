@@ -317,7 +317,7 @@ for (const [q, why] of [
       Number(/(\d+) can't check/.exec(hsub)?.[1] ?? 0) +
       (/Host: /.test(hsub) ? 1 : 0) +
       Number(/^(\d+) down$/.exec(mv)?.[1] ?? 0) +
-      Number(/(\d+) needs? attention/.exec(ms)?.[1] ?? 0);
+      Number(/(\d+) needs? attention/.exec(`${mv} · ${ms}`)?.[1] ?? 0); // the value when nothing is down, else the line
     return { hero, badge, tiles, h, sl, hv, hsub, mv, ms };
   };
   const scenarios = [
@@ -359,7 +359,7 @@ for (const [q, why] of [
   const tileM = kpi(pg, "Monitors");
   await tileM.first().click();
   await pg.waitForTimeout(500);
-  const tileSub = await text(tileM.locator(".k-sub"));
+  const tileSub = `${await text(tileM.locator(".k-value"))} · ${await text(tileM.locator(".k-sub"))}`;
   const line = await text(card(pg, 0).locator(".active-filter .mc"));
   const badge = await text(card(pg, 2).locator(".att-panel .count"));
   check("Monitors filter: the tile, its line and the badge all say 1 (the certificate counted with its site)", /1 needs attention/.test(tileSub) && /1 needs attention/.test(line) && badge === "1", `${tileSub} | ${line} | ${badge}`);

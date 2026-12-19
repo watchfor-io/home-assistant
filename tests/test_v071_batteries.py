@@ -192,3 +192,53 @@ async def test_a_disabled_device_is_left_out(
     evaluator = entry.runtime_data.heartbeats.runners["device_health"].evaluator
     assert [r["entity_id"] for r in evaluator.battery_rows()] == [door]
     assert kept
+
+
+async def test_kept_until_something_changes(
+    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
+) -> None:
+    """Review L3: a status push never rescans the registry; a battery's change shows."""
+    from unittest.mock import patch  # noqa: PLC0415
+
+    zha = MockConfigEntry(domain="zha")
+    zha.add_to_hass(hass)
+    dev, door = _battery(hass, zha, "door", "Front door sensor")
+    hass.states.async_set(door, "64")
+    entry = await setup_entry(hass, make_config_entry(options=entry_options()))
+    manager = entry.runtime_data.heartbeats
+    evaluator = manager.runners["device_health"].evaluator
+    _rows(entry)
+
+    def battery_rows() -> list[dict[str, Any]]:
+        watch = next(w for w in manager.watches_payload() if w["id"] == "device_health")
+        rows: list[dict[str, Any]] = watch["batteries"]
+        return rows
+
+    with patch.object(
+        evaluator, "_scan_batteries", wraps=evaluator._scan_batteries
+    ) as scan:
+        battery_rows()
+        battery_rows()
+        assert scan.call_count == 0
+        # Its state changes: the next payload has it (one scan).
+        hass.states.async_set(door, "41")
+        await hass.async_block_till_done()
+        assert [r["level"] for r in battery_rows()] == [41]
+        battery_rows()
+        assert scan.call_count == 1
+        # A registry change (renamed in Home Assistant): rescanned once.
+        dr.async_get(hass).async_update_device(dev, name_by_user="Hallway door")
+        await hass.async_block_till_done()
+        assert [r["name"] for r in battery_rows()] == ["Hallway door"]
+        assert scan.call_count == 2
+        # An area renamed: rescanned too.
+        area = ar.async_get(hass).async_create("Porch")
+        dr.async_get(hass).async_update_device(dev, area_id=area.id)
+        await hass.async_block_till_done()
+        battery_rows()
+        ar.async_get(hass).async_update(area.id, name="Front porch")
+        await hass.async_block_till_done()
+        assert [r["area"] for r in battery_rows()] == ["Front porch"]
+    # Stopped: nothing left listening.
+    evaluator.stop()
+    assert evaluator._battery_rows_unsub is None

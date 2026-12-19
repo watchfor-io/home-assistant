@@ -1074,6 +1074,12 @@ class DeviceHealthEvaluator(Evaluator):
         # batteries (one report check each).
         self.split = DeviceSplit()
         self._battery_unsub: CALLBACK_TYPE | None = None
+        # 0.7.1: the Batteries view's rows, kept until a registry or a battery's
+        # state changes (never a registry scan per status push).
+        self._battery_rows: list[dict[str, Any]] | None = None
+        self._battery_rows_key: tuple[frozenset[str], ...] | None = None
+        self._battery_rows_ids: frozenset[str] = frozenset()
+        self._battery_rows_unsub: CALLBACK_TYPE | None = None
         self.exclude_entities = set(options.get(CONF_EXCLUDE_ENTITIES) or [])
         self.exclude_devices = set(options.get(CONF_EXCLUDE_DEVICES) or [])
         self.excluded_integrations = set(
@@ -1148,12 +1154,20 @@ class DeviceHealthEvaluator(Evaluator):
         @callback
         def mark_dirty(_: Event[Any]) -> None:
             self._dirty = True
+            self._battery_rows = None
+
+        @callback
+        def areas_changed(_: Event[Any]) -> None:
+            self._battery_rows = None
 
         self._unsubs.append(
             self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, mark_dirty)
         )
         self._unsubs.append(
             self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, mark_dirty)
+        )
+        self._unsubs.append(
+            self.hass.bus.async_listen(ar.EVENT_AREA_REGISTRY_UPDATED, areas_changed)
         )
 
     @override
@@ -1297,13 +1311,49 @@ class DeviceHealthEvaluator(Evaluator):
         ``status`` is ``ok``, ``low``, ``critical``, ``offline`` (no reading
         now; the last known level if remembered), ``snoozed`` ("ignored until
         replaced") or ``not_checked`` (left out of device health).
+
+        Kept until a registry changes, a battery's state changes, or what
+        device health makes of them does (watched, ignored, Safety).
         """
+        key = (
+            frozenset(self._batteries),
+            frozenset(self.snoozed_batteries),
+            frozenset(self.safety_devices),
+        )
+        if self._battery_rows is None or key != self._battery_rows_key:
+            self._battery_rows, ids = self._scan_batteries()
+            self._battery_rows_key = key
+            self._watch_battery_states(ids)
+        return self._battery_rows
+
+    @callback
+    def _watch_battery_states(self, ids: frozenset[str]) -> None:
+        """Any change of a battery entity's state drops the kept rows."""
+        if ids == self._battery_rows_ids and self._battery_rows_unsub is not None:
+            return
+        if self._battery_rows_unsub is not None:
+            self._battery_rows_unsub()
+            self._battery_rows_unsub = None
+        self._battery_rows_ids = ids
+
+        @callback
+        def changed(_: Event[Any]) -> None:
+            self._battery_rows = None
+
+        if ids:
+            self._battery_rows_unsub = async_track_state_change_event(
+                self.hass, list(ids), changed
+            )
+
+    def _scan_batteries(self) -> tuple[list[dict[str, Any]], frozenset[str]]:
+        """The rows and every battery entity seen (one pass over the registry)."""
         hass = self.hass
         registry = er.async_get(hass)
         devices = dr.async_get(hass)
         areas = ar.async_get(hass)
         levels: Mapping[str, list[Any]] = self.memory.data.get("batteries") or {}
         rows: dict[str, dict[str, Any]] = {}
+        seen: set[str] = set()
         for entry in registry.entities.values():
             if (
                 entry.device_id is None
@@ -1312,6 +1362,7 @@ class DeviceHealthEvaluator(Evaluator):
                 or (entry.device_class or entry.original_device_class) != "battery"
             ):
                 continue
+            seen.add(entry.entity_id)
             # A device turned off turns its entities off too (left out above).
             device = devices.async_get(entry.device_id)
             binary = entry.domain == "binary_sensor"
@@ -1378,7 +1429,7 @@ class DeviceHealthEvaluator(Evaluator):
                 rank = 101.0
             return rank, str(row["name"]).casefold()
 
-        return sorted(rows.values(), key=order)
+        return sorted(rows.values(), key=order), frozenset(seen)
 
     def _battery_grade(self, entity_id: str, state: State | None) -> str | None:
         """ok, low or critical by the person's limits (None: no level)."""
@@ -1400,6 +1451,9 @@ class DeviceHealthEvaluator(Evaluator):
         if self._battery_unsub is not None:
             self._battery_unsub()
             self._battery_unsub = None
+        if self._battery_rows_unsub is not None:
+            self._battery_rows_unsub()
+            self._battery_rows_unsub = None
         super().stop()
 
     def _abandoned(

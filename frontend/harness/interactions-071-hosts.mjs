@@ -241,7 +241,7 @@ const TIME = "([A-Z][a-z]{2} \\d{1,2}, )?\\d\\d:\\d\\d";
   const pg = await open("", { width: 390, height: 900 });
   await openServer(pg, "pi-garage");
   const mem = cards(pg).nth(1);
-  check("memory not sent by agent 0.6.1: said, with a dash", (await text(mem.locator(".cap"))) === "Not sent by this agent (0.6.1); a newer agent sends it" && (await text(mem.locator(".mv"))) === "—" && (await mem.locator(".noline").count()) === 1);
+  check("memory not sent by agent 0.6.1: said, in words (never a bare dash)", (await text(mem.locator(".cap"))) === "Not sent by this agent (0.6.1); a newer agent sends it" && (await text(mem.locator(".mv"))) === "Not sent" && (await mem.locator(".noline").count()) === 1);
   check("…the rest as usual", (await text(cards(pg).first().locator(".mv"))) === "23%" && (await cards(pg).first().locator("svg.line").count()) === 1);
   await cards(pg).first().locator(".plot").focus();
   check("…CPU's tooltip without I/O wait (its agent doesn't send it)", new RegExp(`^${TIME} · average \\d+% · highest \\d+%$`).test(await text(cards(pg).first().locator(".tip"))), await text(cards(pg).first().locator(".tip")));

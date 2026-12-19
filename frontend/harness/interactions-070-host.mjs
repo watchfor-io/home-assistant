@@ -250,10 +250,10 @@ const sent = (pg) =>
 // the Home health tile, Needs attention and the Home health panel's tiles all count it. Else it is local information.
 for (const [kind, want] of [
   ["disk", { head: "Disk 92% full — over your 90% limit (2.4 GB free)", value: "8 of 9 OK", sub: "Host: Disk 92% — over its limit", att: 1, tiles: 9, hostTile: "Disk 92% — over its limit" }],
-  ["ok", { head: "All good", value: "9 of 9 OK", sub: "", att: 0, tiles: 9, hostTile: "OK" }],
-  ["off", { head: "All good", value: "8 of 8 OK", sub: "", att: 0, tiles: 8, hostTile: null }],
-  ["none", { head: "All good", value: "8 of 8 OK", sub: "", att: 0, tiles: 8, hostTile: null }],
-  ["disk-local", { head: "Disk 92% full — over your 90% limit (2.4 GB free)", value: "8 of 8 OK", sub: "", att: 1, tiles: 8, hostTile: null }],
+  ["ok", { head: "All good", value: "All OK", sub: "9 watches", att: 0, tiles: 9, hostTile: "OK" }],
+  ["off", { head: "All good", value: "All OK", sub: "8 watches", att: 0, tiles: 8, hostTile: null }],
+  ["none", { head: "All good", value: "All OK", sub: "8 watches", att: 0, tiles: 8, hostTile: null }],
+  ["disk-local", { head: "Disk 92% full — over your 90% limit (2.4 GB free)", value: "All OK", sub: "8 watches", att: 1, tiles: 8, hostTile: null }],
 ]) {
   const pg = await open(`host=${kind}`);
   const head = await text(card(pg, 0).locator(".headline"));

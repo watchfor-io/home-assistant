@@ -361,10 +361,13 @@ export function ownerEntries(variant = "") {
     mon({ id: "home", name: "Maple Street", type: "home", target: null, status: "up", response_time_ms: null, uptime_pct_30d: 99.1, tags: ["home-assistant"],
       open_incident: { id: 5101, title: "Devices offline", started_at: iso(t - 7 * 60_000), acknowledged: true } }),
   ];
+  // 0.7.1: ?servers=nodata, servers that never reported (the Servers tile says so, never "0 online").
+  const noData = typeof location !== "undefined" && new URLSearchParams(location.search).get("servers") === "nodata";
   const hosts = [
     { id: "edge-1", name: "edge-eu-1", status: "online", cpu_pct: 7, mem_pct: 27, disk_pct: 33, last_seen_at: iso(t - 40_000), entity_id: "binary_sensor.watchfor_edge_eu_1_online", dashboard_url: "https://watchfor.io/dashboard/organization/hosts/edge-1" },
     { id: "nas", name: "home-nas", status: "online", cpu_pct: 3, mem_pct: 41, disk_pct: 72, last_seen_at: iso(t - 25_000), entity_id: "binary_sensor.watchfor_home_nas_online", dashboard_url: "https://watchfor.io/dashboard/organization/hosts/nas" },
   ];
+  if (noData) for (const h of hosts) Object.assign(h, { status: "pending", cpu_pct: null, mem_pct: null, disk_pct: null, last_seen_at: null });
   // As the integration sends them with a home: every watch's check names but the home's own ("online").
   const W = (id, name, kind, extra = {}) => ({ id, name, kind, state: "ok", reason: null, ...(id === "alive" ? {} : { check_names: [name] }), ...extra });
   const watches = [
@@ -389,6 +392,8 @@ export function ownerEntries(variant = "") {
   // Device health tells the card what it covers (0.2.2).
   const dh = watches.find((w) => w.id === "device_health");
   if (dh) dh.scope = { integrations: 7, watched: 5, batteries: 4 };
+  // 0.7.1 QA: a watch the person renamed keeps the name as typed (in any language).
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("renamed") === "1") watches.find((w) => w.id === "smoke").name = "Upstairs smoke alarm";
   // 0.3.0: Home Assistant device ids (and watch entities) for the Automate… menu.
   for (const m of monitors) m.device_id = `dev-${m.id}`;
   for (const h of hosts) h.device_id = `dev-${h.id}`;
@@ -1423,10 +1428,11 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         return Promise.resolve({
           entry_id: "entry_owner",
           found: [
-            { key: "leak", label: "Water leak", found: "3 sensors found", preview: "Bathroom leak, Kitchen leak, Boiler room leak", count: 3 },
-            { key: "freezer", label: "Freezer temperature", found: "1 sensor found", preview: "Garage freezer", count: 1 },
+            // 0.7.1 QA: as Home Assistant sends them (its own language: English here).
+            { key: "leak", label: "Water leak", found: "leak sensors: 3", preview: "Bathroom leak, Kitchen leak, Boiler room leak", count: 3 },
+            { key: "freezer", label: "Freezer too warm", found: "freezer thermometers: 1", preview: "Garage freezer", count: 1 },
           ],
-          builtin: [{ key: "zigbee", label: "Zigbee network" }],
+          builtin: [{ key: "zigbee", label: "Zigbee coordinator" }],
           can_write: new URLSearchParams(location.search).get("readonly") !== "1",
         });
       }
@@ -1811,6 +1817,8 @@ export function hostFor(hostKind) {
   };
   if (kind === "none") return { source: null, unavailable: "no_source", enabled: true, status: null, installation: "Home Assistant Core", hardware_page: null, limits: base.limits, verdicts: {}, over_since: {}, reading: null, sensors: {}, check: false };
   if (kind === "denied") return { ...base, unavailable: "permission", verdicts: {}, reading: null };
+  // 0.7.1: ?host=first, the first reading not taken yet ("No report yet", never "—").
+  if (kind === "first") return { ...base, status: "unknown", verdicts: {}, over_since: {}, reading: null };
   // QA 2: ?host=db, the database over its 1 GB limit (the dialog marks it as the disk).
   if (kind === "db") return { ...base, status: "problem", limits: { ...base.limits, db_max_bytes: GIB }, verdicts: { ...base.verdicts, host_database: "problem" } };
   // Container or Core: psutil, no Hardware page to open.

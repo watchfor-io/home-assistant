@@ -30,6 +30,7 @@ import {
   type BatteryOverride,
   type BatteryRow,
 } from "./batteries";
+import { groupStatus, okMark, statusWords } from "./status-words";
 import { ensureHaForm, fire, hassSignature, languageOf, navigate, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { GROUP_ICONS, icon, ICONS, logomark, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -1168,7 +1169,9 @@ export class WatchforPanelCard extends LitElement {
 
   private _kpiTiles(k: Kpis, f: KpiFilter | null, b: Base): TemplateResult[] {
     const t = this._t;
-    const tiles: { id: KpiFilter; tone: string; path: string; title: string; value: string; sub: string; live?: TemplateResult }[] = [];
+    // 0.7.1: a good tile is green with a check mark and a plain word; a bad one names the problem; no data says so.
+    const tiles: { id: KpiFilter; tone: string; path: string; title: string; value: string; sub: string; live?: TemplateResult; good?: boolean }[] = [];
+    const sw = statusWords(this._lang);
     const alive = k.ha.item && k.ha.item.kind === "watches" ? k.ha.item.w : null;
     const ping = relativeTime(alive?.last_ping_at ?? null, this._now, t);
     const waiting = homeWatch(b.entries).state === "waiting";
@@ -1188,6 +1191,7 @@ export class WatchforPanelCard extends LitElement {
             : k.ha.state === "unknown" && alive
               ? watchStateWord(alive, "unknown", t, goneStrings(this._lang))
               : t.kpiHaNone,
+      good: k.ha.state === "ok" && !notWatched(alive),
       // The source is worth saying ("checked from outside"); "Online" already says it is fine (no green dot).
       // 0.7: without a home nothing checks it from outside: the value says so, no line under it.
       // Removed in WatchFor: why, next to "Not watched from outside".
@@ -1204,12 +1208,16 @@ export class WatchforPanelCard extends LitElement {
       const watchFails = h.failing - (hostFails ? 1 : 0);
       const hv = this._host(b);
       const hs = hostStrings(this._lang);
+      const healthTn = healthTone(h, { notSent, look: watchesToLook(b.items) });
+      // Every watch OK, nothing else to say: "All OK" (8 watches), green with its check mark.
+      const allOk = !watchFails && !hostFails && h.ok === h.total && !h.cantCheck.length && !notSent && healthTn === "success";
       tiles.push({
         id: "health",
-        tone: healthTone(h, { notSent, look: watchesToLook(b.items) }),
+        tone: healthTn,
+        good: allOk,
         path: h.worst ? WATCH_ICONS[watchIconKey((h.worst as Extract<Item, { kind: "watches" }>).w)] : hostFails ? HOST_ICON : h.cantCheck.length ? CANT_CHECK_ICON : WATCH_ICONS.generic,
         title: t.kpiHealth,
-        value: watchFails ? t.problems(h.failing) : t.kpiHealthOk(h.ok, h.total),
+        value: watchFails ? t.problems(h.failing) : allOk ? sw.allOk : t.kpiHealthOk(h.ok, h.total),
         // "All OK" only when every watch is; else which ones and why (5 of 6 OK said "6 watches · all OK").
         sub: watchFails
           ? [
@@ -1220,6 +1228,7 @@ export class WatchforPanelCard extends LitElement {
               .filter(Boolean)
               .join(" · ")
           : [
+              allOk ? t.watchesN(h.total) : null,
               // QA: the tile's short form; the hero and Needs attention say the whole sentence.
               hostFails && hv ? `${hs.tile}: ${hostProblemShort(hv, hs, this._numLoc, this._lang)}` : null,
               h.cantCheck.length ? cantCheckStrings(this._lang).count(h.cantCheck.length) : null,
@@ -1232,17 +1241,28 @@ export class WatchforPanelCard extends LitElement {
     }
     if (k.monitors.total) {
       const m = k.monitors;
-      // 0.6.5: the value says "39 up"; the line only names the exceptions ("38 up · 1 paused" beside "1 down").
+      // 0.7.1: the value names the worst ("1 down", "2 need attention"); all fine is "All up" with its check mark;
+      // nothing up yet says why (paused, waiting). The line under it counts the rest ("36 up · 1 paused").
+      const allUp = !m.down && !m.warn && m.up > 0;
       tiles.push({
         id: "monitors",
         tone: monitorsTone(m),
+        good: allUp,
         path: ICONS.pulse,
         title: t.kpiMonitors,
-        value: m.down ? t.kpiDown(m.down) : t.kpiUp(m.up),
+        value: m.down
+          ? t.kpiDown(m.down)
+          : m.warn
+            ? t.needAttention(m.warn)
+            : allUp
+              ? sw.allUp
+              : m.paused && !m.pending.length
+                ? t.paused(m.paused)
+                : sw.noReport,
         sub: [
-          m.down && m.up ? t.kpiUp(m.up) : null,
-          m.warn ? t.needAttention(m.warn) : null,
-          m.paused ? t.paused(m.paused) : null,
+          m.up && (m.down || m.warn || allUp) ? t.kpiUp(m.up) : null,
+          m.down && m.warn ? t.needAttention(m.warn) : null,
+          m.paused && (m.up || m.down || m.warn || m.pending.length) ? t.paused(m.paused) : null,
           m.pending.length ? pendingLabel(t, m.pending) : null,
         ]
           .filter(Boolean)
@@ -1255,10 +1275,24 @@ export class WatchforPanelCard extends LitElement {
         tone: hostsTone(k.hosts),
         path: ICONS.server,
         title: t.kpiServers,
-        value: k.hosts.offline ? `${k.hosts.offline} ${t.hostStatus.down!.toLowerCase()}` : t.kpiOnline(k.hosts.online),
-        // "2 online" needs no "all 2 servers online" under it; beside "1 offline" the rest are named. 0.7.1: amber
-        // over a limit, and why ("1 needs attention").
-        sub: [k.hosts.offline && k.hosts.online ? t.kpiOnline(k.hosts.online) : null, k.hosts.warn ? t.needAttention(k.hosts.warn) : null].filter(Boolean).join(" · "),
+        // 0.7.1: "1 offline" or "1 needs attention" (over a limit) names it; all fine is "All online" with its check
+        // mark; none reported yet says so (never "0 online").
+        good: !k.hosts.offline && !k.hosts.warn && k.hosts.online === k.hosts.total,
+        value: k.hosts.offline
+          ? `${k.hosts.offline} ${t.hostStatus.down!.toLowerCase()}`
+          : k.hosts.warn
+            ? t.needAttention(k.hosts.warn)
+            : !k.hosts.online
+              ? sw.noReport
+              : k.hosts.online === k.hosts.total
+                ? sw.allOnline
+                : t.kpiOnline(k.hosts.online),
+        sub: [
+          k.hosts.online === k.hosts.total && !k.hosts.warn ? sw.servers(k.hosts.total) : k.hosts.online && (k.hosts.offline || k.hosts.warn) ? t.kpiOnline(k.hosts.online) : null,
+          k.hosts.offline && k.hosts.warn ? t.needAttention(k.hosts.warn) : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       });
     }
     const open = b.incidents.length || k.incidents.open;
@@ -1271,7 +1305,9 @@ export class WatchforPanelCard extends LitElement {
       tone: incidentsTone(b.incidents, { open, acked }),
       path: ICONS.incident,
       title: t.kpiIncidents,
-      value: open ? String(open) : t.kpiNone,
+      // 0.7.1: "1 open" (never a bare "1"); "None" green with its check mark.
+      value: open ? sw.open(open) : t.kpiNone,
+      good: !open,
       // "None" says it all (no "All clear" under it).
       sub: !open
         ? ""
@@ -1292,7 +1328,7 @@ export class WatchforPanelCard extends LitElement {
     const out: TemplateResult[] = tiles.map(
       (x) => html`<button class="kpi tone-${x.tone} ${f === x.id ? "on" : ""}" aria-pressed=${f === x.id ? "true" : "false"} @click=${() => this._setFilter(x.id)}>
         <span class="k-top"><span class="k-icon">${icon(x.path)}</span><span class="k-title">${x.title}</span>${x.live ?? nothing}</span>
-        <span class="k-value">${x.value}</span>
+        <span class="k-value">${x.tone === "success" ? okMark() : nothing}${x.value}</span>
         ${x.sub ? html`<span class="k-sub" title=${x.sub}>${x.sub}</span>` : html`<span class="k-sub" aria-hidden="true"></span>`}
       </button>`,
     );
@@ -1333,7 +1369,10 @@ export class WatchforPanelCard extends LitElement {
       ),
       firstCheck.length ? pendingLabel(t, firstCheck) : null,
       h.waiting.length ? waitingLabel(this._lang, h.waiting) : null,
-      h.host === "unknown" ? `${hostStrings(this._lang).tile}: ${hostStrings(this._lang).cantRead.toLocaleLowerCase(this._lang)}` : null,
+      // 0.7.1: no reading yet is no error ("No report yet"); only one that failed "can't read".
+      h.host === "unknown"
+        ? `${hostStrings(this._lang).tile}: ${(this._host(b)?.host.unavailable ? hostStrings(this._lang).cantRead : statusWords(this._lang).noReport).toLocaleLowerCase(this._lang)}`
+        : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -1985,7 +2024,7 @@ export class WatchforPanelCard extends LitElement {
       health.host && hv && !only && (!this._vs.filter || this._vs.filter === "health") && hostMatches(hv, this._vis?.active ? this._vis.q.words : [], hs)
         ? html`<li><button class="wtile tone-${health.host === "problem" ? "warning" : health.host === "ok" ? "success" : "neutral"} host-wtile" aria-haspopup="dialog" @click=${this._openHost}>
             <span class="status-icon">${icon(HOST_ICON)}</span>
-            <span class="wt"><span class="wn">${this._name(hs.title, this._vis?.q)}</span><span class="ws ${health.host === "unknown" ? "pend" : ""}">${health.host === "problem" ? hostProblemShort(hv, hs, this._numLoc, this._lang) : health.host === "ok" ? (t.watchState.ok ?? "OK") : hs.cantRead}</span></span>
+            <span class="wt"><span class="wn">${this._name(hs.title, this._vis?.q)}</span><span class="ws ${health.host === "unknown" ? "pend" : ""}">${health.host === "ok" ? okMark() : nothing}${health.host === "problem" ? hostProblemShort(hv, hs, this._numLoc, this._lang) : health.host === "ok" ? (t.watchState.ok ?? "OK") : hv?.host.unavailable ? hs.cantRead : statusWords(this._lang).noReport}</span></span>
           </button></li>`
         : null;
     const hostRank = health.host === "problem" ? 0 : health.host === "ok" ? 2 : 3;
@@ -2047,7 +2086,7 @@ export class WatchforPanelCard extends LitElement {
             const batteries = i.w.id === "device_health" && Array.isArray(i.w.batteries) ? i.w.batteries.length : 0;
             return html`${before}<li class=${batteries ? "wcell has-link" : ""}><button class="wtile tone-${tone}" data-watch=${i.w.id} @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
-              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot ? "pend" : ""}" title=${state}>${state}</span></span>
+              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot ? "pend" : ""}" title=${state}>${tone === "success" ? okMark() : nothing}${state}</span></span>
               ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true, inc.critical)}</span>` : nothing}
             </button>${batteries
               ? html`<button class="wlink tone-${tone}" data-batteries @click=${() => this._batOpen()}>${batteryStrings(this._lang).seeAll(batteries)}</button>`
@@ -2404,7 +2443,8 @@ export class WatchforPanelCard extends LitElement {
         <div class="bat-controls">
           <div class="bat-filter" role="group" aria-label=${s.filterLabel}>
             ${BATTERY_FILTERS.map(
-              (f) => html`<button aria-pressed=${this._batFilter === f ? "true" : "false"} @click=${() => (this._batFilter = f)}>${s.filter[f]} <span class="n">${counts[f]}</span></button>`,
+              // 0.7.1: a filter with nothing in it shows no "0" (a bare zero reads like a problem).
+              (f) => html`<button aria-pressed=${this._batFilter === f ? "true" : "false"} @click=${() => (this._batFilter = f)}>${s.filter[f]}${f === "all" || counts[f] ? html` <span class="n">${counts[f]}</span>` : nothing}</button>`,
             )}
           </div>
           <input class="bat-search" type="search" aria-label=${s.searchPlaceholder} placeholder=${s.searchPlaceholder} .value=${this._batQuery}
@@ -2517,9 +2557,11 @@ export class WatchforPanelCard extends LitElement {
     const issues = list.filter((m) => needsAttention(m)).length;
     const open = this._groupsOpen.has(g) || this._vis?.active;
     const shown = open ? list : list.slice(0, Math.max(GROUP_PAGE, issues));
+    // 0.7.1: at a glance (status-words.ts).
+    const { tone: gTone, text: gText } = groupStatus(list, t, this._lang);
     return html`<div class="group">
       <h3 class="gh">${icon(GROUP_ICONS[g])}<span>${t.group[g]}</span><span class="gc">${list.length}</span>
-        <span class="gs tone-${issues ? "error" : "success"}">${issues ? t.groupIssues(issues) : t.groupAllUp(list.length)}</span></h3>
+        <span class="gs tone-${gTone}">${gTone === "success" ? okMark() : nothing}${gText}</span></h3>
       <ul class="mgrid">${shown.map((m) => this._tile(m))}</ul>
       ${list.length > shown.length || (this._groupsOpen.has(g) && list.length > GROUP_PAGE)
         ? html`<button class="btn outline sm more" @click=${() => this._toggle("_groupsOpen", g)}>${this._groupsOpen.has(g) ? t.showLess : t.showAll(list.length)}</button>`
@@ -2671,7 +2713,7 @@ export class WatchforPanelCard extends LitElement {
             return html`<li class="go-row"><button class="hrow tone-${severityTone(i.severity)}" @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(i.severity === "ok" ? ICONS.server : severityIcon(i.severity, i.status))}</span>
               <span class="h-text"><span class="h-name">${this._name(i.name, this._vis?.q)}</span>
-                <span class="h-sub">${t.hostStatus[i.status] ?? i.status}${seen ? ` · ${t.lastSeen(seen)}` : ""}</span></span>
+                <span class="h-sub">${i.severity === "ok" ? okMark() : nothing}${t.hostStatus[i.status] ?? i.status}${seen ? ` · ${t.lastSeen(seen)}` : ""}</span></span>
               <span class="h-bars">${(
                 [
                   [t.cpu, i.h.cpu_pct],
@@ -2726,7 +2768,7 @@ export class WatchforPanelCard extends LitElement {
     return html`<section class="panel">
       ${this._head(ICONS.cert, t.certsTitle, nothing, certsTone(b.expiries), t.fromWatchfor)}
       ${all.length
-        ? html`<div class="c-summary tone-${certsTone(all)}">${t.certsSummary(certs, all.length - certs, soon)}${b.expiryPending ? ` · ${t.certsReading(b.expiryPending)}` : ""}</div>
+        ? html`<div class="c-summary tone-${certsTone(all)}">${certsTone(all) === "success" ? okMark() : nothing}${t.certsSummary(certs, all.length - certs, soon)}${b.expiryPending ? ` · ${t.certsReading(b.expiryPending)}` : ""}</div>
             <div class="ctable" role="table" aria-label=${t.certsTitle}>
               <div class="c-head" role="row">
                 <span role="columnheader">${t.colName}</span><span role="columnheader">${t.colKind}</span>

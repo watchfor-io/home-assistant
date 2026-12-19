@@ -124,7 +124,7 @@ async function leaves(pg, name, path) {
   check("Open incidents: None, no 'All clear' under it", ((await kpi(/^Open incidents/).locator(".k-sub").textContent()) ?? "").trim() === "");
   check("Home Assistant: no green dot beside 'Online'", (await kpi(/^Home Assistant/).locator(".pulse").count()) === 0);
   check("…the source stays (checked from outside)", /checked from outside/.test((await kpi(/^Home Assistant/).locator(".k-sub").textContent()) ?? ""));
-  check("Servers: no 'all 2 servers online'", ((await kpi(/^Servers/).locator(".k-sub").textContent()) ?? "").trim() === "");
+  check("Servers: 'All online' over the count, no 'all 2 servers online'", ((await kpi(/^Servers/).locator(".k-value").textContent()) ?? "").trim() === "All online" && !/all \d+ servers online/i.test((await kpi(/^Servers/).locator(".k-sub").textContent()) ?? ""));
   check("Monitors: no 'all N monitors up'", !/all \d+ monitors up/.test((await kpi(/^Monitors/).locator(".k-sub").textContent()) ?? ""));
   check("tiles keep one height with or without a line", new Set(await card(pg, 0).locator("button.kpi").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))).size === 1);
   check("panel headers leave the counts to the tiles", ((await card(pg, 3).locator(".ph .ph-meta").first().textContent()) ?? "").trim() === "" && ((await card(pg, 2).locator("section:not(.att-panel) .ph .ph-meta").first().textContent()) ?? "").trim() === "");
@@ -209,13 +209,13 @@ async function leaves(pg, name, path) {
   await pg.keyboard.press("Escape");
   await hh.locator(".pfoot").getByRole("button", { name: "Add a watch" }).click();
   await pg.waitForTimeout(400);
-  check("Add a watch → found sensors and built-in checks, in one click", ((await s.locator("h2").textContent()) ?? "").trim() === "Add a watch" && /Water leak · 3 sensors found/.test((await s.textContent()) ?? "") && /Zigbee network/.test((await s.textContent()) ?? ""));
+  check("Add a watch → found sensors and built-in checks, in one click", ((await s.locator("h2").textContent()) ?? "").trim() === "Add a watch" && /Water leak · leak sensors: 3/.test((await s.textContent()) ?? "") && /Zigbee coordinator/.test((await s.textContent()) ?? ""));
   check("…without the list of your watches", (await s.locator("fieldset", { hasText: "Your watches" }).count()) === 0);
   await s.getByRole("button", { name: "Add: Water leak" }).click();
   await pg.waitForTimeout(400);
   check("…Add sends it", JSON.stringify(((await state(pg)).watchesAdd ?? []).at(-1)) === JSON.stringify({ type: "watchfor/watches/add", entry_id: "entry_owner", suggestion: "leak" }), JSON.stringify(((await state(pg)).watchesAdd ?? []).at(-1)));
   check("…and the row says it's added", /Water leak added/.test((await s.textContent()) ?? ""));
-  await s.getByRole("button", { name: "Turn on: Zigbee network" }).click();
+  await s.getByRole("button", { name: "Turn on: Zigbee coordinator" }).click();
   await pg.waitForTimeout(400);
   check("…Turn on a built-in check", JSON.stringify(((await state(pg)).watchesAdd ?? []).at(-1)) === JSON.stringify({ type: "watchfor/watches/add", entry_id: "entry_owner", preset: "zigbee" }));
   await s.locator(".ex.else").getByRole("link").click();

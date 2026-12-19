@@ -23,6 +23,7 @@ import type { HomeAssistant } from "./types";
 import type { WatchGetResult } from "./watch-edit";
 import type { WatchforWatchEditor } from "./watch-editor";
 import { editorStrings } from "./watch-editor-i18n";
+import { foundText, presetName, suggestionName } from "./watch-names";
 
 export type SettingsSection = "menu" | "device_health" | "monitors" | "system_health" | "watches" | "add_watch" | "host" | "edit_watch";
 
@@ -806,6 +807,8 @@ export class WatchforSettings extends LitElement {
     const t = this.t;
     const g = this.g;
     const c = this._catalog;
+    // 0.7.1 QA: built-in checks and suggestions named in the user's language (Home Assistant sends its own).
+    const lang = languageOf(this.hass);
     const blocked = c && !c.can_write ? g.readOnly : null;
     const addRow = (kind: "suggestion" | "preset", key: string, label: string, sub: string, verb: string) => {
       const done = this._added.has(`${kind}:${key}`);
@@ -853,13 +856,15 @@ export class WatchforSettings extends LitElement {
         ${!c
           ? html`<div class="ex"><span class="until">…</span></div>`
           : c.found.length
-            ? c.found.map((x) => addRow("suggestion", x.key, x.label, [x.found, x.preview].filter(Boolean).join(" · "), g.addThis))
+            ? c.found.map((x) =>
+                addRow("suggestion", x.key, suggestionName(x.key, lang) ?? x.label, [foundText(x.key, x.count, lang) ?? x.found, x.preview].filter(Boolean).join(" · "), g.addThis),
+              )
             : html`<div class="ex"><span class="until">${g.nothingNew}</span></div>`}
       </fieldset>
       ${c?.builtin.length
         ? html`<fieldset>
             <legend>${g.builtInOff}</legend>
-            ${c.builtin.map((x) => addRow("preset", x.key, x.label, "", g.turnOn))}
+            ${c.builtin.map((x) => addRow("preset", x.key, presetName(x.key, lang) ?? x.label, "", g.turnOn))}
           </fieldset>`
         : nothing}
       <div class="ex else">

@@ -44,6 +44,20 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   during the wait keeps it. The restart's maintenance window in WatchFor now
   ends as soon as the home's first alive ping gets through, if that is
   before the usual 90 seconds.
+- **Every status reads at the first glance.** A good state is green with a
+  check mark and a plain word ("All OK", "All up", "All online", "None"); a
+  bad one names the problem ("1 open", "1 needs attention", "1 offline"); no
+  data says so ("No report yet", or "Not sent" for a metric an older agent
+  doesn't send). Never a bare 0, 1 or "—": the tiles,
+  Home health, the Monitors groups ("all 15 up · 1 paused", never counting a
+  paused one as up), Servers, Certificates & domains, Batteries, the host
+  and server dialogs and the status card. Assist answers in words too
+  ("all 36 monitors are up · no open incidents").
+- **Built-in checks are named in your language.** With Home Assistant in
+  one language and your profile in another, Device health, System health,
+  Backups and a suggested watch still under its own name ("Water leak") read
+  in your language, like the host tile (also in the Watches dialog and what
+  it offers to add). A name you typed stays as typed.
 - **A held alarm's words follow Home Assistant's language.** "Wet when last
   seen" is worded when it is shown, so a language switch never leaves an
   old-language word behind (also in what WatchFor is told). Smoke, CO and

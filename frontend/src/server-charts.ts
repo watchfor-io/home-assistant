@@ -16,6 +16,7 @@ import { hostStrings, type HostStrings } from "./host-i18n";
 import { icon, ICONS } from "./icons";
 import type { HostItem } from "./model";
 import { serverStrings, type ServerStrings } from "./server-i18n";
+import { statusWords } from "./status-words";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 
@@ -355,7 +356,7 @@ export class WatchforServerCharts extends LitElement {
 
   private _value(c: ChartModel, v: number): string {
     const numLoc = this._numLoc;
-    if (c.kind === "pct") return formatPercent(v, numLoc, this._lang) ?? "—";
+    if (c.kind === "pct") return formatPercent(v, numLoc, this._lang) ?? statusWords(this._lang).noReport;
     return c.kind === "load" ? loadText(v, numLoc) : rateText(v, numLoc);
   }
 
@@ -453,7 +454,8 @@ export class WatchforServerCharts extends LitElement {
     const title = this._title(c);
     // The number now: the poll's (online), else the last bucket's.
     const v = now ?? c.last?.v ?? null;
-    const value = v === null ? "—" : this._value(c, v);
+    // 0.7.1: no reading in words, never a bare "—" (a metric this agent never sends says so).
+    const value = v === null ? (c.missing ? statusWords(this._lang).notSent : statusWords(this._lang).noReport) : this._value(c, v);
     const tone = c.kind === "pct" ? pctTone(v, offline || c.missing) : offline || c.missing ? "neutral" : "success";
     const short = this._range === "24h" ? s.r24h : s.r7d;
     const caption = c.missing ? s.notSent(version) : c.peak ? `${short} · ${hs.peak(this._value(c, c.peak.value), this._time(c.peak.at))}` : s.noData;
@@ -485,7 +487,7 @@ export class WatchforServerCharts extends LitElement {
         id: `wf-srv-${idx}`,
         title,
         tone: pctTone(v, offline),
-        value: typeof v === "number" ? (formatPercent(v, this._numLoc, this._lang) ?? "—") : "—",
+        value: typeof v === "number" ? (formatPercent(v, this._numLoc, this._lang) ?? statusWords(this._lang).noReport) : statusWords(this._lang).noReport,
         caption: "…",
         plot: NO_LINE,
         cls: "srv-m",

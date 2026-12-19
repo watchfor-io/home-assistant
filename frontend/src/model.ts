@@ -16,6 +16,7 @@ import type {
   WfMonitor,
   WfWatch,
 } from "./types";
+import { watchDisplayName } from "./watch-names";
 
 export type Severity = "problem" | "warning" | "neutral" | "paused" | "ok";
 export type Tone = "error" | "warning" | "success" | "neutral" | "paused";
@@ -227,7 +228,11 @@ export function hostItem(entryId: string, h: WfHost): HostItem {
   };
 }
 
-export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident[] = []): WatchItem {
+/**
+ * `language`: the user's; a built-in check or a suggested watch still under its default name is named in it (0.7.1 QA,
+ * like the host tile), a name the person typed stays as typed.
+ */
+export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident[] = [], language?: string): WatchItem {
   const watchState = normalizeWatchState(w.state);
   // 0.7: its incidents are the home monitor's about one of its checks: by key (QA: in any language), else by the
   // rule's name (an older integration).
@@ -253,7 +258,7 @@ export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident
     key: `${entryId}:w:${str(w.id)}`,
     id: str(w.id),
     entryId,
-    name: str(w.name) || str(w.id),
+    name: language ? watchDisplayName(w, language) : str(w.name) || str(w.id),
     severity,
     status: watchState === "failing" ? "down" : watchState === "ok" ? "up" : "unknown",
     // 0.6.5: the watch's own binary sensor (its more-info, its automations).
@@ -272,6 +277,8 @@ export interface FilterOptions {
   tags: string[];
   monitorTypes: string[];
   statusFilter: StatusFilter;
+  /** The user's language: built-in checks' and suggested watches' default names in it (0.7.1 QA). */
+  language?: string | undefined;
 }
 
 /** Items in scope (entry + kinds + tags + types), before the status filter. */
@@ -303,7 +310,7 @@ export function collectItems(payload: StatusPayload | undefined, opts: FilterOpt
     }
     if (opts.show.includes("watches") && Array.isArray(entry.watches)) {
       const home = homeIncidents(entry);
-      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w, home));
+      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w, home, opts.language));
     }
   }
   return out;

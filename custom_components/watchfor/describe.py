@@ -96,6 +96,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: {last} when last seen · offline {since}",
         "item_alarm_held": "{name}: alarm when last seen · offline {since}",
+        "say_no_incidents": "no open incidents",
+        "say_watches_ok": "all Home Assistant watches OK",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "smoke detected",
         "detected_carbon_monoxide": "CO detected",
@@ -278,6 +280,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items}: nėra ryšio",
         "item_alarm_last": "{name}: paskutinį kartą {last} · nėra ryšio {since}",
         "item_alarm_held": "{name}: paskutinį kartą aliarmas · nėra ryšio {since}",
+        "say_no_incidents": "atvirų incidentų nėra",
+        "say_watches_ok": "visi Home Assistant stebėjimai tvarkoje",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "aptikti dūmai",
         "detected_carbon_monoxide": "aptiktas CO",
@@ -460,6 +464,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: zuletzt {last} · offline {since}",
         "item_alarm_held": "{name}: zuletzt Alarm · offline {since}",
+        "say_no_incidents": "keine offenen Vorfälle",
+        "say_watches_ok": "alle Home-Assistant-Überwachungen in Ordnung",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "Rauch erkannt",
         "detected_carbon_monoxide": "CO erkannt",
@@ -642,6 +648,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: laatst gezien {last} · offline {since}",
         "item_alarm_held": "{name}: laatst gezien alarm · offline {since}",
+        "say_no_incidents": "geen open incidenten",
+        "say_watches_ok": "alle Home Assistant-controles in orde",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "rook gedetecteerd",
         "detected_carbon_monoxide": "CO gedetecteerd",
@@ -824,6 +832,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} hors ligne",
         "item_alarm_last": "{name} : {last} au dernier relevé · hors ligne {since}",
         "item_alarm_held": "{name} : alarme au dernier relevé · hors ligne {since}",
+        "say_no_incidents": "aucun incident ouvert",
+        "say_watches_ok": "toutes les surveillances Home Assistant sont OK",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumée détectée",
         "detected_carbon_monoxide": "CO détecté",
@@ -1006,6 +1016,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items}: brak połączenia",
         "item_alarm_last": "{name}: ostatnio {last} · brak połączenia {since}",
         "item_alarm_held": "{name}: ostatnio alarm · brak połączenia {since}",
+        "say_no_incidents": "brak otwartych incydentów",
+        "say_watches_ok": "wszystkie obserwacje Home Assistant w porządku",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "wykryto dym",
         "detected_carbon_monoxide": "wykryto CO",
@@ -1188,6 +1200,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sin conexión",
         "item_alarm_last": "{name}: {last} la última vez · sin conexión {since}",
         "item_alarm_held": "{name}: alarma la última vez · sin conexión {since}",
+        "say_no_incidents": "ningún incidente abierto",
+        "say_watches_ok": "todas las vigilancias de Home Assistant bien",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "humo detectado",
         "detected_carbon_monoxide": "CO detectado",
@@ -1370,6 +1384,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sem ligação",
         "item_alarm_last": "{name}: {last} da última vez · sem ligação {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem ligação {since}",
+        "say_no_incidents": "nenhum incidente aberto",
+        "say_watches_ok": "todas as vigilâncias do Home Assistant OK",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumo detetado",
         "detected_carbon_monoxide": "CO detetado",
@@ -1552,6 +1568,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sem conexão",
         "item_alarm_last": "{name}: {last} da última vez · sem conexão {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem conexão {since}",
+        "say_no_incidents": "nenhum incidente aberto",
+        "say_watches_ok": "todos os monitoramentos do Home Assistant OK",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumaça detectada",
         "detected_carbon_monoxide": "CO detectado",
@@ -1917,6 +1935,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} battery-powered device",
             "other": "{n} battery-powered devices",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "your monitor is up",
+            "one": "{n} monitor is up",
+            "other": "all {n} monitors are up",
+        },
+        "say_down": {
+            "one": "{n} monitor down",
+            "other": "{n} monitors down",
+        },
+        "say_slow": {
+            "one": "{n} monitor slow",
+            "other": "{n} monitors slow",
+        },
+        "say_incidents": {
+            "one": "{n} open incident",
+            "other": "{n} open incidents",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home Assistant watch needs attention",
+            "other": "{n} Home Assistant watches need attention",
+        },
         "kind_leak": {"one": "{n} leak sensor", "other": "{n} leak sensors"},
         "kind_smoke": {
             "one": "{n} smoke, gas or CO alarm",
@@ -1999,6 +2039,33 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "few": "{n} prietaisai su baterijomis",
             "other": "{n} prietaisų su baterijomis",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "monitorius veikia",
+            "one": "visi {n} monitoriai veikia",
+            "few": "visi {n} monitoriai veikia",
+            "other": "visi {n} monitorių veikia",
+        },
+        "say_down": {
+            "one": "{n} monitorius neveikia",
+            "few": "{n} monitoriai neveikia",
+            "other": "{n} monitorių neveikia",
+        },
+        "say_slow": {
+            "one": "{n} monitorius lėtas",
+            "few": "{n} monitoriai lėti",
+            "other": "{n} monitorių lėti",
+        },
+        "say_incidents": {
+            "one": "{n} atviras incidentas",
+            "few": "{n} atviri incidentai",
+            "other": "{n} atvirų incidentų",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home Assistant stebėjimui reikia dėmesio",
+            "few": "{n} Home Assistant stebėjimams reikia dėmesio",
+            "other": "{n} Home Assistant stebėjimų reikia dėmesio",
+        },
         "kind_leak": {
             "one": "{n} nuotėkio jutiklis",
             "few": "{n} nuotėkio jutikliai",
@@ -2074,6 +2141,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} batteriebetriebenes Gerät",
             "other": "{n} batteriebetriebene Geräte",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "der Monitor läuft",
+            "one": "{n} Monitor läuft",
+            "other": "alle {n} Monitore laufen",
+        },
+        "say_down": {
+            "one": "{n} Monitor ausgefallen",
+            "other": "{n} Monitore ausgefallen",
+        },
+        "say_slow": {
+            "one": "{n} Monitor langsam",
+            "other": "{n} Monitore langsam",
+        },
+        "say_incidents": {
+            "one": "{n} offener Vorfall",
+            "other": "{n} offene Vorfälle",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home-Assistant-Überwachung braucht Aufmerksamkeit",
+            "other": "{n} Home-Assistant-Überwachungen brauchen Aufmerksamkeit",
+        },
         "kind_leak": {"one": "{n} Wassermelder", "other": "{n} Wassermelder"},
         "kind_smoke": {
             "one": "{n} Rauch-, Gas- oder CO-Melder",
@@ -2138,6 +2227,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} apparaat op batterij",
             "other": "{n} apparaten op batterij",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "de monitor is up",
+            "one": "{n} monitor is up",
+            "other": "alle {n} monitors zijn up",
+        },
+        "say_down": {
+            "one": "{n} monitor down",
+            "other": "{n} monitors down",
+        },
+        "say_slow": {
+            "one": "{n} monitor traag",
+            "other": "{n} monitors traag",
+        },
+        "say_incidents": {
+            "one": "{n} open incident",
+            "other": "{n} open incidenten",
+        },
+        "say_watches_failing": {
+            "one": "{n} Home Assistant-controle vraagt aandacht",
+            "other": "{n} Home Assistant-controles vragen aandacht",
+        },
         "kind_leak": {"one": "{n} lekkagesensor", "other": "{n} lekkagesensoren"},
         "kind_smoke": {
             "one": "{n} rook-, gas- of CO-melder",
@@ -2201,6 +2312,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "battery_device": {
             "one": "{n} appareil sur batterie",
             "other": "{n} appareils sur batterie",
+        },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "le moniteur fonctionne",
+            "one": "{n} moniteur fonctionne",
+            "other": "les {n} moniteurs fonctionnent",
+        },
+        "say_down": {
+            "one": "{n} moniteur en panne",
+            "other": "{n} moniteurs en panne",
+        },
+        "say_slow": {
+            "one": "{n} moniteur lent",
+            "other": "{n} moniteurs lents",
+        },
+        "say_incidents": {
+            "one": "{n} incident ouvert",
+            "other": "{n} incidents ouverts",
+        },
+        "say_watches_failing": {
+            "one": "{n} surveillance Home Assistant demande de l'attention",
+            "other": "{n} surveillances Home Assistant demandent de l'attention",
         },
         "kind_leak": {"one": "{n} capteur de fuite", "other": "{n} capteurs de fuite"},
         "kind_smoke": {
@@ -2280,6 +2413,33 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "few": "{n} urządzenia na baterie",
             "many": "{n} urządzeń na baterie",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "monitor działa",
+            "one": "wszystkie {n} monitory działają",
+            "few": "wszystkie {n} monitory działają",
+            "many": "wszystkie {n} monitorów działa",
+        },
+        "say_down": {
+            "one": "{n} monitor nie działa",
+            "few": "{n} monitory nie działają",
+            "many": "{n} monitorów nie działa",
+        },
+        "say_slow": {
+            "one": "{n} monitor wolny",
+            "few": "{n} monitory wolne",
+            "many": "{n} monitorów wolnych",
+        },
+        "say_incidents": {
+            "one": "{n} otwarty incydent",
+            "few": "{n} otwarte incydenty",
+            "many": "{n} otwartych incydentów",
+        },
+        "say_watches_failing": {
+            "one": "{n} obserwacja Home Assistant wymaga uwagi",
+            "few": "{n} obserwacje Home Assistant wymagają uwagi",
+            "many": "{n} obserwacji Home Assistant wymaga uwagi",
+        },
         "kind_leak": {
             "one": "{n} czujnik zalania",
             "few": "{n} czujniki zalania",
@@ -2355,6 +2515,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} dispositivo con batería",
             "other": "{n} dispositivos con batería",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "el monitor funciona",
+            "one": "{n} monitor funciona",
+            "other": "los {n} monitores funcionan",
+        },
+        "say_down": {
+            "one": "{n} monitor caído",
+            "other": "{n} monitores caídos",
+        },
+        "say_slow": {
+            "one": "{n} monitor lento",
+            "other": "{n} monitores lentos",
+        },
+        "say_incidents": {
+            "one": "{n} incidente abierto",
+            "other": "{n} incidentes abiertos",
+        },
+        "say_watches_failing": {
+            "one": "{n} vigilancia de Home Assistant necesita atención",
+            "other": "{n} vigilancias de Home Assistant necesitan atención",
+        },
         "kind_leak": {"one": "{n} sensor de fuga", "other": "{n} sensores de fuga"},
         "kind_smoke": {
             "one": "{n} detector de humo, gas o CO",
@@ -2422,6 +2604,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "one": "{n} dispositivo a bateria",
             "other": "{n} dispositivos a bateria",
         },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "o monitor funciona",
+            "one": "{n} monitor funciona",
+            "other": "os {n} monitores funcionam",
+        },
+        "say_down": {
+            "one": "{n} monitor em baixo",
+            "other": "{n} monitores em baixo",
+        },
+        "say_slow": {
+            "one": "{n} monitor lento",
+            "other": "{n} monitores lentos",
+        },
+        "say_incidents": {
+            "one": "{n} incidente aberto",
+            "other": "{n} incidentes abertos",
+        },
+        "say_watches_failing": {
+            "one": "{n} vigilância do Home Assistant precisa de atenção",
+            "other": "{n} vigilâncias do Home Assistant precisam de atenção",
+        },
         "kind_leak": {"one": "{n} sensor de fuga", "other": "{n} sensores de fuga"},
         "kind_smoke": {
             "one": "{n} detetor de fumo, gás ou CO",
@@ -2488,6 +2692,28 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
         "battery_device": {
             "one": "dispositivos com bateria: {n}",
             "other": "dispositivos com bateria: {n}",
+        },
+        # 0.7.1, Assist: the status in words (never a bare zero).
+        "say_all_up": {
+            "=1": "o monitor está funcionando",
+            "one": "{n} monitor está funcionando",
+            "other": "os {n} monitores estão funcionando",
+        },
+        "say_down": {
+            "one": "{n} monitor fora do ar",
+            "other": "{n} monitores fora do ar",
+        },
+        "say_slow": {
+            "one": "{n} monitor lento",
+            "other": "{n} monitores lentos",
+        },
+        "say_incidents": {
+            "one": "{n} incidente aberto",
+            "other": "{n} incidentes abertos",
+        },
+        "say_watches_failing": {
+            "one": "{n} monitoramento do Home Assistant precisa de atenção",
+            "other": "{n} monitoramentos do Home Assistant precisam de atenção",
         },
         "kind_leak": {
             "one": "{n} sensor de vazamento",

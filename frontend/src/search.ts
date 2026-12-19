@@ -570,7 +570,8 @@ export function buildIndex(items: Item[], details: Map<string, WatchDetails | nu
         key: i.key,
         name: i.name,
         nameLc: i.name.toLowerCase(),
-        hay: [i.name, "watch patikra home assistant", i.w.reason, deviceNames, inc?.title].filter(Boolean).join(" ").toLowerCase(),
+        // 0.7.1 QA: also Home Assistant's own name when the card shows the user's ("Device health" / "Prietaisų būklė").
+        hay: [i.name, i.w.name !== i.name ? i.w.name : null, "watch patikra home assistant", i.w.reason, deviceNames, inc?.title].filter(Boolean).join(" ").toLowerCase(),
         tags: [],
         type: "watch",
         nums: {},
