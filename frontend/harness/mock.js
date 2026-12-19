@@ -255,6 +255,52 @@ const OFFLINE = [
 ];
 const LOW_BATTERY = [["Bathroom TH sensor", 0], ["Mi T&H sensor", 1], ["Kitchen motion sensor", 4]];
 
+/**
+ * 0.7.1: Device health's every battery device (the Batteries view), as the integration sends it: lowest first.
+ * The three low ones match its "3 low batteries"; one offline (its last level), one ignored until replaced, one not
+ * checked (a phone), binary ones. ?batteries=many: 60 devices with long names and areas (overflow, keyboard).
+ */
+function batteryList(t, variant) {
+  const many = typeof location !== "undefined" && new URLSearchParams(location.search).get("batteries") === "many";
+  const lt = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "lt";
+  const ago = (min) => new Date(t - min * 60_000).toISOString();
+  const row = (name, area, level, status, min, extra = {}) => ({
+    entity_id: `sensor.${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "_")}_battery`,
+    device_id: `dev-bat-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    name,
+    area,
+    level,
+    binary: false,
+    low: null,
+    status,
+    last_changed: ago(min),
+    safety: false,
+    ...extra,
+  });
+  const rows = [
+    row("Bathroom TH sensor", lt ? "Vonia" : "Bathroom", 0, "critical", 300),
+    row("Mi T&H sensor", lt ? "Miegamasis" : "Bedroom", 1, "critical", 1500),
+    row("Back door contact", lt ? "Koridorius" : "Hallway", null, "low", 40, { binary: true, low: true }),
+    row("Kitchen motion sensor", lt ? "Virtuvė" : "Kitchen", 4, "low", 90),
+    row("Front door lock", lt ? "Koridorius" : "Hallway", 9, "snoozed", 2 * 1440),
+    row("Garden thermometer", lt ? "Sodas" : "Garden", 23, "offline", 3 * 1440),
+    row("Mi 10", null, 38, "not_checked", 20),
+    row("Bathroom leak sensor", lt ? "Vonia" : "Bathroom", 64, "ok", 600, { safety: true }),
+    row("Smoke alarm hallway", lt ? "Koridorius" : "Hallway", 81, "ok", 4000, { safety: true }),
+    row("Window contact living room", lt ? "Svetainė" : "Living room", null, "ok", 7000, { binary: true, low: false }),
+    row("Remote", null, 100, "ok", 12000),
+  ];
+  if (!many) return rows;
+  const areas = lt ? ["Svetainė", "Virtuvė", "Miegamasis", "Vaikų kambarys", "Garažas", "Rūsys"] : ["Living room", "Kitchen", "Bedroom", "Children's room upstairs", "Garage", "Basement storage room"];
+  const extra = Array.from({ length: 50 }, (_, i) => {
+    const level = (i * 7) % 101;
+    const status = i % 13 === 0 ? "offline" : i % 11 === 0 ? "not_checked" : level <= 5 ? "critical" : level <= 20 ? "low" : "ok";
+    const name = i % 5 === 0 ? `Aqara temperature and humidity sensor in the ${areas[i % areas.length]} near the window ${i + 1}` : `Zigbee door sensor ${i + 1}`;
+    return row(name, areas[i % areas.length], level, status, 30 + i * 97);
+  });
+  return [...rows, ...extra].sort((a, b) => (a.level ?? (a.low ? 0.5 : 101)) - (b.level ?? (b.low ? 0.5 : 101)) || a.name.localeCompare(b.name));
+}
+
 export function ownerEntries(variant = "") {
   // 0.6.5 entry fields of a scenario (home, long offline, Ignored & paused rows).
   let sysFields = {};
@@ -324,7 +370,7 @@ export function ownerEntries(variant = "") {
   const watches = [
     W("alive", "Home Assistant online", "preset"),
     W("backups", "Backups", "preset", { reason: "Last successful backup 03:12" }),
-    W("device_health", "Device health", "preset", { state: "failing", reason, problems: items.length, items, check_names: ["Devices offline", "Low batteries", "Critical batteries"] }),
+    W("device_health", "Device health", "preset", { state: "failing", reason, problems: items.length, items, check_names: ["Devices offline", "Low batteries", "Critical batteries"], battery_threshold: 20, batteries: batteryList(t, variant) }),
     W("system_health", "System health", "preset"),
     W("water", "Water leak", "custom"),
     W("smoke", "Smoke, gas or CO alarm", "custom"),

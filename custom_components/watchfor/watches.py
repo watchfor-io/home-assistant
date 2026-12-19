@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable, Mapping
 import contextlib
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+import math
 import re
 from typing import Any, Final, override
 
@@ -39,6 +40,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.helpers import (
+    area_registry as ar,
     device_registry as dr,
     entity_registry as er,
     issue_registry as ir,
@@ -1268,6 +1270,97 @@ class DeviceHealthEvaluator(Evaluator):
         old = self._battery_grade(entity_id, event.data.get("old_state"))
         if old != self._battery_grade(entity_id, event.data.get("new_state")):
             self._changed()
+
+    def battery_rows(self) -> list[dict[str, Any]]:
+        """0.7.1: every battery device Home Assistant knows, for the card's Batteries view.
+
+        Local only (the card's payload, never WatchFor's report). One row per
+        device (its level sensor before a "low" binary one), lowest first:
+        ``status`` is ``ok``, ``low``, ``critical``, ``offline`` (no reading
+        now; the last known level if remembered), ``snoozed`` ("ignored until
+        replaced") or ``not_checked`` (left out of device health).
+        """
+        hass = self.hass
+        registry = er.async_get(hass)
+        devices = dr.async_get(hass)
+        areas = ar.async_get(hass)
+        levels: Mapping[str, list[Any]] = self.memory.data.get("batteries") or {}
+        rows: dict[str, dict[str, Any]] = {}
+        for entry in registry.entities.values():
+            if (
+                entry.device_id is None
+                or entry.disabled_by is not None
+                or entry.domain not in ("sensor", "binary_sensor")
+                or (entry.device_class or entry.original_device_class) != "battery"
+            ):
+                continue
+            # A device turned off turns its entities off too (left out above).
+            device = devices.async_get(entry.device_id)
+            binary = entry.domain == "binary_sensor"
+            if entry.device_id in rows and (
+                binary or rows[entry.device_id]["level"] is not None
+            ):
+                continue
+            state = hass.states.get(entry.entity_id)
+            offline = state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+            level: int | None = None
+            low: bool | None = None
+            if binary:
+                low = None if offline or state is None else state.state == "on"
+            else:
+                raw = None if offline or state is None else _finite(state.state)
+                if raw is None:
+                    offline = True
+                    known = levels.get(entry.entity_id)
+                    raw = _finite(str(known[0])) if known else None
+                level = None if raw is None else round(battery_pct(raw))
+            safety = entry.device_id in self.safety_devices
+            grade = (
+                binary_battery_level(low, safety=safety)
+                if low is not None
+                else battery_level(level, safety, self.battery_limits)
+                if level is not None
+                else None
+            )
+            area_id = (device.area_id if device else None) or entry.area_id
+            area = areas.async_get_area(area_id) if area_id else None
+            status = (
+                "not_checked"
+                if entry.entity_id not in self._batteries
+                else "snoozed"
+                if entry.entity_id in self.snoozed_batteries
+                else "offline"
+                if offline
+                else grade or LEVEL_OK
+            )
+            rows[entry.device_id] = {
+                "entity_id": entry.entity_id,
+                "device_id": entry.device_id,
+                "name": ((device.name_by_user or device.name) if device else None)
+                or describe.entity_name(hass, entry.entity_id),
+                "area": area.name if area else None,
+                "level": level,
+                "binary": binary,
+                "low": low,
+                "status": status,
+                "last_changed": state.last_changed.isoformat()
+                if state is not None
+                else None,
+                "safety": safety,
+            }
+
+        def order(row: Mapping[str, Any]) -> tuple[float, str]:
+            if row["level"] is not None:
+                rank = float(row["level"])
+            elif row["low"] is True:
+                rank = 0.5
+            elif row["low"] is False:
+                rank = 100.5
+            else:
+                rank = 101.0
+            return rank, str(row["name"]).casefold()
+
+        return sorted(rows.values(), key=order)
 
     def _battery_grade(self, entity_id: str, state: State | None) -> str | None:
         """ok, low or critical by the person's limits (None: no level)."""
@@ -3196,7 +3289,9 @@ class CustomEvaluator(Evaluator):
         # leak sensor that reported wet, then went silent, is still a leak,
         # never "sensors gone". The manager keeps it across restarts.
         # (since, what it said, its reading in a word: "wet", "12 °C").
-        self.alarm: dict[str, tuple[datetime, str, str]] = {}
+        # 0.7.1: and the reading itself (its state and what translates it), worded
+        # when shown, in Home Assistant's language then.
+        self.alarm: dict[str, tuple[datetime, str, str, dict[str, str]]] = {}
         # Unavailable, not for long enough yet to count (for the card).
         self.quiet: list[str] = []
         # 0.7: can't report, its last reading the alarm (the alarm stands).
@@ -3531,7 +3626,7 @@ class CustomEvaluator(Evaluator):
                 )
                 continue
             items.append(item)
-            self.alarm[entity_id] = (since, item, self._last_reading(entity_id, state))
+            self.alarm[entity_id] = (since, item, *self._last_reading(entity_id, state))
             report.append(
                 self._report_item(
                     entity_id, state, ok=False, since=since, name=names[entity_id]
@@ -3877,7 +3972,7 @@ class CustomEvaluator(Evaluator):
         Its last reading in its own words (wet, open, 12 °C), never just
         "offline": a leak that went silent still reads as a leak.
         """
-        last = self.alarm[entity_id][2]
+        last = self.last_word(entity_id)
         return describe.text(
             self.lang,
             "item_alarm_last" if last else "item_alarm_held",
@@ -3889,42 +3984,52 @@ class CustomEvaluator(Evaluator):
         )
 
     def _no_reading(self, state: State | None) -> bool:
-        """No real reading: none, "unknown", or (a threshold watch) not a number.
+        """No real reading: none, "unknown", or (a threshold watch) no finite number.
 
         Only a real reading lets a held alarm go: a freezer whose sensor says
-        "error" is no warmer or colder than before.
+        "error", "nan" or "inf" is no warmer or colder than before.
         """
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             return True
         if self.spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
-            try:
-                float(state.state)
-            except ValueError:
-                return True
+            return _finite(state.state) is None
         return False
 
     def last_word(self, entity_id: str) -> str:
-        """A held alarm's reading in a word ("wet"), for the card; "" when private or not held."""
-        held = self.alarm.get(entity_id)
-        return held[2] if held else ""
+        """A held alarm's reading in a word ("wet"), in Home Assistant's language now.
 
-    def _last_reading(self, entity_id: str, state: State | None) -> str:
-        """What a sensor in alarm reads, in a word or two ("wet", "12 °C"); "" when private."""
+        "" when private or not held. An alarm kept before 0.7.1 has only the
+        word it was given then.
+        """
+        held = self.alarm.get(entity_id)
+        if not held:
+            return ""
+        return describe.reading_word(self.hass, held[3]) or held[2]
+
+    def _last_reading(
+        self, entity_id: str, state: State | None
+    ) -> tuple[str, dict[str, str]]:
+        """What a sensor in alarm reads: its word now ("wet", "12 °C") and the reading kept.
+
+        Nothing for a private sensor.
+        """
         spec = self.spec
         if (
             state is None
             or is_sensitive(self.hass, entity_id)
             or spec.attribute.casefold() in LOCATION_ATTRIBUTES
         ):
-            return ""
+            return "", {}
+        reading: dict[str, str] = {}
         if spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
             unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-            return f"{state.state} {unit}" if unit else state.state
-        if spec.condition == CONDITION_ATTRIBUTE_IS:
-            return str(state.attributes.get(spec.attribute, ""))
-        if spec.condition in (CONDITION_STATE_IS, CONDITION_STATE_NOT):
-            return describe.lower_state(describe.state_label(self.hass, state))
-        return ""
+            reading = {"kind": "number", "state": state.state, "unit": str(unit or "")}
+        elif spec.condition == CONDITION_ATTRIBUTE_IS:
+            value = str(state.attributes.get(spec.attribute, ""))
+            reading = {"kind": "value", "state": value}
+        elif spec.condition in (CONDITION_STATE_IS, CONDITION_STATE_NOT):
+            reading = describe.reading_of(self.hass, state)
+        return describe.reading_word(self.hass, reading), reading
 
     def _offline_item(
         self, entity_id: str, state: State | None, since: datetime
@@ -4019,6 +4124,9 @@ class CustomEvaluator(Evaluator):
                 value = float(state.state)
                 limit = float(spec.value)
             except ValueError:
+                return None
+            # 0.7.1: "nan", "inf" are no reading (never an alarm, never fine).
+            if not math.isfinite(value):
                 return None
             bad = value > limit if spec.condition == CONDITION_ABOVE else value < limit
             if not bad:
@@ -4118,6 +4226,15 @@ def _state_matches(state: str, value: str, domain: str = "") -> bool:
         if v.strip()
     }
     return state.casefold() in wanted
+
+
+def _finite(raw: str) -> float | None:
+    """A reading as a finite number, or None ("error", "nan", "inf")."""
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
 
 
 def _since_default(spec: WatchSpec, state: State | None, now: datetime) -> datetime:

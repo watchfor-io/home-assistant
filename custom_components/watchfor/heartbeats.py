@@ -1006,6 +1006,9 @@ class HeartbeatManager:
                 # left out by hand ("Ignored: N").
                 "integrations": self._problem_integrations(runner),
                 "battery_threshold": runner.evaluator.battery_threshold,
+                # 0.7.1: every battery device, for the Batteries view (local:
+                # the card only, never WatchFor's report).
+                "batteries": runner.evaluator.battery_rows(),
                 "ignored": self._ignored_count(runner.evaluator),
                 # Offline TVs, speakers and consoles the switch leaves out now.
                 "not_counted": len(runner.evaluator.media_left_out),

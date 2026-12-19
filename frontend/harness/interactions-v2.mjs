@@ -39,7 +39,8 @@ await kpi.click();
 await page.waitForTimeout(150);
 check("KPI pressed", (await kpi.getAttribute("aria-pressed")) === "true");
 check("KPI 'Monitors' shows all 37 monitors", (await tiles()) === all, String(await tiles()));
-check("…with a plain count", /37 monitors · 2 need attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""));
+// 0.7.1: the Shop's certificate monitor is folded into the Shop's row: counted once, as the tile says.
+check("…with a plain count", /37 monitors · 1 needs attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""), (await card(0).locator(".active-filter").textContent()) ?? "");
 check("…and hides home health, servers and incidents (no 'Nothing matches')", (await card(2).locator("button.wtile").count()) === 0 && (await card(4).locator(".hrow").count()) === 0 && (await card(1).locator(".inc-row").count()) === 0);
 check("no 'Nothing matches' anywhere", !/Nothing matches/.test(await page.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.textContent ?? "").join(" "))));
 await kpi.click();

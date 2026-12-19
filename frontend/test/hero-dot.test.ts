@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { cantCheckItems } from "../src/cant-check";
+import { homeWatch } from "../src/home-watch";
+import { strings } from "../src/i18n";
+import { baseFor, heroAllGood, heroDot, soonExpiries } from "../src/overview";
+import type { StatusPayload, WfEntry, WfMonitor, WfWatch } from "../src/types";
+
+const t = strings("en");
+const NOW = Date.now();
+const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
+const M = (id: string, extra: Partial<WfMonitor> = {}): WfMonitor => ({ id, name: id, status: "up", type: "http", ...extra });
+const W = (id: string, extra: Partial<WfWatch> = {}): WfWatch => ({ id, name: id, kind: "custom", state: "ok", ...extra }) as WfWatch;
+
+/** A home's entry: monitors up, watches OK, watched by WatchFor; each scenario changes one thing. */
+const entry = (over: Partial<WfEntry> = {}): WfEntry =>
+  ({
+    entry_id: "e",
+    home: { state: "active", monitor_id: "home" },
+    monitors: [M("web"), M("api", { type: "http" })],
+    watches: [W("alive", { kind: "preset" }), W("water", { safety: true }), W("backups", { kind: "preset" })],
+    incidents: [],
+    ...over,
+  }) as unknown as WfEntry;
+
+const SCENARIOS: [string, WfEntry][] = [
+  ["all OK", entry()],
+  ["coming up only (a certificate in 21 days)", entry({ monitors: [M("web"), M("cert", { type: "ssl", name: "shop certificate", target: "shop.example", ssl_days_left: 21 })] })],
+  ["a warning (a slow API)", entry({ monitors: [M("web"), M("api", { status: "degraded" })] })],
+  ["critical (a site down)", entry({ monitors: [M("web", { status: "down" }), M("api")] })],
+  [
+    "can't check (a Safety watch's sensor offline)",
+    entry({ watches: [W("alive", { kind: "preset" }), W("water", { safety: true, state: "unknown", pending: "sensors_unavailable", cant_check: [{ entity_id: "binary_sensor.leak", name: "Leak", since: ago(30) }] } as Partial<WfWatch>)] }),
+  ],
+  ["held (wet when last seen, the alarm stands)", entry({ watches: [W("water", { state: "failing", severity: "critical", alarm_offline: [{ entity_id: "binary_sensor.leak", name: "Leak", since: ago(9), last: "wet" }] })] })],
+  ["start hold (checks again at …)", entry({ watches: [W("alive", { kind: "preset" }), W("system_health", { kind: "preset", state: "unknown", pending: "starting" } as Partial<WfWatch>)] })],
+  ["no home (nothing watches it from outside)", entry({ home: null } as Partial<WfEntry>)],
+  ["waiting for a slot", entry({ home: { state: "waiting_for_slot", monitor_id: "home" } } as Partial<WfEntry>)],
+];
+
+describe("the hero's dot and its words never disagree (0.7.1)", () => {
+  it.each(SCENARIOS)("%s", (_name, e) => {
+    const payload: StatusPayload = { entries: [e] };
+    const b = baseFor(payload, { tags: [] }, t, "en", "en")!;
+    const facts = { host: false, cant: cantCheckItems(b.items, NOW), watched: homeWatch(b.entries).state === "watched" };
+    const dot = heroDot(b, { ...facts, available: true });
+    const allGood = heroAllGood(b, facts);
+    // Never "All good" with an amber or red dot …
+    if (allGood) expect(dot.state === "ok" || dot.state === "none", `${_name}: ${dot.state}`).toBe(true);
+    // … and an amber or red dot always has its reason in words (the hero takes a branch that names it).
+    if (dot.state === "warning" || dot.state === "problem") expect(allGood, `${_name}: ${dot.state}`).toBe(false);
+  });
+
+  it("the cases themselves: green only when all is fine; coming up is a calm amber, named", () => {
+    const of = (e: WfEntry) => {
+      const b = baseFor({ entries: [e] }, { tags: [] }, t, "en", "en")!;
+      const facts = { host: false, cant: cantCheckItems(b.items, NOW), watched: homeWatch(b.entries).state === "watched" };
+      return { b, dot: heroDot(b, { ...facts, available: true }), allGood: heroAllGood(b, facts) };
+    };
+    const [ok, soon, warn, crit, cant, held, , none, waiting] = SCENARIOS.map(([, e]) => of(e));
+    expect([ok!.dot.state, ok!.allGood]).toEqual(["ok", true]);
+    expect([soon!.dot, soon!.allGood, soonExpiries(soon!.b).map((x) => x.days)]).toEqual([{ state: "warning", ping: false }, false, [21]]);
+    expect([warn!.dot.state, warn!.allGood]).toEqual(["warning", false]);
+    expect([crit!.dot.state, crit!.allGood]).toEqual(["problem", false]);
+    expect([cant!.dot.state, cant!.allGood]).toEqual(["warning", false]);
+    expect([held!.dot.state, held!.allGood]).toEqual(["problem", false]);
+    expect([none!.dot.state, none!.allGood]).toEqual(["warning", false]);
+    expect([waiting!.dot.state, waiting!.allGood]).toEqual(["warning", false]);
+    // A crossed host limit: amber, and the hero names it (never "All good").
+    const host = { host: true, cant: [], watched: true };
+    expect(heroDot(ok!.b, { ...host, available: true }).state).toBe("warning");
+    expect(heroAllGood(ok!.b, host)).toBe(false);
+    // No connection: grey.
+    expect(heroDot(ok!.b, { host: false, cant: [], watched: true, available: false }).state).toBe("none");
+  });
+});

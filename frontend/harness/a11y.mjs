@@ -47,6 +47,9 @@ const V070ONE = {
   v2nohomedialog: "&scenario=owner&homesoff=1",
   v2sysrows: "&scenario=owner&variant=allok&sysrows=1",
   v2moretip: "&scenario=owner&variant=allok&overlimit=5",
+  // 0.7.1: every battery (the Batteries view, 60 devices with long names), and its Ignore menu open.
+  v2batteries: "&scenario=owner&batteries=many",
+  v2batteriesmenu: "&scenario=owner&batteries=many",
 };
 // 0.7.1: a WatchFor server's charts (a tooltip shown from the keyboard), offline, a failed read, "Administrators only".
 const V071 = {
@@ -68,6 +71,14 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
     if (view === "v2dialog") {
       await page.locator("watchfor-panel-card").nth(3).locator("button.mtile").first().click();
       await page.waitForTimeout(500);
+    }
+    if (view === "v2batteries" || view === "v2batteriesmenu") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wlink").click();
+      await page.waitForTimeout(500);
+      if (view === "v2batteriesmenu") {
+        await page.locator("watchfor-panel-card").nth(2).locator("dialog.bat-dlg watchfor-ignore button.ign").first().click();
+        await page.waitForTimeout(300);
+      }
     }
     if (view === "v2review") {
       // 0.6.4: Ignored & paused, reviewed from Home health's footer.

@@ -507,6 +507,8 @@ export function parseQuery(input: string): Query {
 export interface SearchDoc {
   key: string;
   item: Item;
+  /** 0.7.1: the Batteries view as a result (opens with this query). */
+  batteries?: { query: string; count: number; low: number };
   /** An HA device behind a watch (search result that opens more-info). */
   device?: DetailItem;
   name: string;

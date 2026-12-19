@@ -50,6 +50,8 @@ export interface GoneStrings {
   silencedTitle: string;
   silencedTip: string;
   groupMuted: string;
+  /** 0.7.1: a certificate monitor folded into its site's row in Needs attention. */
+  foldedCert: string;
   groupIgnored: string;
   groupWaiting: string;
   stopIgnoring: string;
@@ -191,6 +193,7 @@ const en: GoneStrings = {
   silencedTitle: "Ignored & paused",
   silencedTip: "Everything ignored, so nothing is forgotten: ignored until back online, for 24 h or for good, waiting for a sensor.",
   groupMuted: "Ignored until back online",
+  foldedCert: "Its certificate monitor:",
   groupIgnored: "Ignored for good",
   groupWaiting: "Waiting for a sensor",
   stopIgnoring: "Stop ignoring",
@@ -338,6 +341,7 @@ const lt: GoneStrings = {
   silencedTitle: "Ignoruojama ir pristabdyta",
   silencedTip: "Viskas, kas ignoruojama, kad nieko nepamirštumėte: ignoruojama, kol vėl prisijungs, 24 val. ar visam laikui, laukiama jutiklio.",
   groupMuted: "Ignoruojama, kol vėl prisijungs",
+  foldedCert: "Jo sertifikato monitorius:",
   groupIgnored: "Ignoruojama visam laikui",
   groupWaiting: "Laukiama jutiklio",
   stopIgnoring: "Nebeignoruoti",
@@ -487,6 +491,7 @@ const de: GoneStrings = {
   silencedTitle: "Ignoriert & pausiert",
   silencedTip: "Alles Ignorierte, damit nichts vergessen wird: ignoriert, bis wieder online, 24 Std. oder dauerhaft, warten auf einen Sensor.",
   groupMuted: "Ignoriert, bis wieder online",
+  foldedCert: "Sein Zertifikatsmonitor:",
   groupIgnored: "Dauerhaft ignoriert",
   groupWaiting: "Warten auf einen Sensor",
   stopIgnoring: "Nicht mehr ignorieren",
@@ -636,6 +641,7 @@ const nl: GoneStrings = {
   silencedTitle: "Genegeerd en gepauzeerd",
   silencedTip: "Alles wat genegeerd wordt, zodat niets vergeten wordt: genegeerd tot weer online, 24 u of voorgoed, wachten op een sensor.",
   groupMuted: "Genegeerd tot weer online",
+  foldedCert: "Bijbehorende certificaatmonitor:",
   groupIgnored: "Voorgoed genegeerd",
   groupWaiting: "Wachten op een sensor",
   stopIgnoring: "Niet meer negeren",
@@ -786,6 +792,7 @@ const fr: GoneStrings = {
   silencedTitle: "Ignorés et en pause",
   silencedTip: "Tout ce qui est ignoré, pour ne rien oublier : ignorés jusqu'au retour en ligne, pendant 24 h ou définitivement, en attente d'un capteur.",
   groupMuted: "Ignorés jusqu'au retour en ligne",
+  foldedCert: "Son moniteur de certificat :",
   groupIgnored: "Ignorés définitivement",
   groupWaiting: "En attente d'un capteur",
   stopIgnoring: "Ne plus ignorer",
@@ -945,6 +952,7 @@ const pl: GoneStrings = {
   silencedTitle: "Ignorowane i wstrzymane",
   silencedTip: "Wszystko, co ignorowane, żeby nic nie umknęło: ignorowane do powrotu online, przez 24 h lub na stałe, oczekiwanie na czujnik.",
   groupMuted: "Ignorowane do powrotu online",
+  foldedCert: "Jego monitor certyfikatu:",
   groupIgnored: "Ignorowane na stałe",
   groupWaiting: "Oczekiwanie na czujnik",
   stopIgnoring: "Przestań ignorować",
@@ -1097,6 +1105,7 @@ const es: GoneStrings = {
   silencedTitle: "Ignorados y en pausa",
   silencedTip: "Todo lo ignorado, para que nada se olvide: ignorados hasta volver a conectarse, durante 24 h o para siempre, a la espera de un sensor.",
   groupMuted: "Ignorados hasta volver a conectarse",
+  foldedCert: "Su monitor de certificado:",
   groupIgnored: "Ignorados para siempre",
   groupWaiting: "A la espera de un sensor",
   stopIgnoring: "Dejar de ignorar",
@@ -1249,6 +1258,7 @@ const pt: GoneStrings = {
   silencedTitle: "Ignorados e em pausa",
   silencedTip: "Tudo o que está ignorado, para nada ficar esquecido: ignorados até voltarem a ficar online, durante 24 h ou de vez, a aguardar um sensor.",
   groupMuted: "Ignorados até voltarem a ficar online",
+  foldedCert: "O seu monitor de certificado:",
   groupIgnored: "Ignorados de vez",
   groupWaiting: "A aguardar um sensor",
   stopIgnoring: "Deixar de ignorar",
@@ -1401,6 +1411,7 @@ const ptBR: GoneStrings = {
   silencedTitle: "Ignorados e pausados",
   silencedTip: "Tudo o que está ignorado, para nada ser esquecido: ignorados até voltarem a ficar online, por 24 h ou de vez, aguardando um sensor.",
   groupMuted: "Ignorados até voltarem a ficar online",
+  foldedCert: "Seu monitor de certificado:",
   groupIgnored: "Ignorados de vez",
   groupWaiting: "Aguardando um sensor",
   stopIgnoring: "Parar de ignorar",

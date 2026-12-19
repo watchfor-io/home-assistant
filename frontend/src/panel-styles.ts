@@ -909,6 +909,30 @@ export const panelStyles = css`
     overflow-wrap: anywhere;
   }
   /* 0.7: never cut: the line wraps whole. */
+  /* 0.7.1: a certificate monitor folded into its site's row: one line under it, its name a link to its dialog. */
+  .att-fold {
+    margin: -4px 0 8px 56px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
+  }
+  .att-fold .linkish {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    cursor: pointer;
+    text-align: start;
+  }
+  .att-fold .linkish:hover {
+    text-decoration: underline;
+  }
+  .att-fold .linkish:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
   .att-sum {
     font-size: var(--wf-fs-s);
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
@@ -1125,6 +1149,42 @@ export const panelStyles = css`
   }
   .wtile:hover {
     background: var(--wf-hover);
+  }
+  /* 0.7.1: Device health's tile with "42 batteries · see all" under it: one tile, two buttons (never nested). */
+  .wcell.has-link {
+    display: flex;
+    flex-direction: column;
+  }
+  .wcell.has-link .wtile {
+    flex: 1;
+    height: auto;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .wlink {
+    padding: 6px 10px 8px 54px;
+    border: 1px solid var(--wf-divider);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    background: transparent;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    font: inherit;
+    font-size: var(--wf-fs-s);
+    text-align: start;
+    cursor: pointer;
+    overflow-wrap: break-word;
+  }
+  .wlink.tone-error,
+  .wlink.tone-warning {
+    background: color-mix(in srgb, var(--tone) 8%, transparent);
+    border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+  }
+  .wlink:hover {
+    text-decoration: underline;
+  }
+  .wlink:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
   .wtile.tone-error,
   .wtile.tone-warning {

@@ -351,6 +351,52 @@ for (const [q, why] of [
   await pg.close();
 }
 
+// ---------------------------------------------------------------- 0.7.1: the fold under the Monitors filter
+{
+  // The Monitors tile, its filter line and Needs attention count the folded certificate once, and the site's row
+  // says which certificate monitor is in it (one click to its own dialog).
+  const pg = await open("variant=homeinc");
+  const tileM = kpi(pg, "Monitors");
+  await tileM.first().click();
+  await pg.waitForTimeout(500);
+  const tileSub = await text(tileM.locator(".k-sub"));
+  const line = await text(card(pg, 0).locator(".active-filter .mc"));
+  const badge = await text(card(pg, 2).locator(".att-panel .count"));
+  check("Monitors filter: the tile, its line and the badge all say 1 (the certificate counted with its site)", /1 needs attention/.test(tileSub) && /1 needs attention/.test(line) && badge === "1", `${tileSub} | ${line} | ${badge}`);
+  const fold = card(pg, 2).locator(".att-row", { hasText: "Shop" }).first().locator(".att-fold");
+  check("…the Shop row: 'Its certificate monitor: shop.maplestreet.studio certificate — SSL 9 d'", /^Its certificate monitor: shop\.maplestreet\.studio certificate — SSL 9 d$/.test(await text(fold)), await text(fold));
+  await fold.getByRole("button", { name: /shop\.maplestreet\.studio certificate/ }).click();
+  await pg.waitForTimeout(500);
+  const dlg = await text(pg.locator("watchfor-panel-card").locator("watchfor-detail dialog[open]").first());
+  check("…its name opens the certificate monitor's own dialog (Open in WatchFor there)", /shop\.maplestreet\.studio certificate/.test(dlg) && /Open in WatchFor/.test(dlg), dlg.slice(0, 140));
+  await pg.close();
+  // Its own incident: its own row, counted (nothing folded).
+  const lt = await open("variant=homeinc&lang=lt");
+  check("…lt: 'Jo sertifikato monitorius: …'", /^Jo sertifikato monitorius: shop\.maplestreet\.studio certificate/.test(await text(card(lt, 2).locator(".att-fold").first())), await text(card(lt, 2).locator(".att-fold").first()));
+  await lt.close();
+}
+
+// ---------------------------------------------------------------- 0.7.1: the dot and the words never disagree
+{
+  // Everything fine but a certificate in 21 days (the many-items home, 2560 wide): a calm amber dot, and the
+  // headline says what is coming up, never "All good". A home with nothing coming up: green, "All good".
+  const WANT = {
+    en: /^1 thing coming up: shop\.maplestreet\.studio — certificate expires in 21 days$/,
+    lt: /^1 dalykas artėja: shop\.maplestreet\.studio certificate — sertifikatas baigiasi po 21 dienos$/,
+    de: /^1 Sache steht an: shop\.maplestreet\.studio certificate — Zertifikat läuft in 21 Tagen ab$/,
+  };
+  for (const [lang, want] of Object.entries(WANT)) {
+    const pg = await open(`variant=allclear-many&lang=${lang}`, { width: 2560, height: 1400 });
+    const h = await head(pg);
+    const dot = await pulse(pg);
+    check(`2560/${lang}: amber dot, and the words say why ('${h}')`, dot.includes("s-warning") && want.test(h) && !/All good|Viskas gerai|Alles gut/.test(h), `${dot} | ${h}`);
+    await pg.close();
+  }
+  const ok = await open("variant=allok", { width: 2560, height: 1400 });
+  check("2560: nothing coming up: green and 'All good'", (await pulse(ok)).includes("s-ok") && (await head(ok)) === "All good", `${await pulse(ok)} | ${await head(ok)}`);
+  await ok.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

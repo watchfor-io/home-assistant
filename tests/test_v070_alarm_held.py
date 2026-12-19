@@ -270,13 +270,22 @@ async def test_the_held_alarm_is_saved(
     since = dt_util.parse_datetime("2026-12-19T03:01:00+00:00")
     assert since is not None
     memory = SensorMemory(hass, "e7")
-    memory.set_alarm(WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet", "wet")})
+    wet = {
+        "kind": "state",
+        "state": "on",
+        "domain": "binary_sensor",
+        "device_class": "moisture",
+    }
+    memory.set_alarm(
+        WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet", "wet", wet)}
+    )
     assert memory._data()["alarm"] == {
         WATCH_KEY: {
             "binary_sensor.leak": {
                 "since": "2026-12-19T03:01:00+00:00",
                 "text": "Leak: wet",
                 "last": "wet",
+                "reading": wet,
             }
         }
     }
@@ -288,7 +297,7 @@ async def test_the_held_alarm_is_saved(
     again = SensorMemory(hass, "e7")
     await again.async_load()
     assert again.alarm_facts(WATCH_KEY) == {
-        "binary_sensor.leak": (since, "Leak: wet", "wet")
+        "binary_sensor.leak": (since, "Leak: wet", "wet", wet)
     }
     # Let go: nothing kept.
     again.set_alarm(WATCH_KEY, {})
@@ -302,6 +311,27 @@ async def test_the_held_alarm_is_saved(
     damaged = SensorMemory(hass, "e8")
     await damaged.async_load()
     assert damaged.alarm_facts(WATCH_KEY) == {}
+    # Kept by 0.7.0 (a word, no reading): read with its word, nothing to translate.
+    hass_storage["watchfor.e6.sensors"] = {
+        "version": 1,
+        "key": "watchfor.e6.sensors",
+        "data": {
+            "alarm": {
+                WATCH_KEY: {
+                    "binary_sensor.leak": {
+                        "since": "2026-12-19T03:01:00+00:00",
+                        "text": "Leak: wet",
+                        "last": "wet",
+                    }
+                }
+            }
+        },
+    }
+    old = SensorMemory(hass, "e6")
+    await old.async_load()
+    assert old.alarm_facts(WATCH_KEY) == {
+        "binary_sensor.leak": (since, "Leak: wet", "wet", {})
+    }
 
 
 async def test_ignored_or_turned_off_lets_the_alarm_go(hass: HomeAssistant) -> None:
@@ -555,7 +585,7 @@ async def test_the_last_reading_in_a_word(hass: HomeAssistant) -> None:
         evaluator = CustomEvaluator(
             hass, WatchSpec.from_dict(watch("sensor.freezer", **spec))
         )
-        return evaluator._last_reading("sensor.freezer", state)
+        return evaluator._last_reading("sensor.freezer", state)[0]
 
     freezer = State("sensor.freezer", "12.5", {"unit_of_measurement": "°C"})
     assert reading(freezer, condition="above", value="8") == "12.5 °C"
@@ -586,7 +616,7 @@ async def test_a_held_alarm_without_its_word_says_alarm(hass: HomeAssistant) -> 
     hass.states.async_set(leak, "unavailable")
     evaluator = CustomEvaluator(hass, WatchSpec.from_dict(watch(leak)))
     await evaluator.async_start(lambda: None)
-    evaluator.alarm = {leak: (dt_util.utcnow(), "Bath leak: on", "")}
+    evaluator.alarm = {leak: (dt_util.utcnow(), "Bath leak: on", "", {})}
     result = evaluator.evaluate(dt_util.utcnow())
     assert result.ok is False
     assert "alarm when last seen · offline since" in result.reason
@@ -627,13 +657,15 @@ async def test_a_hold_is_written_at_once(
     assert since is not None
     key = "watchfor.e9.sensors"
     memory = SensorMemory(hass, "e9")
-    memory.set_alarm(WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet", "wet")})
+    memory.set_alarm(WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet", "wet", {})})
     await hass.async_block_till_done()
     assert hass_storage[key]["data"]["alarm"][WATCH_KEY]["binary_sensor.leak"][
         "text"
     ] == ("Leak: wet")
     # Only its words change: the batch (not at once).
-    memory.set_alarm(WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet!", "wet")})
+    memory.set_alarm(
+        WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet!", "wet", {})}
+    )
     await hass.async_block_till_done()
     assert hass_storage[key]["data"]["alarm"][WATCH_KEY]["binary_sensor.leak"][
         "text"

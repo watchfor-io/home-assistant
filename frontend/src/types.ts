@@ -177,6 +177,8 @@ export interface WfWatch {
    * (its alarm stands); the card adds "sensor offline since …" beside it, never "can't check".
    */
   alarm_offline?: { entity_id: string; name: string; since?: string | null; last?: string | null }[] | null;
+  /** 0.7.1, Device health only: every battery device (local: the card's payload), lowest first. */
+  batteries?: WfBattery[] | null;
   /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
   gone_mode?: string | null;
   fix_url?: string | null;
@@ -539,3 +541,20 @@ export interface StrategyConfig {
 export type StrategySection = "hero" | "incidents" | "attention" | "watches" | "monitors" | "hosts" | "certificates";
 /** v0.1 section names, still accepted in saved dashboards. */
 export type LegacyStrategySection = "problems" | "incidents" | "websites" | "servers" | "home";
+
+/** 0.7.1: one battery device in Device health's list (the Batteries view). */
+export interface WfBattery {
+  entity_id: string;
+  device_id?: string | null;
+  name: string;
+  area?: string | null;
+  /** Percent (0–100), the last known one when offline; null for a binary sensor or no reading. */
+  level?: number | null;
+  binary?: boolean;
+  /** A binary sensor's "low" (null when it has no reading). */
+  low?: boolean | null;
+  /** ok, low, critical, offline, snoozed (ignored until replaced), not_checked (left out of device health). */
+  status: string;
+  last_changed?: string | null;
+  safety?: boolean;
+}

@@ -265,6 +265,19 @@ describe("one certificate counts once everywhere (QA: hero = badge = tiles)", ()
     expect(computeKpis(b).monitors.warn).toBe(2);
   });
 
+  it("the site's row names the certificate monitor folded into it (0.7.1); nothing else does", async () => {
+    const { foldedInto } = await import("../src/overview");
+    const b = baseFor(payload(certEntry()), { tags: [] }, t, "en", "en")!;
+    const by = (id: string) => b.items.find((i) => i.kind === "monitors" && i.id === id)!;
+    expect(foldedInto(b, by("shop")).map((i) => i.name)).toEqual(["shop.maplestreet.studio certificate"]);
+    expect(foldedInto(b, by("cert"))).toEqual([]);
+    expect(foldedInto(b, by("api"))).toEqual([]);
+    expect(foldedInto(b, by("web"))).toEqual([]);
+    // With its own incident it is its own row: nothing folded.
+    const own = baseFor(payload(certEntry(true)), { tags: [] }, t, "en", "en")!;
+    expect(foldedInto(own, own.items.find((i) => i.kind === "monitors" && i.id === "shop")!)).toEqual([]);
+  });
+
   it("never folds one with its own incident, or one that is down: it keeps its row and its count", async () => {
     const { repeatedKeys } = await import("../src/overview");
     for (const b of [baseFor(payload(certEntry(true)), { tags: [] }, t, "en", "en")!, baseFor(payload(certEntry(false, true)), { tags: [] }, t, "en", "en")!]) {

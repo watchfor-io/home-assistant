@@ -96,6 +96,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: {last} when last seen · offline {since}",
         "item_alarm_held": "{name}: alarm when last seen · offline {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "smoke detected",
+        "detected_carbon_monoxide": "CO detected",
+        "detected_gas": "gas detected",
         "not_seen_yet": "Not in Home Assistant right now ({count}): {items}",
         "nothing_to_check": "Nothing to check",
         "note_turned_off": "Turned off ({count}): {items}",
@@ -274,6 +278,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items}: nėra ryšio",
         "item_alarm_last": "{name}: paskutinį kartą {last} · nėra ryšio {since}",
         "item_alarm_held": "{name}: paskutinį kartą aliarmas · nėra ryšio {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "aptikti dūmai",
+        "detected_carbon_monoxide": "aptiktas CO",
+        "detected_gas": "aptiktos dujos",
         "not_seen_yet": "Šiuo metu nėra Home Assistant ({count}): {items}",
         "nothing_to_check": "Nėra ką tikrinti",
         "note_turned_off": "Išjungti ({count}): {items}",
@@ -452,6 +460,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: zuletzt {last} · offline {since}",
         "item_alarm_held": "{name}: zuletzt Alarm · offline {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "Rauch erkannt",
+        "detected_carbon_monoxide": "CO erkannt",
+        "detected_gas": "Gas erkannt",
         "not_seen_yet": "Gerade nicht in Home Assistant ({count}): {items}",
         "nothing_to_check": "Nichts zu prüfen",
         "note_turned_off": "Deaktiviert ({count}): {items}",
@@ -630,6 +642,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} offline",
         "item_alarm_last": "{name}: laatst gezien {last} · offline {since}",
         "item_alarm_held": "{name}: laatst gezien alarm · offline {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "rook gedetecteerd",
+        "detected_carbon_monoxide": "CO gedetecteerd",
+        "detected_gas": "gas gedetecteerd",
         "not_seen_yet": "Nu niet in Home Assistant ({count}): {items}",
         "nothing_to_check": "Niets te controleren",
         "note_turned_off": "Uitgeschakeld ({count}): {items}",
@@ -808,6 +824,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} hors ligne",
         "item_alarm_last": "{name} : {last} au dernier relevé · hors ligne {since}",
         "item_alarm_held": "{name} : alarme au dernier relevé · hors ligne {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "fumée détectée",
+        "detected_carbon_monoxide": "CO détecté",
+        "detected_gas": "gaz détecté",
         "not_seen_yet": "Absents de Home Assistant pour l'instant ({count}) : {items}",
         "nothing_to_check": "Rien à vérifier",
         "note_turned_off": "Désactivés ({count}) : {items}",
@@ -986,6 +1006,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items}: brak połączenia",
         "item_alarm_last": "{name}: ostatnio {last} · brak połączenia {since}",
         "item_alarm_held": "{name}: ostatnio alarm · brak połączenia {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "wykryto dym",
+        "detected_carbon_monoxide": "wykryto CO",
+        "detected_gas": "wykryto gaz",
         "not_seen_yet": "Chwilowo nie ma w Home Assistant ({count}): {items}",
         "nothing_to_check": "Nie ma czego sprawdzać",
         "note_turned_off": "Wyłączone ({count}): {items}",
@@ -1164,6 +1188,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sin conexión",
         "item_alarm_last": "{name}: {last} la última vez · sin conexión {since}",
         "item_alarm_held": "{name}: alarma la última vez · sin conexión {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "humo detectado",
+        "detected_carbon_monoxide": "CO detectado",
+        "detected_gas": "gas detectado",
         "not_seen_yet": "Ahora no están en Home Assistant ({count}): {items}",
         "nothing_to_check": "Nada que comprobar",
         "note_turned_off": "Desactivados ({count}): {items}",
@@ -1342,6 +1370,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sem ligação",
         "item_alarm_last": "{name}: {last} da última vez · sem ligação {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem ligação {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "fumo detetado",
+        "detected_carbon_monoxide": "CO detetado",
+        "detected_gas": "gás detetado",
         "not_seen_yet": "Neste momento não estão no Home Assistant ({count}): {items}",
         "nothing_to_check": "Nada para verificar",
         "note_turned_off": "Desativados ({count}): {items}",
@@ -1520,6 +1552,10 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "sensors_offline": "{items} sem conexão",
         "item_alarm_last": "{name}: {last} da última vez · sem conexão {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem conexão {since}",
+        # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
+        "detected_smoke": "fumaça detectada",
+        "detected_carbon_monoxide": "CO detectado",
+        "detected_gas": "gás detectado",
         "not_seen_yet": "Fora do Home Assistant no momento ({count}): {items}",
         "nothing_to_check": "Nada para verificar",
         "note_turned_off": "Desativados ({count}): {items}",
@@ -2683,19 +2719,70 @@ def _device_class(hass: HomeAssistant, entity_id: str) -> str | None:
 
 def state_label(hass: HomeAssistant, state: State) -> str:
     """Return the state as people see it in the UI (e.g. "Wet" for a leak)."""
+    return translate_state(hass, reading_of(hass, state))
+
+
+def reading_of(hass: HomeAssistant, state: State) -> dict[str, str]:
+    """A state with what translates it (0.7.1): kept with a held alarm, worded later.
+
+    The word is made when it is shown, in Home Assistant's language then (a
+    language switch never leaves an old-language word behind).
+    """
     entry = er.async_get(hass).async_get(state.entity_id)
     device_class = state.attributes.get("device_class")
+    return {
+        "kind": "state",
+        "state": state.state,
+        "domain": state.domain,
+        "platform": (entry.platform if entry else None) or "",
+        "translation_key": (entry.translation_key if entry else None) or "",
+        "device_class": str(device_class) if device_class else "",
+    }
+
+
+def translate_state(hass: HomeAssistant, reading: Mapping[str, str]) -> str:
+    """A kept state in Home Assistant's language now ("Wet"; raw when not loaded)."""
+    state = reading.get("state", "")
     try:
         return async_translate_state(
             hass,
-            state.state,
-            state.domain,
-            entry.platform if entry else None,
-            entry.translation_key if entry else None,
-            str(device_class) if device_class else None,
+            state,
+            reading.get("domain", ""),
+            reading.get("platform") or None,
+            reading.get("translation_key") or None,
+            reading.get("device_class") or None,
         )
     except Exception:  # noqa: BLE001 - translations not loaded: raw state
-        return state.state
+        return state
+
+
+# Binary sensors whose "on" Home Assistant words as a bare "Detected": we say what.
+DETECTED_CLASSES: Final = frozenset({"smoke", "carbon_monoxide", "gas"})
+
+
+def reading_word(hass: HomeAssistant, reading: Mapping[str, str]) -> str:
+    """A held alarm's reading in a word, in Home Assistant's language now.
+
+    "wet", "open", "-2 °C", "smoke detected" (smoke, CO and gas say what was
+    detected); "" when nothing was kept (an alarm kept before 0.7.1).
+    """
+    state = reading.get("state", "")
+    kind = reading.get("kind", "")
+    if not state or not kind:
+        return ""
+    if kind == "number":
+        unit = reading.get("unit", "")
+        return f"{state} {unit}" if unit else state
+    if kind != "state":
+        return state
+    device_class = reading.get("device_class", "")
+    if (
+        reading.get("domain") == "binary_sensor"
+        and state == "on"
+        and device_class in DETECTED_CLASSES
+    ):
+        return text(language(hass), f"detected_{device_class}")
+    return lower_state(translate_state(hass, reading))
 
 
 def value_label(hass: HomeAssistant, entity_ids: Iterable[str], value: str) -> str:

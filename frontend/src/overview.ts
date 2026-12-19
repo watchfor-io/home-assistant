@@ -5,11 +5,11 @@ import { collectExpiries, isAliveWatch, monitorGroup, watchDetails, type Expiry,
 import { hostOf, withoutRepeatedCertificates, type CertItem } from "./hero-words";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
-import { collectItems, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
+import { collectItems, itemIncident, needsAttention, newestUpdate, summarize, type Item, type Summary, type WatchItem } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
 import type { StatusPayload, WfEntry } from "./types";
 import type { KpiFilter } from "./viewstate";
-import { cantCheck, cantCheckItems } from "./cant-check";
+import { cantCheck, cantCheckItems, cantTone } from "./cant-check";
 import { hostViewOf } from "./host";
 
 /** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
@@ -278,6 +278,41 @@ export function pulseState(base: Base, available = true): { state: PulseState; p
   return running ? { state: "ok", ping: false } : { state: "none", ping: false };
 }
 
+/** 0.7.1: what is coming up (a certificate or domain expiring within 30 days): the hero's calm amber, in words. */
+export function soonExpiries(base: Pick<Base, "expiries">): Expiry[] {
+  return base.expiries.filter((e) => isExpiringSoon(e.days));
+}
+
+export interface HeroFacts {
+  /** The connection works (else a grey dot). */
+  available: boolean;
+  /** A crossed host limit. */
+  host: boolean;
+  /** The watches that can't check. */
+  cant: readonly WatchItem[];
+  /** WatchFor watches this home (not "no home", not waiting for a slot). */
+  watched: boolean;
+}
+
+/**
+ * The hero's dot: the dashboard's pulse, then amber for a crossed host limit, a Safety watch that can't check, or a
+ * home WatchFor isn't watching (never a green "All good" then).
+ */
+export function heroDot(base: Base, f: HeroFacts): { state: PulseState; ping: boolean } {
+  const pulse = pulseState(base, f.available);
+  const host = f.host && (pulse.state === "ok" || pulse.state === "none" || pulse.state === "acked") ? { state: "warning" as const, ping: true } : pulse;
+  const cant = f.cant.length && (host.state === "ok" || host.state === "none") ? { state: cantTone(f.cant) === "warning" ? ("warning" as const) : ("none" as const), ping: false } : host;
+  return !f.watched && (cant.state === "ok" || cant.state === "none") ? { state: "warning", ping: false } : cant;
+}
+
+/**
+ * 0.7.1: the hero says "All good" only when nothing needs attention, can't check, crossed a limit, is open or coming
+ * up, and WatchFor watches the home. Then its dot is never amber or red (the dot and the words never disagree).
+ */
+export function heroAllGood(base: Base, f: Omit<HeroFacts, "available">): boolean {
+  return f.watched && !f.host && !f.cant.length && !base.items.some(needsAttention) && !base.incidents.length && !soonExpiries(base).length;
+}
+
 export interface Visible {
   q: Query;
   /** null = everything visible. */
@@ -399,6 +434,21 @@ export function repeatedKeys(base: Pick<Base, "items" | "incidents">): Set<strin
   const attention = base.items.filter((i) => i.severity === "problem" || i.severity === "warning");
   const kept = new Set(withoutRepeatedCertificates(attention, (i) => certOf(base, i)));
   return new Set(attention.filter((i) => !kept.has(i)).map((i) => i.key));
+}
+
+/**
+ * 0.7.1: the certificate monitors folded into this item's row (its certificate is theirs), so the row can show them
+ * ("Its certificate monitor: … — 9 days left") with their own dialog one click away.
+ */
+export function foldedInto(base: Pick<Base, "items" | "incidents">, item: Item): Item[] {
+  const own = certOf(base, item);
+  if (!own || own.dedicated) return [];
+  const repeated = repeatedKeys(base);
+  return base.items.filter((i) => {
+    if (!repeated.has(i.key)) return false;
+    const c = certOf(base, i);
+    return !!c && c.host === own.host && c.days === own.days;
+  });
 }
 
 export function computeKpis(base: Base): Kpis {
