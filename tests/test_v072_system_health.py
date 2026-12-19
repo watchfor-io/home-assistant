@@ -85,7 +85,7 @@ from custom_components.watchfor.errorlog import (
     round_half_up,
     store_key,
 )
-from custom_components.watchfor.heartbeats import DATA_HEALTH_CARRY
+from custom_components.watchfor.heartbeats import DATA_HEALTH_CARRY, HealthCarry
 from custom_components.watchfor.home_report import (
     KIND_ADDON_STOPPED,
     KIND_ERROR_SPIKE,
@@ -1651,6 +1651,47 @@ async def test_a_failed_quiet_reload_leaves_no_clocks_for_later(
     assert _system(entry).failing_since == {hue: now}
     _devices(entry).evaluate(now)
     assert _devices(entry).failing_since == {zwave: now}
+
+
+async def test_a_plain_reload_never_takes_carried_clocks(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    supervised: dict[str, Any],
+) -> None:
+    """Days-old clocks left in the carry, no quiet reload: a fresh start.
+
+    A plain unload drops what is carried; one that is there anyway at the
+    next start (``take_carry``'s guard: only a quiet reload takes it) is
+    never the apps' or the failing integrations' clock.
+    """
+    entry, _, hue, zwave = await _reported_with_a_failing_integration(hass, freezer)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    old = dt_util.utcnow() - timedelta(days=2)
+    hass.data.setdefault(DATA_HEALTH_CARRY, {})[entry.entry_id] = HealthCarry(
+        stopped_since={"core_mosquitto": old, "local_grandma": old},
+        reported=frozenset({"core_mosquitto", "local_grandma"}),
+        failing_since={hue: old},
+        device_failing_since={zwave: old},
+    )
+    assert entry.entry_id not in hass.data.get(DATA_QUIET, {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    now = dt_util.utcnow()
+    result = _system(entry).evaluate(now)
+    assert not [i for i in result.items if i.kind == KIND_ADDON_STOPPED]
+    assert entry.runtime_data.heartbeats.addons.stopped_since == {
+        "core_mosquitto": now,
+        "local_grandma": now,
+    }
+    assert entry.runtime_data.heartbeats.addons.reported == set()
+    assert _system(entry).failing_since == {hue: now}
+    _devices(entry).evaluate(now)
+    assert _devices(entry).failing_since == {zwave: now}
+    # Gone, never waiting for a later start.
+    assert entry.entry_id not in hass.data[DATA_HEALTH_CARRY]
 
 
 async def test_a_snooze_released_by_the_manager(
