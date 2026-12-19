@@ -157,6 +157,13 @@ export interface WfWatch {
   /** 0.6.5+: why it has no verdict (starting, first_check, waiting_for_sensor, …) and until when, if known. */
   pending?: string | null;
   pending_until?: string | null;
+  /**
+   * 0.7.1+, held after a restart: of what it reads that reported before (`total`), how much is back (`back`), and what
+   * that is ("devices" or "sensors"). The hold ends once all are back; `pending_until` stays the latest it ends.
+   */
+  back?: number | null;
+  total?: number | null;
+  back_unit?: string | null;
   /** 0.6.5+, a home's watch: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
   check_names?: string[] | null;
   /** 0.7+ (QA): its checks' keys (an incident's rule names its check by key, in any language). */

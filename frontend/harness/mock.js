@@ -447,6 +447,23 @@ export function ownerEntries(variant = "") {
       },
     };
   }
+  if (variant === "restart-back") {
+    // 0.7.1: just restarted. Device health waits for the devices that were online before (9 of 12 back), the water
+    // leak watch (a problem before the restart) for its sensor; System health says when it judges, as before.
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
+    exp = [];
+    const held = (w, back, total, unit) => ({ ...w, state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: iso(t + 13 * MIN), back, total, back_unit: unit });
+    watchList = watches.map((w) =>
+      w.id === "device_health"
+        ? held(w, 9, 12, "devices")
+        : w.id === "water"
+          ? held(w, 0, 1, "sensors")
+          : w.id === "system_health"
+            ? { ...w, state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: iso(t + 4 * MIN) }
+            : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant === "unavail") {
     // 0.6.7 (seen on a real home): three watches whose sensors are unavailable, nothing failing.
     incidents = [];

@@ -437,7 +437,7 @@
           "voice_acknowledge": "Os assistentes de voz não sabem quem está a falar, por isso, por predefinição, só podem ler o WatchFor. Ative isto para os deixar também assumir incidentes — e mais nada.",
           "report_ok_items": "Cada relatório enviado ao WatchFor lista os sensores monitorizados com problemas; com isto ativo, lista também os que estão bem (nome, área, estado), até 10 KB. Desativado: só problemas e contagens.",
           "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 pedidos por minuto).",
-          "restart_grace_minutes": "Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas.",
+          "restart_grace_minutes": "A espera mais longa após um reinício. Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas; termina assim que o Home Assistant volta. As verificações avaliam assim que voltam todos os dispositivos que estavam online, o mais tardar após este tempo.",
           "unavailable_minutes": "A Saúde dos dispositivos considera um dispositivo desaparecido quando fica indisponível durante este tempo.",
           "include_unknown": "Algumas integrações mostram «desconhecido» em vez de «indisponível» quando um dispositivo desaparece.",
           "battery_threshold": "Uma bateria neste nível ou abaixo conta como fraca.",

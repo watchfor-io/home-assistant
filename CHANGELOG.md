@@ -6,6 +6,24 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ## 0.7.1 — unreleased
 
+### Changed
+
+- **Faster check after a restart.** After Home Assistant restarts, Device
+  health, the Zigbee coordinator and your watches no longer wait the whole
+  restart grace (15 minutes by default) before they judge. They judge as
+  soon as every device or sensor that was online before the restart reports
+  again, at the earliest one minute after the start, so most homes get a
+  verdict within 1–3 minutes. The grace is now only the longest wait: a
+  sleepy battery sensor that takes longer is waited for until then, and
+  after the grace only the devices still missing count as offline. A device
+  that was already offline before the restart keeps its offline time and is
+  judged at once. While it waits, the card says "Checking after restart · 9
+  of 12 devices back" instead of a fixed time. A check that was a problem
+  before the restart still never turns OK while it waits, and saving options
+  during the wait keeps it. The restart's maintenance window in WatchFor now
+  ends as soon as the home's first alive ping gets through, if that is
+  before the usual 90 seconds.
+
 ## 0.7.0 — unreleased
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on

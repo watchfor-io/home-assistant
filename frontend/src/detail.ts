@@ -1041,7 +1041,7 @@ export class WatchforDetail extends LitElement {
       if (gone.length || facts !== nothing) return html`<div>${goneBlock(false)}${facts}${scope}</div>`;
       // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
       if (item?.kind === "watches" && item.watchState === "unknown") {
-        const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now);
+        const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now, lang);
         // 0.7: not watched from outside (no home) is no "pending": a cloud, not a clock.
         const whyIcon = w.pending === "no_home" ? ICONS.cloudOff : ICONS.pending;
         return why ? html`<div><div class="note pend" role="note">${icon(whyIcon, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;

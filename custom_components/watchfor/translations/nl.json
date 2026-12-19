@@ -437,7 +437,7 @@
           "voice_acknowledge": "Spraakassistenten weten niet wie er praat, dus standaard kunnen ze WatchFor alleen lezen. Zet dit aan om ze ook incidenten te laten bevestigen — verder niets.",
           "report_ok_items": "Elk rapport aan WatchFor noemt de bewaakte sensoren met een probleem; staat dit aan, dan ook de sensoren die in orde zijn (naam, ruimte, status), tot 10 KB. Uit: alleen problemen en aantallen.",
           "poll_interval": "Hoe vaak Home Assistant WatchFor om nieuws vraagt (elke 60 s ≈ 1–2 verzoeken per minuut).",
-          "restart_grace_minutes": "Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt.",
+          "restart_grace_minutes": "De langste wachttijd na een herstart. Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt; het eindigt zodra Home Assistant terug is. Controles oordelen zodra alle apparaten die eerder online waren terug zijn, uiterlijk na deze tijd.",
           "unavailable_minutes": "Apparaatstatus telt een apparaat als weg als het zo lang niet beschikbaar blijft.",
           "include_unknown": "Sommige integraties tonen ‘onbekend’ in plaats van ‘niet beschikbaar’ als een apparaat weg is.",
           "battery_threshold": "Een batterij op of onder deze waarde telt als bijna leeg.",

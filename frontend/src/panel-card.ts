@@ -44,7 +44,7 @@ import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
-import { pendingTileNote, watchStateWord } from "./pending";
+import { pendingTileNote, startingLine, watchStateWord } from "./pending";
 import {
   daysSince,
   deviceLabel,
@@ -1228,7 +1228,7 @@ export class WatchforPanelCard extends LitElement {
     const other = new Map<string, string[]>();
     for (const i of b.items) {
       if (i.kind !== "watches" || !h.pending.includes(i.name)) continue;
-      const note = pendingTileNote(i.w, i.name, g, this._hass?.locale, this._now);
+      const note = pendingTileNote(i.w, i.name, g, this._hass?.locale, this._now, this._lang);
       const code = i.w.pending ?? "";
       if (note) starting.push(note);
       else if (!code || code === "first_check" || !g.pendShort[code]) firstCheck.push(i.name);
@@ -1908,11 +1908,10 @@ export class WatchforPanelCard extends LitElement {
             // since 07:07", never "1 offline" (a detected leak must not read like an offline sensor).
             const held = heldLine(i.w, cs, (iso) => clockTime(iso, this._hass?.locale, this._now));
             if (held) state = held;
-            // 0.6.5: held after a start: "Checking after restart, from 19:42" (never a bare "Unknown").
+            // 0.6.5: held after a start: "Checks again at 19:42" (never a bare "Unknown"); 0.7.1, with a count:
+            // "Checking after restart · 9 of 12 devices back" (it ends as soon as all are back).
             if (i.watchState === "unknown" && i.w.pending === "starting") {
-              const time = clockTime(i.w.pending_until ?? null, this._hass?.locale, this._now);
-              const g = goneStrings(this._lang);
-              state = capitalize(time ? g.checkingFrom(time) : g.checkingSoon);
+              state = capitalize(startingLine(i.w, goneStrings(this._lang), this._lang, this._hass?.locale, this._now));
             }
             // Judged on the rest; some of what it names is gone from Home Assistant (0.4.3+; 0.5.0 says "1 sensor gone").
             const gone = i.w.missing?.length ?? 0;

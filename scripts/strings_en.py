@@ -383,7 +383,7 @@ S = {
                     "send_entity_ids": "Only for watches WatchFor judges (sensor groups): their reports include each sensor's entity ID (e.g. binary_sensor.kitchen_leak), which helps support. Off: only a key that can't be traced back (names are still sent).",
                     "poll_interval": "How often Home Assistant asks WatchFor for news (every 60 s ≈ 1–2 requests a minute).",
                     "silence_minutes": "The “Home Assistant online” watch alerts when WatchFor hears nothing for this long. With these settings and your plan, WatchFor alerts after about {alive_detect} min without contact.",
-                    "restart_grace_minutes": "A planned restart opens a maintenance window this long, so it doesn't alert.",
+                    "restart_grace_minutes": "The longest wait after a restart. A planned restart opens a maintenance window this long, so it doesn't alert; it ends as soon as Home Assistant is back. Checks judge as soon as every device that was online is back, at the latest after this time.",
                     "unavailable_minutes": "Device health counts a device as gone when it stays unavailable this long.",
                     "include_unknown": "Some integrations show “unknown” instead of “unavailable” when a device is gone.",
                     "battery_threshold": "Device health alerts when a battery is below this.",

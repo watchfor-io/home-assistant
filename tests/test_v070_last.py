@@ -17,7 +17,13 @@ from custom_components.watchfor.const import CONF_RESTART_GRACE_MINUTES
 from custom_components.watchfor.home import _Track, key_map
 from custom_components.watchfor.home_report import STATUS_PROBLEM
 
-from .conftest import NOW, MockClient, make_config_entry, setup_entry
+from .conftest import (
+    FREEZER_ENTITY,
+    NOW,
+    MockClient,
+    make_config_entry,
+    setup_entry,
+)
 from .test_home import home_ping, sent  # noqa: F401
 
 
@@ -32,10 +38,12 @@ async def test_a_reload_inside_the_start_hold_keeps_it(
 
     A check that was a problem before the start stays "starting" through the
     reload until the hold set at the start ends (never the shorter one): no
-    "OK" is sent that WatchFor would resolve on.
+    "OK" is sent that WatchFor would resolve on. (0.7.1: its sensor has no
+    real reading yet, so the hold doesn't end early.)
     """
     freezer.move_to(NOW)
     hass.set_state(CoreState.starting)
+    hass.states.async_set(FREEZER_ENTITY, "unknown")
     entry = await setup_entry(hass, make_config_entry())
     hass.set_state(CoreState.running)
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)

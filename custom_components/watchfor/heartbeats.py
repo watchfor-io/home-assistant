@@ -96,6 +96,7 @@ from .discovery import watch_name
 from .gone import GoneSensors
 from .home import (
     PRIVATE_HOME_NAME,
+    SIGNAL_HOME_ALIVE,
     STATE_WAITING_FOR_SLOT,
     HomeChannel,
     async_ensure_home_pinger,
@@ -294,8 +295,13 @@ class HeartbeatManager:
         self._held = False
         self._hold_release: CALLBACK_TYPE | None = None
         self._options_at_start: dict[str, Any] = {}
+        # The planned-restart window's cleanup ran (once per start, 0.7.1).
+        self._restart_cleanup_done = False
         # Set up while Home Assistant starts (not a reload): when it booted.
         self.booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
+        # 0.7.1: the watches whose start hold ended early (what they read is
+        # back); a reload inside the hold keeps it (the home carries it).
+        self.released: set[str] = set()
         # Sensors that left Home Assistant (0.5.0).
         self.gone = GoneSensors(self)
         # 0.7: a watch turned OK: read WatchFor again soon (its incident closes).
@@ -331,11 +337,14 @@ class HeartbeatManager:
     def _evaluator(self, key: str, spec: WatchSpec | None) -> Evaluator | None:
         options = self.entry.options
         name = spec.name if spec else preset_label(self.hass, key)
+        released = key in self.released
         if spec is not None:
             custom = CustomEvaluator(self.hass, spec)
-            if self.booted_at is not None:
-                # Starting: integrations bring their entities late.
+            if self.booted_at is not None and not released:
+                # Starting: integrations bring their entities late (0.7.1:
+                # until every sensor that reported before is back).
                 custom.missing_after += self.restart_grace
+                custom.booted_at = self.booted_at
             self.gone.configure(custom)
             # 0.7: sensors ignored while they can't report.
             configure_ignored(custom, options, self)
@@ -353,6 +362,9 @@ class HeartbeatManager:
             )
             # Battery levels across restarts.
             health.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
+            # The start's hold (0.7.1: also through a reload inside it).
+            health.booted_at = None if released else self.booted_at
+            health.released = released
             return health
         if key == PRESET_SYSTEM_HEALTH:
             system = SystemHealthEvaluator(self.hass, key, name, options)
@@ -369,6 +381,10 @@ class HeartbeatManager:
             zigbee.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
             # …and never later than the problem WatchFor already has (QA final).
             zigbee.problem_since = lambda: self.home.problem_since(key)
+            # 0.7.1: the start's hold ends once its coordinators are up.
+            if not released:
+                zigbee.booted_at = self.booted_at
+                zigbee.hold_until = self.home.hold_end()
             return zigbee
         return None
 
@@ -423,7 +439,9 @@ class HeartbeatManager:
                 self._watch_for_changes(runner)
         self._sync_alive()
         async_ensure_home_pinger(self.hass, self.entry)
-        # A planned-restart window is removed once Home Assistant is back.
+        # A planned-restart window is removed once Home Assistant is back:
+        # 90 s after the start, or (0.7.1) at the home's first alive ping
+        # that got through, if that is sooner.
         self._unsubs.append(
             async_call_later(
                 self.hass,
@@ -435,6 +453,16 @@ class HeartbeatManager:
                 ),
             )
         )
+        self._unsubs.append(
+            async_dispatcher_connect(
+                self.hass,
+                SIGNAL_HOME_ALIVE.format(self.entry.entry_id),
+                self._schedule_restart_cleanup,
+            )
+        )
+        pinger = async_get_home_pinger(self.hass, self.entry.entry_id)
+        if pinger is not None and pinger.pings_sent:
+            self._schedule_restart_cleanup()
         # A plain listener: its remover stays valid after the event fired
         # (a listen_once remover would log an error on a later unload).
         self._unsubs.append(
@@ -795,6 +823,9 @@ class HeartbeatManager:
             # Batteries of leak, smoke and door sensors: their own limit.
             evaluator.safety_devices = self.home.safety_devices()
         result = evaluator.evaluate(now)
+        if evaluator.released:
+            # 0.7.1: what it reads is back: the start holds it no more.
+            self.released.add(runner.key)
         if (
             self.quiet_until is not None
             and now < self.quiet_until
@@ -923,7 +954,11 @@ class HeartbeatManager:
             LOGGER.debug("Could not open the restart window: %s", err)
 
     @callback
-    def _schedule_restart_cleanup(self, _: datetime) -> None:
+    def _schedule_restart_cleanup(self, _: datetime | None = None) -> None:
+        """Once per start: the first of the 90 s timer and an alive ping."""
+        if self._restart_cleanup_done:
+            return
+        self._restart_cleanup_done = True
         self._background(
             self._cleanup_restart_windows(), "watchfor restart window cleanup"
         )
@@ -1213,6 +1248,9 @@ class HeartbeatManager:
                         if held is not None
                         else {}
                     ),
+                    # 0.7.1: held after a restart: how many of what it reads
+                    # are back ("9 of 12 devices back"), the time the latest.
+                    **self._back_facts(runner, held=held is not None),
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
                     **self._backup_facts(runner),
@@ -1242,6 +1280,22 @@ class HeartbeatManager:
             "pending": result.pending or PENDING_FIRST_CHECK,
             "pending_until": result.until.isoformat() if result.until else None,
         }
+
+    @staticmethod
+    def _back_facts(runner: Runner, *, held: bool) -> dict[str, Any]:
+        """A watch held after a restart: what it waits for, and how much is back."""
+        evaluator = runner.evaluator
+        result = runner.result
+        if evaluator is None or evaluator.back is None or not evaluator.back_unit:
+            return {}
+        if not held and (
+            result is None
+            or result.ok is not None
+            or result.pending != PENDING_STARTING
+        ):
+            return {}
+        back, total = evaluator.back
+        return {"back": back, "total": total, "back_unit": evaluator.back_unit}
 
     def _backup_facts(self, runner: Runner) -> dict[str, Any]:
         """Backups: when the last successful backup was ("Recently" on the card)."""

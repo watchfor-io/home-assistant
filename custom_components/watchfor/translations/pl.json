@@ -437,7 +437,7 @@
           "voice_acknowledge": "Asystenci głosowi nie wiedzą, kto mówi, więc domyślnie mogą tylko odczytywać dane z WatchFor. Włącz to, aby mogli też potwierdzać incydenty – nic więcej.",
           "report_ok_items": "Każdy raport do WatchFor wymienia obserwowane czujniki z problemem; po włączeniu także te sprawne (nazwa, obszar, stan), do 10 KB. Wyłączone: tylko problemy i liczby.",
           "poll_interval": "Jak często Home Assistant pyta WatchFor o nowości (co 60 s ≈ 1–2 zapytania na minutę).",
-          "restart_grace_minutes": "Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu.",
+          "restart_grace_minutes": "Najdłuższe oczekiwanie po ponownym uruchomieniu. Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu; kończy się, gdy tylko Home Assistant znów działa. Kontrole oceniają, gdy tylko wrócą wszystkie urządzenia, które wcześniej były online, najpóźniej po tym czasie.",
           "unavailable_minutes": "Kondycja urządzeń uznaje urządzenie za utracone, gdy jest niedostępne przez tyle czasu.",
           "include_unknown": "Niektóre integracje pokazują „nieznany” zamiast „niedostępny”, gdy urządzenie zniknie.",
           "battery_threshold": "Bateria na tym poziomie lub niżej uchodzi za słabą.",

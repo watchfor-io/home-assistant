@@ -414,7 +414,7 @@ S = {
                     "send_entity_ids": "Tylko dla obserwacji ocenianych przez WatchFor (grupy czujników): raporty zawierają identyfikator encji każdego czujnika (np. binary_sensor.kitchen_leak), co pomaga wsparciu. Wyłączone: tylko klucz, którego nie da się odtworzyć (nazwy są nadal wysyłane).",
                     "poll_interval": "Jak często Home Assistant pyta WatchFor o nowości (co 60 s ≈ 1–2 zapytania na minutę).",
                     "silence_minutes": "Obserwacja „Home Assistant online” wysyła alert, gdy WatchFor nie dostaje żadnego sygnału przez tyle czasu. Przy tych ustawieniach i Twoim planie WatchFor wysyła alert po około {alive_detect} min bez kontaktu.",
-                    "restart_grace_minutes": "Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu.",
+                    "restart_grace_minutes": "Najdłuższe oczekiwanie po ponownym uruchomieniu. Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu; kończy się, gdy tylko Home Assistant znów działa. Kontrole oceniają, gdy tylko wrócą wszystkie urządzenia, które wcześniej były online, najpóźniej po tym czasie.",
                     "unavailable_minutes": "Kondycja urządzeń uznaje urządzenie za utracone, gdy jest niedostępne przez tyle czasu.",
                     "include_unknown": "Niektóre integracje pokazują „nieznany” zamiast „niedostępny”, gdy urządzenie zniknie.",
                     "battery_threshold": "Kondycja urządzeń wysyła alert, gdy bateria spadnie poniżej tej wartości.",
