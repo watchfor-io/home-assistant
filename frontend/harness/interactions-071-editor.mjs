@@ -468,7 +468,8 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
 {
   for (const [lang, watch, button, chip, remove] of [
     ["en", "Freezer too warm", "Edit this watch", "Garage freezer temperature (removed)", "Remove Garage freezer temperature"],
-    ["lt", "Freezer too warm", "Keisti šią patikrą", "Garage freezer temperature (pašalintas)", "Pašalinti: Garage freezer temperature"],
+    // The built-in suggestion's name in the user's language (5aa3b18).
+    ["lt", "Šaldiklis per šiltas", "Keisti šią patikrą", "Garage freezer temperature (pašalintas)", "Pašalinti: Garage freezer temperature"],
   ]) {
     const pg = await open(`variant=cantcheck&gone=1&lang=${lang}`);
     const { ed } = await fromDialog(pg, watch, button);

@@ -1892,7 +1892,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
   }
   // The states in this user's language (Home Assistant 2023.9+); ?noformat=1: an HA without it.
-  if (new URLSearchParams(location.search).get("noformat") !== "1") hass.formatEntityState = (stateObj, raw) => stateWord(stateObj, raw ?? stateObj.state, hass.locale.language);
+  // (The base hass above has one too since the words round: ?noformat=1 removes it, as an older HA.)
+  if (new URLSearchParams(location.search).get("noformat") === "1") delete hass.formatEntityState;
+  else hass.formatEntityState = (stateObj, raw) => stateWord(stateObj, raw ?? stateObj.state, hass.locale.language);
   return { hass, state, push: () => { mutate(); listeners.forEach((l) => l()); } };
 }
 
