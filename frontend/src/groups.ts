@@ -2,6 +2,7 @@
 
 import { toMillis } from "./format";
 import type { Strings } from "./i18n";
+import { isSystemKind, systemStrings } from "./system-i18n";
 import type { StatusPayload, WfMonitor, WfWatch, WfWatchItem } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -101,6 +102,8 @@ export type DetailKind =
   | "integration"
   | "recorder"
   | "restarts"
+  | "error_spike"
+  | "addon_stopped"
   | "backup"
   | "entity"
   | "stale"
@@ -139,6 +142,8 @@ export interface DetailItem {
   sensorIds?: string[];
   /** 0.7 QA: what the line says after each Ignore choice (naming the sensor, not the watch). */
   ignoredTexts?: { back: string; day: string; good: string };
+  /** 0.7.2, an error spike or a stopped app: what its Ignore names (an integration's error log, the app's slug). */
+  key?: string | null;
 }
 
 export interface WatchDetails {
@@ -160,6 +165,9 @@ function kindOf(raw: string | null | undefined): DetailKind {
   // 0.7: System health's own rows, each with its own words (never "1 integration failing" / "1 problem").
   if (k === "recorder") return "recorder";
   if (k === "restarts") return "restarts";
+  // 0.7.2: an integration logging far more errors than usual; an app that should run but is stopped.
+  if (k === "error_spike") return "error_spike";
+  if (k === "addon_stopped") return "addon_stopped";
   if (k === "backup") return "backup";
   if (k === "stale") return "stale";
   if (k === "entity") return "entity";
@@ -279,10 +287,11 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
         };
         if (x.state === "missing") item.missing = true;
         // 0.7: System health's own rows (no config entry): the recorder not recording, unexpected restarts.
-        if (!x.entry_id && x.state && (kind === "integration" || kind === "recorder" || kind === "restarts")) {
+        if (!x.entry_id && x.state && (kind === "integration" || kind === "recorder" || kind === "restarts" || isSystemKind(kind))) {
           item.state = x.state;
           item.note = x.detail ?? null;
         }
+        if (x.key && isSystemKind(kind)) item.key = x.key;
         if (x.icon) item.icon = x.icon;
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
@@ -322,11 +331,16 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
 /** "23 devices offline · 3 low batteries". */
 export function detailSummary(d: WatchDetails, t: Strings): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => t.detailCount(k, d.counts[k] ?? 0))
+    .map((k) => countWords(k, d.counts[k] ?? 0, t))
     .join(" · ");
 }
 
-const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "backup", "stale", "entity", "problem"];
+/** "2 low batteries"; 0.7.2's System health rows in their own words ("1 error spike", "1 app stopped"). */
+function countWords(k: DetailKind, n: number, t: Strings): string {
+  return isSystemKind(k) ? systemStrings(t.lang).count(k, n) : t.detailCount(k, n);
+}
+
+const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "error_spike", "addon_stopped", "backup", "stale", "entity", "problem"];
 
 /**
  * "23 offline · 3 low batteries": the same, short enough for a tile's line (0.7: "23 devices offline · 3 l…" was cut
@@ -334,7 +348,7 @@ const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "i
  */
 export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n: number) => string): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : t.detailCount(k, d.counts[k] ?? 0)))
+    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : countWords(k, d.counts[k] ?? 0, t)))
     .join(" · ");
 }
 

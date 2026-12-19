@@ -3016,3 +3016,212 @@ for _lang, _texts in _HOST_TEXTS.items():
 
 # A decimal comma everywhere but English ("2,4 GB").
 DECIMAL_COMMA: Final = frozenset({"lt", "de", "nl", "fr", "pl", "es", "pt", "pt-BR"})
+
+# 0.7.2, System health: error-log spikes and apps (add-ons) that should run.
+# Home Assistant 2026 calls add-ons "apps" (Settings › Apps), in its words.
+_SYSTEM_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "errors_spike": "{name} logged {errors} in the last hour ({usual}) — check its logs",
+        "errors_usual": "usually about {n}",
+        "errors_usual_none": "usually none",
+        "errors_hint": "Usually about {n} — check its logs",
+        "errors_hint_none": "Usually none — check its logs",
+        "errors_setup": "Integration setup",
+        "addon_stopped": "The {name} app is stopped (it should start at boot) — start it in Settings › Apps",
+        "addon_stopped_unnamed": "An app is stopped (it should start at boot) — start it in Settings › Apps",
+        "addon_unnamed": "An app",
+        "addon_state_stopped": "Stopped",
+        "addon_state_error": "Stopped with an error",
+        "addon_hint": "It should start at boot — start it in Settings › Apps",
+    },
+    "lt": {
+        "errors_spike": "{name} per paskutinę valandą užregistravo {errors} ({usual}) – patikrinkite žurnalą",
+        "errors_usual": "paprastai apie {n}",
+        "errors_usual_none": "paprastai nė vienos",
+        "errors_hint": "Paprastai apie {n} – patikrinkite žurnalą",
+        "errors_hint_none": "Paprastai nė vienos – patikrinkite žurnalą",
+        "errors_setup": "Integracijų paleidimas",
+        "addon_stopped": "Programėlė „{name}“ sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės",
+        "addon_stopped_unnamed": "Viena programėlė sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės",
+        "addon_unnamed": "Programėlė",
+        "addon_state_stopped": "Sustabdyta",
+        "addon_state_error": "Sustojo dėl klaidos",
+        "addon_hint": "Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės",
+    },
+    "de": {
+        "errors_spike": "{name} hat in der letzten Stunde {errors} protokolliert ({usual}) – prüfe die Protokolle",
+        "errors_usual": "sonst etwa {n}",
+        "errors_usual_none": "sonst keine",
+        "errors_hint": "Sonst etwa {n} – prüfe die Protokolle",
+        "errors_hint_none": "Sonst keine – prüfe die Protokolle",
+        "errors_setup": "Einrichtung von Integrationen",
+        "addon_stopped": "Die App {name} ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps",
+        "addon_stopped_unnamed": "Eine App ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps",
+        "addon_unnamed": "Eine App",
+        "addon_state_stopped": "Gestoppt",
+        "addon_state_error": "Mit Fehler gestoppt",
+        "addon_hint": "Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps",
+    },
+    "nl": {
+        "errors_spike": "{name} registreerde het afgelopen uur {errors} ({usual}) – bekijk de logboeken",
+        "errors_usual": "normaal ongeveer {n}",
+        "errors_usual_none": "normaal geen",
+        "errors_hint": "Normaal ongeveer {n} – bekijk de logboeken",
+        "errors_hint_none": "Normaal geen – bekijk de logboeken",
+        "errors_setup": "Integraties instellen",
+        "addon_stopped": "De app {name} is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps",
+        "addon_stopped_unnamed": "Een app is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps",
+        "addon_unnamed": "Een app",
+        "addon_state_stopped": "Gestopt",
+        "addon_state_error": "Gestopt met een fout",
+        "addon_hint": "Hoort bij het opstarten te starten – start hem via Instellingen › Apps",
+    },
+    "fr": {
+        "errors_spike": "{name} a enregistré {errors} au cours de la dernière heure ({usual}) – consultez ses journaux",
+        "errors_usual": "habituellement environ {n}",
+        "errors_usual_none": "habituellement aucune",
+        "errors_hint": "Habituellement environ {n} – consultez ses journaux",
+        "errors_hint_none": "Habituellement aucune – consultez ses journaux",
+        "errors_setup": "Configuration des intégrations",
+        "addon_stopped": "L’application {name} est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications",
+        "addon_stopped_unnamed": "Une application est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications",
+        "addon_unnamed": "Une application",
+        "addon_state_stopped": "Arrêtée",
+        "addon_state_error": "Arrêtée sur une erreur",
+        "addon_hint": "Elle devrait démarrer avec le système – démarrez-la dans Paramètres › Applications",
+    },
+    "pl": {
+        "errors_spike": "{name}: {errors} w ostatniej godzinie ({usual}) – sprawdź logi",
+        "errors_usual": "zwykle około {n}",
+        "errors_usual_none": "zwykle żadnych",
+        "errors_hint": "Zwykle około {n} – sprawdź logi",
+        "errors_hint_none": "Zwykle żadnych – sprawdź logi",
+        "errors_setup": "Konfiguracja integracji",
+        "addon_stopped": "Aplikacja {name} jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje",
+        "addon_stopped_unnamed": "Jedna z aplikacji jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje",
+        "addon_unnamed": "Aplikacja",
+        "addon_state_stopped": "Zatrzymana",
+        "addon_state_error": "Zatrzymana z błędem",
+        "addon_hint": "Powinna uruchamiać się przy starcie systemu – uruchom ją w Ustawienia › Aplikacje",
+    },
+    "es": {
+        "errors_spike": "{name} registró {errors} en la última hora ({usual}): revisa sus registros",
+        "errors_usual": "normalmente unos {n}",
+        "errors_usual_none": "normalmente ninguno",
+        "errors_hint": "Normalmente unos {n}: revisa sus registros",
+        "errors_hint_none": "Normalmente ninguno: revisa sus registros",
+        "errors_setup": "Configuración de integraciones",
+        "addon_stopped": "La aplicación {name} está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones",
+        "addon_stopped_unnamed": "Una aplicación está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones",
+        "addon_unnamed": "Una aplicación",
+        "addon_state_stopped": "Detenida",
+        "addon_state_error": "Detenida por un error",
+        "addon_hint": "Debería iniciarse con el sistema: iníciala en Configuración › Aplicaciones",
+    },
+    "pt": {
+        "errors_spike": "{name} registou {errors} na última hora ({usual}) – verifique os registos",
+        "errors_usual": "normalmente cerca de {n}",
+        "errors_usual_none": "normalmente nenhum",
+        "errors_hint": "Normalmente cerca de {n} – verifique os registos",
+        "errors_hint_none": "Normalmente nenhum – verifique os registos",
+        "errors_setup": "Configuração de integrações",
+        "addon_stopped": "O aplicativo {name} está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_stopped_unnamed": "Um aplicativo está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_unnamed": "Um aplicativo",
+        "addon_state_stopped": "Parado",
+        "addon_state_error": "Parado com um erro",
+        "addon_hint": "Devia iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    },
+    "pt-BR": {
+        "errors_spike": "{name} registrou {errors} na última hora ({usual}) – verifique os logs",
+        "errors_usual": "normalmente cerca de {n}",
+        "errors_usual_none": "normalmente nenhum",
+        "errors_hint": "Normalmente cerca de {n} – verifique os logs",
+        "errors_hint_none": "Normalmente nenhum – verifique os logs",
+        "errors_setup": "Configuração de integrações",
+        "addon_stopped": "O aplicativo {name} está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_stopped_unnamed": "Um aplicativo está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_unnamed": "Um aplicativo",
+        "addon_state_stopped": "Parado",
+        "addon_state_error": "Parado com um erro",
+        "addon_hint": "Deveria iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    },
+}
+for _lang, _texts in _SYSTEM_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+
+# "312 errors" as the sentence uses it (Lithuanian: accusative), and the row's
+# state ("312 errors in the last hour", short enough for WatchFor's 40).
+_SYSTEM_PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
+    "en": {
+        "errors_logged": {"one": "{n} error", "other": "{n} errors"},
+        "errors_in_hour": {
+            "one": "{n} error in the last hour",
+            "other": "{n} errors in the last hour",
+        },
+    },
+    "lt": {
+        "errors_logged": {
+            "one": "{n} klaidą",
+            "few": "{n} klaidas",
+            "other": "{n} klaidų",
+        },
+        "errors_in_hour": {
+            "one": "{n} klaida per paskutinę valandą",
+            "few": "{n} klaidos per paskutinę valandą",
+            "other": "{n} klaidų per paskutinę valandą",
+        },
+    },
+    "de": {
+        "errors_logged": {"one": "{n} Fehler", "other": "{n} Fehler"},
+        "errors_in_hour": {
+            "one": "{n} Fehler in der letzten Stunde",
+            "other": "{n} Fehler in der letzten Stunde",
+        },
+    },
+    "nl": {
+        "errors_logged": {"one": "{n} fout", "other": "{n} fouten"},
+        "errors_in_hour": {
+            "one": "{n} fout in het afgelopen uur",
+            "other": "{n} fouten in het afgelopen uur",
+        },
+    },
+    "fr": {
+        "errors_logged": {"one": "{n} erreur", "other": "{n} erreurs"},
+        "errors_in_hour": {
+            "one": "{n} erreur dans la dernière heure",
+            "other": "{n} erreurs dans la dernière heure",
+        },
+    },
+    "pl": {
+        "errors_logged": {"one": "{n} błąd", "few": "{n} błędy", "many": "{n} błędów"},
+        "errors_in_hour": {
+            "one": "{n} błąd w ostatniej godzinie",
+            "few": "{n} błędy w ostatniej godzinie",
+            "many": "{n} błędów w ostatniej godzinie",
+        },
+    },
+    "es": {
+        "errors_logged": {"one": "{n} error", "other": "{n} errores"},
+        "errors_in_hour": {
+            "one": "{n} error en la última hora",
+            "other": "{n} errores en la última hora",
+        },
+    },
+    "pt": {
+        "errors_logged": {"one": "{n} erro", "other": "{n} erros"},
+        "errors_in_hour": {
+            "one": "{n} erro na última hora",
+            "other": "{n} erros na última hora",
+        },
+    },
+    "pt-BR": {
+        "errors_logged": {"one": "{n} erro", "other": "{n} erros"},
+        "errors_in_hour": {
+            "one": "{n} erro na última hora",
+            "other": "{n} erros na última hora",
+        },
+    },
+}
+for _lang, _forms in _SYSTEM_PLURALS.items():
+    _PLURALS[_lang].update(_forms)

@@ -129,12 +129,20 @@ PRIVATE_ITEM_STATES: Final = (
     "Missing",
     "Gone",
 )
+# 0.7.2, System health: an integration logging far more errors than usual,
+# and an app (add-on) that should run but is stopped (contract §2.6a; private
+# mode names them "Error log" and "App"). Defined here once, the contract's
+# words; report.py gives them to the watches.
+KIND_ERROR_SPIKE: Final = "error_spike"
+KIND_ADDON_STOPPED: Final = "addon_stopped"
 # Home Assistant's report kinds.
 PRIVATE_ITEM_KINDS: Final = (
+    KIND_ADDON_STOPPED,
     "attribute",
     "backup",
     "coordinator",
     "device_offline",
+    KIND_ERROR_SPIKE,
     "event_missing",
     "host_cpu",
     "host_database",

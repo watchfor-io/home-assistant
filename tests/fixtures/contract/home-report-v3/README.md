@@ -257,17 +257,30 @@ routing (the System row), quiet hours, digest and sensors-gone handling are thos
 - `items`: one per resource Home Assistant judges, `kind` one of `defaults.json` `host.item_kinds`
   (`host_cpu`, `host_memory`, `host_disk`, `host_database` — also in `private_mode.item_kinds`), `ok: false`
   when over its limit, problems first; standard mode names them "CPU", "Memory", "Disk", "Database" (Home
-  Assistant's language; a nameless one is still sender issue `item_unnamed`). **Receivers name a host item by
-  its kind** (`defaults.json` `host.item_names`; on any check, by the item's `kind`) when it has neither a name
-  nor an id, and always in private mode — system words,
-  not personal data — so a private home's notification says "Disk", never "Item 1" (bodies 45, 50). WatchFor
-  colours the matching bar by `kind`.
+  Assistant's language; a nameless one is still sender issue `item_unnamed`). **Receivers name a system item by
+  its kind** (`defaults.json` `system_kinds.names`; on any check, by the item's `kind`) when it has neither a
+  name nor an id, and always in private mode — system words,
+  not personal data — so a private home's notification says "Disk", never "Item 1" (bodies 45, 50, 51).
+  WatchFor colours the matching bar by `kind`.
 - `summary` (standard mode) in Home Assistant's words ("Disk 92 % full · 2.4 GB free"); in private mode
-  receivers rebuild a problem's summary from the failing kinds (`host.problem_words`, joined with " · ":
-  "Memory over its limit", "Memory over its limit · Disk nearly full" — in `host.item_kinds` order;
-  `homeHostProblemLine`), any other
+  receivers rebuild a **System** check's problem summary from its failing system kinds
+  (`system_kinds.problem_words`, joined with " · ": "Memory over its limit", "Memory over its limit · Disk
+  nearly full" — in `system_kinds.kinds` order; `homeSystemProblemLine`; none of them → the usual private
+  line), any other
   status as every private check (§2.4). `severity: warning` as the hint; no `cause` (a source that goes away
   is `unknown`, never `sensors_gone`).
+
+### 2.6a System items of Home Assistant 0.7.2
+
+Two more item kinds in `private_mode.item_kinds` and `system_kinds` (System checks, e.g. `system_health`):
+
+| `kind` | Means | Name | Problem words |
+|---|---|---|---|
+| `error_spike` | Home Assistant's error log far above its own baseline (counts only, never a log line) | Error log | Error log spiking |
+| `addon_stopped` | a Supervisor app (an add-on before Home Assistant 2026.12: Settings › Apps) with boot `auto` stopped or errored for 10 min or more | App | App stopped |
+
+Standard mode is unchanged (Home Assistant's own names and summary; a nameless one is named by kind).
+Private mode names them by kind and words a System check's problem from them (body 51).
 
 ### 2.7 Why a check is unknown (`pending`, v3.2)
 
@@ -835,3 +848,4 @@ verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/in
 | 48 | private mode keeps the reasons; a reason on an OK check, an unknown word, a time without `starting`, a bad and a far time: dropped |
 | 49 | no readings: `host_unavailable: "permission"`, the host check unknown (`sensors_unavailable`) |
 | 50 | `host` and `host_unavailable` (a sender issue): the readings win; nameless host items named by kind ("Disk") |
+| 51 | private mode, Home Assistant 0.7.2 system items: `error_spike` + `addon_stopped` → "Error log" / "App", summary "Error log spiking · App stopped"; a System check with another kind keeps the usual private line |

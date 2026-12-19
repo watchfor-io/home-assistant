@@ -1,0 +1,292 @@
+{
+ "fixture": "51-private-system-kinds.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 896,
+  "schema_valid": true,
+  "issues": [],
+  "sender_ok": true
+ },
+ "p0": {
+  "structured": true,
+  "line": ""
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "2 checks report a problem",
+  "mode": "change",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "",
+   "version": "0.7.2",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": true
+  },
+  "sent_at": 1797274203123,
+  "seq": 48,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "problem",
+    "name": "system_health",
+    "origin": "preset",
+    "since": "2026-12-14T18:30:00Z",
+    "summary": "Error log spiking · App stopped",
+    "cause": "",
+    "severity": "warning",
+    "fix_url": "",
+    "counts": {
+     "problem": 2,
+     "ok": 1
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [
+     {
+      "id": "",
+      "name": "Error log",
+      "area": "",
+      "kind": "error_spike",
+      "ok": false,
+      "state": "Problem",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "App",
+      "area": "",
+      "kind": "addon_stopped",
+      "ok": false,
+      "state": "Problem",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "Item 3",
+      "area": "",
+      "kind": "repair",
+      "ok": true,
+      "state": "OK",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "problem",
+    "name": "backups",
+    "origin": "preset",
+    "since": null,
+    "summary": "1 item reports a problem",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 0
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [
+     {
+      "id": "",
+      "name": "Item 1",
+      "area": "",
+      "kind": "backup",
+      "ok": false,
+      "state": "Problem",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "host": null,
+ "host_unavailable": "",
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.system_health.problem": 1,
+   "home.check.system_health.gone": 0,
+   "home.check.backups.problem": 1,
+   "home.check.backups.gone": 0,
+   "home.checks.problem_count": 2
+  },
+  "checks": [
+   {
+    "key": "system_health",
+    "group": "system",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "backups",
+    "group": "system",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "change",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "system_health": {
+     "s": "problem",
+     "cause": "",
+     "sev": "warning",
+     "name": "system_health",
+     "group": "system",
+     "sum": "Error log spiking · App stopped",
+     "since": "2026-12-14T18:30:00Z",
+     "failing": [
+      {
+       "id": "",
+       "n": "Error log",
+       "a": ""
+      },
+      {
+       "id": "",
+       "n": "App",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "5f7bb5f9",
+     "fix": "",
+     "quiet": false
+    },
+    "backups": {
+     "s": "problem",
+     "cause": "",
+     "sev": "",
+     "name": "backups",
+     "group": "system",
+     "sum": "1 item reports a problem",
+     "since": "",
+     "failing": [
+      {
+       "id": "",
+       "n": "Item 1",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "c5ddfeff",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "system_health",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.system_health.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.system_health.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "backups",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.backups.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.backups.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "2 checks report a problem",
+   "schema": "watchfor.report/v3",
+   "mode": "change",
+   "checks": 2,
+   "problems": 2,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 48,
+   "private": true,
+   "source": {
+    "kind": "home-assistant",
+    "version": "0.7.2",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

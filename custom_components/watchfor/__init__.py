@@ -66,6 +66,7 @@ from .const import (
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
 from .dashboard import async_remove_dashboard, async_sync_dashboard
 from .entity import device_model, org_device_name
+from .errorlog import async_remove_error_log
 from .extras import DashboardExtras, async_remove_extras
 from .gone import (
     MISSING_ISSUE_PREFIX,
@@ -327,6 +328,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
     # A clean stop, saved at once (the next setup is no unexpected restart).
     await entry.runtime_data.heartbeats.restarts.async_clean_stop()
+    # 0.7.2: the error log's hour so far, for the next setup (a reload).
+    await entry.runtime_data.heartbeats.errors.async_stop()
     async_stop_home_pinger(hass, entry.entry_id)
     if entry.disabled_by is not None:
         # Disabled (not reloading): its suggestions would go stale.
@@ -380,6 +383,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     await async_remove_dashboard(hass, entry)
     await async_remove_home_store(hass, entry.entry_id)
     await async_remove_restarts(hass, entry.entry_id)
+    await async_remove_error_log(hass, entry.entry_id)
     home = entry.data.get(CONF_HOME) or {}
     home_id = str(home.get("id") or "")
     outside = [str(m) for m in entry.data.get(CONF_OUTSIDE_MONITORS) or []]

@@ -22,6 +22,7 @@ import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsS
 import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
+import { isSystemKind, systemStrings } from "./system-i18n";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
@@ -453,6 +454,7 @@ export class WatchforDetail extends LitElement {
       /* 0.7: a System health row of its own: name and state, what to do under them. */
       .items li.said {
         flex-wrap: wrap;
+        row-gap: 2px;
       }
       .items li.said .s {
         white-space: normal;
@@ -827,6 +829,12 @@ export class WatchforDetail extends LitElement {
           margin-top: 0;
           padding-left: 28px;
           white-space: normal;
+        /* A System health row of its own: its state first, then what to do. */
+        .items li.said .s {
+          text-align: start;
+        }
+        .items li.said .d {
+          order: 6;
         }
       }
     `,
@@ -1109,16 +1117,30 @@ export class WatchforDetail extends LitElement {
           // 0.6.5: a failing integration: what fails in plain words, Open device, Ignore.
           if (x.entryId) {
             return html`<li class="ent"><watchfor-entry-row .hass=${this.hass} .entryId=${item?.entryId ?? null} .watchKey=${item?.key ?? ""} .item=${x}
-              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .leave=${() => this.close()}></watchfor-entry-row></li>`;
+              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .whole=${true} .leave=${() => this.close()}></watchfor-entry-row></li>`;
           }
           const kind = mediaKind(x.hint);
           const when = sinceLabel(x.sinceMs, now, t, lang, h12);
           // 0.7: a System health row of its own (no config entry): its state, since when, and what to do.
           if (x.state) {
+            // 0.7.2: a stopped app opens its own page (admins); an error spike or a stopped app can be ignored.
+            const app = admin && x.kind === "addon_stopped" && x.key ? `/config/app/${encodeURIComponent(x.key)}/info` : null;
+            const sys = systemStrings(lang);
             return html`<li class="line said" title=${when ?? ""}>
               ${icon(x.icon ?? kindIcon(x.kind))}
               <span class="n">${x.name}</span>
               <span class="s">${x.state}</span>
+              ${app
+                ? html`<a class="icon-btn" href=${app} title=${sys.openApp} aria-label=${`${sys.openApp}: ${x.name}`}
+                    @click=${(ev: Event) => {
+                      ev.preventDefault();
+                      this.close();
+                      navigate(app);
+                    }}>${icon(ICONS.puzzle)}</a>`
+                : nothing}
+              ${item && isSystemKind(x.kind)
+                ? html`<watchfor-ignore .hass=${this.hass} .entryId=${item.entryId} .watchKey=${item.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>`
+                : nothing}
               ${x.note ? html`<span class="d">${x.note}</span>` : nothing}
             </li>`;
           }
