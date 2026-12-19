@@ -593,6 +593,44 @@ export function ownerEntries(variant = "") {
         : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
   }
+  if (variant === "door-held") {
+    // QA 0.7.1 batch 9 (real HA, d7631f1): the door's sensor went offline while the alarm stood: the hero said "Door or
+    // window left open — closed when last seen · offline since 03:57 PM (incident open)", the Home health tile "Door or
+    // window left open: 1 offline · 2 need attention" (other words). The Zigbee coordinator a warning beside it.
+    incidents = [
+      { id: 5130, monitor_id: "home", monitor_name: "Maple Street", title: "Door or window left open", rule_name: "Door or window left open", check_key: "door", acknowledged: false, severity: "critical", started_at: iso(t - 150 * MIN), reason: "Front door Contact: open", url: "https://watchfor.io/dashboard/organization/incidents/5130" },
+      { id: 5131, monitor_id: "home", monitor_name: "Maple Street", title: "Zigbee coordinator", rule_name: "Zigbee coordinator", check_key: "zigbee", acknowledged: false, severity: "warning", started_at: iso(t - 30 * MIN), reason: "Zigbee2MQTT Bridge offline", url: "https://watchfor.io/dashboard/organization/incidents/5131" },
+    ];
+    mlist = mlist.map((m) => ({
+      ...m,
+      status: m.status === "paused" ? "paused" : "up",
+      open_incident: m.id === "home" ? { id: 5130, title: "Door or window left open", started_at: iso(t - 150 * MIN), acknowledged: false, severity: "critical" } : null,
+      ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left,
+      domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 41) : m.domain_days_left,
+    }));
+    exp = [];
+    const at = new Date(t - 33 * MIN).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    watchList = [
+      ...watches.map((w) =>
+        w.id === "door"
+          ? {
+              ...w,
+              state: "failing",
+              severity: "critical",
+              safety: true,
+              reason: `Front door Contact: closed when last seen · offline since ${at}`,
+              problems: 1,
+              // As the integration sends it: its item is the offline sensor (which alone reads "1 offline").
+              items: [{ kind: "offline", ok: false, name: "Front door Contact", since: iso(t - 33 * MIN), device_id: "dev-front-door" }],
+              check_keys: ["door"],
+              cant_check: [],
+              alarm_offline: [{ entity_id: "binary_sensor.front_door_contact", name: "Front door Contact", since: iso(t - 33 * MIN), last: "closed", reading: { kind: "state", state: "off", domain: "binary_sensor", device_class: "door", platform: "zha" } }],
+            }
+          : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+      ),
+      W("zigbee", "Zigbee coordinator", "preset", { state: "failing", severity: "warning", reason: "Zigbee2MQTT Bridge offline (since 13:01)", problems: 1, items: [], check_keys: ["zigbee"] }),
+    ];
+  }
   if (variant.startsWith("severity-one")) {
     // QA 0.7.1 (real HA): one severity per problem. The Freezer's stored "How urgent" is Critical (an integration
     // before 0.7.1 sent it as the watch's severity); WatchFor alerts on it as a warning (its incident). -leak: and a

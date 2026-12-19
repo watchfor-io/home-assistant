@@ -174,7 +174,8 @@ for (const [lang, word] of [
   check("the headline names them in their own words", head.includes("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours") && !/integration failing/.test(head), head);
   const tile = card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" });
   const sub = await text(tile.locator(".k-sub"));
-  check("the Home health tile's line too", sub === "System health: Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", sub);
+  // QA 0.7.1 batch 9 (one phrase): named as the hero names it ("System health — …").
+  check("the Home health tile's line too", sub === "System health — Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", sub);
   const wtile = await text(hh.locator('button.wtile[data-watch="system_health"] .ws'));
   check("…and System health's own tile", wtile === "Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", wtile);
   const row = await text(card(pg, 2).locator(".att-row", { hasText: "System health" }).first());

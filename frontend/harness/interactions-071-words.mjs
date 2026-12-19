@@ -121,11 +121,11 @@ for (const lang of ["en", "lt", "de"]) {
 }
 
 // 0.7.1 (owner): one source of truth. Home health never says "All OK" while the headline names something under it:
-// the hero's word, amber ("1 needs attention · Host: Disk 92% — over its limit"), also for a host that is only local
+// the hero's word, amber ("1 needs attention · Host: Disk 92% full — over your 90% limit"), also for a host that is only local
 // information (not one of the home's checks in WatchFor), and its section header the same colour.
 for (const [kind, lang, word, host] of [
-  ["disk-local", "en", "1 needs attention", "Host: Disk 92% — over its limit"],
-  ["disk", "en", "1 needs attention", "Host: Disk 92% — over its limit"],
+  ["disk-local", "en", "1 needs attention", "Host: Disk 92% full — over your 90% limit"],
+  ["disk", "en", "1 needs attention", "Host: Disk 92% full — over your 90% limit"],
   ["disk-local", "lt", null, null],
 ]) {
   const pg = await open(`view=v2&scenario=owner&variant=allok&host=${kind}&lang=${lang}`);

@@ -221,6 +221,54 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
     // The server listed for its CPU: "edge-eu-1 — CPU 97%" in the hero, "CPU 97%" on its own row; never "Online".
     const row = h.rows.find((r) => r.startsWith("edge-eu-1")) ?? "";
     check(`${variant}: the hero's other entry names its reason as its row does ("edge-eu-1 — CPU 97%")`, h.sub === line && row.includes("CPU 97%") && !h.sub.includes("Online"), `${h.sub} | row: ${row}`);
+    // QA 0.7.1 batch 9: one phrase: the Home health tile reads "Door or window left open — <its reason>", the hero's words.
+    check(`${variant}: the Home health tile's line is the hero's phrase`, h.tile.includes(`Door or window left open — ${reason}`), h.tile);
+    await pg.close();
+  }
+  // QA 0.7.1 batch 9 (real HA, owner rule): the door held, its sensor offline. One phrase: the Home health tile says the
+  // hero's words trimmed ("Door or window left open — closed when last seen · offline"), never other ones ("…: 1
+  // offline"); its Needs attention row, its incident's row and its own tile the hero's words. English, Lithuanian, German.
+  for (const [lang, offline, since] of [
+    ["en", "offline", "since"],
+    ["lt", "be ryšio", "nuo"],
+    ["de", "offline", "seit"],
+  ]) {
+    const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    pg.on("pageerror", (e) => check(`no page errors (door-held ${lang})`, false, e.message));
+    await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=door-held&lang=${lang}`);
+    await pg.waitForFunction(() => window.__wf?.ready === true);
+    await pg.waitForTimeout(700);
+    const h = await hero(pg);
+    const got = await pg.evaluate(() => {
+      const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+      const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+      const name = txt(all('.wtile[data-watch="door"] .wn')[0]);
+      const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+      return {
+        name,
+        sub: all(".kpi .k-sub").map((x) => txt(x)).find((x) => !!name && x.startsWith(name)) ?? "",
+        row: txt(li?.querySelector(".att-sum")),
+        why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+        tile: txt(all('.wtile[data-watch="door"] .ws')[0]),
+      };
+    });
+    // The phrase after the name and its dash (German's headline has its own "–"), without "(incident open)".
+    const after = (text) => {
+      const at = got.name ? text.indexOf(got.name) : -1;
+      const rest = at < 0 ? "" : text.slice(at + got.name.length);
+      return /^ [—–] /.test(rest) ? rest.slice(3).replace(/ \([^)]*\)$/, "") : "";
+    };
+    const heroWhat = after(h.text);
+    const tileWhat = got.sub.startsWith(got.name) ? after(got.sub) : "";
+    const hp = heroWhat.split(" · ");
+    const tp = tileWhat.split(" · ");
+    // Each part of the hero's phrase starts with the tile's part at the same place (the tile drops the time only);
+    // what follows on the tile is the count of the rest ("1 needs attention").
+    const agree = !!heroWhat && !!tileWhat && hp.every((part, n) => !!tp[n] && part.startsWith(tp[n]));
+    check(`${lang}: door held: the Home health tile says the hero's words, trimmed (never "1 offline")`, agree && tp[1] === offline && !/\b1 (offline|be ryšio)\b/.test(got.sub), `${h.text} | ${got.sub}`);
+    check(`${lang}: …the hero keeps the time ('${offline} ${since} …')`, new RegExp(`^${offline} ${since} \\d{1,2}:\\d{2}`).test(hp[1] ?? ""), heroWhat);
+    check(`${lang}: …its Needs attention row, its incident's row and its own tile: the hero's words`, got.row === heroWhat && got.why.includes(heroWhat) && `${got.tile.charAt(0).toLocaleLowerCase()}${got.tile.slice(1)}` === heroWhat, JSON.stringify({ heroWhat, ...got }));
     await pg.close();
   }
   // One severity per problem (QA 0.7.1, real HA): the hero, the Home health tile, the Freezer's tile, its Needs attention
@@ -250,8 +298,8 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
         freezerInc: by(".inc-row", "Freezer too warm"),
       };
     });
-    // QA 0.7.1 (owner): its own words in WatchFor's severity: the Freezer (a warning) "1 needs attention" on its Needs
-    // attention row and its Home health tile, never "1 problem"; the Safety watch (critical) "1 problem".
+    // QA 0.7.1 (owner): its own words, never another severity's: the Freezer (a warning) never "1 problem" on its Needs
+    // attention row and its Home health tile.
     const said = await pg.evaluate(() => {
       const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
       const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -260,12 +308,14 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
       const row = (name) => txt(all(".att > li").find((x) => txt(x).startsWith(name)));
       return { freezerTile: tile("watch_freezer") || tile("freezer"), freezerRow: row("Freezer too warm"), leakTile: tile("water"), leakRow: row("Water leak") };
     });
+    // QA 0.7.1 batch 9 (one phrase): a watch of your own says what its sensor says on its row and tile, as the hero
+    // does ("Freezer thermometer: -5 °C"), never a count in another severity's word ("1 problem" beside amber).
     check(
-      `${variant}: the Freezer (a warning) says "1 needs attention" on its row and tile, never "1 problem"`,
-      /1 needs attention/.test(said.freezerTile) && /1 needs attention/.test(said.freezerRow) && !/1 problem/.test(said.freezerTile + said.freezerRow),
+      `${variant}: the Freezer (a warning) says its sensor's words on its row and tile, never "1 problem"`,
+      said.freezerTile === "Freezer thermometer: -5 °C" && said.freezerRow.includes("Freezer thermometer: -5 °C") && !/1 problem/.test(said.freezerTile + said.freezerRow),
       JSON.stringify(said),
     );
-    if (variant.endsWith("leak")) check(`${variant}: the Safety watch (critical) says "1 problem"`, /1 problem/.test(said.leakTile) && /1 problem/.test(said.leakRow), JSON.stringify(said));
+    if (variant.endsWith("leak")) check(`${variant}: the Safety watch (critical) says its sensor's words, as the hero`, said.leakTile === "Bathroom leak sensor: wet" && said.leakRow.includes("Bathroom leak sensor: wet") && !/needs attention/.test(said.leakTile + said.leakRow), JSON.stringify(said));
     if (variant === "severity-one") {
       // Two warnings (the Freezer, a server over its CPU limit): "2 need attention", each with its reason underneath.
       await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}&servers=cpu`);

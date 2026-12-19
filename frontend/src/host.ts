@@ -149,8 +149,11 @@ export function holdText(seconds: number): string {
   return m % 60 ? `${nb(Math.floor(m / 60), "h")}${NBSP}${nb(m % 60, "min")}` : nb(m / 60, "h");
 }
 
-/** What is wrong, in a few words: "Disk 92% full", "CPU at 95% · Disk 92% full". */
-export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string, lang?: string): string {
+/**
+ * What is wrong, in a few words: "Disk 92% full", "CPU at 95% · Disk 92% full". `short` (the tiles): the same words
+ * without the free space (QA 0.7.1, one phrase: a trim, never other words).
+ */
+export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string, lang?: string, short = false): string {
   const n = view.n;
   const l = view.host.limits;
   // QA: each problem names the limit it crossed ("Disk 65% full — over your 60% limit (153 GB free)").
@@ -160,7 +163,7 @@ export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string
       if (k === "host_disk") {
         const byPct = l && n.disk !== null && Math.round((n.disk ?? 0) * 10) / 10 >= l.disk_pct;
         const crossed = !l ? "" : byPct || !(l.disk_free_min_bytes > 0) ? over(pctText(l.disk_pct, numLoc, lang)) : ` — ${hs.underMin(gbText(l.disk_free_min_bytes, numLoc))}`;
-        const free = n.diskFree !== null ? ` (${hs.free(gbText(n.diskFree, numLoc))})` : "";
+        const free = !short && n.diskFree !== null ? ` (${hs.free(gbText(n.diskFree, numLoc))})` : "";
         return `${hs.headDisk(pctText(n.disk, numLoc, lang))}${crossed}${free}`;
       }
       if (k === "host_cpu") return `${hs.headCpu(pctText(n.cpu, numLoc, lang))}${over(l ? pctText(l.cpu_pct, numLoc, lang) : null)}`;
@@ -171,23 +174,11 @@ export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string
 }
 
 /**
- * QA: the tiles' short form ("Disk 92% — over its limit"): the hero and Needs attention keep the whole sentence with
- * the limit and the free space.
+ * QA: the tiles' short form. QA 0.7.1 (one phrase): the hero's words trimmed, "Disk 92% full — over your 90% limit"
+ * (it said "Disk 92% — over its limit", other words); the hero and Needs attention add the free space.
  */
 export function hostProblemShort(view: HostView, hs: HostStrings, numLoc?: string, lang?: string): string {
-  const n = view.n;
-  const over = `${hs.overLimit.charAt(0).toLocaleLowerCase(lang)}${hs.overLimit.slice(1)}`;
-  return view.problems
-    .map((k) =>
-      k === "host_disk"
-        ? `${hs.disk} ${pctText(n.disk, numLoc, lang)} — ${over}`
-        : k === "host_cpu"
-          ? `${hs.cpu} ${pctText(n.cpu, numLoc, lang)} — ${over}`
-          : k === "host_memory"
-            ? `${hs.memory} ${pctText(n.mem, numLoc, lang)} — ${over}`
-            : `${hs.database} ${dbText(n.db, hs, numLoc)} — ${over}`,
-    )
-    .join(" · ");
+  return hostProblemText(view, hs, numLoc, lang, true);
 }
 
 /** The headline's line under it: "Home Assistant host" (the free space is in the problem itself now). */

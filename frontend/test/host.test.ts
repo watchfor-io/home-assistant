@@ -68,9 +68,10 @@ describe("verdicts and words", () => {
     // QA 2: the limit it crossed, the free space with it.
     expect(hostProblemText(v, hs)).toBe("Disk 92% full — over your 90% limit (2.4 GB free)");
     expect(hostProblemSub(v, hs)).toBe("Home Assistant host");
-    // QA: the tiles' short form.
-    expect(hostProblemShort(v, hs)).toBe("Disk 92% — over its limit");
-    expect(hostProblemShort(v, hostStrings("de"), "de", "de").replace(/\s/g, " ")).toBe("Datenträger 92 % — über der Grenze");
+    // QA: the tiles' short form. QA 0.7.1 (batch 9, one phrase): the hero's words without the free space, never other
+    // words ("Disk 92% — over its limit").
+    expect(hostProblemShort(v, hs)).toBe("Disk 92% full — over your 90% limit");
+    expect(hostProblemShort(v, hostStrings("de"), "de", "de").replace(/\s/g, " ")).toBe("Datenträger zu 92 % voll — über deiner Grenze von 90 %");
     expect(hostNeedsAttention(hostViewOf([entry({ ...disk, enabled: false })]))).toBe(false);
     expect(tileTone(hostViewOf([entry({ ...disk, enabled: false })])!)).toBe("neutral");
     expect(tileTone(hostViewOf([entry(host({ unavailable: "error" }))])!)).toBe("neutral");

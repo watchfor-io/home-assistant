@@ -11,7 +11,7 @@ import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
-import { detailSummary, detailSummaryShort, expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, ownWatchReason, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
+import { expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
 import {
   batteryFilters,
   BATTERY_OVERRIDE_MS,
@@ -60,7 +60,7 @@ import {
   type PanelId,
   type Visible,
 } from "./overview";
-import { closingWords, hasResponseTime, hostReason, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
+import { hasResponseTime, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
 import { panelStyles } from "./panel-styles";
 import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentRowTone, incidentsTone, monitorsTone, watchesToLook, type SectionTone } from "./section-tone";
 import { blueprintImportPath, importedBlueprint, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
@@ -70,7 +70,8 @@ import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
-import { graceLine, pendingTileNote, startingLine, watchStateWord } from "./pending";
+import { pendingTileNote, startingLine, watchStateWord } from "./pending";
+import { hostPhrase, itemPhrase, namedPhrase, phraseOn, type ItemPhrase } from "./item-phrase";
 import {
   daysSince,
   deviceLabel,
@@ -84,18 +85,18 @@ import {
 } from "./silenced";
 import { addGhost, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost, type IgnoreApplyDetail } from "./ignore";
 import { entryTarget } from "./entry-row";
-import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemShort, hostProblemSub, hostProblemText, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
+import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemShort, hostProblemSub, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
 import { heroWords, withoutRepeatedCertificates, withoutRepeatedNoun } from "./hero-words";
 import { homeWatch, homeWatchStrings, renderWaitingRow } from "./home-watch";
 import { otherHomesStyles, renderOtherHomes } from "./other-homes";
-import { CANT_CHECK_ICON, heldLine, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, cantTone, renderCantCheckRow } from "./cant-check";
+import { CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, cantTone, renderCantCheckRow } from "./cant-check";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
 import { accessNoteFor, changesWatchfor, homeBlocked, homeRemoved, homesUnavailable, homesUnavailableNew, notWatched, overLimit } from "./access";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
-import { heldWordFor, notSeenYet } from "./watch-names";
+import { heldWordFor } from "./watch-names";
 import { alertingUrl, alertsOffStrings, renderAlertsOffRow, showsAlertsOff } from "./alerts-off";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
@@ -772,11 +773,12 @@ export class WatchforPanelCard extends LitElement {
     return (this._base?.items ?? [])
       .filter((i): i is Extract<Item, { kind: "watches" }> => i.kind === "watches" && (!entryId || i.entryId === entryId))
       .map((i) => {
-        const d = this._base?.details.get(i.key);
+        // QA 0.7.1 (batch 9): a failing watch in its phrase, as the hero says it (a held alarm never "1 device offline").
+        const said = i.watchState === "failing" ? phraseOn("attentionRow", this._itemPhrase(i), this._lang) : "";
         return {
           id: String(i.w.id),
           name: i.name,
-          state: i.watchState === "failing" && d ? detailSummary(d, t) : watchStateWord(i.w, i.watchState, t, g, i.severity),
+          state: said || watchStateWord(i.w, i.watchState, t, g, i.severity),
           section: watchSettingsSection(String(i.w.id), i.w.kind),
           // QA 0.7: a watch of your own whose sensors are gone: its picker, without leaving the panel.
           pick: hasGoneFacts(i.w) ? () => void this._detail(i)?.focusPicker() : undefined,
@@ -933,7 +935,7 @@ export class WatchforPanelCard extends LitElement {
     const hs = hostStrings(this._lang);
     if (hostNews && !attention.length) {
       // QA: one thing: the thing itself ("Disk 92% full — over your 90% limit"), never "1 needs attention: …".
-      return { text: capitalize(hostProblemText(hostNews, hs, this._numLoc, this._lang)), sub: [hostProblemSub(hostNews, hs), incText].filter(Boolean).join(" · ") };
+      return { text: capitalize(phraseOn("hero", hostPhrase(hostNews, hs, this._numLoc, this._lang), this._lang)), sub: [hostProblemSub(hostNews, hs), incText].filter(Boolean).join(" · ") };
     }
     if (hostNews && !problems.length) {
       const names = [...lead.map((i) => i.name), hs.title];
@@ -1045,36 +1047,29 @@ export class WatchforPanelCard extends LitElement {
     const what = i.kind === "monitors" && i.sslWarn && typeof i.m.ssl_days_left === "number" ? hw.certIn(i.m.ssl_days_left) : this._what(i);
     const own = itemIncidents(b, i);
     const state = own ? (own.acked ? hw.onIt : hw.notOnIt) : "";
-    // QA: never the same noun twice ("… certificate — certificate expires …").
-    const name = what ? withoutRepeatedNoun(i.name, what) : i.name;
-    return `${name}${what ? ` — ${what}` : ""}${state ? ` (${state})` : ""}`;
+    return `${namedPhrase(i.name, what)}${state ? ` (${state})` : ""}`;
   }
 
-  /** What is wrong with an item, in a few words ("4 low batteries", "Hall door Contact: open", "Down · HTTP 503"). */
+  /**
+   * What is wrong with an item, in a few words ("4 low batteries", "Hall door Contact: open", "Down · HTTP 503"). QA
+   * 0.7.1 (batch 9): one phrase (item-phrase.ts) for the hero, the Home health tile, Needs attention, Open incidents
+   * and the item's own tile; only its length differs.
+   */
   private _what(i: Item): string {
-    const t = this._t;
-    if (i.kind === "watches") {
-      const held = this._held(i);
-      if (held) return held;
-      // QA 0.7.1: a watch of your own says what its sensors say ("Hall door Contact: open"): its count ("1 problem")
-      // made the hero say "1 problem: Door or window left open — 1 problem".
-      const own = ownWatchReason(i.w);
-      if (own) return own;
-      const d = this._base?.details.get(i.key);
-      // 0.7.1 QA: what the card can say itself in the user's language before Home Assistant's sentence.
-      return d ? detailSummary(d, t) : (notSeenYet(i.w, this._lang) ?? i.w.reason ?? "");
-    }
-    // QA 0.7.1: as its own row says it ("CPU 97%"), never "Online" for a server listed for its CPU.
-    if (i.kind === "hosts") return hostReason(i, t, this._numLoc, this._lang);
-    const ssl = i.sslWarn && typeof i.m.ssl_days_left === "number" ? t.sslDays(i.m.ssl_days_left) : null;
-    return [i.severity === "warning" && i.status === "up" ? null : (t.status[i.status] ?? i.status), ssl].filter(Boolean).join(" · ");
+    return phraseOn("hero", this._itemPhrase(i), this._lang);
   }
 
-  /** QA (safety): a held alarm mid-sentence: "wet when last seen · offline since 07:07" (null when not held). */
-  private _held(i: Item): string | null {
-    if (i.kind !== "watches") return null;
-    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang));
-    return line ? line.charAt(0).toLowerCase() + line.slice(1) : null;
+  /** The item's phrase, long and short (item-phrase.ts). */
+  private _itemPhrase(i: Item): ItemPhrase {
+    return itemPhrase(i, {
+      t: this._t,
+      lang: this._lang,
+      now: this._now,
+      numLoc: this._numLoc,
+      details: this._base?.details,
+      time: (v) => clockTime(v, this._hass?.locale, this._now),
+      heldWord: heldWordFor(this._hass, this._lang),
+    });
   }
 
   /** The animated status dot (WatchFor's sonar): one element, two pseudo-element rings, CSS only. */
@@ -1269,10 +1264,9 @@ export class WatchforPanelCard extends LitElement {
       // "2 need attention" (amber), never "All OK" beside a headline about the disk.
       const att = this._homeAttention(b);
       const lead = att.items[0] ?? null;
-      const d = lead ? this._base?.details.get(lead.key) : null;
-      const short = d ? detailSummaryShort(d, t, goneStrings(this._lang).offlineShort) : "";
-      // QA 0.7.1: a watch of your own says what its sensors say ("Hall door Contact: open"), never "1 problem" again.
-      const own = lead?.kind === "watches" ? ownWatchReason(lead.w) : null;
+      // QA 0.7.1 (batch 9): the hero's phrase, trimmed ("Door or window left open — closed when last seen · offline"),
+      // never other words ("…: 1 offline" beside the hero's "closed when last seen · offline since 03:57 PM").
+      const leadLine = lead ? namedPhrase(lead.name, phraseOn("healthTile", this._itemPhrase(lead), this._lang)) : null;
       const hs = hostStrings(this._lang);
       const healthTn = this._healthTone(b, h);
       // Every watch OK, nothing else to say: "All OK" (8 watches), green with its check mark.
@@ -1284,11 +1278,11 @@ export class WatchforPanelCard extends LitElement {
         path: lead ? WATCH_ICONS[watchIconKey(lead.w)] : att.host ? HOST_ICON : h.cantCheck.length ? CANT_CHECK_ICON : WATCH_ICONS.generic,
         title: t.kpiHealth,
         value: healthTileValue(h, att, allOk, t, statusWords(this._lang)),
-        // The hero's first under Home health ("Device health: 23 offline"), then the rest in words.
+        // The hero's first under Home health ("Device health — 23 devices offline"), then the rest in words.
         sub: [
-          lead ? (own ?? (short ? `${lead.name}: ${short}` : lead.name)) : null,
-          // QA: the tile's short form; the hero and Needs attention say the whole sentence.
-          att.host ? `${hs.tile}: ${hostProblemShort(att.host, hs, this._numLoc, this._lang)}` : null,
+          leadLine,
+          // QA: the tile's short form (the hero's words without the free space); the hero and Needs attention say it all.
+          att.host ? `${hs.tile}: ${phraseOn("healthTile", hostPhrase(att.host, hs, this._numLoc, this._lang), this._lang)}` : null,
           att.critical && att.count > att.critical ? t.needAttention(att.count - att.critical) : null,
           allOk ? t.watchesN(h.total) : null,
           h.cantCheck.length ? cantCheckStrings(this._lang).count(h.cantCheck.length) : null,
@@ -1443,8 +1437,9 @@ export class WatchforPanelCard extends LitElement {
   private _statusWord(i: Item): string {
     const t = this._t;
     if (i.kind === "watches") {
-      const d = this._base?.details.get(i.key);
-      return i.watchState === "failing" && d ? detailSummary(d, t) : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang), i.severity);
+      // QA 0.7.1 (batch 9): a failing watch in its phrase, as the hero says it.
+      const said = i.watchState === "failing" ? phraseOn("attentionRow", this._itemPhrase(i), this._lang) : "";
+      return said || watchStateWord(i.w, i.watchState, t, goneStrings(this._lang), i.severity);
     }
     if (i.kind === "hosts") return t.hostStatus[i.status] ?? i.status;
     return t.status[i.status] ?? i.status;
@@ -1502,7 +1497,7 @@ export class WatchforPanelCard extends LitElement {
         ? html`<ul class="incs">${rows.map((r) => {
             const since = sinceLabel(toMillis(r.startedAt), this._now, t, this._lang, this._h12);
             // A home's check (its incident is the home monitor's, which is up): the reason that opened it.
-            const why = (r.source ? this._what(r.source) : "") || (r.reason ?? "");
+            const why = (r.source ? phraseOn("incidentRow", this._itemPhrase(r.source), this._lang) : "") || (r.reason ?? "");
             const url = safeUrl(r.url ?? r.source?.url ?? null);
             const rowTone = incidentRowTone(r);
             const writes = admin && changesWatchfor(b.entries, r.entryId);
@@ -2014,22 +2009,17 @@ export class WatchforPanelCard extends LitElement {
     let path: string;
     if (i.kind === "watches") {
       path = WATCH_ICONS[watchIconKey(i.w)];
-      const goneCount = i.w.sensors_gone?.length ?? 0;
-      summary = closingWords(i, goneStrings(this._lang)) ?? this._held(i) ?? (d
-        ? detailSummary(d, t)
-        : goneCount
-          ? goneStrings(this._lang).goneSummary(goneCount)
-          : (notSeenYet(i.w, this._lang) ?? i.w.reason ?? watchStateWord(i.w, i.watchState, t, goneStrings(this._lang))));
+      // QA 0.7.1 (batch 9): the hero's phrase (item-phrase.ts), the state's word only when it has none.
+      summary = phraseOn("attentionRow", this._itemPhrase(i), this._lang) || watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
       sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
     } else if (i.kind === "hosts") {
       path = ICONS.server;
-      summary = hostReason(i, t, this._numLoc, this._lang);
+      summary = phraseOn("attentionRow", this._itemPhrase(i), this._lang);
       sinceMs = i.status === "down" ? toMillis(i.h.last_seen_at ?? null) : null;
     } else {
       path = i.severity === "ok" ? monitorTypeIcon(i.m.type) : severityIcon(i.severity, i.status);
-      const ssl = i.sslWarn && typeof i.m.ssl_days_left === "number" ? t.sslDays(i.m.ssl_days_left) : null;
-      // "Up" isn't the news beside a certificate warning (0.6.5, as the headline already says it).
-      summary = [i.severity === "warning" && i.status === "up" && ssl ? null : (t.status[i.status] ?? i.status), ssl, prettyTarget(i.m.target, i.m.type)].filter(Boolean).join(" · ");
+      // Its phrase ("Down", "SSL 9 d": "Up" isn't the news beside a certificate warning), then where it points.
+      summary = [phraseOn("attentionRow", this._itemPhrase(i), this._lang), prettyTarget(i.m.target, i.m.type)].filter(Boolean).join(" · ");
       sinceMs = toMillis(itemIncident(i)?.started_at ?? null);
     }
     const since = sinceLabel(sinceMs, this._now, t, this._lang, this._h12);
@@ -2091,7 +2081,6 @@ export class WatchforPanelCard extends LitElement {
     const health = homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) });
     if (!health.total || !this._shown("watches", watches.length)) return html``;
     const only = this._vs.filter === "ha";
-    const cs = cantCheckStrings(this._lang);
     const hv = this._host(b);
     const hs = hostStrings(this._lang);
     const hostTile =
@@ -2123,25 +2112,19 @@ export class WatchforPanelCard extends LitElement {
             // The host's tile among them, by its rank (a problem first).
             const before = hostTile && this._wRank(i) > hostRank && (n === 0 || this._wRank(watches[n - 1]!) <= hostRank) ? hostTile : nothing;
             const d = b.details.get(i.key);
-            // 0.7: the short form on a tile ("23 offline · 3 low batteries"), two lines at most, never cut off.
-            let state =
-              i.watchState === "failing"
-                ? d
-                  ? detailSummaryShort(d, t, goneStrings(this._lang).offlineShort)
-                  : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang), i.severity)
-                : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
-            // 0.7 QA (safety): its alarm stands while the sensor that raised it can't report: "Wet when last seen · offline
-            // since 07:07", never "1 offline" (a detected leak must not read like an offline sensor).
-            const held = heldLine(i.w, cs, (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang));
-            if (held) state = held;
+            // QA 0.7.1 (batch 9): its phrase, as the hero and its Needs attention row say it (item-phrase.ts): "23 devices
+            // offline · 3 low batteries", "Hall door Contact: open"; held (safety): "Wet when last seen · offline since
+            // 07:07", never "1 offline" (a detected leak must not read like an offline sensor). It wraps, never cut off.
+            const said = this._itemPhrase(i);
+            const spoken = phraseOn("watchTile", said, this._lang);
+            let state = i.watchState === "failing" && spoken ? spoken : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang), i.watchState === "failing" ? i.severity : undefined);
             // 0.6.5: held after a start: "Checks again at 19:42" (never a bare "Unknown"); 0.7.1, with a count:
             // "Checking after restart · 9 of 12 devices back" (it ends as soon as all are back).
             if (i.watchState === "unknown" && i.w.pending === "starting") {
               state = capitalize(startingLine(i.w, goneStrings(this._lang), this._lang, this._hass?.locale, this._now));
             }
             // 0.7.1 QA: bad, not alerting yet (a grace): grey, "Checking Zigbee2MQTT Bridge — offline, waiting 2 min".
-            const grace = i.watchState === "unknown" ? graceLine(i.w, this._lang, this._now) : null;
-            if (grace) state = capitalize(grace);
+            if (said.kind === "grace") state = spoken;
             // Judged on the rest; some of what it names is gone from Home Assistant (0.4.3+; 0.5.0 says "1 sensor gone").
             const gone = i.w.missing?.length ?? 0;
             if (gone && !d?.items.some((x) => x.missing)) {
@@ -2151,14 +2134,9 @@ export class WatchforPanelCard extends LitElement {
             if (i.w.waiting) state = goneStrings(this._lang).stateWaiting;
             // 0.7.1 QA: OK again, its incident still open (amber): "OK again — closing the incident" (the coordinator
             // and Home Assistant online: "Back online — …").
-            const closing = closingWords(i, goneStrings(this._lang));
-            if (closing) state = closing;
-            // 0.7: its sensors have been unavailable for a while: it can't check (never "OK").
-            if (!i.w.waiting && cannot) {
-              const time = clockTime(cantCheckSince(i.w), this._hass?.locale, this._now);
-              // "since 23:56" stays together when the line wraps.
-              state = [cs.state, time ? keepTogether(cs.since(time)) : null].filter(Boolean).join(" · ");
-            }
+            if (said.kind === "closing") state = spoken;
+            // 0.7: its sensors have been unavailable for a while: it can't check (never "OK"), "since 23:56" kept together.
+            if (said.kind === "cant") state = spoken;
             if (isAliveWatch(i.w) && !notWatched(i.w)) {
               const ping = relativeTime(i.w.last_ping_at ?? null, this._now, t);
               state = [state, ping ? t.lastPing(ping) : null, only && i.w.alert_after_s ? t.alertsAfter(Math.round(i.w.alert_after_s / 60)) : null].filter(Boolean).join(" · ");

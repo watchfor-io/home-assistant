@@ -74,9 +74,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   uždaryta", never "closed"), and a sensor not in Home Assistant right now
   is said in your language too.
 - **Home health says what the headline says.** When the headline names
-  something under Home health, the tile names it with the same word, in its
-  colour ("1 needs attention · Host: Disk 92% — over its limit"), also for a
-  host that is only watched locally; never "All OK" beside it.
+  something under Home health, the tile names it in the same words, in its
+  colour ("Door or window left open — closed when last seen · offline"; the
+  headline adds since when), also for a host that is only watched locally;
+  never "All OK" beside it. Needs attention, Open incidents and the watch's
+  own tile use those words too, and a watch of your own says what its
+  sensor says ("Freezer thermometer: -5 °C"), not a count.
 - **A held alarm's words follow Home Assistant's language.** "Wet when last
   seen" is worded when it is shown, so a language switch never leaves an
   old-language word behind (also in what WatchFor is told). Smoke, CO and
