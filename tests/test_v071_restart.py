@@ -38,6 +38,7 @@ from custom_components.watchfor.home import (
     async_get_home_pinger,
 )
 from custom_components.watchfor.home_report import STATUS_PROBLEM
+from custom_components.watchfor.quiet import mark_quiet
 from custom_components.watchfor.watches import (
     START_HOLD_MIN,
     BackupEvaluator,
@@ -396,6 +397,7 @@ async def test_the_first_minute_is_held_even_when_all_is_back(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.parametrize("quiet", [False, True], ids=["plain", "quiet"])
 async def test_a_reload_inside_the_hold_keeps_the_count_and_the_max(
     hass: HomeAssistant,
     hass_storage: dict[str, Any],
@@ -404,11 +406,13 @@ async def test_a_reload_inside_the_hold_keeps_the_count_and_the_max(
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
     owner: MockConfigEntry,
+    quiet: bool,
 ) -> None:
     """An options save inside the hold: still waiting for the same devices.
 
     The end at the latest stays the start's; a watch whose hold already
-    ended stays judged.
+    ended stays judged. A quiet reload (the dashboard's Ignore) too: the
+    devices back are read again from Home Assistant, never forgotten.
     """
     before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
@@ -435,6 +439,8 @@ async def test_a_reload_inside_the_hold_keeps_the_count_and_the_max(
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_BATTERY_THRESHOLD: 25}
     )
+    if quiet:
+        mark_quiet(hass, entry.entry_id)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     manager = entry.runtime_data.heartbeats

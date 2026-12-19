@@ -41,7 +41,7 @@ from homeassistant.util import dt as dt_util
 import probatio
 
 from . import describe
-from .const import DOMAIN, LOGGER, SIGNAL_STATUS_UPDATED
+from .const import LOGGER, SIGNAL_STATUS_UPDATED
 from .home_report import (
     GROUP_SYSTEM,
     HOST_SENDER_MAX_AGE_SECONDS,
@@ -56,7 +56,7 @@ from .home_report import (
     Item,
     host_pct,
 )
-from .quiet import is_quiet
+from .quiet import carry_key, is_quiet, take_carry
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -236,7 +236,7 @@ def minutes_text(seconds: int) -> str:
 
 
 # The last reading of each entry, carried over an entry's reload.
-DATA_HOST_CARRY: Final = f"{DOMAIN}_host_carry"
+DATA_HOST_CARRY: Final = carry_key("host_carry")
 
 
 class HostReadError(Exception):
@@ -358,7 +358,7 @@ class HostMonitor:
         self._stopped = False
         # 0.7.1: a quiet reload (options saved) goes on from the last reading, so
         # the sensors have their values at once (never "unknown").
-        carried = hass.data.get(DATA_HOST_CARRY, {}).pop(entry.entry_id, None)
+        carried = take_carry(hass, DATA_HOST_CARRY, entry.entry_id)
         if carried is not None:
             self.source, self.unavailable, self.installation = carried[:3]
             self.reading, self.verdicts, self._over = carried[3:]

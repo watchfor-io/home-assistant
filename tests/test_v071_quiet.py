@@ -2,19 +2,31 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock
 
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_fire_time_changed
 
+from custom_components.watchfor.api.exceptions import WatchForConnectionError
 from custom_components.watchfor.const import DOMAIN
+from custom_components.watchfor.heartbeats import DATA_RESULTS_CARRY
+from custom_components.watchfor.host import DATA_HOST_CARRY, KIND_CPU
 from custom_components.watchfor.quiet import (
+    CARRIES,
     DATA_QUIET,
+    QUIET_HOLD,
+    async_quiet_reload,
     async_quiet_settle,
     async_schedule_settle,
     mark_quiet,
+    take_carry,
 )
 
 from .conftest import MockClient, make_config_entry, setup_entry
@@ -156,3 +168,98 @@ async def test_only_a_quiet_reload_carries_anything(
     assert entry.entry_id not in hass.data.get(DATA_RESULTS_CARRY, {})
     assert entry.entry_id not in hass.data.get(DATA_HOST_CARRY, {})
     assert {hass.states.get(i).state for i in ids} == {STATE_UNAVAILABLE}
+
+
+async def _left_by_a_failed_quiet_reload(
+    hass: HomeAssistant, mock_client: MockClient, entry: ConfigEntry
+) -> datetime:
+    """A quiet reload whose setup fails (WatchFor unreachable): retrying.
+
+    What it handed over waits, the host's "CPU high since" clock with it.
+    """
+    mock_client.get_me.side_effect = WatchForConnectionError("down")
+    async_quiet_reload(hass, entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.entry_id in hass.data[DATA_RESULTS_CARRY]
+    since = dt_util.utcnow()
+    host = hass.data[DATA_HOST_CARRY][entry.entry_id]
+    hass.data[DATA_HOST_CARRY][entry.entry_id] = (*host[:5], {KIND_CPU: since})
+    mock_client.get_me.side_effect = None
+    return since
+
+
+async def test_a_failed_quiet_reload_carries_nothing_past_its_settle(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Settled (two minutes on), its carry goes; days later a plain reload.
+
+    The host starts afresh: never "CPU high" at once from a days-old clock.
+    """
+    entry = await setup_entry(hass, make_config_entry())
+    await _left_by_a_failed_quiet_reload(hass, mock_client, entry)
+    # Still unreachable when it settles.
+    mock_client.get_me.side_effect = WatchForConnectionError("down")
+    freezer.tick(QUIET_HOLD + timedelta(seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert entry.entry_id not in hass.data[DATA_QUIET]
+    for key in CARRIES:
+        assert entry.entry_id not in hass.data.get(key, {})
+    freezer.tick(timedelta(days=2))
+    mock_client.get_me.side_effect = None
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.heartbeats.host._over == {}
+
+
+async def test_a_carry_left_behind_goes_with_a_plain_reload(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """Not a quiet reload: what an earlier one left is dropped, never taken."""
+    entry = await setup_entry(hass, make_config_entry())
+    host = ("", "no_source", "Home Assistant Core", None, {})
+    hass.data.setdefault(DATA_HOST_CARRY, {})[entry.entry_id] = (
+        *host,
+        {KIND_CPU: dt_util.utcnow()},
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.heartbeats.host._over == {}
+    assert entry.entry_id not in hass.data[DATA_HOST_CARRY]
+
+
+async def test_only_a_quiet_start_takes_a_carry(hass: HomeAssistant) -> None:
+    """A carry found by any other start (its quiet reload over) is dropped."""
+    assert {DATA_RESULTS_CARRY, DATA_HOST_CARRY} <= CARRIES
+    hass.data[DATA_HOST_CARRY] = {"e1": "old"}
+    assert take_carry(hass, DATA_HOST_CARRY, "e1") is None
+    assert "e1" not in hass.data[DATA_HOST_CARRY]
+    hass.data[DATA_HOST_CARRY]["e1"] = "old"
+    mark_quiet(hass, "e1")
+    assert take_carry(hass, DATA_HOST_CARRY, "e1") == "old"
+    assert take_carry(hass, DATA_HOST_CARRY, "e1") is None
+
+
+async def test_a_quiet_reload_retried_at_once_still_carries(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Its setup retried before it settles: still quiet, it goes on."""
+    entry = await setup_entry(hass, make_config_entry())
+    since = await _left_by_a_failed_quiet_reload(hass, mock_client, entry)
+    freezer.tick(timedelta(seconds=30))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.heartbeats.host._over == {KIND_CPU: since}
+    for key in CARRIES:
+        assert entry.entry_id not in hass.data.get(key, {})

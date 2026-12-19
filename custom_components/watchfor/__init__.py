@@ -86,7 +86,7 @@ from .home import (
     async_remove_home_store,
     async_stop_home_pinger,
 )
-from .quiet import async_quiet_reload, async_schedule_settle
+from .quiet import async_quiet_reload, async_schedule_settle, drop_carries, is_quiet
 from .restarts import async_remove_restarts
 from .runtime import WatchForRuntime
 from .safety import ISSUE_PREFIX as SAFETY_ISSUE_PREFIX
@@ -328,6 +328,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     # A clean stop, saved at once (the next setup is no unexpected restart).
     await entry.runtime_data.heartbeats.restarts.async_clean_stop()
     async_stop_home_pinger(hass, entry.entry_id)
+    if not is_quiet(hass, entry.entry_id):
+        # Not a quiet reload: nothing may go on from an earlier one.
+        drop_carries(hass, entry.entry_id)
     if entry.disabled_by is not None:
         # Disabled (not reloading): its suggestions would go stale.
         async_delete_issues(hass, entry.entry_id)
@@ -341,6 +344,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     """
     async_stop_home_pinger(hass, entry.entry_id)
     async_delete_issues(hass, entry.entry_id)
+    drop_carries(hass, entry.entry_id)
     prefixes = tuple(
         f"{prefix}_{entry.entry_id}_"
         for prefix in (
