@@ -79,6 +79,10 @@ const V071H = {
   v2hostfirst: "&scenario=owner&variant=allok&host=first",
   v2dooropen: "&scenario=owner&variant=door-open&servers=cpu",
   v2severity: "&scenario=owner&variant=severity-one-leak&admin=0",
+  // QA batch 8: a new SSL monitor with no expiry yet ("No report yet" in its tile and Certificates & domains), two
+  // monitors named after a state; the Batteries view for someone who isn't an administrator (no action column).
+  v2qa8: "&scenario=owner&qa8=1",
+  v2batteriesro: "&scenario=owner&admin=0",
 };
 Object.assign(V065, V070, V070ONE, V071, V071E, V071H);
 for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
@@ -94,7 +98,7 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
       await page.locator("watchfor-panel-card").nth(3).locator("button.mtile").first().click();
       await page.waitForTimeout(500);
     }
-    if (view === "v2batteries" || view === "v2batteriesmenu") {
+    if (view === "v2batteries" || view === "v2batteriesmenu" || view === "v2batteriesro") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.wlink").click();
       await page.waitForTimeout(500);
       if (view === "v2batteriesmenu") {

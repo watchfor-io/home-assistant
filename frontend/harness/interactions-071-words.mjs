@@ -224,19 +224,19 @@ for (const [lang, notSeen, held, english] of [
 const tx = async (loc) => ((await loc.first().textContent()) ?? "").replace(/\s+/g, " ").trim();
 // 1–2: names typed by the user stay whole; a certificate monitor with no expiry yet says so everywhere.
 for (const [lang, noReport, allUp] of [
-  ["en", "No report yet", "All up"],
-  ["lt", "Dar nėra duomenų", "Visi veikia"],
-  ["de", "Noch keine Daten", "Alle laufen"],
+  ["en", "No report yet", "Up"],
+  ["lt", "Dar nėra duomenų", "Veikia"],
+  ["de", "Noch keine Daten", "Online"],
 ]) {
   const pg = await open(`view=v2&scenario=owner&qa8=1&lang=${lang}`);
   const hero = pg.locator("watchfor-panel-card").first();
-  const head = `${await tx(hero.locator(".headline"))} ${await tx(hero.locator(".h-sub, .hero-sub, .sub").first())}`;
+  const head = (await hero.locator(".hl").first().textContent() ?? "").replace(/\s+/g, " ").trim();
   if (lang === "en") check("qa8/en: the hero never cuts a name ending in a status word ('qa071 down — Down')", /qa071 down — Down/.test(head) && /qa071 up — Down/.test(head), head);
   const mons = pg.locator("watchfor-panel-card").filter({ has: pg.locator("ul.mgrid") }).first();
   const tile = mons.locator("button.mtile", { hasText: "qa071 cert" });
   const meta = await tx(tile.locator(".mt-meta"));
   check(`qa8/${lang}: the new SSL monitor's tile says '${noReport}', never '0 ms · 100%'`, meta === noReport, meta);
-  const certHead = mons.locator(".group").filter({ has: tile }).locator(".gs");
+  const certHead = mons.locator(".group").filter({ has: pg.locator("button.mtile", { hasText: "qa071 cert" }) }).locator(".gs");
   check(`qa8/${lang}: its group header reads '✓ ${allUp}' (never a lone lower-case 'up')`, (await tx(certHead)) === allUp && (await certHead.locator("svg.okmark").count()) === 1, await tx(certHead));
   const certs = pg.locator("watchfor-panel-card").filter({ has: pg.locator(".ctable, .empty .et") }).last();
   const row = certs.locator(".crow", { hasText: "qa071 cert" });

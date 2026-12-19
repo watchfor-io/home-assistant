@@ -33,8 +33,8 @@ describe("status words at a glance (0.7.1)", () => {
     ["good: all up", [M("a", "up"), M("b", "up")], "success", { en: "All 2 up", lt: "Visi 2 veikia", de: "Alle 2 online" }],
     ["good: up and one paused (never 'all 3 up')", [M("a", "up"), M("b", "up"), M("c", "paused")], "success", { en: "All 2 up · 1 paused", lt: "Visi 2 veikia · pristabdyta: 1", de: "" }],
     // QA batch 8: one monitor, never a lone lower-case "up".
-    ["good: the only one up", [M("a", "up")], "success", { en: "All up", lt: "Visi veikia", de: "Alle laufen" }],
-    ["good: the only one up, one paused", [M("a", "up"), M("b", "paused")], "success", { en: "All up · 1 paused", lt: "", de: "" }],
+    ["good: the only one up", [M("a", "up")], "success", { en: "Up", lt: "Veikia", de: "Online" }],
+    ["good: the only one up, one paused", [M("a", "up"), M("b", "paused")], "success", { en: "Up · 1 paused", lt: "", de: "" }],
     ["bad: a warning (amber, never red)", [M("a", "up"), M("b", "degraded")], "warning", { en: "1 needs attention", lt: "", de: "" }],
     ["bad: one down (red)", [M("a", "down"), M("b", "degraded")], "error", { en: "2 need attention", lt: "", de: "" }],
     ["no data: all paused", [M("a", "paused")], "neutral", { en: "1 paused", lt: "", de: "" }],

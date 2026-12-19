@@ -2818,6 +2818,7 @@ export class WatchforPanelCard extends LitElement {
                 <span class="h-sub">${i.severity === "ok" ? okMark() : nothing}${t.hostStatus[i.status] ?? i.status}${seen ? ` · ${t.lastSeen(seen)}` : ""}</span></span>
               ${bars.some((x) => x.v !== null)
                 ? html`<span class="h-bars">${bars.map(({ key, k, v }) =>
+                    // QA batch 8: as wide as its word and "100 %" need (German "Datenträger"), the same in every row.
                     v === null
                       ? html`<span class="hb none" data-k=${key} aria-hidden="true">${widest(k)}</span>`
                       : html`<span class="hb ${v >= 95 ? "err" : v >= RESOURCE_WARN_PCT ? "warn" : ""}" data-k=${key}>${widest(k)}<span class="hb-l">${k} <b>${formatPercent(v, this._numLoc, this._lang)}</b></span><span class="hb-t"><span style="width:${v}%"></span></span></span>`,

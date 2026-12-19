@@ -184,6 +184,7 @@ describe("QA batch 8: words for what a value is", () => {
       expect(said, lang).toMatch(/\p{L}{4}/u);
     }
     expect(batteryStrings("en").changedAt("15:16")).toBe("Last changed 15:16");
+    expect(batteryStrings("lt").changedAt("11:34")).toBe("Pasikeitė 11:34");
   });
 
   it("German says Datenträger for a disk everywhere (QA batch 8: one term)", async () => {

@@ -111,13 +111,12 @@ export function groupStatus(list: readonly Item[], t: Strings, language: string)
   const paused = list.filter((m) => m.severity === "paused").length;
   const waiting = list.filter((m) => m.severity === "neutral").map((m) => m.name);
   const tone = issues ? (list.some((m) => m.severity === "problem") ? "error" : "warning") : up ? "success" : "neutral";
-  // QA batch 8: the words of the other headers and tiles, capitalised ("✓ All up", "All 15 up · 1 paused"), never a
-  // lone lower-case "up".
-  const sw = statusWords(language);
-  const upText = up ? (up === 1 && up + paused === list.length ? sw.allUp : t.groupAllUp(up)) : null;
+  // QA batch 8: capitalised like the other headers' words, one family per language ("✓ Up" beside "✓ All 2 up",
+  // German "Online" beside "Alle 2 online"), never a lone lower-case "up".
   const text = issues
     ? t.groupIssues(issues)
-    : capitalize([upText, paused ? t.paused(paused) : null, waiting.length ? pendingLabel(t, waiting) : null].filter(Boolean).join(" · ")) || sw.noReport;
+    : capitalize([up ? t.groupAllUp(up) : null, paused ? t.paused(paused) : null, waiting.length ? pendingLabel(t, waiting) : null].filter(Boolean).join(" · ")) ||
+      statusWords(language).noReport;
   return { tone, text };
 }
 

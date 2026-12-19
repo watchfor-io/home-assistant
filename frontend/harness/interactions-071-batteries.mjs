@@ -301,7 +301,8 @@ const openFromTile = async (pg) => {
   await openFromTile(ro);
   check("not an administrator: every battery, no Ignore or Stop ignoring", (await rows(ro).count()) === 11 && (await dialog(ro).locator("watchfor-ignore, .b-act button").count()) === 0);
   // QA 0.7.1: no actions, so no action column at all: no empty cells, no "Actions" header for a screen reader; the
-  // four columns fill the table (an administrator gets five).
+  // four columns fill the table (an administrator gets five). The level is two tracks (its bar and its value), and
+  // every row and the header stay on one line (QA batch 8: the state had wrapped under the name).
   const cols = await dialog(ro).evaluate((d) => {
     const t = d.querySelector(".btable");
     return {
@@ -311,13 +312,18 @@ const openFromTile = async (pg) => {
       tracks: getComputedStyle(t).gridTemplateColumns.split(" ").length,
       // Each row on one line: its state beside its name, never wrapped under it.
       wrapped: [...d.querySelectorAll(".brow")].filter((r) => r.querySelector(".b-state").getBoundingClientRect().top >= r.querySelector(".b-n").getBoundingClientRect().bottom).length,
+      // Each cell starts within the row's first line (the header's too).
+      oneLine: [...d.querySelectorAll(".brow, .b-head")].every((r) => {
+        const top = r.getBoundingClientRect().top;
+        return [...r.children].every((c) => c.getBoundingClientRect().top - top < 24);
+      }),
       text: d.textContent,
     };
   });
   // The level is two columns (its bar, its value on the right): four headers over five tracks.
   check(
     "not an administrator: no action column (no cells, no \"Actions\" header), four columns, each row on one line",
-    cols.act === 0 && cols.headers.length === 4 && !cols.headers.includes("Actions") && !/\bActions\b/.test(cols.text) && cols.cells.every((n) => n === 4) && cols.tracks === 5 && cols.wrapped === 0,
+    cols.act === 0 && cols.headers.length === 4 && !cols.headers.includes("Actions") && !/\bActions\b/.test(cols.text) && cols.cells.every((n) => n === 4) && cols.tracks === 5 && cols.wrapped === 0 && cols.oneLine,
     JSON.stringify({ ...cols, text: undefined }),
   );
   {
@@ -399,6 +405,11 @@ for (const width of [1440, 1280, 768, 390]) {
       const times = [...d.querySelectorAll(".b-changed")].map((c) => c.innerText.trim()).filter(Boolean);
       const bare = narrow ? times.filter((x) => /^[\d:.\s]+(AM|PM)?$/.test(x)) : [];
       if (bare.length) bad.push(`bare time: ${bare[0]}`);
+      // …on one line with its words (never "Paskutinį kartą keitėsi" over "11:34").
+      if (narrow) {
+        const split = [...d.querySelectorAll(".b-narrow")].filter((n) => new Set([...n.getClientRects()].filter((r) => r.width).map((r) => Math.round(r.top))).size > 1);
+        if (split.length) bad.push(`time on two lines: ${split[0].textContent}`);
+      }
       return { bad: [...new Set(bad)].slice(0, 6), rows: d.querySelectorAll(".brow").length, narrow, time: times[0] ?? "" };
     });
     check(`batteries/${lang}/${width}: ${found.rows} rows, nothing cut or wider than the dialog`, found.rows === 61 && !found.bad.length, found.bad.join("; "));
