@@ -232,6 +232,9 @@ class GoneSensors:
         # after a restart too: a sensor offline for an hour before it is
         # still offline for an hour, never hidden by the start's grace.
         evaluator.unavailable_since = self.memory.clock(self.memory.unavailable, key)
+        # 0.7.2: hidden by a Zigbee coordinator that can't speak since when (a
+        # held verdict's week counts from then, never from a reload or start).
+        evaluator.hidden_since = self.memory.clock(self.memory.hidden, key)
         # 0.7: a sensor whose last reading was the alarm, then went silent: the
         # alarm stands after a restart too (never "sensors gone").
         evaluator.alarm = self.memory.alarm_facts(key)
@@ -246,6 +249,7 @@ class GoneSensors:
             runner.key,
             evaluator.covered,
             evaluator.unavailable_since,
+            evaluator.hidden_since,
         )
         self.memory.set_alarm(runner.key, evaluator.alarm)
         self.memory.remember(

@@ -199,6 +199,37 @@ export function clockTime(value: string | number | null | undefined, locale: Has
   }
 }
 
+/*
+ * 0.7.2 (QA): the integration words a time in 24 hours ("(since 22:16)", "nuo 2026-12-18 22:16"), and WatchFor keeps
+ * that text as an incident's reason. The card shows each such time in the user's time format, display only: what
+ * WatchFor stores is never changed. "since" in each of the integration's languages; never a time already in 12 hours.
+ */
+const SINCE_TIME = /(?<![\p{L}\p{N}])(since|nuo|seit|sinds|depuis|od|desde) (?:(\d{4})-(\d{2})-(\d{2}) )?([01]\d|2[0-3]):([0-5]\d)(?![\p{N}:]|\s?[AaPp]\.?\s?[Mm](?![\p{L}]))/gu;
+
+/** "Kitchen plug offline (since 22:16)" → "Kitchen plug offline (since 10:16 PM)" with a 12-hour profile. */
+export function profileTimes(text: string, locale: HassLocale | undefined): string;
+export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined): string | null;
+export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined): string | null {
+  if (text === null || text === undefined) return null;
+  const tf = locale?.time_format;
+  return text.replace(SINCE_TIME, (whole: string, word: string, y?: string, mo?: string, d?: string, h?: string, mi?: string) => {
+    // A wall-clock time as the integration wrote it (Home Assistant's time zone): formatted as such, never moved.
+    const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", timeZone: "UTC" };
+    if (tf === "12") opts.hour12 = true;
+    if (tf === "24") opts.hour12 = false;
+    if (y) {
+      opts.month = "short";
+      opts.day = "numeric";
+    }
+    const at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
+    try {
+      return `${word} ${new Intl.DateTimeFormat(locale?.language || undefined, opts).format(at)}`;
+    } catch {
+      return whole;
+    }
+  });
+}
+
 /** A short date label ("Dec 11") for uptime-bar tooltips. */
 export function shortDate(isoDate: string, language: string | undefined): string {
   const ms = Date.parse(`${isoDate}T12:00:00`);

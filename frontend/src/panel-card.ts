@@ -10,7 +10,7 @@ import { statusSource, type SourceSnapshot } from "./data";
 import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
-import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
+import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, profileTimes, relativeTime, longDate, toMillis } from "./format";
 import { expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
 import { batteryRowWord, rowName } from "./row-words";
 import {
@@ -73,6 +73,7 @@ import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
 import { checkingWord, graceLine, pendingTileNote, startingIncidentLines, startingLine, watchStateWord } from "./pending";
+import { zigbeeHeldLine } from "./zigbee-held";
 import { hostPhrase, itemPhrase, namedPhrase, phraseOn, watchNames, type ItemPhrase } from "./item-phrase";
 import { glueText } from "./nbsp";
 import { certsHeader } from "./certs-header";
@@ -965,7 +966,7 @@ export class WatchforPanelCard extends LitElement {
         const others = [...attention.map((x) => this._phrase(b, x)), ...(hostNews ? [hs.title] : [])];
         const rest = otherIncidents(incidents, attention.slice(0, 3).map((x) => x.key), t, [crit.key]);
         return {
-          text: incidentHead(crit, t, heroWords(this._lang)),
+          text: incidentHead({ ...crit, reason: profileTimes(crit.reason, this._hass?.locale) }, t, heroWords(this._lang)),
           sub: [t.alsoAttention(others.slice(0, 3).join(" · ") + (others.length > 3 ? ` ${t.andMore(others.length - 3)}` : "")), rest].filter(Boolean).join(" · "),
         };
       }
@@ -1018,7 +1019,8 @@ export class WatchforPanelCard extends LitElement {
     // Incidents on monitors this dashboard doesn't show (another tag, outside Home Assistant): still name them.
     if (incidents.length === 1) {
       const r = incidents[0]!;
-      return { text: t.headIncidentNamed(r.title, r.acknowledged), sub: [glueText(r.reason) || "", soon ? soon.line : ""].filter(Boolean).join(" · ") };
+      // 0.7.2: its "(since 22:16)" in the user's time format (display only).
+      return { text: t.headIncidentNamed(r.title, r.acknowledged), sub: [glueText(profileTimes(r.reason, this._hass?.locale)) || "", soon ? soon.line : ""].filter(Boolean).join(" · ") };
     }
     if (incidents.length) {
       const titles = incidents.slice(0, 3).map((r) => r.title).join(", ") + (incidents.length > 3 ? ` ${t.andMore(incidents.length - 3)}` : "");
@@ -1555,7 +1557,9 @@ export class WatchforPanelCard extends LitElement {
       ${this._head(ICONS.incident, t.incidentsTitle, rows.length ? html`<span class="ph-meta">${t.domIncidents(rows.length, rows.filter((r) => r.acknowledged).length)}</span>` : nothing, incidentsTone(rows))}
       ${limited ? this._accessNote(limited) : nothing}
       ${rows.length
-        ? html`<ul class="incs">${rows.map((r) => {
+        ? html`<ul class="incs">${rows.map((row) => {
+            // 0.7.2: the reason's "(since 22:16)" in the user's time format (display only, never sent anywhere).
+            const r = { ...row, reason: profileTimes(row.reason, this._hass?.locale) };
             const since = sinceLabel(toMillis(r.startedAt), this._now, t, this._lang, this._h12);
             // 0.7.1 QA batch 9: its watch held after a restart: the incident keeps its own text, the hold is its own grey
             // line under it in the tile's words ("Checking after restart · 0 of 5 devices back").
@@ -2111,6 +2115,8 @@ export class WatchforPanelCard extends LitElement {
     const writes = admin && !!this._base && changesWatchfor(this._base.entries, i.entryId);
     const url = safeUrl(i.url);
     const expandable = (!!d && d.items.length > 0) || (i.kind === "watches" && hasGoneFacts(i.w));
+    // 0.7.2: a Zigbee coordinator away holds its verdicts: a muted line under its summary.
+    const held = i.kind === "watches" ? zigbeeHeldLine(i.w, this._lang) : null;
     // With an incident's chip and buttons the row is wide: in a narrow panel they go on a line of their own.
     return html`<li class="att-row tone-${tone} ${inc ? "heavy" : ""}">
       <div class="att-main">
@@ -2119,6 +2125,7 @@ export class WatchforPanelCard extends LitElement {
           <span class="att-text">
             <span class="att-name">${this._name(i.name, this._vis?.q)}</span>
             <span class="att-sum ${starting ? "pend" : ""}">${summary}</span>
+            ${held ? html`<span class="att-held">${held}</span>` : nothing}
           </span>
           ${since ? html`<span class="since" title=${sinceMs ? (absoluteTime(sinceMs, this._hass?.locale) ?? "") : ""}>${since}</span>` : nothing}
           ${expandable ? icon(open ? ICONS.chevronUp : ICONS.chevronDown, "icon chev") : nothing}

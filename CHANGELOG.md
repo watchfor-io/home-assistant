@@ -38,6 +38,27 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - Saving a setting on the dashboard (an Ignore, for one) no longer restarts
   the wait before System health or Device health counts an integration that
   fails to load.
+- **A watch on Zigbee2MQTT sensors no longer reports "sensors gone" while
+  the Zigbee2MQTT bridge is away.** It used to open a "sensors gone"
+  incident after 15 minutes and lead the dashboard as "can't check". Now it
+  works the way Device health does. The sensors the bridge hides are not
+  checked: "Zigbee2MQTT Bridge offline: sensor not checked" ("Checking"
+  for the bridge's first 2 minutes, "Not checked" after them). WatchFor
+  keeps the watch's last verdict, and there's no "Choose sensors" offer
+  while the bridge is away. A leak sensor that was wet when the bridge
+  went keeps its alarm for up to a week. All of this holds through a reload
+  or a restart. Once the bridge is back, each sensor is judged on its
+  reading, with no new incident. A sensor still unavailable after that gets
+  its own 15 minutes; one that was already offline before the bridge went
+  counts at once. Watches that check whether a sensor is unavailable work
+  as before, and so does a watch on ZHA sensors while ZHA isn't running.
+- While a Zigbee bridge is away, the dashboard adds a muted line where the
+  held verdicts show (the dialog and the Needs attention row): "Zigbee2MQTT
+  Bridge offline: 5 devices not checked, last known state shown". It
+  appears on Device health and on held watches, in your language.
+- An incident's "(since 22:16)" now uses your profile's time format on the
+  dashboard ("since 10:16 PM" with a 12-hour clock). Only the display
+  changes: what WatchFor stores stays the same.
 
 ## 0.7.1 — unreleased
 

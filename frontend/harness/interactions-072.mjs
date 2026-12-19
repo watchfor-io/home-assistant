@@ -48,7 +48,7 @@ const deepActive = (pg) =>
   const tile = await text(card(pg, 2).locator('button.wtile[data-watch="system_health"] .ws'));
   check("System health's tile: 2 error spikes · 2 apps stopped (never '4 problems')", tile === "2 error spikes · 2 apps stopped", tile);
   const kpi = await text(card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" }).locator(".k-sub"));
-  check("the Home health tile's line too", kpi === "System health: 2 error spikes · 2 apps stopped", kpi);
+  check("the Home health tile's line too: System health — 2 error spikes · 2 apps stopped", kpi === "System health — 2 error spikes · 2 apps stopped", kpi);
   const att = sysRow(pg);
   check("Needs attention: the same words", (await text(att.locator(".att-sum"))) === "2 error spikes · 2 apps stopped", await text(att.locator(".att-sum")));
   const list = att.locator(".dev-list li.said");
@@ -231,6 +231,56 @@ for (const lang of ["en", "lt", "de"]) {
       await pg.close();
     }
   }
+}
+
+// ---------------------------------------------------------------- QA: a Zigbee bridge away, and an incident's time
+{
+  const pg = await open("zh072=1");
+  const row = card(pg, 2).locator(".att-row", { hasText: "Device health" }).first();
+  const line = "Zigbee2MQTT Bridge offline: 5 devices not checked, last known state shown";
+  check("Needs attention: Device health's row says its verdict is held, muted, under its summary", (await text(row.locator(".att-held"))) === line, await text(row.locator(".att-held")));
+  const colors = await row.evaluate((el) => {
+    const held = el.querySelector(".att-held");
+    const sum = el.querySelector(".att-sum");
+    return held && sum ? [getComputedStyle(held).color, getComputedStyle(sum).color, held.getBoundingClientRect().top >= sum.getBoundingClientRect().bottom - 1] : null;
+  });
+  check("…muted (not the summary's colour), on its own line below it", !!colors && colors[0] !== colors[1] && colors[2] === true, JSON.stringify(colors));
+  await row.locator("button.icon-btn").first().click();
+  await pg.waitForTimeout(400);
+  const dlg = card(pg, 2).locator("watchfor-detail");
+  check("its dialog says it too", (await text(dlg.locator(".note.zigbee-held"))) === line, await text(dlg.locator(".note.zigbee-held")));
+  await pg.keyboard.press("Escape");
+  await pg.waitForTimeout(300);
+  const other = card(pg, 2).locator(".att-row", { hasText: "System health" });
+  check("…no other row says it", (await other.locator(".att-held").count()) === 0);
+  // An incident WatchFor keeps with the integration's 24-hour time: as stored on a 24-hour profile, …
+  const inc = card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first();
+  check("24-hour profile: the incident's reason as it came ('since 22:16')", (await text(inc.locator(".inc-why"))) === "Garage bridge offline (since 22:16)", await text(inc.locator(".inc-why")));
+  // … and in the user's 12-hour format once the profile says so.
+  await pg.evaluate(() => window.__hassChanged({ locale: { language: "en", number_format: "language", time_format: "12" } }));
+  await pg.waitForTimeout(500);
+  const twelve = await text(inc.locator(".inc-why"));
+  check("12-hour profile: 'since 10:16 PM'", /^Garage bridge offline \(since 10:16\sPM\)$/u.test(twelve), twelve);
+  await pg.close();
+}
+{
+  const pg = await open("zh072=1&lang=lt");
+  const row = card(pg, 2).locator(".att-row", { hasText: /Prietaisų būklė|Device health/ }).first();
+  const held = await text(row.locator(".att-held"));
+  check("LT: the held line in Lithuanian", held === "Zigbee2MQTT Bridge – nėra ryšio: 5 prietaisai netikrinami, rodoma paskutinė žinoma būsena", held);
+  const inc = await text(card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first().locator(".inc-why"));
+  check("LT, 24 hours: 'nuo 22:16' stays", inc === "Garage bridge – nėra ryšio (nuo 22:16)", inc);
+  for (const width of [1280, 390]) {
+    await pg.setViewportSize({ width, height: 1000 });
+    await pg.waitForTimeout(300);
+    const fit = await row.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const h = el.querySelector(".att-held")?.getBoundingClientRect();
+      return h ? h.right <= r.right + 1 && h.left >= r.left - 1 && h.width > 0 : false;
+    });
+    check(`LT/${width}: the held line fits its row`, fit);
+  }
+  await pg.close();
 }
 
 await browser.close();

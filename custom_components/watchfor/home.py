@@ -141,6 +141,7 @@ from .watches import (
     PENDING_GONE,
     PENDING_NOT_IN_HA,
     PENDING_ZIGBEE,
+    PENDING_ZIGBEE_AWAY,
     CustomEvaluator,
     DeviceHealthEvaluator,
     DeviceSplit,
@@ -2028,6 +2029,11 @@ class HomeChannel:
                     # seen yet" (README §2.7).
                     pending=PENDING_GONE
                     if result.pending == PENDING_NOT_IN_HA
+                    # 0.7.2: a watch whose sensors a Zigbee coordinator hides
+                    # past its grace ("Not checked", the card only) is
+                    # "zigbee_waiting" to WatchFor (README §2.7).
+                    else PENDING_ZIGBEE
+                    if result.pending == PENDING_ZIGBEE_AWAY
                     else result.pending,
                     pending_until=result.until,
                 )

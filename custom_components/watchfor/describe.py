@@ -3611,3 +3611,89 @@ _SYSTEM_PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
 }
 for _lang, _forms in _SYSTEM_PLURALS.items():
     _PLURALS[_lang].update(_forms)
+
+# 0.7.2: a watch whose sensors a Zigbee coordinator that can't speak hides
+# ("Zigbee2MQTT Bridge offline: sensor not checked"): never "sensors gone".
+_ZIGBEE_HOLD_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {"zigbee_not_checked": "{name} offline: {what}"},
+    "lt": {"zigbee_not_checked": "{name} – nėra ryšio: {what}"},
+    "de": {"zigbee_not_checked": "{name} offline: {what}"},
+    "nl": {"zigbee_not_checked": "{name} offline: {what}"},
+    "fr": {"zigbee_not_checked": "{name} hors ligne : {what}"},
+    "pl": {"zigbee_not_checked": "{name} offline: {what}"},
+    "es": {"zigbee_not_checked": "{name} sin conexión: {what}"},
+    "pt": {"zigbee_not_checked": "{name} offline: {what}"},
+    "pt-BR": {"zigbee_not_checked": "{name} offline: {what}"},
+}
+for _lang, _texts in _ZIGBEE_HOLD_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+
+_ZIGBEE_HOLD_PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
+    "en": {
+        "sensors_not_checked": {
+            "=1": "sensor not checked",
+            "one": "{n} sensor not checked",
+            "other": "{n} sensors not checked",
+        },
+    },
+    "lt": {
+        "sensors_not_checked": {
+            "=1": "jutiklis netikrinamas",
+            "one": "{n} jutiklis netikrinamas",
+            "few": "{n} jutikliai netikrinami",
+            "other": "{n} jutiklių netikrinama",
+        },
+    },
+    "de": {
+        "sensors_not_checked": {
+            "=1": "Sensor nicht geprüft",
+            "one": "{n} Sensor nicht geprüft",
+            "other": "{n} Sensoren nicht geprüft",
+        },
+    },
+    "nl": {
+        "sensors_not_checked": {
+            "=1": "sensor niet gecontroleerd",
+            "one": "{n} sensor niet gecontroleerd",
+            "other": "{n} sensoren niet gecontroleerd",
+        },
+    },
+    "fr": {
+        "sensors_not_checked": {
+            "=1": "capteur non vérifié",
+            "one": "{n} capteur non vérifié",
+            "other": "{n} capteurs non vérifiés",
+        },
+    },
+    "pl": {
+        "sensors_not_checked": {
+            "=1": "czujnik niesprawdzany",
+            "one": "{n} czujnik niesprawdzany",
+            "few": "{n} czujniki niesprawdzane",
+            "many": "{n} czujników niesprawdzanych",
+        },
+    },
+    "es": {
+        "sensors_not_checked": {
+            "=1": "sensor sin comprobar",
+            "one": "{n} sensor sin comprobar",
+            "other": "{n} sensores sin comprobar",
+        },
+    },
+    "pt": {
+        "sensors_not_checked": {
+            "=1": "sensor não verificado",
+            "one": "{n} sensor não verificado",
+            "other": "{n} sensores não verificados",
+        },
+    },
+    "pt-BR": {
+        "sensors_not_checked": {
+            "=1": "sensor não verificado",
+            "one": "{n} sensor não verificado",
+            "other": "{n} sensores não verificados",
+        },
+    },
+}
+for _lang, _forms in _ZIGBEE_HOLD_PLURALS.items():
+    _PLURALS[_lang].update(_forms)

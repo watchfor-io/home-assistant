@@ -1630,6 +1630,28 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         reminder: e.silenced?.reminder ?? null,
       };
     }
+    // 0.7.2: ?zh072=1, the Zigbee2MQTT bridge away. Device health holds its last verdict (a plug offline before the
+    // bridge went) with the card's muted "last known state shown" line; one more open incident, on a monitor this
+    // dashboard doesn't show, keeps the integration's 24-hour "(since 22:16)" as WatchFor stores it.
+    if (qs.get("zh072") === "1") {
+      const lt = language === "lt";
+      const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+      if (dh) {
+        const since = new Date(Date.now() - 50 * 60_000).toISOString();
+        Object.assign(dh, {
+          state: "failing",
+          severity: "warning",
+          reason: lt ? "Kitchen plug: nėra ryšio (nuo 22:16)" : "Kitchen plug: unavailable (since 22:16)",
+          problems: 1,
+          items: [{ kind: "offline", name: "Kitchen plug", since, device_id: "dev-kitchen-plug" }],
+          zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }],
+        });
+      }
+      e.incidents = [
+        ...(e.incidents ?? []),
+        { id: 7202, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(Date.now() - 30 * 60_000).toISOString(), reason: lt ? "Garage bridge – nėra ryšio (nuo 22:16)" : "Garage bridge offline (since 22:16)", url: "https://watchfor.io/dashboard/organization/incidents/7202" },
+      ];
+    }
     if (qs.get("bignums") === "1") {
       const dh = (e.watches ?? []).find((w) => w.id === "device_health");
       if (dh) {

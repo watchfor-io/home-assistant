@@ -1401,6 +1401,9 @@ class HeartbeatManager:
                     # 0.7.1: held after a restart: how many of what it reads
                     # are back ("9 of 12 devices back"), the time the latest.
                     **self._back_facts(runner, held=held is not None),
+                    # 0.7.2: what a Zigbee coordinator that can't speak hides
+                    # (the card: "last known state shown").
+                    **self._zigbee_facts(runner),
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
                     **self._backup_facts(runner),
@@ -1457,6 +1460,23 @@ class HeartbeatManager:
                 and evaluator.pending
                 else {}
             ),
+        }
+
+    @staticmethod
+    def _zigbee_facts(runner: Runner) -> dict[str, Any]:
+        """What a Zigbee coordinator away past its grace hides from a watch (0.7.2).
+
+        Per coordinator: its name and how many devices or sensors, so the card
+        says in its own language that their last known state is shown.
+        """
+        evaluator = runner.evaluator
+        if evaluator is None or not evaluator.zigbee_held:
+            return {}
+        return {
+            "zigbee_held": [
+                {"name": name, "count": count, "unit": evaluator.zigbee_unit}
+                for name, count in evaluator.zigbee_held
+            ]
         }
 
     @staticmethod

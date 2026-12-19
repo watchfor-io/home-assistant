@@ -1058,6 +1058,12 @@ export const panelStyles = css`
     outline-offset: 2px;
     border-radius: 4px;
   }
+  /* 0.7.2: a Zigbee coordinator away holds its verdicts: said muted under the row's summary. */
+  .att-held {
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
+  }
   .att-sum {
     font-size: var(--wf-fs-s);
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));

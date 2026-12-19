@@ -113,6 +113,13 @@ export interface WfAbandoned {
   since?: string | null;
 }
 
+/** 0.7.2: one Zigbee coordinator that can't speak, and what it hides from a watch. */
+export interface WfZigbeeHeld {
+  name: string;
+  count: number;
+  unit: "devices" | "sensors";
+}
+
 export interface WfWatch {
   id: string;
   name: string;
@@ -170,6 +177,12 @@ export interface WfWatch {
   back?: number | null;
   total?: number | null;
   back_unit?: string | null;
+  /**
+   * 0.7.2: what a Zigbee coordinator away past its grace hides from it (Zigbee2MQTT Bridge offline), per coordinator:
+   * its name, how many, and what ("devices" for Device health, "sensors" for a watch). The card says their last known
+   * state is shown.
+   */
+  zigbee_held?: WfZigbeeHeld[] | null;
   /**
    * 0.7.1 QA (pending "grace"): bad, but not alerting yet by design (the Zigbee bridge's 2 min, a watch's "for 10
    * minutes"): what it waits on, how it reads now (null: private, or not the same for all), when WatchFor alerts.

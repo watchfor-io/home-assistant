@@ -12,7 +12,7 @@ import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
-import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
+import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate, toMillis } from "./format";
 import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
@@ -32,6 +32,7 @@ import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
 import { heldWordFor } from "./watch-names";
+import { zigbeeHeldLine } from "./zigbee-held";
 import { alertsOffStrings, renderAlertsOffNote, showsAlertsOff } from "./alerts-off";
 import { okMark, statusWords } from "./status-words";
 import { showDialog } from "./open-dialogs";
@@ -668,6 +669,21 @@ export class WatchforDetail extends LitElement {
       .scope {
         margin-top: 8px;
       }
+      /* 0.7.2: a Zigbee coordinator away holds its verdicts: muted, said once under what it holds. */
+      .note.zigbee-held {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin-top: 8px;
+        color: var(--wf-text2);
+        overflow-wrap: anywhere;
+      }
+      .note.zigbee-held .icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
+      }
       .items > li.grp {
         display: block;
       }
@@ -986,6 +1002,7 @@ export class WatchforDetail extends LitElement {
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
+        ${i.kind === "watches" ? this._zigbeeHeld(i.w, lang) : nothing}
         ${i.kind === "watches" && showsAlertsOff(i) ? renderAlertsOffNote(this.hass?.user?.is_admin ? this._alertingUrl : null, alertsOffStrings(lang)) : nothing}
         ${i.kind === "hosts"
           ? html`<watchfor-server-charts .hass=${hass} .item=${i} .session=${this._opened}>${this._hostBars(i, numLoc, lang)}</watchfor-server-charts>`
@@ -1262,6 +1279,12 @@ export class WatchforDetail extends LitElement {
     </div>`;
   }
 
+  /** 0.7.2: a Zigbee coordinator away holds its verdicts: one muted line ("…, last known state shown"). */
+  private _zigbeeHeld(w: WfWatch, lang: string): TemplateResult | typeof nothing {
+    const line = zigbeeHeldLine(w, lang);
+    return line ? html`<div class="note zigbee-held" role="note">${icon(ICONS.pending, "icon sm")}<span>${line}</span></div>` : nothing;
+  }
+
   private _hostBars(i: Extract<Item, { kind: "hosts" }>, numLoc: string | undefined, lang: string): TemplateResult {
     const t = this.t;
     const rows: [string, number | null | undefined][] = [
@@ -1356,8 +1379,10 @@ export class WatchforDetail extends LitElement {
       <h3>${t.recentIncidents}</h3>
       ${rows.length
         ? html`<ul class="items">${rows.map((x) => {
-            // Its own check's incident carries the watch's name: what happened leads.
-            const title = glueText(x.reason && (!x.title || x.title === name || x.rule_name === name) ? x.reason : x.title || x.reason || t.incident);
+            // Its own check's incident carries the watch's name: what happened leads. 0.7.2: its "(since 22:16)" in the
+            // user's time format (display only).
+            const reason = profileTimes(x.reason, this.hass?.locale);
+            const title = glueText(reason && (!x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
             return this._incRow(x, title, null, !x.resolved_at);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
@@ -1372,7 +1397,7 @@ export class WatchforDetail extends LitElement {
     if (!h) return nothing;
     const list = (h.recent_incidents ?? []).slice(0, 5);
     if (list.length) {
-      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(x.reason)))}</ul></div>`;
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(profileTimes(x.reason, this.hass?.locale))))}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length
