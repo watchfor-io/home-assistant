@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -14,10 +15,13 @@ from custom_components.watchfor.const import (
     CONF_ABANDON_DISMISSED,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
     CONF_SIDEBAR_DASHBOARD,
+    CONF_WATCHES,
 )
 from custom_components.watchfor.heartbeats import HOLD_MAX_SECONDS
+from custom_components.watchfor.home import DEFAULT_GROUP_SEVERITY
 
 from .conftest import (
+    CUSTOM_WATCH,
     NOW,
     WATCH_KEY,
     MockClient,
@@ -25,6 +29,7 @@ from .conftest import (
     make_config_entry,
     setup_entry,
 )
+from .home_contract import CONTRACT
 
 
 async def test_watch_severity_in_the_card_payload(
@@ -33,7 +38,11 @@ async def test_watch_severity_in_the_card_payload(
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
 ) -> None:
-    """Home Assistant online and critical custom watches are critical; the rest warn."""
+    """WatchFor's severity: Home Assistant online critical; the rest warn.
+
+    QA 0.7.1: the Freezer's stored "How urgent" (critical) never colours the
+    card: WatchFor alerts on a watch of "My watches" as a warning.
+    """
     watches = {
         w["id"]: w["severity"]
         for w in init_integration.runtime_data.heartbeats.watches_payload()
@@ -43,8 +52,56 @@ async def test_watch_severity_in_the_card_payload(
         "backups": "warning",
         "device_health": "warning",
         "system_health": "warning",
-        WATCH_KEY: "critical",
+        WATCH_KEY: "warning",
     }
+
+
+async def test_safety_watch_is_critical_whatever_is_stored(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """QA 0.7.1: one severity per problem, WatchFor's (by the check's group).
+
+    A Safety watch stored as a warning is critical (WatchFor's Safety row); a
+    watch of your own stored as critical is a warning. The report's own
+    ``severity`` hint (the contract) is untouched.
+    """
+    leak = {
+        "id": "leak01",
+        "name": "Water leak",
+        "target": {"entity_id": ["binary_sensor.bathroom_leak"]},
+        "condition": "state_is",
+        "value": "on",
+        "severity": "warning",
+        "group": "safety",
+    }
+    options = entry_options(**{CONF_WATCHES: [dict(CUSTOM_WATCH), leak]})
+    entry = await setup_entry(hass, make_config_entry(options=options))
+    watches = {
+        w["id"]: w["severity"] for w in entry.runtime_data.heartbeats.watches_payload()
+    }
+    assert (watches[WATCH_KEY], watches["watch_leak01"]) == ("warning", "critical")
+
+
+def test_group_severity_is_watchfor_s_default_rows() -> None:
+    """The table the card colours from is WatchFor's default rows (contract).
+
+    www lib/homes/contract/rules.ts: each row's urgency, then the urgency's
+    rule severity; defaults.json pins both. A row added or changed there
+    fails here.
+    """
+    pinned = json.loads((CONTRACT / "defaults.json").read_text())
+    rules = pinned["urgency_rules"]
+    assert {
+        row: rules[setting["urgency"]]["quiet_hours_off"]["severity"]
+        for row, setting in pinned["rows"].items()
+    } == DEFAULT_GROUP_SEVERITY
+    # Quiet hours never change a severity, only when it is delivered.
+    assert all(
+        rule["quiet_hours_on"]["severity"] == rule["quiet_hours_off"]["severity"]
+        for rule in rules.values()
+    )
 
 
 async def test_no_report_with_old_options(

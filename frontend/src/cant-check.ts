@@ -13,7 +13,10 @@ import { icon, ICONS } from "./icons";
 import type { DetailItem } from "./groups";
 import { ghostsOf, type Ghost } from "./ignore";
 import type { Item, WatchItem } from "./model";
-import type { WfWatch } from "./types";
+import type { WfAlarmOffline, WfWatch } from "./types";
+
+/** 0.7.1 QA: a held alarm's reading in the user's language (null: the integration's word). */
+export type HeldWord = (row: WfAlarmOffline) => string | null;
 
 /** A sensor that drops out for a moment is no news: a watch can't check once this has lasted. */
 export const CANT_CHECK_AFTER_MS = 5 * 60_000;
@@ -36,27 +39,51 @@ export function cantCheck(w: WfWatch, now: number): boolean {
   return since !== null && now - since >= CANT_CHECK_AFTER_MS;
 }
 
+/** Some of a held alarm's sensors: how many, and since when (the earliest). */
+export interface HeldPart {
+  count: number;
+  since: string | null;
+}
+
 /**
  * 0.7: a failing watch whose alarm stands while the sensor that raised it can't report: how many, and since when (the
- * earliest), or null.
+ * earliest), or null. 0.7.1 QA: apart, those offline and those online without a number ("nan": no reading).
  */
-export function alarmOffline(w: WfWatch): { count: number; since: string | null; last: string | null } | null {
+export function alarmOffline(
+  w: WfWatch,
+  say?: HeldWord,
+): { count: number; since: string | null; last: string | null; offline: HeldPart | null; noReading: HeldPart | null } | null {
   const rows = (w.alarm_offline ?? []).filter((r) => !!r && typeof r.entity_id === "string");
   if (!rows.length) return null;
-  const times = rows.map((r) => (r.since ? Date.parse(r.since) : NaN)).filter((x) => Number.isFinite(x));
-  const last = rows.map((r) => (typeof r.last === "string" && r.last.trim() ? r.last.trim() : null)).find((x) => x !== null) ?? null;
-  return { count: rows.length, since: times.length ? new Date(Math.min(...times)).toISOString() : null, last };
+  const part = (list: typeof rows): HeldPart | null => {
+    if (!list.length) return null;
+    const times = list.map((r) => (r.since ? Date.parse(r.since) : NaN)).filter((x) => Number.isFinite(x));
+    return { count: list.length, since: times.length ? new Date(Math.min(...times)).toISOString() : null };
+  };
+  // 0.7.1 QA: worded in the user's language when the reading came with it; else the integration's word.
+  const word = (r: WfAlarmOffline) => say?.(r) ?? (typeof r.last === "string" && r.last.trim() ? r.last.trim() : null);
+  const last = rows.map(word).find((x) => x !== null) ?? null;
+  const all = part(rows)!;
+  return { ...all, last, offline: part(rows.filter((r) => r.no_reading !== true)), noReading: part(rows.filter((r) => r.no_reading === true)) };
 }
 
 /**
  * QA (safety): a failing watch whose alarm stands while its sensor can't report, in words: "Wet when last seen ·
- * offline since 07:07" (never just "1 offline": a detected leak must not read like an offline sensor). Null otherwise.
+ * offline since 07:07" (never just "1 offline": a detected leak must not read like an offline sensor). 0.7.1 QA: one
+ * online without a number: "-2 °C when last seen · no reading since 07:07", never "offline". Null otherwise.
  */
-export function heldLine(w: WfWatch, cs: CantCheckStrings, time: (iso: string) => string | null): string | null {
-  const h = w.state === "failing" ? alarmOffline(w) : null;
+export function heldLine(w: WfWatch, cs: CantCheckStrings, time: (iso: string) => string | null, say?: HeldWord): string | null {
+  const h = w.state === "failing" ? alarmOffline(w, say) : null;
   if (!h) return null;
-  const at = h.since ? time(h.since) : null;
-  return `${cs.heldLast(h.last)} · ${cs.heldOffline(h.count)}${at ? ` ${keepTogether(cs.since(at))}` : ""}`;
+  const since = (p: HeldPart): string => {
+    const at = p.since ? time(p.since) : null;
+    return at ? ` ${keepTogether(cs.since(at))}` : "";
+  };
+  const parts = [
+    h.offline ? `${cs.heldOffline(h.offline.count)}${since(h.offline)}` : null,
+    h.noReading ? `${cs.heldNoReading(h.noReading.count)}${since(h.noReading)}` : null,
+  ].filter((x): x is string => x !== null);
+  return `${cs.heldLast(h.last)} · ${parts.join(" · ")}`;
 }
 
 /** "since 23:56" stays together when a line wraps; with a date it may break after the date's comma only. */

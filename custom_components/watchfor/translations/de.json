@@ -256,6 +256,7 @@
       },
       "watch_details": {
         "title": "Einstellungen der Bedingung",
+        "description": "{urgency}",
         "data": {
           "below_value": "Unter",
           "above_value": "Über",
@@ -265,7 +266,6 @@
           "for_minutes": "Dauert mindestens",
           "stale_hours": "Keine Meldung seit mehr als",
           "stale_basis": "Als Lebenszeichen gilt",
-          "severity": "Dringlichkeit",
           "gone_action": "Wenn alle Sensoren dieses Wächters weg sind"
         },
         "data_description": {
@@ -276,23 +276,21 @@
           "attribute": "So, wie es in den Details der Entität unter „Attribute“ steht.",
           "for_minutes": "Kurze Aussetzer ignorieren: Nur alarmieren, wenn es so lange anhält.",
           "stale_basis": "Woran zu erkennen ist, dass die Entität noch lebt.",
-          "severity": "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser.",
           "gone_action": "Zum Beispiel „Kritischer Vorfall“ für deinen einzigen Rauchmelder."
         }
       },
       "watch_schedule": {
         "title": "Tägliche Frist",
+        "description": "{urgency}",
         "data": {
           "deadline": "Frist (jeden Tag)",
           "trigger": "Was passieren muss",
-          "for_minutes": "Nachfrist",
-          "severity": "Dringlichkeit"
+          "for_minutes": "Nachfrist"
         },
         "data_description": {
           "deadline": "In der Zeitzone von Home Assistant.",
           "trigger": "Eine der ausgewählten Automationen läuft, das Ausgewählte ändert seinen Zustand oder ein eigenes Ereignis wird ausgelöst.",
-          "for_minutes": "WatchFor alarmiert so viele Minuten nach der Frist, wenn es dann immer noch nicht passiert ist.",
-          "severity": "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser."
+          "for_minutes": "WatchFor alarmiert so viele Minuten nach der Frist, wenn es dann immer noch nicht passiert ist."
         }
       },
       "watch_event": {
@@ -437,7 +435,7 @@
           "voice_acknowledge": "Sprachassistenten wissen nicht, wer spricht, daher können sie WatchFor standardmäßig nur lesen. Schalte das ein, damit sie auch Vorfälle quittieren können – sonst nichts.",
           "report_ok_items": "Jeder Bericht an WatchFor listet die überwachten Sensoren mit Problem auf; ist das an, auch die fehlerfreien (Name, Bereich, Zustand), bis 10 KB. Aus: nur Probleme und Anzahlen.",
           "poll_interval": "Wie oft Home Assistant WatchFor nach Neuigkeiten fragt (alle 60 s ≈ 1–2 Anfragen pro Minute).",
-          "restart_grace_minutes": "Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst.",
+          "restart_grace_minutes": "Die längste Wartezeit nach einem Neustart. Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst; es endet, sobald Home Assistant wieder da ist. Die Prüfungen bewerten, sobald alle Geräte, die vorher online waren, zurück sind, spätestens nach dieser Zeit.",
           "unavailable_minutes": "Der Gerätezustand zählt ein Gerät als ausgefallen, wenn es so lange nicht verfügbar ist.",
           "include_unknown": "Manche Integrationen zeigen „Unbekannt“ statt „Nicht verfügbar“, wenn ein Gerät ausgefallen ist.",
           "battery_threshold": "Eine Batterie mit diesem Stand oder weniger gilt als schwach.",
@@ -501,7 +499,10 @@
       "attribute_private": "Standortattribute (Breitengrad, Adresse, …) können nicht überwacht werden – sie würden dein Zuhause verlassen.",
       "target_required": "Wähle mindestens eine Entität, ein Gerät, einen Bereich, eine Etage, ein Label oder eine Integration.",
       "critical_above_low": "Eine kritische Grenze darf nicht höher sein als die Grenze für schwache Batterien.",
-      "safety_below_critical": "Die Grenze für Sicherheitssensoren darf nicht unter der kritischen Grenze liegen."
+      "safety_below_critical": "Die Grenze für Sicherheitssensoren darf nicht unter der kritischen Grenze liegen.",
+      "value_number": "Gib eine Zahl ein, z. B. 20 oder 4,5.",
+      "value_required": "Füll dieses Feld aus.",
+      "too_long": "Das ist zu lang. Bitte kürzen."
     },
     "abort": {
       "ai_done": "Nichts geändert. Die WatchFor-Tools bleiben für deinen KI-Assistenten verfügbar.",
@@ -559,12 +560,6 @@
         "state": "Das Ausgewählte ändert seinen Zustand",
         "automation": "Eine der ausgewählten Automationen läuft",
         "event": "Ein eigenes Ereignis wird ausgelöst"
-      }
-    },
-    "severity": {
-      "options": {
-        "warning": "Warnung",
-        "critical": "Kritisch"
       }
     },
     "watch_action": {
@@ -791,7 +786,7 @@
         "name": "Arbeitsspeicher"
       },
       "disk": {
-        "name": "Festplatte"
+        "name": "Datenträger"
       },
       "last_seen": {
         "name": "Zuletzt gesehen"
@@ -870,7 +865,7 @@
       "incident_resolved": "Sobald ein Vorfall gelöst wird",
       "went_offline": "Sobald der Server offline geht",
       "came_online": "Sobald der Server wieder online ist",
-      "disk_above": "Sobald die Festplattenbelegung den angegebenen Prozentwert übersteigt",
+      "disk_above": "Sobald die Datenträgerbelegung den angegebenen Prozentwert übersteigt",
       "watch_problem": "Sobald {entity_name} ein Problem meldet",
       "watch_ok": "Sobald {entity_name} wieder OK ist"
     },
@@ -882,7 +877,7 @@
       "has_open_incident": "Wenn der Monitor einen offenen Vorfall hat",
       "is_offline": "Wenn der Server offline ist",
       "is_online": "Wenn der Server online ist",
-      "disk_above": "Wenn die Festplattenbelegung über dem angegebenen Prozentwert liegt",
+      "disk_above": "Wenn die Datenträgerbelegung über dem angegebenen Prozentwert liegt",
       "watch_is_problem": "Wenn {entity_name} ein Problem meldet",
       "watch_is_ok": "Wenn {entity_name} OK ist"
     },
@@ -901,7 +896,7 @@
     },
     "extra_fields_descriptions": {
       "days": "Greift, wenn noch höchstens so viele Tage übrig sind (14 = zwei Wochen oder weniger).",
-      "percent": "Greift, wenn die Festplattenbelegung des Servers diesen Wert übersteigt.",
+      "percent": "Greift, wenn die Datenträgerbelegung des Servers diesen Wert übersteigt.",
       "duration": "Dauer des Wartungsfensters in Minuten. Währenddessen werden Alarme zurückgehalten.",
       "for": "Erst auslösen, wenn der Zustand mindestens so lange besteht."
     }

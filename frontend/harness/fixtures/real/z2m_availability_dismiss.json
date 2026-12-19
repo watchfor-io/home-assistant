@@ -1,0 +1,10 @@
+{
+  "request": {
+    "type": "watchfor/z2m/availability",
+    "entry_id": "01JFAKE0000000000000000001",
+    "action": "dismiss"
+  },
+  "result": {
+    "restart_required": false
+  }
+}

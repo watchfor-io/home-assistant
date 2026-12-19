@@ -7,8 +7,10 @@
  * the payload, so the tile moves every minute without a new status push.
  */
 
+import { statusWords } from "./status-words";
 import { css, html, type TemplateResult } from "lit";
 import { formatPercent, nf } from "./format";
+import { NBSP, nb } from "./nbsp";
 import type { HostStrings } from "./host-i18n";
 import { icon, ICONS } from "./icons";
 import type { HomeAssistant, WfEntry, WfHaHost } from "./types";
@@ -123,23 +125,44 @@ export function hostNeedsAttention(view: HostView | null): view is HostView {
 export function gbText(bytes: number | null | undefined, numLoc?: string): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
   const v = bytes / GIB;
-  return `${nf(numLoc, 0, v < 100 ? 1 : 0).format(v)} GB`;
+  // QA batch 8: never "0 GB" for something that is there: under a tenth says so.
+  if (v > 0 && v < 0.05) return `<${NBSP}${nb(nf(numLoc, 1, 1).format(0.1), "GB")}`;
+  return nb(nf(numLoc, 0, v < 100 ? 1 : 0).format(v), "GB");
+}
+
+/**
+ * The memory line, "3.3 of 8 GB used": the amount used without its unit (the total carries it). QA batch 9: the unit
+ * follows a no-break space, so it is dropped after any space (a plain " GB" no longer matched: "3.3 GB of 8 GB used").
+ */
+export function memUsedText(used: number | null | undefined, total: number | null | undefined, hs: Pick<HostStrings, "usedOf">, numLoc?: string): string {
+  if (used === null || used === undefined || !Number.isFinite(used) || !total) return "";
+  return hs.usedOf(gbText(used, numLoc).replace(/\s*GB$/, ""), gbText(total, numLoc));
+}
+
+/** QA batch 8: the database's size, "under 1 GB" in words below a gigabyte (its limit is set in whole GB). */
+export function dbText(bytes: number | null | undefined, hs: Pick<HostStrings, "underOneGb">, numLoc?: string): string {
+  if (typeof bytes === "number" && Number.isFinite(bytes) && bytes >= 0 && bytes < GIB) return hs.underOneGb;
+  return gbText(bytes, numLoc);
 }
 
 export function pctText(v: number | null | undefined, numLoc?: string, lang?: string): string {
-  return formatPercent(v ?? null, numLoc, lang) ?? "—";
+  // 0.7.1: no reading is said in words ("No report yet"), never a bare "—".
+  return formatPercent(v ?? null, numLoc, lang) ?? statusWords(lang).noReport;
 }
 
-/** "15 min", "1 h", "1 h 30 min" ("" for at once). */
+/** "15 min", "1 h", "1 h 30 min" ("" for at once): one value, never wrapped inside. */
 export function holdText(seconds: number): string {
   if (seconds <= 0) return "";
   const m = Math.round(seconds / 60);
-  if (m < 60) return `${Math.max(m, 1)} min`;
-  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+  if (m < 60) return nb(Math.max(m, 1), "min");
+  return m % 60 ? `${nb(Math.floor(m / 60), "h")}${NBSP}${nb(m % 60, "min")}` : nb(m / 60, "h");
 }
 
-/** What is wrong, in a few words: "Disk 92% full", "CPU at 95% · Disk 92% full". */
-export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string, lang?: string): string {
+/**
+ * What is wrong, in a few words: "Disk 92% full", "CPU at 95% · Disk 92% full". `short` (the tiles): the same words
+ * without the free space (QA 0.7.1, one phrase: a trim, never other words).
+ */
+export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string, lang?: string, short = false): string {
   const n = view.n;
   const l = view.host.limits;
   // QA: each problem names the limit it crossed ("Disk 65% full — over your 60% limit (153 GB free)").
@@ -149,34 +172,22 @@ export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string
       if (k === "host_disk") {
         const byPct = l && n.disk !== null && Math.round((n.disk ?? 0) * 10) / 10 >= l.disk_pct;
         const crossed = !l ? "" : byPct || !(l.disk_free_min_bytes > 0) ? over(pctText(l.disk_pct, numLoc, lang)) : ` — ${hs.underMin(gbText(l.disk_free_min_bytes, numLoc))}`;
-        const free = n.diskFree !== null ? ` (${hs.free(gbText(n.diskFree, numLoc))})` : "";
+        const free = !short && n.diskFree !== null ? ` (${hs.free(gbText(n.diskFree, numLoc))})` : "";
         return `${hs.headDisk(pctText(n.disk, numLoc, lang))}${crossed}${free}`;
       }
       if (k === "host_cpu") return `${hs.headCpu(pctText(n.cpu, numLoc, lang))}${over(l ? pctText(l.cpu_pct, numLoc, lang) : null)}`;
       if (k === "host_memory") return `${hs.headMem(pctText(n.mem, numLoc, lang))}${over(l ? pctText(l.mem_pct, numLoc, lang) : null)}`;
-      return `${hs.headDb(gbText(n.db, numLoc))}${over(l?.db_max_bytes ? gbText(l.db_max_bytes, numLoc) : null)}`;
+      return `${hs.headDb(dbText(n.db, hs, numLoc))}${over(l?.db_max_bytes ? gbText(l.db_max_bytes, numLoc) : null)}`;
     })
     .join(" · ");
 }
 
 /**
- * QA: the tiles' short form ("Disk 92% — over its limit"): the hero and Needs attention keep the whole sentence with
- * the limit and the free space.
+ * QA: the tiles' short form. QA 0.7.1 (one phrase): the hero's words trimmed, "Disk 92% full — over your 90% limit"
+ * (it said "Disk 92% — over its limit", other words); the hero and Needs attention add the free space.
  */
 export function hostProblemShort(view: HostView, hs: HostStrings, numLoc?: string, lang?: string): string {
-  const n = view.n;
-  const over = `${hs.overLimit.charAt(0).toLocaleLowerCase(lang)}${hs.overLimit.slice(1)}`;
-  return view.problems
-    .map((k) =>
-      k === "host_disk"
-        ? `${hs.disk} ${pctText(n.disk, numLoc, lang)} — ${over}`
-        : k === "host_cpu"
-          ? `${hs.cpu} ${pctText(n.cpu, numLoc, lang)} — ${over}`
-          : k === "host_memory"
-            ? `${hs.memory} ${pctText(n.mem, numLoc, lang)} — ${over}`
-            : `${hs.database} ${gbText(n.db, numLoc)} — ${over}`,
-    )
-    .join(" · ");
+  return hostProblemText(view, hs, numLoc, lang, true);
 }
 
 /** The headline's line under it: "Home Assistant host" (the free space is in the problem itself now). */
@@ -210,7 +221,7 @@ export function renderHostTile(view: HostView, hs: HostStrings, numLoc: string |
   return html`<button class="kpi host-tile tone-${tileTone(view)}" aria-haspopup="dialog" aria-label=${hs.tileLabel(values)} @click=${open}>
     <span class="k-top"><span class="k-icon">${icon(HOST_ICON)}</span><span class="k-title">${hs.tile}</span></span>
     ${unreadable
-      ? html`<span class="k-value">${view.host.unavailable ? hs.cantRead : "—"}</span><span class="k-sub">${why}</span>`
+      ? html`<span class="k-value">${view.host.unavailable ? hs.cantRead : statusWords(lang).noReport}</span><span class="k-sub">${why}</span>`
       : html`<span class="hbars" aria-hidden="true">
           ${rows.map(
             ([kind, label, v]) => html`<span class="hb tone-${barTone(view, kind, v)}">
@@ -252,7 +263,8 @@ export function hostMatches(view: HostView, words: readonly string[], hs: HostSt
 
 /**
  * The Host tile's bars, and the top row with six tiles: one row on a wide screen, 2 × 3 below ~1280 px, 3 × 2 on
- * a phone (never 5 + 1). Seven (with an expiring certificate): 4 + 3.
+ * a phone (never 5 + 1). Seven (with an expiring certificate): 4 + 3; in a narrow panel 3 + 3 + 1 and on a phone
+ * 2 + 2 + 2 + 1, the last a whole row.
  */
 export const hostStyles = css`
   .host-tile .hbars {
@@ -302,6 +314,15 @@ export const hostStyles = css`
   @container (max-width: 1040px) {
     .kpis.n6 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  /* 0.7.1: seven in a narrow panel: 3 + 3 and the last a whole row (four columns were too narrow for their words). */
+  @container (max-width: 760px) {
+    .kpis.n7 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .kpis.n7 > :last-child {
+      grid-column: 1 / -1;
     }
   }
   @container (max-width: 540px) {

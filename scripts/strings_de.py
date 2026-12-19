@@ -51,9 +51,6 @@ alive_description = "Alarmiert dich innerhalb von Minuten von außen, wenn Home 
 system_health_description = "Alarmiert, wenn Updates 2 Wochen lang warten, Reparaturen offen sind oder eine Integration nicht geladen werden kann."
 ignore_orphaned = "Geräte nicht laufender Integrationen ignorieren"
 ignore_orphaned_description = "Geräte einer deaktivierten, nicht geladenen oder entfernten Integration bleiben dauerhaft „Nicht verfügbar“: Das sind Überbleibsel, keine ausgefallenen Geräte."
-severity_description = (
-    "Kritische Alarme können dich laut alarmieren; Warnungen sind leiser."
-)
 mcp_section = {
     "advanced": {
         "name": "Erweitert: alle WatchFor-Tools",
@@ -251,6 +248,8 @@ S = {
             },
             "watch_details": {
                 "title": "Einstellungen der Bedingung",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Unter",
                     "above_value": "Über",
@@ -260,7 +259,6 @@ S = {
                     "for_minutes": "Dauert mindestens",
                     "stale_hours": "Keine Meldung seit mehr als",
                     "stale_basis": "Als Lebenszeichen gilt",
-                    "severity": "Dringlichkeit",
                 },
                 "data_description": {
                     "below_value": "Eine Zahl in der Einheit der Entität, z. B. 20 für 20 %.",
@@ -270,22 +268,21 @@ S = {
                     "attribute": "So, wie es in den Details der Entität unter „Attribute“ steht.",
                     "for_minutes": "Kurze Aussetzer ignorieren: Nur alarmieren, wenn es so lange anhält.",
                     "stale_basis": "Woran zu erkennen ist, dass die Entität noch lebt.",
-                    "severity": severity_description,
                 },
             },
             "watch_schedule": {
                 "title": "Tägliche Frist",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Frist (jeden Tag)",
                     "trigger": "Was passieren muss",
                     "for_minutes": "Nachfrist",
-                    "severity": "Dringlichkeit",
                 },
                 "data_description": {
                     "deadline": "In der Zeitzone von Home Assistant.",
                     "trigger": "Eine der ausgewählten Automationen läuft, das Ausgewählte ändert seinen Zustand oder ein eigenes Ereignis wird ausgelöst.",
                     "for_minutes": "WatchFor alarmiert so viele Minuten nach der Frist, wenn es dann immer noch nicht passiert ist.",
-                    "severity": severity_description,
                 },
             },
             "watch_event": {
@@ -408,7 +405,7 @@ S = {
                     "send_entity_ids": "Nur für Wächter, die WatchFor bewertet (Sensorgruppen): Die Berichte enthalten die Entitäts-ID jedes Sensors (z. B. binary_sensor.kitchen_leak), das hilft dem Support. Aus: nur ein nicht rückverfolgbarer Schlüssel (Namen werden weiter gesendet).",
                     "poll_interval": "Wie oft Home Assistant WatchFor nach Neuigkeiten fragt (alle 60 s ≈ 1–2 Anfragen pro Minute).",
                     "silence_minutes": "Der Wächter „Home Assistant online“ alarmiert, wenn WatchFor so lange nichts hört. Mit diesen Einstellungen und Ihrem Tarif alarmiert WatchFor nach etwa {alive_detect} Min. ohne Kontakt.",
-                    "restart_grace_minutes": "Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst.",
+                    "restart_grace_minutes": "Die längste Wartezeit nach einem Neustart. Ein geplanter Neustart öffnet ein Wartungsfenster dieser Länge, damit er keinen Alarm auslöst; es endet, sobald Home Assistant wieder da ist. Die Prüfungen bewerten, sobald alle Geräte, die vorher online waren, zurück sind, spätestens nach dieser Zeit.",
                     "unavailable_minutes": "Der Gerätezustand zählt ein Gerät als ausgefallen, wenn es so lange nicht verfügbar ist.",
                     "include_unknown": "Manche Integrationen zeigen „Unbekannt“ statt „Nicht verfügbar“, wenn ein Gerät ausgefallen ist.",
                     "battery_threshold": "Der Gerätezustand alarmiert, wenn eine Batterie darunter liegt.",
@@ -484,7 +481,6 @@ S = {
                 "event": "Ein eigenes Ereignis wird ausgelöst",
             }
         },
-        "severity": {"options": {"warning": "Warnung", "critical": "Kritisch"}},
         "watch_action": {
             "options": {
                 "edit": "Bearbeiten",
@@ -582,7 +578,7 @@ S = {
             "domain_expires": {"name": "Domainablauf"},
             "cpu": {"name": "CPU"},
             "memory": {"name": "Arbeitsspeicher"},
-            "disk": {"name": "Festplatte"},
+            "disk": {"name": "Datenträger"},
             "last_seen": {"name": "Zuletzt gesehen"},
         },
         "switch": {"monitoring": {"name": "Überwachung"}},
@@ -612,7 +608,7 @@ S = {
             "incident_resolved": "Sobald ein Vorfall gelöst wird",
             "went_offline": "Sobald der Server offline geht",
             "came_online": "Sobald der Server wieder online ist",
-            "disk_above": "Sobald die Festplattenbelegung den angegebenen Prozentwert übersteigt",
+            "disk_above": "Sobald die Datenträgerbelegung den angegebenen Prozentwert übersteigt",
             "watch_problem": "Sobald {entity_name} ein Problem meldet",
             "watch_ok": "Sobald {entity_name} wieder OK ist",
         },
@@ -624,7 +620,7 @@ S = {
             "has_open_incident": "Wenn der Monitor einen offenen Vorfall hat",
             "is_offline": "Wenn der Server offline ist",
             "is_online": "Wenn der Server online ist",
-            "disk_above": "Wenn die Festplattenbelegung über dem angegebenen Prozentwert liegt",
+            "disk_above": "Wenn die Datenträgerbelegung über dem angegebenen Prozentwert liegt",
             "watch_is_problem": "Wenn {entity_name} ein Problem meldet",
             "watch_is_ok": "Wenn {entity_name} OK ist",
         },
@@ -644,7 +640,7 @@ S = {
         # days/percent are shared by triggers and conditions: "Greift" fits both ("Löst aus" would not).
         "extra_fields_descriptions": {
             "days": "Greift, wenn noch höchstens so viele Tage übrig sind (14 = zwei Wochen oder weniger).",
-            "percent": "Greift, wenn die Festplattenbelegung des Servers diesen Wert übersteigt.",
+            "percent": "Greift, wenn die Datenträgerbelegung des Servers diesen Wert übersteigt.",
             "duration": "Dauer des Wartungsfensters in Minuten. Währenddessen werden Alarme zurückgehalten.",
             "for": "Erst auslösen, wenn der Zustand mindestens so lange besteht.",
         },
@@ -1458,6 +1454,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Neu verbinden, damit WatchFor dieses Zuhause hinzufügen kann: Öffne [WatchFor unter Einstellungen › Geräte & Dienste]({url}), wähle ⋮ › **Neu konfigurieren** und melde dich als Eigentümer oder Admin der Organisation an."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Gib eine Zahl ein, z. B. 20 oder 4,5."
+S["options"]["error"]["value_required"] = "Füll dieses Feld aus."
+S["options"]["error"]["too_long"] = "Das ist zu lang. Bitte kürzen."
 
 if __name__ == "__main__":
     write_language("de", S)

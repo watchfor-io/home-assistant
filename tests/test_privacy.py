@@ -159,7 +159,6 @@ async def test_flow_blocks_location_attributes_and_notes_privacy(
             "attribute": "latitude",
             "value": "1",
             "for_minutes": 0,
-            "severity": "warning",
         },
     )
     assert result["errors"] == {"attribute": "attribute_private"}
@@ -169,7 +168,6 @@ async def test_flow_blocks_location_attributes_and_notes_privacy(
             "attribute": "source",
             "value": "gps",
             "for_minutes": 0,
-            "severity": "warning",
         },
     )
     # The private variant of the confirm step carries the 🔒 note (translated).

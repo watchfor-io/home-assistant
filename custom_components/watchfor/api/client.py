@@ -9,7 +9,7 @@ library later without changes.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 import json
@@ -35,11 +35,14 @@ from .exceptions import (
     WatchForValidationError,
 )
 from .models import (
+    HOST_METRIC_RE,
     ExpiryInfo,
     Home,
+    HomeAlerting,
     HomeAlertRoute,
     HomeTestResult,
     Host,
+    HostMetrics,
     Incident,
     JsonDict,
     KeyIdentity,
@@ -67,6 +70,15 @@ MAX_RESPONSE_BYTES: Final = 5 * 1024 * 1024
 # The Prometheus export grows with every monitor (~12 lines each) and is
 # parsed line by line: a larger cap, still a cap.
 MAX_METRICS_BYTES: Final = 16 * 1024 * 1024
+# A host's metric series (``GET /hosts/{id}/metrics``): per-core and
+# per-interface rows of a large machine for 7 days stay well under this.
+MAX_HOST_METRICS_BYTES: Final = 4 * 1024 * 1024
+# The ranges WatchFor buckets a host's series for, and the most metric names
+# one request may ask for (the server refuses more).
+HOST_METRICS_RANGES: Final = ("1h", "6h", "24h", "7d", "30d")
+HOST_METRICS_MAX_NAMES: Final = 28
+# Machine-wide CPU series only (newer servers); an older one refuses it.
+PER_CORE_PARAM: Final = "per_core"
 # An error answer is only ever shown cut to 300 characters.
 MAX_ERROR_BODY_BYTES: Final = 64 * 1024
 READ_CHUNK: Final = 64 * 1024
@@ -235,6 +247,9 @@ class WatchForClient:
         self.request_count = 0
         self.rate_limit_remaining: int | None = None
         self.rate_limit_limit: int | None = None
+        # GET /hosts/{id}/metrics takes per_core (www #604); False once this
+        # server refused it as unknown (an older WatchFor), for good.
+        self.host_metrics_per_core_param = True
 
     @property
     def base_url(self) -> str:
@@ -261,6 +276,7 @@ class WatchForClient:
         headers: Mapping[str, str] | None = None,
         with_status: bool = False,
         max_bytes: int = MAX_RESPONSE_BYTES,
+        retries: int | None = None,
     ) -> Any:
         """Send a request with retries and map errors to exceptions.
 
@@ -268,8 +284,10 @@ class WatchForClient:
         WatchFor answers a repeat with the first answer. ``with_status``:
         ``(status, body)`` instead of the body. Redirects are never followed
         (the key goes only to this server); an answer over ``max_bytes`` or
-        a body that is not JSON is a WatchForError.
+        a body that is not JSON is a WatchForError. ``retries``: this call's
+        own (0: one attempt, no waiting); None: the client's.
         """
+        max_retries = self._max_retries if retries is None else retries
         method = method.upper()
         url = f"{self.base_url}{path}"
         attempt = 0
@@ -318,7 +336,7 @@ class WatchForClient:
                     retry_after = _retry_after(resp)
                     status = resp.status
             except (TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
-                if attempt <= self._max_retries and idempotent:
+                if attempt <= max_retries and idempotent:
                     await asyncio.sleep(self._backoff(attempt, None))
                     continue
                 raise WatchForConnectionError(
@@ -328,7 +346,7 @@ class WatchForClient:
             may_retry = status in SAFE_RETRY_STATUSES or (
                 status in RETRY_STATUSES and idempotent
             )
-            if may_retry and attempt <= self._max_retries:
+            if may_retry and attempt <= max_retries:
                 wait = self._backoff(attempt, retry_after)
                 if wait <= self._max_retry_wait:
                     _LOGGER.debug(
@@ -595,6 +613,59 @@ class WatchForClient:
             async for row in self._paginate("/hosts", {}, max_items=max_items)
         ]
 
+    @staticmethod
+    def host_path(host_id: str, *rest: str) -> str:
+        """``/hosts/{id}`` (and what follows it), the id escaped."""
+        return "/".join(("/hosts", quote(host_id, safe=""), *rest))
+
+    async def get_host_metrics(
+        self,
+        host_id: str,
+        range_key: str,
+        metrics: Sequence[str],
+        *,
+        per_core: bool = True,
+    ) -> HostMetrics:
+        """Bucketed series of one host (``GET /hosts/{id}/metrics``).
+
+        ``range_key`` is one of 1h, 6h, 24h, 7d, 30d; ``metrics`` the agent's
+        metric names (1–28). Anything else is refused before it is sent.
+        ``per_core=False`` asks for the machine-wide CPU series only
+        (``per_core=false``). A server from before that parameter refuses it
+        (400 naming it): asked again once without it, and never sent to this
+        server again; the per-core rows then come back and the caller keeps
+        the machine-wide ones.
+        """
+        if range_key not in HOST_METRICS_RANGES:
+            raise WatchForValidationError(f"Unknown range {range_key[:20]!r}")
+        names = list(dict.fromkeys(metrics))
+        if not names or len(names) > HOST_METRICS_MAX_NAMES:
+            raise WatchForValidationError("Between 1 and 28 metric names")
+        if not all(HOST_METRIC_RE.fullmatch(name) for name in names):
+            raise WatchForValidationError("Not a metric name")
+        path = self.host_path(host_id, "metrics")
+        params: dict[str, str | int] = {"metrics": ",".join(names), "range": range_key}
+        if not per_core and self.host_metrics_per_core_param:
+            try:
+                return HostMetrics.from_api(
+                    await self.request(
+                        "GET",
+                        path,
+                        params={**params, "per_core": "false"},
+                        max_bytes=MAX_HOST_METRICS_BYTES,
+                    )
+                )
+            except WatchForValidationError as err:
+                if err.status != 400 or PER_CORE_PARAM not in err.message:
+                    raise
+                _LOGGER.debug("WatchFor doesn't know per_core yet; not sending it")
+                self.host_metrics_per_core_param = False
+        return HostMetrics.from_api(
+            await self.request(
+                "GET", path, params=params, max_bytes=MAX_HOST_METRICS_BYTES
+            )
+        )
+
     # --------------------------------------------------------------- incidents
 
     async def list_incidents(
@@ -774,12 +845,23 @@ class WatchForClient:
             "DELETE", f"/homes/{quote(home_id, safe='')}", expect_json=False
         )
 
-    async def put_home_checks(self, home_id: str, checks: list[dict[str, Any]]) -> None:
-        """Tell WatchFor the complete list of checks (``PUT /homes/{id}/checks``)."""
+    async def put_home_checks(
+        self,
+        home_id: str,
+        checks: list[dict[str, Any]],
+        *,
+        retries: int | None = None,
+    ) -> None:
+        """Tell WatchFor the complete list of checks (``PUT /homes/{id}/checks``).
+
+        ``retries``: as ``request`` (0: one attempt, the caller tries again
+        with the list as it is then).
+        """
         await self.request(
             "PUT",
             f"/homes/{quote(home_id, safe='')}/checks",
             json_body={"checks": checks},
+            retries=retries,
         )
 
     async def home_test_alert(
@@ -797,6 +879,22 @@ class WatchForClient:
         """Who would be told of a Safety problem (``GET …/alert-route``)."""
         return HomeAlertRoute.from_api(
             await self.request("GET", f"/homes/{quote(home_id, safe='')}/alert-route")
+        )
+
+    async def get_home_alerting(
+        self, home_id: str, *, retry: bool = True
+    ) -> HomeAlerting:
+        """The urgency WatchFor alerts with, per check (``GET …/alerting``).
+
+        ``retry=False``: one attempt (a caller that reads it again later
+        anyway, and must not wait through the retries).
+        """
+        return HomeAlerting.from_api(
+            await self.request(
+                "GET",
+                f"/homes/{quote(home_id, safe='')}/alerting",
+                retries=None if retry else 0,
+            )
         )
 
     async def start_home_alert_route(self, home_id: str, kind: str) -> JsonDict:

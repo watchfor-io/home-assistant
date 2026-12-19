@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 import json
 import secrets
@@ -35,9 +35,10 @@ from homeassistant.helpers import (
     entity_registry as er,
     issue_registry as ir,
 )
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_WATCHES, DOMAIN, LOGGER, page_link
+from .const import CONF_WATCHES, DOMAIN, LOGGER, SIGNAL_STATUS_UPDATED, page_link
 from .watches import WatchSpec, explicit_entities
 from .zigbee import KIND_Z2M, async_find_coordinators
 
@@ -291,8 +292,17 @@ class Z2mAvailability:
         info = parse_info(msg.payload)
         if info is None:
             return
+        changed = info != self.info
         self.info = info
         self.sync_issue()
+        if changed:
+            # The card's tip at once. Only what the tip reads: bridge/info
+            # also changes as devices join or the network map runs.
+            self._status_changed()
+
+    @callback
+    def _status_changed(self) -> None:
+        async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED)
 
     @property
     def state(self) -> str | None:
@@ -349,6 +359,7 @@ class Z2mAvailability:
         """Not now: hide the tip and the issue (kept until it changes)."""
         if ir.async_get(self.hass).async_get_issue(DOMAIN, self.issue_id) is not None:
             ir.async_ignore_issue(self.hass, DOMAIN, self.issue_id, True)
+            self._status_changed()
 
     def facts(self) -> dict[str, Any] | None:
         """For the card's tip (None when there's nothing to offer)."""
@@ -408,6 +419,7 @@ class Z2mAvailability:
         )
         self._log(f"Zigbee2MQTT Availability turned on by {who}")
         self.sync_issue()
+        self._status_changed()
         return restart
 
     async def async_restart(self, who: str) -> None:
@@ -421,6 +433,12 @@ class Z2mAvailability:
                 heartbeats.plan_quiet(quiet)
         await self._request("restart", {})
         self._log(f"Zigbee2MQTT restarted by {who} (planned: no alerts for 5 minutes)")
+        if self.info is not None and self.info.restart_required:
+            # Restarted as asked: no longer waiting for one (bridge/info
+            # confirms it once Zigbee2MQTT is back, about 30 s on).
+            self.info = replace(self.info, restart_required=False)
+            self.sync_issue()
+        self._status_changed()
 
     def _log(self, message: str) -> None:
         LOGGER.info(message)

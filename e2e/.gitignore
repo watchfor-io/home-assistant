@@ -1,0 +1,4 @@
+# Each run: the Home Assistant config, its owner credentials (ha-test.env), logs and results.
+.run/
+# Private names for the fixture scrubbers (see frontend/harness/fixtures/scrub.mjs); local only.
+mock/private-patterns.txt

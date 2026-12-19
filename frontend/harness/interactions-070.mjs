@@ -174,7 +174,8 @@ for (const [lang, word] of [
   check("the headline names them in their own words", head.includes("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours") && !/integration failing/.test(head), head);
   const tile = card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" });
   const sub = await text(tile.locator(".k-sub"));
-  check("the Home health tile's line too", sub === "System health: Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", sub);
+  // QA 0.7.1 batch 9 (one phrase): named as the hero names it ("System health — …").
+  check("the Home health tile's line too", sub === "System health — Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", sub);
   const wtile = await text(hh.locator('button.wtile[data-watch="system_health"] .ws'));
   check("…and System health's own tile", wtile === "Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", wtile);
   const row = await text(card(pg, 2).locator(".att-row", { hasText: "System health" }).first());
@@ -212,7 +213,8 @@ for (const [lang, word] of [
     if (a?.cls?.includes("more-names")) reached = a;
   }
   check("Tab reaches +2 more", !!reached);
-  check("…its accessible name lists the hidden names", reached?.label === "+2 more: Shed door, Greenhouse heater", reached?.label ?? "");
+  // (The NBSP batch keeps "+2 more" together with a no-break space: the same words.)
+  check("…its accessible name lists the hidden names", reached?.label?.replace(/\u00a0/g, " ") === "+2 more: Shed door, Greenhouse heater", reached?.label ?? "");
   check("…the tooltip shows on focus", await tip.isVisible());
   check("…and names them", (await text(tip)) === "Shed door, Greenhouse heater", await text(tip));
   check("…described by its tooltip", (await more.getAttribute("aria-describedby")) === (await tip.getAttribute("id")));
@@ -301,17 +303,20 @@ for (const [lang, word] of [
 
 // ---------------------------------------------------------------- QA: a watch of your own, edited in the panel
 {
-  // Its sensors are gone: "Edit this watch" opens its sensor picker (stays in its dialog).
+  // Its sensors are gone: the sensor picker stays in its dialog (Replace…); 0.7.1: "Edit this watch" opens its editor.
   const pg = await open("scenario=owner&variant=gone050");
   const hh = card(pg, 2);
   await hh.locator("button.wtile", { hasText: "Water leak" }).first().click();
   await pg.waitForTimeout(500);
   const det = hh.locator("watchfor-detail");
+  await det.locator("watchfor-gone").getByRole("button", { name: "Replace…" }).first().click();
+  await pg.waitForTimeout(500);
+  const pick = det.locator("watchfor-gone .pick");
+  check("gone sensors: the sensor picker, in its dialog", (await pick.count()) === 1 && (await pick.isVisible()));
   await det.getByRole("button", { name: "Edit this watch" }).click();
   await pg.waitForTimeout(700);
-  const pick = det.locator("watchfor-gone .pick");
-  check("gone sensors: Edit this watch → its sensor picker, open", (await pick.count()) === 1 && (await pick.isVisible()));
-  check("…no settings dialog, still in the panel", (await hh.locator("watchfor-settings dialog[open]").count()) === 0 && (await pg.evaluate(() => location.pathname)) === "/harness/index.html");
+  const ed = hh.locator("watchfor-settings dialog[open] watchfor-watch-editor");
+  check("…Edit this watch → its editor, still in the panel", (await ed.count()) === 1 && (await pg.evaluate(() => location.pathname)) === "/harness/index.html");
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
   // The Watches list: that watch's row offers its sensor picker; only Something else leaves.

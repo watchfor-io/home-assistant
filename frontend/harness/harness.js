@@ -2,6 +2,7 @@
 import "./ha-icon.js";
 import "../watchfor-card.js";
 import { createHass } from "./mock.js";
+import { statusId } from "./real-shapes.js";
 
 const q = new URLSearchParams(location.search);
 const view = q.get("view") || "overview";
@@ -62,6 +63,8 @@ function grid(children, cls = "") {
 // HA-like chrome (sidebar + toolbar with view tabs) so v2 screenshots show real proportions.
 function haChrome(active, tabs) {
   document.body.classList.add("ha-chrome");
+  // ?sidebar=0: Home Assistant's sidebar "always hidden" (the view gets the window's whole width).
+  if (q.get("sidebar") === "0") document.body.classList.add("no-sidebar");
   const side = document.createElement("nav");
   side.className = "ha-sidebar";
   side.setAttribute("aria-hidden", "true");
@@ -83,16 +86,46 @@ async function renderStrategy(viewIdx) {
   // The Certificates tab stays once it was generated, even if every certificate monitor is later deleted.
   const view = cfg.views[viewIdx] ?? { title: "Certificates & domains", sections: [{ cards: [{ type: "custom:watchfor-panel-card", part: "certificates" }] }] };
   haChrome(viewIdx, [...cfg.views.map((v) => v.title), ...(cfg.views[viewIdx] ? [] : [view.title])]);
-  root.className = "sections-view";
-  for (const section of view.sections) {
-    for (const cc of section.cards) {
-      const el = document.createElement(cc.type.replace("custom:", ""));
-      el.setConfig(cc);
-      el.hass = hass;
-      root.append(el);
+  root.className = q.get("wide") === "1" ? "sections-view wide" : "sections-view";
+  const mount = (view) => {
+    for (const section of view.sections) {
+      for (const cc of section.cards) {
+        const el = document.createElement(cc.type.replace("custom:", ""));
+        el.setConfig(cc);
+        el.hass = hass;
+        root.append(el);
+      }
     }
-  }
+  };
+  mount(view);
   window.__strategyConfig = cfg;
+  // As Home Assistant's dashboard panel (2026.12): every change hands it a new hass; it asks the strategy's
+  // shouldRegenerate (2026.7+), else compares its registry dependencies (?nohook=1: an HA without the hook), and 200 ms
+  // later builds every card anew, an open dialog in one of them gone with it.
+  let regen;
+  globalThis.__hassChanged = (patch) => {
+    const old = { ...hass };
+    Object.assign(hass, patch);
+    window.__hassChecks = (window.__hassChecks ?? 0) + 1;
+    const again = Strategy.shouldRegenerate && q.get("nohook") !== "1"
+      ? Strategy.shouldRegenerate({ type: "custom:watchfor" }, old, hass)
+      : Strategy.registryDependencies.some((k) => old[k] !== hass[k]);
+    for (const el of root.children) el.hass = hass;
+    if (!again) return;
+    clearTimeout(regen);
+    regen = setTimeout(async () => {
+      const next = await Strategy.generate({ type: "custom:watchfor" }, hass);
+      window.__regenerated = (window.__regenerated ?? 0) + 1;
+      root.replaceChildren();
+      mount(next.views[viewIdx] ?? view);
+      window.__strategyConfig = next;
+    }, 200);
+  };
+  // An entity renamed or added anywhere in Home Assistant (this panel, another tab, an integration).
+  globalThis.__registryChanged = () => {
+    window.__registryChanges = (window.__registryChanges ?? 0) + 1;
+    globalThis.__hassChanged({ entities: { ...hass.entities } });
+  };
 }
 
 const views = {
@@ -185,4 +218,5 @@ const views = {
 };
 
 await views[view]?.();
-window.__wf = { hassCache, ready: true };
+// statusId: a watch of your own's status id ("watch_<12 hex>", real-shapes.js), for checks that run in the page.
+window.__wf = { hassCache, ready: true, statusId };

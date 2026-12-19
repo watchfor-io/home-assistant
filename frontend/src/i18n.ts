@@ -8,6 +8,7 @@ import { pl } from "./lang/pl";
 import { pt } from "./lang/pt";
 import { ptBR } from "./lang/pt-BR";
 import { plural } from "./plural";
+import { gluedOnce } from "./nbsp";
 
 /** Home Assistant language codes the card has strings for ("pt" is Portugal, "pt-BR" Brazil). */
 export type Lang = "en" | "lt" | "de" | "nl" | "fr" | "pl" | "es" | "pt" | "pt-BR";
@@ -55,6 +56,8 @@ export interface Strings {
   incident: string;
   severityCritical: string;
   severityWarning: string;
+  /** QA batch 8: an "info" incident (a low battery), amber like a warning but called what it is. */
+  severityInfo: string;
   acknowledged: string;
   acknowledge: string;
   acknowledging: string;
@@ -229,6 +232,33 @@ export interface Strings {
   resolvedAgo(ago: string): string;
   recentBackup: string;
   lastBackup(ago: string): string;
+  /**
+   * QA 0.7.1 (real HA): Backups' item by its state code (watches.py), mid-sentence ("Backups — automatic backups not
+   * set up"); a row or a tile capitalizes it. "too_old" says lastBackup(ago).
+   */
+  backupNotSetUp: string;
+  backupNever: string;
+  backupFailed: string;
+  /**
+   * QA 0.7.1 batch 10: the Zigbee coordinator's item by its state code (zigbee.py), mid-sentence, the coordinator by its
+   * name: "Zigbee2MQTT Bridge offline"; "unavailable" (Zigbee2MQTT or its broker away) "Zigbee2MQTT Bridge: no status
+   * from Zigbee2MQTT". "since 18:59" follows where the line has room for times.
+   */
+  coordinatorOffline(name: string): string;
+  coordinatorUnavailable(name: string): string;
+  /** zigbee.py mqtt_not_loaded: the Zigbee2MQTT bridge's MQTT integration isn't running (describe.py zigbee_mqtt_not_loaded). */
+  coordinatorMqttNotLoaded(name: string): string;
+  /** zigbee.py no_entity: the bridge's Connection state sensor is missing or disabled (describe.py zigbee_no_entity). */
+  coordinatorNoEntity(name: string): string;
+  /** zigbee.py not_loaded: ZHA isn't running (describe.py zigbee_not_loaded; the radio's question stays in its reason). */
+  coordinatorNotLoaded(name: string): string;
+  /** zigbee.py repair: ZHA reports a problem in Repairs (describe.py zigbee_repair). */
+  coordinatorRepair(name: string): string;
+  /**
+   * QA 0.7.1 batch 10: the open incidents the hero doesn't name (each one it names says its own: "(incident open)"):
+   * "1 other open incident, not acknowledged", "2 other open incidents, all acknowledged".
+   */
+  headIncidentsOther(n: number, acked: number): string;
   tipFlash: string;
   tipAnnounce: string;
   tipBattery: string;
@@ -455,6 +485,7 @@ const en: Strings = {
   incident: "Incident",
   severityCritical: "Critical",
   severityWarning: "Warning",
+  severityInfo: "Info",
   acknowledged: "Acknowledged",
   acknowledge: "Acknowledge",
   acknowledging: "Acknowledging…",
@@ -734,6 +765,17 @@ const en: Strings = {
   resolvedAgo: (ago) => `resolved ${ago}`,
   recentBackup: "Backups OK",
   lastBackup: (ago) => `last backup ${ago}`,
+  backupNotSetUp: "automatic backups not set up",
+  backupNever: "no backup yet",
+  backupFailed: "last backup failed",
+  coordinatorOffline: (name) => `${name} offline`,
+  coordinatorUnavailable: (name) => `${name}: no status from Zigbee2MQTT`,
+  coordinatorMqttNotLoaded: (name) => `${name}: MQTT integration not running`,
+  coordinatorNoEntity: (name) => `${name}: Connection state sensor missing or disabled`,
+  coordinatorNotLoaded: (name) => `${name} not running`,
+  coordinatorRepair: (name) => `${name} reports a problem`,
+  headIncidentsOther: (n, acked) =>
+    `${n} other open ${plural("en", n, { one: "incident", other: "incidents" })}${acked === n ? (n === 1 ? ", acknowledged" : ", all acknowledged") : acked ? `, ${n - acked} not acknowledged` : ", not acknowledged"}`,
   tipFlash: "Flash your lights when a website goes down",
   tipAnnounce: "Say it on your speaker when a monitor goes down",
   tipBattery: "Get warned before a battery runs flat",
@@ -1047,6 +1089,7 @@ const lt: Strings = {
   incident: "Incidentas",
   severityCritical: "Kritinis",
   severityWarning: "Įspėjimas",
+  severityInfo: "Informacija",
   acknowledged: "Perimtas",
   acknowledge: "Perimti",
   acknowledging: "Perimama…",
@@ -1324,6 +1367,17 @@ const lt: Strings = {
   resolvedAgo: (ago) => `išspręsta ${ago}`,
   recentBackup: "Atsarginės kopijos tvarkoje",
   lastBackup: (ago) => `paskutinė kopija ${ago}`,
+  backupNotSetUp: "automatinės atsarginės kopijos neįjungtos",
+  backupNever: "dar nėra nė vienos kopijos",
+  backupFailed: "paskutinė kopija nepavyko",
+  coordinatorOffline: (name) => `${name} be ryšio`,
+  coordinatorUnavailable: (name) => `${name}: Zigbee2MQTT nepraneša būsenos`,
+  coordinatorMqttNotLoaded: (name) => `${name}: neveikia MQTT integracija`,
+  coordinatorNoEntity: (name) => `${name}: jutiklis „Connection state“ pašalintas ar išjungtas`,
+  coordinatorNotLoaded: (name) => `${name} neveikia`,
+  coordinatorRepair: (name) => `${name} praneša apie problemą`,
+  headIncidentsOther: (n, acked) =>
+    `dar ${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })}${acked === n ? (n === 1 ? ", perimtas" : ", visi perimti") : acked ? `, neperimta: ${n - acked}` : n === 1 ? ", neperimtas" : ", neperimti"}`,
   tipFlash: "Sumirksėkite šviesomis, kai svetainė nustoja veikti",
   tipAnnounce: "Tegul garsiakalbis praneša, kai monitorius nustoja veikti",
   tipBattery: "Gaukite įspėjimą, kol baterija neišsikrovė",
@@ -1579,6 +1633,9 @@ export function pickLang(language: string | undefined): Lang {
   return Object.prototype.hasOwnProperty.call(DICTS, base) ? (base as Lang) : "en";
 }
 
+const glued = gluedOnce<Strings>();
+
+/** The card's strings in `language`, every count and "just now" in them joined to its unit (nbsp.ts). */
 export function strings(language: string | undefined): Strings {
-  return DICTS[pickLang(language)];
+  return glued(DICTS[pickLang(language)]);
 }

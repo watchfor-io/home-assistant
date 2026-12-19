@@ -194,6 +194,24 @@ describe("the hero says a certificate once (QA)", () => {
     expect(withoutRepeatedNoun("shop.maplestreet.studio certificate", what)).toBe("shop.maplestreet.studio");
     expect(withoutRepeatedNoun("Shop", what)).toBe("Shop");
     expect(withoutRepeatedNoun("certificate", what)).toBe("certificate");
+    expect(withoutRepeatedNoun("example.lt domain", heroWords("en").domainIn(20))).toBe("example.lt");
+    expect(withoutRepeatedNoun("boutique certificat", heroWords("fr").certIn(9))).toBe("boutique");
+    expect(withoutRepeatedNoun("Shop certificate", "Down · HTTP 503")).toBe("Shop certificate");
+  });
+
+  it("QA batch 8: a name ending in a status word stays whole", async () => {
+    const { withoutRepeatedNoun } = await import("../src/hero-words");
+    expect(withoutRepeatedNoun("qa071 down", "Down · nothing-here.example.invalid")).toBe("qa071 down");
+    expect(withoutRepeatedNoun("qa071 up", "Down · status.example.net")).toBe("qa071 up");
+    for (const [name, what] of [
+      ["Router offline", "Offline"],
+      ["API up", "Up · 120 ms"],
+      ["Shop paused", "Paused"],
+      ["Garage unknown", "Unknown"],
+      ["Sandėlis neveikia", "Neveikia · HTTP 503"],
+    ] as const) {
+      expect(withoutRepeatedNoun(name, what)).toBe(name);
+    }
   });
 });
 
@@ -227,9 +245,12 @@ describe("an alarm that stands while its sensor can't report (0.7, contract v3.2
       { entity_id: "binary_sensor.a", name: "A", since: "2026-12-19T03:05:00Z" },
       { entity_id: "binary_sensor.b", name: "B", since: "2026-12-19T03:01:00Z" },
     ] } as unknown as WfWatch;
-    expect(alarmOffline(w)).toEqual({ count: 2, since: "2026-12-19T03:01:00.000Z", last: null });
+    // 0.7.1 QA: all of them offline (none online without a number).
+    const all = { count: 2, since: "2026-12-19T03:01:00.000Z" };
+    expect(alarmOffline(w)).toEqual({ ...all, last: null, offline: all, noReading: null });
     expect(alarmOffline({ ...w, alarm_offline: null })).toBeNull();
-    expect(alarmOffline({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] })).toEqual({ count: 1, since: null, last: null });
+    const one = { count: 1, since: null };
+    expect(alarmOffline({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] })).toEqual({ ...one, last: null, offline: one, noReading: null });
     // Never "can't check": the alarm stands.
     expect(cantCheck(w, Date.parse("2026-12-19T04:00:00Z"))).toBe(false);
   });
@@ -263,6 +284,19 @@ describe("one certificate counts once everywhere (QA: hero = badge = tiles)", ()
     expect([...repeated].map((k) => k.split(":").pop())).toEqual(["cert"]);
     // Shop, and the api certificate nobody else names: two things, as the hero and Needs attention say.
     expect(computeKpis(b).monitors.warn).toBe(2);
+  });
+
+  it("the site's row names the certificate monitor folded into it (0.7.1); nothing else does", async () => {
+    const { foldedInto } = await import("../src/overview");
+    const b = baseFor(payload(certEntry()), { tags: [] }, t, "en", "en")!;
+    const by = (id: string) => b.items.find((i) => i.kind === "monitors" && i.id === id)!;
+    expect(foldedInto(b, by("shop")).map((i) => i.name)).toEqual(["shop.maplestreet.studio certificate"]);
+    expect(foldedInto(b, by("cert"))).toEqual([]);
+    expect(foldedInto(b, by("api"))).toEqual([]);
+    expect(foldedInto(b, by("web"))).toEqual([]);
+    // With its own incident it is its own row: nothing folded.
+    const own = baseFor(payload(certEntry(true)), { tags: [] }, t, "en", "en")!;
+    expect(foldedInto(own, own.items.find((i) => i.kind === "monitors" && i.id === "shop")!)).toEqual([]);
   });
 
   it("never folds one with its own incident, or one that is down: it keeps its row and its count", async () => {

@@ -153,25 +153,25 @@ async def test_add_watch_requires_target(
     [
         (
             "above",
-            {"above_value": "25", "for_minutes": 5, "severity": "critical"},
-            {"value": "25", "for_minutes": 5.0, "severity": "critical"},
+            {"above_value": "25", "for_minutes": 5},
+            {"value": "25", "for_minutes": 5.0},
             "Alert me if Garage temperature goes above 25 °C for 5 min",
         ),
         (
             "below",
-            {"below_value": "10", "for_minutes": 0, "severity": "warning"},
+            {"below_value": "10", "for_minutes": 0},
             {"value": "10"},
             "Alert me if Garage temperature drops below 10 °C",
         ),
         (
             "state_is",
-            {"state": "open", "for_minutes": 2, "severity": "warning"},
+            {"state": "open", "for_minutes": 2},
             {"value": "open"},
             "Alert me if Garage temperature is open for 2 min",
         ),
         (
             "state_not",
-            {"state": "on", "for_minutes": 0, "severity": "warning"},
+            {"state": "on", "for_minutes": 0},
             {"value": "on"},
             "Alert me if Garage temperature is not on",
         ),
@@ -181,20 +181,19 @@ async def test_add_watch_requires_target(
                 "attribute": "mode",
                 "value": "eco",
                 "for_minutes": 0,
-                "severity": "warning",
             },
             {"attribute": "mode", "value": "eco"},
             "Alert me if Garage temperature has mode = “eco”",
         ),
         (
             "stale",
-            {"stale_hours": 6, "stale_basis": "last_changed", "severity": "warning"},
+            {"stale_hours": 6, "stale_basis": "last_changed"},
             {"stale_hours": 6.0, "stale_basis": "last_changed"},
             "Alert me if Garage temperature has not reported for 6 h",
         ),
         (
             "unavailable",
-            {"for_minutes": 15, "severity": "warning"},
+            {"for_minutes": 15},
             {"for_minutes": 15.0},
             "Alert me if Garage temperature is unavailable or unknown for 15 min",
         ),
@@ -250,6 +249,9 @@ async def test_add_watch_conditions(
     assert new["target"] == {"entity_id": ["sensor.garage_temperature"]}
     for key, value in stored.items():
         assert new[key] == value
+    # QA 0.7.1: how urgent isn't asked (WatchFor sets it per group); the step
+    # says so, with a link to the home's Alerting.
+    assert "severity" not in new
     # One of the home's checks now; never a monitor of its own.
     assert _checks(mock_client)[f"watch_{new['id']}"] == "Garage"
     mock_client.create_monitor.assert_not_called()
@@ -265,7 +267,6 @@ async def test_add_watch_conditions(
                 "deadline": "06:30:00",
                 "trigger": "automation",
                 "for_minutes": 10,
-                "severity": "warning",
             },
             None,
             "Alert me if any of the selected entities (none match yet) has not run by 06:30"
@@ -276,7 +277,6 @@ async def test_add_watch_conditions(
                 "deadline": "21:05",
                 "trigger": "event",
                 "for_minutes": 10,
-                "severity": "critical",
             },
             ("watch_event", {"event_type": " backup_done "}),
             "Alert me if “backup_done” has not fired by 21:05 every day",
@@ -299,7 +299,7 @@ async def test_add_happens_by_watch(
     # Only the fields that matter; no seconds in the time picker.
     assert result["step_id"] == "watch_schedule"
     schema = _schema(result)
-    assert set(schema) == {"deadline", "trigger", "for_minutes", "severity"}
+    assert set(schema) == {"deadline", "trigger", "for_minutes"}
     # Nothing picked: the default is a custom event.
     assert schema["trigger"].default() == "event"
     deadline = result["data_schema"].schema[schema["deadline"]]
@@ -344,7 +344,7 @@ async def test_door_watch_picks_real_states(
     )
     assert result["step_id"] == "watch_details"
     schema = _schema(result)
-    assert set(schema) == {"state", "for_minutes", "severity", "gone_action"}
+    assert set(schema) == {"state", "for_minutes", "gone_action"}
     picker = result["data_schema"].schema[schema["state"]]
     # Bound to the picked entity: the UI lists its real states, translated.
     assert picker.serialize()["selector"]["state"]["entity_id"] == (
@@ -352,9 +352,7 @@ async def test_door_watch_picks_real_states(
     )
     assert schema["state"].default() == "on"
     assert schema["for_minutes"].default() == 10
-    result = await _configure(
-        hass, result, {"state": "on", "for_minutes": 10, "severity": "warning"}
-    )
+    result = await _configure(hass, result, {"state": "on", "for_minutes": 10})
     assert result["step_id"] == "watch_confirm"
     await _finish(hass, await _configure(hass, result, {}))
     assert init_integration.options["watches"][-1]["value"] == "on"
@@ -415,7 +413,6 @@ async def test_happens_by_automation_and_state(
             "deadline": "07:15:00",
             "trigger": "state",
             "for_minutes": 5,
-            "severity": "warning",
         },
     )
     assert result["step_id"] == "watch_state_to"
@@ -451,7 +448,6 @@ async def test_happens_by_automation_and_state(
             "deadline": "07:15",
             "trigger": "state",
             "for_minutes": 5,
-            "severity": "warning",
         },
     )
     assert _schema(result)["state"].description == {"suggested_value": "off"}
@@ -475,7 +471,7 @@ async def test_add_watch_integration_only(
         {"name": "All Zigbee", "condition": "unavailable", "integration": "zha"},
     )
     assert result["step_id"] == "watch_details"
-    result = await _configure(hass, result, {"for_minutes": 30, "severity": "warning"})
+    result = await _configure(hass, result, {"for_minutes": 30})
     assert result["description_placeholders"]["count"] == "1 entity"
     await _finish(hass, await _configure(hass, result, {}))
     assert init_integration.options["watches"][-1]["integration"] == "zha"
@@ -500,7 +496,7 @@ async def test_add_watch_read_only(
             "condition": "unavailable",
         },
     )
-    result = await _configure(hass, result, {"for_minutes": 5, "severity": "warning"})
+    result = await _configure(hass, result, {"for_minutes": 5})
     await _finish(hass, await _configure(hass, result, {}))
     assert len(mock_config_entry.options["watches"]) == 2
     mock_client.create_monitor.assert_not_called()
@@ -538,9 +534,7 @@ async def test_edit_watch(
         },
     )
     assert _schema(result)["above_value"].default() == "-12"
-    result = await _configure(
-        hass, result, {"above_value": "-15", "for_minutes": 10, "severity": "critical"}
-    )
+    result = await _configure(hass, result, {"above_value": "-15", "for_minutes": 10})
     await _finish(hass, await _configure(hass, result, {}))
 
     watches = init_integration.options["watches"]

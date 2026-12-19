@@ -1,0 +1,52 @@
+{
+  "request": {
+    "type": "watchfor/watches/update",
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch_id": "watch_aeab70d0a700",
+    "watch": {
+      "id": "watch_aeab70d0a700",
+      "name": "Freezer too warm",
+      "target": {
+        "entity_id": [
+          "sensor.freezer_thermometer_temperature"
+        ]
+      },
+      "integration": "",
+      "condition": "above",
+      "value": "-12",
+      "attribute": "",
+      "for_minutes": 20,
+      "stale_hours": 24,
+      "stale_basis": "last_reported",
+      "deadline": "07:00",
+      "trigger": "state",
+      "event_type": "",
+      "severity": "critical",
+      "gone_action": "default"
+    }
+  },
+  "result": {
+    "saved": true,
+    "watch": {
+      "id": "watch_aeab70d0a700",
+      "name": "Freezer too warm",
+      "target": {
+        "entity_id": [
+          "sensor.freezer_thermometer_temperature"
+        ]
+      },
+      "integration": "",
+      "condition": "above",
+      "value": "-12",
+      "attribute": "",
+      "for_minutes": 20,
+      "stale_hours": 24,
+      "stale_basis": "last_reported",
+      "deadline": "07:00",
+      "trigger": "state",
+      "event_type": "",
+      "severity": "critical",
+      "gone_action": "default"
+    }
+  }
+}

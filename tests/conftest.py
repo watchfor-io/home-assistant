@@ -20,6 +20,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.watchfor.api import (
     ExpiryInfo,
     Home,
+    HomeAlerting,
     HomePingAnswer,
     Host,
     Incident,
@@ -50,6 +51,13 @@ from custom_components.watchfor.const import (
 )
 from custom_components.watchfor.heartbeats import RESTART_WINDOW_CLEANUP_DELAY
 from custom_components.watchfor.home import install_facts
+
+# QA 0.7.1: every watchfor/* answer is held to the card's websocket contract.
+from .ws_contract_plugin import (  # noqa: F401
+    pytest_sessionfinish,
+    pytest_testnodedown,
+    ws_contract_checked,
+)
 
 ORG_ID = "org_acme"
 ORG_NAME = "Acme Home"
@@ -488,6 +496,8 @@ def build_client_mocks() -> dict[str, AsyncMock]:
             side_effect=WatchForNotFoundError("Not found", status=404)
         ),
         "start_home_alert_route": AsyncMock(return_value={}),
+        # 0.7.1: nothing set in WatchFor (the groups' defaults colour the card).
+        "get_home_alerting": AsyncMock(return_value=HomeAlerting()),
     }
 
 

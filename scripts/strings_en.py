@@ -206,6 +206,8 @@ S = {
             },
             "watch_details": {
                 "title": "Condition settings",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Below",
                     "above_value": "Above",
@@ -215,7 +217,6 @@ S = {
                     "for_minutes": "Lasts at least",
                     "stale_hours": "Silent for more than",
                     "stale_basis": "Count as a sign of life",
-                    "severity": "How urgent",
                 },
                 "data_description": {
                     "below_value": "A number in the entity's own unit, e.g. 20 for 20 %.",
@@ -225,22 +226,21 @@ S = {
                     "attribute": "As shown under Attributes in the entity's details.",
                     "for_minutes": "Ignore short blips: alert only when it lasts this long.",
                     "stale_basis": "What counts as the entity still being alive.",
-                    "severity": "Critical alerts can page you; warnings are quieter.",
                 },
             },
             "watch_schedule": {
                 "title": "Must happen by",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Deadline (every day)",
                     "trigger": "What has to happen",
                     "for_minutes": "Grace after the deadline",
-                    "severity": "How urgent",
                 },
                 "data_description": {
                     "deadline": "In Home Assistant's time zone.",
                     "trigger": "One of the picked automations runs, what you picked changes state, or a custom event fires.",
                     "for_minutes": "WatchFor alerts this many minutes after the deadline if it still hasn't happened.",
-                    "severity": "Critical alerts can page you; warnings are quieter.",
                 },
             },
             "watch_event": {
@@ -383,7 +383,7 @@ S = {
                     "send_entity_ids": "Only for watches WatchFor judges (sensor groups): their reports include each sensor's entity ID (e.g. binary_sensor.kitchen_leak), which helps support. Off: only a key that can't be traced back (names are still sent).",
                     "poll_interval": "How often Home Assistant asks WatchFor for news (every 60 s ≈ 1–2 requests a minute).",
                     "silence_minutes": "The “Home Assistant online” watch alerts when WatchFor hears nothing for this long. With these settings and your plan, WatchFor alerts after about {alive_detect} min without contact.",
-                    "restart_grace_minutes": "A planned restart opens a maintenance window this long, so it doesn't alert.",
+                    "restart_grace_minutes": "The longest wait after a restart. A planned restart opens a maintenance window this long, so it doesn't alert; it ends as soon as Home Assistant is back. Checks judge as soon as every device that was online is back, at the latest after this time.",
                     "unavailable_minutes": "Device health counts a device as gone when it stays unavailable this long.",
                     "include_unknown": "Some integrations show “unknown” instead of “unavailable” when a device is gone.",
                     "battery_threshold": "Device health alerts when a battery is below this.",
@@ -458,7 +458,6 @@ S = {
                 "event": "A custom event fires",
             }
         },
-        "severity": {"options": {"warning": "Warning", "critical": "Critical"}},
         "watch_action": {
             "options": {
                 "edit": "Edit",
@@ -1465,6 +1464,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Reconnect so WatchFor can add this home: open [WatchFor in Settings › Devices & services]({url}), choose ⋮ › **Reconfigure** and sign in as an owner or admin of the organization."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Enter a number, like 20 or 4.5."
+S["options"]["error"]["value_required"] = "Fill this in."
+S["options"]["error"]["too_long"] = "That's too long. Shorten it."
 
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():

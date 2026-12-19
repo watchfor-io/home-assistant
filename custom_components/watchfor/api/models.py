@@ -423,6 +423,102 @@ class Host:
         )
 
 
+# ``GET /hosts/{id}/metrics`` (0.7.1): what one answer may carry once read.
+# WatchFor buckets a 24-hour range to 288 points and 7 days to 336; per-core
+# CPU and per-interface rows of a large machine are the bulk of the rest.
+HOST_SERIES_MAX: Final = 256
+HOST_POINTS_MAX: Final = 2000
+HOST_LABELS_MAX: Final = 8
+HOST_LABEL_TEXT_MAX: Final = 120
+HOST_METRIC_RE: Final = re.compile(r"[a-z][a-z0-9_.]{0,79}")
+
+
+def _number(value: object) -> float | None:
+    """A finite number (never a bool, NaN or infinity)."""
+    number = _opt_float(value)
+    return number if number is not None and math.isfinite(number) else None
+
+
+@dataclass(frozen=True, slots=True)
+class HostSeries:
+    """One metric (one label set: a mount, an interface) over time."""
+
+    metric: str
+    labels: Mapping[str, str]
+    # (unix seconds, the bucket's average), oldest first.
+    points: tuple[tuple[float, float], ...]
+    # (unix seconds, the bucket's highest sample), the same buckets; None from
+    # a server that doesn't send them (before www #604).
+    max_points: tuple[tuple[float, float], ...] | None = None
+
+    @classmethod
+    def from_api(cls, raw: object) -> HostSeries | None:
+        """Build from one ``series`` row; None for a row that isn't one."""
+        data = _dict(raw)
+        metric = data.get("metric")
+        if not isinstance(metric, str) or not HOST_METRIC_RE.fullmatch(metric):
+            return None
+        labels = {
+            key[:HOST_LABEL_TEXT_MAX]: value[:HOST_LABEL_TEXT_MAX]
+            for key, value in list(_dict(data.get("labels")).items())[:HOST_LABELS_MAX]
+            if isinstance(key, str) and isinstance(value, str)
+        }
+        raw_max = data.get("max_points")
+        return cls(
+            metric=metric,
+            labels=labels,
+            points=_host_points(data.get("points")),
+            max_points=_host_points(raw_max) if isinstance(raw_max, list) else None,
+        )
+
+
+def _host_points(raw: object) -> tuple[tuple[float, float], ...]:
+    """``[[unix seconds, value], …]`` → finite pairs, oldest first (capped)."""
+    points: list[tuple[float, float]] = []
+    for point in raw if isinstance(raw, list) else ():
+        if not isinstance(point, list) or len(point) != 2:
+            continue
+        at, value = _number(point[0]), _number(point[1])
+        if at is not None and value is not None and at > 0:
+            points.append((at, value))
+        if len(points) >= HOST_POINTS_MAX:
+            break
+    points.sort(key=lambda p: p[0])
+    return tuple(points)
+
+
+@dataclass(frozen=True, slots=True)
+class HostMetrics:
+    """Result of ``GET /hosts/{id}/metrics``: bucketed series of one host."""
+
+    host_id: str
+    range: str
+    step_seconds: int
+    start: datetime | None
+    end: datetime | None
+    series: tuple[HostSeries, ...]
+
+    @classmethod
+    def from_api(cls, raw: object) -> HostMetrics:
+        """Build from the API payload (at most HOST_SERIES_MAX series)."""
+        data = _dict(raw)
+        rows = data.get("series")
+        series: list[HostSeries] = []
+        for row in rows if isinstance(rows, list) else ():
+            if (one := HostSeries.from_api(row)) is not None:
+                series.append(one)
+            if len(series) >= HOST_SERIES_MAX:
+                break
+        return cls(
+            host_id=_str(data.get("host_id")),
+            range=_str(data.get("range")),
+            step_seconds=max(_int(data.get("step_seconds")), 0),
+            start=parse_datetime(data.get("from")),
+            end=parse_datetime(data.get("to")),
+            series=tuple(series),
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class Incident:
     """One incident (``GET /incidents`` row or a single incident)."""
@@ -727,6 +823,69 @@ class HomeAlertRoute:
                 if isinstance(r, Mapping)
             ),
             nobody_told=bool(row.get("nobody_told")),
+        )
+
+
+# A row's or check's urgency in WatchFor (www lib/homes/contract/rules.ts
+# HOME_URGENCIES); "off" is ``enabled: false``, never an urgency.
+HOME_URGENCIES: Final = frozenset({"critical", "warning", "digest"})
+
+
+@dataclass(frozen=True, slots=True)
+class HomeAlerting:
+    """``GET /homes/{id}/alerting``: the urgency WatchFor alerts with (0.7.1).
+
+    Per row (``unreachable`` and each check group) and per check key, what
+    applies (the check's own override, else its row's). An unknown urgency
+    is left out: the group's default applies to it. ``*_enabled``: whether
+    WatchFor alerts on it at all (only rows and checks that say so).
+    """
+
+    rows: Mapping[str, str] = field(default_factory=dict)
+    checks: Mapping[str, str] = field(default_factory=dict)
+    rows_enabled: Mapping[str, bool] = field(default_factory=dict)
+    checks_enabled: Mapping[str, bool] = field(default_factory=dict)
+
+    @classmethod
+    def from_api(cls, data: object) -> HomeAlerting:
+        """Parse the answer."""
+        body = _dict(data)
+        rows = body.get("rows")
+        checks = body.get("checks")
+        row_list = [_dict(row) for row in (rows if isinstance(rows, list) else [])]
+        check_list = [
+            _dict(check) for check in (checks if isinstance(checks, list) else [])
+        ]
+        return cls(
+            rows={
+                key: urgency
+                for row in (rows if isinstance(rows, list) else [])
+                if (key := _str(_dict(row).get("row_key")))
+                and (urgency := _str(_dict(row).get("urgency"))) in HOME_URGENCIES
+            },
+            checks={
+                key: urgency
+                for check in (checks if isinstance(checks, list) else [])
+                if (key := _str(_dict(check).get("key")))
+                and (
+                    urgency := _str(_dict(_dict(check).get("effective")).get("urgency"))
+                )
+                in HOME_URGENCIES
+            },
+            rows_enabled={
+                key: enabled
+                for row in row_list
+                if (key := _str(row.get("row_key")))
+                and isinstance(enabled := row.get("enabled"), bool)
+            },
+            checks_enabled={
+                key: enabled
+                for check in check_list
+                if (key := _str(check.get("key")))
+                and isinstance(
+                    enabled := _dict(check.get("effective")).get("enabled"), bool
+                )
+            },
         )
 
 

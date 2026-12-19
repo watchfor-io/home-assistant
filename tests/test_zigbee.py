@@ -368,17 +368,20 @@ async def test_zigbee_watch_none_and_excluded(
 async def test_device_health_skips_devices_of_offline_bridge(
     hass: HomeAssistant, z2m: SimpleZ2M, frozen: FrozenDateTimeFactory
 ) -> None:
-    """Bridge down + Zigbee watch on: no list of every Zigbee device."""
+    """Bridge down + Zigbee watch on: no list of every Zigbee device.
+
+    0.7.1 QA batch 10: its low battery isn't dropped (its last reading holds).
+    """
     evaluator = DeviceHealthEvaluator(
         hass, "device_health", "Device health", {}, coordinator_watched=True
     )
     await evaluator.async_start(MagicMock())
     later = NOW + timedelta(hours=1)
     result = evaluator.evaluate(later)
-    assert result.ok is True
+    assert result.ok is False
     # Never "0 devices online" (QA final): only what is said about them.
     assert result.reason == (
-        "While Zigbee2MQTT Bridge is offline, devices not checked: 2"
+        "Front door: 5 %. While Zigbee2MQTT Bridge is offline, devices not checked: 2"
     )
 
     # Bridge back, devices still gone: they count (and the low battery).
@@ -393,10 +396,14 @@ async def test_device_health_skips_devices_of_offline_bridge(
 async def test_device_health_reports_bridge_once(
     hass: HomeAssistant, z2m: SimpleZ2M, frozen: FrozenDateTimeFactory
 ) -> None:
-    """Zigbee watch off: the bridge is one problem, after the usual 15 min."""
+    """Zigbee watch off: the bridge is one problem, after the usual 15 min.
+
+    Before that nothing is left to check: held (0.7.1 QA batch 10).
+    """
+    hass.states.async_set(z2m.battery, "80")
     evaluator = DeviceHealthEvaluator(hass, "device_health", "Device health", {})
     await evaluator.async_start(MagicMock())
-    assert evaluator.evaluate(NOW + timedelta(minutes=5)).ok is True
+    assert evaluator.evaluate(NOW + timedelta(minutes=5)).ok is None
     result = evaluator.evaluate(NOW + timedelta(minutes=20))
     assert result.ok is False
     assert result.problems == 1

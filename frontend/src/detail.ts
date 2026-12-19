@@ -5,13 +5,15 @@ import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
 import { pendingSentence, watchStateWord } from "./pending";
 import { alarmOffline, cantCheck, heldLine } from "./cant-check";
+import { watchNames } from "./item-phrase";
+import { glueText } from "./nbsp";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
-import { detailSummary, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
+import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -19,12 +21,19 @@ import { automateOptions, automateTarget, automationDraft, navigatePath, openAut
 import { confirmIn, type WatchforConfirm } from "./confirm";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
-import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
+import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
+import { batteryRowWord, rowCodeWords, rowName } from "./row-words";
+import { TidyRow, tidyRowStyles } from "./tidy-row";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
+import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
+import { heldWordFor } from "./watch-names";
+import { alertsOffStrings, renderAlertsOffNote, showsAlertsOff } from "./alerts-off";
+import { okMark, statusWords } from "./status-words";
+import { showDialog } from "./open-dialogs";
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
 export interface WatchIncidents {
@@ -52,6 +61,8 @@ export interface DetailOpts {
   access?: WfAccess | null;
   /** QA 0.7: the "Your watches" rows (for a watch of your own's "Edit this watch"). */
   watchRows?: () => WatchRow[];
+  /** 0.7.1: the home's Alerting page in WatchFor (administrators only), for a check turned off there. */
+  alertingUrl?: string | null;
 }
 
 export class WatchforDetail extends LitElement {
@@ -85,10 +96,13 @@ export class WatchforDetail extends LitElement {
   private _last: { item: Item; incidents: IncidentRow[]; opts: DetailOpts } | null = null;
   /** 0.7: what the item's connection may change in WatchFor. */
   private _access: WfAccess = "write";
+  private _alertingUrl: string | null = null;
   declare _busy: string;
   declare _pins: string[];
   hass: HomeAssistant | undefined;
   private _confirming = "";
+  /** 0.7.1: a new number each time it opens (a server's charts are read again then, never in the poll). */
+  private _opened = 0;
 
   constructor() {
     super();
@@ -115,6 +129,14 @@ export class WatchforDetail extends LitElement {
     super.disconnectedCallback();
     this._unGhosts?.();
     this._unGhosts = null;
+    this._footer.detach();
+  }
+
+  /** 0.7.1: the footer's buttons on one line, or in whole rows (never one alone). */
+  private _footer = new TidyRow();
+
+  protected override updated(): void {
+    this._footer.attach(this.renderRoot.querySelector<HTMLElement>("footer"));
   }
 
   private get t(): Strings {
@@ -132,7 +154,9 @@ export class WatchforDetail extends LitElement {
   show(item: Item, hass: HomeAssistant, incidents: IncidentRow[] = [], opts: DetailOpts = {}): void {
     this.hass = hass;
     this._access = accessOf({ access: opts.access ?? null });
+    this._alertingUrl = opts.alertingUrl ?? null;
     this._autoOpen = false;
+    this._opened++;
     this._item = item;
     this._openIncidents = incidents;
     this._h24 = null;
@@ -175,7 +199,7 @@ export class WatchforDetail extends LitElement {
     }
     void this.updateComplete.then(() => {
       const d = this.renderRoot.querySelector("dialog");
-      if (d && !d.open) d.showModal();
+      showDialog(d);
     });
   }
 
@@ -307,6 +331,7 @@ export class WatchforDetail extends LitElement {
 
   static override styles = [
     baseStyles,
+    tidyRowStyles,
     css`
       dialog {
         width: min(640px, calc(100vw - 24px));
@@ -520,8 +545,21 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         white-space: nowrap;
       }
+      /* 0.7.1: an incident's title wraps at words, never letter by letter ("S y s t e m" at 390 px): it keeps about
+         10em beside its times, else the times move to a line of their own (on a phone: under the title). */
       .items li.inc {
-        align-items: flex-start;
+        align-items: baseline;
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
+      /* 0.7.1 (owner: one baseline): the title and its times on one baseline; the icons from the top. */
+      .items li.inc > .sev,
+      .items li.inc > .icon-btn {
+        align-self: flex-start;
+      }
+      .items li.inc .n {
+        flex: 1 1 10em;
+        overflow-wrap: break-word;
       }
       .items li.inc > * {
         margin-top: 2px;
@@ -551,6 +589,13 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
       }
+      /* The integration's advice (or a watch's reason) under "What's wrong": on the heading's line and the rows',
+         wrapping as text does. */
+      .note.advice,
+      .note.reason {
+        margin: 0 0 6px;
+        overflow-wrap: anywhere;
+      }
       .note.blip {
         display: flex;
         align-items: center;
@@ -559,6 +604,17 @@ export class WatchforDetail extends LitElement {
       .note.blip .icon {
         width: 16px;
         height: 16px;
+      }
+      /* 0.7.1: "Alerts off in WatchFor · Turn on in WatchFor": the link as the dialog's other links. */
+      .alerts-off {
+        flex-wrap: wrap;
+      }
+      .alerts-off .turn-on {
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+        text-decoration: none;
+      }
+      .alerts-off .turn-on:hover {
+        text-decoration: underline;
       }
       /* 0.7: a limited connection says why acknowledge, resolve, check now and pause are missing. */
       footer .access-note {
@@ -649,7 +705,18 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-m);
       }
       .incident .grow {
+        flex-grow: 999;
         min-width: 160px;
+      }
+      /* 0.7.1 (owner: never a ragged wrap): its state and buttons are one group at the right; on a narrow dialog the
+         group wraps whole, as a row of its own (never "Resolve" alone under the title). */
+      .incident .inc-acts {
+        flex: 1 1 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
       }
       footer {
         display: flex;
@@ -805,6 +872,17 @@ export class WatchforDetail extends LitElement {
           padding-left: 28px;
           white-space: normal;
         }
+        /* The title beside its icon and its WatchFor link; when and how long under it. */
+        .items li.inc .n {
+          flex-basis: calc(100% - 80px);
+        }
+        .items li.inc .s {
+          order: 5;
+          flex-basis: 100%;
+          margin-top: 0;
+          padding-left: 28px;
+          white-space: normal;
+        }
       }
     `,
   ];
@@ -846,13 +924,20 @@ export class WatchforDetail extends LitElement {
     }
     // QA 3: a watch whose sensors can't report says so (as its tile does), never "Failing".
     const cs = cantCheckStrings(lang);
-    // 0.7: an alarm that stands while its sensor can't report: "Failing · sensor offline".
+    // 0.7: an alarm that stands while its sensor can't report: "Failing · sensor offline". 0.7.1 QA: one online
+    // without a number ("nan"): "Failing · no reading", never "offline".
     const held = i.kind === "watches" && i.watchState === "failing" ? alarmOffline(i.w) : null;
     const statusText =
       i.kind === "watches"
         ? cantCheck(i.w, Date.now())
           ? `${cs.state} · ${cs.offline(i.w.cant_check?.length ?? 1)}`
-          : [watchStateWord(i.w, i.watchState, t, goneStrings(lang), i.severity), held ? cs.offline(held.count) : null].filter(Boolean).join(" · ")
+          : [
+              watchStateWord(i.w, i.watchState, t, goneStrings(lang), i.severity),
+              held?.offline ? cs.offline(held.offline.count) : null,
+              held?.noReading ? cs.heldNoReading(held.noReading.count) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
         : i.kind === "hosts"
           ? (t.hostStatus[i.status] ?? i.status)
           : (t.status[i.status] ?? i.status);
@@ -880,7 +965,7 @@ export class WatchforDetail extends LitElement {
           (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
             ${icon(ICONS.incident)}
             <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now, t.durUnits)}</span>` : nothing}</span>
-            ${x.acknowledged
+            <span class="inc-acts">${x.acknowledged
               ? html`<span class="chip tone-work">${icon(ICONS.check)}${t.acknowledged}</span>`
               : writes
                 ? html`<button class="btn" title=${t.ackHint} ?disabled=${!!this._busy} aria-label=${`${t.acknowledge}: ${x.title}`}
@@ -889,11 +974,14 @@ export class WatchforDetail extends LitElement {
             ${writes
               ? html`<button class="btn text" title=${t.resolveHint} ?disabled=${!!this._busy} aria-label=${`${t.resolve}: ${x.title}`}
                   @click=${() => this._resolve(x.id, x.title, i)}>${this._busy === `res:${x.id}` ? t.resolving : t.resolve}</button>`
-              : nothing}
+              : nothing}</span>
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
-        ${i.kind === "hosts" ? this._hostBars(i, numLoc, lang) : nothing}
+        ${i.kind === "watches" && showsAlertsOff(i) ? renderAlertsOffNote(this.hass?.user?.is_admin ? this._alertingUrl : null, alertsOffStrings(lang)) : nothing}
+        ${i.kind === "hosts"
+          ? html`<watchfor-server-charts .hass=${hass} .item=${i} .session=${this._opened}>${this._hostBars(i, numLoc, lang)}</watchfor-server-charts>`
+          : nothing}
         ${i.kind === "monitors" && hasResponseTime(i.m) ? this._spark() : nothing}
         ${i.kind === "monitors" ? this._uptime(numLoc, lang) : nothing}
         ${i.kind !== "hosts" ? this._incidents(lang) : nothing}
@@ -910,7 +998,7 @@ export class WatchforDetail extends LitElement {
               this._pins = pinned();
             }}>${icon(isPinned ? ICONS.unpin : ICONS.pin)}${isPinned ? t.unpin : t.pin}</button>`
           : nothing}
-        ${i.kind === "watches" && admin ? this._editWatch(i) : nothing}
+        ${i.kind === "watches" ? this._editWatch(i, admin) : nothing}
         <span class="spacer"></span>
         ${limited ? html`<span class="note access-note" role="note">${icon(ICONS.lock, "icon sm")}${limited}</span>` : nothing}
         ${monitorId && writes
@@ -936,12 +1024,21 @@ export class WatchforDetail extends LitElement {
    * "Edit this watch" (0.6.5): a built-in check opens its own settings right here (System health, Device health);
    * "Home Assistant online" has nothing to change. QA 0.7: a watch of your own stays in the panel too: its sensor
    * picker when its sensors are gone, else the Watches list with this watch highlighted (only "Something else"
-   * there goes to Home Assistant's Configure).
+   * there goes to Home Assistant's Configure). 0.7.1: a watch of your own opens its editor (its sensor picker stays
+   * in this dialog); someone who isn't an administrator sees its settings there, read-only.
    */
-  private _editWatch(i: Extract<Item, { kind: "watches" }>): TemplateResult | typeof nothing {
+  private _editWatch(i: Extract<Item, { kind: "watches" }>, admin: boolean): TemplateResult | typeof nothing {
     const t = this.t;
-    const section = watchSettingsSection(String(i.w.id));
+    const section = watchSettingsSection(String(i.w.id), i.w.kind);
     if (!section) return nothing;
+    if (section === "edit_watch") {
+      return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
+        const rows = this._last?.opts.watchRows?.() ?? [];
+        this.close();
+        if (this.hass) openSettings(this.renderRoot, this.hass, i.entryId, "edit_watch", rows, this._reopen, String(i.w.id));
+      }}>${icon(ICONS.settings)}${admin ? t.editThisWatch : editorStrings(languageOf(this.hass)).seeSettings}</button>`;
+    }
+    if (!admin) return nothing;
     if (section === "ha") {
       return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
         if (hasGoneFacts(i.w)) {
@@ -968,8 +1065,12 @@ export class WatchforDetail extends LitElement {
       if (rt) stats.push(["neutral", isRunTime(m) ? t.metric.run_time! : t.responseTime, rt]);
       const up = formatUptime(m.uptime_pct_30d, numLoc, lang);
       if (up) stats.push([typeof m.uptime_pct_30d === "number" && m.uptime_pct_30d < 99.9 ? "warning" : "neutral", t.uptime30d, up]);
-      if (typeof m.ssl_days_left === "number") stats.push([expiryTone(m.ssl_days_left), t.certificate, m.ssl_days_left < 0 ? t.expiredAgo(-m.ssl_days_left) : t.daysLeft(m.ssl_days_left)]);
-      if (typeof m.domain_days_left === "number") stats.push([expiryTone(m.domain_days_left), t.domain, t.daysLeft(m.domain_days_left)]);
+      if (typeof m.ssl_days_left === "number") stats.push([expiryTone(m.ssl_days_left), t.certificate, m.ssl_days_left <= 0 ? t.expiredAgo(-m.ssl_days_left) : t.daysLeft(m.ssl_days_left)]);
+      if (typeof m.domain_days_left === "number") stats.push([expiryTone(m.domain_days_left), t.domain, m.domain_days_left <= 0 ? t.expiredAgo(-m.domain_days_left) : t.daysLeft(m.domain_days_left)]);
+      // QA batch 8: a certificate or domain monitor with no expiry yet says so.
+      if (expiryMonitor(m.type) && typeof m.ssl_days_left !== "number" && typeof m.domain_days_left !== "number") {
+        stats.push(["neutral", /^(rdap|domain)$/i.test(String(m.type)) ? t.domain : t.certificate, statusWords(lang).noReport]);
+      }
       const last = relativeTime(m.last_check_at, now, t);
       if (last) stats.push(["neutral", hasResponseTime(m) ? t.lastCheck : t.lastPingTitle, last]);
     } else if (i.kind === "hosts") {
@@ -977,8 +1078,10 @@ export class WatchforDetail extends LitElement {
       if (seen) stats.push(["neutral", t.lastSeenTitle, seen]);
     }
     // A watch's "What's wrong · 1 integration failing" heads its list below (0.6.5: not also a stat here).
+    // QA batch 8: a good status carries its check mark, as its row does ("✓ Online").
     return html`<div class="stats">${stats.map(
-      ([tone, k, v]) => html`<div class="stat tone-${tone}" title=${v}><div class="k">${k}</div><div class="v">${v}</div></div>`,
+      ([tone, k, v], n) =>
+        html`<div class="stat tone-${tone}" title=${v}><div class="k">${k}</div><div class="v">${n === 0 && tone === "success" ? okMark() : nothing}${v}</div></div>`,
     )}</div>`;
   }
 
@@ -1009,9 +1112,10 @@ export class WatchforDetail extends LitElement {
 
   private _watchItems(w: WfWatch, now: number, lang: string): TemplateResult | typeof nothing {
     const t = this.t;
-    const d = watchDetails(w, now);
-    const scope = this._watchScope(w);
     const item = this._item;
+    // QA 0.7.1: its counts in WatchFor's severity, as its row and tile ("1 problem" only when critical).
+    const d = item?.kind === "watches" ? withSeverity(watchDetails(w, now), item.severity === "problem") : watchDetails(w, now);
+    const scope = this._watchScope(w);
     const ghosts = item ? ghostsOf(item.key) : [];
     const ghostRow = (g: Ghost) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${ghostLine(this, this.hass, g, t)}</li>`;
     // Offline TVs, speakers and consoles left out by the switch: listed quietly, not counted.
@@ -1019,7 +1123,7 @@ export class WatchforDetail extends LitElement {
     const quietRows = quiet.map((x) => {
       // 0.7: an info line (Supervisor: "Reboot required to apply settings"): said, never counted.
       if (x.kind === "repair") {
-        return html`<li class="line quiet">${icon(x.icon ?? ICONS.ha)}<span class="n">${x.name}</span><span class="s">${[x.state, t.notCounted].filter(Boolean).join(" · ")}</span></li>`;
+        return html`<li class="line quiet">${icon(x.icon ?? ICONS.ha)}<span class="n">${x.name}</span><span class="s">${[glueText(x.state, [x.name]), t.notCounted].filter(Boolean).join(" · ")}</span></li>`;
       }
       const kind = mediaKind(x.hint) ?? "tv";
       return html`<li class="line quiet" title=${sinceLabel(x.sinceMs, now, t, lang) ?? ""}>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.probablyOff(kind)} · ${t.notCounted}</span></li>`;
@@ -1041,14 +1145,15 @@ export class WatchforDetail extends LitElement {
       if (gone.length || facts !== nothing) return html`<div>${goneBlock(false)}${facts}${scope}</div>`;
       // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
       if (item?.kind === "watches" && item.watchState === "unknown") {
-        const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now);
+        const why = glueText(pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now, lang), watchNames(w));
         // 0.7: not watched from outside (no home) is no "pending": a cloud, not a clock.
         const whyIcon = w.pending === "no_home" ? ICONS.cloudOff : ICONS.pending;
         return why ? html`<div><div class="note pend" role="note">${icon(whyIcon, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;
       }
       // 0.6.6: "What's wrong" only when something is; an OK watch says what it checks.
       const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
-      return w.reason ? html`<div><h3>${heading}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
+      // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
+      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(w.reason, watchNames(w))}</div>${scope}</div>` : scope;
     }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
@@ -1056,10 +1161,14 @@ export class WatchforDetail extends LitElement {
     // Only device health can leave a device out (the exclusions are its settings).
     const ctx = ignoreContext(w, admin);
     // QA (safety): a held alarm says what the sensor last read, never just "1 offline".
-    const held = heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale));
+    const held = glueText(heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale), heldWordFor(this.hass, lang)), watchNames(w));
     const heldWords = held ? held.charAt(0).toLowerCase() + held.slice(1) : null;
+    // The integration's advice for a Zigbee coordinator ("is the Zigbee radio plugged in?", "Settings › Repairs"): its
+    // reason, one muted line, only when it says more than the words above.
+    const advice = coordinatorAdvice(w);
     return html`<div>
-      <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t)}</h3>
+      <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t, { now, lang, time: (ms) => clockTime(ms, this.hass?.locale, now) })}</h3>
+      ${advice ? html`<div class="note advice">${glueText(advice, watchNames(w))}</div>` : nothing}
       <ul class="items">
         ${withGhosts(d.items, ghosts, lineKey).map((x, index) => {
           if (isGhost(x)) return ghostRow(x);
@@ -1075,28 +1184,42 @@ export class WatchforDetail extends LitElement {
           // 0.6.5: a failing integration: what fails in plain words, Open device, Ignore.
           if (x.entryId) {
             return html`<li class="ent"><watchfor-entry-row .hass=${this.hass} .entryId=${item?.entryId ?? null} .watchKey=${item?.key ?? ""} .item=${x}
-              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .leave=${() => this.close()}></watchfor-entry-row></li>`;
+              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .whole=${true} .leave=${() => this.close()}></watchfor-entry-row></li>`;
           }
           const kind = mediaKind(x.hint);
           const when = sinceLabel(x.sinceMs, now, t, lang, h12);
+          // QA 0.7.1 (rc): Backups' row under its watch's name in the card's language ("Atsarginės kopijos").
+          const name = rowName(x, w, lang);
+          // QA 0.7.1 (rc): a Backups or Zigbee coordinator row says its code in words ("Last backup 6 d ago",
+          // "Offline since 22:29"), as the heading; it printed the code ("too_old", "no_entity").
+          const coded = rowCodeWords(x, t, { now, lang, time: (ms) => clockTime(ms, this.hass?.locale, now) });
+          if (coded) {
+            return html`<li class="line said" title=${when ?? ""}>
+              ${icon(x.icon ?? kindIcon(x.kind))}
+              <span class="n">${name}</span>
+              <span class="s">${glueText(coded, [name])}</span>
+            </li>`;
+          }
           // 0.7: a System health row of its own (no config entry): its state, since when, and what to do.
           if (x.state) {
             return html`<li class="line said" title=${when ?? ""}>
               ${icon(x.icon ?? kindIcon(x.kind))}
-              <span class="n">${x.name}</span>
-              <span class="s">${x.state}</span>
+              <span class="n">${name}</span>
+              <span class="s">${glueText(x.state, [name])}</span>
               ${x.note ? html`<span class="d">${x.note}</span>` : nothing}
             </li>`;
           }
+          // QA 0.7.1 (rc): a binary low battery says "Low", as a numeric one its level; when, on hover.
+          const low = batteryRowWord(x, lang);
           return html`<li class="line">
             ${icon(kindIcon(x.kind))}
             ${x.entityId
               ? html`<button class="n" @click=${() => {
                   this.close();
                   moreInfo(this, x.entityId!);
-                }}>${x.name}</button>`
-              : html`<span class="n">${x.name}</span>`}
-            <span class="s" title=${kind && when ? when : ""}>${x.missing ? t.notInHa : (x.value ?? (kind ? t.probablyOff(kind) : when) ?? "")}</span>
+                }}>${name}</button>`
+              : html`<span class="n">${name}</span>`}
+            <span class="s" title=${(kind || low) && when ? when : ""}>${x.missing ? t.notInHa : (glueText(x.value, [name]) ?? low ?? (kind ? t.probablyOff(kind) : when) ?? "")}</span>
             ${admin && x.deviceId
               ? html`<a class="icon-btn" href=${`/config/devices/device/${encodeURIComponent(x.deviceId)}`} title=${t.openDevice} aria-label=${`${t.openDevice}: ${x.name}`}
                   @click=${(ev: Event) => {
@@ -1172,14 +1295,17 @@ export class WatchforDetail extends LitElement {
     const start = toMillis(x.started_at ?? null);
     const end = toMillis(x.resolved_at ?? null);
     const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
-    const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
-    const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
+    // As everywhere (and the history bars above): missing or "critical" is red; "warning", "info" (a low battery): amber.
+    // QA batch 8: an "info" one is called Info (never "Warning"), in the same amber.
+    const critical = isCritical(x.severity);
+    const sev = critical ? "error" : "warning";
+    const sevText = critical ? t.severityCritical : String(x.severity ?? "").toLowerCase() === "info" ? t.severityInfo : t.severityWarning;
     const url = safeUrl(x.url ?? null);
     const when = relativeTime(x.started_at ?? null, Date.now(), t);
     // QA 3: "opened 1 h ago · lasted 59 min" (never "1 h ago · 59 min").
     const hw = heroWords(languageOf(this.hass));
     return html`<li class="inc">
-      <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
+      <span class="sev tone-${sev}" title=${sevText}>${icon(ICONS.incident)}<span class="visually-hidden">${sevText}${t.colon}</span></span>
       <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
       <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[
         when ? hw.opened(when) : null,
@@ -1209,7 +1335,7 @@ export class WatchforDetail extends LitElement {
       ${rows.length
         ? html`<ul class="items">${rows.map((x) => {
             // Its own check's incident carries the watch's name: what happened leads.
-            const title = x.reason && (!x.title || x.title === name || x.rule_name === name) ? x.reason : x.title || x.reason || t.incident;
+            const title = glueText(x.reason && (!x.title || x.title === name || x.rule_name === name) ? x.reason : x.title || x.reason || t.incident);
             return this._incRow(x, title, null, !x.resolved_at);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
@@ -1224,7 +1350,7 @@ export class WatchforDetail extends LitElement {
     if (!h) return nothing;
     const list = (h.recent_incidents ?? []).slice(0, 5);
     if (list.length) {
-      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, x.reason ?? null))}</ul></div>`;
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(x.reason)))}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length

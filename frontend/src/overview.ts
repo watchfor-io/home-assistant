@@ -1,16 +1,17 @@
 /* Shared derived data for the dashboard panels: computed once per data push and reused by every panel. */
 
 import { notWatched } from "./access";
-import { collectExpiries, isAliveWatch, monitorGroup, watchDetails, type Expiry, type WatchDetails } from "./groups";
+import { collectExpiries, collectUnreportedExpiries, isAliveWatch, monitorGroup, watchDetails, withSeverity, type Expiry, type UnreportedExpiry, type WatchDetails } from "./groups";
 import { hostOf, withoutRepeatedCertificates, type CertItem } from "./hero-words";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
-import { collectItems, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
+import { collectItems, isCritical, itemIncident, needsAttention, newestUpdate, summarize, type Item, type Summary, type WatchItem } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
 import type { StatusPayload, WfEntry } from "./types";
 import type { KpiFilter } from "./viewstate";
-import { cantCheck, cantCheckItems } from "./cant-check";
+import { cantCheck, cantCheckItems, cantTone } from "./cant-check";
 import { hostViewOf } from "./host";
+import { stillChecking } from "./pending";
 
 /** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
 export interface IncidentRow {
@@ -27,6 +28,8 @@ export interface IncidentRow {
   /** 0.7: on the home's own monitor (its name, e.g. "Home"), and its rule's name: "Home · Water leak". */
   home?: string | null;
   rule?: string | null;
+  /** QA 0.7.1 (P3-8): the key of the home's check it is about ("batteries_low"), as WatchFor sends it. */
+  checkKey?: string | null;
   /** The watch (its rule's name, on the home's monitor) or monitor the incident belongs to (null when it isn't on the dashboard). */
   source: Item | null;
 }
@@ -37,6 +40,8 @@ export interface Base {
   entries: WfEntry[];
   details: Map<string, WatchDetails | null>;
   expiries: Expiry[];
+  /** QA batch 8: certificate and domain monitors with no expiry yet (listed as "No report yet"). */
+  unreported: UnreportedExpiry[];
   incidents: IncidentRow[];
   /** Expiries still being read by the integration (after a restart they fill in over a few polls). */
   expiryPending: number;
@@ -57,7 +62,7 @@ export function baseFor(
   lang: string,
 ): Base | null {
   if (!payload) return null;
-  const key = `${scope.entryId ?? ""}|${scope.tags.join(",")}|${t.lang}|${numLocale ?? ""}`;
+  const key = `${scope.entryId ?? ""}|${scope.tags.join(",")}|${t.lang}|${lang}|${numLocale ?? ""}`;
   let byScope = cache.get(payload);
   const hit = byScope?.get(key);
   if (hit) return hit;
@@ -67,21 +72,25 @@ export function baseFor(
     tags: scope.tags,
     monitorTypes: [],
     statusFilter: "all",
+    language: lang,
   });
   const now = Date.now();
   const details = new Map<string, WatchDetails | null>();
-  for (const i of items) if (i.kind === "watches") details.set(i.key, watchDetails(i.w, now));
+  // QA 0.7.1: its counts in WatchFor's severity ("1 needs attention" for a warning, "1 problem" only when critical).
+  for (const i of items) if (i.kind === "watches") details.set(i.key, withSeverity(watchDetails(i.w, now), i.severity === "problem"));
   const entries = (payload.entries ?? []).filter((e) => !scope.entryId || e.entry_id === scope.entryId);
   const org = entries.length === 1 ? entries[0]?.organization : undefined;
   let docs: SearchDoc[] | null = null;
+  const expiries = collectExpiries(payload, scope);
   const base: Base = {
     items,
     entries,
     details,
-    expiries: collectExpiries(payload, scope),
+    expiries,
+    unreported: collectUnreportedExpiries(payload, scope, expiries),
     incidents: collectIncidents(payload, items, scope.entryId),
     expiryPending: entries.reduce((n, e) => n + (e.expiry_pending ?? 0), 0),
-    summary: summarize(items, payload, { entryId: scope.entryId, tagsOrTypesFiltered: scope.tags.length > 0 }, t, numLocale, lang),
+    summary: summarize(items, payload, { entryId: scope.entryId, tagsOrTypesFiltered: scope.tags.length > 0, checking: (i) => watchChecking(i, now) }, t, numLocale, lang),
     orgName: org?.name ?? null,
     orgUrl: entries[0]?.organization?.dashboard_url ?? null,
     updatedAt: newestUpdate(payload, scope.entryId),
@@ -122,10 +131,8 @@ export interface ItemIncidents {
   critical: boolean;
 }
 
-/** Critical unless WatchFor says "warning" (older data has no severity: red, as before). */
-export function isCritical(severity: string | null | undefined): boolean {
-  return severity !== "warning";
-}
+/** Red or amber from an incident's severity: missing or "critical" is red, anything else amber (see model.ts). */
+export { isCritical };
 
 export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncidents | null {
   const rows = base.incidents.filter((r) => r.source?.key === i.key);
@@ -178,7 +185,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
         url: x.url ?? null,
         reason: x.reason ?? null,
         monitorName: x.monitor_name ?? null,
-        ...(onHome ? { home: x.monitor_name ?? null, rule: x.rule_name ?? null } : {}),
+        ...(onHome ? { home: x.monitor_name ?? null, rule: x.rule_name ?? null, checkKey: x.check_key ?? null } : {}),
         source,
       });
     }
@@ -278,6 +285,62 @@ export function pulseState(base: Base, available = true): { state: PulseState; p
   return running ? { state: "ok", ping: false } : { state: "none", ping: false };
 }
 
+/** 0.7.1: what is coming up (a certificate or domain expiring within 30 days): the hero's calm amber, in words. */
+export function soonExpiries(base: Pick<Base, "expiries">): Expiry[] {
+  return base.expiries.filter((e) => isExpiringSoon(e.days));
+}
+
+export interface HeroFacts {
+  /** The connection works (else a grey dot). */
+  available: boolean;
+  /** A crossed host limit. */
+  host: boolean;
+  /** The watches that can't check. */
+  cant: readonly WatchItem[];
+  /** WatchFor watches this home (not "no home", not waiting for a slot). */
+  watched: boolean;
+  /**
+   * QA 0.7.1 (a fresh install, a restart): how many watches Home health is still checking (``HomeHealth.checking``:
+   * Home Assistant starting, their sensors not back yet, their first check). Never "All good" then, never green: the
+   * hero says what the tile says.
+   */
+  pending?: number;
+  /** QA 0.7.1: the host check can't read (``hostCantRead``): it can't check, as a watch outside Safety (grey). */
+  hostCant?: boolean;
+}
+
+/**
+ * The hero's dot: the dashboard's pulse, then amber for a crossed host limit, a Safety watch that can't check, or a
+ * home WatchFor isn't watching (never a green "All good" then).
+ */
+export function heroDot(base: Base, f: HeroFacts): { state: PulseState; ping: boolean } {
+  const pulse = pulseState(base, f.available);
+  const host = f.host && (pulse.state === "ok" || pulse.state === "none" || pulse.state === "acked") ? { state: "warning" as const, ping: true } : pulse;
+  const cant =
+    (f.cant.length || f.hostCant) && (host.state === "ok" || host.state === "none")
+      ? { state: cantTone(f.cant) === "warning" ? ("warning" as const) : ("none" as const), ping: false }
+      : host;
+  const watched = !f.watched && (cant.state === "ok" || cant.state === "none") ? { state: "warning" as const, ping: false } : cant;
+  return f.pending && watched.state === "ok" ? { state: "none", ping: false } : watched;
+}
+
+/**
+ * 0.7.1: the hero says "All good" only when nothing needs attention, can't check, crossed a limit, is open or coming
+ * up, and WatchFor watches the home. Then its dot is never amber or red (the dot and the words never disagree).
+ */
+export function heroAllGood(base: Base, f: Omit<HeroFacts, "available">): boolean {
+  return (
+    f.watched &&
+    !f.host &&
+    !f.cant.length &&
+    !f.hostCant &&
+    !f.pending &&
+    !base.items.some(needsAttention) &&
+    !base.incidents.length &&
+    !soonExpiries(base).length
+  );
+}
+
 export interface Visible {
   q: Query;
   /** null = everything visible. */
@@ -316,7 +379,11 @@ export interface HomeHealth {
   /** 0.7: watches that can't check (their sensors unavailable for a while), Safety ones first; how many are Safety. */
   cantCheck: string[];
   cantSafety: number;
-  /** 0.7: the host check as WatchFor counts it (ok, problem, unknown), or null when it isn't one of the home's checks. */
+  /**
+   * 0.7: the host check as WatchFor counts it (ok, problem, paused, unknown: can't read), or null when it isn't one of
+   * the home's checks. QA 0.7.1: "checking" before its first reading (not judged yet: grey, never green); "unknown"
+   * counts as can't check (``hostCantRead``: grey, never green).
+   */
   host: string | null;
   /** The first failing watch, preferring one that isn't "Home Assistant online". */
   worst: Item | null;
@@ -325,14 +392,29 @@ export interface HomeHealth {
   /** Neither OK nor failing, by why (their names, so the counts say which): not checked yet, waiting for a sensor. */
   pending: string[];
   waiting: string[];
+  /**
+   * QA 0.7.1: of ``pending``, the watches Home health is still checking (the start's hold, the first check, sensors not
+   * back yet). With the host's first reading (``host === "checking"``) the one signal the hero, the Home health tile
+   * and header and Needs attention read: see ``checkingCount``.
+   */
+  checking: string[];
+}
+
+/**
+ * QA 0.7.1 (one rule during the start hold): how many of Home health's checks aren't judged yet and soon will be (its
+ * watches still checking, the host before its first reading). While any is, the hero, the Home health tile and header
+ * and Needs attention are grey and say "checking", never green or "All clear"; worse (red, amber) still wins.
+ */
+export function checkingCount(h: HomeHealth): number {
+  return h.checking.length + (h.host === "checking" ? 1 : 0);
 }
 
 /**
  * The single source for "Home health" counts: the KPI tile and the Home health panel both use it, so they can't
  * disagree. Every watch counts — "Home Assistant online" too: the panel shows it and the KPI filter selects it.
  */
-export function homeHealth(items: readonly Item[], opts: { now?: number; host?: { status: string } | null } = {}): HomeHealth {
-  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], cantCheck: [], cantSafety: 0, host: null };
+export function homeHealth(items: readonly Item[], opts: { now?: number; host?: { status: string; first?: boolean } | null } = {}): HomeHealth {
+  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], checking: [], cantCheck: [], cantSafety: 0, host: null };
   const now = opts.now ?? Date.now();
   for (const i of cantCheckItems(items, now)) {
     h.cantCheck.push(i.name);
@@ -352,22 +434,47 @@ export function homeHealth(items: readonly Item[], opts: { now?: number; host?: 
       if (!worst || (isAliveWatch(worst.w) && !isAliveWatch(i.w))) h.worst = i;
     } else if (i.watchState === "ok") h.ok++;
     else if (i.w.waiting) h.waiting.push(i.name);
-    else h.pending.push(i.name);
+    else {
+      h.pending.push(i.name);
+      if (watchChecking(i, now)) h.checking.push(i.name);
+    }
   }
   // 0.7: the host is one of the home's checks when WatchFor gets it as one (as WatchFor counts it).
   if (opts.host) {
     h.total++;
-    h.host = opts.host.status === "ok" || opts.host.status === "problem" ? opts.host.status : "unknown";
+    const s = opts.host.status;
+    h.host = s === "ok" || s === "problem" || s === "paused" ? s : opts.host.first ? "checking" : "unknown";
     if (h.host === "ok") h.ok++;
     else if (h.host === "problem") h.failing++;
   }
   return h;
 }
 
+/**
+ * QA 0.7.1: the host check can't read (an error, access refused): it can't check. Never green, never "All good": grey
+ * like a watch that can't check outside Safety (the host is a system check), and it says "can't read".
+ */
+export function hostCantRead(h: Pick<HomeHealth, "host">): boolean {
+  return h.host === "unknown";
+}
+
+/**
+ * QA 0.7.1 (one rule during the start hold, on every surface: the hero, Home health, Needs attention, the status card):
+ * a watch Home health is still checking: not judged yet and soon will be (``stillChecking``: Home Assistant starting,
+ * its first check, its sensors not back yet, a grace), never one that can't check, isn't watched from outside or waits
+ * for a sensor.
+ */
+export function watchChecking(i: Item, now: number): i is WatchItem {
+  return i.kind === "watches" && i.watchState !== "failing" && i.watchState !== "ok" && !notWatched(i.w) && !cantCheck(i.w, now) && stillChecking(i.w);
+}
+
 /** The host check, when Home health counts it (the integration reports it to WatchFor as one of the home's checks). */
-export function hostCheckOf(entries: readonly WfEntry[]): { status: string } | null {
+export function hostCheckOf(entries: readonly WfEntry[]): { status: string; first: boolean } | null {
   const v = hostViewOf(entries);
-  return v && v.host.check === true ? { status: v.status } : null;
+  if (!v || v.host.check !== true) return null;
+  // QA 0.7.1: no reading yet and nothing stops one (just set up, Home Assistant just started): its first reading.
+  const first = v.enabled && v.status !== "ok" && v.status !== "problem" && !v.host.unavailable && !v.host.reading;
+  return { status: v.status, first };
 }
 
 export interface Kpis {
@@ -375,7 +482,8 @@ export interface Kpis {
   health: HomeHealth;
   /** ``pending``: the names of monitors not checked yet (neither up nor down). */
   monitors: { up: number; down: number; warn: number; paused: number; total: number; pending: string[] };
-  hosts: { online: number; offline: number; total: number };
+  /** ``warn``: online but over a limit or degraded (0.7.1: the Servers tile and header turn amber). */
+  hosts: { online: number; offline: number; warn: number; total: number };
   incidents: { open: number; acked: number };
   expiring: Expiry | null;
 }
@@ -401,12 +509,27 @@ export function repeatedKeys(base: Pick<Base, "items" | "incidents">): Set<strin
   return new Set(attention.filter((i) => !kept.has(i)).map((i) => i.key));
 }
 
+/**
+ * 0.7.1: the certificate monitors folded into this item's row (its certificate is theirs), so the row can show them
+ * ("Its certificate monitor: … — 9 days left") with their own dialog one click away.
+ */
+export function foldedInto(base: Pick<Base, "items" | "incidents">, item: Item): Item[] {
+  const own = certOf(base, item);
+  if (!own || own.dedicated) return [];
+  const repeated = repeatedKeys(base);
+  return base.items.filter((i) => {
+    if (!repeated.has(i.key)) return false;
+    const c = certOf(base, i);
+    return !!c && c.host === own.host && c.days === own.days;
+  });
+}
+
 export function computeKpis(base: Base): Kpis {
   const k: Kpis = {
     ha: { state: "none", item: null },
     health: homeHealth(base.items, { now: Date.now(), host: hostCheckOf(base.entries) }),
     monitors: { up: 0, down: 0, warn: 0, paused: 0, total: 0, pending: [] },
-    hosts: { online: 0, offline: 0, total: 0 },
+    hosts: { online: 0, offline: 0, warn: 0, total: 0 },
     incidents: { open: base.summary.incidents, acked: base.summary.acked },
     expiring: base.expiries.find((e) => isExpiringSoon(e.days)) ?? null,
   };
@@ -427,7 +550,10 @@ export function computeKpis(base: Base): Kpis {
     } else {
       k.hosts.total++;
       if (i.status === "down") k.hosts.offline++;
-      else if (i.status === "up" || i.status === "degraded") k.hosts.online++;
+      else if (i.status === "up" || i.status === "degraded") {
+        k.hosts.online++;
+        if (i.severity === "warning") k.hosts.warn++;
+      }
     }
   }
   return k;

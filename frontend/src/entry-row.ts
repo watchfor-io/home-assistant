@@ -5,6 +5,8 @@
  *             Failed to set up — it won't retry by itself.
  *             HA says: Error communicating with the bridge at …            (one muted line; tap shows all)
  *
+ * In a watch's dialog (``whole``, 0.7.1) Home Assistant's words show whole, wrapped: the dialog is where to read them.
+ *
  * One primary action (open what fails: its device when there is exactly one, else the integration's entry), the
  * rest in the Ignore menu. The name opens the same place for a mouse; the keyboard has the button. Home Assistant's
  * words stay in Home Assistant (they never go to WatchFor).
@@ -49,6 +51,7 @@ export class WatchforEntryRow extends LitElement {
     lang: { attribute: false },
     h12: { attribute: false },
     leave: { attribute: false },
+    whole: { attribute: false },
     _full: { state: true },
   };
   declare hass: HomeAssistant | undefined;
@@ -65,6 +68,8 @@ export class WatchforEntryRow extends LitElement {
   declare h12: boolean | undefined;
   /** Called before leaving the panel (a dialog closes first). */
   declare leave: (() => void) | undefined;
+  /** Home Assistant's words whole (a watch's dialog), not one line with a tap for the rest (Needs attention). */
+  declare whole: boolean;
   declare _full: boolean;
 
   constructor() {
@@ -74,6 +79,7 @@ export class WatchforEntryRow extends LitElement {
     this.index = 0;
     this.now = Date.now();
     this.lang = "en";
+    this.whole = false;
     this._full = false;
   }
 
@@ -100,8 +106,10 @@ export class WatchforEntryRow extends LitElement {
           : html`<span class="nm">${name}</span>`}
         <span class="why">${entryStateText(x.entryState, g)}</span>
         ${x.detail
-          ? html`<button type="button" class="ha ${this._full ? "full" : ""}" title=${x.detail} aria-expanded=${this._full ? "true" : "false"}
-              @click=${() => (this._full = !this._full)}>${g.haSays(x.detail)}</button>`
+          ? this.whole
+            ? html`<span class="ha full">${g.haSays(x.detail)}</span>`
+            : html`<button type="button" class="ha ${this._full ? "full" : ""}" title=${x.detail} aria-expanded=${this._full ? "true" : "false"}
+                @click=${() => (this._full = !this._full)}>${g.haSays(x.detail)}</button>`
           : nothing}
       </span>
       ${when ? html`<span class="s">${when}</span>` : nothing}
@@ -172,6 +180,9 @@ export class WatchforEntryRow extends LitElement {
       .ha.full {
         white-space: normal;
         overflow-wrap: anywhere;
+      }
+      span.ha {
+        cursor: auto;
       }
       .ha:focus-visible {
         outline: 2px solid var(--wf-focus, var(--primary-color));

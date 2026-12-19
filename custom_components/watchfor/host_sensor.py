@@ -38,6 +38,7 @@ from .host import (
     SIGNAL_HOST,
     HostMonitor,
 )
+from .quiet import QuietReloadEntity
 
 if TYPE_CHECKING:
     from .coordinator import WatchForConfigEntry
@@ -128,7 +129,7 @@ def async_setup_host_sensors(
         )
 
 
-class HaHostSensor(SensorEntity):
+class HaHostSensor(QuietReloadEntity, SensorEntity):
     """One number of the Home Assistant host (read every minute)."""
 
     _attr_has_entity_name = True

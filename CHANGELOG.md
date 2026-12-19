@@ -4,6 +4,276 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.1 — unreleased
+
+### Added
+
+- **Server charts:** click a server for its last 24 hours (or 7 days) of CPU, memory, disk and more, with peaks and times; fetched only when you open it. A server that started reporting recently is charted from its first reading ("Since 13:15"), never with an empty stretch or a peak before it.
+- **Batteries: every battery device in one list.** Device health's tile
+  says "42 batteries · see all", and searching "batteries" (or a battery
+  device's name) opens it too. Lowest first, each with its area, level (or
+  Low/OK for a "battery low" sensor), when it last changed and its state:
+  Low, Critical, Offline (with its last known level), No reading, Ignored
+  until replaced or Not checked. Filter (All, Low, Offline, No reading when
+  one has none, Ignored), search, Ignore or
+  Stop ignoring where it applies, and the device's page one click away
+  (Back returns to the panel). Local only: nothing new leaves the house.
+- **Edit a watch of your own in the dashboard.** "Edit this watch" opens
+  its settings right there: name, sensors, condition, how long and what
+  happens when its sensors leave Home Assistant. A state is picked in
+  Home Assistant's own words, in your language ("Wet", "Open"), with
+  "Other value…" for anything else; a number shows its unit. The same
+  checks as Configure › Add a watch; saving keeps the watch's history and
+  any open alert in WatchFor, and the dashboard stays open (Undo too) while
+  the change applies. Anyone can see a watch's settings there;
+  administrators change them.
+
+### Changed
+
+- **How urgent a watch is: set in WatchFor.** WatchFor decides it per
+  group (Safety alerts are critical, the rest warnings, unless you change
+  that in WatchFor › Home › Alerting) and never used a watch's own choice.
+  Configure › Add a watch no longer asks; it says where it is set, with a
+  link for administrators. A watch keeps what it had. The panel colours a
+  watch's problem as WatchFor alerts on it: red when critical, amber for a
+  warning; it reads the home's Alerting settings every 5 minutes and after
+  each incident, so a change there shows without an incident. A watch whose
+  alerts are turned off there keeps its colour and says "Alerts off in
+  WatchFor" where it shows a problem, with a link for administrators to turn
+  them on again.
+- **Faster check after a restart.** After Home Assistant restarts, Device
+  health, the Zigbee coordinator and your watches no longer wait the whole
+  restart grace (15 minutes by default) before they judge. They judge as
+  soon as every device or sensor that was online before the restart reports
+  again (a value only restored from before the restart doesn't count), at
+  the earliest one minute after the start, so most homes get a
+  verdict within 1–3 minutes. The grace is now only the longest wait: a
+  sleepy battery sensor that takes longer is waited for until then, and
+  after the grace only the devices still missing count as offline. A device
+  that was already offline before the restart keeps its offline time and is
+  judged at once. While it waits, the card says "Checking after restart · 9
+  of 12 devices back" instead of a fixed time. A check that was a problem
+  before the restart still never turns OK while it waits, and saving options
+  during the wait keeps it. The restart's maintenance window in WatchFor now
+  ends as soon as the home's first alive ping gets through, if that is
+  before the usual 90 seconds.
+- **Every status reads at the first glance.** A good state is green with a
+  check mark and a plain word ("All OK", "All up", "All online", "None"); a
+  bad one names the problem ("1 open", "1 needs attention", "1 offline"); no
+  data says so ("No report yet", or "Not sent" for a metric an older agent
+  doesn't send). Never a bare 0, 1 or "—": the tiles,
+  Home health, the Monitors groups ("All 15 up · 1 paused", never counting a
+  paused one as up), Servers, Certificates & domains, Batteries, the host
+  and server dialogs and the status card. Assist answers in words too
+  ("all 36 monitors are up · no open incidents").
+- **Built-in checks are named in your language.** With Home Assistant in
+  one language and your profile in another, Device health, System health,
+  Backups and a suggested watch still under its own name ("Water leak") read
+  in your language, like the host tile (also in the Watches dialog and what
+  it offers to add). A name you typed stays as typed. A held alarm's last
+  reading uses Home Assistant's own word for you ("Paskutinį kartą:
+  uždaryta", never "closed"), and a sensor not in Home Assistant right now
+  is said in your language too.
+- **Home health says what the headline says.** When the headline names
+  something under Home health, the tile names it in the same words, in its
+  colour ("Door or window left open — closed when last seen · offline"; the
+  headline adds since when), also for a host that is only watched locally;
+  never "All OK" beside it. Needs attention, Open incidents and the watch's
+  own tile use those words too, and a watch of your own says what its
+  sensor says ("Freezer thermometer: -5 °C"), not a count.
+- **A held alarm's words follow Home Assistant's language.** "Wet when last
+  seen" is worded when it is shown, so a language switch never leaves an
+  old-language word behind (also in what WatchFor is told). Smoke, CO and
+  gas sensors say "Smoke detected when last seen" (Home Assistant's own word
+  is a bare "Detected").
+- **A certificate counted once is shown once.** When a site's row already
+  names its certificate, the certificate monitor is a line under that row
+  ("Its certificate monitor: … — SSL 9 d", one click to its dialog), and the
+  Monitors filter counts it once, like the tile and Needs attention.
+- **The headline's dot and words never disagree.** A certificate or domain
+  expiring within 30 days made the dot amber while the headline said "All
+  good"; it now says what is coming up ("1 thing coming up: shop.example —
+  certificate expires in 21 days"). "All good" comes only with a green dot,
+  and never while a watch isn't checked yet (Home Assistant starting, its
+  sensors unavailable): the headline then says what Home health says ("Home
+  health: 5 of 8 OK · 3 sensors unavailable") beside a calm grey dot.
+- **One "Checking" while Home health waits.** Just set up, during the
+  hold after a restart, or before a server's first reading: the headline,
+  the Home health tile and its header, and Needs attention are the same
+  calm grey "Checking", never a green "All clear" beside a grey dot. The
+  status card says the same. A host Home Assistant can't read (access
+  refused, an error) is grey "Can't read" with why, never counted as OK.
+- **"Problem" only for what is critical.** A watch that sends a warning
+  is amber and counted as "needs attention"; red and "problem" are for
+  critical ones (a leak, Home Assistant offline).
+- **Wide screens:** Needs attention and Home health share the row 5 : 7
+  from about 1600 px, the time of a row stays next to its text, and Home
+  health's tiles use the space.
+- **Section icons show their state:** every panel's header icon (Needs
+  attention, Home health, Monitors, Servers, Certificates & domains) is green
+  when all is OK, amber when something needs a look, red when something is
+  critical or down, and grey when there is nothing to judge, in the colours
+  of the tiles above. Needs attention is amber, no longer red, when it lists
+  only warnings; the Servers tile turns amber for a server over a limit and
+  says so.
+- **Straight and tidy everywhere:** tiles in a row share their height and
+  the places of their name and state; texts in a row share one line; tables
+  keep their columns (a server without a RAM reading leaves its place
+  empty), with numbers on the right in figures of one width. A group of
+  buttons or labels that doesn't fit wraps as whole rows, never one left
+  alone: a dialog's buttons go in rows of equal width, a header's count and
+  buttons move under the title together, and on a phone an incident's state
+  sits on its own line above its buttons. In a panel narrower than about
+  960 px an open incident's chip and buttons go under its text, which keeps
+  its width (it was squeezed to a word a line). "2 batteries · see all"
+  breaks between its parts, and a Batteries filter with nothing in it shows
+  no count.
+- **Times in one column:** on a wide screen every "since" time in Needs
+  attention, Coming up, Recently and the open incidents ends at the same
+  place. Home health uses as many tile columns as keep "2 batteries · see
+  all" on one line, with its rows filled as evenly as they fit (8 tiles:
+  4 + 4).
+- **Saving the options no longer flashes your entities.** WatchFor's
+  sensors, binary sensors, events and switches keep their state while the
+  integration reloads: no "unavailable" or "unknown" lines in the logbook,
+  and automations don't see a change that didn't happen. Changing only the
+  polling interval doesn't reload at all.
+
+### Fixed
+
+- The headline names a watch's reason once ("Door or window left open —
+  Hall door Contact: open", no longer "— 1 problem"), and its "also needs
+  attention" list says why for each ("edge-eu-1 — CPU 97%").
+- The Zigbee2MQTT tip updates at once after Turn on, Restart now or Not now,
+  and when Zigbee2MQTT's own state changes, instead of after the next poll.
+- Batteries: no empty action column for users who aren't administrators.
+- **A number stays with its unit:** "1 min ago", "39 min", "1 problem" and
+  "just now" never break across two lines on a narrow screen, in every
+  language.
+- **Device health no longer leaves out Zigbee2MQTT devices** after Home
+  Assistant started while Zigbee2MQTT or its broker was away: it said "1
+  device online, no low batteries" while 5 devices couldn't report. It now
+  says "While Zigbee2MQTT Bridge is offline, devices not checked: 5", as
+  for a bridge that is off.
+- **A Zigbee bridge going away no longer closes your incidents.** When the
+  Zigbee2MQTT bridge went unavailable, Device health said "OK · Nothing to
+  check" at once, WatchFor closed the Low batteries incident, and a new one
+  opened when the bridge came back. Now a battery or a device behind the
+  bridge keeps what it showed last while the bridge is away (a low battery
+  stays low, an offline device stays offline), on the card and in what
+  WatchFor is told, also through a reload or a restart of Home Assistant,
+  for up to a week after the bridge went. A device that was already offline
+  when the bridge went is offline again at once when it's back. With
+  nothing else left to check, Device health is grey,
+  "While Zigbee2MQTT Bridge is offline, devices not checked: 5", never OK:
+  "Checking" for the bridge's first 2 minutes, "Not checked" after them.
+  Your other devices are checked as before. A bridge whose connection state
+  sensor is turned off holds nothing: its devices are checked as they report.
+- **An open WatchFor dialog stays open** when an entity is renamed or added
+  anywhere in Home Assistant. The WatchFor dashboard is rebuilt only when
+  its layout changes (a section appears or goes) or your language does, and
+  a new section waits until a WatchFor dialog you have open is closed.
+- A watch's name over 80 characters is refused with "That's too long",
+  in the dashboard and in Configure alike, instead of being cut. A longer
+  name a watch already has stays as it is, and its other settings still save.
+- A temperature sensor reporting "nan" or "inf" no longer releases a held
+  alarm, and never raises a new one: it is no reading, like "unknown". Its
+  alarm says "-2 °C when last seen · no reading since 13:41", never
+  "offline": the sensor is online, it just sends no number.
+- **What WatchFor is told after a restart matches the card.** While Device
+  health waits, its rows say "Checking after restart · 0 of 1 device back"
+  (never "1 device online" beside a check that isn't judged yet), and a
+  watch held by the restart says the same about its sensors. With nothing
+  to wait for (a new install without devices) it says "Checking after
+  restart", never "0 of 0", on the card too. Needs attention and an open
+  incident's row say the tile's words in your language (the incident keeps
+  its own text, the wait a grey line under it), never an English sentence.
+- **Waiting before an alert reads "checking", never "OK".** Inside the
+  Zigbee coordinator's 2-minute grace a bridge that is off read "Online:
+  Zigbee2MQTT Bridge" beside a green dot. A check that is bad but not
+  alerting yet by design (the bridge's 2 minutes, a watch's "for 10
+  minutes" while it counts) is now grey and names what it waits on:
+  "Checking Zigbee2MQTT Bridge — offline, waiting 2 min" on its tile, in
+  Home health and in the headline, which never says "All good" then. Its
+  details say when WatchFor alerts if it still is so. WatchFor is still told
+  OK (no alert for a blip); past the wait it fails as before.
+- **OK again, incident still open:** a watch that is OK again while
+  WatchFor's incident is still open says "OK again — closing the incident"
+  ("Back online — …" for the Zigbee coordinator and Home Assistant online)
+  instead of its OK words beside an amber dot.
+- **Each Device health incident says its own check.** With "Low batteries"
+  and "Devices offline" open together, both rows said "1 device offline · 1
+  low battery". Each row now names its own problems ("Coffee plug: offline",
+  "Hallway motion: 15 %"), or says "OK again — closing the incident" when
+  that check is fine again while its incident is still open.
+- **Backups and the Zigbee coordinator say why:** "automatic backups not
+  set up", "last backup failed" or "last backup 3 d ago", and "Zigbee2MQTT
+  Bridge offline since 18:59", no longer "1 needs attention", and their
+  rows in the watch's dialog say the same, never a code like "too_old". The
+  integration's advice ("is the Zigbee radio plugged in?") stays in the
+  details. Backups' row is called by its name in your language.
+- **A "battery low" sensor says "Low"** in a watch's dialog, as a numeric
+  battery says its level; it showed only when it last changed.
+- **The headline counts only the incidents it doesn't name:** "1 other open
+  incident", with each language's plural. A critical incident on a monitor
+  the dashboard doesn't show now leads the headline, so a red dot always
+  comes with its words.
+- **Home health's tile names everything it counts** ("2 need attention:
+  Backups · Device health"), not only the first.
+- **Readings from Home Assistant keep their unit too:** "Freezer
+  thermometer: -5 °C" no longer breaks between "-5" and "°C". This is on
+  screen only; nothing changes in Home Assistant or WatchFor.
+- **Certificates & domains never shows ✓ while one is down.** An SSL or
+  domain monitor that is down leads its header ("1 down · …"), and one with
+  no reading yet is counted in grey.
+- **Device health's colour follows what fails:** one low battery takes its
+  own check's urgency, no longer the worst of the three checks. "Alerts off
+  in WatchFor" follows the failing checks too.
+- **A name keeps its case:** "iPhone battery: low", "eBike lock: open". Only
+  the card's own words start with a capital.
+- Assist knows whether alerts are off in WatchFor for each watch, beside how
+  urgent it is.
+- **A battery that reads "nan" or "inf"** is "No reading" in the Batteries
+  view (its last known level, its own filter), never "Offline". Device health
+  no longer stops working on such a level: it uses the battery's last known
+  level for a while, as for a sleepy sensor, and never counts it as fine.
+- **A sensor you just deleted** (seen before, inside the grace) reads "Not
+  in Home Assistant right now", never "Sensors not seen yet"; WatchFor hears
+  that its sensors left Home Assistant. "Not seen yet" stays for a sensor
+  that was never there.
+- **Recent incidents on a phone:** in a watch's or a monitor's details, an
+  incident's title wraps at words instead of breaking letter by letter
+  ("S y s t e m"); when and how long go under it.
+- **Home Assistant's own words, whole:** a failing integration in a watch's
+  details shows Home Assistant's message in full, wrapped, no longer one line
+  cut with "…". Needs attention keeps the short line; a tap shows the rest.
+- **A name is never cut.** A monitor named after a state ("qa071 down")
+  keeps its whole name in the headline ("qa071 down — Down").
+- **A new SSL or domain monitor is listed.** Certificates & domains shows it
+  with "No report yet" until WatchFor reads its expiry (it said "No
+  certificates or domains yet"), and its tile says the same instead of "0 ms
+  · 100%". One expiring today says "expires today", not "0 days left".
+- **Never "0 GB" or "0 ms" for something that is there.** The host's
+  database under a gigabyte reads "under 1 GB"; a value too small to round
+  reads "< 1 ms", "< 1%" or "< 0.1 GB".
+- **A good server's status has its check mark** in its dialog, as in its
+  row. German says "Datenträger" for a disk everywhere (the Servers row,
+  the dialogs and the entity names).
+- **A low battery's incident is called Info,** no longer "Warning", in
+  Recent incidents (in your language, amber as before).
+- Device names in Home Assistant follow a monitor or server renamed in
+  WatchFor within 5 minutes (unless you renamed the device in Home
+  Assistant).
+- Check names in WatchFor follow a quick change of Home Assistant's
+  language. Switched twice within seconds, WatchFor could keep the names in
+  the language in between for good; the last language now always goes out
+  last, and when WatchFor is busy the names are sent again a little later.
+- **Assist calls a watch what the card calls it** in every language
+  (Lithuanian "patikros", German "Wächter", Dutch "bewakingen", Portuguese
+  "monitorizações", Brazilian Portuguese "verificações").
+- **Batteries on a phone:** each time says what it is ("Last changed
+  15:16"), as the column header does on a wide screen.
+
 ## 0.7.0 — unreleased
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on

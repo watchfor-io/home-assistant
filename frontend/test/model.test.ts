@@ -475,6 +475,8 @@ describe("Automate… (device automations from the detail dialog)", () => {
       conditions: [],
       actions: [],
     });
+    // Stored by Home Assistant as typed text: plain spaces, never the display's no-break ones (QA batch 9).
+    expect(/[\u00a0\u202f]/.test(String(automationDraft(web, target, cert, en).alias))).toBe(false);
     const watch = by("Backups");
     const wt = automateTarget(watch)!;
     expect(automationDraft(watch, wt, automateOptions(watch, en)[0]!, en).triggers).toEqual([

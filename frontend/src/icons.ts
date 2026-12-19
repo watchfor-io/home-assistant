@@ -73,6 +73,7 @@ export const ICONS = {
   backup: "mdi:backup-restore",
   lock: "mdi:lock-outline",
   cloudOff: "mdi:cloud-off-outline",
+  bellOff: "mdi:bell-off-outline",
 } as const;
 
 export const WATCH_ICONS: Record<WatchIconKey, string> = {

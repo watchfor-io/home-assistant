@@ -1,0 +1,3337 @@
+{
+ "data": [
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T11:05:33.083Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 1,
+   "flapping": false,
+   "id": 26760,
+   "message": "System health \u00b7 Open repairs (3): sensor \u00d73",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Open repairs (3): sensor \u00d73",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Open repairs (3): sensor \u00d73",
+    "title": "System health \u00b7 Open repairs (3): sensor \u00d73"
+   },
+   "rule": {
+    "metric": "metrics['home.check.system_health.problem']",
+    "name": "System health",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-19T11:05:33.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c8ecf2a9fbe33446"
+     }
+    ],
+    "expression": "metrics['home.check.system_health.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 1,
+     "home.check.watch_a0bab6e92129.gone": 0,
+     "home.check.watch_a0bab6e92129.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 2,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "system_health": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "",
+          "id": "state_class_removed_sensor.freezer_thermometer_battery",
+          "n": "Sensor"
+         },
+         {
+          "a": "",
+          "id": "state_class_removed_sensor.hallway_motion_battery",
+          "n": "Sensor"
+         },
+         {
+          "a": "",
+          "id": "state_class_removed_sensor.coffee_plug_power",
+          "n": "Sensor"
+         }
+        ],
+        "fix": "",
+        "fp": "bc3e2a2a",
+        "group": "system",
+        "more": 0,
+        "name": "System health",
+        "quiet": false,
+        "s": "problem",
+        "sev": "",
+        "since": "2026-12-19T11:05:32Z",
+        "sum": "Open repairs (3): sensor \u00d73"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797678332977,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "c8ecf2a9fbe33446"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T11:04:35.793Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 2,
+   "flapping": false,
+   "id": 26759,
+   "message": "Low batteries \u00b7 Hallway motion: 15 %",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Hallway motion: 15 %",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Hallway motion: 15 %",
+    "title": "Low batteries \u00b7 Hallway motion: 15 %"
+   },
+   "rule": {
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "name": "Low batteries",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "info",
+   "started_at": "2026-12-19T11:04:35.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "878dc559865076f6"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c8ecf2a9fbe33446"
+     }
+    ],
+    "expression": "metrics['home.check.batteries_low.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_a0bab6e92129.gone": 0,
+     "home.check.watch_a0bab6e92129.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "batteries_low": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "sensor.hallway_motion_battery",
+          "n": "Hallway motion"
+         }
+        ],
+        "fix": "",
+        "fp": "dbbae362",
+        "group": "batteries_low",
+        "more": 0,
+        "name": "Low batteries",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-19T11:04:32Z",
+        "sum": "Hallway motion: 15 %"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "refresh",
+      "sent_at": 1797678275708,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "c8ecf2a9fbe33446"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:58:29.663Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 3,
+   "flapping": false,
+   "id": 26758,
+   "message": "Devices offline \u00b7 Coffee plug: offline",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000005",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Coffee plug: offline",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Coffee plug: offline",
+    "title": "Devices offline \u00b7 Coffee plug: offline"
+   },
+   "rule": {
+    "metric": "metrics['home.check.devices_offline.problem']",
+    "name": "Devices offline",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-19T10:58:29.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "935a75e7d6facb10"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "270624f2338ba58a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "f2354101344d78a7"
+     }
+    ],
+    "expression": "metrics['home.check.devices_offline.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.backups.gone": 0,
+     "home.check.backups.problem": 1,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 1,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_4d8fe3cc3098.gone": 0,
+     "home.check.watch_4d8fe3cc3098.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 3,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "devices_offline": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Kitchen",
+          "id": "sensor.coffee_plug_power",
+          "n": "Coffee plug"
+         }
+        ],
+        "fix": "",
+        "fp": "af7fefc7",
+        "group": "devices_offline",
+        "more": 0,
+        "name": "Devices offline",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-19T10:58:29Z",
+        "sum": "Coffee plug: offline"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797677909637,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "f2354101344d78a7"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 163,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:58:28.840Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 1,
+   "flapping": false,
+   "id": 26757,
+   "message": "Low batteries \u00b7 Hallway motion: 15 %",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-19T11:01:11.000Z",
+   "root_cause": {
+    "detected": "Hallway motion: 15 %",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Hallway motion: 15 %",
+    "title": "Low batteries \u00b7 Hallway motion: 15 %"
+   },
+   "rule": {
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "name": "Low batteries",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "info",
+   "started_at": "2026-12-19T10:58:28.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "f948e90bf4150548"
+     }
+    ],
+    "expression": "metrics['home.check.batteries_low.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_a0bab6e92129.gone": 0,
+     "home.check.watch_a0bab6e92129.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "batteries_low": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "sensor.hallway_motion_battery",
+          "n": "Hallway motion"
+         }
+        ],
+        "fix": "",
+        "fp": "dbbae362",
+        "group": "batteries_low",
+        "more": 0,
+        "name": "Low batteries",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-19T10:58:25Z",
+        "sum": "Hallway motion: 15 %"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "refresh",
+      "sent_at": 1797677908804,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "f948e90bf4150548"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:53:26.150Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 3,
+   "flapping": false,
+   "id": 26756,
+   "message": "Low batteries \u00b7 Hallway motion: 9 %",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000005",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Hallway motion: 9 %",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Hallway motion: 9 %",
+    "title": "Low batteries \u00b7 Hallway motion: 9 %"
+   },
+   "rule": {
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "name": "Low batteries",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "info",
+   "started_at": "2026-12-19T10:53:26.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "9b72d3537bbf2d59"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "33f99fda4a2bf731"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "935a75e7d6facb10"
+     }
+    ],
+    "expression": "metrics['home.check.batteries_low.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.backups.gone": 0,
+     "home.check.backups.problem": 1,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_4d8fe3cc3098.gone": 0,
+     "home.check.watch_4d8fe3cc3098.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 2,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "batteries_low": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "sensor.hallway_motion_battery",
+          "n": "Hallway motion"
+         }
+        ],
+        "fix": "",
+        "fp": "dbbae362",
+        "group": "batteries_low",
+        "more": 0,
+        "name": "Low batteries",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-19T10:53:25Z",
+        "sum": "Hallway motion: 9 %"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797677606057,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "935a75e7d6facb10"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 195,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:53:18.108Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 2,
+   "flapping": false,
+   "id": 26755,
+   "message": "Senkan\u010dios baterijos \u00b7 Hallway motion: 15 %",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-19T10:56:31.000Z",
+   "root_cause": {
+    "detected": "Hallway motion: 15 %",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Hallway motion: 15 %",
+    "title": "Senkan\u010dios baterijos \u00b7 Hallway motion: 15 %"
+   },
+   "rule": {
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "name": "Senkan\u010dios baterijos",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "info",
+   "started_at": "2026-12-19T10:53:16.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "15f8dee3ccfa36e1"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "dd5089ce99f923b4"
+     }
+    ],
+    "expression": "metrics['home.check.batteries_low.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_a0bab6e92129.gone": 0,
+     "home.check.watch_a0bab6e92129.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "batteries_low": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "sensor.hallway_motion_battery",
+          "n": "Hallway motion"
+         }
+        ],
+        "fix": "",
+        "fp": "dbbae362",
+        "group": "batteries_low",
+        "more": 0,
+        "name": "Senkan\u010dios baterijos",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-19T10:53:16Z",
+        "sum": "Hallway motion: 15 %"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797677596501,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "dd5089ce99f923b4"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:51:32.145Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 3,
+   "flapping": false,
+   "id": 26754,
+   "message": "Backups \u00b7 Automatic backups are not set up in Home Assistant",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000005",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Automatic backups are not set up in Home Assistant",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Automatic backups are not set up in Home Assistant",
+    "title": "Backups \u00b7 Automatic backups are not set up in Home Assistant"
+   },
+   "rule": {
+    "metric": "metrics['home.check.backups.problem']",
+    "name": "Backups",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-19T10:51:32.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "e3fff55def3b6501"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "6437d0357a51e22c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7e8a27810013f404"
+     }
+    ],
+    "expression": "metrics['home.check.backups.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.backups.gone": 0,
+     "home.check.backups.problem": 1,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 2,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "backups": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "",
+          "id": "sensor.backup_last_successful_automatic_backup",
+          "n": "Backups"
+         }
+        ],
+        "fix": "",
+        "fp": "f28f0a1e",
+        "group": "system",
+        "more": 0,
+        "name": "Backups",
+        "quiet": false,
+        "s": "problem",
+        "sev": "",
+        "since": "2026-12-19T10:51:29Z",
+        "sum": "Automatic backups are not set up in Home Assistant"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "refresh",
+      "sent_at": 1797677492022,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "7e8a27810013f404"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 21,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:51:32.108Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 1,
+   "flapping": false,
+   "id": 26753,
+   "message": "Zigbee coordinator \u00b7 Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:49) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000005",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-19T10:51:53.000Z",
+   "root_cause": {
+    "detected": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:49) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:49) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+    "title": "Zigbee coordinator \u00b7 Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:49) \u2014 check that Zigbee2MQTT and the MQTT broker are running"
+   },
+   "rule": {
+    "metric": "metrics['home.check.zigbee.problem']",
+    "name": "Zigbee coordinator",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-19T10:51:32.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "e3fff55def3b6501"
+     }
+    ],
+    "expression": "metrics['home.check.zigbee.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.backups.gone": 0,
+     "home.check.backups.problem": 1,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 2,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "zigbee": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "",
+          "id": "binary_sensor.zigbee2mqtt_bridge_connection_state",
+          "n": "Zigbee2MQTT Bridge"
+         }
+        ],
+        "fix": "",
+        "fp": "cfd6b111",
+        "group": "devices_offline",
+        "more": 0,
+        "name": "Zigbee coordinator",
+        "quiet": false,
+        "s": "problem",
+        "sev": "",
+        "since": "2026-12-19T10:51:29Z",
+        "sum": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:49) \u2014 check that Zigbee2MQTT and the MQTT broker are running"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "refresh",
+      "sent_at": 1797677492022,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "e3fff55def3b6501"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 294,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:46:35.064Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 3,
+   "flapping": false,
+   "id": 26752,
+   "message": "Zigbee koordinatorius \u00b7 Zigbee2MQTT Bridge: Zigbee2MQTT neprane\u0161a b\u016bsenos (nuo 12:44) \u2013 patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-19T10:51:29.000Z",
+   "root_cause": {
+    "detected": "Zigbee2MQTT Bridge: Zigbee2MQTT neprane\u0161a b\u016bsenos (nuo 12:44) \u2013 patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Zigbee2MQTT Bridge: Zigbee2MQTT neprane\u0161a b\u016bsenos (nuo 12:44) \u2013 patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris",
+    "title": "Zigbee koordinatorius \u00b7 Zigbee2MQTT Bridge: Zigbee2MQTT neprane\u0161a b\u016bsenos (nuo 12:44) \u2013 patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris"
+   },
+   "rule": {
+    "metric": "metrics['home.check.zigbee.problem']",
+    "name": "Zigbee koordinatorius",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-19T10:46:35.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b4afdf569e0339e1"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "6b5ee447b67786c9"
+     },
+     {
+      "location_id": null,
+      "location_name": null,
+      "prober": "Unknown location",
+      "run_id": "hc-16524-zigbee-1797677194"
+     }
+    ],
+    "expression": "metrics['home.check.zigbee.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": null,
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 1,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_a0bab6e92129.gone": 0,
+     "home.check.watch_a0bab6e92129.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 2,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "Unknown location",
+    "response": {
+     "home": {
+      "checks": {
+       "zigbee": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "",
+          "id": "binary_sensor.zigbee2mqtt_bridge_connection_state",
+          "n": "Zigbee2MQTT Bridge"
+         }
+        ],
+        "fix": "",
+        "fp": "cfd6b111",
+        "group": "devices_offline",
+        "more": 0,
+        "name": "Zigbee koordinatorius",
+        "quiet": false,
+        "s": "problem",
+        "sev": "",
+        "since": "2026-12-19T10:46:34Z",
+        "sum": "Zigbee2MQTT Bridge: Zigbee2MQTT neprane\u0161a b\u016bsenos (nuo 12:44) \u2013 patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797677195041,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "hc-16524-zigbee-1797677194"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 743,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:40:53.354Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 3,
+   "flapping": false,
+   "id": 26751,
+   "message": "Water leak \u00b7 Bathroom leak sensor: wet",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-19T10:53:16.000Z",
+   "root_cause": {
+    "detected": "Bathroom leak sensor: wet",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Bathroom leak sensor: wet",
+    "title": "Water leak \u00b7 Bathroom leak sensor: wet"
+   },
+   "rule": {
+    "metric": "metrics['home.check.leak.problem']",
+    "name": "Water leak",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "critical",
+   "started_at": "2026-12-19T10:40:53.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "53022ce3f4a366c4"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "6db40be11b4297a2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7c47ffd28c08a1ab"
+     }
+    ],
+    "expression": "metrics['home.check.leak.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 1,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_a0bab6e92129.gone": 0,
+     "home.check.watch_a0bab6e92129.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 2,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "leak": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Kitchen",
+          "id": "binary_sensor.bathroom_leak_sensor_water_leak",
+          "n": "Bathroom leak sensor"
+         }
+        ],
+        "fix": "",
+        "fp": "64034914",
+        "group": "safety",
+        "more": 0,
+        "name": "Water leak",
+        "quiet": false,
+        "s": "problem",
+        "sev": "critical",
+        "since": "2026-12-19T10:40:53Z",
+        "sum": "Bathroom leak sensor: wet"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797676853307,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "7c47ffd28c08a1ab"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 486,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:36:02.096Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 3,
+   "flapping": false,
+   "id": 26750,
+   "message": "Low batteries \u00b7 Hallway motion: 15 %",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-19T10:44:08.000Z",
+   "root_cause": {
+    "detected": "Hallway motion: 15 %",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Hallway motion: 15 %",
+    "title": "Low batteries \u00b7 Hallway motion: 15 %"
+   },
+   "rule": {
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "name": "Low batteries",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "info",
+   "started_at": "2026-12-19T10:36:02.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b340b9bf4860b0cf"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b598a94f0bc0f032"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "05f274e277d65f8a"
+     }
+    ],
+    "expression": "metrics['home.check.batteries_low.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.door_window.gone": 0,
+     "home.check.door_window.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_a0bab6e92129.gone": 0,
+     "home.check.watch_a0bab6e92129.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "batteries_low": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "sensor.hallway_motion_battery",
+          "n": "Hallway motion"
+         }
+        ],
+        "fix": "",
+        "fp": "dbbae362",
+        "group": "batteries_low",
+        "more": 0,
+        "name": "Low batteries",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-19T10:36:01Z",
+        "sum": "Hallway motion: 15 %"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797676561971,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "05f274e277d65f8a"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 223,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-19T10:32:19.200Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 3,
+   "flapping": false,
+   "id": 26749,
+   "message": "Zigbee coordinator \u00b7 Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:29) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000004",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-19T10:36:02.000Z",
+   "root_cause": {
+    "detected": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:29) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:29) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+    "title": "Zigbee coordinator \u00b7 Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:29) \u2014 check that Zigbee2MQTT and the MQTT broker are running"
+   },
+   "rule": {
+    "metric": "metrics['home.check.zigbee.problem']",
+    "name": "Zigbee coordinator",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-19T10:32:19.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "af3ce35747022f1f"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bf86522728c62dba"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "469c33ad68995f72"
+     }
+    ],
+    "expression": "metrics['home.check.zigbee.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.host_resources.gone": 0,
+     "home.check.host_resources.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "zigbee": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "",
+          "id": "binary_sensor.zigbee2mqtt_bridge_connection_state",
+          "n": "Zigbee2MQTT Bridge"
+         }
+        ],
+        "fix": "",
+        "fp": "cfd6b111",
+        "group": "devices_offline",
+        "more": 0,
+        "name": "Zigbee coordinator",
+        "quiet": false,
+        "s": "problem",
+        "sev": "",
+        "since": "2026-12-19T10:32:18Z",
+        "sum": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 12:29) \u2014 check that Zigbee2MQTT and the MQTT broker are running"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797676339098,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "469c33ad68995f72"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-18T20:42:22.992Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 15,
+   "flapping": false,
+   "id": 26613,
+   "message": "Freezer too warm \u00b7 Problems (1): Freezer thermometer Temperature can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000006",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Problems (1): Freezer thermometer Temperature can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Problems (1): Freezer thermometer Temperature can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+    "title": "Freezer too warm \u00b7 Problems (1): Freezer thermometer Temperature can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)"
+   },
+   "rule": {
+    "metric": "metrics['home.check.watch_0aad21f3d7e8.problem']",
+    "name": "Freezer too warm",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-18T20:42:21.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0bba0018e1911d0e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "5ef6d84d3a37c62e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "999f588a88b43111"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3c6841b5492f63fc"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "102858f9dd8cc02b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "23dcda212315e098"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b5ceeac385a6b667"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "833c6c171e28ba68"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c5aab12dbab5a220"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "30a75337b0800088"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "d73142f75a168a96"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bac981b891963a08"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c52a8f8c01343409"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "da6849b1d26a933a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "ae1a3b8014f00367"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "64b03c627679c95a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2b8a144c69d7336a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8bbcd7758c7756d9"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0dcf1d6aa8766054"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c2ac72e3fc089cb8"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2420bf31b9fa6a6e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bb8c6ac33d4130b2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "463d754c3499a64c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "20f24b01040c1e19"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "6303812551783f7b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3897417d5f55f957"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3479cb750402165d"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7ab5f0171188f702"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8ce25ae8e15c2744"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "98d2937705ab3a8b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "befe2d6c4ef9a396"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "79b8ddeda75caea2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "41d910e655fb170b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "757396644df33964"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "95127ba502cae3e6"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "db7ba8dc8683c136"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "a044e516ad61e098"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b9173a4a28587f7c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3c50927b4eecf255"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "222ef1703e89f5e4"
+     }
+    ],
+    "expression": "metrics['home.check.watch_0aad21f3d7e8.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 1,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_0aad21f3d7e8.gone": 0,
+     "home.check.watch_0aad21f3d7e8.problem": 1,
+     "home.check.watch_fa1ad3b99bcc.gone": 0,
+     "home.check.watch_fa1ad3b99bcc.problem": 1,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 4,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "watch_0aad21f3d7e8": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Kitchen",
+          "id": "sensor.freezer_thermometer_temperature",
+          "n": "Freezer thermometer Temperature"
+         }
+        ],
+        "fix": "",
+        "fp": "4a6fc268",
+        "group": "watches",
+        "more": 0,
+        "name": "Freezer too warm",
+        "quiet": false,
+        "s": "problem",
+        "sev": "critical",
+        "since": "2026-12-18T20:42:20Z",
+        "sum": "Problems (1): Freezer thermometer Temperature can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797626541108,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "222ef1703e89f5e4"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-18T20:42:22.962Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 15,
+   "flapping": false,
+   "id": 26612,
+   "message": "Door or window left open \u00b7 Problems (1): Hall door Contact can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000006",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Problems (1): Hall door Contact can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Problems (1): Hall door Contact can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+    "title": "Door or window left open \u00b7 Problems (1): Hall door Contact can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)"
+   },
+   "rule": {
+    "metric": "metrics['home.check.watch_fa1ad3b99bcc.problem']",
+    "name": "Door or window left open",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-18T20:42:21.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0bba0018e1911d0e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "5ef6d84d3a37c62e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "999f588a88b43111"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3c6841b5492f63fc"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "102858f9dd8cc02b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "23dcda212315e098"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b5ceeac385a6b667"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "833c6c171e28ba68"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c5aab12dbab5a220"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "30a75337b0800088"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "d73142f75a168a96"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bac981b891963a08"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c52a8f8c01343409"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "da6849b1d26a933a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "ae1a3b8014f00367"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "64b03c627679c95a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2b8a144c69d7336a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8bbcd7758c7756d9"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0dcf1d6aa8766054"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c2ac72e3fc089cb8"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2420bf31b9fa6a6e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bb8c6ac33d4130b2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "463d754c3499a64c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "20f24b01040c1e19"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "6303812551783f7b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3897417d5f55f957"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3479cb750402165d"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7ab5f0171188f702"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8ce25ae8e15c2744"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "98d2937705ab3a8b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "befe2d6c4ef9a396"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "79b8ddeda75caea2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "41d910e655fb170b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "757396644df33964"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "95127ba502cae3e6"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "db7ba8dc8683c136"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "a044e516ad61e098"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b9173a4a28587f7c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3c50927b4eecf255"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "222ef1703e89f5e4"
+     }
+    ],
+    "expression": "metrics['home.check.watch_fa1ad3b99bcc.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 1,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_0aad21f3d7e8.gone": 0,
+     "home.check.watch_0aad21f3d7e8.problem": 1,
+     "home.check.watch_fa1ad3b99bcc.gone": 0,
+     "home.check.watch_fa1ad3b99bcc.problem": 1,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 4,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "watch_fa1ad3b99bcc": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "binary_sensor.hall_door_contact",
+          "n": "Hall door Contact"
+         }
+        ],
+        "fix": "",
+        "fp": "9d1f16aa",
+        "group": "watches",
+        "more": 0,
+        "name": "Door or window left open",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-18T20:42:20Z",
+        "sum": "Problems (1): Hall door Contact can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797626541108,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "222ef1703e89f5e4"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-18T20:42:21.368Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 15,
+   "flapping": false,
+   "id": 26611,
+   "message": "Water leak \u00b7 Problems (1): Bathroom leak sensor Water leak can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000006",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Problems (1): Bathroom leak sensor Water leak can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Problems (1): Bathroom leak sensor Water leak can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)",
+    "title": "Water leak \u00b7 Problems (1): Bathroom leak sensor Water leak can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)"
+   },
+   "rule": {
+    "metric": "metrics['home.check.leak.problem']",
+    "name": "Water leak",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "critical",
+   "started_at": "2026-12-18T20:42:21.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0bba0018e1911d0e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "5ef6d84d3a37c62e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "999f588a88b43111"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3c6841b5492f63fc"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "102858f9dd8cc02b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "23dcda212315e098"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b5ceeac385a6b667"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "833c6c171e28ba68"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c5aab12dbab5a220"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "30a75337b0800088"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "d73142f75a168a96"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bac981b891963a08"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c52a8f8c01343409"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "da6849b1d26a933a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "ae1a3b8014f00367"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "64b03c627679c95a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2b8a144c69d7336a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8bbcd7758c7756d9"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0dcf1d6aa8766054"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c2ac72e3fc089cb8"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2420bf31b9fa6a6e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bb8c6ac33d4130b2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "463d754c3499a64c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "20f24b01040c1e19"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "6303812551783f7b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3897417d5f55f957"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3479cb750402165d"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7ab5f0171188f702"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8ce25ae8e15c2744"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "98d2937705ab3a8b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "befe2d6c4ef9a396"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "79b8ddeda75caea2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "41d910e655fb170b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "757396644df33964"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "95127ba502cae3e6"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "db7ba8dc8683c136"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "a044e516ad61e098"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b9173a4a28587f7c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3c50927b4eecf255"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "222ef1703e89f5e4"
+     }
+    ],
+    "expression": "metrics['home.check.leak.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 1,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_0aad21f3d7e8.gone": 0,
+     "home.check.watch_0aad21f3d7e8.problem": 1,
+     "home.check.watch_fa1ad3b99bcc.gone": 0,
+     "home.check.watch_fa1ad3b99bcc.problem": 1,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 4,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "leak": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Kitchen",
+          "id": "binary_sensor.bathroom_leak_sensor_water_leak",
+          "n": "Bathroom leak sensor Water leak"
+         }
+        ],
+        "fix": "",
+        "fp": "64034914",
+        "group": "safety",
+        "more": 0,
+        "name": "Water leak",
+        "quiet": false,
+        "s": "problem",
+        "sev": "critical",
+        "since": "2026-12-18T20:42:20Z",
+        "sum": "Problems (1): Bathroom leak sensor Water leak can't report (since 22:27). Zigbee2MQTT isn't running (1 can't report)"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797626541108,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "222ef1703e89f5e4"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": null,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-18T20:30:21.135Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 16,
+   "flapping": false,
+   "id": 26609,
+   "message": "Zigbee coordinator \u00b7 Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 22:27) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000006",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": null,
+   "root_cause": {
+    "detected": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 22:27) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 22:27) \u2014 check that Zigbee2MQTT and the MQTT broker are running",
+    "title": "Zigbee coordinator \u00b7 Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 22:27) \u2014 check that Zigbee2MQTT and the MQTT broker are running"
+   },
+   "rule": {
+    "metric": "metrics['home.check.zigbee.problem']",
+    "name": "Zigbee coordinator",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-18T20:30:21.000Z",
+   "status": "firing",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c92f02d748bf87a7"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3a52a2d8472ddde7"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0bba0018e1911d0e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "5ef6d84d3a37c62e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "999f588a88b43111"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3c6841b5492f63fc"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "102858f9dd8cc02b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "23dcda212315e098"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "b5ceeac385a6b667"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "833c6c171e28ba68"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c5aab12dbab5a220"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "30a75337b0800088"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "d73142f75a168a96"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bac981b891963a08"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c52a8f8c01343409"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "da6849b1d26a933a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "ae1a3b8014f00367"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "64b03c627679c95a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2b8a144c69d7336a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8bbcd7758c7756d9"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "0dcf1d6aa8766054"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c2ac72e3fc089cb8"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "2420bf31b9fa6a6e"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "bb8c6ac33d4130b2"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "463d754c3499a64c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "20f24b01040c1e19"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "6303812551783f7b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3897417d5f55f957"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3479cb750402165d"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7ab5f0171188f702"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "8ce25ae8e15c2744"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "98d2937705ab3a8b"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "3089fe2046dad35c"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "32b1fd9c08014d84"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7683a9724a74c590"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "a24b2f8ffc2ffa04"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "d28ec5e096610cc9"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "5c005f4bd1b264a9"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "f0b35eb5241cd88a"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c6d810b6ed15a3cf"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "c8f2c309687e0084"
+     }
+    ],
+    "expression": "metrics['home.check.zigbee.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_0aad21f3d7e8.gone": 0,
+     "home.check.watch_0aad21f3d7e8.problem": 0,
+     "home.check.watch_fa1ad3b99bcc.gone": 0,
+     "home.check.watch_fa1ad3b99bcc.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 1,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "zigbee": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "",
+          "id": "binary_sensor.zigbee2mqtt_bridge_connection_state",
+          "n": "Zigbee2MQTT Bridge"
+         }
+        ],
+        "fix": "",
+        "fp": "cfd6b111",
+        "group": "devices_offline",
+        "more": 0,
+        "name": "Zigbee coordinator",
+        "quiet": false,
+        "s": "problem",
+        "sev": "",
+        "since": "2026-12-18T20:30:20Z",
+        "sum": "Zigbee2MQTT Bridge: no status from Zigbee2MQTT (since 22:27) \u2014 check that Zigbee2MQTT and the MQTT broker are running"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797625821097,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "c8f2c309687e0084"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 705,
+   "during_maintenance": false,
+   "excluded_at": null,
+   "excluded_by": null,
+   "excluded_from_uptime": false,
+   "exclusion_reason": null,
+   "fire_count": 2,
+   "flapping": false,
+   "id": 26607,
+   "message": "Home Assistant unreachable",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000006",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-18T20:27:20.000Z",
+   "root_cause": {
+    "detected": "No alive ping within the expected window",
+    "expected": "Alive pings from Home Assistant",
+    "metric_failure": false,
+    "summary": "Home Assistant stopped sending its alive pings to WatchFor.",
+    "title": "Home Assistant unreachable"
+   },
+   "rule": {
+    "metric": "metrics['heartbeat.missed']",
+    "name": "Home Assistant unreachable",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "critical",
+   "started_at": "2026-12-18T20:15:35.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "fe91cafe71d1e5f0"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "a7b220ecd9256b64"
+     }
+    ],
+    "expression": "metrics['heartbeat.missed'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 1,
+     "heartbeat.run_failed": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": null,
+    "run_id": "a7b220ecd9256b64"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 60,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-15T04:01:46.026Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 1,
+   "flapping": false,
+   "id": 26453,
+   "message": "Critical batteries \u00b7 Critical batteries (1): Hallway motion 4 %",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000006",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-15T04:02:45.000Z",
+   "root_cause": {
+    "detected": "Critical batteries (1): Hallway motion 4 %",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Critical batteries (1): Hallway motion 4 %",
+    "title": "Critical batteries \u00b7 Critical batteries (1): Hallway motion 4 %"
+   },
+   "rule": {
+    "metric": "metrics['home.check.batteries_critical.problem']",
+    "name": "Critical batteries",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-15T04:01:45.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "951659d4aa86c9c1"
+     }
+    ],
+    "expression": "metrics['home.check.batteries_critical.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 1,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 0,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_0aad21f3d7e8.gone": 0,
+     "home.check.watch_0aad21f3d7e8.problem": 0,
+     "home.check.watch_fa1ad3b99bcc.gone": 0,
+     "home.check.watch_fa1ad3b99bcc.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "batteries_critical": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "sensor.hallway_motion_battery",
+          "n": "Hallway motion"
+         }
+        ],
+        "fix": "",
+        "fp": "dbbae362",
+        "group": "batteries_critical",
+        "more": 0,
+        "name": "Critical batteries",
+        "quiet": false,
+        "s": "problem",
+        "sev": "critical",
+        "since": "2026-12-15T04:01:45Z",
+        "sum": "Critical batteries (1): Hallway motion 4 %"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "change",
+      "sent_at": 1797307305571,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "951659d4aa86c9c1"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 121,
+   "during_maintenance": false,
+   "excluded_at": "2026-12-15T03:59:44.221Z",
+   "excluded_by": "WatchFor",
+   "excluded_from_uptime": true,
+   "exclusion_reason": "Home check: only Home Assistant unreachable counts against the home's uptime",
+   "fire_count": 2,
+   "flapping": false,
+   "id": 26451,
+   "message": "Low batteries \u00b7 Low batteries (1): Hallway motion 15 %",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000006",
+    "name": "Test Home"
+   },
+   "object": "incident",
+   "reported_at": null,
+   "reported_reason": null,
+   "resolved_at": "2026-12-15T04:01:45.000Z",
+   "root_cause": {
+    "detected": "Low batteries (1): Hallway motion 15 %",
+    "expected": "Home Assistant reports the check OK",
+    "metric_failure": false,
+    "summary": "Low batteries (1): Hallway motion 15 %",
+    "title": "Low batteries \u00b7 Low batteries (1): Hallway motion 15 %"
+   },
+   "rule": {
+    "metric": "metrics['home.check.batteries_low.problem']",
+    "name": "Low batteries",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-15T03:59:44.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "cd53d4f70640b753"
+     },
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "7d29a0382f74652e"
+     }
+    ],
+    "expression": "metrics['home.check.batteries_low.problem'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 0,
+     "home.check.batteries_critical.gone": 0,
+     "home.check.batteries_critical.problem": 0,
+     "home.check.batteries_low.gone": 0,
+     "home.check.batteries_low.problem": 1,
+     "home.check.devices_offline.gone": 0,
+     "home.check.devices_offline.problem": 0,
+     "home.check.leak.gone": 0,
+     "home.check.leak.problem": 0,
+     "home.check.system_health.gone": 0,
+     "home.check.system_health.problem": 0,
+     "home.check.watch_0aad21f3d7e8.gone": 0,
+     "home.check.watch_0aad21f3d7e8.problem": 0,
+     "home.check.watch_fa1ad3b99bcc.gone": 0,
+     "home.check.watch_fa1ad3b99bcc.problem": 0,
+     "home.check.zigbee.gone": 0,
+     "home.check.zigbee.problem": 0,
+     "home.checks.problem_count": 1,
+     "home.reports.stale": 0
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "home": {
+      "checks": {
+       "batteries_low": {
+        "cause": "",
+        "failing": [
+         {
+          "a": "Hallway",
+          "id": "sensor.hallway_motion_battery",
+          "n": "Hallway motion"
+         }
+        ],
+        "fix": "",
+        "fp": "dbbae362",
+        "group": "batteries_low",
+        "more": 0,
+        "name": "Low batteries",
+        "quiet": false,
+        "s": "problem",
+        "sev": "warning",
+        "since": "2026-12-15T03:59:41Z",
+        "sum": "Low batteries (1): Hallway motion 15 %"
+       }
+      },
+      "checks_truncated": false,
+      "mode": "refresh",
+      "sent_at": 1797307184188,
+      "v": 1
+     },
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "7d29a0382f74652e"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 87,
+   "during_maintenance": false,
+   "excluded_at": null,
+   "excluded_by": null,
+   "excluded_from_uptime": false,
+   "exclusion_reason": null,
+   "fire_count": 1,
+   "flapping": false,
+   "id": 26450,
+   "message": "The job reported a failed run",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000007",
+    "name": "Test Home \u00b7 Device health"
+   },
+   "object": "incident",
+   "reported_at": "2026-12-15T03:58:15.000Z",
+   "reported_reason": "Low batteries (1): Hallway motion 15 %",
+   "resolved_at": "2026-12-15T03:59:41.892Z",
+   "root_cause": {
+    "detected": "The job ran but reported failure",
+    "expected": "The job completes and reports success (exit code 0)",
+    "metric_failure": false,
+    "summary": "Job reported a failed run",
+    "title": "Run Failed"
+   },
+   "rule": {
+    "metric": "metrics['heartbeat.run_failed']",
+    "name": "Run Failed",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-15T03:58:15.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "16975e31316e2254"
+     }
+    ],
+    "expression": "metrics['heartbeat.run_failed'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 1
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "body": "{\"summary\":\"Low batteries (1): Hallway motion 15 %\",\"schema\":\"watchfor.report/v1\",\"status\":\"problem\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Test Home\",\"version\":\"0.5.2\",\"instance\":\"f30e90b1\",\"values_capable\":false},\"counts\":{\"problem\":1,\"ok\":6},\"items\":[{\"id\":\"sensor.hallway_motion_battery\",\"name\":\"Hallway motion\",\"area\":\"Hallway\",\"kind\":\"low_battery\",\"ok\":false,\"value\":15,\"unit\":\"%\",\"threshold\":20.0,\"icon\":\"mdi:battery-alert\",\"device_class\":\"battery\",\"integration\":\"mqtt\"},{\"id\":\"sensor.coffee_plug_power\",\"name\":\"Coffee plug\",\"area\":\"Kitchen\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:flash\",\"device_class\":\"power\",\"integration\":\"mqtt\"},{\"id\":\"binary_sensor.bathroom_leak_sensor_water_leak\",\"name\":\"Bathroom leak sensor\",\"area\":\"Kitchen\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:water\",\"device_class\":\"moisture\",\"integration\":\"mqtt\"},{\"id\":\"sensor.freezer_thermometer_temperature\",\"name\":\"Freezer thermometer\",\"area\":\"Kitchen\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:thermometer\",\"device_class\":\"temperature\",\"integration\":\"mqtt\"},{\"id\":\"binary_sensor.hallway_motion_occupancy\",\"name\":\"Hallway motion\",\"area\":\"Hallway\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:motion-sensor\",\"device_class\":\"motion\",\"integration\":\"mqtt\"},{\"id\":\"binary_sensor.hall_door_contact\",\"name\":\"Hall door\",\"area\":\"Hallway\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:door\",\"device_class\":\"door\",\"integration\":\"mqtt\"},{\"id\":\"sensor.freezer_thermometer_battery\",\"name\":\"Freezer thermometer\",\"area\":\"Kitchen\",\"kind\":\"low_battery\",\"ok\":true,\"value\":64,\"unit\":\"%\",\"threshold\":20.0,\"icon\":\"mdi:battery\",\"device_class\":\"battery\",\"integration\":\"mqtt\"}],\"truncated\":false}",
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "16975e31316e2254"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 76,
+   "during_maintenance": false,
+   "excluded_at": null,
+   "excluded_by": null,
+   "excluded_from_uptime": false,
+   "exclusion_reason": null,
+   "fire_count": 1,
+   "flapping": false,
+   "id": 26415,
+   "message": "The job reported a failed run",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000008",
+    "name": "Test Home \u00b7 Water leak"
+   },
+   "object": "incident",
+   "reported_at": "2026-12-14T18:34:20.000Z",
+   "reported_reason": "Problems (1): Bathroom leak sensor Water leak: Wet",
+   "resolved_at": "2026-12-14T18:35:36.000Z",
+   "root_cause": {
+    "detected": "The job ran but reported failure",
+    "expected": "The job completes and reports success (exit code 0)",
+    "metric_failure": false,
+    "summary": "Job reported a failed run",
+    "title": "Run Failed"
+   },
+   "rule": {
+    "metric": "metrics['heartbeat.run_failed']",
+    "name": "Run Failed",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "critical",
+   "started_at": "2026-12-14T18:34:20.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "759e0882610732a4"
+     }
+    ],
+    "expression": "metrics['heartbeat.run_failed'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 1
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "body": "{\"summary\":\"Problems (1): Bathroom leak sensor Water leak: Wet\",\"schema\":\"watchfor.report/v1\",\"status\":\"problem\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Test Home\",\"version\":\"0.5.2\",\"instance\":\"f30e90b1\",\"values_capable\":true},\"counts\":{\"problem\":1,\"ok\":0},\"items\":[{\"id\":\"binary_sensor.bathroom_leak_sensor_water_leak\",\"name\":\"Bathroom leak sensor Water leak\",\"area\":\"Kitchen\",\"kind\":\"state\",\"ok\":false,\"state\":\"Wet\",\"since\":\"2026-12-14T18:34:17Z\",\"icon\":\"mdi:water-alert\",\"device_class\":\"moisture\",\"integration\":\"mqtt\"}],\"truncated\":false}",
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "759e0882610732a4"
+   }
+  },
+  {
+   "acknowledged_at": null,
+   "also_failing": [],
+   "duration_seconds": 188,
+   "during_maintenance": true,
+   "excluded_at": null,
+   "excluded_by": null,
+   "excluded_from_uptime": false,
+   "exclusion_reason": null,
+   "fire_count": 1,
+   "flapping": false,
+   "id": 26414,
+   "message": "The job reported a failed run",
+   "monitor": {
+    "id": "00000000-0000-4000-9000-000000000009",
+    "name": "Test Home \u00b7 Device health"
+   },
+   "object": "incident",
+   "reported_at": "2026-12-14T18:33:42.000Z",
+   "reported_reason": "Low batteries (1): Hallway motion 15 %",
+   "resolved_at": "2026-12-14T18:36:50.369Z",
+   "root_cause": {
+    "detected": "The job ran but reported failure",
+    "expected": "The job completes and reports success (exit code 0)",
+    "metric_failure": false,
+    "summary": "Job reported a failed run",
+    "title": "Run Failed"
+   },
+   "rule": {
+    "metric": "metrics['heartbeat.run_failed']",
+    "name": "Run Failed",
+    "operator": ">=",
+    "value": "1"
+   },
+   "severity": "warning",
+   "started_at": "2026-12-14T18:33:42.000Z",
+   "status": "resolved",
+   "trigger": {
+    "confirmations": [
+     {
+      "location_id": null,
+      "location_name": "WatchFor platform",
+      "prober": "WatchFor platform",
+      "run_id": "fed1ad8be4e66f8e"
+     }
+    ],
+    "expression": "metrics['heartbeat.run_failed'] >= 1",
+    "failure_threshold": 1,
+    "location_id": null,
+    "location_name": "WatchFor platform",
+    "metrics": {
+     "heartbeat.duration_ms": 0,
+     "heartbeat.exit_code": -1,
+     "heartbeat.missed": 0,
+     "heartbeat.run_failed": 1
+    },
+    "min_failed_probes": 1,
+    "prober": "WatchFor platform",
+    "response": {
+     "body": "{\"summary\":\"Low batteries (1): Hallway motion 15 %\",\"schema\":\"watchfor.report/v1\",\"status\":\"problem\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Test Home\",\"version\":\"0.5.2\",\"instance\":\"f30e90b1\",\"values_capable\":false},\"counts\":{\"problem\":1,\"ok\":6},\"items\":[{\"id\":\"sensor.hallway_motion_battery\",\"name\":\"Hallway motion\",\"area\":\"Hallway\",\"kind\":\"low_battery\",\"ok\":false,\"value\":15,\"unit\":\"%\",\"threshold\":20.0,\"icon\":\"mdi:battery-alert\",\"device_class\":\"battery\",\"integration\":\"mqtt\"},{\"id\":\"sensor.coffee_plug_power\",\"name\":\"Coffee plug\",\"area\":\"Kitchen\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:flash\",\"device_class\":\"power\",\"integration\":\"mqtt\"},{\"id\":\"binary_sensor.bathroom_leak_sensor_water_leak\",\"name\":\"Bathroom leak sensor\",\"area\":\"Kitchen\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:water\",\"device_class\":\"moisture\",\"integration\":\"mqtt\"},{\"id\":\"sensor.freezer_thermometer_temperature\",\"name\":\"Freezer thermometer\",\"area\":\"Kitchen\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:thermometer\",\"device_class\":\"temperature\",\"integration\":\"mqtt\"},{\"id\":\"binary_sensor.hallway_motion_occupancy\",\"name\":\"Hallway motion\",\"area\":\"Hallway\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:motion-sensor\",\"device_class\":\"motion\",\"integration\":\"mqtt\"},{\"id\":\"binary_sensor.hall_door_contact\",\"name\":\"Hall door\",\"area\":\"Hallway\",\"kind\":\"device_offline\",\"ok\":true,\"icon\":\"mdi:door\",\"device_class\":\"door\",\"integration\":\"mqtt\"},{\"id\":\"sensor.freezer_thermometer_battery\",\"name\":\"Freezer thermometer\",\"area\":\"Kitchen\",\"kind\":\"low_battery\",\"ok\":true,\"value\":64,\"unit\":\"%\",\"threshold\":20.0,\"icon\":\"mdi:battery\",\"device_class\":\"battery\",\"integration\":\"mqtt\"}],\"truncated\":false}",
+     "page_title": null,
+     "visible_text": null
+    },
+    "run_id": "fed1ad8be4e66f8e"
+   }
+  }
+ ],
+ "has_more": false,
+ "next_cursor": null,
+ "object": "list",
+ "total": 22
+}

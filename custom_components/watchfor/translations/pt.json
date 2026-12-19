@@ -256,6 +256,7 @@
       },
       "watch_details": {
         "title": "Definições da condição",
+        "description": "{urgency}",
         "data": {
           "below_value": "Abaixo de",
           "above_value": "Acima de",
@@ -265,7 +266,6 @@
           "for_minutes": "Dura pelo menos",
           "stale_hours": "Em silêncio durante mais de",
           "stale_basis": "Contar como sinal de vida",
-          "severity": "Urgência",
           "gone_action": "Se todos os sensores desta monitorização desaparecerem"
         },
         "data_description": {
@@ -276,23 +276,21 @@
           "attribute": "Tal como aparece em Atributos, nos detalhes da entidade.",
           "for_minutes": "Ignora falhas breves: só alerta se a situação durar pelo menos este tempo.",
           "stale_basis": "O que conta como prova de que a entidade continua viva.",
-          "severity": "Os alertas críticos podem chamar por si; os avisos são mais discretos.",
           "gone_action": "Por exemplo, «Incidente crítico» para o seu único detetor de fumo."
         }
       },
       "watch_schedule": {
         "title": "Tem de acontecer até",
+        "description": "{urgency}",
         "data": {
           "deadline": "Hora limite (todos os dias)",
           "trigger": "O que tem de acontecer",
-          "for_minutes": "Tolerância após a hora limite",
-          "severity": "Urgência"
+          "for_minutes": "Tolerância após a hora limite"
         },
         "data_description": {
           "deadline": "No fuso horário do Home Assistant.",
           "trigger": "Uma das automatizações escolhidas é executada, o que escolheu muda de estado ou ocorre um evento personalizado.",
-          "for_minutes": "O WatchFor alerta este número de minutos após a hora limite, se ainda não tiver acontecido.",
-          "severity": "Os alertas críticos podem chamar por si; os avisos são mais discretos."
+          "for_minutes": "O WatchFor alerta este número de minutos após a hora limite, se ainda não tiver acontecido."
         }
       },
       "watch_event": {
@@ -437,7 +435,7 @@
           "voice_acknowledge": "Os assistentes de voz não sabem quem está a falar, por isso, por predefinição, só podem ler o WatchFor. Ative isto para os deixar também assumir incidentes — e mais nada.",
           "report_ok_items": "Cada relatório enviado ao WatchFor lista os sensores monitorizados com problemas; com isto ativo, lista também os que estão bem (nome, área, estado), até 10 KB. Desativado: só problemas e contagens.",
           "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 pedidos por minuto).",
-          "restart_grace_minutes": "Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas.",
+          "restart_grace_minutes": "A espera mais longa após um reinício. Um reinício planeado abre uma janela de manutenção com esta duração, para não gerar alertas; termina assim que o Home Assistant volta. As verificações avaliam assim que voltam todos os dispositivos que estavam online, o mais tardar após este tempo.",
           "unavailable_minutes": "A Saúde dos dispositivos considera um dispositivo desaparecido quando fica indisponível durante este tempo.",
           "include_unknown": "Algumas integrações mostram «desconhecido» em vez de «indisponível» quando um dispositivo desaparece.",
           "battery_threshold": "Uma bateria neste nível ou abaixo conta como fraca.",
@@ -501,7 +499,10 @@
       "attribute_private": "Os atributos de localização (latitude, morada, …) não podem ser monitorizados — sairiam da sua casa.",
       "target_required": "Escolha pelo menos uma entidade, dispositivo, área, piso, rótulo ou integração.",
       "critical_above_low": "Um limite crítico não pode ser superior ao limite de bateria fraca.",
-      "safety_below_critical": "O limite dos sensores de segurança não pode ser inferior ao limite crítico."
+      "safety_below_critical": "O limite dos sensores de segurança não pode ser inferior ao limite crítico.",
+      "value_number": "Escreva um número, como 20 ou 4,5.",
+      "value_required": "Preencha este campo.",
+      "too_long": "É demasiado longo. Encurte-o."
     },
     "abort": {
       "ai_done": "Nada foi alterado. As ferramentas do WatchFor continuam disponíveis para o seu assistente de IA.",
@@ -559,12 +560,6 @@
         "state": "O que escolhi muda de estado",
         "automation": "Uma das automatizações escolhidas é executada",
         "event": "Ocorre um evento personalizado"
-      }
-    },
-    "severity": {
-      "options": {
-        "warning": "Aviso",
-        "critical": "Crítico"
       }
     },
     "watch_action": {

@@ -6,7 +6,11 @@ from collections.abc import Generator
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
-from homeassistant.config_entries import SOURCE_USER, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_USER,
+    ConfigEntryState,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -918,6 +922,10 @@ async def test_reauth_api_key(hass: HomeAssistant, mock_client: MockClient) -> N
     assert entry.data[CONF_API_KEY] == "wf_live_newkey"
     # The home survives the reauth.
     assert entry.data[CONF_HOME] == entry_data()[CONF_HOME]
+    # The entry reloads on the new sign-in: done before the test ends (never
+    # during teardown, where its save would come after the final write).
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
 
 
 async def test_reauth_api_key_wrong_organization(
@@ -976,6 +984,11 @@ async def test_reauth_oauth(
     if reason == "reauth_successful":
         assert entry.data["token"]["access_token"] == "oauth-access-token"
         assert entry.data["token"]["expires_at"] > 0
+        # The entry reloads on the new sign-in: done before the test ends
+        # (never during teardown, where its save would come after the final
+        # write).
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
 
 
 async def test_reconfigure_api_key(
@@ -1003,6 +1016,10 @@ async def test_reconfigure_api_key(
     assert result["reason"] == "reconfigure_successful"
     assert entry.data[CONF_API_KEY] == "wf_live_rotated"
     assert entry.data[CONF_SERVER] == "https://self.example"
+    # The entry reloads on the new sign-in: done before the test ends (never
+    # during teardown, where its save would come after the final write).
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
 
 
 @pytest.mark.usefixtures("current_request_with_host", "oauth_ready")
@@ -1022,3 +1039,7 @@ async def test_reconfigure_oauth(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     assert entry.data["token"]["access_token"] == "oauth-access-token"
+    # The entry reloads on the new sign-in: done before the test ends (never
+    # during teardown, where its save would come after the final write).
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED

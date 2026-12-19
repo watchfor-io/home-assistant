@@ -248,6 +248,8 @@ S = {
             },
             "watch_details": {
                 "title": "Réglages de la condition",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Inférieur à",
                     "above_value": "Supérieur à",
@@ -257,7 +259,6 @@ S = {
                     "for_minutes": "Dure au moins",
                     "stale_hours": "Sans nouvelles depuis plus de",
                     "stale_basis": "Compte comme signe de vie",
-                    "severity": "Niveau d'urgence",
                 },
                 "data_description": {
                     "below_value": "Un nombre dans l'unité de l'entité, par exemple 20 pour 20 %.",
@@ -267,22 +268,21 @@ S = {
                     "attribute": "Tel qu'affiché sous Attributs dans les détails de l'entité.",
                     "for_minutes": "Ignorer les écarts brefs : n'alerter que si cela dure au moins ce temps.",
                     "stale_basis": "Ce qui montre que l'entité est toujours en vie.",
-                    "severity": severity_help,
                 },
             },
             "watch_schedule": {
                 "title": "Doit avoir lieu avant",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Heure limite (chaque jour)",
                     "trigger": "Ce qui doit se produire",
                     "for_minutes": "Délai de grâce après l'heure limite",
-                    "severity": "Niveau d'urgence",
                 },
                 "data_description": {
                     "deadline": "Dans le fuseau horaire de Home Assistant.",
                     "trigger": "L'une des automatisations choisies s'exécute, ce que vous avez choisi change d'état, ou un événement personnalisé est déclenché.",
                     "for_minutes": "WatchFor alerte ce nombre de minutes après l'heure limite si rien ne s'est encore produit.",
-                    "severity": severity_help,
                 },
             },
             "watch_event": {
@@ -407,7 +407,7 @@ S = {
                     "send_entity_ids": "Uniquement pour les surveillances que WatchFor juge (groupes de capteurs) : les rapports contiennent l’ID d’entité de chaque capteur (p. ex. binary_sensor.kitchen_leak), utile pour l’assistance. Désactivé : seulement une clé impossible à relier (les noms sont toujours envoyés).",
                     "poll_interval": "Fréquence à laquelle Home Assistant demande les nouveautés à WatchFor (toutes les 60 s ≈ 1 à 2 requêtes par minute).",
                     "silence_minutes": "La surveillance « Home Assistant en ligne » alerte quand WatchFor ne reçoit rien pendant ce temps. Avec ces réglages et votre forfait, WatchFor alerte après environ {alive_detect} min sans contact.",
-                    "restart_grace_minutes": "Un redémarrage planifié ouvre une fenêtre de maintenance de cette durée, pour qu'il ne déclenche pas d'alerte.",
+                    "restart_grace_minutes": "L'attente la plus longue après un redémarrage. Un redémarrage planifié ouvre une fenêtre de maintenance de cette durée, pour qu'il ne déclenche pas d'alerte ; elle se termine dès que Home Assistant est de retour. Les vérifications jugent dès que tous les appareils qui étaient en ligne sont de retour, au plus tard après ce délai.",
                     "unavailable_minutes": "La santé des appareils considère un appareil comme disparu quand il reste indisponible pendant ce temps.",
                     "include_unknown": "Certaines intégrations affichent « Inconnu » au lieu d'« Indisponible » quand un appareil a disparu.",
                     "battery_threshold": "La santé des appareils alerte quand une batterie passe sous ce seuil.",
@@ -482,7 +482,6 @@ S = {
                 "event": "Un événement personnalisé est déclenché",
             }
         },
-        "severity": {"options": {"warning": "Avertissement", "critical": "Critique"}},
         "watch_action": {
             "options": {
                 "edit": "Modifier",
@@ -1466,6 +1465,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Reconnectez-vous pour que WatchFor ajoute cette maison : ouvrez [WatchFor dans Paramètres › Appareils et services]({url}), choisissez ⋮ › **Reconfigurer** et connectez-vous en tant que propriétaire ou administrateur de l’organisation."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Saisissez un nombre, par exemple 20 ou 4,5."
+S["options"]["error"]["value_required"] = "Remplissez ce champ."
+S["options"]["error"]["too_long"] = "C'est trop long. Raccourcissez-le."
 
 if __name__ == "__main__":
     write_language("fr", S)

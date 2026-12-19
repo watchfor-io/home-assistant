@@ -1,5 +1,6 @@
 import type { HassLocale } from "./types";
 import type { Strings } from "./i18n";
+import { glue, NBSP, nb, phrase } from "./nbsp";
 
 /** Parse an ISO 8601 string or epoch (s or ms) into epoch milliseconds; null when unusable. */
 export function toMillis(value: string | number | null | undefined): number | null {
@@ -12,7 +13,7 @@ export function toMillis(value: string | number | null | undefined): number | nu
   return Number.isNaN(ms) ? null : ms;
 }
 
-/** Human relative time ("just now", "5 min ago", "3 h ago", "2 d ago"). */
+/** Human relative time ("just now", "5 min ago", "3 h ago", "2 d ago"); the number keeps its unit, "just now" whole. */
 export function relativeTime(
   value: string | number | null | undefined,
   now: number,
@@ -22,7 +23,7 @@ export function relativeTime(
   if (ms === null) return null;
   const diff = now - ms;
   const abs = Math.abs(diff);
-  if (abs < 45_000) return t.justNow;
+  if (abs < 45_000) return phrase(t.justNow);
   let n: number;
   let unit: "m" | "h" | "d";
   if (abs < 3_600_000) {
@@ -43,26 +44,29 @@ export function relativeTime(
     n = Math.round(abs / 86_400_000);
     unit = "d";
   }
-  return diff >= 0 ? t.ago(n, unit) : t.inFuture(n, unit);
+  return glue(diff >= 0 ? t.ago(n, unit) : t.inFuture(n, unit));
 }
 
 /** Unit abbreviations for compact durations, from the card's language (Strings.durUnits). */
 export type DurationUnits = { m: string; h: string; d: string };
 const EN_UNITS: DurationUnits = { m: "min", h: "h", d: "d" };
 
-/** Duration since a timestamp in compact form: "12 min", "3 h", "2 d" (units in the card's language). */
+/**
+ * Duration since a timestamp in compact form: "12 min", "3 h", "2 d" (units in the card's language). One value, so
+ * it never wraps inside ("3 h 5 min" stays whole; QA batch 9: "39 / Min.").
+ */
 export function compactDuration(value: string | number | null | undefined, now: number, u: DurationUnits = EN_UNITS): string | null {
   const ms = toMillis(value);
   if (ms === null) return null;
   const diff = Math.max(0, now - ms);
-  if (diff < 60_000) return `<1 ${u.m}`;
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} ${u.m}`;
+  if (diff < 60_000) return `<1${NBSP}${u.m}`;
+  if (diff < 3_600_000) return nb(Math.floor(diff / 60_000), u.m);
   if (diff < 86_400_000) {
     const h = Math.floor(diff / 3_600_000);
     const m = Math.floor((diff % 3_600_000) / 60_000);
-    return m && h < 10 ? `${h} ${u.h} ${m} ${u.m}` : `${h} ${u.h}`;
+    return m && h < 10 ? `${nb(h, u.h)}${NBSP}${nb(m, u.m)}` : nb(h, u.h);
   }
-  return `${Math.floor(diff / 86_400_000)} ${u.d}`;
+  return nb(Math.floor(diff / 86_400_000), u.d);
 }
 
 /** Map HA's number_format setting to a BCP 47 locale for Intl. */
@@ -103,12 +107,16 @@ export function nf(locale: string | undefined, min: number, max: number, groupin
   return f;
 }
 
-/** "182 ms", "1.8 s", "12 s". */
+/**
+ * "182 ms", "1.8 s", "12 s". QA batch 8: never "0 ms": a check that took a fraction of a millisecond is "< 1 ms", and
+ * exactly 0 is no reading (WatchFor sends 0 for a check without a response time, an SSL check's), so null.
+ */
 export function formatResponseTime(ms: number | null | undefined, locale?: string): string | null {
-  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return null;
-  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms <= 0) return null;
+  if (ms < 0.5) return `<${NBSP}${nb(1, "ms")}`;
+  if (ms < 1000) return nb(Math.round(ms), "ms");
   const s = ms / 1000;
-  return `${nf(locale, 0, s < 10 ? 1 : 0).format(s)} s`;
+  return nb(nf(locale, 0, s < 10 ? 1 : 0).format(s), "s");
 }
 
 /** Languages that put a space before the percent sign (CLDR). */
@@ -132,9 +140,10 @@ export function formatUptime(pct: number | null | undefined, locale?: string, la
   return `${nf(locale, 2, 2).format(floored)}${suffix}`;
 }
 
-/** Whole percent for resource usage: "94%". */
+/** Whole percent for resource usage: "94%"; QA batch 8: "< 1%" for a share that rounds to 0 but isn't (0 stays 0%). */
 export function formatPercent(pct: number | null | undefined, locale?: string, language?: string): string | null {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) return null;
+  if (pct > 0 && pct < 0.5) return `<${NBSP}${nf(locale, 0, 0).format(1)}${percentSuffix(language ?? locale)}`;
   return `${nf(locale, 0, 0).format(Math.round(Math.min(100, Math.max(0, pct))))}${percentSuffix(language ?? locale)}`;
 }
 
@@ -156,9 +165,19 @@ export function absoluteTime(
   }
 }
 
-/** "checking after restart" → "Checking after restart" (the first letter, in the text's language). */
+/**
+ * "iPhone", "eBike", "macOS": a first word that starts small and has a capital after it is a name, kept as it is (our
+ * own words never start like that; 0.7.1 review).
+ */
+export function startsWithMixedCase(text: string): boolean {
+  const first = text.split(/[\s:·,—–]/u, 1)[0] ?? "";
+  return /^\p{Ll}/u.test(first) && /\p{Lu}/u.test(first.slice(1));
+}
+
+/** "checking after restart" → "Checking after restart" (the first letter, in the text's language); "iPhone" stays. */
 export function capitalize(text: string): string {
-  return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
+  if (!text || startsWithMixedCase(text)) return text;
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
 /** "19:42" (today), else "Dec 19, 19:42": a time in the user's time format (0.6.5: when a watch is judged). */

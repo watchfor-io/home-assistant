@@ -47,8 +47,44 @@ const V070ONE = {
   v2nohomedialog: "&scenario=owner&homesoff=1",
   v2sysrows: "&scenario=owner&variant=allok&sysrows=1",
   v2moretip: "&scenario=owner&variant=allok&overlimit=5",
+  // 0.7.1: every battery (the Batteries view, 60 devices with long names), and its Ignore menu open.
+  v2batteries: "&scenario=owner&batteries=many",
+  v2batteriesmenu: "&scenario=owner&batteries=many",
 };
-Object.assign(V065, V070, V070ONE);
+// 0.7.1: a WatchFor server's charts (a tooltip shown from the keyboard), offline, a failed read, "Administrators only".
+const V071 = {
+  v2serverdialog: "&scenario=owner&variant=allok&servers=1",
+  v2serveroffline: "&scenario=owner&variant=allok&servers=1",
+  v2servererror: "&scenario=owner&variant=allok&servers=1",
+  v2serverdenied: "&scenario=owner&variant=allok&servers=1&serversdenied=1",
+  // QA r6: a new server ("Since …", its first bucket's tooltip), and one 7-day bucket (dots).
+  v2servernew: "&scenario=owner&variant=allok&servers=1&newservers=1",
+  v2serveronebucket: "&scenario=owner&variant=allok&servers=1&newservers=1",
+};
+// 0.7.1: the watch editor (as opened, a field wrong, the sensor search open, saved with Undo, read-only).
+const V071E = {
+  v2editor: "&scenario=owner",
+  v2editorerr: "&scenario=owner",
+  v2editorlist: "&scenario=owner",
+  v2editorsaved: "&scenario=owner",
+  v2editorro: "&scenario=owner&admin=0",
+  // The state select: "Other value…" with its text, and sensors that share no state (said so, typed).
+  v2editorother: "&scenario=owner",
+  v2editornone: "&scenario=owner",
+};
+// QA 0.7.1: the start hold (a fresh install: Needs attention's grey "Checking" line), a watch of your own failing with
+// its incident beside a server listed for its CPU (the hero's words).
+const V071H = {
+  v2holdfresh: "&scenario=owner&variant=allok&hold=fresh",
+  v2hostfirst: "&scenario=owner&variant=allok&host=first",
+  v2dooropen: "&scenario=owner&variant=door-open&servers=cpu",
+  v2severity: "&scenario=owner&variant=severity-one-leak&admin=0",
+  // QA batch 8: a new SSL monitor with no expiry yet ("No report yet" in its tile and Certificates & domains), two
+  // monitors named after a state; the Batteries view for someone who isn't an administrator (no action column).
+  v2qa8: "&scenario=owner&qa8=1",
+  v2batteriesro: "&scenario=owner&admin=0",
+};
+Object.assign(V065, V070, V070ONE, V071, V071E, V071H);
 for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -61,6 +97,14 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
     if (view === "v2dialog") {
       await page.locator("watchfor-panel-card").nth(3).locator("button.mtile").first().click();
       await page.waitForTimeout(500);
+    }
+    if (view === "v2batteries" || view === "v2batteriesmenu" || view === "v2batteriesro") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wlink").click();
+      await page.waitForTimeout(500);
+      if (view === "v2batteriesmenu") {
+        await page.locator("watchfor-panel-card").nth(2).locator("dialog.bat-dlg watchfor-ignore button.ign").first().click();
+        await page.waitForTimeout(300);
+      }
     }
     if (view === "v2review") {
       // 0.6.4: Ignored & paused, reviewed from Home health's footer.
@@ -156,9 +200,60 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
       await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
       await page.waitForTimeout(600);
     }
+    if (view.startsWith("v2editor")) {
+      const hh = page.locator("watchfor-panel-card").nth(2);
+      await hh.locator("button.wtile", { hasText: "Water leak" }).first().click();
+      await page.waitForTimeout(500);
+      await hh.locator("watchfor-detail").getByRole("button", { name: view === "v2editorro" ? "See its settings" : "Edit this watch" }).click();
+      await page.waitForTimeout(600);
+      const ed = hh.locator("watchfor-settings dialog watchfor-watch-editor");
+      if (view === "v2editorerr") {
+        await ed.locator("#we-name").fill("");
+        await ed.getByRole("button", { name: "Save" }).click();
+        await page.waitForTimeout(300);
+      }
+      if (view === "v2editorlist") {
+        await ed.locator("#we-add").fill("leak");
+        await page.waitForTimeout(200);
+      }
+      if (view === "v2editorother") {
+        await ed.locator("#we-value").selectOption({ label: "Other value…" });
+        await ed.locator("#we-value-other").fill("moist");
+        await page.waitForTimeout(200);
+      }
+      if (view === "v2editornone") {
+        await ed.locator("#we-add").fill("washing machine status");
+        await ed.locator("#we-list [role=option]").first().click();
+        await page.waitForTimeout(500);
+      }
+      if (view === "v2editorsaved") {
+        await ed.locator("#we-for_minutes").fill("5");
+        await ed.getByRole("button", { name: "Save" }).click();
+        await page.waitForTimeout(400);
+      }
+    }
     if (view === "v2moretip") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.more-names").click();
       await page.waitForTimeout(200);
+    }
+    if (V071[view]) {
+      const name = { v2serveroffline: "backup-box", v2servererror: "staging-2", v2servernew: "fresh-vm", v2serveronebucket: "just-added" }[view] ?? "edge-eu-1";
+      await page.locator("watchfor-panel-card").filter({ has: page.locator("ul.hlist") }).first().locator("button.hrow", { hasText: name }).click();
+      await page.waitForTimeout(600);
+      if (view === "v2serverdialog") {
+        await page.locator("watchfor-server-charts .plot").first().focus();
+        await page.keyboard.press("ArrowLeft");
+        await page.waitForTimeout(150);
+      }
+      if (view === "v2servernew") {
+        await page.locator("watchfor-server-charts .plot").first().focus();
+        await page.keyboard.press("Home");
+        await page.waitForTimeout(150);
+      }
+      if (view === "v2serveronebucket") {
+        await page.locator("watchfor-server-charts").getByRole("button", { name: "7 d" }).click();
+        await page.waitForTimeout(600);
+      }
     }
     if (view === "tileslocked") {
       await page.locator("watchfor-monitor-card").nth(1).locator(".incident .access-note").focus();

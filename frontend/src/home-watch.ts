@@ -8,6 +8,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { icon, ICONS } from "./icons";
 import type { WfEntry } from "./types";
+import { gluedOnce } from "./nbsp";
 
 export type HomeWatch = "watched" | "waiting" | "none";
 
@@ -141,10 +142,12 @@ const LANGS: Record<string, HomeWatchStrings> = {
 
 export const HOME_WATCH_LANGS = Object.keys(LANGS);
 
+
+const glued = gluedOnce<HomeWatchStrings>();
 export function homeWatchStrings(language: string | undefined): HomeWatchStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code);
-  return LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }
 
 /** Needs attention, while the home waits for a slot: one line and where to act (nothing otherwise). */

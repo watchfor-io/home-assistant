@@ -61,9 +61,6 @@ mcp_section = {
 ignore_orphaned_description = "Apparaten van een integratie die is uitgeschakeld, niet geladen of verwijderd, blijven voorgoed ‘niet beschikbaar’: restanten, geen apparaten die zijn weggevallen."
 alive_description = "Waarschuwt je binnen enkele minuten van buitenaf als Home Assistant, de stroom of het internet uitvalt. Een geplande herstart geeft nooit een melding."
 system_health_description = "Waarschuwt als updates 2 weken wachten, er reparaties openstaan of een integratie niet laadt."
-severity_description = (
-    "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger."
-)
 next_steps = "Meldingen gaan naar dezelfde plek als je WatchFor-notificaties (standaard e-mail). In het [WatchFor-dashboard]({dashboard_url}) kun je Slack, Telegram, Discord, ntfy of een ander kanaaltype toevoegen (16 typen in totaal). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
 
 S = {
@@ -250,6 +247,8 @@ S = {
             },
             "watch_details": {
                 "title": "Voorwaarde-instellingen",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Onder",
                     "above_value": "Boven",
@@ -259,7 +258,6 @@ S = {
                     "for_minutes": "Duurt minstens",
                     "stale_hours": "Stil langer dan",
                     "stale_basis": "Telt als levensteken",
-                    "severity": "Hoe dringend",
                 },
                 "data_description": {
                     "below_value": "Een getal in de eenheid van de entiteit, bijvoorbeeld 20 voor 20%.",
@@ -269,22 +267,21 @@ S = {
                     "attribute": "Zoals getoond onder Attributen in de details van de entiteit.",
                     "for_minutes": "Negeer korte haperingen: alleen waarschuwen als het zo lang duurt.",
                     "stale_basis": "Wat telt als teken dat de entiteit nog leeft.",
-                    "severity": severity_description,
                 },
             },
             "watch_schedule": {
                 "title": "Moet gebeuren vóór",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Uiterste tijd (elke dag)",
                     "trigger": "Wat moet er gebeuren",
                     "for_minutes": "Speling na de uiterste tijd",
-                    "severity": "Hoe dringend",
                 },
                 "data_description": {
                     "deadline": "In de tijdzone van Home Assistant.",
                     "trigger": "Een van de gekozen automatiseringen wordt uitgevoerd, wat je hebt gekozen verandert van status, of er wordt een eigen gebeurtenis afgevuurd.",
                     "for_minutes": "WatchFor waarschuwt zoveel minuten na de uiterste tijd als het dan nog steeds niet is gebeurd.",
-                    "severity": severity_description,
                 },
             },
             "watch_event": {
@@ -407,7 +404,7 @@ S = {
                     "send_entity_ids": "Alleen voor bewakingen die WatchFor beoordeelt (sensorgroepen): de rapporten bevatten de entiteit-ID van elke sensor (bijv. binary_sensor.kitchen_leak), handig voor support. Uit: alleen een sleutel die niet te herleiden is (namen worden nog steeds verstuurd).",
                     "poll_interval": "Hoe vaak Home Assistant WatchFor om nieuws vraagt (elke 60 s ≈ 1–2 verzoeken per minuut).",
                     "silence_minutes": "De bewaking ‘Home Assistant online’ waarschuwt als WatchFor zo lang niets hoort. Met deze instellingen en je abonnement waarschuwt WatchFor na ongeveer {alive_detect} min zonder contact.",
-                    "restart_grace_minutes": "Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt.",
+                    "restart_grace_minutes": "De langste wachttijd na een herstart. Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt; het eindigt zodra Home Assistant terug is. Controles oordelen zodra alle apparaten die eerder online waren terug zijn, uiterlijk na deze tijd.",
                     "unavailable_minutes": "Apparaatstatus telt een apparaat als weg als het zo lang niet beschikbaar blijft.",
                     "include_unknown": "Sommige integraties tonen ‘onbekend’ in plaats van ‘niet beschikbaar’ als een apparaat weg is.",
                     "battery_threshold": "Apparaatstatus waarschuwt als een batterij onder deze grens zakt.",
@@ -482,7 +479,6 @@ S = {
                 "event": "Een eigen gebeurtenis wordt afgevuurd",
             }
         },
-        "severity": {"options": {"warning": "Waarschuwing", "critical": "Kritiek"}},
         "watch_action": {
             "options": {
                 "edit": "Wijzigen",
@@ -1462,6 +1458,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}), kies ⋮ › **Opnieuw configureren** en meld je aan als eigenaar of beheerder van de organisatie."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Vul een getal in, bijvoorbeeld 20 of 4,5."
+S["options"]["error"]["value_required"] = "Vul dit in."
+S["options"]["error"]["too_long"] = "Dat is te lang. Maak het korter."
 
 if __name__ == "__main__":
     write_language("nl", S)

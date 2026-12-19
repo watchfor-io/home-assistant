@@ -4,6 +4,7 @@
  */
 
 import { plural } from "./plural";
+import { gluedOnce } from "./nbsp";
 
 export interface CantCheckStrings {
   /** The headline for one watch: "Water leak can't check". */
@@ -39,6 +40,8 @@ export interface CantCheckStrings {
   heldLast(last: string | null): string;
   /** …"offline" (one sensor) or "2 offline"; "since 07:07" follows. */
   heldOffline(n: number): string;
+  /** 0.7.1 QA: …online without a number ("nan", "inf"): "no reading" (one sensor) or "2 with no reading"; never "offline". */
+  heldNoReading(n: number): string;
 }
 
 /** "wet" → "Wet" (a reading at the start of a line). */
@@ -63,6 +66,7 @@ const en: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("en", n, { one: "sensor", other: "sensors" })} unavailable`,
   heldLast: (last) => (last ? `${cap(last)} when last seen` : "Alarm when last seen"),
   heldOffline: (n) => (n === 1 ? "offline" : `${n} offline`),
+  heldNoReading: (n) => (n === 1 ? "no reading" : `${n} with no reading`),
 };
 
 const lt: CantCheckStrings = {
@@ -84,6 +88,7 @@ const lt: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("lt", n, { one: "jutiklis nepasiekiamas", few: "jutikliai nepasiekiami", other: "jutiklių nepasiekiama" })}`,
   heldLast: (last) => `Paskutinį kartą: ${last ?? "aliarmas"}`,
   heldOffline: (n) => (n === 1 ? "be ryšio" : `${n} be ryšio`),
+  heldNoReading: (n) => (n === 1 ? "be rodmens" : `${n} be rodmenų`),
 };
 
 const de: CantCheckStrings = {
@@ -105,6 +110,7 @@ const de: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("de", n, { one: "Sensor", other: "Sensoren" })} nicht verfügbar`,
   heldLast: (last) => `Zuletzt: ${last ?? "Alarm"}`,
   heldOffline: (n) => (n === 1 ? "offline" : `${n} offline`),
+  heldNoReading: (n) => (n === 1 ? "kein Messwert" : `${n} ohne Messwert`),
 };
 
 const nl: CantCheckStrings = {
@@ -126,6 +132,7 @@ const nl: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("nl", n, { one: "sensor", other: "sensoren" })} niet beschikbaar`,
   heldLast: (last) => `Laatst gezien: ${last ?? "alarm"}`,
   heldOffline: (n) => (n === 1 ? "offline" : `${n} offline`),
+  heldNoReading: (n) => (n === 1 ? "geen meetwaarde" : `${n} zonder meetwaarde`),
 };
 
 const fr: CantCheckStrings = {
@@ -147,6 +154,7 @@ const fr: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("fr", n, { one: "capteur indisponible", other: "capteurs indisponibles" })}`,
   heldLast: (last) => (last ? `${cap(last)} au dernier relevé` : "Alarme au dernier relevé"),
   heldOffline: (n) => (n === 1 ? "hors ligne" : `${n} hors ligne`),
+  heldNoReading: (n) => (n === 1 ? "aucune mesure" : `${n} sans mesure`),
 };
 
 const pl: CantCheckStrings = {
@@ -168,6 +176,7 @@ const pl: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("pl", n, { one: "czujnik niedostępny", few: "czujniki niedostępne", other: "czujników niedostępnych" })}`,
   heldLast: (last) => `Ostatnio: ${last ?? "alarm"}`,
   heldOffline: (n) => (n === 1 ? "offline" : `${n} offline`),
+  heldNoReading: (n) => (n === 1 ? "brak odczytu" : `${n} bez odczytu`),
 };
 
 const es: CantCheckStrings = {
@@ -189,6 +198,7 @@ const es: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("es", n, { one: "sensor no disponible", other: "sensores no disponibles" })}`,
   heldLast: (last) => (last ? `${cap(last)} la última vez` : "Alarma la última vez"),
   heldOffline: (n) => (n === 1 ? "sin conexión" : `${n} sin conexión`),
+  heldNoReading: (n) => (n === 1 ? "sin lectura" : `${n} sin lectura`),
 };
 
 const pt: CantCheckStrings = {
@@ -210,6 +220,7 @@ const pt: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("pt", n, { one: "sensor indisponível", other: "sensores indisponíveis" })}`,
   heldLast: (last) => (last ? `${cap(last)} da última vez` : "Alarme da última vez"),
   heldOffline: (n) => (n === 1 ? "sem ligação" : `${n} sem ligação`),
+  heldNoReading: (n) => (n === 1 ? "sem leitura" : `${n} sem leitura`),
 };
 
 const ptBR: CantCheckStrings = {
@@ -230,13 +241,16 @@ const ptBR: CantCheckStrings = {
   unavailableCount: (n) => `${n} ${plural("pt-BR", n, { one: "sensor indisponível", other: "sensores indisponíveis" })}`,
   heldLast: (last) => (last ? `${cap(last)} da última vez` : "Alarme da última vez"),
   heldOffline: (n) => (n === 1 ? "sem conexão" : `${n} sem conexão`),
+  heldNoReading: (n) => (n === 1 ? "sem leitura" : `${n} sem leitura`),
 };
 
 export const CANT_CHECK_LANGS: Record<string, CantCheckStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
 /** The texts in `language` (its base language, else English). */
+
+const glued = gluedOnce<CantCheckStrings>();
 export function cantCheckStrings(language: string | undefined): CantCheckStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(CANT_CHECK_LANGS).find((k) => k.toLowerCase() === code);
-  return CANT_CHECK_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(CANT_CHECK_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }

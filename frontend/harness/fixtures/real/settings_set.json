@@ -1,0 +1,23 @@
+{
+  "request": {
+    "type": "watchfor/settings/set",
+    "entry_id": "01JFAKE0000000000000000001",
+    "changes": {
+      "battery_threshold": 25
+    }
+  },
+  "result": {
+    "changed": [
+      "battery_threshold"
+    ],
+    "undo": {
+      "restore_if": {
+        "battery_threshold": {
+          "expect": 25,
+          "value": 20
+        }
+      }
+    },
+    "skipped": []
+  }
+}

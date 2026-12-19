@@ -141,7 +141,8 @@ def cant_check_facts(
     ``alarm_offline`` (0.7, only when there are some): sensors whose last
     reading was the alarm and that can't report now. The watch stays failing
     (its alarm stands); the card says "sensor offline since …" beside it,
-    never "can't check" and never an Ignore menu on an alarm.
+    never "can't check" and never an Ignore menu on an alarm. 0.7.1 QA: one
+    online without a number ("nan") has ``no_reading`` ("no reading since …").
     """
     evaluator = runner.evaluator
     if not isinstance(evaluator, CustomEvaluator):
@@ -168,6 +169,12 @@ def cant_check_facts(
             # Its reading when last seen ("wet"): the card says "Wet when last
             # seen · offline since …", never just "offline".
             "last": evaluator.last_word(entity_id) or None,
+            # 0.7.1 QA: the reading itself, so a card in another language
+            # than Home Assistant's words it in its own ("uždaryta").
+            "reading": evaluator.last_reading(entity_id) or None,
+            # 0.7.1 QA: online without a number ("nan", "inf"): "no reading
+            # since …", never "offline".
+            **({"no_reading": True} if entity_id in evaluator.no_reading else {}),
         }
         for entity_id in evaluator.held
         if entity_id in since

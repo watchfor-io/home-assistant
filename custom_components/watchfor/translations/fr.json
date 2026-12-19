@@ -256,6 +256,7 @@
       },
       "watch_details": {
         "title": "Réglages de la condition",
+        "description": "{urgency}",
         "data": {
           "below_value": "Inférieur à",
           "above_value": "Supérieur à",
@@ -265,7 +266,6 @@
           "for_minutes": "Dure au moins",
           "stale_hours": "Sans nouvelles depuis plus de",
           "stale_basis": "Compte comme signe de vie",
-          "severity": "Niveau d'urgence",
           "gone_action": "Si tous les capteurs de cette surveillance ont disparu"
         },
         "data_description": {
@@ -276,23 +276,21 @@
           "attribute": "Tel qu'affiché sous Attributs dans les détails de l'entité.",
           "for_minutes": "Ignorer les écarts brefs : n'alerter que si cela dure au moins ce temps.",
           "stale_basis": "Ce qui montre que l'entité est toujours en vie.",
-          "severity": "Les alertes critiques peuvent vous prévenir en urgence ; les avertissements sont plus discrets.",
           "gone_action": "Par exemple « Incident critique » pour votre unique détecteur de fumée."
         }
       },
       "watch_schedule": {
         "title": "Doit avoir lieu avant",
+        "description": "{urgency}",
         "data": {
           "deadline": "Heure limite (chaque jour)",
           "trigger": "Ce qui doit se produire",
-          "for_minutes": "Délai de grâce après l'heure limite",
-          "severity": "Niveau d'urgence"
+          "for_minutes": "Délai de grâce après l'heure limite"
         },
         "data_description": {
           "deadline": "Dans le fuseau horaire de Home Assistant.",
           "trigger": "L'une des automatisations choisies s'exécute, ce que vous avez choisi change d'état, ou un événement personnalisé est déclenché.",
-          "for_minutes": "WatchFor alerte ce nombre de minutes après l'heure limite si rien ne s'est encore produit.",
-          "severity": "Les alertes critiques peuvent vous prévenir en urgence ; les avertissements sont plus discrets."
+          "for_minutes": "WatchFor alerte ce nombre de minutes après l'heure limite si rien ne s'est encore produit."
         }
       },
       "watch_event": {
@@ -437,7 +435,7 @@
           "voice_acknowledge": "Les assistants vocaux ne savent pas qui parle : par défaut, ils peuvent seulement lire WatchFor. Activez cette option pour leur permettre aussi d'acquitter des incidents — rien d'autre.",
           "report_ok_items": "Chaque rapport envoyé à WatchFor liste les capteurs surveillés qui ont un problème ; avec cette option, il liste aussi ceux qui vont bien (nom, pièce, état), jusqu'à 10 Ko. Désactivé : uniquement les problèmes et les totaux.",
           "poll_interval": "Fréquence à laquelle Home Assistant demande les nouveautés à WatchFor (toutes les 60 s ≈ 1 à 2 requêtes par minute).",
-          "restart_grace_minutes": "Un redémarrage planifié ouvre une fenêtre de maintenance de cette durée, pour qu'il ne déclenche pas d'alerte.",
+          "restart_grace_minutes": "L'attente la plus longue après un redémarrage. Un redémarrage planifié ouvre une fenêtre de maintenance de cette durée, pour qu'il ne déclenche pas d'alerte ; elle se termine dès que Home Assistant est de retour. Les vérifications jugent dès que tous les appareils qui étaient en ligne sont de retour, au plus tard après ce délai.",
           "unavailable_minutes": "La santé des appareils considère un appareil comme disparu quand il reste indisponible pendant ce temps.",
           "include_unknown": "Certaines intégrations affichent « Inconnu » au lieu d'« Indisponible » quand un appareil a disparu.",
           "battery_threshold": "Une pile à ce niveau ou en dessous est considérée comme faible.",
@@ -501,7 +499,10 @@
       "attribute_private": "Les attributs de localisation (latitude, adresse…) ne peuvent pas être surveillés — ils quitteraient votre maison.",
       "target_required": "Choisissez au moins une entité, un appareil, une pièce, un étage, une étiquette ou une intégration.",
       "critical_above_low": "Un seuil critique ne peut pas dépasser le seuil de pile faible.",
-      "safety_below_critical": "Le seuil des capteurs de sécurité ne peut pas être inférieur au seuil critique."
+      "safety_below_critical": "Le seuil des capteurs de sécurité ne peut pas être inférieur au seuil critique.",
+      "value_number": "Saisissez un nombre, par exemple 20 ou 4,5.",
+      "value_required": "Remplissez ce champ.",
+      "too_long": "C'est trop long. Raccourcissez-le."
     },
     "abort": {
       "ai_done": "Rien n'a changé. Les outils WatchFor restent disponibles pour votre assistant IA.",
@@ -559,12 +560,6 @@
         "state": "Ce que j'ai choisi change d'état",
         "automation": "L'une des automatisations choisies s'exécute",
         "event": "Un événement personnalisé est déclenché"
-      }
-    },
-    "severity": {
-      "options": {
-        "warning": "Avertissement",
-        "critical": "Critique"
       }
     },
     "watch_action": {

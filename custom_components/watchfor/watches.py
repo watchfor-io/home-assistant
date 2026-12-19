@@ -14,8 +14,9 @@ from collections.abc import Callable, Iterable, Mapping
 import contextlib
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+import math
 import re
-from typing import Any, Final, override
+from typing import Any, Final, TypeGuard, override
 
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
@@ -39,6 +40,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.helpers import (
+    area_registry as ar,
     device_registry as dr,
     entity_registry as er,
     issue_registry as ir,
@@ -135,7 +137,9 @@ from .sensors import (
 from .zigbee import (
     KIND_Z2M,
     KIND_ZHA,
+    NO_ENTITY,
     REPAIR,
+    STARTING,
     ZHA_DOMAIN,
     ZigbeeCoordinator,
     async_find_coordinators,
@@ -177,6 +181,10 @@ MEMORY_WATCHES: Final = ("device_health", "system_health", "zigbee")
 # since the restart, for this long.
 BATTERY_MEMORY_MAX: Final = timedelta(days=7)
 BATTERY_MEMORY_REFRESH: Final = timedelta(hours=12)
+# 0.7.1 review: a last verdict held while a Zigbee coordinator can't speak for
+# its devices lasts this long at most (as a battery's last known level); then
+# they are "not checked".
+HELD_MAX: Final = BATTERY_MEMORY_MAX
 # An integration that fails to start counts as down (its devices can't
 # report) only if it ran within this long: an entry left behind after a
 # move (ZHA → Zigbee2MQTT) retries forever and is a leftover, not news.
@@ -375,6 +383,22 @@ TRIGGER_EVENT: Final = "event"
 
 
 @dataclass(frozen=True, slots=True)
+class Grace:
+    """0.7.1 QA: bad, but not yet alerting by design (the Zigbee bridge's 2 min, a watch's "for N minutes").
+
+    For the card only: it reads "Checking Zigbee2MQTT Bridge — offline,
+    waiting 2 min" (grey), never "OK". WatchFor is still told OK.
+    """
+
+    # What it waits on ("Zigbee2MQTT Bridge", "Hall door +1 more") and how it
+    # reads now ("offline", "open"; "" when private or not the same for all).
+    name: str
+    what: str
+    # When it alerts if it still reads so (the earliest).
+    until: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class WatchResult:
     """Outcome of one evaluation.
 
@@ -410,6 +434,8 @@ class WatchResult:
     # and when that ends if known. For the card; the reason says it in words.
     pending: str = field(default="", compare=False)
     until: datetime | None = field(default=None, compare=False)
+    # 0.7.1 QA: OK to WatchFor, but counting towards an alert (card only).
+    grace: Grace | None = field(default=None, compare=False)
 
 
 # Why a watch is undecided (0.6.5).
@@ -427,6 +453,22 @@ PENDING_GONE: Final = "sensors_gone"
 PENDING_NO_HOME: Final = "no_home"
 # 0.7 QA: the same while the home waits for a slot (WatchFor quiet).
 PENDING_WAITING_SLOT: Final = "waiting_for_slot"
+# 0.7.1 QA, the card only: a sensor seen before is out of Home Assistant now
+# (deleted, being re-added), not long enough yet to count as gone: "Not in
+# Home Assistant right now", never "not seen yet". The report says
+# "sensors_gone" (its sensors left Home Assistant, not yet judged a problem).
+PENDING_NOT_IN_HA: Final = "not_in_ha"
+# 0.7.1 QA, the card only: OK to WatchFor, but bad and counting towards an
+# alert (WatchResult.grace): grey "Checking … — offline, waiting 2 min".
+PENDING_GRACE: Final = "grace"
+# 0.7.1 QA batch 10, the card only: what Device health judges is all behind a
+# Zigbee coordinator away for longer than its grace: grey "Not checked", never
+# "Checking" (that is ``zigbee_waiting``: its grace, or the start). WatchFor is
+# told "zigbee_waiting" (README §2.7 has no other code for it).
+PENDING_ZIGBEE_AWAY: Final = "zigbee_away"
+# 0.7.1 QA: a battery online whose level isn't a number ("nan"): the
+# Batteries view's own status ("No reading"), never "Offline".
+BATTERY_NO_READING: Final = "no_reading"
 PENDING_REASONS: Final = (
     PENDING_WAITING_SLOT,
     PENDING_STARTING,
@@ -440,6 +482,23 @@ PENDING_REASONS: Final = (
     PENDING_GONE,
 )
 
+# 0.7.1: after a restart a watch's hold ends once everything it reads that
+# reported before is back, never within this long of the start (a slow first
+# poll isn't read as back); the restart grace is its longest.
+START_HOLD_MIN: Final = timedelta(minutes=1)
+# What a start hold waits for, as the card counts it ("9 of 12 devices back").
+BACK_DEVICES: Final = "devices"
+BACK_SENSORS: Final = "sensors"
+
+
+def real_state(state: State | None) -> bool:
+    """A real reading: not missing, unavailable, unknown or restored (0.7.1)."""
+    return (
+        state is not None
+        and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        and not state.attributes.get("restored")
+    )
+
 
 class Evaluator(ABC):
     """Base class: one watch evaluated inside Home Assistant."""
@@ -447,6 +506,9 @@ class Evaluator(ABC):
     kind: str = "preset"
     sends_keepalive: bool = True
     tick_interval: timedelta | None = timedelta(seconds=60)
+    # 0.7.1: what its start hold waits for, as the card counts it ("devices",
+    # "sensors"; "": not counted on the card).
+    back_unit: str = ""
 
     def __init__(self, hass: HomeAssistant, key: str, name: str) -> None:
         """Store identity; subscriptions start in async_start."""
@@ -457,6 +519,55 @@ class Evaluator(ABC):
         self._on_change: Callable[[], None] | None = None
         self._on_occurrence: Callable[[str], None] | None = None
         self.memory = Memory(hass, None)
+        # 0.7.1, after a restart: the start's hold ended early (everything it
+        # reads that reported before the restart is back; kept through a
+        # reload), and while the hold lasts how many of those are back, of
+        # how many (None: not known).
+        self.released = False
+        self.back: tuple[int, int] | None = None
+        # When Home Assistant had started (the manager sets it): only a
+        # reading reported after it is "back" (None: not started yet).
+        self.reported_after: datetime | None = None
+
+    def reported(self, state: State | None) -> bool:
+        """A real reading reported since Home Assistant started (0.7.1).
+
+        A value an integration restored at the start (RestoreEntity: a ZHA
+        sleepy device, its last state from before) proves nothing until the
+        device reports again: that one waits, up to the restart grace.
+        """
+        started = self.reported_after
+        return (
+            state is not None
+            and started is not None
+            and real_state(state)
+            and state.last_reported > started
+        )
+
+    def inputs_back(self, now: datetime) -> tuple[int, int] | None:
+        """After a restart: (back, of) what reported before it (0.7.1).
+
+        None when that isn't known: the start's hold then lasts to its end.
+        """
+        return None
+
+    def start_hold(self, now: datetime, booted: datetime, until: datetime) -> bool:
+        """Within the start's hold (0.7.1): over once every input is back.
+
+        Never within a minute of the start (a slow first poll isn't read as
+        back), at the latest at ``until`` (the restart grace: what is still
+        missing then counts as it is). Once over early, it stays over.
+        """
+        if self.released or now >= until:
+            self.back = None
+            return False
+        back = self.inputs_back(now)
+        if back is not None and back[0] >= back[1] and now - booted >= START_HOLD_MIN:
+            self.released = True
+            self.back = None
+            return False
+        self.back = back
+        return True
 
     @property
     def lang(self) -> str:
@@ -949,6 +1060,20 @@ class DeviceSplit:
     # unknown, whatever the others say.
     devices_hold: bool = False
     batteries_hold: bool = False
+    # 0.7.1 QA: within the start's hold, and what it counts then (back, of;
+    # None: no count): an undecided check says so, never "3 devices online".
+    starting: bool = False
+    back: tuple[int, int] | None = None
+    # 0.7.1 QA batch 10: everything a check would judge is behind a Zigbee
+    # coordinator that can't speak for it (a Zigbee2MQTT bridge away): "not
+    # checked", held (unknown to WatchFor, which keeps its incident as it is),
+    # never a "fine" that closes one, unless a problem it keeps says so (a
+    # battery low at its last reading, a device offline before).
+    devices_held: bool = False
+    batteries_held: bool = False
+    # What says so, at once: "While Zigbee2MQTT Bridge is offline, devices
+    # not checked: 5" (``notes`` waits out the coordinator's grace).
+    not_checked: tuple[str, ...] = ()
 
 
 class DeviceHealthEvaluator(Evaluator):
@@ -960,6 +1085,8 @@ class DeviceHealthEvaluator(Evaluator):
     one: the Zigbee coordinator watch reports it once, or — when that watch
     is off — device health reports the coordinator as one problem.
     """
+
+    back_unit = BACK_DEVICES
 
     def __init__(
         self,
@@ -1001,6 +1128,12 @@ class DeviceHealthEvaluator(Evaluator):
         # batteries (one report check each).
         self.split = DeviceSplit()
         self._battery_unsub: CALLBACK_TYPE | None = None
+        # 0.7.1: the Batteries view's rows, kept until a registry or a battery's
+        # state changes (never a registry scan per status push).
+        self._battery_rows: list[dict[str, Any]] | None = None
+        self._battery_rows_key: tuple[frozenset[str], ...] | None = None
+        self._battery_rows_ids: frozenset[str] = frozenset()
+        self._battery_rows_unsub: CALLBACK_TYPE | None = None
         self.exclude_entities = set(options.get(CONF_EXCLUDE_ENTITIES) or [])
         self.exclude_devices = set(options.get(CONF_EXCLUDE_DEVICES) or [])
         self.excluded_integrations = set(
@@ -1041,6 +1174,22 @@ class DeviceHealthEvaluator(Evaluator):
         )
         # Set up while Home Assistant starts (not a reload): start-up hold.
         self._booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
+        # 0.7.1 (kept across restarts): the devices online at the last count
+        # before this start (None: never counted, an upgrade), those not seen
+        # back since, and since when the offline ones had been offline.
+        self._online_before: set[str] | None = None
+        self._missing: set[str] = set()
+        self._offline_before: dict[str, datetime] = {}
+        # 0.7.1 QA batch 10 (this run): the last verdicts, held for what a
+        # coordinator that can't speak hides. Offline devices: device id →
+        # (offline since, name, row); batteries: entity id → (the problem's
+        # words or None, level, row).
+        self._held_offline: dict[str, tuple[datetime, str, ReportItem | None]] = {}
+        self._battery_verdicts: dict[str, tuple[str | None, str, ReportItem]] = {}
+        # 0.7.1 review (kept across reloads and restarts): the devices held
+        # offline at the last count; a binary battery's last state is kept in
+        # the memory's "binary" (a level in "batteries").
+        self._held_before: set[str] = set()
         # Since when each integration has been failing to start (this run).
         self._failing_since: dict[str, datetime] = {}
         # 0.6.5: an integration that can't reach its device is counted here
@@ -1069,6 +1218,11 @@ class DeviceHealthEvaluator(Evaluator):
         @callback
         def mark_dirty(_: Event[Any]) -> None:
             self._dirty = True
+            self._battery_rows = None
+
+        @callback
+        def areas_changed(_: Event[Any]) -> None:
+            self._battery_rows = None
 
         self._unsubs.append(
             self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, mark_dirty)
@@ -1076,10 +1230,14 @@ class DeviceHealthEvaluator(Evaluator):
         self._unsubs.append(
             self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, mark_dirty)
         )
+        self._unsubs.append(
+            self.hass.bus.async_listen(ar.EVENT_AREA_REGISTRY_UPDATED, areas_changed)
+        )
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
         batteries = data.get("batteries")
+        binary = data.get("binary")
 
         def stamps(raw: object) -> dict[str, str]:
             return {
@@ -1090,11 +1248,63 @@ class DeviceHealthEvaluator(Evaluator):
                 and dt_util.parse_datetime(at) is not None
             }
 
+        online = data.get("online")
+        before = (
+            {d for d in online if isinstance(d, str)}
+            if isinstance(online, list)
+            else None
+        )
+        self._online_before = before
+        self._missing = set(before or ())
+        offline = stamps(data.get("offline"))
+        self._offline_before = {
+            device_id: when
+            for device_id, at in offline.items()
+            if (when := dt_util.parse_datetime(at)) is not None
+        }
+        # 0.7.1 review: since when each coordinator has been down (its
+        # devices' hold lasts a week from then, also through a restart).
+        down = stamps(data.get("down_since"))
+        for key, at in down.items():
+            if (when := dt_util.parse_datetime(at)) is not None:
+                self._down_since.setdefault(key, when)
+        held = data.get("held")
+        self._held_before = (
+            {d for d in held if isinstance(d, str) and d in offline}
+            if isinstance(held, list)
+            else set()
+        )
         return {
             "loaded": stamps(data.get("loaded")),
             # 0.6.5: since when each integration has been failing (kept
             # across restarts until it loads again or isn't watched).
             "failing": stamps(data.get("failing")),
+            # 0.7.1: the devices online at the last count, and since when the
+            # offline ones are offline (a restart's hold ends once they're back).
+            **(
+                {
+                    "online": sorted(before),
+                    "offline": offline,
+                    "held": sorted(self._held_before),
+                }
+                if before is not None
+                else {}
+            ),
+            "down_since": down,
+            # 0.7.1 review: a binary battery's last state ("on": low), held
+            # while its Zigbee coordinator can't speak, also after a reload.
+            "binary": {
+                entity_id: [entry[0], entry[1]]
+                for entity_id, entry in (
+                    binary.items() if isinstance(binary, dict) else ()
+                )
+                if isinstance(entity_id, str)
+                and isinstance(entry, list)
+                and len(entry) == 2
+                and entry[0] in ("on", "off")
+                and isinstance(entry[1], str)
+                and dt_util.parse_datetime(entry[1]) is not None
+            },
             "batteries": {
                 entity_id: [float(entry[0]), entry[1]]
                 for entity_id, entry in (
@@ -1105,6 +1315,7 @@ class DeviceHealthEvaluator(Evaluator):
                 and len(entry) == 2
                 and isinstance(entry[0], (int, float))
                 and not isinstance(entry[0], bool)
+                and math.isfinite(entry[0])
                 and isinstance(entry[1], str)
                 and dt_util.parse_datetime(entry[1]) is not None
             },
@@ -1189,17 +1400,152 @@ class DeviceHealthEvaluator(Evaluator):
         if old != self._battery_grade(entity_id, event.data.get("new_state")):
             self._changed()
 
+    def battery_rows(self) -> list[dict[str, Any]]:
+        """0.7.1: every battery device Home Assistant knows, for the card's Batteries view.
+
+        Local only (the card's payload, never WatchFor's report). One row per
+        device (its level sensor before a "low" binary one), lowest first:
+        ``status`` is ``ok``, ``low``, ``critical``, ``offline`` (no reading
+        now; the last known level if remembered), ``no_reading`` (0.7.1 QA:
+        online, but its level isn't a number; the last known level too),
+        ``snoozed`` ("ignored until replaced") or ``not_checked`` (left out of
+        device health).
+
+        Kept until a registry changes, a battery's state changes, or what
+        device health makes of them does (watched, ignored, Safety).
+        """
+        key = (
+            frozenset(self._batteries),
+            frozenset(self.snoozed_batteries),
+            frozenset(self.safety_devices),
+        )
+        if self._battery_rows is None or key != self._battery_rows_key:
+            self._battery_rows, ids = self._scan_batteries()
+            self._battery_rows_key = key
+            self._watch_battery_states(ids)
+        return self._battery_rows
+
+    @callback
+    def _watch_battery_states(self, ids: frozenset[str]) -> None:
+        """Any change of a battery entity's state drops the kept rows."""
+        if ids == self._battery_rows_ids and self._battery_rows_unsub is not None:
+            return
+        if self._battery_rows_unsub is not None:
+            self._battery_rows_unsub()
+            self._battery_rows_unsub = None
+        self._battery_rows_ids = ids
+
+        @callback
+        def changed(_: Event[Any]) -> None:
+            self._battery_rows = None
+
+        if ids:
+            self._battery_rows_unsub = async_track_state_change_event(
+                self.hass, list(ids), changed
+            )
+
+    def _scan_batteries(self) -> tuple[list[dict[str, Any]], frozenset[str]]:
+        """The rows and every battery entity seen (one pass over the registry)."""
+        hass = self.hass
+        registry = er.async_get(hass)
+        devices = dr.async_get(hass)
+        areas = ar.async_get(hass)
+        levels: Mapping[str, list[Any]] = self.memory.data.get("batteries") or {}
+        rows: dict[str, dict[str, Any]] = {}
+        seen: set[str] = set()
+        for entry in registry.entities.values():
+            if (
+                entry.device_id is None
+                or entry.disabled_by is not None
+                or entry.domain not in ("sensor", "binary_sensor")
+                or (entry.device_class or entry.original_device_class) != "battery"
+            ):
+                continue
+            seen.add(entry.entity_id)
+            # A device turned off turns its entities off too (left out above).
+            device = devices.async_get(entry.device_id)
+            binary = entry.domain == "binary_sensor"
+            if entry.device_id in rows and (
+                binary or rows[entry.device_id]["level"] is not None
+            ):
+                continue
+            state = hass.states.get(entry.entity_id)
+            offline = state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+            # 0.7.1 QA: online, but its level isn't a number ("nan", "inf"):
+            # "No reading", never "Offline" (the device is there).
+            no_reading = False
+            level: int | None = None
+            low: bool | None = None
+            if binary:
+                low = None if offline or state is None else state.state == "on"
+            else:
+                raw = None if offline or state is None else _finite(state.state)
+                if raw is None:
+                    no_reading = not offline
+                    offline = not no_reading
+                    known = levels.get(entry.entity_id)
+                    raw = _finite(str(known[0])) if known else None
+                level = None if raw is None else round(battery_pct(raw))
+            safety = entry.device_id in self.safety_devices
+            grade = (
+                binary_battery_level(low, safety=safety)
+                if low is not None
+                else battery_level(level, safety, self.battery_limits)
+                if level is not None
+                else None
+            )
+            area_id = (device.area_id if device else None) or entry.area_id
+            area = areas.async_get_area(area_id) if area_id else None
+            status = (
+                "not_checked"
+                if entry.entity_id not in self._batteries
+                else "snoozed"
+                if entry.entity_id in self.snoozed_batteries
+                else "offline"
+                if offline
+                else BATTERY_NO_READING
+                if no_reading
+                else grade or LEVEL_OK
+            )
+            rows[entry.device_id] = {
+                "entity_id": entry.entity_id,
+                "device_id": entry.device_id,
+                "name": ((device.name_by_user or device.name) if device else None)
+                or describe.entity_name(hass, entry.entity_id),
+                "area": area.name if area else None,
+                "level": level,
+                "binary": binary,
+                "low": low,
+                "status": status,
+                "last_changed": state.last_changed.isoformat()
+                if state is not None
+                else None,
+                "safety": safety,
+            }
+
+        def order(row: Mapping[str, Any]) -> tuple[float, str]:
+            if row["level"] is not None:
+                rank = float(row["level"])
+            elif row["low"] is True:
+                rank = 0.5
+            elif row["low"] is False:
+                rank = 100.5
+            else:
+                rank = 101.0
+            return rank, str(row["name"]).casefold()
+
+        return sorted(rows.values(), key=order), frozenset(seen)
+
     def _battery_grade(self, entity_id: str, state: State | None) -> str | None:
-        """ok, low or critical by the person's limits (None: no level)."""
+        """ok, low or critical by the person's limits (None: no level, "nan" too)."""
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return None
         device_id = self._batteries.get(entity_id, ("", None))[0]
         safety = device_id in self.safety_devices
         if entity_id.startswith("binary_sensor."):
             return binary_battery_level(state.state == "on", safety=safety)
-        try:
-            value = float(state.state)
-        except ValueError:
+        value = _finite(state.state)
+        if value is None:
             return None
         return battery_level(battery_pct(value), safety, self.battery_limits)
 
@@ -1209,6 +1555,9 @@ class DeviceHealthEvaluator(Evaluator):
         if self._battery_unsub is not None:
             self._battery_unsub()
             self._battery_unsub = None
+        if self._battery_rows_unsub is not None:
+            self._battery_rows_unsub()
+            self._battery_rows_unsub = None
         super().stop()
 
     def _abandoned(
@@ -1268,6 +1617,103 @@ class DeviceHealthEvaluator(Evaluator):
     def _start_hold(self) -> timedelta:
         """How long after a start devices may still come back unreported."""
         return min(max(self.restart_grace, self.unavailable_for), STARTUP_HOLD_MAX)
+
+    @property
+    def booted_at(self) -> datetime | None:
+        """When Home Assistant started, set up while it started (the manager sets it)."""
+        return self._booted_at
+
+    @booted_at.setter
+    def booted_at(self, value: datetime | None) -> None:
+        self._booted_at = value
+
+    @override
+    def inputs_back(self, now: datetime) -> tuple[int, int] | None:
+        """The devices online before the restart that are back (0.7.1).
+
+        Back once one of its entities (its battery too) has reported a real
+        state since Home Assistant started: a restored one doesn't count.
+        Only devices still watched and not ignored count; None before a
+        first count (an upgrade).
+        """
+        before = self._online_before
+        if before is None:
+            return None
+        if self._dirty:
+            self._rebuild()
+        watched: set[str] = set()
+        for entity_id, (device_id, entry_id, _) in self._entities.items():
+            if (
+                device_id not in before
+                or device_id in self.snoozed_devices
+                or str(entry_id) in self.snoozed_entries
+                or str(entry_id) in self.decisions.excluded_entries
+            ):
+                continue
+            watched.add(device_id)
+            if device_id in self._missing and self.reported(
+                self.hass.states.get(entity_id)
+            ):
+                self._missing.discard(device_id)
+        # A sleepy sensor's battery is often what it reports first.
+        for entity_id, (device_id, _) in self._batteries.items():
+            if device_id in watched and device_id in self._missing:
+                if self.reported(self.hass.states.get(entity_id)):
+                    self._missing.discard(device_id)
+        return len(watched - self._missing), len(watched)
+
+    def _remember_online(
+        self, online: set[str], offline: dict[str, datetime], held: Iterable[str]
+    ) -> None:
+        """Which devices are online, since when the others are offline (0.7.1).
+
+        Never during a start's hold: what was online before it is what the
+        hold waits for (also after a reload inside it). 0.7.1 review: and
+        which offline ones are held while their coordinator can't speak.
+        """
+        stored = {
+            "online": sorted(online),
+            "offline": {d: since.isoformat() for d, since in sorted(offline.items())},
+            "held": sorted(held),
+        }
+        data = self.memory.data
+        if any(data.get(k) != v for k, v in stored.items()):
+            data.update(stored)
+            self.memory.save()
+
+    def _held_row(
+        self, device_id: str, name: str, since: datetime
+    ) -> ReportItem | None:
+        """A device held offline after a reload or a restart: its row (0.7.1 review).
+
+        As when it went offline: its first entity that isn't about people or
+        places, offline since its kept stamp.
+        """
+        hass = self.hass
+        shown = next(
+            (
+                state
+                for entity_id, (owner, _, _) in self._entities.items()
+                if owner == device_id
+                and not is_sensitive(hass, entity_id)
+                and (state := hass.states.get(entity_id)) is not None
+            ),
+            None,
+        )
+        return (
+            None
+            if shown is None
+            else entity_item(
+                hass,
+                shown.entity_id,
+                kind=KIND_DEVICE,
+                ok=False,
+                name=name,
+                ha_state=shown,
+                state=shown.state,
+                since=since,
+            )
+        )
 
     def _starting(self, entry_id: str | None, now: datetime) -> bool:
         """An integration not loaded YET in the first minutes after a start.
@@ -1472,14 +1918,29 @@ class DeviceHealthEvaluator(Evaluator):
         zha: tuple[str, datetime] | None = None
         for coordinator in self._coordinators:
             status = coordinator_status(self.hass, coordinator)
-            if status.online is not False or status.detail == REPAIR:
+            if status.detail == STARTING:
+                # Its integration is starting: not down, but not back either
+                # (its clock is kept through a restart).
+                continue
+            # 0.7.1 review: a bridge whose connection state sensor is off
+            # (disabled) says nothing about its devices: they report as they
+            # are, never held nor left out.
+            if status.online is not False or status.detail in (REPAIR, NO_ENTITY):
                 self._down_since.pop(coordinator.key, None)
                 continue
+            # Kept since it went (also through a restart: its state changes
+            # at the start, it didn't come back).
             since = self._down_since.setdefault(coordinator.key, status.since or now)
             if coordinator.kind == KIND_Z2M and coordinator.device_id:
                 bridges[coordinator.device_id] = (coordinator.name, since)
             elif coordinator.kind == KIND_ZHA:
                 zha = (coordinator.name, since)
+        known = {c.key for c in self._coordinators}
+        self._down_since = {k: v for k, v in self._down_since.items() if k in known}
+        stored = {k: v.isoformat() for k, v in sorted(self._down_since.items())}
+        if self.memory.data.get("down_since") != stored:
+            self.memory.data["down_since"] = stored
+            self.memory.save()
         return bridges, zha
 
     @override
@@ -1488,6 +1949,15 @@ class DeviceHealthEvaluator(Evaluator):
             self._rebuild()
         hass = self.hass
         devices = dr.async_get(hass)
+        # After a start: held until devices come back. 0.7.1: over once every
+        # device online before the restart is back, at the latest after the
+        # grace (then only the ones still missing count as offline).
+        booted = self._booted_at
+        starting = booted is not None and self.start_hold(
+            now, booted, booted + self._start_hold
+        )
+        # Online before the restart, not back since: missing since the start.
+        missing = self._missing if booted is not None else set()
         bad_states = {STATE_UNAVAILABLE}
         if self.include_unknown:
             bad_states.add(STATE_UNKNOWN)
@@ -1495,12 +1965,17 @@ class DeviceHealthEvaluator(Evaluator):
         # coordinator name → (offline since, its devices)
         skipped: dict[str, tuple[datetime, set[str]]] = {}
 
-        def coordinator_of(
-            device_id: str, platform: str
-        ) -> tuple[str, datetime] | None:
+        def bridge_of(device_id: str) -> tuple[str, datetime] | None:
             for linked in _device_and_hubs(devices, device_id):
                 if linked in bridges:
                     return bridges[linked]
+            return None
+
+        def coordinator_of(
+            device_id: str, platform: str
+        ) -> tuple[str, datetime] | None:
+            if (bridge := bridge_of(device_id)) is not None:
+                return bridge
             if zha is not None and platform == ZHA_DOMAIN:
                 return zha
             return None
@@ -1555,6 +2030,13 @@ class DeviceHealthEvaluator(Evaluator):
                     or device_id in self.snoozed_devices
                 ):
                     pass
+                elif (down := bridge_of(device_id)) is not None:
+                    # 0.7.1 QA: behind a Zigbee2MQTT bridge that can't speak
+                    # for it (off, unavailable, unknown), also as a placeholder
+                    # restored at a start (Zigbee2MQTT or its broker away):
+                    # not checked, and said so, never left out silently. ZHA's
+                    # own placeholders mean ZHA isn't set up: said below.
+                    skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
                 elif self._stuck(entry_id, now) and cant_reach(str(entry_id)):
                     stuck.setdefault(str(entry_id), set()).add(device_id)
                     stuck_domain[str(entry_id)] = platform
@@ -1579,10 +2061,21 @@ class DeviceHealthEvaluator(Evaluator):
         # Something that may yet turn out to be a problem (offline, but not
         # for long enough; a battery not reported yet).
         waiting = False
+        # 0.7.1: what is online now, and since when the others are offline.
+        online_now: set[str] = set()
+        offline_now: dict[str, datetime] = {}
         for device_id, states in sorted(per_device.items()):
             if not states:
                 continue
+            # Judged as it is now: never held from the last count again.
+            self._held_before.discard(device_id)
             offline = all(s.state in bad_states for s in states)
+            if any(real_state(s) for s in states):
+                online_now.add(device_id)
+                if any(self.reported(s) for s in states):
+                    missing.discard(device_id)
+            if not offline:
+                self._offline_before.pop(device_id, None)
             if device_id in self.snoozed_devices:
                 # "Until it's back online": back for a while ends the snooze.
                 if any(
@@ -1610,6 +2103,19 @@ class DeviceHealthEvaluator(Evaluator):
             )
             name = device_name(device_id, device_id)
             since = max(s.last_changed for s in states)
+            if offline:
+                # 0.7.1: its offline clock goes on through a restart: offline
+                # before it (kept), or online before it and missing since.
+                if (kept := self._offline_before.get(device_id)) is not None:
+                    since = min(since, kept)
+                elif booted is not None and device_id in missing:
+                    since = min(since, booted)
+                if (away := self._held_offline.get(device_id)) is not None:
+                    # 0.7.1 QA batch 10: offline before its coordinator went
+                    # away and still offline now it's back: the same problem
+                    # at once, never "offline, waiting" (a closed incident).
+                    since = min(since, away[0])
+                offline_now[device_id] = since
             if hint and self.ignore_media and device_id not in self.media_counted:
                 # Probably switched off: not counted, but still listed (quietly).
                 self.media_left_out.append((device_id, name, hint))
@@ -1629,7 +2135,13 @@ class DeviceHealthEvaluator(Evaluator):
                         )
                     )
                 continue
-            gone = offline and now - since >= self.unavailable_for
+            # Online before the restart and not back yet: it may take up to
+            # the restart grace (a sleepy sensor), never offline before that.
+            gone = (
+                offline
+                and now - since >= self.unavailable_for
+                and not (starting and device_id in missing)
+            )
             waiting = waiting or (offline and not gone)
             if gone:
                 unavailable.append((since, name, device_id))
@@ -1767,24 +2279,102 @@ class DeviceHealthEvaluator(Evaluator):
             unavailable = [u for u in unavailable if u[2] not in grouped]
         self.abandoned = {info.domain: info for info, _ in abandoned}
 
+        # Each device a coordinator that can't speak hides: since when.
+        hidden_since = {d: since for since, group in skipped.values() for d in group}
+
+        def holds(device_id: str) -> bool:
+            # 0.7.1 review: its last verdict held for a week at most.
+            since = hidden_since.get(device_id)
+            return since is not None and now - since <= HELD_MAX
+
+        # 0.7.1 QA batch 10: a device offline before its coordinator went
+        # away stays offline (its last verdict) until it can say otherwise:
+        # the bridge going away never "fixes" it, nor reopens it when back.
+        held_offline = {
+            device_id: kept
+            for device_id, kept in self._held_offline.items()
+            if holds(device_id) and device_id not in self.snoozed_devices
+        }
+        # 0.7.1 review: also after a reload or a restart (held when the last
+        # count was stored, offline since its kept stamp).
+        for device_id in sorted(self._held_before - held_offline.keys()):
+            if (
+                holds(device_id)
+                and device_id not in self.snoozed_devices
+                and (stamp := self._offline_before.get(device_id)) is not None
+            ):
+                name = device_name(device_id, device_id)
+                held_offline[device_id] = (
+                    stamp,
+                    name,
+                    self._held_row(device_id, name, stamp),
+                )
+        for device_id, (since, name, row) in held_offline.items():
+            unavailable.append((since, name, device_id))
+            if row is not None:
+                items.append(row)
+        unavailable.sort()
+        self._held_offline = {
+            device_id: held_offline.get(device_id)
+            or (
+                since,
+                name,
+                items[item_of[device_id]] if device_id in item_of else None,
+            )
+            for since, name, device_id in unavailable
+        }
+
         # Every low battery (the 0.5 reason), and the split for the report:
-        # low ones with a level, low binary ones, critical ones.
+        # low ones (with a level or binary; 0.7.1 review: one list, so a
+        # held one can't land in the wrong one), critical ones.
         low: list[str] = []
-        low_numeric: list[str] = []
-        low_binary: list[str] = []
+        low_only: list[str] = []
         critical: list[str] = []
         batteries = 0
         levels: dict[str, list[Any]] = self.memory.data.setdefault("batteries", {})
         remembered = False
         batteries_waiting = False
         batteries_stuck = False
+        # 0.7.1 QA batch 10: batteries behind a coordinator that can't speak
+        # for them, and how many of those have a verdict (held).
+        hidden = 0
+        hidden_judged = 0
+        verdicts: dict[str, tuple[str | None, str, ReportItem]] = {}
+        binary: dict[str, list[Any]] = self.memory.data.setdefault("binary", {})
         for entity_id, (device_id, entry_id) in self._batteries.items():
+            hid = device_id in hidden_since
+            hidden += hid
+            if (
+                hid
+                and holds(device_id)
+                and entity_id not in self.snoozed_batteries
+                and (last := self._battery_verdicts.get(entity_id)) is not None
+            ):
+                # Its last verdict stands while nothing can read it: a low
+                # battery stays the same problem (never closed by the bridge
+                # going away, never a new incident when it's back).
+                text, grade, row = verdicts[entity_id] = last
+                if text is not None:
+                    low.append(text)
+                    (critical if grade == LEVEL_CRITICAL else low_only).append(text)
+                items.append(row)
+                batteries += 1
+                hidden_judged += 1
+                continue
             state = hass.states.get(entity_id)
             last_known = False
-            if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            if state is None or _no_battery_level(entity_id, state.state):
                 # A sleepy sensor not reported since the restart: its last
-                # known level, for a while.
-                known = levels.get(entity_id)
+                # known level, for a while. 0.7.1 QA: a level that isn't a
+                # number ("nan", "inf") is no reading too, never "fine" (and
+                # never remembered: it broke the whole evaluation). 0.7.1
+                # review: a binary one behind a coordinator that can't speak:
+                # its last state (also after a reload or a restart).
+                known = (
+                    binary.get(entity_id)
+                    if hid and entity_id.startswith("binary_sensor.")
+                    else levels.get(entity_id)
+                )
                 at = dt_util.parse_datetime(known[1]) if known else None
                 if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
                     waiting = True
@@ -1794,7 +2384,9 @@ class DeviceHealthEvaluator(Evaluator):
                     entity_id, str(known[0]), state.attributes if state else {}
                 )
                 last_known = True
-            if not self._usable(entry_id, state):
+            # Behind a coordinator that can't speak: a placeholder restored at
+            # a start too, read at its last known level as any other.
+            if not hid and not self._usable(entry_id, state):
                 if self._starting(entry_id, now):
                     # Its integration still loading after a start.
                     batteries_waiting = True
@@ -1813,8 +2405,6 @@ class DeviceHealthEvaluator(Evaluator):
                     entity_id, str(known[0]), state.attributes if state else {}
                 )
                 last_known = True
-            if any(device_id in group for _, group in skipped.values()):
-                continue
             name = device_name(device_id, describe.entity_name(hass, entity_id))
             if entity_id in self.snoozed_batteries:
                 # "Until the battery is replaced": well above the threshold
@@ -1841,9 +2431,7 @@ class DeviceHealthEvaluator(Evaluator):
                 grade = binary_battery_level(is_low, safety=safety)
                 if is_low:
                     low.append(describe.text(self.lang, "battery_item_low", name=name))
-                    (critical if grade == LEVEL_CRITICAL else low_binary).append(
-                        low[-1]
-                    )
+                    (critical if grade == LEVEL_CRITICAL else low_only).append(low[-1])
                 items.append(
                     entity_item(
                         hass,
@@ -1857,20 +2445,43 @@ class DeviceHealthEvaluator(Evaluator):
                         safety=safety,
                     )
                 )
+                verdicts[entity_id] = (low[-1] if is_low else None, grade, items[-1])
+                hidden_judged += hid
+                # 0.7.1 review: its last state, kept as a level is (for when
+                # its coordinator can't speak, also after a reload).
+                seen = "on" if is_low else "off"
+                known = binary.get(entity_id)
+                at = dt_util.parse_datetime(known[1]) if known else None
+                if (
+                    not last_known
+                    and not hid
+                    and (
+                        known is None
+                        or at is None
+                        or known[0] != seen
+                        or now - at > BATTERY_MEMORY_REFRESH
+                    )
+                ):
+                    binary[entity_id] = [seen, now.isoformat()]
+                    remembered = True
                 continue
-            try:
-                value = float(state.state)
-            except ValueError:
-                continue
+            # A finite level by now: one that isn't a number ("nan", "error")
+            # took the no-reading path above (its last known level, or none).
+            value = float(state.state)
             known = levels.get(entity_id)
             at = dt_util.parse_datetime(known[1]) if known else None
             # A live level is confirmed now (refreshed twice a day, so a
             # steady battery stays remembered).
-            if not last_known and (
-                known is None
-                or at is None
-                or round(known[0]) != round(value)
-                or now - at > BATTERY_MEMORY_REFRESH
+            # Never from behind a coordinator that can't speak (a stale value).
+            if (
+                not last_known
+                and not hid
+                and (
+                    known is None
+                    or at is None
+                    or round(known[0]) != round(value)
+                    or now - at > BATTERY_MEMORY_REFRESH
+                )
             ):
                 levels[entity_id] = [value, now.isoformat()]
                 remembered = True
@@ -1885,7 +2496,7 @@ class DeviceHealthEvaluator(Evaluator):
                     value=describe.format_number(round(value)),
                 )
                 low.append(text)
-                (critical if grade == LEVEL_CRITICAL else low_numeric).append(text)
+                (critical if grade == LEVEL_CRITICAL else low_only).append(text)
             items.append(
                 entity_item(
                     hass,
@@ -1902,38 +2513,41 @@ class DeviceHealthEvaluator(Evaluator):
                     safety=safety,
                 )
             )
+            verdicts[entity_id] = (low[-1] if is_low else None, grade, items[-1])
+            hidden_judged += hid
+        self._battery_verdicts = verdicts
 
         # Forget batteries no longer watched, and levels too old to use.
-        for entity_id in list(levels):
-            at = dt_util.parse_datetime(levels[entity_id][1])
-            if (
-                entity_id not in self._batteries
-                or at is None
-                or now - at > BATTERY_MEMORY_MAX
-            ):
-                del levels[entity_id]
-                remembered = True
+        stores: tuple[dict[str, list[Any]], ...] = (levels, binary)
+        for store in stores:
+            for entity_id in list(store):
+                at = dt_util.parse_datetime(store[entity_id][1])
+                if (
+                    entity_id not in self._batteries
+                    or at is None
+                    or now - at > BATTERY_MEMORY_MAX
+                ):
+                    del store[entity_id]
+                    remembered = True
         if remembered:
             self.memory.save()
         parts: list[str] = []
         notes: list[str] = []
+        not_checked: list[str] = []
         problems = len(unavailable) + len(low) + stuck_count
         parts.extend(stuck_parts)
         for coordinator_name, (since, group) in sorted(skipped.items()):
+            note = describe.text(
+                self.lang, "devices_skipped", name=coordinator_name, count=len(group)
+            )
+            not_checked.append(note)
             if self.coordinator_watched or now - since < self.unavailable_for:
                 waiting = True
                 # Its devices are skipped at once; the note waits like the
                 # Zigbee watch does (MQTT reconnecting at startup is no news).
                 if now - since < COORDINATOR_GRACE:
                     continue
-                notes.append(
-                    describe.text(
-                        self.lang,
-                        "devices_skipped",
-                        name=coordinator_name,
-                        count=len(group),
-                    )
-                )
+                notes.append(note)
             else:
                 problems += 1
                 parts.append(
@@ -1998,21 +2612,45 @@ class DeviceHealthEvaluator(Evaluator):
         if low:
             # "Hallway motion: 15 % · Front door: 12 %".
             parts.append(describe.join_problems(self.lang, sorted(low)))
-        booted = self._booted_at
-        starting = booted is not None and now - booted < self._start_hold
+        if not starting:
+            # 0.7.1 review: what a coordinator that can't speak hides keeps its
+            # offline stamp (a reload or a restart meanwhile still knows it),
+            # and the held ones are marked so.
+            stamps = self.memory.data.get("offline")
+            for device_id in hidden_since:
+                if (hold := self._held_offline.get(device_id)) is not None:
+                    offline_now.setdefault(device_id, hold[0])
+                elif isinstance(stamps, dict) and isinstance(
+                    at := stamps.get(device_id), str
+                ):
+                    if (when := dt_util.parse_datetime(at)) is not None:
+                        offline_now.setdefault(device_id, when)
+                        # 0.7.1 review: and when its coordinator is back, its
+                        # clock goes on from there (never 15 more minutes).
+                        self._offline_before.setdefault(device_id, when)
+            self._remember_online(online_now, offline_now, self._held_offline)
         waiting = waiting or devices_waiting or batteries_waiting
-        holding = waiting and starting
+        # 0.7.1: also while a device online before the restart isn't back
+        # (``back`` is known only then, and in the first minute).
+        holding = starting and (waiting or self.back is not None)
         self.split = DeviceSplit(
             offline=tuple(offline_parts),
             offline_problems=problems - len(low),
             notes=tuple(notes),
             devices=len(per_device),
-            low=tuple(sorted(low_numeric + low_binary)),
+            low=tuple(sorted(low_only)),
             critical=tuple(sorted(critical)),
             batteries=batteries,
             hold=holding,
-            devices_hold=devices_waiting and starting,
+            devices_hold=starting and (devices_waiting or self.back is not None),
             batteries_hold=(batteries_waiting and starting) or batteries_stuck,
+            starting=starting,
+            back=self.back if starting else None,
+            # 0.7.1 QA batch 10: nothing checkable left, only what a
+            # coordinator that can't speak hides: not checked, held.
+            devices_held=bool(skipped) and not per_device,
+            batteries_held=bool(hidden) and batteries == hidden_judged,
+            not_checked=tuple(not_checked),
         )
         if parts:
             return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))
@@ -2020,30 +2658,59 @@ class DeviceHealthEvaluator(Evaluator):
             # Just restarted and devices are still coming back: no OK yet,
             # which would close an open incident only to reopen it.
             ends = (booted + self._start_hold) if booted is not None else None
+            time = describe.format_time(ends, now)
+            if self.back is None:
+                reason = describe.text(
+                    self.lang, "checking_devices_after_start", time=time
+                )
+            elif self.back[1]:
+                reason = describe.text(
+                    self.lang,
+                    "checking_devices_back",
+                    back=self.back[0],
+                    total=self.back[1],
+                    time=time,
+                )
+            else:
+                # 0.7.1 QA: nothing to wait for (no device was online before):
+                # "Checking after restart", never "Devices back: 0 of 0".
+                reason = describe.checking_back(self.lang, self.back, BACK_DEVICES)
             return WatchResult(
                 None,
-                describe.text(
-                    self.lang,
-                    "checking_devices_after_start",
-                    time=describe.format_time(ends, now),
-                ),
+                reason,
                 0,
                 tuple(items),
                 pending=PENDING_STARTING,
                 until=ends,
             )
-        # Never "0 devices online": nothing counted (yet) says no number.
+        held = self.split.devices_held or self.split.batteries_held
+        # Never "0 devices online": nothing counted (yet) says no number (nor
+        # "no low batteries" while they aren't checked).
         counted = (
             [
                 describe.text(
                     self.lang,
-                    "devices_ok",
+                    "devices_online" if held else "devices_ok",
                     devices=describe.plural(self.lang, "device", len(per_device)),
                 )
             ]
             if per_device
             else []
         )
+        if held:
+            # 0.7.1 QA batch 10: what is left to judge is all behind a Zigbee
+            # coordinator that can't speak for it (its bridge away): not
+            # checked, said at once and held, never "OK · Nothing to check"
+            # (WatchFor would close an open incident, and open a new one when
+            # the bridge is back). Past the grace (its note is said): "Not
+            # checked" on the card, "Checking" within it.
+            return WatchResult(
+                None,
+                ". ".join([*counted, *not_checked]),
+                0,
+                tuple(items),
+                pending=PENDING_ZIGBEE_AWAY if notes else PENDING_ZIGBEE,
+            )
         reason = ". ".join([*counted, *notes]) or describe.text(
             self.lang, "nothing_to_check"
         )
@@ -2513,6 +3180,11 @@ class ZigbeeEvaluator(Evaluator):
         self._state_unsub: CALLBACK_TYPE | None = None
         # Since when the home has told WatchFor of this problem (QA final).
         self.problem_since: Callable[[], datetime | None] = lambda: None
+        # 0.7.1: set up while Home Assistant starts (the manager sets both):
+        # the start's hold ends once every coordinator that ran before is up.
+        self.booted_at: datetime | None = None
+        self.hold_until: datetime | None = None
+        self._down_before: set[str] = set()
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2523,7 +3195,15 @@ class ZigbeeEvaluator(Evaluator):
             for key, raw in (down.items() if isinstance(down, dict) else ())
             if (when := dt_util.parse_datetime(str(raw))) is not None
         }
+        self._down_before = set(self._down_since)
         return {"down_since": {k: v.isoformat() for k, v in self._down_since.items()}}
+
+    @override
+    def inputs_back(self, now: datetime) -> tuple[int, int] | None:
+        """The coordinators up before the restart, and how many are up again (0.7.1)."""
+        inputs = [c for c in self.coordinators if c.key not in self._down_before]
+        back = sum(1 for c in inputs if coordinator_status(self.hass, c).online is True)
+        return back, len(inputs)
 
     def _remember_down(self) -> None:
         stored = {k: v.isoformat() for k, v in self._down_since.items()}
@@ -2575,11 +3255,17 @@ class ZigbeeEvaluator(Evaluator):
 
     @override
     def evaluate(self, now: datetime) -> WatchResult:
+        if self.booted_at is not None and self.hold_until is not None:
+            self.start_hold(now, self.booted_at, self.hold_until)
         coordinators = self.coordinators
         if not coordinators:
             return WatchResult(False, describe.text(self.lang, "zigbee_none"), 1)
         problems: list[str] = []
         running: list[str] = []
+        # 0.7.1 QA: down, inside the grace: not yet a problem, never "Online".
+        grace: list[str] = []
+        grace_names: list[str] = []
+        grace_until: datetime | None = None
         items: list[ReportItem] = []
 
         def item(ok: bool, state: str, since: datetime | None = None) -> None:
@@ -2630,7 +3316,19 @@ class ZigbeeEvaluator(Evaluator):
                 self._remember_down()
             since = self._down_since[coordinator.key]
             if now - since < COORDINATOR_GRACE:
-                running.append(coordinator.name)
+                # Not alerted yet (a blip, a restart of Zigbee2MQTT), but said:
+                # "Zigbee2MQTT Bridge offline — waiting 2 min before alerting".
+                grace.append(
+                    describe.text(
+                        self.lang,
+                        "zigbee_grace",
+                        name=coordinator.name,
+                        minutes=int(COORDINATOR_GRACE.total_seconds() // 60),
+                    )
+                )
+                grace_names.append(coordinator.name)
+                ends = since + COORDINATOR_GRACE
+                grace_until = ends if grace_until is None else min(grace_until, ends)
                 item(True, status.detail, since)
                 continue
             item(False, status.detail, since)
@@ -2646,19 +3344,35 @@ class ZigbeeEvaluator(Evaluator):
             )
         if problems:
             return WatchResult(False, ". ".join(problems), len(problems), tuple(items))
-        if not running:
+        if not running and not grace:
             return WatchResult(
                 None,
                 describe.text(self.lang, "zigbee_waiting"),
                 pending=PENDING_ZIGBEE,
             )
+        online = (
+            [
+                describe.text(
+                    self.lang,
+                    "zigbee_ok",
+                    names=describe.join_items(self.lang, running),
+                )
+            ]
+            if running
+            else []
+        )
         return WatchResult(
             True,
-            describe.text(
-                self.lang, "zigbee_ok", names=describe.join_items(self.lang, running)
-            ),
+            ". ".join([*grace, *online]),
             0,
             tuple(items),
+            grace=Grace(
+                describe.join_items(self.lang, grace_names),
+                describe.text(self.lang, "grace_offline"),
+                grace_until,
+            )
+            if grace_until is not None
+            else None,
         )
 
 
@@ -2962,6 +3676,7 @@ class CustomEvaluator(Evaluator):
     """A user-defined watch over any entities, devices, areas or labels."""
 
     kind = "custom"
+    back_unit = BACK_SENSORS
 
     def __init__(self, hass: HomeAssistant, spec: WatchSpec) -> None:
         """Store the spec."""
@@ -2977,6 +3692,12 @@ class CustomEvaluator(Evaluator):
         # unavailable before then (its clock kept across restarts) counts at
         # once, the start's grace never hides it.
         self.started = self.missing_after
+        # 0.7.1: set up while Home Assistant starts (the manager sets it):
+        # when it started. The start's grace ends once every sensor that
+        # reported before is back; those that didn't are no reason to wait.
+        self.booted_at: datetime | None = None
+        self._down_before: set[str] | None = None
+        self._seen_back: set[str] = set()
         # When each named entity was first seen gone (the manager keeps it
         # across reloads and restarts in the entry's sensor memory).
         self.gone_since: dict[str, datetime] = {}
@@ -3001,11 +3722,16 @@ class CustomEvaluator(Evaluator):
         # leak sensor that reported wet, then went silent, is still a leak,
         # never "sensors gone". The manager keeps it across restarts.
         # (since, what it said, its reading in a word: "wet", "12 °C").
-        self.alarm: dict[str, tuple[datetime, str, str]] = {}
+        # 0.7.1: and the reading itself (its state and what translates it), worded
+        # when shown, in Home Assistant's language then.
+        self.alarm: dict[str, tuple[datetime, str, str, dict[str, str]]] = {}
         # Unavailable, not for long enough yet to count (for the card).
         self.quiet: list[str] = []
         # 0.7: can't report, its last reading the alarm (the alarm stands).
         self.held: list[str] = []
+        # 0.7.1 QA: of those, the ones online without a number ("nan", "inf"):
+        # "no reading since …", never "offline".
+        self.no_reading: list[str] = []
         # 0.7: sensors ignored while they can't report: for good, and until
         # they report again (None) or until a time; the manager is told when
         # a snooze ends (cant_check.py).
@@ -3209,6 +3935,7 @@ class CustomEvaluator(Evaluator):
             )
             self.quiet = []
             self.held = []
+            self.no_reading = []
             self.covered_gone, self.covered_off = set(), set()
             return WatchResult(
                 None,
@@ -3217,6 +3944,14 @@ class CustomEvaluator(Evaluator):
                 pending=PENDING_WAITING_SENSOR,
             )
         self._update_covered()
+        if (
+            self.booted_at is not None
+            and not self.start_hold(now, self.booted_at, self.missing_after)
+            and self.released
+        ):
+            # 0.7.1: every sensor that reported before the restart is back:
+            # what is still missing counts now (its clock went on).
+            self.missing_after = min(self.missing_after, now)
         status = {e: sensor_status(self.hass, e) for e in self.watched()}
         absent = {e for e, s in status.items() if s == GONE}
         self.missing = self._count_missing(absent, now)
@@ -3241,6 +3976,9 @@ class CustomEvaluator(Evaluator):
         quiet: list[str] = []
         # 0.7: can't report, its last reading the alarm: the alarm stands.
         held: list[str] = []
+        no_reading: list[str] = []
+        # 0.7.1 QA: in alarm, counting its "for N minutes" (card: grey).
+        counting: list[tuple[str, str, datetime]] = []
         # Ignored, turned off or no longer named: its held alarm goes with it.
         # One not seen yet (a restart, its integration still loading) keeps it.
         for entity_id in set(self.alarm) - set(status):
@@ -3302,6 +4040,17 @@ class CustomEvaluator(Evaluator):
                     entity_id, state.last_changed if state is not None else now
                 )
                 held.append(entity_id)
+                if self._no_number(state):
+                    # 0.7.1 QA: online, but "nan" or "inf": no reading, not
+                    # offline ("…: -2 °C when last seen · no reading since").
+                    no_reading.append(entity_id)
+                    items.append(
+                        self._held_text(
+                            entity_id, names[entity_id], since, now, no_reading=True
+                        )
+                    )
+                    report.append(self._no_reading_item(entity_id, state, since))
+                    continue
                 items.append(self._held_text(entity_id, names[entity_id], since, now))
                 report.append(self._offline_item(entity_id, state, since))
                 continue
@@ -3323,12 +4072,19 @@ class CustomEvaluator(Evaluator):
             )
             if now - since < timedelta(minutes=spec.for_minutes):
                 self.alarm.pop(entity_id, None)
+                counting.append(
+                    (
+                        names[entity_id],
+                        self._last_reading(entity_id, state)[0],
+                        since + timedelta(minutes=spec.for_minutes),
+                    )
+                )
                 report.append(
                     self._report_item(entity_id, state, ok=True, name=names[entity_id])
                 )
                 continue
             items.append(item)
-            self.alarm[entity_id] = (since, item, self._last_reading(entity_id, state))
+            self.alarm[entity_id] = (since, item, *self._last_reading(entity_id, state))
             report.append(
                 self._report_item(
                     entity_id, state, ok=False, since=since, name=names[entity_id]
@@ -3352,6 +4108,7 @@ class CustomEvaluator(Evaluator):
         self.cant_report = cant + held
         self.quiet = quiet
         self.held = held
+        self.no_reading = no_reading
         checked -= set(quiet)
         removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
         notes = self._notes(lang, cant)
@@ -3403,7 +4160,10 @@ class CustomEvaluator(Evaluator):
                 return WatchResult(None, note, hold=True, pending=PENDING_UNAVAILABLE)
             if self.pending:
                 # Not seen yet (just started, being re-added): undecided,
-                # never "all OK" about sensors that aren't there.
+                # never "all OK" about sensors that aren't there. 0.7.1 QA:
+                # one seen before (deleted, being re-added) is out of Home
+                # Assistant right now, never "not seen yet".
+                seen = any(self.snapshots.get(e) for e in self.pending)
                 return WatchResult(
                     None,
                     describe.text(
@@ -3415,7 +4175,7 @@ class CustomEvaluator(Evaluator):
                         ),
                     ),
                     note=note,
-                    pending=PENDING_NOT_SEEN,
+                    pending=PENDING_NOT_IN_HA if seen else PENDING_NOT_SEEN,
                 )
             # Everything left is turned off (or nothing is picked): quiet.
             return WatchResult(
@@ -3484,7 +4244,37 @@ class CustomEvaluator(Evaluator):
             tuple(report) + removed,
             gone=gone,
             note=note,
+            grace=_grace_of(lang, counting),
         )
+
+    @override
+    def inputs_back(self, now: datetime) -> tuple[int, int] | None:
+        """The sensors it checks that reported before the restart, and how many are back.
+
+        Back once it has reported a real reading since Home Assistant started
+        (a restored value doesn't count). One unavailable or gone since
+        before the start (its clock is kept) is no reason to wait; neither
+        is one ignored or turned off.
+        """
+        booted = self.booted_at
+        if booted is None:
+            return None
+        if self._down_before is None:
+            # Read once, before this start's own clocks join them.
+            self._down_before = {
+                entity_id
+                for clocks in (self.gone_since, self.unavailable_since)
+                for entity_id, since in clocks.items()
+                if since < booted
+            }
+        skip = self._down_before | self.ignored_sensors | set(self.snoozed_sensors)
+        inputs = {
+            e for e in self.watched() - skip if sensor_status(self.hass, e) != DISABLED
+        }
+        for entity_id in inputs - self._seen_back:
+            if self.reported(self.hass.states.get(entity_id)):
+                self._seen_back.add(entity_id)
+        return len(inputs & self._seen_back), len(inputs)
 
     def _ignored_now(self, status: Mapping[str, str], now: datetime) -> set[str]:
         """Sensors ignored while they can't report (0.7).
@@ -3639,17 +4429,25 @@ class CustomEvaluator(Evaluator):
         return sorted(e for e in absent if now - self.gone_since[e] >= wait)
 
     def _held_text(
-        self, entity_id: str, name: str, since: datetime, now: datetime
+        self,
+        entity_id: str,
+        name: str,
+        since: datetime,
+        now: datetime,
+        *,
+        no_reading: bool = False,
     ) -> str:
         """A held alarm: "Bathroom leak sensor: wet when last seen · offline since 14:02".
 
         Its last reading in its own words (wet, open, 12 °C), never just
-        "offline": a leak that went silent still reads as a leak.
+        "offline": a leak that went silent still reads as a leak. 0.7.1 QA:
+        online without a number ("nan"): "… · no reading since 14:02".
         """
-        last = self.alarm[entity_id][2]
+        last = self.last_word(entity_id)
+        key = "item_alarm_last" if last else "item_alarm_held"
         return describe.text(
             self.lang,
-            "item_alarm_last" if last else "item_alarm_held",
+            f"{key}_no_reading" if no_reading else key,
             name=name,
             last=last,
             since=describe.text(
@@ -3658,42 +4456,74 @@ class CustomEvaluator(Evaluator):
         )
 
     def _no_reading(self, state: State | None) -> bool:
-        """No real reading: none, "unknown", or (a threshold watch) not a number.
+        """No real reading: none, "unknown", or (a threshold watch) no finite number.
 
         Only a real reading lets a held alarm go: a freezer whose sensor says
-        "error" is no warmer or colder than before.
+        "error", "nan" or "inf" is no warmer or colder than before.
         """
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             return True
         if self.spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
-            try:
-                float(state.state)
-            except ValueError:
-                return True
+            return _finite(state.state) is None
         return False
 
-    def last_word(self, entity_id: str) -> str:
-        """A held alarm's reading in a word ("wet"), for the card; "" when private or not held."""
-        held = self.alarm.get(entity_id)
-        return held[2] if held else ""
+    def _no_number(self, state: State | None) -> TypeGuard[State]:
+        """Online, but no number: a threshold watch's "nan", "inf" or "error" (0.7.1 QA).
 
-    def _last_reading(self, entity_id: str, state: State | None) -> str:
-        """What a sensor in alarm reads, in a word or two ("wet", "12 °C"); "" when private."""
+        No reading, as ``_no_reading`` says; worded "no reading", never
+        "offline" (the sensor is there and reports, just not a number).
+        """
+        return (
+            state is not None
+            and state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+            and self.spec.condition in (CONDITION_ABOVE, CONDITION_BELOW)
+            and _finite(state.state) is None
+        )
+
+    def last_word(self, entity_id: str) -> str:
+        """A held alarm's reading in a word ("wet"), in Home Assistant's language now.
+
+        "" when private or not held. An alarm kept before 0.7.1 has only the
+        word it was given then.
+        """
+        held = self.alarm.get(entity_id)
+        if not held:
+            return ""
+        return describe.reading_word(self.hass, held[3]) or held[2]
+
+    def last_reading(self, entity_id: str) -> dict[str, str]:
+        """A held alarm's reading as kept (0.7.1 QA): the card words it in the user's language.
+
+        Empty when private, not held or kept before 0.7.1 (the card then
+        uses ``last_word``).
+        """
+        held = self.alarm.get(entity_id)
+        return dict(held[3]) if held else {}
+
+    def _last_reading(
+        self, entity_id: str, state: State | None
+    ) -> tuple[str, dict[str, str]]:
+        """What a sensor in alarm reads: its word now ("wet", "12 °C") and the reading kept.
+
+        Nothing for a private sensor.
+        """
         spec = self.spec
         if (
             state is None
             or is_sensitive(self.hass, entity_id)
             or spec.attribute.casefold() in LOCATION_ATTRIBUTES
         ):
-            return ""
+            return "", {}
+        reading: dict[str, str] = {}
         if spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
             unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-            return f"{state.state} {unit}" if unit else state.state
-        if spec.condition == CONDITION_ATTRIBUTE_IS:
-            return str(state.attributes.get(spec.attribute, ""))
-        if spec.condition in (CONDITION_STATE_IS, CONDITION_STATE_NOT):
-            return describe.lower_state(describe.state_label(self.hass, state))
-        return ""
+            reading = {"kind": "number", "state": state.state, "unit": str(unit or "")}
+        elif spec.condition == CONDITION_ATTRIBUTE_IS:
+            value = str(state.attributes.get(spec.attribute, ""))
+            reading = {"kind": "value", "state": value}
+        elif spec.condition in (CONDITION_STATE_IS, CONDITION_STATE_NOT):
+            reading = describe.reading_of(self.hass, state)
+        return describe.reading_word(self.hass, reading), reading
 
     def _offline_item(
         self, entity_id: str, state: State | None, since: datetime
@@ -3712,6 +4542,33 @@ class CustomEvaluator(Evaluator):
             ha_state=state,
             state=STATE_UNAVAILABLE,
             since=since,
+        )
+
+    def _no_reading_item(
+        self, entity_id: str, state: State, since: datetime
+    ) -> ReportItem:
+        """A sensor in alarm that reports no number now ("nan"), as WatchFor's report lists it.
+
+        Its threshold row, state "unknown" (no value), never "unavailable".
+        """
+        if is_sensitive(self.hass, entity_id):
+            return private_item(
+                kind=KIND_THRESHOLD, ok=False, name=self.name_of(entity_id)
+            )
+        fields: dict[str, Any] = {}
+        with contextlib.suppress(ValueError):
+            fields["threshold"] = float(self.spec.value)
+        return entity_item(
+            self.hass,
+            entity_id,
+            kind=KIND_THRESHOLD,
+            ok=False,
+            name=self.name_of(entity_id),
+            ha_state=state,
+            state=STATE_UNKNOWN,
+            unit=state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
+            since=since,
+            **fields,
         )
 
     def _report_item(
@@ -3788,6 +4645,9 @@ class CustomEvaluator(Evaluator):
                 value = float(state.state)
                 limit = float(spec.value)
             except ValueError:
+                return None
+            # 0.7.1: "nan", "inf" are no reading (never an alarm, never fine).
+            if not math.isfinite(value):
                 return None
             bad = value > limit if spec.condition == CONDITION_ABOVE else value < limit
             if not bad:
@@ -3887,6 +4747,37 @@ def _state_matches(state: str, value: str, domain: str = "") -> bool:
         if v.strip()
     }
     return state.casefold() in wanted
+
+
+def _grace_of(lang: str, counting: list[tuple[str, str, datetime]]) -> Grace | None:
+    """Sensors in alarm still counting their "for N minutes": one grace, the earliest end.
+
+    How they read ("open") only when the same for all.
+    """
+    if not counting:
+        return None
+    words = {what for _, what, _ in counting}
+    return Grace(
+        describe.join_items(lang, [name for name, _, _ in counting]),
+        words.pop() if len(words) == 1 else "",
+        min(until for _, _, until in counting),
+    )
+
+
+def _no_battery_level(entity_id: str, raw: str) -> bool:
+    """No level to judge: unavailable, unknown, or a level that isn't a number ("nan")."""
+    if raw in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return True
+    return not entity_id.startswith("binary_sensor.") and _finite(raw) is None
+
+
+def _finite(raw: str) -> float | None:
+    """A reading as a finite number, or None ("error", "nan", "inf")."""
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
 
 
 def _since_default(spec: WatchSpec, state: State | None, now: datetime) -> datetime:

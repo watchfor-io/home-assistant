@@ -1,0 +1,43 @@
+{
+ "data": [
+  {
+   "alerts_muted": false,
+   "alerts_muted_until": null,
+   "current_incident": null,
+   "has_notification_route": true,
+   "id": "00000000-0000-4000-9000-000000000002",
+   "interval_seconds": 3600,
+   "maintenance": false,
+   "name": "QA 071x capture cert",
+   "object": "monitor",
+   "status": "up",
+   "status_reason": "ok",
+   "status_since": null,
+   "tags": [],
+   "target": "example.com",
+   "type": "ssl"
+  },
+  {
+   "alerts_muted": false,
+   "alerts_muted_until": null,
+   "current_incident": null,
+   "has_notification_route": true,
+   "id": "00000000-0000-4000-9000-000000000003",
+   "interval_seconds": 60,
+   "maintenance": false,
+   "name": "QA 071x capture site",
+   "object": "monitor",
+   "status": "up",
+   "status_reason": "ok",
+   "status_since": null,
+   "tags": [
+    "home-assistant"
+   ],
+   "target": "https://example.com",
+   "type": "http"
+  }
+ ],
+ "has_more": false,
+ "next_cursor": null,
+ "object": "list"
+}

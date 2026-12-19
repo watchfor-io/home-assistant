@@ -135,6 +135,8 @@ export interface WfWatch {
   not_counted?: number | null;
   /** 0.3.1+: how WatchFor alerts on this watch; a failing "warning" watch is amber, "critical" red. */
   severity?: "critical" | "warning" | string | null;
+  /** 0.7.1+: every check of it turned off in WatchFor (WatchFor won't alert; the card says so on a problem). */
+  alerts_off?: boolean | null;
   abandoned?: WfAbandoned[] | null;
   /** The watch's binary sensor and the organization device (0.3.0+), for device automations. */
   entity_id?: string | null;
@@ -157,6 +159,22 @@ export interface WfWatch {
   /** 0.6.5+: why it has no verdict (starting, first_check, waiting_for_sensor, …) and until when, if known. */
   pending?: string | null;
   pending_until?: string | null;
+  /** 0.7.1 QA: "not_seen_yet": the sensors it waits for, by name (the card says it in the user's language). */
+  pending_sensors?: string[] | null;
+  /**
+   * 0.7.1+, held after a restart: of what it reads that reported before (`total`), how much is back (`back`), and what
+   * that is ("devices" or "sensors"). The hold ends once all are back; `pending_until` stays the latest it ends.
+   */
+  back?: number | null;
+  total?: number | null;
+  back_unit?: string | null;
+  /**
+   * 0.7.1 QA (pending "grace"): bad, but not alerting yet by design (the Zigbee bridge's 2 min, a watch's "for 10
+   * minutes"): what it waits on, how it reads now (null: private, or not the same for all), when WatchFor alerts.
+   */
+  grace_until?: string | null;
+  grace_name?: string | null;
+  grace_what?: string | null;
   /** 0.6.5+, a home's watch: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
   check_names?: string[] | null;
   /** 0.7+ (QA): its checks' keys (an incident's rule names its check by key, in any language). */
@@ -169,7 +187,9 @@ export interface WfWatch {
    * 0.7 (contract v3.2): sensors whose last reading was the alarm and that can't report now. The watch stays failing
    * (its alarm stands); the card adds "sensor offline since …" beside it, never "can't check".
    */
-  alarm_offline?: { entity_id: string; name: string; since?: string | null; last?: string | null }[] | null;
+  alarm_offline?: WfAlarmOffline[] | null;
+  /** 0.7.1, Device health only: every battery device (local: the card's payload), lowest first. */
+  batteries?: WfBattery[] | null;
   /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
   gone_mode?: string | null;
   fix_url?: string | null;
@@ -302,6 +322,8 @@ export interface WfHome {
   /** 0.7+, waiting for a slot: where to free one (WatchFor's Homes page) and the plans. */
   slots_url?: string | null;
   plans_url?: string | null;
+  /** 0.7.1+: the home's Alerting page in WatchFor (administrators only; null for anyone else). */
+  alerting_url?: string | null;
 }
 
 /** 0.7+: the machine Home Assistant runs on: readings, limits, verdicts and its sensors. */
@@ -461,6 +483,29 @@ export interface HassLocale {
   time_format?: string;
 }
 
+/** 0.7: a sensor whose alarm stands while it can't report: its word then ("wet", Home Assistant's language). */
+export interface WfAlarmOffline {
+  entity_id: string;
+  name: string;
+  since?: string | null;
+  last?: string | null;
+  /** 0.7.1 QA: the reading as kept, so the card words it in the user's language ("uždaryta", never "closed"). */
+  reading?: WfReading | null;
+  /** 0.7.1 QA: online without a number ("nan", "inf"): "no reading since …", never "offline". */
+  no_reading?: boolean | null;
+}
+
+/** A kept reading (the integration's describe.reading_of): a state and what translates it, a number and its unit. */
+export interface WfReading {
+  kind?: "state" | "number" | "value" | string;
+  state?: string;
+  unit?: string;
+  domain?: string;
+  device_class?: string;
+  platform?: string;
+  translation_key?: string;
+}
+
 export interface HassEntityLike {
   entity_id: string;
   state: string;
@@ -475,6 +520,11 @@ export interface HomeAssistant {
   locale?: HassLocale;
   language?: string;
   states: Record<string, HassEntityLike>;
+  /** Home Assistant's entity registry (for display): a new object whenever it changes. */
+  entities?: Record<string, unknown>;
+  /** Home Assistant's own state words in the user's language (2023.9+), and its translations. */
+  formatEntityState?(stateObj: HassEntityLike, state?: string): string;
+  localize?(key: string, ...args: unknown[]): string;
   themes?: { darkMode?: boolean };
   hassUrl?(path?: string): string;
 }
@@ -532,3 +582,20 @@ export interface StrategyConfig {
 export type StrategySection = "hero" | "incidents" | "attention" | "watches" | "monitors" | "hosts" | "certificates";
 /** v0.1 section names, still accepted in saved dashboards. */
 export type LegacyStrategySection = "problems" | "incidents" | "websites" | "servers" | "home";
+
+/** 0.7.1: one battery device in Device health's list (the Batteries view). */
+export interface WfBattery {
+  entity_id: string;
+  device_id?: string | null;
+  name: string;
+  area?: string | null;
+  /** Percent (0–100), the last known one when offline; null for a binary sensor or no reading. */
+  level?: number | null;
+  binary?: boolean;
+  /** A binary sensor's "low" (null when it has no reading). */
+  low?: boolean | null;
+  /** ok, low, critical, offline, snoozed (ignored until replaced), not_checked (left out of device health). */
+  status: string;
+  last_changed?: string | null;
+  safety?: boolean;
+}

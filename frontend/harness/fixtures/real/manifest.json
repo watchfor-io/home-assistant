@@ -1,0 +1,42 @@
+{
+  "captured_at": "2026-12-19T16:32:57.799Z",
+  "how": "harness/fixtures/capture.mjs against a real Home Assistant (2026.12.2) running this integration, then scrub.mjs",
+  "integration_at": "a7aff42",
+  "watchfor": "the e2e mock (e2e/mock: answers shaped by recorded WatchFor answers), offline",
+  "ids": {
+    "uuids": 11,
+    "entry_ids": 1,
+    "registry_ids": 12
+  },
+  "files": [
+    "history_24h.json",
+    "history_7d.json",
+    "host_metrics_24h.json",
+    "host_metrics_7d.json",
+    "latest.json",
+    "sensors_candidates.json",
+    "settings_get.json",
+    "settings_set.json",
+    "settings_set_back.json",
+    "silenced_dismiss.json",
+    "status.json",
+    "status_after.json",
+    "subscribe_status.json",
+    "tips_dismiss.json",
+    "watch_incidents_custom.json",
+    "watch_incidents_device_health.json",
+    "watches_add_preset.json",
+    "watches_catalog.json",
+    "watches_get_custom.json",
+    "watches_get_custom_raw_id.json",
+    "watches_get_preset.json",
+    "watches_get_safety.json",
+    "watches_get_safety_raw_id.json",
+    "watches_states.json",
+    "watches_states_binary.json",
+    "watches_update_errors.json",
+    "watches_update_restore.json",
+    "watches_update_saved.json",
+    "z2m_availability_dismiss.json"
+  ]
+}

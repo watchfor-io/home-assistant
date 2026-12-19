@@ -1,0 +1,10 @@
+{
+  "request": {
+    "type": "watchfor/watches/add",
+    "entry_id": "01JFAKE0000000000000000001",
+    "preset": "backups"
+  },
+  "result": {
+    "added": "Backups"
+  }
+}

@@ -1,0 +1,60 @@
+{
+ "data": [
+  {
+   "auto_publish": false,
+   "created_at": "2026-12-14T18:36:39.410Z",
+   "description": "Home Assistant is restarting. Alerts resume on their own after 15 minutes if it does not come back.",
+   "duration_minutes": 15,
+   "enabled": true,
+   "exclude_from_sla": true,
+   "id": "00000000-0000-4000-9000-000000000010",
+   "mark_maintenance": true,
+   "monitor_ids": [
+    "00000000-0000-4000-9000-000000000011",
+    "00000000-0000-4000-9000-000000000012",
+    "00000000-0000-4000-9000-000000000008",
+    "00000000-0000-4000-9000-000000000013",
+    "00000000-0000-4000-9000-000000000014",
+    "00000000-0000-4000-9000-000000000009"
+   ],
+   "monitor_tags": [],
+   "name": "Test Home \u00b7 Home Assistant restart",
+   "next_run_at": null,
+   "object": "maintenance_window",
+   "recurrence": "once",
+   "recurrence_until": null,
+   "starts_at": "2026-12-14T18:36:39.000Z",
+   "state": "ended",
+   "status_page_ids": [],
+   "suppress_alerts": true,
+   "timezone": "UTC",
+   "updated_at": "2026-12-15T03:15:07.020Z"
+  },
+  {
+   "auto_publish": false,
+   "created_at": "2026-12-14T17:53:42.482Z",
+   "description": "Home Assistant is restarting. Alerts resume on their own after 15 minutes if it does not come back.",
+   "duration_minutes": 15,
+   "enabled": true,
+   "exclude_from_sla": true,
+   "id": "00000000-0000-4000-9000-000000000015",
+   "mark_maintenance": true,
+   "monitor_ids": [],
+   "monitor_tags": [],
+   "name": "Test Home \u00b7 Home Assistant restart",
+   "next_run_at": null,
+   "object": "maintenance_window",
+   "recurrence": "once",
+   "recurrence_until": null,
+   "starts_at": "2026-12-14T17:53:42.000Z",
+   "state": "ended",
+   "status_page_ids": [],
+   "suppress_alerts": true,
+   "timezone": "UTC",
+   "updated_at": "2026-12-14T18:32:43.604Z"
+  }
+ ],
+ "has_more": false,
+ "next_cursor": null,
+ "object": "list"
+}

@@ -15,7 +15,12 @@ from typing import Any, Final
 
 from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import (
@@ -41,6 +46,7 @@ from .history import async_get_history, async_watch_incidents
 from .host_sensor import host_sensor_ids
 from .latest import async_get_latest
 from .other_homes import other_homes_line
+from .server_charts import RANGES as SERVER_CHART_RANGES, async_get_server_charts
 from .silenced import silenced_payload
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 
@@ -103,6 +109,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_latest)
     websocket_api.async_register_command(hass, ws_watch_incidents)
     websocket_api.async_register_command(hass, ws_dismiss_tip)
+    websocket_api.async_register_command(hass, ws_host_metrics)
 
 
 def _loaded_entries(
@@ -476,12 +483,23 @@ def build_payload_for(
     """The payload as ``user`` may see it (home health only where admins-only)."""
     return {
         "entries": [
-            build_entry_payload(hass, entry)
-            if monitors_visible(entry, user)
-            else home_health_only(build_entry_payload(hass, entry))
+            _admin_links(
+                build_entry_payload(hass, entry)
+                if monitors_visible(entry, user)
+                else home_health_only(build_entry_payload(hass, entry)),
+                user,
+            )
             for entry in _loaded_entries(hass, entry_id)
         ]
     }
+
+
+def _admin_links(payload: dict[str, Any], user: User | None) -> dict[str, Any]:
+    """The home's Alerting page for administrators only (0.7.1, as the editor's)."""
+    home = payload.get("home")
+    if not home or (user is not None and user.is_admin):
+        return payload
+    return {**payload, "home": {**home, "alerting_url": None}}
 
 
 def _home_monitor_ids(entry: WatchForConfigEntry) -> set[str]:
@@ -600,9 +618,27 @@ def ws_subscribe_status(
         last_hash[0] = digest
         connection.send_message(websocket_api.event_message(msg["id"], payload))
 
+    @callback
+    def entry_changed(_: ConfigEntryChange, entry: ConfigEntry) -> None:
+        # A reload (options saved from the card: Ignore, Stop ignoring, ...)
+        # signals its first payload during setup, before the entry counts as
+        # loaded (the push above keeps the old one then). Send it as soon as
+        # it is loaded, not at WatchFor's next poll (QA: the card waited 87 s).
+        if entry.domain == DOMAIN and entry.state is ConfigEntryState.LOADED:
+            push()
+
     # One global signal: it outlives entry reloads and covers entries that
     # load after the card subscribed.
-    unsubscribe = async_dispatcher_connect(hass, SIGNAL_STATUS_UPDATED, push)
+    unsubscribers = [
+        async_dispatcher_connect(hass, SIGNAL_STATUS_UPDATED, push),
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, entry_changed),
+    ]
+
+    @callback
+    def unsubscribe() -> None:
+        for unsub in unsubscribers:
+            unsub()
+
     connection.subscriptions[msg["id"]] = unsubscribe
     connection.send_result(msg["id"])
     push()
@@ -694,3 +730,40 @@ async def ws_watch_incidents(
             "incidents": [{**i, "url": None} for i in result.get("incidents", [])],
         }
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "watchfor/host/metrics",
+        probatio.Required("host_id"): str,
+        probatio.Optional("range", default="24h"): probatio.In(SERVER_CHART_RANGES),
+        probatio.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_host_metrics(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """A WatchFor server's charts, read when its dialog opens (0.7.1).
+
+    Servers are the organization's, like its monitors: with "Administrators
+    only" other users are refused with the same note. Only a server the
+    entry lists is read (never an id from elsewhere).
+    """
+    entries = _loaded_entries(hass, msg.get("entry_id"))
+    visible = [entry for entry in entries if monitors_visible(entry, connection.user)]
+    if entries and not visible:
+        connection.send_error(
+            msg["id"], websocket_api.ERR_UNAUTHORIZED, ADMINS_ONLY_NOTE
+        )
+        return
+    for entry in visible:
+        data = entry.runtime_data.coordinator.data
+        host = data.hosts.get(msg["host_id"]) if data is not None else None
+        if host is not None:
+            result = await async_get_server_charts(hass, entry, host, msg["range"])
+            connection.send_result(msg["id"], result)
+            return
+    connection.send_error(msg["id"], "not_found", "Unknown host")

@@ -168,6 +168,8 @@ async def test_status_payload(
         "url": f"{DASH}/homes/{HOME_ID}",
         "last_report_at": ANY,
         "monitor_id": "hb_home",
+        # 0.7.1: its Alerting page (the test user is an administrator).
+        "alerting_url": f"{DASH}/homes/{HOME_ID}?tab=alerting",
         "over_limit": [],
         "check_limit": 64,
     }
@@ -852,6 +854,32 @@ async def test_subscription_survives_reload(
     mock_client.get_summary.return_value = make_summary(fleet={"health_score": 42})
     await loaded.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
+
+    scores = []
+    await client.send_json_auto_id({"type": "ping"})
+    while (message := await client.receive_json())["type"] != "pong":
+        scores.extend(e["health_score"] for e in message["event"]["entries"])
+    assert 42 in scores
+
+
+async def test_subscription_pushes_once_reloaded(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    mock_client: MockClient,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """QA (real HA): an options change from the card (Ignore, Stop ignoring)
+    reloads the entry; its first payload is pushed as soon as the entry is
+    loaded, never only at WatchFor's next poll (the card waited 87 s)."""
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "watchfor/subscribe_status"})
+    assert (await client.receive_json())["success"] is True
+    assert (await client.receive_json())["type"] == "event"
+
+    # What the reloaded entry reads at setup: different from before.
+    mock_client.get_summary.return_value = make_summary(fleet={"health_score": 42})
+    assert await hass.config_entries.async_reload(loaded.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     scores = []
     await client.send_json_auto_id({"type": "ping"})

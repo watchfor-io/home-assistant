@@ -1,20 +1,33 @@
 // Nothing sticks out of its tile: every tile, light/dark, 390/768/1440/2560, every card language (LANGS=en,de to narrow).
 // 0.7 batch 2: and nothing is cut off (no ellipsis, no clamp) where a tile or a Home health line says something.
+// QA batch 10: OVERFLOW_ONLY=tiles,cut,rows,words,search,editor,units runs only those blocks.
 import { chromium } from "@playwright/test";
+import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 const TILES = [".wtile", ".mtile", ".kpi", ".att-row", ".inc-row", ".hrow", ".crow", ".hh-note"];
+// QA P3-7: EXTRA_Q="&sidebar=0" adds to every dashboard's address in the first two parts (Home Assistant's sidebar
+// hidden); WIDTHS / CUT_WIDTHS (e.g. 1440,1460,1600) replace their widths.
+const EXTRA_Q = process.env.EXTRA_Q || "";
+const widthsOf = (env, dflt) => (env ? env.split(",").map(Number) : dflt);
 let failed = 0;
+const ONLY = (process.env.OVERFLOW_ONLY || "").split(",").filter(Boolean);
+const run = (block) => !ONLY.length || ONLY.includes(block);
 // 0.7: "&overlimit=5" (watches over the home's check limit, a line in Home health) next to the variants.
-for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5"]) {
+// QA batch 8: "&qa8=1" (a new SSL monitor: "No report yet" in its tile and its Certificates & domains row).
+// QA 0.7.1 (real HA): Backups in its own words, with Device health ("2 need attention" naming both) and alone with its
+// incident (the tile's "Backups — last backup 3 d ago"). Batch 10: the Zigbee coordinator's longest words ("…: no status
+// from Zigbee2MQTT since …") with its incident and one more on a monitor not shown ("1 other open incident").
+// QA batch 10: "&qa10=1" (an SSL monitor down with no data: "1 down · …" in the Certificates header, "Down" on its row).
+if (run("tiles")) for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5", "&qa8=1", "&backup=not_set_up", "&variant=allok&backup=too_old&backupinc=1", "&variant=allok&zigbee=unavailable&zigbeeinc=1&foreigninc=1", "&variant=allok&backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=2", "&variant=allok&zigbee=no_entity&zigbeeinc=1", "&qa10=1"].filter((v) => !process.env.VARIANTS || process.env.VARIANTS.split(",").includes(v))) {
   for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
     for (const theme of ["light", "dark"]) {
-      for (const width of [390, 768, 1440, 2560]) {
+      for (const width of widthsOf(process.env.WIDTHS, [390, 768, 1440, 2560])) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });
-        await page.goto(`${base}?view=v2&scenario=owner${variant.startsWith("&") ? variant : variant ? `&variant=${variant}` : ""}&lang=${lang}&theme=${theme}&push=0`);
+        await page.goto(`${base}?view=v2&scenario=owner${variant.startsWith("&") ? variant : variant ? `&variant=${variant}` : ""}&lang=${lang}&theme=${theme}&push=0${EXTRA_Q}`);
         await page.waitForFunction(() => window.__wf?.ready === true);
         await page.waitForTimeout(500);
         const bad = await page.evaluate((sels) => {
@@ -64,11 +77,11 @@ for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5"]) {
 // 0.7 QA: monitor tiles' and server / certificate rows' names and lines too.
 const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".kpi .hl", ".kpi .hv", ".att-sum", ".hh-note .hh-title", ".hh-note .hh-sub", ".mtile .mt-name", ".mtile .mt-meta", ".hrow .h-name", ".hrow .h-sub", ".crow .c-name", ".crow .c-sub", ".chip.inc .ct", ".chip.inc"];
 let cut = 0;
-for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied"]) {
+if (run("cut")) for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied", "&qa8=1", "&backup=not_set_up", "&variant=allok&backup=too_old&backupinc=1", "&variant=allok&zigbee=unavailable&zigbeeinc=1&foreigninc=1", "&variant=allok&backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=2", "&variant=allok&zigbee=no_entity&zigbeeinc=1", "&qa10=1"].filter((v) => !process.env.VARIANTS || process.env.VARIANTS.split(",").includes(v))) {
   for (const lang of (process.env.CUT_LANGS || "en,lt,de").split(",")) {
-    for (const width of [1440, 1280, 768, 390]) {
+    for (const width of widthsOf(process.env.CUT_WIDTHS, [1440, 1280, 768, 390])) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });
-      await page.goto(`${base}?view=v2&scenario=owner${variant}&lang=${lang}&theme=light&push=0`);
+      await page.goto(`${base}?view=v2&scenario=owner${variant}&lang=${lang}&theme=light&push=0${EXTRA_Q}`);
       await page.waitForFunction(() => window.__wf?.ready === true);
       await page.waitForTimeout(400);
       const found = await page.evaluate((sels) => {
@@ -112,7 +125,7 @@ for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homebl
         }
         return "";
       });
-      if (found.out.length || !found.seen || (variant.includes("bignums") && !dh.startsWith("123 "))) {
+      if (found.out.length || !found.seen || (variant.includes("bignums") && !/^123\s/.test(dh))) {
         cut++;
         console.log(`FAIL  ${label}: ${JSON.stringify(dh)} ${found.out.slice(0, 3).join("; ")}`);
       } else console.log(`PASS  ${label} (${found.seen} lines, Device health: ${dh}; KPI lines: ${found.kpis.join(", ")})`);
@@ -124,7 +137,7 @@ failed += cut;
 
 // QA: a Needs attention row keeps its "since" and, without an incident's buttons, its › on the row (1280/768/390).
 let rowsBad = 0;
-for (const width of [1280, 768, 390]) {
+if (run("rows")) for (const width of [1280, 768, 390]) {
   for (const lang of ["en", "de"]) {
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
     await page.goto(`${base}?view=v2&scenario=owner&variant=unack&lang=${lang}&theme=light&push=0`);
@@ -159,7 +172,7 @@ failed += rowsBad;
 
 // QA: a chip or a button never breaks inside a word ("Acknowledge / d"): every word sits on one line box.
 let wordsBad = 0;
-for (const width of [1280, 768, 390]) {
+if (run("words")) for (const width of [1280, 768, 390]) {
   for (const lang of ["en", "pl", "nl", "de", "pt-BR"]) {
     for (const variant of ["homeinc-open", "homeinc", "unack"]) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });
@@ -216,7 +229,7 @@ const LONG = {
   pt: "Procurar monitores, servidores, monitorizações, dispositivos…",
   "pt-BR": "Pesquisar monitores, servidores, verificações, dispositivos…",
 };
-for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
+if (run("search")) for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
   for (const width of [1440, 1280, 768, 390]) {
     for (const [where, url] of [
       ["panel", `view=v2&scenario=owner`],
@@ -252,6 +265,184 @@ for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(
   }
 }
 failed += ph;
+
+// 0.7.1: the watch editor, EN/LT/DE at 1440/1280/768/390: every condition's fields, a field wrong, "Saved · Undo",
+// read-only, and the Watches list with Choose sensors + Change on a row. Nothing sticks out of the dialog, no text
+// is clipped, and every option of every select fits its box (a native select cuts a long option off silently).
+let editorBad = 0;
+const editorFit = () => {
+  const out = [];
+  const settings = [...document.querySelectorAll("watchfor-panel-card")].flatMap((c) => [
+    ...(c.shadowRoot?.querySelectorAll("watchfor-settings") ?? []),
+    ...[...(c.shadowRoot?.querySelectorAll("watchfor-detail") ?? [])].flatMap((d) => [...(d.shadowRoot?.querySelectorAll("watchfor-settings") ?? [])]),
+  ]);
+  const dlg = settings.map((x) => x.shadowRoot?.querySelector("dialog[open]")).find(Boolean);
+  if (!dlg) return { out: ["no dialog open"], seen: 0 };
+  const box = dlg.getBoundingClientRect();
+  const ctx = document.createElement("canvas").getContext("2d");
+  const roots = [dlg.getRootNode(), ...[...dlg.querySelectorAll("watchfor-watch-editor")].map((e) => e.shadowRoot)];
+  let seen = 0;
+  for (const root of roots) {
+    const scope = root === dlg.getRootNode() ? dlg : root;
+    for (const el of scope.querySelectorAll("*")) {
+      if (el.closest(".visually-hidden") || el.closest("[hidden]") || el.tagName === "OPTION" || el.tagName === "DATALIST") continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      seen++;
+      if (r.right > box.right + 1 || r.left < box.left - 1) out.push(`${el.id || el.className || el.tagName} sticks out ${Math.round(r.right - box.right)} px`);
+      const cs = getComputedStyle(el);
+      const clips = cs.overflowX !== "visible" || cs.overflowY !== "visible";
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+      if (own && clips && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && (el.scrollWidth > el.clientWidth + 1 || cs.textOverflow === "ellipsis")) out.push(`"${el.textContent.trim().slice(0, 40)}" is clipped`);
+      if (el.tagName === "SELECT") {
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        // Chrome's arrow takes ~21 px; a select at its own width fits its longest option, a capped one may not.
+        const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 21;
+        const capped = el.offsetWidth >= el.parentElement.clientWidth - 1;
+        for (const opt of el.options) {
+          const need = ctx.measureText(opt.text).width;
+          if (need > room + 2 || (capped && need > room + 0.5)) out.push(`${el.id}: "${opt.text}" ${Math.ceil(need)}/${Math.floor(room)} px`);
+        }
+      }
+      if (el.tagName === "INPUT" && el.value && el.type === "text") {
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (ctx.measureText(el.value).width > room + 1 && el.id !== "we-add") out.push(`${el.id}: "${el.value}" doesn't fit`);
+      }
+    }
+  }
+  return { out, seen };
+};
+const WATER = { en: statusId("water"), lt: statusId("water"), de: statusId("water") };
+if (run("editor")) for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
+  for (const width of [1440, 1280, 768, 390]) {
+    for (const who of ["admin", "readonly", "list"]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      await page.goto(`${base}?view=v2&scenario=owner${who === "readonly" ? "&admin=0" : who === "list" ? "&variant=gone050" : ""}&lang=${lang}&theme=light&push=0`);
+      await page.waitForFunction(() => window.__wf?.ready === true);
+      await page.waitForTimeout(400);
+      const hh = page.locator("watchfor-panel-card").nth(2);
+      const results = [];
+      const look = async (what) => {
+        await page.waitForTimeout(120);
+        const r = await page.evaluate(editorFit);
+        results.push(...r.out.map((x) => `${what}: ${x}`));
+        if (!r.seen) results.push(`${what}: nothing seen`);
+      };
+      if (who === "list") {
+        await hh.locator(".pfoot .pf-links button").last().click();
+        await page.waitForTimeout(400);
+        await look("watches list");
+      } else {
+        await hh.locator(`.wtile[data-watch="${WATER[lang] ?? statusId("water")}"]`).first().click();
+        await page.waitForTimeout(400);
+        await hh.locator("watchfor-detail footer button[aria-haspopup=dialog]").click();
+        await page.waitForTimeout(500);
+        const ed = hh.locator("watchfor-settings dialog[open] watchfor-watch-editor");
+        if (who === "readonly") await look("read-only");
+        else {
+          await look("as opened");
+          for (const cond of ["happens_by", "stale", "above", "attribute_is", "unavailable"]) {
+            await ed.locator("#we-condition").selectOption(cond);
+            if (cond === "happens_by") {
+              for (const trig of ["event", "automation", "state"]) {
+                await ed.locator("#we-trigger").selectOption(trig);
+                await look(`${cond}/${trig}`);
+              }
+            } else await look(cond);
+          }
+          // The state select: Home Assistant's words, "Other value…" with its text, a mix ("Wet / Open"), none shared.
+          await ed.locator("#we-condition").selectOption("state_is");
+          await ed.locator("#we-value").selectOption({ index: 1 });
+          await look("a state picked");
+          await ed.locator("#we-value").selectOption({ index: 2 });
+          await ed.locator("#we-value-other").fill("moist");
+          await look("other value");
+          await ed.locator("#we-add").fill("front");
+          await ed.locator("#we-list [role=option]").first().click();
+          await page.waitForTimeout(400);
+          await look("a mix of sensors");
+          await ed.locator("#we-add").fill("washing machine status");
+          await ed.locator("#we-list [role=option]").first().click();
+          await page.waitForTimeout(400);
+          await look("no state in common");
+          await ed.locator("#we-add").fill("leak");
+          await look("sensor search open");
+          await ed.locator("#we-add").fill("");
+          await ed.locator("#we-name").fill("");
+          await ed.locator("#we-save").click();
+          await look("a field wrong");
+          await ed.locator("#we-name").fill("Basement water leak by the boiler");
+          await ed.locator("#we-for_minutes").fill("5");
+          await ed.locator("#we-save").click();
+          await page.waitForTimeout(300);
+          await look("saved with Undo");
+          await ed.locator("#we-for_minutes").fill("6");
+          await page.keyboard.press("Escape");
+          await look("unsaved changes");
+        }
+      }
+      const label = `editor/${who}/${lang}/${width}`;
+      if (results.length) {
+        editorBad++;
+        console.log(`FAIL  ${label}: ${[...new Set(results)].slice(0, 5).join("; ")}`);
+      } else console.log(`PASS  ${label}`);
+      await page.close();
+    }
+  }
+}
+failed += editorBad;
+
+// QA batch 10 (stage, 390 px): a reading in text the integration or WatchFor sends keeps its unit on the line. The
+// Freezer watch's reason "Freezer thermometer: -5 °C" (a plain space, as sent) wrapped as "-5 / °C" in Home health's
+// tile (.k-sub) and the watch's tile (.ws). Here (&qa10=1, EN/LT/DE, light/dark, 390 px; QA_WIDTHS to add more):
+// the space is a no-break one when it is drawn, and "-5 °C" sits on one line box in .k-sub, .ws and the incident row.
+let unitsBad = 0;
+const READ_AT = [".kpi .k-sub", ".wtile .ws", ".inc-row .inc-why"];
+if (run("units"))
+  for (const lang of (process.env.UNITS_LANGS || "en,lt,de").split(",")) {
+    for (const theme of ["light", "dark"]) {
+      for (const width of (process.env.QA_WIDTHS || "390").split(",").map(Number)) {
+        const page = await browser.newPage({ viewport: { width, height: 1000 } });
+        await page.goto(`${base}?view=v2&scenario=owner&variant=allok&qa10=1&lang=${lang}&theme=${theme}&push=0`);
+        await page.waitForFunction(() => window.__wf?.ready === true);
+        await page.waitForTimeout(500);
+        const res = await page.evaluate((sels) => {
+          const seen = {};
+          const bad = [];
+          for (const card of document.querySelectorAll("watchfor-panel-card")) {
+            for (const sel of sels) {
+              for (const el of card.shadowRoot?.querySelectorAll(sel) ?? []) {
+                if (!el.getBoundingClientRect().width) continue;
+                const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+                  const at = n.data.search(/-5\s°C/u);
+                  if (at < 0) continue;
+                  seen[sel] = (seen[sel] ?? 0) + 1;
+                  if (n.data[at + 2] !== "\u00a0") bad.push(`${sel}: a plain space in "${n.data.slice(Math.max(0, at - 12), at + 5)}"`);
+                  const r = document.createRange();
+                  r.setStart(n, at);
+                  r.setEnd(n, at + 5);
+                  const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+                  if (tops.size > 1) bad.push(`${sel}: "-5 °C" on ${tops.size} lines`);
+                }
+              }
+            }
+          }
+          return { seen, bad };
+        }, READ_AT);
+        const label = `units ${lang}/${theme}/${width}`;
+        // Never vacuous: the reading is in Home health's tile and in the watch's tile.
+        const missing = [".kpi .k-sub", ".wtile .ws"].filter((sel) => !res.seen[sel]);
+        if (missing.length || res.bad.length) {
+          unitsBad++;
+          console.log(`FAIL  ${label}: ${[...res.bad, ...missing.map((m) => `${m}: "-5 °C" not found`)].slice(0, 5).join("; ")}`);
+        } else console.log(`PASS  ${label} (${Object.entries(res.seen).map(([k, v]) => `${k} ×${v}`).join(", ")})`);
+        await page.close();
+      }
+    }
+  }
+failed += unitsBad;
 
 await browser.close();
 server.close();

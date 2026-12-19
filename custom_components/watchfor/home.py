@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import partial
@@ -56,6 +56,7 @@ from homeassistant.util import dt as dt_util
 from . import describe
 from .api import (
     Home,
+    HomeAlerting,
     WatchForConflictError,
     WatchForConnectionError,
     WatchForError,
@@ -90,6 +91,7 @@ from .const import (
     home_url,
     integration_url,
     markdown_text,
+    with_query,
 )
 from .home_report import (
     CAUSE_SENSORS_GONE,
@@ -133,9 +135,14 @@ from .report import (
     ReportItem,
 )
 from .watches import (
+    BACK_DEVICES,
     CONDITION_STATE_IS,
+    PENDING_GONE,
+    PENDING_NOT_IN_HA,
+    PENDING_ZIGBEE,
     CustomEvaluator,
     DeviceHealthEvaluator,
+    DeviceSplit,
     WatchResult,
     WatchSpec,
     explicit_entities,
@@ -205,6 +212,8 @@ STORE_VERSION: Final = 1
 STORE_SAVE_DELAY: Final = 10.0
 
 SIGNAL_HOME_STATE: Final = "watchfor_home_state_{}"
+# 0.7.1: an alive ping got through (a restart's window can go at once).
+SIGNAL_HOME_ALIVE: Final = "watchfor_home_alive_{}"
 DATA_HOME_ALIVE: Final = f"{DOMAIN}_home_pingers"
 ISSUE_WAITING_FOR_SLOT: Final = "home_waiting_for_slot"
 ISSUE_UNMERGED: Final = "home_unmerged"
@@ -328,6 +337,139 @@ def watch_group(hass: HomeAssistant, spec: WatchSpec) -> str:
     ):
         return GROUP_SAFETY
     return GROUP_WATCHES
+
+
+# The home itself ("Home Assistant online"): WatchFor's "unreachable" row.
+ROW_UNREACHABLE: Final = "unreachable"
+# WatchFor's severity for a problem of each group, as its default rows set it
+# (www lib/homes/contract/rules.ts: DEFAULT_HOME_ROWS urgency, then the
+# urgency's rule severity). The contract's defaults.json pins both ("rows",
+# "urgency_rules"); a test compares this table with it, so drift is loud.
+DEFAULT_GROUP_SEVERITY: Final = {
+    ROW_UNREACHABLE: "critical",
+    GROUP_SAFETY: "critical",
+    GROUP_DEVICES_OFFLINE: "warning",
+    GROUP_BATTERIES_LOW: "info",
+    GROUP_BATTERIES_CRITICAL: "warning",
+    GROUP_SYSTEM: "warning",
+    GROUP_WATCHES: "warning",
+}
+SEVERITY_ORDER: Final = ("critical", "warning", "info")
+# An urgency set in WatchFor → its rules' severity (the same rules.ts table:
+# "urgency_rules" in defaults.json; the digest's rules are info).
+URGENCY_SEVERITY: Final = {
+    "critical": "critical",
+    "warning": "warning",
+    "digest": "info",
+}
+
+
+def preset_group(key: str) -> str:
+    """The group of a preset's one check (Device health has three)."""
+    return GROUP_DEVICES_OFFLINE if key == PRESET_ZIGBEE else GROUP_SYSTEM
+
+
+def watchfor_severity(
+    hass: HomeAssistant,
+    key: str,
+    spec: WatchSpec | None,
+    alerting: HomeAlerting | None = None,
+    failing: Collection[str] = (),
+) -> str:
+    """How WatchFor alerts on a watch's problem (QA 0.7.1: one severity).
+
+    The urgency WatchFor alerts its check with (``GET /homes/{id}/alerting``:
+    the check's own, else its row's), as last read; never read (or not
+    there), its group's default: the home itself and Safety critical, the
+    rest a warning. Device health: the worst of its failing checks
+    (``failing``: their groups), the worst of all three while none fails
+    (0.7.1 review: one low battery was red because critical batteries are
+    critical). Never the "How urgent" stored in Home Assistant: WatchFor
+    alerts by what is set there, so a Freezer stored as critical was red on
+    the card and amber in WatchFor. An open incident's own severity wins on
+    the card.
+    """
+    pairs = _judged_pairs(hass, key, spec, failing)
+    found = {_check_severity(alerting, check, group) for check, group in pairs}
+    return next(level for level in SEVERITY_ORDER if level in found)
+
+
+def watchfor_alerts_off(
+    hass: HomeAssistant,
+    key: str,
+    spec: WatchSpec | None,
+    alerting: HomeAlerting | None,
+    failing: Collection[str] = (),
+) -> bool:
+    """WatchFor sends no alert for the watch's problem (0.7.1): its checks off.
+
+    As last read (the check's own, else its row's); never read: False (the
+    defaults alert on everything). Device health by its failing checks, as
+    its severity (0.7.1 review: offline devices whose check is off said
+    nothing because the batteries' checks were on); all three while none
+    fails.
+    """
+    if alerting is None:
+        return False
+    return not any(
+        alerting.checks_enabled.get(check, alerting.rows_enabled.get(group, True))
+        for check, group in _judged_pairs(hass, key, spec, failing)
+    )
+
+
+def device_health_failing(split: DeviceSplit) -> tuple[str, ...]:
+    """Device health's failing checks, by group: offline, low or critical batteries.
+
+    As the home's report fails them (``_device_checks``).
+    """
+    return tuple(
+        group
+        for group, problems in (
+            (GROUP_DEVICES_OFFLINE, split.offline),
+            (GROUP_BATTERIES_LOW, split.low),
+            (GROUP_BATTERIES_CRITICAL, split.critical),
+        )
+        if problems
+    )
+
+
+def _judged_pairs(
+    hass: HomeAssistant, key: str, spec: WatchSpec | None, failing: Collection[str]
+) -> list[tuple[str, str]]:
+    """The checks a watch's problem is judged by: the failing ones, else all."""
+    pairs = _check_pairs(hass, key, spec)
+    return [pair for pair in pairs if pair[1] in failing] or pairs
+
+
+def _check_pairs(
+    hass: HomeAssistant, key: str, spec: WatchSpec | None
+) -> list[tuple[str, str]]:
+    """A watch's checks in WatchFor: (check key, its group's row)."""
+    if key == PRESET_ALIVE:
+        # The home itself: a row, no check of its own.
+        return [("", ROW_UNREACHABLE)]
+    if spec is not None:
+        return [(home_key(spec), watch_group(hass, spec))]
+    if key == PRESET_DEVICE_HEALTH:
+        return [
+            (group, group)
+            for group in (
+                GROUP_DEVICES_OFFLINE,
+                GROUP_BATTERIES_LOW,
+                GROUP_BATTERIES_CRITICAL,
+            )
+        ]
+    return [(PRESET_CHECK_KEYS.get(key, key), preset_group(key))]
+
+
+def _check_severity(alerting: HomeAlerting | None, check: str, group: str) -> str:
+    """One check's severity: as set in WatchFor, else its group's default."""
+    urgency = None
+    if alerting is not None:
+        urgency = alerting.checks.get(check) or alerting.rows.get(group)
+    return URGENCY_SEVERITY.get(urgency or "") or DEFAULT_GROUP_SEVERITY.get(
+        group, "warning"
+    )
 
 
 def is_private(options: Mapping[str, Any]) -> bool:
@@ -476,7 +618,7 @@ def all_check_defs(
         defs.append(
             CheckDef(
                 PRESET_CHECK_KEYS[key],
-                GROUP_DEVICES_OFFLINE if key == PRESET_ZIGBEE else GROUP_SYSTEM,
+                preset_group(key),
                 describe.text(lang, f"preset_{key}"),
                 ORIGIN_PRESET,
             )
@@ -724,10 +866,22 @@ class _Carry:
     booted_at: datetime | None = None
     hold_until: datetime | None = None
     tracks: dict[str, _Track] = field(default_factory=dict)
+    # 0.7.1: the watches whose start hold ended early (what they read is back),
+    # and when Home Assistant had started (what reported since is back).
+    released: set[str] = field(default_factory=set)
+    ha_started_at: datetime | None = None
+    # When the entry unloaded: a setup later than the restart grace (one
+    # that failed, a disable and enable days apart) starts afresh.
+    written_at: datetime = field(default_factory=dt_util.utcnow)
 
 
 # The entries' carried state between unload and setup (a reload).
 DATA_CARRY: Final = f"{DOMAIN}_home_carry"
+# 0.7.1 QA batch 10: each entry's PUT /checks, one at a time across reloads
+# (entry id → lock).
+DATA_CHECKS_LOCK: Final = f"{DOMAIN}_checks_lock"
+# A list that keeps changing while it goes: sent at most this often in a row.
+CHECKS_PUT_ROUNDS: Final = 3
 
 
 @dataclass(slots=True)
@@ -801,9 +955,16 @@ class HomeChannel:
         # drops late reports of the boots it saw replaced. A reload (options
         # saved) goes on with the same boot and count, and the last verdicts:
         # never a restart nor a burst of "unknown" for unchanged checks.
-        self._carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
+        carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
             self.entry.entry_id, None
         )
+        if (
+            carried is not None
+            and dt_util.utcnow() - carried.written_at > manager.restart_grace
+        ):
+            # Not a reload but a later start: a new boot, nothing carried.
+            carried = None
+        self._carried = carried
         self.boot = self._carried.boot if self._carried else secrets.token_urlsafe(16)
         self.seq = self._carried.seq if self._carried else 0
         # The start's hold goes on through a reload (set up while it lasted).
@@ -812,6 +973,8 @@ class HomeChannel:
             self._hold_floor = self._carried.hold_until
             if manager.booted_at is None:
                 manager.booted_at = self._carried.booted_at
+            manager.released = set(self._carried.released)
+            manager.ha_started_at = self._carried.ha_started_at
         self._store: Store[dict[str, Any]] = Store(
             self.hass, STORE_VERSION, f"{DOMAIN}.home_{self.entry.entry_id}"
         )
@@ -1083,6 +1246,9 @@ class HomeChannel:
             booted_at=self.manager.booted_at,
             hold_until=self._start_until(dt_util.utcnow()),
             tracks={k: replace(t) for k, t in self._tracks.items()},
+            released=set(self.manager.released),
+            ha_started_at=self.manager.ha_started_at,
+            written_at=dt_util.utcnow(),
         )
 
     def _save(self) -> None:
@@ -1577,36 +1743,87 @@ class HomeChannel:
         await self._async_put_checks()
 
     async def _async_put_checks(self, *, force: bool = False) -> bool:
-        defs = [
-            d.with_pause()
-            for d in check_defs(self.hass, self.entry.options, self._extra_defs())
-        ]
-        signature = hashlib.sha256(
-            json.dumps(defs, sort_keys=True).encode()
-        ).hexdigest()[:16]
-        if signature == self.data.get("checks_sig") and not force:
-            self._checks_retry_at = None
-            return True
-        try:
-            await self.manager.client.put_home_checks(self.home_id, defs)
-        except WatchForNotFoundError:
-            await self._async_gone_if_token_gone()
-            self._checks_later()
-            return False
-        except WatchForRateLimitError as err:
-            self._checks_later(err.retry_after)
-            return False
-        except WatchForError as err:
-            LOGGER.debug("Could not update the home's checks: %s", err.status)
-            self._checks_later()
-            return False
-        self._checks_backoff = 0.0
-        self._checks_retry_at = None
-        self._set_data(
-            checks_sig=signature,
-            registered=self._registered_with(str(d["key"]) for d in defs),
+        """PUT the list when it changed (or ``force``): True once WatchFor has it.
+
+        0.7.1 QA batch 10 (check names left in German after a fast lt → de →
+        en switch: three overlapping reloads and a 429): one PUT at a time per
+        entry, across reloads, in a task of its own that an unload never cuts
+        off mid-way (a PUT cut off may still land, after the new run's). The
+        list is read when its turn comes, and again once it went: still the
+        current one, or the current one goes too. The signature is stored
+        only after a PUT went through; a 429 or any failure keeps the old
+        one, and the next try sends the list as it is then (never the
+        client's own retry of an older one).
+        """
+        task = self.hass.async_create_background_task(
+            self._async_put_checks_in_turn(force=force), "watchfor home checks list"
         )
-        return True
+        return await asyncio.shield(task)
+
+    async def _async_put_checks_in_turn(self, *, force: bool) -> bool:
+        locks: dict[str, asyncio.Lock] = self.hass.data.setdefault(DATA_CHECKS_LOCK, {})
+        async with locks.setdefault(self.entry.entry_id, asyncio.Lock()):
+            if (
+                not force
+                and self._checks_retry_at is not None
+                and time.monotonic() < self._checks_retry_at
+            ):
+                # 0.7.1 review: queued behind a PUT that failed: the minute
+                # tick tries again after its wait (never at once, past a 429).
+                return False
+            for _ in range(CHECKS_PUT_ROUNDS):
+                if self._stopped:
+                    # Unloaded meanwhile: the new run sends its own list.
+                    return False
+                defs = [
+                    d.with_pause()
+                    for d in check_defs(
+                        self.hass, self.entry.options, self._extra_defs()
+                    )
+                ]
+                signature = hashlib.sha256(
+                    json.dumps(defs, sort_keys=True).encode()
+                ).hexdigest()[:16]
+                if signature == self.data.get("checks_sig") and not force:
+                    self._checks_retry_at = None
+                    return True
+                try:
+                    await self.manager.client.put_home_checks(
+                        self.home_id, defs, retries=0
+                    )
+                except WatchForError as err:
+                    if self._stopped:
+                        # 0.7.1 review: unloaded (or removed) meanwhile: the
+                        # next run tries again; never a Repairs issue about a
+                        # home being removed.
+                        return False
+                    if isinstance(err, WatchForNotFoundError):
+                        await self._async_gone_if_token_gone()
+                        self._checks_later()
+                    elif isinstance(err, WatchForRateLimitError):
+                        self._checks_later(err.retry_after)
+                    else:
+                        LOGGER.debug(
+                            "Could not update the home's checks: %s", err.status
+                        )
+                        self._checks_later()
+                    return False
+                if (
+                    self.hass.config_entries.async_get_entry(self.entry.entry_id)
+                    is None
+                ):
+                    # 0.7.1 review: removed meanwhile: nothing to keep it in.
+                    return False
+                self._checks_backoff = 0.0
+                self._checks_retry_at = None
+                self._set_data(
+                    checks_sig=signature,
+                    registered=self._registered_with(str(d["key"]) for d in defs),
+                )
+                force = False
+            # Changed again each time it went: the rest from the next try.
+            self._checks_later()
+            return False
 
     def _registered_with(self, keys: Iterable[str]) -> list[str]:
         """Every key this home ever registered (a preset key is never reused)."""
@@ -1798,7 +2015,13 @@ class HomeChannel:
                     base,
                     status=STATUS_UNKNOWN,
                     summary=result.reason,
-                    pending=result.pending,
+                    # 0.7.1 QA: a sensor seen before, out of Home Assistant now
+                    # (the card: "Not in Home Assistant right now") is "its
+                    # sensors left Home Assistant" to WatchFor, never "not
+                    # seen yet" (README §2.7).
+                    pending=PENDING_GONE
+                    if result.pending == PENDING_NOT_IN_HA
+                    else result.pending,
                     pending_until=result.until,
                 )
             ]
@@ -1858,13 +2081,29 @@ class HomeChannel:
             result.pending if result is not None else ""
         ) or self._not_judged_yet()
 
-        def status(problems: bool, hold: bool = False) -> str:
+        def status(problems: bool, hold: bool = False, held: bool = False) -> str:
             # Not reported since the start (integration still loading, no
             # state yet): unknown, never a false "fine" that closes an
-            # incident only to reopen it a minute later.
+            # incident only to reopen it a minute later. 0.7.1 QA batch 10:
+            # the same while all it judges is behind a Zigbee coordinator that
+            # can't speak for it (``held``).
             if problems:
                 return STATUS_PROBLEM
-            return STATUS_UNKNOWN if undecided or hold else STATUS_OK
+            return STATUS_UNKNOWN if undecided or hold or held else STATUS_OK
+
+        def pending_of(hold: bool, held: bool) -> str:
+            # Why: the start's (or the watch's own), else the coordinator's.
+            return PENDING_ZIGBEE if held and not undecided and not hold else pending
+
+        def held(problems: bool, hold: bool) -> bool:
+            # 0.7.1 QA: undecided by the start's hold: its words say so, as the
+            # card does ("Checking after restart · 0 of 1 device back"),
+            # never "1 device online" beside a check that isn't judged yet.
+            return (
+                result is not None
+                and split.starting
+                and status(problems, hold) == STATUS_UNKNOWN
+            )
 
         checks: list[Check] = []
         if (d := defs.get(GROUP_DEVICES_OFFLINE)) is not None:
@@ -1875,12 +2114,21 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem, split.devices_hold),
-                    pending=pending,
+                    status=status(problem, split.devices_hold, split.devices_held),
+                    pending=pending_of(split.devices_hold, split.devices_held),
                     severity="warning" if problem else "",
                     summary=". ".join(
                         [*split.offline, *split.notes]
                         if problem
+                        else [
+                            describe.checking_back(lang, split.back, BACK_DEVICES),
+                            *split.notes,
+                        ]
+                        if held(problem, split.devices_hold)
+                        # "While Zigbee2MQTT Bridge is offline, devices not
+                        # checked: 5", never "Nothing to check".
+                        else list(split.not_checked)
+                        if split.devices_held
                         else [
                             # Never "0 devices online" (nothing counted yet).
                             *(
@@ -1917,6 +2165,10 @@ class HomeChannel:
             if problem:
                 # "Hallway motion: 15 % · Front door: 12 %".
                 summary = describe.join_problems(lang, list(split.low))
+            elif held(problem, split.batteries_hold):
+                summary = describe.text(lang, "checking_restart")
+            elif split.batteries_held:
+                summary = ". ".join(split.not_checked)
             elif split.batteries:
                 summary = describe.text(lang, "batteries_ok", count=split.batteries)
             else:
@@ -1927,8 +2179,8 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem, split.batteries_hold),
-                    pending=pending,
+                    status=status(problem, split.batteries_hold, split.batteries_held),
+                    pending=pending_of(split.batteries_hold, split.batteries_held),
                     severity="warning" if problem else "",
                     summary=summary,
                     counts=(
@@ -1950,11 +2202,15 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem, split.batteries_hold),
-                    pending=pending,
+                    status=status(problem, split.batteries_hold, split.batteries_held),
+                    pending=pending_of(split.batteries_hold, split.batteries_held),
                     severity="critical" if problem else "",
                     summary=describe.join_problems(lang, list(split.critical))
                     if problem
+                    else describe.text(lang, "checking_restart")
+                    if held(problem, split.batteries_hold)
+                    else ". ".join(split.not_checked)
+                    if split.batteries_held
                     else describe.text(lang, "batteries_none_critical"),
                     counts=(
                         len(split.critical),
@@ -2118,6 +2374,23 @@ class HomeChannel:
             until = self._hold_floor
         return until if now < until else None
 
+    def hold_end(self) -> datetime | None:
+        """When the start's hold ends at the latest (None: not starting now)."""
+        return self._start_until(dt_util.utcnow())
+
+    def _released(self, key: str) -> bool:
+        """0.7.1: the start's hold ended early for this check's watch.
+
+        Everything it reads that reported before the restart is back, so its
+        verdict goes at once (the watch decides; see ``Evaluator.start_hold``).
+        """
+        released = self.manager.released
+        return bool(released) and any(
+            key in keys
+            for runner_key, keys in self.check_keys().items()
+            if runner_key in released
+        )
+
     def _held_at_start(self, check: Check, now: datetime) -> Check:
         """Never a "recovered" WatchFor didn't see, while Home Assistant starts.
 
@@ -2125,7 +2398,8 @@ class HomeChannel:
         stale (a Zigbee bridge still down reads as fine within its grace). A
         check whose last verdict sent was a problem stays "starting" until the
         start's hold ends, so WatchFor never resolves (and reopens) it. Any
-        check still "starting" says until when.
+        check still "starting" says until when (the latest). 0.7.1: the hold
+        ends early for a watch once what it reads is back.
         """
         until = self._start_until(now)
         if until is None:
@@ -2137,17 +2411,37 @@ class HomeChannel:
             check.status == STATUS_OK
             and track is not None
             and track.status == STATUS_PROBLEM
+            and not self._released(check.key)
         ):
             return replace(
                 check,
                 status=STATUS_UNKNOWN,
-                summary="",
+                summary=self._hold_words(check.key),
                 pending=PENDING_STARTING,
                 pending_until=until,
                 counts=None,
                 items=(),
             )
         return check
+
+    def _hold_words(self, key: str) -> str:
+        """A check held by the start, in the card's words (0.7.1 QA).
+
+        "Checking after restart · 0 of 1 sensor back" while its watch counts
+        what is back, else "Checking after restart"; nothing in private mode.
+        """
+        if self.private:
+            return ""
+        lang = describe.language(self.hass)
+        for runner_key, keys in self.check_keys().items():
+            runner = self.manager.runners.get(runner_key)
+            if key in keys and runner is not None and runner.evaluator is not None:
+                evaluator = runner.evaluator
+                if evaluator.back_unit:
+                    return describe.checking_back(
+                        lang, evaluator.back, evaluator.back_unit
+                    )
+        return describe.text(lang, "checking_restart")
 
     @callback
     def observe_check(self, check: Check, now: datetime | None = None) -> None:
@@ -2657,6 +2951,9 @@ class HomeChannel:
             # 0.6.5: a watch's recent incidents are the home monitor's, told
             # apart by rule name (WatchFor names a check's rule after it).
             "monitor_id": self.monitor_id or None,
+            # 0.7.1: its Alerting page in WatchFor (a check turned off there is
+            # turned on again there); the payload keeps it for admins only.
+            "alerting_url": with_query(self.url, tab="alerting"),
             # 0.7: watches beyond the 64 checks, never sent to WatchFor (their
             # names, for one honest line in Home health).
             "over_limit": self.over_limit(),
@@ -2964,6 +3261,7 @@ class HomeAlivePinger:
         self.last_ping = dt_util.utcnow()
         self.last_error = None
         self.heard(answer.alive_seconds, answer.home_state)
+        async_dispatcher_send(self.hass, SIGNAL_HOME_ALIVE.format(self.entry_id))
 
     @callback
     def heard(self, alive_seconds: int | None, state: str | None) -> None:

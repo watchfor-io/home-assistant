@@ -147,7 +147,20 @@ async def test_history_latest_and_watch_incidents(
         "supported": True,
         "total": 1,
         "all_url": "https://watchfor.io/dashboard/organization/homes/h?tab=incidents",
-        "incidents": [{"id": 1, "url": "https://watchfor.io/dashboard/x/1"}],
+        # A whole row, as async_watch_incidents builds it (the card's contract).
+        "incidents": [
+            {
+                "id": 1,
+                "title": "System health",
+                "rule_name": "System health",
+                "reason": "1 update waiting",
+                "severity": "warning",
+                "status": "resolved",
+                "started_at": "2026-12-11T09:00:00+00:00",
+                "resolved_at": "2026-12-11T10:00:00+00:00",
+                "url": "https://watchfor.io/dashboard/x/1",
+            }
+        ],
     }
     with patch(
         "custom_components.watchfor.websocket.async_watch_incidents",
@@ -159,7 +172,7 @@ async def test_history_latest_and_watch_incidents(
         result = (await client.receive_json())["result"]
     if hidden:
         assert result["all_url"] is None
-        assert result["incidents"] == [{"id": 1, "url": None}]
+        assert result["incidents"] == [{**listed["incidents"][0], "url": None}]
     else:
         assert result == listed
 

@@ -507,6 +507,8 @@ export function parseQuery(input: string): Query {
 export interface SearchDoc {
   key: string;
   item: Item;
+  /** 0.7.1: the Batteries view as a result (opens with this query). */
+  batteries?: { query: string; count: number; low: number };
   /** An HA device behind a watch (search result that opens more-info). */
   device?: DetailItem;
   name: string;
@@ -568,7 +570,8 @@ export function buildIndex(items: Item[], details: Map<string, WatchDetails | nu
         key: i.key,
         name: i.name,
         nameLc: i.name.toLowerCase(),
-        hay: [i.name, "watch patikra home assistant", i.w.reason, deviceNames, inc?.title].filter(Boolean).join(" ").toLowerCase(),
+        // 0.7.1 QA: also Home Assistant's own name when the card shows the user's ("Device health" / "Prietaisų būklė").
+        hay: [i.name, i.w.name !== i.name ? i.w.name : null, "watch patikra home assistant", i.w.reason, deviceNames, inc?.title].filter(Boolean).join(" ").toLowerCase(),
         tags: [],
         type: "watch",
         nums: {},
@@ -659,6 +662,18 @@ export function search(docs: SearchDoc[], q: Query, limit = 8): SearchResult[] {
   for (const d of docs) if (matches(d, q)) out.push({ doc: d, score: score(d, q) });
   out.sort((a, b) => b.score - a.score || a.doc.name.localeCompare(b.doc.name));
   return out.slice(0, limit);
+}
+
+/**
+ * The Batteries view among the results: first when the query names it ("batteries"); found through a battery
+ * device's name, after every result whose own name has the query (QA: "Freezer" finds the Freezer watch first,
+ * "Hallway motion" the device itself), before the rest.
+ */
+export function withBatteriesView(found: readonly SearchResult[], view: SearchResult | null, q: Query, limit = 8): SearchResult[] {
+  if (!view) return found.slice(0, limit);
+  if (!view.doc.batteries?.query) return [view, ...found].slice(0, limit);
+  const named = (r: SearchResult) => q.words.every((w) => r.doc.nameLc.includes(w));
+  return [...found.filter(named), view, ...found.filter((r) => !named(r))].slice(0, limit);
 }
 
 /** Keys of the items (not devices) that match — what the dashboard shows while a query is active. */

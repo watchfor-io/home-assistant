@@ -1,0 +1,10 @@
+{
+  "request": {
+    "type": "watchfor/silenced/dismiss",
+    "entry_id": "01JFAKE0000000000000000001",
+    "signature": "qa-capture"
+  },
+  "result": {
+    "dismissed": "qa-capture"
+  }
+}

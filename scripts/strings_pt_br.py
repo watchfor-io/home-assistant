@@ -60,9 +60,6 @@ created_footer = (
 alive_description = "Alerta você de fora em poucos minutos se o Home Assistant, a energia ou a internet cair. Reinicializações planejadas nunca geram alerta."
 system_health_description = "Alerta quando atualizações ficam pendentes por 2 semanas, há reparos em aberto ou uma integração não carrega."
 ignore_orphaned_description = "Dispositivos de uma integração desabilitada, não carregada ou removida ficam “indisponíveis” para sempre: são restos, não dispositivos que se desconectaram."
-severity_description = (
-    "Alertas críticos podem acionar você com urgência; avisos são mais discretos."
-)
 mcp_section = {
     "advanced": {
         "name": "Avançado: todas as ferramentas do WatchFor",
@@ -258,6 +255,8 @@ S = {
             },
             "watch_details": {
                 "title": "Configurações da condição",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "below_value": "Abaixo de",
                     "above_value": "Acima de",
@@ -267,7 +266,6 @@ S = {
                     "for_minutes": "Duração mínima",
                     "stale_hours": "Sem dados por mais de",
                     "stale_basis": "Contar como sinal de vida",
-                    "severity": "Urgência",
                 },
                 "data_description": {
                     "below_value": "Um número na unidade da própria entidade, por exemplo 20 para 20%.",
@@ -277,22 +275,21 @@ S = {
                     "attribute": "Como aparece em Atributos, nos detalhes da entidade.",
                     "for_minutes": "Ignora oscilações curtas: só alerta quando dura esse tempo.",
                     "stale_basis": "O que conta como sinal de que a entidade continua ativa.",
-                    "severity": severity_description,
                 },
             },
             "watch_schedule": {
                 "title": "Precisa acontecer até",
+                # QA 0.7.1: how urgent is set in WatchFor per group (describe.py).
+                "description": "{urgency}",
                 "data": {
                     "deadline": "Prazo (todos os dias)",
                     "trigger": "O que precisa acontecer",
                     "for_minutes": "Tolerância após o prazo",
-                    "severity": "Urgência",
                 },
                 "data_description": {
                     "deadline": "No fuso horário do Home Assistant.",
                     "trigger": "Uma das automações escolhidas é executada, o que você escolheu muda de estado ou um evento personalizado é disparado.",
                     "for_minutes": "Se ainda não tiver acontecido, o WatchFor alerta esse número de minutos após o prazo.",
-                    "severity": severity_description,
                 },
             },
             "watch_event": {
@@ -417,7 +414,7 @@ S = {
                     "send_entity_ids": "Somente para as verificações que o WatchFor avalia (grupos de sensores): os relatórios incluem o ID de entidade de cada sensor (ex.: binary_sensor.kitchen_leak), o que ajuda o suporte. Desativado: apenas uma chave que não pode ser rastreada (os nomes continuam sendo enviados).",
                     "poll_interval": "Com que frequência o Home Assistant pede novidades ao WatchFor (a cada 60 s ≈ 1–2 requisições por minuto).",
                     "silence_minutes": "A verificação “Home Assistant online” alerta quando o WatchFor não recebe nada por esse tempo. Com estas configurações e o seu plano, o WatchFor alerta após cerca de {alive_detect} min sem contato.",
-                    "restart_grace_minutes": "Uma reinicialização planejada abre uma janela de manutenção com essa duração, para não gerar alerta.",
+                    "restart_grace_minutes": "A espera mais longa após uma reinicialização. Uma reinicialização planejada abre uma janela de manutenção com essa duração, para não gerar alerta; ela termina assim que o Home Assistant volta. As verificações avaliam assim que todos os dispositivos que estavam online voltam, no máximo após esse tempo.",
                     "unavailable_minutes": "A Saúde dos dispositivos considera um dispositivo desconectado quando ele fica indisponível por esse tempo.",
                     "include_unknown": "Algumas integrações mostram “desconhecido” em vez de “indisponível” quando um dispositivo some.",
                     "battery_threshold": "A Saúde dos dispositivos alerta quando uma bateria fica abaixo deste valor.",
@@ -492,7 +489,6 @@ S = {
                 "event": "Um evento personalizado é disparado",
             }
         },
-        "severity": {"options": {"warning": "Aviso", "critical": "Crítico"}},
         "watch_action": {
             "options": {
                 "edit": "Editar",
@@ -1470,6 +1466,11 @@ _flow["abort"]["reconnect_reconfigure"] = (
     "Reconecte para o WatchFor poder adicionar esta casa: abra [o WatchFor em Configurações › Dispositivos e serviços]({url}), escolha ⋮ › **Reconfigurar** e entre como proprietário ou administrador da organização."
 )
 S["config"]["step"].pop("reauth_home")
+
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Digite um número, como 20 ou 4,5."
+S["options"]["error"]["value_required"] = "Preencha este campo."
+S["options"]["error"]["too_long"] = "Está longo demais. Encurte."
 
 if __name__ == "__main__":
     write_language("pt-BR", S)

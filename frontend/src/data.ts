@@ -21,6 +21,8 @@ export type SnapshotListener = (s: SourceSnapshot) => void;
 
 export const POLL_INTERVAL_MS = 30_000;
 export const RELEASE_GRACE_MS = 10_000;
+/** A watch renamed in the panel keeps its new name this long at most while the integration reloads (QA 0.7.1). */
+export const RENAME_HOLD_MS = 30_000;
 
 interface WsError {
   code?: string | number;
@@ -57,6 +59,8 @@ export class StatusSource {
   private readonly onVisibility = () => this.visibilityChanged();
   private readonly onReady = () => this.reconnected();
   private polls = 0;
+  /** Watches renamed in the panel: their new name until the integration's own report says it. */
+  private renamed = new Map<string, { name: string; until: number }>();
 
   constructor(hass: HomeAssistant) {
     this.hass = hass;
@@ -95,6 +99,33 @@ export class StatusSource {
     }
   }
 
+  /**
+   * QA 0.7.1: a watch renamed in the editor shows its new name everywhere at once. The integration reloads to apply
+   * it and reports the new name a moment later; until then (at most RENAME_HOLD_MS) its older reports keep the new one.
+   */
+  renameWatch(watchId: string, name: string): void {
+    this.renamed.set(watchId, { name, until: Date.now() + RENAME_HOLD_MS });
+    if (this.snapshot.data) this.set({ data: this.withRenames(this.snapshot.data) });
+  }
+
+  private withRenames(payload: StatusPayload): StatusPayload {
+    const now = Date.now();
+    for (const [id, r] of this.renamed) if (r.until < now) this.renamed.delete(id);
+    if (!this.renamed.size) return payload;
+    const entries = payload.entries.map((e) => {
+      if (!e.watches?.some((w) => this.renamed.has(String(w.id)))) return e;
+      const watches = e.watches.map((w) => {
+        const r = this.renamed.get(String(w.id));
+        if (!r) return w;
+        // The integration says it now: nothing more to hold.
+        if (w.name === r.name) this.renamed.delete(String(w.id));
+        return w.name === r.name ? w : { ...w, name: r.name };
+      });
+      return { ...e, watches };
+    });
+    return { ...payload, entries };
+  }
+
   /** Force a fresh one-shot read (used by the error state "retry"). */
   refresh(): void {
     if (this.snapshot.mode === "poll" || this.snapshot.status === "error") void this.pollOnce();
@@ -115,7 +146,7 @@ export class StatusSource {
   private accept(payload: StatusPayload | undefined, mode: "subscribe" | "poll"): void {
     this.set({
       status: hasEntries(payload) ? "ready" : "not_set_up",
-      data: payload && Array.isArray(payload.entries) ? payload : { entries: [] },
+      data: payload && Array.isArray(payload.entries) ? this.withRenames(payload) : { entries: [] },
       error: undefined,
       mode,
       receivedAt: Date.now(),
@@ -354,6 +385,8 @@ export interface LatestPayload {
   checked_at?: string | null;
   metrics?: LatestMetric[];
   error?: string;
+  /** With error "rate_limited": seconds until it may ask again. */
+  retry_after?: number | null;
 }
 
 const LATEST_TTL_MS = 60_000;

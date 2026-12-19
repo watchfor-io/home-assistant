@@ -91,6 +91,7 @@ export const ptBR: Strings = {
   incident: "Incidente",
   severityCritical: "Crítico",
   severityWarning: "Aviso",
+  severityInfo: "Informação",
   acknowledged: "Reconhecido",
   acknowledge: "Reconhecer",
   acknowledging: "Reconhecendo…",
@@ -380,6 +381,19 @@ export const ptBR: Strings = {
   resolvedAgo: (ago) => `resolvido ${ago}`,
   recentBackup: "Backups OK",
   lastBackup: (ago) => `último backup ${ago}`,
+  backupNotSetUp: "backups automáticos não configurados",
+  backupNever: "nenhum backup ainda",
+  backupFailed: "o último backup falhou",
+  coordinatorOffline: (name) => `${name} offline`,
+  coordinatorUnavailable: (name) => `${name}: sem status do Zigbee2MQTT`,
+  coordinatorMqttNotLoaded: (name) => `${name}: a integração MQTT não está em execução`,
+  coordinatorNoEntity: (name) => `${name}: sensor “Connection state” ausente ou desabilitado`,
+  coordinatorNotLoaded: (name) => `${name} não está em execução`,
+  coordinatorRepair: (name) => `${name} informa um problema`,
+  headIncidentsOther: (n, acked) =>
+    `${n} ${pl(n, "outro incidente aberto", "outros incidentes abertos")}${
+      acked === n ? (n === 1 ? ", reconhecido" : ", todos reconhecidos") : acked ? `, ${notAcked(n - acked)}` : n === 1 ? ", não reconhecido" : ", não reconhecidos"
+    }`,
   tipFlash: "Pisque as luzes quando um site cair",
   tipAnnounce: "Anuncie no alto-falante quando um monitor cair",
   tipBattery: "Receba um aviso antes de uma bateria acabar",

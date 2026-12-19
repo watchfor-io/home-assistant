@@ -110,7 +110,7 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   const link = note.getByRole("link", { name: "Open WatchFor" });
   check("…linking to the Homes page in WatchFor, in a new tab", (await link.getAttribute("href")) === "https://watchfor.io/dashboard/organization/homes" && (await link.getAttribute("target")) === "_blank" && /noopener/.test((await link.getAttribute("rel")) ?? ""));
   check("…this home's own incident still names its watch", (await text(card(pg, 1).locator(".inc-row").first().locator(".inc-src"))) === "Linden Cottage · Device health");
-  check("…and only this home's incident counts", /^Open incidents 1 Device health · acknowledged$/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
+  check("…and only this home's incident counts", /^Open incidents 1 open Device health · acknowledged$/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
   await pg.close();
   for (const [lang, want] of [
     ["lt", "2 kiti šios organizacijos namai turi problemų"],

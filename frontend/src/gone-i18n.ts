@@ -4,6 +4,7 @@
  */
 
 import { plural } from "./plural";
+import { glueDict } from "./nbsp";
 
 export interface GoneStrings {
   notInHa: string;
@@ -50,6 +51,8 @@ export interface GoneStrings {
   silencedTitle: string;
   silencedTip: string;
   groupMuted: string;
+  /** 0.7.1: a certificate monitor folded into its site's row in Needs attention. */
+  foldedCert: string;
   groupIgnored: string;
   groupWaiting: string;
   stopIgnoring: string;
@@ -85,6 +88,10 @@ export interface GoneStrings {
   pendFirstCheck: string;
   checkingFrom(time: string): string;
   checkingSoon: string;
+  /** 0.7.1 QA: the Zigbee coordinator back online while WatchFor's incident is still open (amber): what happens next. */
+  backClosing: string;
+  /** 0.7.1 QA: any other watch OK again while its WatchFor incident is still open (amber). */
+  okClosing: string;
   // 0.6.5: the watches dialog ("Add a watch", "Edit watches")
   watchesTitle: string;
   addWatchTitle: string;
@@ -191,6 +198,7 @@ const en: GoneStrings = {
   silencedTitle: "Ignored & paused",
   silencedTip: "Everything ignored, so nothing is forgotten: ignored until back online, for 24 h or for good, waiting for a sensor.",
   groupMuted: "Ignored until back online",
+  foldedCert: "Its certificate monitor:",
   groupIgnored: "Ignored for good",
   groupWaiting: "Waiting for a sensor",
   stopIgnoring: "Stop ignoring",
@@ -231,8 +239,11 @@ const en: GoneStrings = {
     sensors_unavailable: "Sensor unavailable",
     nothing_to_check: "No sensors left to check",
     sensors_gone: "Sensors gone",
+    not_in_ha: "Not in Home Assistant right now",
+    grace: "Checking",
     schedule: "Checked by WatchFor",
     zigbee_waiting: "Checking",
+    zigbee_away: "Not checked",
     no_home: "Not watched from outside",
     waiting_for_slot: "Not watched from outside · waiting for a slot",
   },
@@ -241,6 +252,8 @@ const en: GoneStrings = {
   pendFirstCheck: "Waiting for the first check (runs every minute).",
   checkingFrom: (time) => `checks again at ${time}`,
   checkingSoon: "checking after restart",
+  backClosing: "Back online — closing the incident",
+  okClosing: "OK again — closing the incident",
   watchesTitle: "Watches",
   addWatchTitle: "Add a watch",
   foundInHome: "Found in your home",
@@ -338,6 +351,7 @@ const lt: GoneStrings = {
   silencedTitle: "Ignoruojama ir pristabdyta",
   silencedTip: "Viskas, kas ignoruojama, kad nieko nepamirštumėte: ignoruojama, kol vėl prisijungs, 24 val. ar visam laikui, laukiama jutiklio.",
   groupMuted: "Ignoruojama, kol vėl prisijungs",
+  foldedCert: "Jo sertifikato monitorius:",
   groupIgnored: "Ignoruojama visam laikui",
   groupWaiting: "Laukiama jutiklio",
   stopIgnoring: "Nebeignoruoti",
@@ -378,8 +392,11 @@ const lt: GoneStrings = {
     sensors_unavailable: "Jutiklis nepasiekiamas",
     nothing_to_check: "Nebeliko tikrinamų jutiklių",
     sensors_gone: "Jutikliai dingo",
+    not_in_ha: "Šiuo metu nėra Home Assistant",
+    grace: "Tikrinama",
     schedule: "Tikrina WatchFor",
     zigbee_waiting: "Tikrinama",
+    zigbee_away: "Netikrinama",
     no_home: "Nestebima iš išorės",
     waiting_for_slot: "Nestebima iš išorės · laukiama vietos",
   },
@@ -388,6 +405,8 @@ const lt: GoneStrings = {
   pendFirstCheck: "Laukiama pirmos patikros (vyksta kas minutę).",
   checkingFrom: (time) => `vėl tikrins ${time}`,
   checkingSoon: "tikrinama po paleidimo",
+  backClosing: "Vėl veikia — incidentas uždaromas",
+  okClosing: "Vėl gerai — incidentas uždaromas",
   watchesTitle: "Patikros",
   addWatchTitle: "Pridėti patikrą",
   foundInHome: "Rasta jūsų namuose",
@@ -487,6 +506,7 @@ const de: GoneStrings = {
   silencedTitle: "Ignoriert & pausiert",
   silencedTip: "Alles Ignorierte, damit nichts vergessen wird: ignoriert, bis wieder online, 24 Std. oder dauerhaft, warten auf einen Sensor.",
   groupMuted: "Ignoriert, bis wieder online",
+  foldedCert: "Sein Zertifikatsmonitor:",
   groupIgnored: "Dauerhaft ignoriert",
   groupWaiting: "Warten auf einen Sensor",
   stopIgnoring: "Nicht mehr ignorieren",
@@ -528,8 +548,11 @@ const de: GoneStrings = {
     sensors_unavailable: "Sensor nicht verfügbar",
     nothing_to_check: "Keine Sensoren mehr zu prüfen",
     sensors_gone: "Sensoren entfernt",
+    not_in_ha: "Gerade nicht in Home Assistant",
+    grace: "Wird geprüft",
     schedule: "Prüft WatchFor",
     zigbee_waiting: "Wird geprüft",
+    zigbee_away: "Nicht geprüft",
     no_home: "Nicht von außen überwacht",
     waiting_for_slot: "Nicht von außen überwacht · wartet auf einen Platz",
   },
@@ -538,6 +561,8 @@ const de: GoneStrings = {
   pendFirstCheck: "Wartet auf die erste Prüfung (läuft jede Minute).",
   checkingFrom: (time) => `prüft wieder um ${time}`,
   checkingSoon: "Prüfung nach Neustart",
+  backClosing: "Wieder online — der Vorfall wird geschlossen",
+  okClosing: "Wieder OK — der Vorfall wird geschlossen",
   watchesTitle: "Wächter",
   addWatchTitle: "Wächter hinzufügen",
   foundInHome: "In deinem Zuhause gefunden",
@@ -636,6 +661,7 @@ const nl: GoneStrings = {
   silencedTitle: "Genegeerd en gepauzeerd",
   silencedTip: "Alles wat genegeerd wordt, zodat niets vergeten wordt: genegeerd tot weer online, 24 u of voorgoed, wachten op een sensor.",
   groupMuted: "Genegeerd tot weer online",
+  foldedCert: "Bijbehorende certificaatmonitor:",
   groupIgnored: "Voorgoed genegeerd",
   groupWaiting: "Wachten op een sensor",
   stopIgnoring: "Niet meer negeren",
@@ -677,8 +703,11 @@ const nl: GoneStrings = {
     sensors_unavailable: "Sensor niet beschikbaar",
     nothing_to_check: "Geen sensoren meer om te controleren",
     sensors_gone: "Sensoren verdwenen",
+    not_in_ha: "Nu niet in Home Assistant",
+    grace: "Bezig met controleren",
     schedule: "Gecontroleerd door WatchFor",
     zigbee_waiting: "Bezig met controleren",
+    zigbee_away: "Niet gecontroleerd",
     no_home: "Niet van buitenaf bewaakt",
     waiting_for_slot: "Niet van buitenaf bewaakt · wacht op een plek",
   },
@@ -687,6 +716,8 @@ const nl: GoneStrings = {
   pendFirstCheck: "Wacht op de eerste controle (elke minuut).",
   checkingFrom: (time) => `controleert weer om ${time}`,
   checkingSoon: "controle na herstart",
+  backClosing: "Weer online — het incident wordt gesloten",
+  okClosing: "Weer OK — het incident wordt gesloten",
   watchesTitle: "Bewakingen",
   addWatchTitle: "Bewaking toevoegen",
   foundInHome: "Gevonden in je huis",
@@ -786,6 +817,7 @@ const fr: GoneStrings = {
   silencedTitle: "Ignorés et en pause",
   silencedTip: "Tout ce qui est ignoré, pour ne rien oublier : ignorés jusqu'au retour en ligne, pendant 24 h ou définitivement, en attente d'un capteur.",
   groupMuted: "Ignorés jusqu'au retour en ligne",
+  foldedCert: "Son moniteur de certificat :",
   groupIgnored: "Ignorés définitivement",
   groupWaiting: "En attente d'un capteur",
   stopIgnoring: "Ne plus ignorer",
@@ -827,8 +859,11 @@ const fr: GoneStrings = {
     sensors_unavailable: "Capteur indisponible",
     nothing_to_check: "Plus aucun capteur à vérifier",
     sensors_gone: "Capteurs disparus",
+    not_in_ha: "Absents de Home Assistant pour l'instant",
+    grace: "Vérification",
     schedule: "Vérifié par WatchFor",
     zigbee_waiting: "Vérification",
+    zigbee_away: "Non vérifiée",
     no_home: "Pas surveillé de l'extérieur",
     waiting_for_slot: "Pas surveillé de l'extérieur · en attente d'une place",
   },
@@ -837,6 +872,8 @@ const fr: GoneStrings = {
   pendFirstCheck: "En attente de la première vérification (toutes les minutes).",
   checkingFrom: (time) => `vérifie à nouveau à ${time}`,
   checkingSoon: "vérification après redémarrage",
+  backClosing: "De nouveau en ligne — l'incident se ferme",
+  okClosing: "De nouveau OK — l'incident se ferme",
   watchesTitle: "Surveillances",
   addWatchTitle: "Ajouter une surveillance",
   foundInHome: "Trouvé chez vous",
@@ -945,6 +982,7 @@ const pl: GoneStrings = {
   silencedTitle: "Ignorowane i wstrzymane",
   silencedTip: "Wszystko, co ignorowane, żeby nic nie umknęło: ignorowane do powrotu online, przez 24 h lub na stałe, oczekiwanie na czujnik.",
   groupMuted: "Ignorowane do powrotu online",
+  foldedCert: "Jego monitor certyfikatu:",
   groupIgnored: "Ignorowane na stałe",
   groupWaiting: "Oczekiwanie na czujnik",
   stopIgnoring: "Przestań ignorować",
@@ -987,8 +1025,11 @@ const pl: GoneStrings = {
     sensors_unavailable: "Czujnik niedostępny",
     nothing_to_check: "Brak czujników do sprawdzenia",
     sensors_gone: "Czujniki zniknęły",
+    not_in_ha: "Chwilowo nie ma w Home Assistant",
+    grace: "Sprawdzanie",
     schedule: "Sprawdza WatchFor",
     zigbee_waiting: "Sprawdzanie",
+    zigbee_away: "Niesprawdzana",
     no_home: "Nieobserwowany z zewnątrz",
     waiting_for_slot: "Nieobserwowany z zewnątrz · czeka na miejsce",
   },
@@ -997,6 +1038,8 @@ const pl: GoneStrings = {
   pendFirstCheck: "Czeka na pierwsze sprawdzenie (co minutę).",
   checkingFrom: (time) => `sprawdzi ponownie o ${time}`,
   checkingSoon: "sprawdzanie po restarcie",
+  backClosing: "Znowu online — incydent jest zamykany",
+  okClosing: "Znowu OK — incydent jest zamykany",
   watchesTitle: "Obserwacje",
   addWatchTitle: "Dodaj obserwację",
   foundInHome: "Znalezione w Twoim domu",
@@ -1097,6 +1140,7 @@ const es: GoneStrings = {
   silencedTitle: "Ignorados y en pausa",
   silencedTip: "Todo lo ignorado, para que nada se olvide: ignorados hasta volver a conectarse, durante 24 h o para siempre, a la espera de un sensor.",
   groupMuted: "Ignorados hasta volver a conectarse",
+  foldedCert: "Su monitor de certificado:",
   groupIgnored: "Ignorados para siempre",
   groupWaiting: "A la espera de un sensor",
   stopIgnoring: "Dejar de ignorar",
@@ -1138,8 +1182,11 @@ const es: GoneStrings = {
     sensors_unavailable: "Sensor no disponible",
     nothing_to_check: "No quedan sensores que comprobar",
     sensors_gone: "Sensores desaparecidos",
+    not_in_ha: "Ahora no están en Home Assistant",
+    grace: "Comprobando",
     schedule: "Lo comprueba WatchFor",
     zigbee_waiting: "Comprobando",
+    zigbee_away: "Sin comprobar",
     no_home: "No vigilado desde fuera",
     waiting_for_slot: "No vigilado desde fuera · esperando una plaza",
   },
@@ -1148,6 +1195,8 @@ const es: GoneStrings = {
   pendFirstCheck: "Esperando la primera comprobación (cada minuto).",
   checkingFrom: (time) => `vuelve a comprobar a las ${time}`,
   checkingSoon: "comprobando tras el reinicio",
+  backClosing: "De nuevo en línea — cerrando el incidente",
+  okClosing: "De nuevo OK — cerrando el incidente",
   watchesTitle: "Vigilancias",
   addWatchTitle: "Añadir una vigilancia",
   foundInHome: "Encontrado en tu casa",
@@ -1249,6 +1298,7 @@ const pt: GoneStrings = {
   silencedTitle: "Ignorados e em pausa",
   silencedTip: "Tudo o que está ignorado, para nada ficar esquecido: ignorados até voltarem a ficar online, durante 24 h ou de vez, a aguardar um sensor.",
   groupMuted: "Ignorados até voltarem a ficar online",
+  foldedCert: "O seu monitor de certificado:",
   groupIgnored: "Ignorados de vez",
   groupWaiting: "A aguardar um sensor",
   stopIgnoring: "Deixar de ignorar",
@@ -1290,8 +1340,11 @@ const pt: GoneStrings = {
     sensors_unavailable: "Sensor indisponível",
     nothing_to_check: "Não há mais sensores para verificar",
     sensors_gone: "Sensores desaparecidos",
+    not_in_ha: "Neste momento não estão no Home Assistant",
+    grace: "A verificar",
     schedule: "Verificado pelo WatchFor",
     zigbee_waiting: "A verificar",
+    zigbee_away: "Não verificada",
     no_home: "Não monitorizado do exterior",
     waiting_for_slot: "Não monitorizado do exterior · à espera de um lugar",
   },
@@ -1300,6 +1353,8 @@ const pt: GoneStrings = {
   pendFirstCheck: "A aguardar a primeira verificação (a cada minuto).",
   checkingFrom: (time) => `volta a verificar às ${time}`,
   checkingSoon: "a verificar após o reinício",
+  backClosing: "Novamente online — a fechar o incidente",
+  okClosing: "Novamente OK — a fechar o incidente",
   watchesTitle: "Vigilâncias",
   addWatchTitle: "Adicionar uma vigilância",
   foundInHome: "Encontrado em sua casa",
@@ -1401,6 +1456,7 @@ const ptBR: GoneStrings = {
   silencedTitle: "Ignorados e pausados",
   silencedTip: "Tudo o que está ignorado, para nada ser esquecido: ignorados até voltarem a ficar online, por 24 h ou de vez, aguardando um sensor.",
   groupMuted: "Ignorados até voltarem a ficar online",
+  foldedCert: "Seu monitor de certificado:",
   groupIgnored: "Ignorados de vez",
   groupWaiting: "Aguardando um sensor",
   stopIgnoring: "Parar de ignorar",
@@ -1442,8 +1498,11 @@ const ptBR: GoneStrings = {
     sensors_unavailable: "Sensor indisponível",
     nothing_to_check: "Não há mais sensores para verificar",
     sensors_gone: "Sensores sumiram",
+    not_in_ha: "Fora do Home Assistant no momento",
+    grace: "Verificando",
     schedule: "Verificado pelo WatchFor",
     zigbee_waiting: "Verificando",
+    zigbee_away: "Não verificada",
     no_home: "Não monitorado de fora",
     waiting_for_slot: "Não monitorado de fora · aguardando uma vaga",
   },
@@ -1452,6 +1511,8 @@ const ptBR: GoneStrings = {
   pendFirstCheck: "Aguardando a primeira verificação (a cada minuto).",
   checkingFrom: (time) => `verifica de novo às ${time}`,
   checkingSoon: "verificando após o reinício",
+  backClosing: "Online novamente — fechando o incidente",
+  okClosing: "OK novamente — fechando o incidente",
   watchesTitle: "Vigilâncias",
   addWatchTitle: "Adicionar uma vigilância",
   foundInHome: "Encontrado na sua casa",
@@ -1503,9 +1564,17 @@ const ptBR: GoneStrings = {
 const LANGS: Record<string, Partial<GoneStrings>> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
 /** The texts in `language` (base language, then English, key by key). */
+
+/** Each language's texts over English's, every count in them joined to its unit (nbsp.ts), made once. */
+const glued = new Map<object, GoneStrings>();
 export function goneStrings(language: string | undefined): GoneStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code);
-  const base = LANGS[exact ?? code.split("-")[0] ?? "en"] ?? {};
-  return { ...en, ...base };
+  const base = LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  let g = glued.get(base);
+  if (!g) {
+    g = glueDict({ ...en, ...base });
+    glued.set(base, g);
+  }
+  return g;
 }

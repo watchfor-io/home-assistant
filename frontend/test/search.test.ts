@@ -145,3 +145,69 @@ describe("search words in every language", () => {
     expect(parseQuery("sertifikatas<14").cmp).toEqual([{ field: "ssl", op: "<", value: 14 }]);
   });
 });
+
+// QA (real HA): the Batteries view is a result for "batteries" (first) and for a battery device's name; then a watch
+// or device that has the name ("Freezer", "Hallway motion") comes first.
+describe("the Batteries view among the results", async () => {
+  const { batteryRows, batterySearch, batteryStrings } = await import("../src/batteries");
+  const { withBatteriesView } = await import("../src/search");
+  const home: StatusPayload = {
+    entries: [
+      {
+        entry_id: "e",
+        watches: [
+          {
+            id: "device_health",
+            name: "Device health",
+            kind: "preset",
+            state: "failing",
+            severity: "warning",
+            reason: "Low batteries (1): Hallway motion 15 %",
+            problems: 1,
+            items: [{ kind: "battery", name: "Hallway motion", value: 15, unit: "%", entity_id: "sensor.hallway_motion_battery", device_id: "dev-hallway-motion" }],
+            batteries: [
+              { entity_id: "sensor.hallway_motion_battery", device_id: "dev-hallway-motion", name: "Hallway motion", area: "Hallway", level: 15, binary: false, low: null, status: "low", last_changed: null, safety: false },
+              { entity_id: "sensor.freezer_thermometer_battery", device_id: "dev-freezer-thermometer", name: "Freezer thermometer", area: "Kitchen", level: 80, binary: false, low: null, status: "ok", last_changed: null, safety: false },
+            ],
+          },
+          { id: "freezer", name: "Freezer too warm", kind: "custom", state: "ok", reason: null },
+          { id: "system_health", name: "System health", kind: "preset", state: "ok", reason: null },
+        ],
+      },
+    ],
+  } as unknown as StatusPayload;
+  const its = collectItems(home, { show: ["monitors", "hosts", "watches"], tags: [], monitorTypes: [], statusFilter: "all" });
+  const det = new Map(its.filter((i) => i.kind === "watches").map((i) => [i.key, i.kind === "watches" ? watchDetails(i.w, Date.now()) : null]));
+  const idx = buildIndex(its, det, (g) => g);
+  const rows = batteryRows(home.entries!, (e, id) => `${e}:w:${id}`);
+  const s = batteryStrings("en");
+  const dh = its.find((i) => i.kind === "watches" && i.id === "device_health")!;
+  // As the panel builds it.
+  const results = (query: string) => {
+    const q = parseQuery(query);
+    const hit = batterySearch(rows, query, s);
+    const view = hit ? { doc: { ...idx.find((d) => d.item === dh)!, key: "batteries", item: dh, name: s.title, batteries: { query: hit.query, count: rows.length, low: 1 } }, score: Number.POSITIVE_INFINITY } : null;
+    return withBatteriesView(search(idx, q, 8), view, q, 8).map((r) => (r.doc.key === "batteries" ? "[Batteries]" : r.doc.name));
+  };
+
+  it("'batteries': the view first", () => {
+    expect(results("batteries")[0]).toBe("[Batteries]");
+    expect(results("batt")[0]).toBe("[Batteries]");
+  });
+  it("'Freezer': the Freezer watch first, then the view (its thermometer's battery)", () => {
+    expect(results("Freezer")).toEqual(["Freezer too warm", "[Batteries]"]);
+  });
+  it("'Hallway motion': the device itself first, then the view, then the watch it is in", () => {
+    const r = results("Hallway motion");
+    expect(r[0]).toBe("Hallway motion");
+    expect(r.indexOf("[Batteries]")).toBe(1);
+    expect(r.slice(2)).toContain("Device health");
+  });
+  it("no view: the results as they were; never more than the limit", () => {
+    expect(results("System")).toEqual(["System health"]);
+    const q = parseQuery("e");
+    const many = Array.from({ length: 8 }, (_, n) => ({ doc: { ...idx[0]!, key: `k${n}`, name: `e${n}`, nameLc: `e${n}` }, score: 1 }));
+    expect(withBatteriesView(many, null, q, 8)).toHaveLength(8);
+    expect(withBatteriesView(many, { doc: { ...idx[0]!, key: "batteries", batteries: { query: "", count: 1, low: 0 } }, score: 0 }, q, 8)[0]!.doc.key).toBe("batteries");
+  });
+});

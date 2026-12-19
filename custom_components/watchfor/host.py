@@ -56,6 +56,7 @@ from .home_report import (
     Item,
     host_pct,
 )
+from .quiet import carry_key, is_quiet, take_carry
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -234,6 +235,10 @@ def minutes_text(seconds: int) -> str:
     return f"{max(round(seconds / 60), 1)} min"
 
 
+# The last reading of each entry, carried over an entry's reload.
+DATA_HOST_CARRY: Final = carry_key("host_carry")
+
+
 class HostReadError(Exception):
     """A reading failed; ``reason`` says why (permission or error)."""
 
@@ -351,6 +356,12 @@ class HostMonitor:
         self._source_checked = False
         # Unloaded (perhaps while still starting): nothing more.
         self._stopped = False
+        # 0.7.1: a quiet reload (options saved) goes on from the last reading, so
+        # the sensors have their values at once (never "unknown").
+        carried = take_carry(hass, DATA_HOST_CARRY, entry.entry_id)
+        if carried is not None:
+            self.source, self.unavailable, self.installation = carried[:3]
+            self.reading, self.verdicts, self._over = carried[3:]
 
     # -------------------------------------------------------------- options
 
@@ -399,7 +410,16 @@ class HostMonitor:
 
     @callback
     def stop(self) -> None:
-        """Read no more (entry unload)."""
+        """Read no more (entry unload); a quiet reload goes on from here."""
+        if is_quiet(self.hass, self.entry.entry_id):
+            self.hass.data.setdefault(DATA_HOST_CARRY, {})[self.entry.entry_id] = (
+                self.source,
+                self.unavailable,
+                self.installation,
+                self.reading,
+                dict(self.verdicts),
+                dict(self._over),
+            )
         self._started = False
         self._stopped = True
         if self._unsub is not None:

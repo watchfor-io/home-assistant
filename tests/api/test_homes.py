@@ -14,12 +14,14 @@ import pytest
 
 from custom_components.watchfor.api import (
     Home,
+    HomeAlerting,
     HomeAlertRoute,
     HomeTestResult,
     WatchForClient,
     WatchForConnectionError,
     WatchForError,
     WatchForRateLimitError,
+    WatchForServerError,
     send_home_ping,
 )
 
@@ -310,3 +312,72 @@ async def test_the_app_qr_code() -> None:
     )
     assert await oauth.get_home_app_qr(home_id) == png
     assert fake.calls[-1][2]["headers"]["X-WatchFor-Organization"] == "org-9"
+
+
+async def test_home_alerting_from_the_contract() -> None:
+    """0.7.1: GET /alerting, the urgency per row and per check (effective).
+
+    A check's own override wins over its row (batteries_low: the row's
+    digest, the check's warning). Anything not a known urgency is left out.
+    """
+    fake = FakeSession()
+    home_id = "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e"
+    fake.get(f"{BASE}/homes/{home_id}/alerting", payload=rest("home_alerting")[0])
+    alerting = await make_client(fake).get_home_alerting(home_id)
+    assert alerting.rows == {
+        "unreachable": "critical",
+        "safety": "critical",
+        "devices_offline": "warning",
+        "batteries_low": "digest",
+        "batteries_critical": "warning",
+        "system": "warning",
+        "watches": "warning",
+    }
+    assert alerting.checks == {"leak": "critical", "batteries_low": "warning"}
+    assert fake.calls[0][0] == "GET"
+
+    odd = {
+        "rows": [
+            {"row_key": "system", "urgency": "urgent"},
+            {"urgency": "critical"},
+            "junk",
+            {"row_key": "watches", "urgency": "digest"},
+        ],
+        "checks": [
+            {"key": "leak", "effective": None},
+            {"key": "", "effective": {"urgency": "critical"}},
+            7,
+            {"key": "backups", "effective": {"urgency": "critical"}},
+        ],
+    }
+    assert HomeAlerting.from_api(odd) == HomeAlerting(
+        rows={"watches": "digest"}, checks={"backups": "critical"}
+    )
+    assert HomeAlerting.from_api({"rows": {}, "checks": "x"}) == HomeAlerting()
+    assert HomeAlerting.from_api(None) == HomeAlerting()
+
+
+async def test_home_alerting_in_one_attempt(no_sleep: AsyncMock) -> None:
+    """0.7.1 review: ``retry=False`` asks once (a 503 or no connection: at once).
+
+    The coordinator reads it beside the poll and again minutes later: never
+    through the retries (with Retry-After up to 30 s each). Other calls, and
+    this one by default, retry as before.
+    """
+    fake = FakeSession()
+    home_id = "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e"
+    url = f"{BASE}/homes/{home_id}/alerting"
+    fake.get(url, status=503, headers={"Retry-After": "30"})
+    client = make_client(fake)
+    with pytest.raises(WatchForServerError):
+        await client.get_home_alerting(home_id, retry=False)
+    no_sleep.assert_not_awaited()
+    fake.get(url, exception=ClientConnectionError("down"))
+    with pytest.raises(WatchForConnectionError):
+        await client.get_home_alerting(home_id, retry=False)
+    no_sleep.assert_not_awaited()
+    # By default: retried.
+    fake.get(url, status=503)
+    fake.get(url, payload={})
+    assert await client.get_home_alerting(home_id) == HomeAlerting()
+    assert no_sleep.await_count == 1

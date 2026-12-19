@@ -256,6 +256,7 @@
       },
       "watch_details": {
         "title": "Voorwaarde-instellingen",
+        "description": "{urgency}",
         "data": {
           "below_value": "Onder",
           "above_value": "Boven",
@@ -265,7 +266,6 @@
           "for_minutes": "Duurt minstens",
           "stale_hours": "Stil langer dan",
           "stale_basis": "Telt als levensteken",
-          "severity": "Hoe dringend",
           "gone_action": "Als alle sensoren van deze bewaking weg zijn"
         },
         "data_description": {
@@ -276,23 +276,21 @@
           "attribute": "Zoals getoond onder Attributen in de details van de entiteit.",
           "for_minutes": "Negeer korte haperingen: alleen waarschuwen als het zo lang duurt.",
           "stale_basis": "Wat telt als teken dat de entiteit nog leeft.",
-          "severity": "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger.",
           "gone_action": "Bijvoorbeeld ‘Kritiek incident’ voor je enige rookmelder."
         }
       },
       "watch_schedule": {
         "title": "Moet gebeuren vóór",
+        "description": "{urgency}",
         "data": {
           "deadline": "Uiterste tijd (elke dag)",
           "trigger": "Wat moet er gebeuren",
-          "for_minutes": "Speling na de uiterste tijd",
-          "severity": "Hoe dringend"
+          "for_minutes": "Speling na de uiterste tijd"
         },
         "data_description": {
           "deadline": "In de tijdzone van Home Assistant.",
           "trigger": "Een van de gekozen automatiseringen wordt uitgevoerd, wat je hebt gekozen verandert van status, of er wordt een eigen gebeurtenis afgevuurd.",
-          "for_minutes": "WatchFor waarschuwt zoveel minuten na de uiterste tijd als het dan nog steeds niet is gebeurd.",
-          "severity": "Kritieke meldingen kunnen je oppiepen; waarschuwingen zijn rustiger."
+          "for_minutes": "WatchFor waarschuwt zoveel minuten na de uiterste tijd als het dan nog steeds niet is gebeurd."
         }
       },
       "watch_event": {
@@ -437,7 +435,7 @@
           "voice_acknowledge": "Spraakassistenten weten niet wie er praat, dus standaard kunnen ze WatchFor alleen lezen. Zet dit aan om ze ook incidenten te laten bevestigen — verder niets.",
           "report_ok_items": "Elk rapport aan WatchFor noemt de bewaakte sensoren met een probleem; staat dit aan, dan ook de sensoren die in orde zijn (naam, ruimte, status), tot 10 KB. Uit: alleen problemen en aantallen.",
           "poll_interval": "Hoe vaak Home Assistant WatchFor om nieuws vraagt (elke 60 s ≈ 1–2 verzoeken per minuut).",
-          "restart_grace_minutes": "Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt.",
+          "restart_grace_minutes": "De langste wachttijd na een herstart. Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt; het eindigt zodra Home Assistant terug is. Controles oordelen zodra alle apparaten die eerder online waren terug zijn, uiterlijk na deze tijd.",
           "unavailable_minutes": "Apparaatstatus telt een apparaat als weg als het zo lang niet beschikbaar blijft.",
           "include_unknown": "Sommige integraties tonen ‘onbekend’ in plaats van ‘niet beschikbaar’ als een apparaat weg is.",
           "battery_threshold": "Een batterij op of onder deze waarde telt als bijna leeg.",
@@ -501,7 +499,10 @@
       "attribute_private": "Locatie-attributen (breedtegraad, adres, …) kunnen niet worden bewaakt — die zouden je huis verlaten.",
       "target_required": "Kies minstens één entiteit, apparaat, ruimte, verdieping, label of integratie.",
       "critical_above_low": "Een kritieke grens mag niet hoger zijn dan de grens voor bijna lege batterijen.",
-      "safety_below_critical": "De grens voor veiligheidssensoren mag niet lager zijn dan de kritieke grens."
+      "safety_below_critical": "De grens voor veiligheidssensoren mag niet lager zijn dan de kritieke grens.",
+      "value_number": "Vul een getal in, bijvoorbeeld 20 of 4,5.",
+      "value_required": "Vul dit in.",
+      "too_long": "Dat is te lang. Maak het korter."
     },
     "abort": {
       "ai_done": "Er is niets gewijzigd. De tools van WatchFor blijven beschikbaar voor je AI-assistent.",
@@ -559,12 +560,6 @@
         "state": "Wat ik heb gekozen, verandert van status",
         "automation": "Een van de gekozen automatiseringen wordt uitgevoerd",
         "event": "Een eigen gebeurtenis wordt afgevuurd"
-      }
-    },
-    "severity": {
-      "options": {
-        "warning": "Waarschuwing",
-        "critical": "Kritiek"
       }
     },
     "watch_action": {

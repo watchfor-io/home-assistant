@@ -4,7 +4,7 @@ import { css } from "lit";
 export const panelStyles = css`
   :host {
     height: 100%;
-    container-type: inline-size;
+    container: wf-card / inline-size;
   }
   .row {
     display: grid;
@@ -31,6 +31,40 @@ export const panelStyles = css`
       flex: 1 0 auto;
       align-content: start;
     }
+  }
+  /* 0.7.1, wide screens: Home health gets the larger share. QA (P3-7): from a 1340 px card (1440 px with Home
+     Assistant's sidebar hidden), not 1560, so its tiles have room for 4 columns there (8 tiles 4 + 4, "11 batteries ·
+     see all" on one line) while Needs attention keeps over 540 px (its times beside its words). The card's own width:
+     each panel is a container too. */
+  @container wf-card (min-width: 1340px) {
+    .row.n2.eq {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+  }
+  /* From about 1600 px (1560, so a 1920 px screen gets it with or without a scrollbar) its tiles are each wide enough
+     for a watch's name on one line (156 px would give 7 narrow columns at 2560 px, names in 3 lines). */
+  @container wf-card (min-width: 1560px) {
+    .row.n2.eq .wgrid:not(.one) {
+      --wmin: 200px;
+    }
+    /* A tip's buttons sit right after its words, not at the far edge; a tip hugs what it says. QA batch 10 (owner:
+       straight columns): a row's time ("since 10:12", "resolved 3 d ago") no longer follows its words: the times
+       are one right-aligned column inside the 900 px cap (see "needs attention"). */
+    .att-panel .xtip .xt {
+      flex: 0 1 auto;
+    }
+    .att-panel .xtip:not(.z2m) {
+      width: fit-content;
+    }
+  }
+  /* 0.7.1: Needs attention keeps a readable line (about 900 px) however wide its panel is, so a row's time and buttons
+     stay next to its words; the rest of the panel stays empty. Its list bleeds 8 px on each side, as before. */
+  .att-panel > .att {
+    max-width: calc(900px + 16px);
+  }
+  .att-panel .xsec,
+  .att-panel .xtip {
+    max-width: 900px;
   }
 
   /* all clear: coming up, recently, one tip */
@@ -112,6 +146,12 @@ export const panelStyles = css`
     width: 14px;
     height: 14px;
     color: var(--wf-text2);
+  }
+  /* QA batch 10 (owner: straight columns): the times in one column: a row without the link's arrow keeps its place. */
+  .xlist:has(.xo) .xrow:not(:has(.xo))::after {
+    content: "";
+    width: 14px;
+    flex: none;
   }
   .xtip {
     margin-top: auto;
@@ -246,6 +286,10 @@ export const panelStyles = css`
     flex: none;
     align-self: center;
   }
+  /* 0.7.1: "Alerts off in WatchFor" under a Needs attention row: lined up with the row's words, as its other notes. */
+  .att-row > .hh-note {
+    margin: 0 8px 8px 56px;
+  }
   /* 0.7: "+2 more" over the limit: a real button (Tab, Enter), its names in a tooltip on hover, focus or click. */
   .more-wrap {
     position: relative;
@@ -313,10 +357,12 @@ export const panelStyles = css`
 
   /* panel header */
   /* One line when it fits; on a narrow panel (phone, or a long translation) the count and the button wrap below. */
+  /* 0.7.1 (owner: one baseline): the title, its line and count on the title's baseline; the icon level with the
+     title's first line. */
   .ph {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: 4px 10px;
     margin: 0 0 12px;
     --tone: var(--wf-text2);
@@ -324,11 +370,18 @@ export const panelStyles = css`
   .ph.tone-error {
     --tone: var(--wf-error);
   }
+  /* 0.7.1: a section's header icon says its state, in the hero tiles' colours (amber was grey here before). */
+  .ph.tone-warning {
+    --tone: var(--wf-warn);
+  }
   .ph.tone-success {
     --tone: var(--wf-ok);
   }
   .ph.tone-work {
     --tone: var(--wf-work);
+  }
+  .ph.tone-neutral {
+    --tone: var(--wf-neutral);
   }
   .ph-src {
     margin-left: 8px;
@@ -344,8 +397,10 @@ export const panelStyles = css`
     display: grid;
     place-items: center;
     color: var(--tone);
-    background: color-mix(in srgb, var(--tone) 14%, transparent);
+    /* As a hero tile's icon (.k-icon). */
+    background: color-mix(in srgb, var(--tone) 16%, transparent);
     flex: none;
+    align-self: flex-start;
   }
   .ph-icon .icon {
     width: 18px;
@@ -355,6 +410,7 @@ export const panelStyles = css`
     flex: 1 1 auto;
     min-width: 0;
     margin: 0;
+    padding-block: max(0px, calc((28px - 1.3em) / 2));
     font-size: var(--wf-fs-l);
     font-weight: var(--wf-fw-medium);
     line-height: 1.3;
@@ -363,6 +419,17 @@ export const panelStyles = css`
     min-width: 0;
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
+  }
+  /* 0.7.1 (owner: never a ragged wrap): the count, the line and the button are one group at the header's right; on a
+     narrow panel the group wraps whole, as a row of its own (never one label alone under the title). */
+  .ph-x {
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 4px 10px;
+    min-width: 0;
   }
   .count {
     min-width: 22px;
@@ -798,6 +865,27 @@ export const panelStyles = css`
     grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
     gap: 10px;
   }
+  /* 0.7.1 (owner: rows whole, never one tile alone under a full row): columns by the number of tiles. */
+  .kpis.n2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpis.n3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kpis.n4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kpis.n5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  @container (max-width: 900px) {
+    .kpis.n4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .kpis.n5 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
   .kpi {
     display: grid;
     /* Rows from the top: a tile without a line keeps its value level with the others (0.6.5). */
@@ -819,9 +907,10 @@ export const panelStyles = css`
     border-color: var(--tone);
     box-shadow: inset 0 0 0 1px var(--tone);
   }
+  /* 0.7.1 (owner: same places): the icon level with the title's first line, also when the title takes two. */
   .k-top {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
@@ -842,6 +931,7 @@ export const panelStyles = css`
     height: 14px;
   }
   .k-title {
+    margin-top: 2px;
     overflow-wrap: anywhere;
   }
   .k-value {
@@ -860,6 +950,37 @@ export const panelStyles = css`
     color: var(--wf-text2);
     line-height: 1.35;
     overflow-wrap: anywhere;
+  }
+  /* QA 0.7.1: a part of the line ("Device health") moves to the next line whole, never "Device / health"; one wider
+     than the tile wraps inside itself (never cut). */
+  .k-part {
+    display: inline-block;
+    max-width: 100%;
+  }
+  /* 0.7.1 (owner: straight): a row of tiles shares its rows (subgrid: title, value, line), so a title on two lines in
+     one tile keeps every value and line of the row at the same height; the host's bars take the value and line rows. */
+  @supports (grid-template-rows: subgrid) {
+    .kpis > .kpi {
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      align-content: normal;
+      row-gap: 3px;
+    }
+    .kpis > .kpi > .k-top {
+      grid-row: 1;
+    }
+    .kpis > .kpi > .k-value {
+      grid-row: 2;
+      align-self: start;
+    }
+    .kpis > .kpi > .k-sub {
+      grid-row: 3;
+      align-self: start;
+    }
+    .kpis > .host-tile > .hbars {
+      grid-row: 2 / span 2;
+      align-self: start;
+    }
   }
   .active-filter {
     display: flex;
@@ -909,10 +1030,42 @@ export const panelStyles = css`
     overflow-wrap: anywhere;
   }
   /* 0.7: never cut: the line wraps whole. */
+  /* 0.7.1: a certificate monitor folded into its site's row: one line under it, its name a link to its dialog. */
+  .att-fold {
+    margin: 0 0 8px 56px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
+  }
+  /* 0.7.1 (owner: nothing overlapping): the row gives the line its room (no negative margin over the row). */
+  .att-row:has(> .att-fold) > .att-main > .att-hit {
+    padding-bottom: 6px;
+  }
+  .att-fold .linkish {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    cursor: pointer;
+    text-align: start;
+  }
+  .att-fold .linkish:hover {
+    text-decoration: underline;
+  }
+  .att-fold .linkish:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
   .att-sum {
     font-size: var(--wf-fs-s);
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
     overflow-wrap: anywhere;
+  }
+  /* 0.7.1 QA batch 9: held after a restart: grey "Checking after restart · 0 of 5 devices back" (not judged yet). */
+  .att-sum.pend {
+    color: var(--wf-text2);
   }
   .since {
     font-size: var(--wf-fs-s);
@@ -929,6 +1082,75 @@ export const panelStyles = css`
     align-items: center;
     gap: 2px;
     flex: none;
+  }
+  /* 0.7.1 QA batch 10 (owner: straight columns): one set of columns for the rows that can show a time: icon, words,
+     time, the fold's arrow, the buttons (subgrid). Every time ends at the same x inside the 900 px cap, whatever
+     follows it on its row (an arrow or not, buttons beside or under). Where the time goes under the words (a panel
+     up to 540 px), and in a browser without subgrid, each row keeps its own line. Rows that never show a time (the
+     home waiting for a slot, "can't check") keep their own line too, so their wider buttons don't move the column. */
+  @supports (grid-template-columns: subgrid) {
+    @container (min-width: 541px) {
+      .att {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+        column-gap: 12px;
+      }
+      .att > li {
+        grid-column: 1 / -1;
+        min-width: 0;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) {
+        display: grid;
+        grid-template-columns: subgrid;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) > * {
+        grid-column: 1 / -1;
+        min-width: 0;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) > .att-main {
+        display: grid;
+        grid-template-columns: subgrid;
+        column-gap: 12px;
+        align-items: center;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) .att-hit {
+        grid-column: 1 / 5;
+        display: grid;
+        grid-template-columns: subgrid;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) .att-hit > .status-icon {
+        grid-column: 1;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) .att-hit > .att-text {
+        grid-column: 2;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) .att-hit > .since {
+        grid-column: 3;
+        justify-self: end;
+      }
+      .att > .att-row:not(.slot-row):not(.cant-row) .att-hit > .chev {
+        grid-column: 4;
+      }
+      /* The buttons 4 px after the row's hit area, as before (the column gap is the words' 12 px). */
+      .att > .att-row:not(.slot-row):not(.cant-row) .att-actions {
+        grid-column: 5;
+        justify-content: flex-end;
+        margin-inline-start: -8px;
+      }
+    }
+    /* An incident's chip and buttons on a line of their own under the words (see "narrow"): its hit spans the row,
+       its time stays in the column. */
+    @container (min-width: 541px) and (max-width: 960px) {
+      .att > .att-row.heavy > .att-main > .att-hit {
+        grid-column: 1 / -1;
+      }
+      .att > .att-row.heavy > .att-main > .att-actions {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-start;
+        margin-inline-start: 0;
+      }
+    }
   }
   /* 0.5.0: Ignored & paused. */
   .sil-group {
@@ -1098,9 +1320,11 @@ export const panelStyles = css`
   }
 
   /* ---------------- home health ---------------- */
+  /* Columns of at least --wmin; tidy-grid.ts then balances the rows and keeps "see all" whole. */
   .wgrid {
+    --wmin: 156px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--wmin), 1fr));
     gap: 8px;
   }
   /* QA: icon and words side by side; an incident's chip on its own line across the whole tile (under the icon too),
@@ -1125,6 +1349,47 @@ export const panelStyles = css`
   }
   .wtile:hover {
     background: var(--wf-hover);
+  }
+  /* 0.7.1: Device health's tile with "42 batteries · see all" under it: one tile, two buttons (never nested). */
+  .wcell.has-link {
+    display: flex;
+    flex-direction: column;
+  }
+  .wcell.has-link .wtile {
+    flex: 1;
+    height: auto;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .wlink {
+    padding: 6px 10px 8px 54px;
+    border: 1px solid var(--wf-divider);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    background: transparent;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    font: inherit;
+    font-size: var(--wf-fs-s);
+    text-align: start;
+    cursor: pointer;
+    overflow-wrap: break-word;
+  }
+  .wlink.tone-error,
+  .wlink.tone-warning {
+    background: color-mix(in srgb, var(--tone) 8%, transparent);
+    border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+  }
+  .wlink:hover,
+  .wlink:hover .part {
+    text-decoration: underline;
+  }
+  /* Each part whole: the line breaks between "2 batteries ·" and "see all" (a part wider than the line still wraps). */
+  .wlink .part {
+    display: inline-block;
+  }
+  .wlink:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
   .wtile.tone-error,
   .wtile.tone-warning {
@@ -1158,6 +1423,10 @@ export const panelStyles = css`
   .ws.pend {
     white-space: normal;
   }
+  /* 0.7.1: "· Alerts off in WatchFor" after a problem: muted, never the problem's colour. */
+  .ws .woff {
+    color: var(--wf-text2);
+  }
   .wtile.tone-error .ws {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
   }
@@ -1167,6 +1436,57 @@ export const panelStyles = css`
     .wtile {
       align-items: start;
       align-content: start;
+    }
+  }
+  /* 0.7.1, straight and tidy: tiles in a row line up. Each tile starts at the top; a row of tiles shares its rows
+     (subgrid: name, line, chip, "see all"), so every icon, name, line and chip sits at the same height as its
+     neighbours', and every tile of a row is as tall. Without subgrid (an old browser): top-aligned. */
+  .wtile {
+    align-items: start;
+    align-content: start;
+  }
+  @supports (grid-template-rows: subgrid) {
+    /* The grid's 8 px between rows of tiles; none inside a tile (its own gap). */
+    .wgrid > li,
+    .wgrid > li.wcell.has-link {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .wgrid > li > .wtile {
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+      height: auto;
+      min-height: 0;
+    }
+    .wgrid > li.wcell.has-link > .wtile {
+      grid-row: 1 / 4;
+    }
+    .wgrid > li > .wlink {
+      grid-row: 4;
+    }
+    .wtile > .wt {
+      display: contents;
+    }
+    .wtile > .status-icon {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+    .wtile .wn {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: start;
+    }
+    .wtile .ws {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
+    }
+    .wtile > .wi {
+      grid-row: 3;
+      margin-top: 6px;
     }
   }
 
@@ -1208,6 +1528,55 @@ export const panelStyles = css`
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
     gap: 8px;
+  }
+  /* 0.7.1: every tile of a row as tall as the row; with subgrid its name and line at the same heights too. */
+  .mgrid > li > .mtile {
+    height: 100%;
+  }
+  @supports (grid-template-rows: subgrid) {
+    .mgrid > li {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .mgrid > li > .mtile {
+      display: grid;
+      grid-row: 1 / -1;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: subgrid;
+      align-items: start;
+      row-gap: 0;
+      height: auto;
+      min-height: 0;
+    }
+    .mgrid > li > .mtile > .mt-main {
+      display: contents;
+    }
+    .mgrid > li > .mtile > .dot,
+    .mgrid > li > .mtile > .mt-side {
+      grid-row: 1 / -1;
+      align-self: center;
+    }
+    .mgrid > li > .mtile .mt-name {
+      grid-column: 2;
+      grid-row: 1;
+      position: relative;
+      z-index: 1;
+    }
+    .mgrid > li > .mtile .mt-meta {
+      grid-column: 2;
+      grid-row: 2;
+      position: relative;
+      z-index: 1;
+    }
+    .mgrid > li > .mtile > .mt-side {
+      grid-column: 3;
+    }
+    .mgrid > li > .mtile > .mt-spark {
+      grid-row: 1 / -1;
+      grid-column: 1 / -1;
+    }
   }
   .mtile {
     position: relative;
@@ -1421,16 +1790,36 @@ export const panelStyles = css`
     gap: 10px;
     flex: none;
   }
+  /* 0.7.1 QA: at least 64 px, wider when the language's label needs it (its widest, "Datenträger 100 %", is laid unseen
+     under the label: the same width in every row, so CPU, RAM and Disk keep their columns). */
   .hb {
-    width: 64px;
+    min-width: 64px;
     display: grid;
     gap: 3px;
     font-size: 11px;
     color: var(--wf-text2);
   }
+  /* 0.7.1 (owner: text left, numbers right): "CPU" at the bar's start, "42 %" at its end. */
+  .hb-l,
+  .hb-g {
+    grid-area: 1 / 1;
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .hb-g {
+    visibility: hidden;
+  }
+  .hb-t {
+    grid-area: 2 / 1;
+  }
   .hb b {
     color: var(--wf-text);
     font-weight: 500;
+  }
+  .hb.none {
+    visibility: hidden;
   }
   .hb-t {
     height: 4px;
@@ -1557,8 +1946,11 @@ export const panelStyles = css`
     display: grid;
     gap: 8px;
   }
+  /* Wider than that, a translation still longer than these: the buttons wrap under the text as one group (at the
+     right), never squeezing it below 260 px. */
   .inc-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     padding: 10px 12px;
@@ -1571,7 +1963,8 @@ export const panelStyles = css`
     height: 34px;
   }
   .inc-text {
-    flex: 1;
+    /* Never under its icon on a very narrow phone. */
+    flex: 1 1 min(260px, calc(100% - 46px));
     min-width: 0;
     display: grid;
     gap: 1px;
@@ -1581,7 +1974,8 @@ export const panelStyles = css`
     font-weight: var(--wf-fw-medium);
   }
   .inc-src,
-  .inc-why {
+  .inc-why,
+  .inc-hold {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
   }
@@ -1594,6 +1988,59 @@ export const panelStyles = css`
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
+    margin-left: auto;
+  }
+  /* 0.7.1 QA batch 10 (owner: straight columns): beside the words (a panel over 960 px), every incident's time, chip
+     and buttons in one set of columns (subgrid): an acknowledged one (a shorter chip, no Acknowledge) no longer moves
+     its time. The widest group (English, not acknowledged: about 550 px) still leaves the words 260 px at 961 px.
+     Under the words (960 px and less) and without subgrid, as before. */
+  @supports (grid-template-columns: subgrid) {
+    @container (min-width: 961px) {
+      .incs {
+        grid-template-columns: auto minmax(0, 1fr) repeat(6, auto);
+        column-gap: 8px;
+      }
+      .incs > .inc-row {
+        display: grid;
+        grid-template-columns: subgrid;
+        grid-column: 1 / -1;
+        column-gap: 8px;
+      }
+      .incs > .inc-row > .status-icon {
+        grid-column: 1;
+      }
+      /* 12 px from the icon and from the time, as before (the columns' gap is the buttons' 8 px). */
+      .incs > .inc-row > .inc-text {
+        grid-column: 2;
+        margin-inline: 4px;
+      }
+      .incs > .inc-row > .inc-side {
+        grid-column: 3 / -1;
+        display: grid;
+        grid-template-columns: subgrid;
+        margin-left: 0;
+      }
+      .incs > .inc-row > .inc-side > .since {
+        grid-column: 1;
+        justify-self: end;
+      }
+      .incs > .inc-row > .inc-side > .chip {
+        grid-column: 2;
+        justify-self: start;
+      }
+      .incs > .inc-row > .inc-side > button.btn:not(.text) {
+        grid-column: 3;
+      }
+      .incs > .inc-row > .inc-side > button.btn.text {
+        grid-column: 4;
+      }
+      .incs > .inc-row > .inc-side > .icon-btn {
+        grid-column: 5;
+      }
+      .incs > .inc-row > .inc-side > .go-wf {
+        grid-column: 6;
+      }
+    }
   }
   .chip.inc .inc-state {
     font-weight: 400;
@@ -1669,20 +2116,58 @@ export const panelStyles = css`
   }
 
   /* ---------------- narrow ---------------- */
-  @container (max-width: 760px) {
+  /* 0.7.1 (QA on real HA): an incident's chip and buttons take about 450–610 px; beside them in a panel under about
+     960 px the name and summary were squeezed to a word a line. Below that the row's text keeps the width (at least
+     about 260 px left for it at 961 px) and the chip and buttons go under it. */
+  @container (max-width: 960px) {
     /* Name and summary keep the full width; the incident's chip and buttons wrap below. */
     .att-row.heavy .att-main {
       flex-wrap: wrap;
     }
     .att-row.heavy .att-hit {
       flex-basis: 100%;
+      padding-bottom: 2px;
     }
+    /* 0.7.1 (owner: straight, nothing overlapping): under the text as one group from its left edge, the same gap
+       between each. */
     .att-row.heavy .att-actions {
       width: 100%;
-      justify-content: flex-end;
-      margin-top: -8px;
-      padding-bottom: 6px;
+      box-sizing: border-box;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      column-gap: 8px;
+      padding: 0 0 8px 56px;
     }
+    /* An open incident likewise: its text keeps the width (it was squeezed beside the buttons); when, the state and
+       the buttons under it as one group from its left edge, the same gap between each. */
+    .inc-row {
+      flex-wrap: wrap;
+    }
+    .inc-side {
+      width: 100%;
+      box-sizing: border-box;
+      justify-content: flex-start;
+      padding-left: 46px;
+      margin-left: 0;
+    }
+  }
+  /* 0.7.1 (owner: never a ragged wrap): narrower, when and the state on one line, the buttons on the next (all on
+     one line under the text needs about 650 px). */
+  @container (max-width: 720px) {
+    .inc-side {
+      row-gap: 0;
+    }
+    .inc-side::before {
+      content: "";
+      flex-basis: 100%;
+      order: 1;
+    }
+    .inc-side > :not(.since):not(.chip) {
+      order: 2;
+      margin-top: 6px;
+    }
+  }
+  @container (max-width: 760px) {
     .hero-top {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -1700,6 +2185,30 @@ export const panelStyles = css`
     .kpis {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
+    }
+    .kpis.n3,
+    .kpis.n4,
+    .kpis.n5 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* 0.7.1 (owner: never one alone under a full row): an odd last tile takes the whole row. */
+    .kpis > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    /* 0.7.1 (owner: a chip is one line): an incident's chip on a line of its own (whole), its buttons under it. */
+    .att-row.heavy .att-actions {
+      row-gap: 0;
+    }
+    .att-row.heavy .att-actions::before {
+      content: "";
+      flex-basis: 100%;
+      order: 1;
+    }
+    .att-row.heavy .att-actions > :not(.chip) {
+      order: 2;
+    }
+    .att-row.heavy .att-actions > .chip.inc {
+      margin-bottom: 6px;
     }
     .kpi {
       padding: 10px 12px;
@@ -1752,11 +2261,22 @@ export const panelStyles = css`
     .ctable .c-mob {
       display: block;
     }
-    .inc-row {
-      flex-wrap: wrap;
+    /* 0.7.1: ↗ as in Needs attention (its words in its tooltip and for screen readers). */
+    .inc-side > .go-wf {
+      width: 32px;
+      min-height: 32px;
+      padding: 0;
+      border-radius: 50%;
+      box-shadow: none;
+      color: var(--wf-text2);
     }
-    .inc-side {
-      width: 100%;
+    .inc-side > .go-wf .lbl {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
     }
     .dev-list,
     .still {

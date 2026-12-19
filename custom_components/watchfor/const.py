@@ -15,7 +15,7 @@ from .api.client import normalize_server, same_origin
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.7.0"
+VERSION: Final = "0.7.1"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -351,6 +351,14 @@ FULL_REFRESH_INTERVAL: Final = timedelta(minutes=5)
 PLAN_REFRESH: Final = timedelta(hours=1)
 METRICS_REFRESH_INTERVAL: Final = timedelta(minutes=5)
 MAINTENANCE_REFRESH_INTERVAL: Final = timedelta(minutes=15)
+# 0.7.1: the urgency WatchFor alerts the home's checks with (GET
+# /homes/{id}/alerting) is read this often, and after an incident event.
+HOME_ALERTING_REFRESH: Final = timedelta(minutes=5)
+# 0.7.1 review: that read runs beside the poll (never holding it), once at a
+# time, as one request with no retries and at most this long; an incident
+# event of this home reads it again at most once a minute.
+HOME_ALERTING_TIMEOUT: Final = timedelta(seconds=10)
+HOME_ALERTING_FORCE_GAP: Final = timedelta(seconds=60)
 # Certificate and domain expiry from a monitor's own page (all plans): each
 # monitor is re-read every few hours, a few monitors per poll.
 DETAIL_REFRESH_INTERVAL: Final = timedelta(hours=6)

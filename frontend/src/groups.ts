@@ -1,6 +1,8 @@
 /* Pure helpers for the v2 dashboard: monitor families, watch icons + details, expiries, "since" labels. */
 
-import { toMillis } from "./format";
+import { relativeTime, toMillis } from "./format";
+import { cantCheckStrings } from "./cant-check-i18n";
+import { NBSP } from "./nbsp";
 import type { Strings } from "./i18n";
 import type { StatusPayload, WfMonitor, WfWatch, WfWatchItem } from "./types";
 
@@ -102,6 +104,7 @@ export type DetailKind =
   | "recorder"
   | "restarts"
   | "backup"
+  | "coordinator"
   | "entity"
   | "stale"
   | "problem";
@@ -130,9 +133,15 @@ export interface DetailItem {
   deviceIds?: string[];
   /**
    * 0.7: a System health row without a config entry (the recorder, unexpected restarts, a reboot required): its state
-   * in words, one more line about what to do, and its own icon.
+   * in words, one more line about what to do, and its own icon. Shown as it is: never a code.
    */
   state?: string | null;
+  /**
+   * QA 0.7.1 (rc): the integration's state code of a Backups, Zigbee coordinator or battery row ("not_set_up",
+   * "too_old", "offline", "no_entity", "low"). Never shown as it is: its words are backupWords / coordinatorWords and,
+   * for one row, row-words.ts. It sat in `state`, and the dialog printed "too_old" / "no_entity" on the row.
+   */
+  code?: string | null;
   note?: string | null;
   icon?: string | null;
   /** 0.7, a watch that can't check: its sensors that can't report (Ignore offers to stop counting them). */
@@ -148,6 +157,160 @@ export interface WatchDetails {
   total: number;
   /** Names known for fewer problems than counted (the reason text lists at most a few). */
   partial: boolean;
+  /**
+   * QA 0.7.1: how WatchFor alerts on the watch now (its item's severity): false (a warning) says its plain counts as
+   * "1 needs attention", never "1 problem": "problem" is for critical only, as the Home health tile's word. Unset
+   * (no item to ask): as before.
+   */
+  critical?: boolean;
+}
+
+/** The watch's details with how WatchFor alerts on it now (see ``WatchDetails.critical``). */
+export function withSeverity(d: WatchDetails | null, critical: boolean): WatchDetails | null {
+  return d ? { ...d, critical } : d;
+}
+
+/** Counts that only say "problem" (a watch of your own, Backups, the Zigbee coordinator): the severity-aware words then. */
+const PLAIN_KINDS: ReadonlySet<DetailKind> = new Set<DetailKind>(["backup", "coordinator", "entity", "stale", "problem"]);
+
+/**
+ * What the words from a state code may say beyond the code: `now` for a time ago ("last backup 3 d ago"), `time` (a
+ * clock time in the user's format) for since when ("Zigbee2MQTT Bridge offline since 18:59"). Without `time` the
+ * same words without it: the Home health tile's short form.
+ */
+export interface DetailWordsCtx {
+  now?: number | undefined;
+  lang?: string | undefined;
+  time?: ((value: number) => string | null) | undefined;
+}
+
+function countWord(d: WatchDetails, k: DetailKind, t: Strings, c: DetailWordsCtx): string {
+  const n = d.counts[k] ?? 0;
+  // Backups and the Zigbee coordinator say what is wrong, from their items' state codes; an older integration (no
+  // code) as before.
+  const said = k === "backup" ? backupWords(d, t, c.now) : k === "coordinator" ? coordinatorWords(d, t, c) : null;
+  if (said) return said;
+  return d.critical === false && PLAIN_KINDS.has(k) ? t.needAttention(n) : t.detailCount(k, n);
+}
+
+/** The state codes of the Zigbee coordinator's items (zigbee.py coordinator_status), each with words of its own. */
+export const COORDINATOR_CODES = ["offline", "unavailable", "mqtt_not_loaded", "no_entity", "not_loaded", "repair"] as const;
+
+/** A code's words, mid-sentence, without the time (describe.py zigbee_<code>, the status part, the integration as written). */
+function coordinatorSaid(code: string | null | undefined, name: string, t: Strings): string | null {
+  switch (code) {
+    case "offline":
+      return t.coordinatorOffline(name);
+    case "unavailable":
+      return t.coordinatorUnavailable(name);
+    case "mqtt_not_loaded":
+      return t.coordinatorMqttNotLoaded(name);
+    case "no_entity":
+      return t.coordinatorNoEntity(name);
+    case "not_loaded":
+      return t.coordinatorNotLoaded(name);
+    case "repair":
+      return t.coordinatorRepair(name);
+    default:
+      return null;
+  }
+}
+
+/**
+ * QA 0.7.1 batch 10 (stage): the Zigbee coordinator in words from its items' state codes (zigbee.py), each coordinator
+ * by its name, with since when it is down where its row says (every code but repair: watches.py keeps the time it went
+ * down): "Zigbee2MQTT Bridge offline since 18:59", "Zigbee2MQTT Bridge: no status from Zigbee2MQTT since 18:59",
+ * "Zigbee2MQTT Bridge: MQTT integration not running since 18:59", "Zigbee2MQTT Bridge: Connection state sensor missing
+ * or disabled since 18:59", "ZHA not running since 18:59", "ZHA reports a problem". It said "Zigbee coordinator — 1
+ * needs attention". The time always comes last, so the Home health tile's words (without it) are the start of these.
+ * Null when one has no code (an older integration) or one this card doesn't know: the count then, as before.
+ */
+export function coordinatorWords(d: WatchDetails, t: Strings, c: DetailWordsCtx = {}): string | null {
+  const items = d.items.filter((x) => x.kind === "coordinator");
+  if (!items.length || items.length !== (d.counts.coordinator ?? 0)) return null;
+  const cs = cantCheckStrings(c.lang);
+  const words: string[] = [];
+  for (const x of items) {
+    const said = coordinatorSaid(x.code, x.name, t);
+    if (!said) return null;
+    words.push(withSince(said, x, cs, c));
+  }
+  return words.join(" · ");
+}
+
+/** "… since 18:59", the time kept together on a line (as a held alarm's "offline since 03:57 PM"); as is without it. */
+function withSince(said: string, x: Pick<DetailItem, "sinceMs">, cs: ReturnType<typeof cantCheckStrings>, c: DetailWordsCtx): string {
+  const at = c.time && x.sinceMs !== null ? c.time(x.sinceMs) : null;
+  return at ? `${said} ${cs.since(at).replace(/ /g, NBSP).replace(new RegExp(`,${NBSP}`, "g"), ", ")}` : said;
+}
+
+/**
+ * QA 0.7.1 (rc): one Backups or Zigbee coordinator row's words, for its own row in the watch's dialog (the name is
+ * beside them): "Last backup 6 d ago", "Automatic backups not set up", "Offline since 22:29", "Connection state sensor
+ * missing or disabled since 22:29" (the coordinator's words less its name, which they start with). Mid-sentence, the
+ * row capitalizes them. Null for any other row, or a code this card doesn't know (the row then says what it said).
+ */
+export function codeWords(x: DetailItem, t: Strings, c: DetailWordsCtx = {}): string | null {
+  if (x.kind === "backup") return backupItemWords(x, t, c.now);
+  if (x.kind !== "coordinator") return null;
+  const said = coordinatorSaid(x.code, x.name, t);
+  if (!said) return null;
+  // Every coordinator's words start with its name ("Zigbee2MQTT Bridge offline", "Bridge : capteur …").
+  const bare = said.startsWith(x.name) ? said.slice(x.name.length).replace(/^\s*:\s*|^\s+/, "") : said;
+  return withSince(bare || said, x, cantCheckStrings(c.lang), c);
+}
+
+/**
+ * The codes whose reason from the integration says more than the card's words: what to check or where to look
+ * (describe.py zigbee_unavailable "— check that Zigbee2MQTT and the MQTT broker are running", zigbee_not_loaded "— is
+ * the Zigbee radio plugged in?", zigbee_repair "(Settings › Repairs)"). The others' reasons only say the status again.
+ */
+const COORDINATOR_ADVICE = new Set<string>(["unavailable", "not_loaded", "repair"]);
+
+/**
+ * QA 0.7.1 batch 10: the card says the coordinator's status in its own words; the integration's advice (bc8abe5) is
+ * then shown nowhere. Its reason, as the integration wrote it, for the dialog's one muted line under "What's wrong";
+ * null when a coordinator's reason only says its status again (offline, the MQTT integration not running, the sensor
+ * gone) or the watch has no coordinator row.
+ */
+export function coordinatorAdvice(w: Pick<WfWatch, "reason" | "items">): string | null {
+  // card_items sends only the rows that are down (a coordinator row is never "quiet").
+  const rows = (w.items ?? []).filter((x) => x.kind === "coordinator");
+  if (!rows.some((x) => COORDINATOR_ADVICE.has(x.state ?? ""))) return null;
+  return w.reason?.trim() || null;
+}
+
+/** The state codes Backups' item carries (watches.py, BackupWatch.evaluate). */
+export const BACKUP_CODES = ["not_set_up", "never", "failed", "too_old"] as const;
+
+/**
+ * QA 0.7.1 (real HA): Backups in words, mid-sentence, from its item's state code (watches.py): "automatic backups not
+ * set up", "no backup yet", "last backup failed", "last backup 3 d ago" (from its last success, as the card says a
+ * time ago). It said only "1 needs attention" in the hero, on the Home health tile, in Needs attention and on its own
+ * tile: the reason was lost. Null without a code (an older integration) or a code it doesn't know: the count then.
+ */
+export function backupWords(d: WatchDetails, t: Strings, now?: number): string | null {
+  const items = d.items.filter((x) => x.kind === "backup");
+  if (items.length !== 1 || (d.counts.backup ?? 0) !== 1) return null;
+  return backupItemWords(items[0]!, t, now);
+}
+
+/** A Backups row's words from its code (watches.py BackupWatch.evaluate); null without one it knows. */
+function backupItemWords(x: DetailItem, t: Strings, now?: number): string | null {
+  switch (x.code) {
+    case "not_set_up":
+      return t.backupNotSetUp;
+    case "never":
+      return t.backupNever;
+    case "failed":
+      return t.backupFailed;
+    case "too_old": {
+      const ago = now === undefined ? null : relativeTime(x.sinceMs, now, t);
+      return ago ? t.lastBackup(ago) : null;
+    }
+    default:
+      return null;
+  }
 }
 
 function kindOf(raw: string | null | undefined): DetailKind {
@@ -161,6 +324,8 @@ function kindOf(raw: string | null | undefined): DetailKind {
   if (k === "recorder") return "recorder";
   if (k === "restarts") return "restarts";
   if (k === "backup") return "backup";
+  // QA 0.7.1 batch 10: the Zigbee coordinator's own rows (a bridge offline), words from their state codes.
+  if (k === "coordinator") return "coordinator";
   if (k === "stale") return "stale";
   if (k === "entity") return "entity";
   return "problem";
@@ -224,7 +389,7 @@ export function parseReason(reason: string, now: number): WatchDetails | null {
         sinceMs = parseLocalTime(u[2]!, now);
       } else if (b && kind === "battery") {
         name = b[1]!;
-        value = `${b[2]} %`;
+        value = `${b[2]}${NBSP}%`;
       } else if (bl) {
         name = bl[1]!;
       }
@@ -264,7 +429,8 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
       .map((x) => {
         // An integration 0.7 batch 2 sent for the recorder (no config entry) is the recorder's own row.
         const kind = !x.entry_id && x.kind === "integration" && x.integration === "recorder" ? "recorder" : kindOf(x.kind);
-        const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;
+        // QA batch 10: the reading keeps its unit ("-5 °C" never wraps); display only.
+        const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? `${NBSP}${x.unit}` : ""}`;
         const item: DetailItem = {
           kind,
           name: x.name,
@@ -283,6 +449,9 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
           item.state = x.state;
           item.note = x.detail ?? null;
         }
+        // QA 0.7.1: Backups', the Zigbee coordinator's and a battery's state codes, read for their words (backupWords,
+        // coordinatorWords, row-words.ts), never in `state` (shown as it is).
+        if ((kind === "backup" || kind === "coordinator" || kind === "battery") && x.state) item.code = x.state;
         if (x.icon) item.icon = x.icon;
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
@@ -319,14 +488,27 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
   return null;
 }
 
-/** "23 devices offline · 3 low batteries". */
-export function detailSummary(d: WatchDetails, t: Strings): string {
+/**
+ * QA 0.7.1: what a failing watch of your own says, as the integration words it ("Hall door Contact: open"): its
+ * sensors by name with their reading. Its count ("1 problem") says nothing a headline doesn't already: "1 problem: Door
+ * or window left open — 1 problem". Null for a preset (it counts: "4 low batteries"), a watch not failing, or no words.
+ */
+export function ownWatchReason(w: Pick<WfWatch, "kind" | "state" | "reason">): string | null {
+  if (w.kind !== "custom" || String(w.state).toLowerCase() !== "failing") return null;
+  return w.reason?.trim() || null;
+}
+
+/**
+ * "23 devices offline · 3 low batteries". `c` for the words from a state code that say a time ago ("last backup 3 d
+ * ago") or since when ("Zigbee2MQTT Bridge offline since 18:59"; without `c.time`, "Zigbee2MQTT Bridge offline").
+ */
+export function detailSummary(d: WatchDetails, t: Strings, c: DetailWordsCtx = {}): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => t.detailCount(k, d.counts[k] ?? 0))
+    .map((k) => countWord(d, k, t, c))
     .join(" · ");
 }
 
-const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "backup", "stale", "entity", "problem"];
+const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "coordinator", "backup", "stale", "entity", "problem"];
 
 /**
  * "23 offline · 3 low batteries": the same, short enough for a tile's line (0.7: "23 devices offline · 3 l…" was cut
@@ -334,7 +516,7 @@ const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "i
  */
 export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n: number) => string): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : t.detailCount(k, d.counts[k] ?? 0)))
+    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : countWord(d, k, t, {})))
     .join(" · ");
 }
 
@@ -390,6 +572,11 @@ export interface Expiry {
   dedicated: boolean;
 }
 
+/** The host a certificate or domain belongs to ("shop.example.com" from "https://shop.example.com/x" or "…:443"). */
+function expiryHost(x: Pick<Expiry, "target" | "name">): string {
+  return String(x.target ?? x.name).replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").toLowerCase();
+}
+
 export function collectExpiries(payload: StatusPayload | undefined, opts: { entryId?: string | undefined; tags?: string[] }): Expiry[] {
   const out = new Map<string, Expiry>();
   const tags = (opts.tags ?? []).map((x) => x.toLowerCase());
@@ -435,14 +622,63 @@ export function collectExpiries(payload: StatusPayload | undefined, opts: { entr
     }
   }
   // An HTTP monitor and an SSL monitor of the same host report the same certificate: keep one (the SSL/RDAP one).
-  const host = (x: Expiry) => String(x.target ?? x.name).replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").toLowerCase();
   const best = new Map<string, Expiry>();
   for (const x of out.values()) {
-    const k = `${x.kind}|${host(x)}`;
+    const k = `${x.kind}|${expiryHost(x)}`;
     const cur = best.get(k);
     if (!cur || (x.dedicated && !cur.dedicated)) best.set(k, x);
   }
   return [...best.values()].sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
+}
+
+/** QA batch 8: a certificate or domain monitor that has not reported an expiry yet (listed as "No report yet"). */
+export type UnreportedExpiry = Omit<Expiry, "days" | "expiresAt">;
+
+const CERT_TYPES = new Set(["ssl", "tls", "certificate"]);
+const DOMAIN_TYPES = new Set(["rdap", "domain"]);
+
+/** A certificate (SSL) or domain (RDAP) monitor: its expiry is what it reports. */
+export function expiryMonitor(type: string | null | undefined): boolean {
+  const x = String(type ?? "").toLowerCase();
+  return CERT_TYPES.has(x) || DOMAIN_TYPES.has(x);
+}
+
+/**
+ * QA batch 8: the SSL / RDAP monitors with no expiry yet (just added, or WatchFor has not read it), by name. The
+ * Certificates & domains card lists them with "No report yet" instead of saying there are none.
+ */
+export function collectUnreportedExpiries(
+  payload: StatusPayload | undefined,
+  opts: { entryId?: string | undefined; tags?: string[] },
+  known: readonly Expiry[] = collectExpiries(payload, opts),
+): UnreportedExpiry[] {
+  const tags = (opts.tags ?? []).map((x) => x.toLowerCase());
+  // Another monitor of the same host already reports it (an HTTP monitor's certificate): that row says it.
+  const reported = new Set(known.map((x) => `${x.kind}|${expiryHost(x)}`));
+  const out: UnreportedExpiry[] = [];
+  for (const e of payload?.entries ?? []) {
+    if (opts.entryId && e.entry_id !== opts.entryId) continue;
+    for (const m of e.monitors ?? []) {
+      if (!m?.id) continue;
+      const type = String(m.type ?? "").toLowerCase();
+      const kind = CERT_TYPES.has(type) ? "certificate" : DOMAIN_TYPES.has(type) ? "domain" : null;
+      if (!kind || typeof (kind === "domain" ? m.domain_days_left : m.ssl_days_left) === "number") continue;
+      if (tags.length && !(m.tags ?? []).some((x) => tags.includes(String(x).toLowerCase()))) continue;
+      if (reported.has(`${kind}|${expiryHost({ target: m.target ?? null, name: m.name })}`)) continue;
+      out.push({
+        key: `${m.id}|${kind}`,
+        monitorId: m.id,
+        entryId: e.entry_id,
+        name: m.name,
+        kind,
+        target: m.target ?? null,
+        url: m.dashboard_url ?? null,
+        entityId: m.entity_id ?? null,
+        dedicated: true,
+      });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 export type ExpiryTone = "error" | "warning" | "success";

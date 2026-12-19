@@ -1,0 +1,11 @@
+{
+  "request": {
+    "type": "watchfor/watches/get",
+    "entry_id": "01JFAKE0000000000000000001",
+    "watch_id": "device_health"
+  },
+  "error": {
+    "code": "not_found",
+    "message": "No such watch"
+  }
+}
