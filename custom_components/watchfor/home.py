@@ -1763,6 +1763,14 @@ class HomeChannel:
     async def _async_put_checks_in_turn(self, *, force: bool) -> bool:
         locks: dict[str, asyncio.Lock] = self.hass.data.setdefault(DATA_CHECKS_LOCK, {})
         async with locks.setdefault(self.entry.entry_id, asyncio.Lock()):
+            if (
+                not force
+                and self._checks_retry_at is not None
+                and time.monotonic() < self._checks_retry_at
+            ):
+                # 0.7.1 review: queued behind a PUT that failed: the minute
+                # tick tries again after its wait (never at once, past a 429).
+                return False
             for _ in range(CHECKS_PUT_ROUNDS):
                 if self._stopped:
                     # Unloaded meanwhile: the new run sends its own list.
@@ -1783,16 +1791,28 @@ class HomeChannel:
                     await self.manager.client.put_home_checks(
                         self.home_id, defs, retries=0
                     )
-                except WatchForNotFoundError:
-                    await self._async_gone_if_token_gone()
-                    self._checks_later()
-                    return False
-                except WatchForRateLimitError as err:
-                    self._checks_later(err.retry_after)
-                    return False
                 except WatchForError as err:
-                    LOGGER.debug("Could not update the home's checks: %s", err.status)
-                    self._checks_later()
+                    if self._stopped:
+                        # 0.7.1 review: unloaded (or removed) meanwhile: the
+                        # next run tries again; never a Repairs issue about a
+                        # home being removed.
+                        return False
+                    if isinstance(err, WatchForNotFoundError):
+                        await self._async_gone_if_token_gone()
+                        self._checks_later()
+                    elif isinstance(err, WatchForRateLimitError):
+                        self._checks_later(err.retry_after)
+                    else:
+                        LOGGER.debug(
+                            "Could not update the home's checks: %s", err.status
+                        )
+                        self._checks_later()
+                    return False
+                if (
+                    self.hass.config_entries.async_get_entry(self.entry.entry_id)
+                    is None
+                ):
+                    # 0.7.1 review: removed meanwhile: nothing to keep it in.
                     return False
                 self._checks_backoff = 0.0
                 self._checks_retry_at = None

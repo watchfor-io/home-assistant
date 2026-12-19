@@ -137,6 +137,7 @@ from .sensors import (
 from .zigbee import (
     KIND_Z2M,
     KIND_ZHA,
+    NO_ENTITY,
     REPAIR,
     ZHA_DOMAIN,
     ZigbeeCoordinator,
@@ -179,6 +180,10 @@ MEMORY_WATCHES: Final = ("device_health", "system_health", "zigbee")
 # since the restart, for this long.
 BATTERY_MEMORY_MAX: Final = timedelta(days=7)
 BATTERY_MEMORY_REFRESH: Final = timedelta(hours=12)
+# 0.7.1 review: a last verdict held while a Zigbee coordinator can't speak for
+# its devices lasts this long at most (as a battery's last known level); then
+# they are "not checked".
+HELD_MAX: Final = BATTERY_MEMORY_MAX
 # An integration that fails to start counts as down (its devices can't
 # report) only if it ran within this long: an entry left behind after a
 # move (ZHA → Zigbee2MQTT) retries forever and is a leftover, not news.
@@ -1180,6 +1185,10 @@ class DeviceHealthEvaluator(Evaluator):
         # words or None, level, row).
         self._held_offline: dict[str, tuple[datetime, str, ReportItem | None]] = {}
         self._battery_verdicts: dict[str, tuple[str | None, str, ReportItem]] = {}
+        # 0.7.1 review (kept across reloads and restarts): the devices held
+        # offline at the last count; a binary battery's last state is kept in
+        # the memory's "binary" (a level in "batteries").
+        self._held_before: set[str] = set()
         # Since when each integration has been failing to start (this run).
         self._failing_since: dict[str, datetime] = {}
         # 0.6.5: an integration that can't reach its device is counted here
@@ -1227,6 +1236,7 @@ class DeviceHealthEvaluator(Evaluator):
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
         batteries = data.get("batteries")
+        binary = data.get("binary")
 
         def stamps(raw: object) -> dict[str, str]:
             return {
@@ -1251,6 +1261,12 @@ class DeviceHealthEvaluator(Evaluator):
             for device_id, at in offline.items()
             if (when := dt_util.parse_datetime(at)) is not None
         }
+        held = data.get("held")
+        self._held_before = (
+            {d for d in held if isinstance(d, str) and d in offline}
+            if isinstance(held, list)
+            else set()
+        )
         return {
             "loaded": stamps(data.get("loaded")),
             # 0.6.5: since when each integration has been failing (kept
@@ -1259,10 +1275,28 @@ class DeviceHealthEvaluator(Evaluator):
             # 0.7.1: the devices online at the last count, and since when the
             # offline ones are offline (a restart's hold ends once they're back).
             **(
-                {"online": sorted(before), "offline": offline}
+                {
+                    "online": sorted(before),
+                    "offline": offline,
+                    "held": sorted(self._held_before),
+                }
                 if before is not None
                 else {}
             ),
+            # 0.7.1 review: a binary battery's last state ("on": low), held
+            # while its Zigbee coordinator can't speak, also after a reload.
+            "binary": {
+                entity_id: [entry[0], entry[1]]
+                for entity_id, entry in (
+                    binary.items() if isinstance(binary, dict) else ()
+                )
+                if isinstance(entity_id, str)
+                and isinstance(entry, list)
+                and len(entry) == 2
+                and entry[0] in ("on", "off")
+                and isinstance(entry[1], str)
+                and dt_util.parse_datetime(entry[1]) is not None
+            },
             "batteries": {
                 entity_id: [float(entry[0]), entry[1]]
                 for entity_id, entry in (
@@ -1620,20 +1654,58 @@ class DeviceHealthEvaluator(Evaluator):
                     self._missing.discard(device_id)
         return len(watched - self._missing), len(watched)
 
-    def _remember_online(self, online: set[str], offline: dict[str, datetime]) -> None:
+    def _remember_online(
+        self, online: set[str], offline: dict[str, datetime], held: Iterable[str]
+    ) -> None:
         """Which devices are online, since when the others are offline (0.7.1).
 
         Never during a start's hold: what was online before it is what the
-        hold waits for (also after a reload inside it).
+        hold waits for (also after a reload inside it). 0.7.1 review: and
+        which offline ones are held while their coordinator can't speak.
         """
         stored = {
             "online": sorted(online),
             "offline": {d: since.isoformat() for d, since in sorted(offline.items())},
+            "held": sorted(held),
         }
         data = self.memory.data
         if any(data.get(k) != v for k, v in stored.items()):
             data.update(stored)
             self.memory.save()
+
+    def _held_row(
+        self, device_id: str, name: str, since: datetime
+    ) -> ReportItem | None:
+        """A device held offline after a reload or a restart: its row (0.7.1 review).
+
+        As when it went offline: its first entity that isn't about people or
+        places, offline since its kept stamp.
+        """
+        hass = self.hass
+        shown = next(
+            (
+                state
+                for entity_id, (owner, _, _) in self._entities.items()
+                if owner == device_id
+                and not is_sensitive(hass, entity_id)
+                and (state := hass.states.get(entity_id)) is not None
+            ),
+            None,
+        )
+        return (
+            None
+            if shown is None
+            else entity_item(
+                hass,
+                shown.entity_id,
+                kind=KIND_DEVICE,
+                ok=False,
+                name=name,
+                ha_state=shown,
+                state=shown.state,
+                since=since,
+            )
+        )
 
     def _starting(self, entry_id: str | None, now: datetime) -> bool:
         """An integration not loaded YET in the first minutes after a start.
@@ -1838,7 +1910,10 @@ class DeviceHealthEvaluator(Evaluator):
         zha: tuple[str, datetime] | None = None
         for coordinator in self._coordinators:
             status = coordinator_status(self.hass, coordinator)
-            if status.online is not False or status.detail == REPAIR:
+            # 0.7.1 review: a bridge whose connection state sensor is off
+            # (disabled) says nothing about its devices: they report as they
+            # are, never held nor left out.
+            if status.online is not False or status.detail in (REPAIR, NO_ENTITY):
                 self._down_since.pop(coordinator.key, None)
                 continue
             since = self._down_since.setdefault(coordinator.key, status.since or now)
@@ -1972,6 +2047,8 @@ class DeviceHealthEvaluator(Evaluator):
         for device_id, states in sorted(per_device.items()):
             if not states:
                 continue
+            # Judged as it is now: never held from the last count again.
+            self._held_before.discard(device_id)
             offline = all(s.state in bad_states for s in states)
             if any(real_state(s) for s in states):
                 online_now.add(device_id)
@@ -2182,8 +2259,13 @@ class DeviceHealthEvaluator(Evaluator):
             unavailable = [u for u in unavailable if u[2] not in grouped]
         self.abandoned = {info.domain: info for info, _ in abandoned}
 
-        def behind(device_id: str) -> bool:
-            return any(device_id in group for _, group in skipped.values())
+        # Each device a coordinator that can't speak hides: since when.
+        hidden_since = {d: since for since, group in skipped.values() for d in group}
+
+        def holds(device_id: str) -> bool:
+            # 0.7.1 review: its last verdict held for a week at most.
+            since = hidden_since.get(device_id)
+            return since is not None and now - since <= HELD_MAX
 
         # 0.7.1 QA batch 10: a device offline before its coordinator went
         # away stays offline (its last verdict) until it can say otherwise:
@@ -2191,8 +2273,22 @@ class DeviceHealthEvaluator(Evaluator):
         held_offline = {
             device_id: kept
             for device_id, kept in self._held_offline.items()
-            if behind(device_id) and device_id not in self.snoozed_devices
+            if holds(device_id) and device_id not in self.snoozed_devices
         }
+        # 0.7.1 review: also after a reload or a restart (held when the last
+        # count was stored, offline since its kept stamp).
+        for device_id in sorted(self._held_before - held_offline.keys()):
+            if (
+                holds(device_id)
+                and device_id not in self.snoozed_devices
+                and (stamp := self._offline_before.get(device_id)) is not None
+            ):
+                name = device_name(device_id, device_id)
+                held_offline[device_id] = (
+                    stamp,
+                    name,
+                    self._held_row(device_id, name, stamp),
+                )
         for device_id, (since, name, row) in held_offline.items():
             unavailable.append((since, name, device_id))
             if row is not None:
@@ -2209,10 +2305,10 @@ class DeviceHealthEvaluator(Evaluator):
         }
 
         # Every low battery (the 0.5 reason), and the split for the report:
-        # low ones with a level, low binary ones, critical ones.
+        # low ones (with a level or binary; 0.7.1 review: one list, so a
+        # held one can't land in the wrong one), critical ones.
         low: list[str] = []
-        low_numeric: list[str] = []
-        low_binary: list[str] = []
+        low_only: list[str] = []
         critical: list[str] = []
         batteries = 0
         levels: dict[str, list[Any]] = self.memory.data.setdefault("batteries", {})
@@ -2224,11 +2320,13 @@ class DeviceHealthEvaluator(Evaluator):
         hidden = 0
         hidden_judged = 0
         verdicts: dict[str, tuple[str | None, str, ReportItem]] = {}
+        binary: dict[str, list[Any]] = self.memory.data.setdefault("binary", {})
         for entity_id, (device_id, entry_id) in self._batteries.items():
-            hid = behind(device_id)
+            hid = device_id in hidden_since
             hidden += hid
             if (
                 hid
+                and holds(device_id)
                 and entity_id not in self.snoozed_batteries
                 and (last := self._battery_verdicts.get(entity_id)) is not None
             ):
@@ -2238,7 +2336,7 @@ class DeviceHealthEvaluator(Evaluator):
                 text, grade, row = verdicts[entity_id] = last
                 if text is not None:
                     low.append(text)
-                    (critical if grade == LEVEL_CRITICAL else low_binary).append(text)
+                    (critical if grade == LEVEL_CRITICAL else low_only).append(text)
                 items.append(row)
                 batteries += 1
                 hidden_judged += 1
@@ -2249,8 +2347,14 @@ class DeviceHealthEvaluator(Evaluator):
                 # A sleepy sensor not reported since the restart: its last
                 # known level, for a while. 0.7.1 QA: a level that isn't a
                 # number ("nan", "inf") is no reading too, never "fine" (and
-                # never remembered: it broke the whole evaluation).
-                known = levels.get(entity_id)
+                # never remembered: it broke the whole evaluation). 0.7.1
+                # review: a binary one behind a coordinator that can't speak:
+                # its last state (also after a reload or a restart).
+                known = (
+                    binary.get(entity_id)
+                    if hid and entity_id.startswith("binary_sensor.")
+                    else levels.get(entity_id)
+                )
                 at = dt_util.parse_datetime(known[1]) if known else None
                 if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
                     waiting = True
@@ -2307,9 +2411,7 @@ class DeviceHealthEvaluator(Evaluator):
                 grade = binary_battery_level(is_low, safety=safety)
                 if is_low:
                     low.append(describe.text(self.lang, "battery_item_low", name=name))
-                    (critical if grade == LEVEL_CRITICAL else low_binary).append(
-                        low[-1]
-                    )
+                    (critical if grade == LEVEL_CRITICAL else low_only).append(low[-1])
                 items.append(
                     entity_item(
                         hass,
@@ -2325,6 +2427,23 @@ class DeviceHealthEvaluator(Evaluator):
                 )
                 verdicts[entity_id] = (low[-1] if is_low else None, grade, items[-1])
                 hidden_judged += hid
+                # 0.7.1 review: its last state, kept as a level is (for when
+                # its coordinator can't speak, also after a reload).
+                seen = "on" if is_low else "off"
+                known = binary.get(entity_id)
+                at = dt_util.parse_datetime(known[1]) if known else None
+                if (
+                    not last_known
+                    and not hid
+                    and (
+                        known is None
+                        or at is None
+                        or known[0] != seen
+                        or now - at > BATTERY_MEMORY_REFRESH
+                    )
+                ):
+                    binary[entity_id] = [seen, now.isoformat()]
+                    remembered = True
                 continue
             # A finite level by now: one that isn't a number ("nan", "error")
             # took the no-reading path above (its last known level, or none).
@@ -2357,7 +2476,7 @@ class DeviceHealthEvaluator(Evaluator):
                     value=describe.format_number(round(value)),
                 )
                 low.append(text)
-                (critical if grade == LEVEL_CRITICAL else low_numeric).append(text)
+                (critical if grade == LEVEL_CRITICAL else low_only).append(text)
             items.append(
                 entity_item(
                     hass,
@@ -2379,15 +2498,17 @@ class DeviceHealthEvaluator(Evaluator):
         self._battery_verdicts = verdicts
 
         # Forget batteries no longer watched, and levels too old to use.
-        for entity_id in list(levels):
-            at = dt_util.parse_datetime(levels[entity_id][1])
-            if (
-                entity_id not in self._batteries
-                or at is None
-                or now - at > BATTERY_MEMORY_MAX
-            ):
-                del levels[entity_id]
-                remembered = True
+        stores: tuple[dict[str, list[Any]], ...] = (levels, binary)
+        for store in stores:
+            for entity_id in list(store):
+                at = dt_util.parse_datetime(store[entity_id][1])
+                if (
+                    entity_id not in self._batteries
+                    or at is None
+                    or now - at > BATTERY_MEMORY_MAX
+                ):
+                    del store[entity_id]
+                    remembered = True
         if remembered:
             self.memory.save()
         parts: list[str] = []
@@ -2472,7 +2593,19 @@ class DeviceHealthEvaluator(Evaluator):
             # "Hallway motion: 15 % · Front door: 12 %".
             parts.append(describe.join_problems(self.lang, sorted(low)))
         if not starting:
-            self._remember_online(online_now, offline_now)
+            # 0.7.1 review: what a coordinator that can't speak hides keeps its
+            # offline stamp (a reload or a restart meanwhile still knows it),
+            # and the held ones are marked so.
+            stamps = self.memory.data.get("offline")
+            for device_id in hidden_since:
+                if (hold := self._held_offline.get(device_id)) is not None:
+                    offline_now.setdefault(device_id, hold[0])
+                elif isinstance(stamps, dict) and isinstance(
+                    at := stamps.get(device_id), str
+                ):
+                    if (when := dt_util.parse_datetime(at)) is not None:
+                        offline_now.setdefault(device_id, when)
+            self._remember_online(online_now, offline_now, self._held_offline)
         waiting = waiting or devices_waiting or batteries_waiting
         # 0.7.1: also while a device online before the restart isn't back
         # (``back`` is known only then, and in the first minute).
@@ -2482,7 +2615,7 @@ class DeviceHealthEvaluator(Evaluator):
             offline_problems=problems - len(low),
             notes=tuple(notes),
             devices=len(per_device),
-            low=tuple(sorted(low_numeric + low_binary)),
+            low=tuple(sorted(low_only)),
             critical=tuple(sorted(critical)),
             batteries=batteries,
             hold=holding,

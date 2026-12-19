@@ -161,10 +161,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   opened when the bridge came back. Now a battery or a device behind the
   bridge keeps what it showed last while the bridge is away (a low battery
   stays low, an offline device stays offline), on the card and in what
-  WatchFor is told. With nothing else left to check, Device health is grey,
+  WatchFor is told, also through a reload or a restart of Home Assistant,
+  for up to a week. With nothing else left to check, Device health is grey,
   "While Zigbee2MQTT Bridge is offline, devices not checked: 5", never OK:
   "Checking" for the bridge's first 2 minutes, "Not checked" after them.
-  Your other devices are checked as before.
+  Your other devices are checked as before. A bridge whose connection state
+  sensor is turned off holds nothing: its devices are checked as they report.
 - **An open WatchFor dialog stays open** when an entity is renamed or added
   anywhere in Home Assistant. The WatchFor dashboard is rebuilt only when
   its layout changes (a section appears or goes) or your language does, and

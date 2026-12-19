@@ -523,6 +523,15 @@ async def test_memory_shapes_and_pruning(
             "loaded": {"old_entry": iso, "bad": 5, "when": "yesterday", 3: iso},
             # 0.6.5: since when an integration fails (the same shape).
             "failing": {"old_entry": iso, "bad": None},
+            # 0.7.1 review: a binary battery's last state ("on" or "off").
+            "binary": {
+                "binary_sensor.low": ["on", iso],
+                "binary_sensor.word": ["low", iso],
+                "binary_sensor.when": ["off", "yesterday"],
+                "binary_sensor.short": ["on"],
+                "binary_sensor.text": "on",
+                3: ["on", iso],
+            },
         },
     }
     system_key = memory_key("e2", "system_health")
@@ -539,11 +548,13 @@ async def test_memory_shapes_and_pruning(
         "loaded": {"old_entry": iso},
         "failing": {"old_entry": iso},
         "batteries": {battery: [55.0, iso], "sensor.gone": [10.0, iso]},
+        "binary": {"binary_sensor.low": ["on", iso]},
     }
     # Evaluated: the live level is remembered, a battery no longer watched goes;
     # so does an integration no longer watched, and ZHA (running) is stamped.
     health.evaluate(now)
     assert set(health.memory.data["batteries"]) == {battery}
+    assert health.memory.data["binary"] == {}
     assert health.memory.data["batteries"][battery][0] == 60.0
     assert health.memory.data["loaded"] == {zha.entry_id: iso}
     assert health.memory.data["failing"] == {}

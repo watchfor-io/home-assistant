@@ -1145,11 +1145,16 @@ async def test_check_sync_and_home_reads(
     # A 404 while homes are switched off (the token works): nothing changes,
     # the list is sent again later.
     mock_client.put_home_checks.side_effect = WatchForNotFoundError("x", status=404)
+    # The minute tick's turn (0.7.1 review: never before it, past a failure).
+    home._checks_retry_at = None
+    put_count = mock_client.put_home_checks.await_count
     await home.async_sync_checks()
+    assert mock_client.put_home_checks.await_count == put_count + 1
     assert home.active
     assert home._checks_retry_at is not None
     # The home gone while syncing (the token is gone too): removed.
     home_ping.side_effect = WatchForError("gone", status=404)
+    home._checks_retry_at = None
     await home.async_sync_checks()
     await hass.async_block_till_done()
     assert entry.data[CONF_HOME]["removed"] is True
