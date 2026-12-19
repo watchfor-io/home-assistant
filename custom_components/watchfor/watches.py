@@ -2989,8 +2989,15 @@ class CustomEvaluator(Evaluator):
         # Sensors without any state (their integration turned off): since when.
         # The manager keeps it across reloads.
         self.unavailable_since: dict[str, datetime] = {}
+        # 0.7: sensors whose last real reading was the alarm (since when, and
+        # what it said). While such a sensor can't report, the alarm stands: a
+        # leak sensor that reported wet, then went silent, is still a leak,
+        # never "sensors gone". The manager keeps it across restarts.
+        self.alarm: dict[str, tuple[datetime, str]] = {}
         # Unavailable, not for long enough yet to count (for the card).
         self.quiet: list[str] = []
+        # 0.7: can't report, its last reading the alarm (the alarm stands).
+        self.held: list[str] = []
         # 0.7: sensors ignored while they can't report: for good, and until
         # they report again (None) or until a time; the manager is told when
         # a snooze ends (cant_check.py).
@@ -3193,6 +3200,7 @@ class CustomEvaluator(Evaluator):
                 [],
             )
             self.quiet = []
+            self.held = []
             self.covered_gone, self.covered_off = set(), set()
             return WatchResult(
                 None,
@@ -3223,6 +3231,14 @@ class CustomEvaluator(Evaluator):
         cant_items: list[str] = []
         # Unavailable, not long enough yet to count as "can't report".
         quiet: list[str] = []
+        # 0.7: can't report, its last reading the alarm: the alarm stands.
+        held: list[str] = []
+        # Ignored, turned off or no longer named: its held alarm goes with it.
+        # One not seen yet (a restart, its integration still loading) keeps it.
+        for entity_id in set(self.alarm) - set(status):
+            del self.alarm[entity_id]
+        for entity_id in set(self.alarm) & (set(ignored) | set(self.disabled)):
+            del self.alarm[entity_id]
         for entity_id in sorted(checked):
             state = self.hass.states.get(entity_id)
             item = self._check(entity_id, state, now, names[entity_id])
@@ -3243,6 +3259,23 @@ class CustomEvaluator(Evaluator):
                     self.unavailable_since[entity_id] = since
                 else:
                     since = self.unavailable_since.setdefault(entity_id, now)
+                if entity_id in self.alarm:
+                    # Its last reading was the alarm: that stands, at once and
+                    # for as long as it can't report ("…: wet — offline since
+                    # 14:02"); WatchFor keeps the alarm open, never "sensors gone".
+                    held.append(entity_id)
+                    items.append(
+                        describe.text(
+                            lang,
+                            "item_alarm_offline",
+                            item=self.alarm[entity_id][1] or names[entity_id],
+                            since=describe.text(
+                                lang, "since", time=describe.format_time(since, now)
+                            ),
+                        )
+                    )
+                    report.append(self._offline_item(entity_id, state, since))
+                    continue
                 if not self._cant_report_counts(since, now):
                     # Can't report yet, not long enough to count: not "OK".
                     quiet.append(entity_id)
@@ -3258,38 +3291,32 @@ class CustomEvaluator(Evaluator):
                         ),
                     )
                 )
-                report.append(
-                    private_item(
-                        kind=KIND_DEVICE, ok=False, name=self.name_of(entity_id)
-                    )
-                    if is_sensitive(self.hass, entity_id)
-                    else entity_item(
-                        self.hass,
-                        entity_id,
-                        kind=KIND_DEVICE,
-                        ok=False,
-                        name=self.name_of(entity_id),
-                        ha_state=state,
-                        state=STATE_UNAVAILABLE,
-                        since=since,
-                    )
-                )
+                report.append(self._offline_item(entity_id, state, since))
                 continue
             if item is None:
                 self._since.pop(entity_id, None)
                 self.unavailable_since.pop(entity_id, None)
+                # A real reading that is fine: no alarm to hold any more.
+                self.alarm.pop(entity_id, None)
                 report.append(
                     self._report_item(entity_id, state, ok=True, name=names[entity_id])
                 )
                 continue
             current.add(entity_id)
-            since = self._since.setdefault(entity_id, _since_default(spec, state, now))
+            # Back from offline still in alarm: the same alarm, from when it
+            # began (never OK again for "for N minutes", then a new alarm).
+            held_since = self.alarm[entity_id][0] if entity_id in self.alarm else None
+            since = self._since.setdefault(
+                entity_id, held_since or _since_default(spec, state, now)
+            )
             if now - since < timedelta(minutes=spec.for_minutes):
+                self.alarm.pop(entity_id, None)
                 report.append(
                     self._report_item(entity_id, state, ok=True, name=names[entity_id])
                 )
                 continue
             items.append(item)
+            self.alarm[entity_id] = (since, item)
             report.append(
                 self._report_item(
                     entity_id, state, ok=False, since=since, name=names[entity_id]
@@ -3297,10 +3324,13 @@ class CustomEvaluator(Evaluator):
             )
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
-        for entity_id in set(self.unavailable_since) - set(cant) - set(quiet):
+        for entity_id in (
+            set(self.unavailable_since) - set(cant) - set(quiet) - set(held)
+        ):
             del self.unavailable_since[entity_id]
-        self.cant_report = cant
+        self.cant_report = cant + held
         self.quiet = quiet
+        self.held = held
         checked -= set(quiet)
         removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
         notes = self._notes(lang, cant)
@@ -3585,6 +3615,25 @@ class CustomEvaluator(Evaluator):
             return []
         wait = max(GONE_GRACE, timedelta(minutes=self.spec.for_minutes))
         return sorted(e for e in absent if now - self.gone_since[e] >= wait)
+
+    def _offline_item(
+        self, entity_id: str, state: State | None, since: datetime
+    ) -> ReportItem:
+        """A sensor that can't report, as WatchFor's report lists it."""
+        if is_sensitive(self.hass, entity_id):
+            return private_item(
+                kind=KIND_DEVICE, ok=False, name=self.name_of(entity_id)
+            )
+        return entity_item(
+            self.hass,
+            entity_id,
+            kind=KIND_DEVICE,
+            ok=False,
+            name=self.name_of(entity_id),
+            ha_state=state,
+            state=STATE_UNAVAILABLE,
+            since=since,
+        )
 
     def _report_item(
         self,

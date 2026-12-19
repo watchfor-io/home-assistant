@@ -62,10 +62,13 @@ async def test_create_home_from_the_contract() -> None:
     home = await make_client(fake).create_home(request, idempotency_key="k1")
     assert seen[0]["json"] == request
     assert seen[0]["headers"]["Idempotency-Key"] == "k1"
-    assert home.state == "active"
+    # One mode (contract MANIFEST c1574ae5): a claim is accepted and ignored,
+    # so the answer is a fresh home waiting for its first report.
+    assert home.state == "waiting_first_report"
     assert home.ping_url.startswith("https://")
-    # One mode (0.7): a claim_result is no longer read; no counts here.
-    assert home.legacy_removed == 0
+    # One mode (0.7): a claim_result is no longer read; the answer says how
+    # many old per-watch monitors the server removed ("7 old monitors removed").
+    assert home.legacy_removed == 7
     assert home.legacy_paused == 0
     for raw in rest("create_home_response"):
         assert Home.from_api(raw).id

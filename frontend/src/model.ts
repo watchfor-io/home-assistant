@@ -534,6 +534,7 @@ export function summarize(
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.name.localeCompare(b.name));
   const issues = sortedAttention.slice(0, 3).map((i) => issueText(i, t, numberLocale, language));
   const moreIssues = Math.max(0, sortedAttention.length - 3);
+  const oneLead = counts.problem === 0 && counts.warning === 1 && sortedAttention.length === 1 && issues.length === 1;
 
   let tone: Tone;
   let headline: string;
@@ -545,7 +546,8 @@ export function summarize(
     headline = t.problems(counts.problem);
   } else if (counts.warning > 0) {
     tone = "warning";
-    headline = t.needAttention(counts.warning);
+    // QA: one thing: the thing itself ("Shop: SSL expires in 9 days"), never "1 needs attention".
+    headline = oneLead ? issues[0]! : t.needAttention(counts.warning);
   } else {
     const onlyMonitors = kinds.hosts === 0 && kinds.watches === 0;
     if (total === 0) {
@@ -574,7 +576,8 @@ export function summarize(
     tone,
     headline,
     detail: parts.join(" · "),
-    issues,
+    // Named in the headline already: not again under it.
+    issues: oneLead ? [] : issues,
     moreIssues,
     incidents,
     acked,

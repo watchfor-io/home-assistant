@@ -260,10 +260,10 @@ a sensor you turned off yourself is left out.
 
 A monitor paused in WatchFor (by you, or by Home Assistant for a waiting
 watch) gets no reports at all until it is resumed. The dashboard's
-**Ignored & paused** card lists everything silenced — muted until back
-online, ignored for good, waiting for a sensor, paused — and *Needs
-attention* reminds you once when something has been silenced for 30 days
-(7 for a device still offline). With Zigbee2MQTT's *Availability* off, a
+**Ignored & paused** card lists everything you ignored or that waits —
+ignored until back online, for 24 hours or for good, waiting for a sensor,
+paused — and *Needs attention* reminds you once when something has been
+ignored for 30 days (7 for a device still offline). With Zigbee2MQTT's *Availability* off, a
 calm tip offers to turn it on (only when you click it; Zigbee2MQTT then needs
 a restart, which WatchFor treats as planned).
 

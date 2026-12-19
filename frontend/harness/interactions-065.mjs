@@ -236,9 +236,9 @@ async function leaves(pg, name, path) {
   const pg = await open("scenario=owner&variant=sysint-start");
   const hh = card(pg, 2);
   const tile = ((await hh.locator("button.wtile", { hasText: "System health" }).textContent()) ?? "").replace(/\s+/g, " ");
-  check("start grace: the tile says Checking and from when", /Checking after restart, from \d{1,2}:\d{2}/.test(tile), tile);
+  check("start grace: the tile says when it checks again", /Checks again at \d{1,2}:\d{2}/.test(tile), tile);
   const sub = (await card(pg, 0).getByRole("button", { name: /^Home health/ }).locator(".k-sub").textContent()) ?? "";
-  check("…the Home health tile names it", /System health: checking after restart, from \d{1,2}:\d{2}/.test(sub), sub);
+  check("…the Home health tile names it", /System health: checks again at \d{1,2}:\d{2}/.test(sub), sub);
   check("…never 'waiting for first check' for it", !/waiting for first check/.test(sub));
   await hh.locator("button.wtile", { hasText: "System health" }).first().click();
   await pg.waitForTimeout(500);

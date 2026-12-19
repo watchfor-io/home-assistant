@@ -101,3 +101,43 @@ export function heroWords(language: string | undefined): HeroWords {
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code);
   return LANGS[exact ?? code.split("-")[0] ?? "en"] ?? LANGS.en!;
 }
+
+/** A monitor's host ("shop.maplestreet.studio" from "https://shop.maplestreet.studio/x" or "…:443"), lower-case. */
+export function hostOf(target: string | null | undefined): string {
+  const t = String(target ?? "").trim().toLowerCase();
+  return t.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").split(/[/?#]/)[0]!.replace(/:\d+$/, "");
+}
+
+export interface CertItem {
+  key: string;
+  /** A dedicated certificate monitor (its own tile under Certificates). */
+  dedicated: boolean;
+  /** Its certificate's host and days left, when that is (part of) what needs attention. */
+  host: string | null;
+  days: number | null;
+}
+
+/**
+ * QA: one certificate, said once. A dedicated certificate monitor whose host and days another item already names
+ * ("Shop — certificate expires in 9 days") is left out of the hero's list.
+ */
+export function withoutRepeatedCertificates<T>(items: readonly T[], cert: (i: T) => CertItem | null): T[] {
+  const named = new Set(
+    items
+      .map(cert)
+      .filter((c): c is CertItem => !!c && !c.dedicated && !!c.host && c.days !== null)
+      .map((c) => `${c.host}|${c.days}`),
+  );
+  return items.filter((i) => {
+    const c = cert(i);
+    return !(c && c.dedicated && c.host && c.days !== null && named.has(`${c.host}|${c.days}`));
+  });
+}
+
+/** QA: never the same noun twice: "shop.maplestreet.studio certificate" + "certificate expires …" → "shop.maplestreet.studio". */
+export function withoutRepeatedNoun(name: string, what: string): string {
+  const first = what.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (!first) return name;
+  const words = name.trim().split(/\s+/);
+  return words.length > 1 && words[words.length - 1]!.toLowerCase() === first ? words.slice(0, -1).join(" ") : name;
+}

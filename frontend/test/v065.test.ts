@@ -62,7 +62,8 @@ describe("never a bare Unknown (0.6.5)", () => {
     expect(pendingSentence(w, "System health", g, locale, now)).toBe(
       "Home Assistant just started. System health is judged from 19:42, so a restart can't raise a false alarm.",
     );
-    expect(pendingTileNote(w, "System health", g, locale, now)).toBe("System health: checking after restart, from 19:42");
+    // QA: "checks again at 19:42" (never "from 19:42").
+    expect(pendingTileNote(w, "System health", g, locale, now)).toBe("System health: checks again at 19:42");
     expect(pendingSentence(watch({ pending: "starting" }), "System health", g, locale, now)).toBe(
       "Home Assistant is still starting. System health is judged 5 minutes after it has started.",
     );

@@ -36,7 +36,9 @@ export function pendingShort(w: PendingWatch, g: GoneStrings, t: Strings): strin
 }
 
 /** A watch's state in one word or two: OK, Failing, or why there is no verdict yet. */
-export function watchStateWord(w: PendingWatch, state: string, t: Strings, g: GoneStrings): string {
+export function watchStateWord(w: PendingWatch, state: string, t: Strings, g: GoneStrings, tone?: string): string {
+  // QA: a failing watch shown amber (a warning: System health's restarts, the recorder) reads "Warning", never "Failing".
+  if (state === "failing" && tone === "warning") return t.severityWarning;
   if (state === "ok" || state === "failing") return t.watchState[state] ?? state;
   return pendingShort(w, g, t);
 }

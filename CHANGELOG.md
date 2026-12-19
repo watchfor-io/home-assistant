@@ -126,7 +126,11 @@ itself.
   first, in amber; the others are grey. WatchFor hears it as "sensors gone"
   (its gone rule and severity, warning by default), never as the watch's
   alarm: "Bathroom leak sensor offline". A watch with other sensors still
-  reporting stays OK and names the one that is offline.
+  reporting stays OK and names the one that is offline. A sensor whose last
+  reading was the alarm keeps it: a leak sensor that reported wet and then
+  went offline is still a leak ("Bathroom leak sensor: wet — offline since
+  14:02"), so its alarm stays open in WatchFor, also across a restart, until
+  the sensor reports dry again.
 - **One home per dashboard.** In an organization with several homes, each
   Home Assistant shows its own home and the organization's other monitors:
   other homes' problems no longer appear as yours (headline, incidents,
@@ -377,7 +381,7 @@ itself.
   Home health's footer says "7 ignored or paused · Review" (hidden when
   nothing is), and Review opens a dialog with the same rows and actions as
   before: Waiting for a sensor (Choose sensors), Paused in WatchFor
-  (Resume), Ignored for good (Count it again) and Muted until back online
+  (Resume), Ignored for good (Count it again) and Ignored until back online
   (Stop ignoring). The tiles still say "Waiting for a sensor".
 - **A device known only by its address reads "Unnamed device (0xa4c1…)".**
   The full address is in its tooltip.

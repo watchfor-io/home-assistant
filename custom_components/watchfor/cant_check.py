@@ -137,6 +137,11 @@ def cant_check_facts(
     (the watch holds its last verdict) outside a start or planned outage.
     Each sensor says how many watches check it (``uses``): ignoring it is for
     all of them, and the card's menu says so.
+
+    ``alarm_offline`` (0.7, only when there are some): sensors whose last
+    reading was the alarm and that can't report now. The watch stays failing
+    (its alarm stands); the card says "sensor offline since …" beside it,
+    never "can't check" and never an Ignore menu on an alarm.
     """
     evaluator = runner.evaluator
     if not isinstance(evaluator, CustomEvaluator):
@@ -155,7 +160,17 @@ def cant_check_facts(
         *evaluator.cant_report,
         *(evaluator.quiet if evaluator.counting(now) else ()),
     ]
+    held = [
+        {
+            "entity_id": entity_id,
+            "name": evaluator.name_of(entity_id),
+            "since": since[entity_id].isoformat(),
+        }
+        for entity_id in evaluator.held
+        if entity_id in since
+    ]
     return {
+        **({"alarm_offline": held} if held else {}),
         # Leak, smoke, door: the card nudges about these first.
         "safety": watch_group(hass, evaluator.spec) == GROUP_SAFETY,
         "cant_check": [

@@ -305,6 +305,13 @@ describe("summary", () => {
     expect(summarize(items, p, { tagsOrTypesFiltered: false }, en).headline).toBe("2 problems · 4 incidents open (1 acknowledged)");
     expect(summarize(items, p, { tagsOrTypesFiltered: true }, en).headline).toBe("2 problems · 2 incidents open (1 acknowledged)");
   });
+  it("one thing needing attention: the headline is the thing itself (QA)", () => {
+    const p: StatusPayload = { entries: [{ entry_id: "e", monitors: [m({ id: "a", name: "Shop API", status: "degraded" }), m({ id: "b" })] }] };
+    const s = summarize(collectItems(p, ALL), p, { tagsOrTypesFiltered: false }, en);
+    expect(s.tone).toBe("warning");
+    expect(s.headline).toBe("Shop API degraded");
+    expect(s.issues).toEqual([]);
+  });
   it("lists at most three issues", () => {
     const p: StatusPayload = { entries: [{ entry_id: "e", monitors: Array.from({ length: 5 }, (_, i) => m({ id: `${i}`, name: `S${i}`, status: "down" })) }] };
     const s = summarize(collectItems(p, ALL), p, { tagsOrTypesFiltered: false }, en);

@@ -159,6 +159,26 @@ export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string
     .join(" · ");
 }
 
+/**
+ * QA: the tiles' short form ("Disk 92% — over its limit"): the hero and Needs attention keep the whole sentence with
+ * the limit and the free space.
+ */
+export function hostProblemShort(view: HostView, hs: HostStrings, numLoc?: string, lang?: string): string {
+  const n = view.n;
+  const over = `${hs.overLimit.charAt(0).toLocaleLowerCase(lang)}${hs.overLimit.slice(1)}`;
+  return view.problems
+    .map((k) =>
+      k === "host_disk"
+        ? `${hs.disk} ${pctText(n.disk, numLoc, lang)} — ${over}`
+        : k === "host_cpu"
+          ? `${hs.cpu} ${pctText(n.cpu, numLoc, lang)} — ${over}`
+          : k === "host_memory"
+            ? `${hs.memory} ${pctText(n.mem, numLoc, lang)} — ${over}`
+            : `${hs.database} ${gbText(n.db, numLoc)} — ${over}`,
+    )
+    .join(" · ");
+}
+
 /** The headline's line under it: "Home Assistant host" (the free space is in the problem itself now). */
 export function hostProblemSub(_view: HostView, hs: HostStrings): string {
   return hs.title;

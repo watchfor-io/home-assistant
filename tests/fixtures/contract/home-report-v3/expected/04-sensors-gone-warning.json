@@ -389,6 +389,7 @@
  "judge": {
   "judged": true,
   "metrics": {
+   "home.check.leak.problem": 0,
    "home.check.leak.gone": 1,
    "home.check.smoke_gas_co.problem": 0,
    "home.check.smoke_gas_co.gone": 0,
@@ -404,6 +405,7 @@
    "home.check.system_health.gone": 0,
    "home.check.watch_3f9a1c2e5b7d.problem": 0,
    "home.check.watch_3f9a1c2e5b7d.gone": 0,
+   "home.check.watch_9c41d2e07a6b.problem": 0,
    "home.check.watch_9c41d2e07a6b.gone": 1,
    "home.checks.problem_count": 2
   },
@@ -412,7 +414,7 @@
     "key": "leak",
     "group": "safety",
     "status": "problem",
-    "problem": null,
+    "problem": 0,
     "gone": 1
    },
    {
@@ -468,7 +470,7 @@
     "key": "watch_9c41d2e07a6b",
     "group": "safety",
     "status": "problem",
-    "problem": null,
+    "problem": 0,
     "gone": 1
    }
   ],

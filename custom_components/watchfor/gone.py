@@ -232,6 +232,9 @@ class GoneSensors:
         # after a restart too: a sensor offline for an hour before it is
         # still offline for an hour, never hidden by the start's grace.
         evaluator.unavailable_since = self.memory.clock(self.memory.unavailable, key)
+        # 0.7: a sensor whose last reading was the alarm, then went silent: the
+        # alarm stands after a restart too (never "sensors gone").
+        evaluator.alarm = self.memory.alarm_facts(key)
 
     # ----------------------------------------------------- after evaluation
 
@@ -244,6 +247,7 @@ class GoneSensors:
             evaluator.covered,
             evaluator.unavailable_since,
         )
+        self.memory.set_alarm(runner.key, evaluator.alarm)
         self.memory.remember(
             self.hass,
             (e for e in evaluator.watched() if e not in evaluator.gone_since),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { barTone, gbText, holdText, hostMatches, hostNeedsAttention, hostNumbers, hostProblemSub, hostProblemText, hostViewOf, tileTone, verdictOf } from "../src/host";
+import { barTone, gbText, holdText, hostMatches, hostNeedsAttention, hostNumbers, hostProblemShort,
+  hostProblemSub, hostProblemText, hostViewOf, tileTone, verdictOf } from "../src/host";
 import { linePath, peakOf, statPoints } from "../src/host-dialog";
 import { HOST_LANGS, hostStrings } from "../src/host-i18n";
 import { hostChanges, hostDraft, hostDraftDirty, hostDraftValid, type HostSettings } from "../src/host-settings";
@@ -67,6 +68,9 @@ describe("verdicts and words", () => {
     // QA 2: the limit it crossed, the free space with it.
     expect(hostProblemText(v, hs)).toBe("Disk 92% full — over your 90% limit (2.4 GB free)");
     expect(hostProblemSub(v, hs)).toBe("Home Assistant host");
+    // QA: the tiles' short form.
+    expect(hostProblemShort(v, hs)).toBe("Disk 92% — over its limit");
+    expect(hostProblemShort(v, hostStrings("de"), "de", "de").replace(/\s/g, " ")).toBe("Datenträger 92 % — über der Grenze");
     expect(hostNeedsAttention(hostViewOf([entry({ ...disk, enabled: false })]))).toBe(false);
     expect(tileTone(hostViewOf([entry({ ...disk, enabled: false })])!)).toBe("neutral");
     expect(tileTone(hostViewOf([entry(host({ unavailable: "error" }))])!)).toBe("neutral");

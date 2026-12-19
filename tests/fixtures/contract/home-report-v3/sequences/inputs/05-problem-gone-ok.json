@@ -1,5 +1,5 @@
 {
- "description": "problem → gone keeps the problem incident open (the problem metric is absent while gone); ok → gone raises only the gone alert; ok resolves both.",
+ "description": "problem → gone resolves the problem incident (a gone check is \"not a problem\" for the alarm rule: problem 0) and opens the gone one; ok → gone raises only the gone alert; ok resolves the gone ones. The QA case of Home Assistant 0.7.0: 0.6.x reported \"can't report\" as a plain problem, 0.7 names it sensors_gone.",
  "steps": [
   {
    "received_ms": 1797274205000,

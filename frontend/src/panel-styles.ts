@@ -1103,13 +1103,18 @@ export const panelStyles = css`
     grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
     gap: 8px;
   }
+  /* QA: icon and words side by side; an incident's chip on its own line across the whole tile (under the icon too),
+     so "Not acknowledged" or "Niepotwierdzony" has room and never breaks inside a word. */
   .wtile {
     width: 100%;
     height: 100%;
     min-height: 60px;
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 10px;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 6px;
     padding: 10px;
     border-radius: 12px;
     border: 1px solid var(--wf-divider);
@@ -1160,7 +1165,8 @@ export const panelStyles = css`
      start at the top, so the row reads as one line of tiles, not two centred at different heights. */
   @container (max-width: 520px) {
     .wtile {
-      align-items: flex-start;
+      align-items: start;
+      align-content: start;
     }
   }
 
@@ -1599,15 +1605,16 @@ export const panelStyles = css`
     white-space: normal;
     border-radius: 10px;
   }
+  /* A word breaks only when nothing else fits ("anywhere" let the chip shrink and split "Acknowledge|d"). */
   .chip.inc .ct {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   .chip.inc .icon {
     flex: none;
   }
   .wi {
-    margin-top: 4px;
+    grid-column: 1 / -1;
     display: flex;
     min-width: 0;
   }
@@ -1697,9 +1704,31 @@ export const panelStyles = css`
     .kpi {
       padding: 10px 12px;
     }
-    .since,
     .mt-side .ti {
       display: none;
+    }
+    /* QA: a narrow row keeps its "since" (under the summary) and its chevron on the row. */
+    .att-hit {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: 12px;
+      row-gap: 2px;
+    }
+    .att-hit .status-icon {
+      grid-row: 1 / span 2;
+    }
+    .att-hit .att-text {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .att-hit .since {
+      grid-column: 2;
+      grid-row: 2;
+      white-space: normal;
+    }
+    .att-hit .chev {
+      grid-column: 3;
+      grid-row: 1 / span 2;
     }
     .c-head {
       display: none;
@@ -1728,18 +1757,6 @@ export const panelStyles = css`
     }
     .inc-side {
       width: 100%;
-    }
-    .att-main {
-      flex-wrap: wrap;
-    }
-    .att-hit {
-      flex-basis: 100%;
-    }
-    .att-actions {
-      width: 100%;
-      justify-content: flex-end;
-      margin-top: -8px;
-      padding-bottom: 6px;
     }
     .dev-list,
     .still {

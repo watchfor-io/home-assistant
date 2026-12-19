@@ -36,6 +36,17 @@ export function cantCheck(w: WfWatch, now: number): boolean {
   return since !== null && now - since >= CANT_CHECK_AFTER_MS;
 }
 
+/**
+ * 0.7: a failing watch whose alarm stands while the sensor that raised it can't report: how many, and since when (the
+ * earliest), or null.
+ */
+export function alarmOffline(w: WfWatch): { count: number; since: string | null } | null {
+  const rows = (w.alarm_offline ?? []).filter((r) => !!r && typeof r.entity_id === "string");
+  if (!rows.length) return null;
+  const times = rows.map((r) => (r.since ? Date.parse(r.since) : NaN)).filter((x) => Number.isFinite(x));
+  return { count: rows.length, since: times.length ? new Date(Math.min(...times)).toISOString() : null };
+}
+
 /** "since 23:56" stays together when a line wraps; with a date it may break after the date's comma only. */
 export const keepTogether = (text: string): string => text.replace(/ /g, "\u00a0").replace(/,\u00a0/g, ", ");
 

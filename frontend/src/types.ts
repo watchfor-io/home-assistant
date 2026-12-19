@@ -165,6 +165,11 @@ export interface WfWatch {
   safety?: boolean | null;
   /** 0.7+: every sensor it checks can't report (outside a start or a planned outage), each since when and how many watches check it. */
   cant_check?: { entity_id: string; name: string; since?: string | null; watches?: number | null }[] | null;
+  /**
+   * 0.7 (contract v3.2): sensors whose last reading was the alarm and that can't report now. The watch stays failing
+   * (its alarm stands); the card adds "sensor offline since …" beside it, never "can't check".
+   */
+  alarm_offline?: { entity_id: string; name: string; since?: string | null }[] | null;
   /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
   gone_mode?: string | null;
   fix_url?: string | null;

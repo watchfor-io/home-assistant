@@ -1,7 +1,7 @@
 b35b93f9aada7958a2ee7426d72a5b01460ce06efb04ee928569f3f9bb722546  README.md
 eca445e3c4251fe775a5d97058cf0cab234a27e6900c5db030a11c00c5439b90  go-redact/redact_cases.json
 9b448cb509120519a6755b128f765f0d0006cc4ed063a2110535530ca3f5c988  go-redact/text.go
-018f2f3de732b76d317405c5ac4d91df86e332468f1597f6293d003538a8048e  home-report-v3/README.md
+73fb02e5b0db218c3c31bf3916ee0e526582fa557accd493565b860d01793b4b  home-report-v3/README.md
 9d7827cb2915d7736356784e7913c0cd2fa05edbd24ea9b0716132c1f94afe44  home-report-v3/battery-levels.json
 b7137df12df642d63951d3e3d4f7f4d6bd1d42de74d31030330e1cd8b9a9b70c  home-report-v3/bodies/01-minimal.json
 0c03763ac6a9ecb3607fcf3d63b6b0bc7218e40cee236a19a868229dcf489331  home-report-v3/bodies/02-all-ok-refresh.json
@@ -53,11 +53,11 @@ a28efa182500585557feee837a4b3c190d7c0c60c423d51998142e3083603403  home-report-v3
 9fd577976f3f37ab65957a3d00c23fac3ed25cde462e5a3e555b83dae99b4d4b  home-report-v3/bodies/48-pending-private-invalid.json
 753949848e5d03c13865caa6428e890001e39aadfbd72ec925bd00746ad2d0f2  home-report-v3/bodies/49-host-unavailable.json
 a25aca2226e803cc3222367cbcdc0ae53c7b2d7fc539c6e66953d966a5894063  home-report-v3/bodies/50-host-and-unavailable.json
-a50f21f63477be970b0fb8a5c41d067034d1d849778026c7640266790fd1842c  home-report-v3/defaults.json
+61d66eef4ee7d0c5eb18411b2e597f250553643882e4a2bd6f3af080ea2b086f  home-report-v3/defaults.json
 e3776b322df41ab29fa8f91cdcf07f1fbbc5044e4f07a4e225f4803461c3cd27  home-report-v3/expected/01-minimal.json
 d7c51de4cb01f914ad63fea1e7e30fc7356778d3f9253e4df95f6537a9f6c427  home-report-v3/expected/02-all-ok-refresh.json
 f26701c610d0ae82a15c1140fd55b5ab06154c68848b92078f81e0976b5aed9e  home-report-v3/expected/03-safety-leak-change.json
-1dfa3d4407b7de1b0d0e125a385d0aec5e85835c4f72bfe32808cd23ad4575c1  home-report-v3/expected/04-sensors-gone-warning.json
+fe01cae6654f874691db870bde7cc460c78c2e845c75de0f6563435918a9fa01  home-report-v3/expected/04-sensors-gone-warning.json
 5d678268474021d941289b214a412ffbdefdff15c62b9b03f94ec9b33be141c5  home-report-v3/expected/05-devices-offline.json
 195e36fad4cf07cd628793d56fd0667bbdb54890a39c0a316079de786a6a0662  home-report-v3/expected/06-battery-levels.json
 d13572165a9c552448a19d31e11f88a623e1c61d8d72ca01589b71752b7b5a58  home-report-v3/expected/07-paused-unknown.json
@@ -111,7 +111,7 @@ c69e0ef38b5925395ca204f8b538332782dae8d1043cd40e669e18eb61842a07  home-report-v3
 3b397141fd3b58ee6c47a2cbf12b161493556a9b55745b31af22438a75b68d93  home-report-v3/sequences/expected/02-boot-change.json
 31ddd3524867c1cc00c7345eca7a43e5f91a428ea72c445fc24af48201be7626  home-report-v3/sequences/expected/03-replay-dedup.json
 c399a77d53f2969b8acc1c353efa0011288d218dac710274e33db072b311766f  home-report-v3/sequences/expected/04-went-quiet.json
-554790e76fcf6ebfa539464eb090369ed82e0b9d2002244c35ea23c2744ac8f4  home-report-v3/sequences/expected/05-problem-gone-ok.json
+8df13e81d4b83b3057db55b639252aacb516d2e93f48b9a22f1ed7aacaba769c  home-report-v3/sequences/expected/05-problem-gone-ok.json
 5cc8640cf48590a602ee2e65ba261c95ac71b6ea2b8e5f3efcaef755e95934f2  home-report-v3/sequences/expected/06-forgotten-boot-straggler.json
 a1c8b779bd2dc72222d0af0853413f9aef89c0d33b43cf0f146feb8c01d6e271  home-report-v3/sequences/expected/07-unseen-boot-straggler.json
 c54078b663cf20165a2952a59ab7a6e40dec65cc194b17eb83b45737241dde1c  home-report-v3/sequences/expected/08-two-live-instances.json
@@ -128,7 +128,7 @@ c68ae4d4e1bb72c4b2e314792b5315c9907565822537c8c902c2a5bf5a2314c5  home-report-v3
 e367cab1ad6a5d6eadfcac5fdee6890d51c02b7f0a8d954a6aaa5c252db93f10  home-report-v3/sequences/inputs/02-boot-change.json
 d3d2873b8e122782b75f757e640be64b0fb1878781e7cc45f0837a5b77cdb650  home-report-v3/sequences/inputs/03-replay-dedup.json
 1fc8dd432e83797742eda2f53ad5cbc0c80f1310b6a3674985fff59c0cceaccd  home-report-v3/sequences/inputs/04-went-quiet.json
-4794fdf9ad052b99e46970a404d0b5a2259f214c985a3779baae4512a75ef285  home-report-v3/sequences/inputs/05-problem-gone-ok.json
+c511faafb3bf3d99103e9e44c856c342f6e35d895823778531e14f6b8190af75  home-report-v3/sequences/inputs/05-problem-gone-ok.json
 c53e2e12ed0631108aa1fb2bd0db7c35756c4325161a625a1265d2e961192ac0  home-report-v3/sequences/inputs/06-forgotten-boot-straggler.json
 40697eae20b71da1a1ddda16e98ae01a4caa308731066935f9e24fc8ff9d2270  home-report-v3/sequences/inputs/07-unseen-boot-straggler.json
 c10645245ee124997f0cef5f2f1b7861d154c12400261b05ab3d2171d5e163b8  home-report-v3/sequences/inputs/08-two-live-instances.json
@@ -153,11 +153,11 @@ d46ea2e417e005429f3618e0c480c11abfa8368a9e06be52fc9b92d7d7bec517  home-report-v3
 320c051af0fb6034c67b40c8ec8b70e027860941acc98c552a1000b1ae119390  home-report-v3/trim/05-host-dropped.output.json
 ad67dadbb4be767ca5e4f12ac552e5c515c6ece1927c388dfb936f1284b6d3a9  home-report-v3/trim/06-host-kept.input.json
 5110ea5678cbe314043be3b0629284e3872ca093b7a9ec40c3e80b12657b416b  home-report-v3/trim/06-host-kept.output.json
-1d450d24c8b2df178738ddba8e43ae6ddf29127cd413a50b83aec02fba68fe32  home-report-v3/wire/ingest-responses.json
+37447b8b8fbbd06bfca24a076c8017ad495de8f58138b3e506d21b7fac5366b1  home-report-v3/wire/ingest-responses.json
 8b2a6f8de791169bb75db0753e767bd115a7b2f4222a35ddaa3e82d6fffb1864  home-report-v3/wire/nats-invalid.json
 d5dabbd9ff294441110c813dd271326dd0db70655c68ff227bb322f7894f57a9  home-report-v3/wire/nats.json
-738edfd84114281fd09a8870a1501189a0576e10e4d593412392aa514cb93c6d  home-report-v3/wire/rest-invalid.json
-d3dad2666c9648818fa0c505215c2500d157f5d5aa63889f045868f6febc151b  home-report-v3/wire/rest.json
+ea90f578b45c0c6395bdcb338d8ed3f72a269fe1b0707dce89285fb582ae2cf8  home-report-v3/wire/rest-invalid.json
+143786bf2a315aaf70abf94ec1017e2cb2b50e64fb9cb58dd4a5ddbd77eeeb6d  home-report-v3/wire/rest.json
 3a81898525fc725c6cd272fbf1cd45ec9ce1fa166dca49cf1263782ac06477d6  sensor-report-v2/bodies/01-minimal-values.json
 86584b41c7416fbb015f7e247d237da342272c3d102b3b82f16a6af92e0ea30a  sensor-report-v2/bodies/02-design-example.json
 3a92511d775110c4ccd5e5cd71b1d9b505839332019c5e8d29747a7a72a8e1e9  sensor-report-v2/bodies/03-fahrenheit-home.json

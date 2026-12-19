@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { strings } from "../src/i18n";
 import { collectItems, homeIncidents, itemIncident, watchRuleNames, type Item, type WatchItem } from "../src/model";
 import { baseFor, computeKpis, itemIncidents, pulseState } from "../src/overview";
-import type { StatusPayload, WfEntry, WfIncident } from "../src/types";
+import type { StatusPayload, WfEntry, WfIncident, WfWatch } from "../src/types";
 
 // 0.7, home mode: a watch's incidents are the home monitor's, one rule per check named after it.
 const t = strings("en");
@@ -172,5 +172,65 @@ describe("matched by the check's key (QA 3)", () => {
     expect(itemIncident(watch(list, "zigbee"))).toMatchObject({ id: 21, acknowledged: true });
     // A key that isn't its own: never matched by the name.
     expect(itemIncident(watch(list, "water"))).toBeNull();
+  });
+});
+
+describe("the hero says a certificate once (QA)", () => {
+  it("leaves out a certificate monitor another item already names, and never repeats the noun", async () => {
+    const { hostOf, withoutRepeatedCertificates, withoutRepeatedNoun, heroWords } = await import("../src/hero-words");
+    expect(hostOf("https://shop.maplestreet.studio/checkout")).toBe("shop.maplestreet.studio");
+    expect(hostOf("shop.maplestreet.studio:443")).toBe("shop.maplestreet.studio");
+    expect(hostOf(null)).toBe("");
+    type T = { name: string; dedicated: boolean; host: string; days: number | null };
+    const cert = (i: T) => (i.days === null ? null : { key: i.name, dedicated: i.dedicated, host: i.host, days: i.days });
+    const shop: T = { name: "Shop", dedicated: false, host: "shop.maplestreet.studio", days: 9 };
+    const certMon: T = { name: "shop.maplestreet.studio certificate", dedicated: true, host: "shop.maplestreet.studio", days: 9 };
+    const other: T = { name: "api certificate", dedicated: true, host: "api.maplestreet.studio", days: 9 };
+    const dh: T = { name: "Device health", dedicated: false, host: "", days: null };
+    expect(withoutRepeatedCertificates([dh, shop, certMon, other], cert).map((i) => i.name)).toEqual(["Device health", "Shop", "api certificate"]);
+    // Alone (nothing else names it): it stays.
+    expect(withoutRepeatedCertificates([certMon], cert).map((i) => i.name)).toEqual(["shop.maplestreet.studio certificate"]);
+    const what = heroWords("en").certIn(9);
+    expect(withoutRepeatedNoun("shop.maplestreet.studio certificate", what)).toBe("shop.maplestreet.studio");
+    expect(withoutRepeatedNoun("Shop", what)).toBe("Shop");
+    expect(withoutRepeatedNoun("certificate", what)).toBe("certificate");
+  });
+});
+
+describe("QA wording", () => {
+  it("a warning reads Warning; counts in words; watches not sent", async () => {
+    const { watchStateWord } = await import("../src/pending");
+    const { goneStrings } = await import("../src/gone-i18n");
+    const { cantCheckStrings } = await import("../src/cant-check-i18n");
+    const { homeWatchStrings, HOME_WATCH_LANGS } = await import("../src/home-watch");
+    const g = goneStrings("en");
+    expect(watchStateWord({}, "failing", t, g, "warning")).toBe("Warning");
+    expect(watchStateWord({}, "failing", t, g, "problem")).toBe("Failing");
+    expect(watchStateWord({}, "failing", t, g)).toBe("Failing");
+    expect(watchStateWord({}, "ok", t, g, "ok")).toBe("OK");
+    expect(watchStateWord({}, "failing", strings("de"), goneStrings("de"), "warning")).toBe("Warnung");
+    expect(cantCheckStrings("en").unavailableCount(3)).toBe("3 sensors unavailable");
+    expect(cantCheckStrings("en").unavailableCount(1)).toBe("1 sensor unavailable");
+    expect(cantCheckStrings("lt").unavailableCount(3)).toBe("3 jutikliai nepasiekiami");
+    expect(cantCheckStrings("pl").unavailableCount(5)).toBe("5 czujników niedostępnych");
+    expect(homeWatchStrings("en").notSent(5)).toBe("5 not sent");
+    for (const lang of HOME_WATCH_LANGS) expect(homeWatchStrings(lang).notSent(2), lang).toMatch(/(^2 |: 2$)/);
+    expect(homeWatchStrings("lt").notSent(5)).toBe("nesiunčiama: 5");
+    expect(g.checkingFrom("03:01")).toBe("checks again at 03:01");
+  });
+});
+
+describe("an alarm that stands while its sensor can't report (0.7, contract v3.2)", () => {
+  it("how many, since the earliest; nothing without", async () => {
+    const { alarmOffline, cantCheck } = await import("../src/cant-check");
+    const w = { id: "water", name: "Water leak", kind: "custom", state: "failing", alarm_offline: [
+      { entity_id: "binary_sensor.a", name: "A", since: "2026-12-19T03:05:00Z" },
+      { entity_id: "binary_sensor.b", name: "B", since: "2026-12-19T03:01:00Z" },
+    ] } as unknown as WfWatch;
+    expect(alarmOffline(w)).toEqual({ count: 2, since: "2026-12-19T03:01:00.000Z" });
+    expect(alarmOffline({ ...w, alarm_offline: null })).toBeNull();
+    expect(alarmOffline({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] })).toEqual({ count: 1, since: null });
+    // Never "can't check": the alarm stands.
+    expect(cantCheck(w, Date.parse("2026-12-19T04:00:00Z"))).toBe(false);
   });
 });

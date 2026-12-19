@@ -481,6 +481,9 @@ class SensorMemory:
     ``covered``: watch key → the entities its area, device, label or
     integration covered (a deleted one stays gone, not silently dropped).
     ``unavailable``: watch key → entity id → since when it can't report.
+    ``alarm``: watch key → entity id → its last real reading, when that was
+    the alarm (0.7): ``{"since": ISO, "text": "Bathroom leak sensor: wet"}``.
+    While the sensor can't report the alarm stands, also after a restart.
     """
 
     def __init__(self, hass: HomeAssistant, entry_id: str | None) -> None:
@@ -493,6 +496,7 @@ class SensorMemory:
         self.notified: set[str] = set()
         self.covered: dict[str, list[str]] = {}
         self.unavailable: dict[str, dict[str, str]] = {}
+        self.alarm: dict[str, dict[str, dict[str, str]]] = {}
         self.loaded = False
 
     async def async_load(self) -> None:
@@ -532,6 +536,17 @@ class SensorMemory:
                 for k, v in unavailable.items()
                 if isinstance(v, dict)
             }
+        alarm = data.get("alarm")
+        if isinstance(alarm, dict):
+            self.alarm = {
+                str(k): {
+                    str(e): {"since": str(a["since"]), "text": str(a.get("text") or "")}
+                    for e, a in v.items()
+                    if isinstance(a, dict) and a.get("since")
+                }
+                for k, v in alarm.items()
+                if isinstance(v, dict)
+            }
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -540,6 +555,7 @@ class SensorMemory:
             "notified": sorted(self.notified),
             "covered": self.covered,
             "unavailable": self.unavailable,
+            "alarm": self.alarm,
         }
 
     @callback
@@ -623,6 +639,28 @@ class SensorMemory:
         if changed:
             self.save()
 
+    def alarm_facts(self, key: str) -> dict[str, tuple[datetime, str]]:
+        """A watch's sensors whose last real reading was the alarm: since when, and what it said."""
+        out: dict[str, tuple[datetime, str]] = {}
+        for entity_id, raw in (self.alarm.get(key) or {}).items():
+            if (when := dt_util.parse_datetime(raw.get("since", ""))) is not None:
+                out[entity_id] = (when, raw.get("text", ""))
+        return out
+
+    @callback
+    def set_alarm(self, key: str, alarm: Mapping[str, tuple[datetime, str]]) -> None:
+        """Store a watch's held alarms (only when they changed)."""
+        raw = {
+            e: {"since": t.isoformat(), "text": text} for e, (t, text) in alarm.items()
+        }
+        if raw == (self.alarm.get(key) or {}):
+            return
+        if raw:
+            self.alarm[key] = raw
+        else:
+            self.alarm.pop(key, None)
+        self.save()
+
     @callback
     def drop_covered(self, pairs: Iterable[tuple[str, str]]) -> bool:
         """Stop expecting these (watch key, entity id) of an empty area or device."""
@@ -650,7 +688,7 @@ class SensorMemory:
         for key in set(self.gone) - watches:
             del self.gone[key]
         self.notified = {n for n in self.notified if n.partition("|")[0] in watches}
-        for store in (self.covered, self.unavailable):
+        for store in (self.covered, self.unavailable, self.alarm):
             for key in set(store) - watches:
                 del store[key]
         if before != (len(self.snapshots), len(self.gone), len(self.notified)):

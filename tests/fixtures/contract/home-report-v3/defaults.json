@@ -564,19 +564,12 @@
   ]
  },
  "features": [
-  "host_resources",
-  "check_pending"
- ],
- "claim_block_reasons": [
-  "not_found",
-  "not_heartbeat",
-  "wrong_instance",
-  "retired",
-  "linked_elsewhere",
-  "recipients"
+  "alert_route",
+  "check_pending",
+  "homes_own",
+  "host_resources"
  ],
  "create_conflict_reasons": [
-  "claim_blocked",
   "idempotency_in_progress",
   "idempotency_mismatch",
   "instance_in_progress",
@@ -587,14 +580,6 @@
   "play_url": "^https:\\/\\/play\\.google\\.com\\/store\\/apps\\/details\\?id=io\\.watchfor\\.android(?:&[A-Za-z0-9._~%=-]{1,100})?$",
   "qr_url": "^https:\\/\\/[a-z0-9.-]{1,253}(?::[0-9]{1,5})?\\/api\\/v1\\/homes\\/[0-9a-f-]{36}\\/alert-route\\/app-qr\\.png$"
  },
- "claim_not_carried_reasons": [
-  "custom_threshold",
-  "extra_rule",
-  "status_page",
-  "maintenance_window",
-  "muted",
-  "other"
- ],
  "ingest": {
   "headers": {
    "priority": "X-WatchFor-Priority",

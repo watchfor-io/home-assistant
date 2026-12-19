@@ -90,7 +90,7 @@
    "X-WatchFor-Alive-Seconds": "180",
    "X-WatchFor-Home-State": "waiting_for_slot"
   },
-  "means": "Accepted; the scheduler drops it (job disabled). Show 'Waiting for a free slot' and keep the legacy monitors fed (README §7, claims)."
+  "means": "Accepted; the scheduler drops it (job disabled). Show 'Waiting for a free slot'."
  },
  {
   "name": "safety header not honoured",

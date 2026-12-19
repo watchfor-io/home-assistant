@@ -41,6 +41,8 @@ export interface HomeWatchStrings {
   plans: string;
   /** Hero, no home: why nothing watches it from outside. */
   noneWhy: string;
+  /** QA, Home health: watches over the home's check limit, not sent to WatchFor ("2 not sent"). */
+  notSent(n: number): string;
 }
 
 const en: HomeWatchStrings = {
@@ -51,6 +53,7 @@ const en: HomeWatchStrings = {
   freeSlot: "Free a slot",
   plans: "Plans",
   noneWhy: "WatchFor isn't watching this home",
+  notSent: (n) => `${n} not sent`,
 };
 const LANGS: Record<string, HomeWatchStrings> = {
   en,
@@ -62,6 +65,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Atlaisvinti vietą",
     plans: "Planai",
     noneWhy: "WatchFor šių namų nestebi",
+    notSent: (n) => `nesiunčiama: ${n}`,
   },
   de: {
     waitingHead: "Wartet auf einen freien Platz",
@@ -71,6 +75,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Platz freigeben",
     plans: "Tarife",
     noneWhy: "WatchFor überwacht dieses Zuhause nicht",
+    notSent: (n) => `${n} nicht gesendet`,
   },
   nl: {
     waitingHead: "Wacht op een vrije plek",
@@ -80,6 +85,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Plek vrijmaken",
     plans: "Abonnementen",
     noneWhy: "WatchFor bewaakt dit huis niet",
+    notSent: (n) => `${n} niet verzonden`,
   },
   fr: {
     waitingHead: "En attente d'une place",
@@ -89,6 +95,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Libérer une place",
     plans: "Offres",
     noneWhy: "WatchFor ne surveille pas cette maison",
+    notSent: (n) => `${n} non envoyée${n > 1 ? "s" : ""}`,
   },
   pl: {
     waitingHead: "Czeka na wolne miejsce",
@@ -98,6 +105,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Zwolnij miejsce",
     plans: "Plany",
     noneWhy: "WatchFor nie obserwuje tego domu",
+    notSent: (n) => `niewysłane: ${n}`,
   },
   es: {
     waitingHead: "Esperando una plaza",
@@ -107,6 +115,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Liberar una plaza",
     plans: "Planes",
     noneWhy: "WatchFor no vigila este hogar",
+    notSent: (n) => `${n} sin enviar`,
   },
   pt: {
     waitingHead: "À espera de um lugar",
@@ -116,6 +125,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Libertar um lugar",
     plans: "Planos",
     noneWhy: "O WatchFor não monitoriza esta casa",
+    notSent: (n) => `${n} não enviada${n === 1 ? "" : "s"}`,
   },
   "pt-BR": {
     waitingHead: "Aguardando uma vaga",
@@ -125,6 +135,7 @@ const LANGS: Record<string, HomeWatchStrings> = {
     freeSlot: "Liberar uma vaga",
     plans: "Planos",
     noneWhy: "O WatchFor não monitora esta casa",
+    notSent: (n) => `${n} não enviada${n === 1 ? "" : "s"}`,
   },
 };
 

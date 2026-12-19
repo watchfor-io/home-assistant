@@ -33,6 +33,8 @@ export interface CantCheckStrings {
   groupMutedFor: string;
   /** QA 3, a watch's dialog: why it can't check ("sensor offline", never "Failing"). */
   offline(n: number): string;
+  /** QA, Home health's line: "3 sensors unavailable" (more than two watches waiting on unavailable sensors). */
+  unavailableCount(n: number): string;
 }
 
 const en: CantCheckStrings = {
@@ -49,8 +51,9 @@ const en: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors} ignored until it's back`,
   ignoredFor24h: (sensors) => `${sensors} ignored for 24 hours`,
   ignoredForGood: (sensors, watch) => `${sensors} ignored — ${watch} has no sensors left to check`,
-  groupMutedFor: "Muted for 24 h",
+  groupMutedFor: "Ignored for 24 h",
   offline: (n) => (n === 1 ? "sensor offline" : "sensors offline"),
+  unavailableCount: (n) => `${n} ${plural("en", n, { one: "sensor", other: "sensors" })} unavailable`,
 };
 
 const lt: CantCheckStrings = {
@@ -67,8 +70,9 @@ const lt: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors}: ignoruojama, kol vėl veiks`,
   ignoredFor24h: (sensors) => `${sensors}: ignoruojama 24 valandas`,
   ignoredForGood: (sensors, watch) => `${sensors}: ignoruojama — patikrai „${watch}“ neliko jutiklių`,
-  groupMutedFor: "Nutildyta 24 val.",
+  groupMutedFor: "Ignoruojama 24 val.",
   offline: (n) => (n === 1 ? "jutiklis be ryšio" : "jutikliai be ryšio"),
+  unavailableCount: (n) => `${n} ${plural("lt", n, { one: "jutiklis nepasiekiamas", few: "jutikliai nepasiekiami", other: "jutiklių nepasiekiama" })}`,
 };
 
 const de: CantCheckStrings = {
@@ -85,8 +89,9 @@ const de: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors} ignoriert, bis er wieder da ist`,
   ignoredFor24h: (sensors) => `${sensors} 24 Stunden ignoriert`,
   ignoredForGood: (sensors, watch) => `${sensors} ignoriert — ${watch} hat keine Sensoren mehr zu prüfen`,
-  groupMutedFor: "24 Std. stummgeschaltet",
+  groupMutedFor: "24 Std. ignoriert",
   offline: (n) => (n === 1 ? "Sensor offline" : "Sensoren offline"),
+  unavailableCount: (n) => `${n} ${plural("de", n, { one: "Sensor", other: "Sensoren" })} nicht verfügbar`,
 };
 
 const nl: CantCheckStrings = {
@@ -103,8 +108,9 @@ const nl: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors} genegeerd tot hij terug is`,
   ignoredFor24h: (sensors) => `${sensors} 24 uur genegeerd`,
   ignoredForGood: (sensors, watch) => `${sensors} genegeerd — ${watch} heeft geen sensoren meer om te controleren`,
-  groupMutedFor: "24 u gedempt",
+  groupMutedFor: "24 u genegeerd",
   offline: (n) => (n === 1 ? "sensor offline" : "sensoren offline"),
+  unavailableCount: (n) => `${n} ${plural("nl", n, { one: "sensor", other: "sensoren" })} niet beschikbaar`,
 };
 
 const fr: CantCheckStrings = {
@@ -121,8 +127,9 @@ const fr: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors} ignoré jusqu'à son retour`,
   ignoredFor24h: (sensors) => `${sensors} ignoré pendant 24 heures`,
   ignoredForGood: (sensors, watch) => `${sensors} ignoré — ${watch} n'a plus aucun capteur à vérifier`,
-  groupMutedFor: "En sourdine pour 24 h",
+  groupMutedFor: "Ignorés pendant 24 h",
   offline: (n) => (n === 1 ? "capteur hors ligne" : "capteurs hors ligne"),
+  unavailableCount: (n) => `${n} ${plural("fr", n, { one: "capteur indisponible", other: "capteurs indisponibles" })}`,
 };
 
 const pl: CantCheckStrings = {
@@ -139,8 +146,9 @@ const pl: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors}: ignorowany do powrotu`,
   ignoredFor24h: (sensors) => `${sensors}: ignorowany przez 24 godziny`,
   ignoredForGood: (sensors, watch) => `${sensors}: ignorowany — ${watch} nie ma już czujników do sprawdzenia`,
-  groupMutedFor: "Wyciszone na 24 h",
+  groupMutedFor: "Ignorowane przez 24 h",
   offline: (n) => (n === 1 ? "czujnik offline" : "czujniki offline"),
+  unavailableCount: (n) => `${n} ${plural("pl", n, { one: "czujnik niedostępny", few: "czujniki niedostępne", other: "czujników niedostępnych" })}`,
 };
 
 const es: CantCheckStrings = {
@@ -157,8 +165,9 @@ const es: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors} ignorado hasta que vuelva`,
   ignoredFor24h: (sensors) => `${sensors} ignorado durante 24 horas`,
   ignoredForGood: (sensors, watch) => `${sensors} ignorado — a ${watch} no le quedan sensores que comprobar`,
-  groupMutedFor: "Silenciados 24 h",
+  groupMutedFor: "Ignorados durante 24 h",
   offline: (n) => (n === 1 ? "sensor sin conexión" : "sensores sin conexión"),
+  unavailableCount: (n) => `${n} ${plural("es", n, { one: "sensor no disponible", other: "sensores no disponibles" })}`,
 };
 
 const pt: CantCheckStrings = {
@@ -175,8 +184,9 @@ const pt: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors} ignorado até voltar`,
   ignoredFor24h: (sensors) => `${sensors} ignorado durante 24 horas`,
   ignoredForGood: (sensors, watch) => `${sensors} ignorado — ${watch} já não tem sensores para verificar`,
-  groupMutedFor: "Silenciados durante 24 h",
+  groupMutedFor: "Ignorados durante 24 h",
   offline: (n) => (n === 1 ? "sensor sem ligação" : "sensores sem ligação"),
+  unavailableCount: (n) => `${n} ${plural("pt", n, { one: "sensor indisponível", other: "sensores indisponíveis" })}`,
 };
 
 const ptBR: CantCheckStrings = {
@@ -192,8 +202,9 @@ const ptBR: CantCheckStrings = {
   ignoredUntilBack: (sensors) => `${sensors} ignorado até voltar`,
   ignoredFor24h: (sensors) => `${sensors} ignorado por 24 horas`,
   ignoredForGood: (sensors, watch) => `${sensors} ignorado — ${watch} não tem mais sensores para verificar`,
-  groupMutedFor: "Silenciados por 24 h",
+  groupMutedFor: "Ignorados por 24 h",
   offline: (n) => (n === 1 ? "sensor sem conexão" : "sensores sem conexão"),
+  unavailableCount: (n) => `${n} ${plural("pt-BR", n, { one: "sensor indisponível", other: "sensores indisponíveis" })}`,
 };
 
 export const CANT_CHECK_LANGS: Record<string, CantCheckStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };

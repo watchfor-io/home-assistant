@@ -65,8 +65,8 @@ describe("sensors gone (texts and facts)", () => {
     expect(goneStrings("xx").replace).toBe("Replace…");
     expect(goneStrings(undefined).wait).toBe("Wait for a sensor");
     expect(goneStrings("lt").wait).toBe("Laukti jutiklio");
-    expect(goneStrings("lt").reminder(3)).toBe("3 dalykai nutildyti jau seniai");
-    expect(goneStrings("en").reminder(1)).toBe("1 thing has been silenced for a while");
+    expect(goneStrings("lt").reminder(3)).toBe("3 dalykai ignoruojami jau seniai");
+    expect(goneStrings("en").reminder(1)).toBe("1 thing has been ignored for a while");
     expect(goneStrings("en").goneSummary(2)).toBe("2 sensors are no longer in Home Assistant");
   });
 

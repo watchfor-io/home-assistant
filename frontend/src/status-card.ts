@@ -538,7 +538,7 @@ export class WatchforStatusCard extends LitElement {
 
   private _statusLabel(i: Item): string {
     const t = this._t;
-    if (i.kind === "watches") return watchStateWord(i.w, i.watchState, t, goneStrings(t.lang));
+    if (i.kind === "watches") return watchStateWord(i.w, i.watchState, t, goneStrings(t.lang), i.severity);
     if (i.kind === "hosts") return String(i.h.status).toLowerCase() === "stale" ? t.hostStale : (t.hostStatus[i.status] ?? i.status);
     if (i.m.maintenance) return i.status === "up" ? `${t.status.up} · ${t.maintenance}` : t.maintenance;
     return t.status[i.status] ?? i.status;

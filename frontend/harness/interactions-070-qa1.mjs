@@ -108,22 +108,66 @@ for (const [q, why] of [
   await pg.waitForTimeout(300);
   const dlg = hh.locator("dialog.sil-dlg");
   const groups = await dlg.locator(".sil-group").evaluateAll((els) => els.map((g) => ({ title: g.querySelector(".xh")?.textContent?.trim(), names: [...g.querySelectorAll("li")].map((li) => li.textContent.replace(/\s+/g, " ").trim()) })));
-  const until = groups.find((g) => g.title === "Muted until back online");
-  const day = groups.find((g) => g.title === "Muted for 24 h");
-  check("Ignored & paused: the 24-hour mute under 'Muted for 24 h', until its time", !!day && day.names.some((n) => /^Cellar leak sensor/.test(n) && /until /.test(n)), JSON.stringify(groups));
-  check("…never under 'Muted until back online' (that one keeps the sensor muted until it's back)", !!until && until.names.every((n) => !/Cellar leak sensor/.test(n)) && until.names.some((n) => /Attic smoke sensor/.test(n)), JSON.stringify(until));
+  // QA: one verb everywhere (the menu's): "Ignored until back online", "Ignored for 24 h", "Ignored for good".
+  const until = groups.find((g) => g.title === "Ignored until back online");
+  const day = groups.find((g) => g.title === "Ignored for 24 h");
+  check("Ignored & paused: the 24-hour one under 'Ignored for 24 h', until its time", !!day && day.names.some((n) => /^Cellar leak sensor/.test(n) && /until /.test(n)), JSON.stringify(groups));
+  check("…never under 'Ignored until back online' (that one keeps the sensor ignored until it's back)", !!until && until.names.every((n) => !/Cellar leak sensor/.test(n)) && until.names.some((n) => /Attic smoke sensor/.test(n)), JSON.stringify(until));
+  await pg.close();
+}
+
+// QA: one verb in every language: Ignored & paused, its tooltip and the reminder never say "muted" / "silenced".
+{
+  const MUTE = /\bmuted\b|silenced|nutild|stummgeschalt|gedempt|sourdine|wycisz|silenciad/i;
+  const REVIEW = { en: "Review", lt: "Peržiūrėti", de: "Ansehen", nl: "Bekijken", fr: "Voir", pl: "Przejrzyj", es: "Revisar", pt: "Rever", "pt-BR": "Revisar" };
+  for (const [lang, review] of Object.entries(REVIEW)) {
+    const pg = await open(`variant=cantcheck&lang=${lang}`);
+    const hh = card(pg, 2);
+    const words = [await text(hh.locator(".pfoot"))];
+    await hh.locator(".pfoot").getByRole("button", { name: review }).first().click();
+    await pg.waitForTimeout(300);
+    const dlg = hh.locator("dialog.sil-dlg");
+    words.push(await text(dlg), (await dlg.locator(".ph-icon").first().getAttribute("title")) ?? "");
+    const all = words.join(" | ");
+    check(`${lang}: Ignored & paused says "ignore", never "muted"`, !MUTE.test(all) && (await dlg.locator(".sil-group").count()) > 0, all.match(MUTE)?.[0] ?? all.slice(0, 120));
+    await pg.close();
+  }
+}
+
+// 0.7 (contract v3.2): a leak sensor that reported wet, then went silent: the alarm stands, "offline since" as context.
+{
+  const pg = await open("variant=cantcheck-held");
+  const tile = card(pg, 2).locator('button.wtile[data-watch="water"]');
+  const tileText = await text(tile);
+  check("held alarm: the Water leak tile is the alarm (red): 'Failing · sensor offline since …' — never 'Can't check'", ((await tile.getAttribute("class")) ?? "").includes("tone-error") && /Failing · sensor offline since \d{1,2}:\d{2}/.test(tileText) && !/can't check/i.test(tileText), `${await tile.getAttribute("class")} | ${tileText}`);
+  const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
+  const rowText = await text(row);
+  check("…Needs attention lists it as the alarm with its incident", ((await row.getAttribute("class")) ?? "").includes("tone-error") && /wet — offline since/.test(rowText) && /Incident open/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
+  const h = await head(pg);
+  check("…the hero names it as a problem", /problem/i.test(h) && /Water leak/.test(`${h} ${await sub(pg)}`), `${h} | ${await sub(pg)}`);
+  const cantRows = await card(pg, 2).locator("li.cant-row").allTextContents();
+  check("…and it is not on the can't-check line", cantRows.every((r) => !/Water leak|Bathroom leak/.test(r)), cantRows.join(" | "));
+  await tile.click();
+  await pg.waitForTimeout(400);
+  const dlg = await text(card(pg, 2).locator("watchfor-detail dialog"));
+  check("…its dialog: 'Failing · sensor offline', the reason says since when", /Status\s*Failing · sensor offline/.test(dlg) && /wet — offline since/.test(dlg) && !/Can't check/.test(dlg), dlg.slice(0, 200));
   await pg.close();
 }
 
 // ---------------------------------------------------------------- the hero: each item with its reason and state
 {
   const pg = await open("variant=homeinc");
-  check("several: how many in the headline ('3 need attention')", (await head(pg)) === "3 need attention", await head(pg));
-  check("…each with its reason, the incident's state on its own item", (await sub(pg)) === "Device health — 23 devices offline · 3 low batteries (someone's on it) · Shop — certificate expires in 9 days · shop.maplestreet.studio certificate — certificate expires in 9 days", await sub(pg));
+  // The Shop's certificate is the certificate monitor's: said once (QA).
+  check("several: how many in the headline ('2 need attention': one certificate said once)", (await head(pg)) === "2 need attention", await head(pg));
+  check("…each with its reason, the incident's state on its own item", (await sub(pg)) === "Device health — 23 devices offline · 3 low batteries (someone's on it) · Shop — certificate expires in 9 days", await sub(pg));
   await pg.close();
   const one = await open("variant=");
-  check("one: 'Device health — … (someone's on it)', the others with their reasons", /^1 problem: Device health — 23 devices offline · 3 low batteries \(someone's on it\)$/.test(await head(one)) && /^Also needs attention: Shop — certificate expires in 9 days · /.test(await sub(one)), `${await head(one)} | ${await sub(one)}`);
+  check("one: 'Device health — … (someone's on it)', the others with their reasons (the certificate once)", /^1 problem: Device health — 23 devices offline · 3 low batteries \(someone's on it\)$/.test(await head(one)) && (await sub(one)) === "Also needs attention: Shop — certificate expires in 9 days", `${await head(one)} | ${await sub(one)}`);
   await one.close();
+  // A certificate monitor alone: its name without the repeated noun.
+  const alone = await open("variant=&certonly=1");
+  check("a certificate monitor alone: 'shop.maplestreet.studio — certificate expires in 9 days' (never '… certificate — certificate …')", (await sub(alone)) === "Also needs attention: shop.maplestreet.studio — certificate expires in 9 days", await sub(alone));
+  await alone.close();
   const open2 = await open("variant=homeinc-open");
   check("not acknowledged: '(incident open)' on its item", /Device health — 23 devices offline · 3 low batteries \(incident open\)/.test(await sub(open2)), await sub(open2));
   await open2.close();
@@ -162,6 +206,34 @@ for (const [q, why] of [
   check("…its tile: 'Can't check', amber (Safety)", /Can't check/.test(await text(card(pg, 2).locator("button.wtile", { hasText: "Water leak" }))) && ((await card(pg, 2).locator("button.wtile", { hasText: "Water leak" }).first().getAttribute("class")) ?? "").includes("tone-warning"));
   check("…the incident in Open incidents: 'Maple Street · Water leak'", (await text(card(pg, 1).locator(".inc-row .inc-src"))) === "Maple Street · Water leak", await text(card(pg, 1).locator(".inc-row .inc-src")));
   await pg.close();
+}
+
+// ---------------------------------------------------------------- QA final: wording
+{
+  const pg = await open("variant=allok&host=disk");
+  check("one thing: the hero names it ('Disk 92% full — …'), never '1 needs attention: …'", (await head(pg)) === "Disk 92% full — over your 90% limit (2.4 GB free)", await head(pg));
+  await pg.close();
+  const un = await open("variant=unavail&more=1");
+  const unSub = await text(kpi(un, "Home health").locator(".k-sub"));
+  check("Home health: '4 sensors unavailable' (never 'sensor unavailable: 4')", /\b4 sensors unavailable\b/.test(unSub) && !/sensor unavailable: \d/.test(unSub), unSub);
+  await un.close();
+  const lt = await open("variant=unavail&more=1&lang=lt");
+  const ltSub = await text(kpi(lt, "Namų būklė").locator(".k-sub"));
+  check("…in Lithuanian, the plural form: '4 jutikliai nepasiekiami'", /\b4 jutikliai nepasiekiami\b/.test(ltSub), ltSub);
+  await lt.close();
+  const two = await open("variant=unavail");
+  check("…two are still named ('sensor unavailable: Smoke…, Door…')", /sensor unavailable: Smoke, gas or CO alarm, Door or window left open/.test(await text(kpi(two, "Home health").locator(".k-sub"))), await text(kpi(two, "Home health").locator(".k-sub")));
+  await two.close();
+  const over = await open("variant=allok&overlimit=5");
+  const hh = kpi(over, "Home health");
+  check("watches over the limit: Home health says '· 5 not sent', amber", /5 not sent/.test(await text(hh.locator(".k-sub"))) && ((await hh.first().getAttribute("class")) ?? "").includes("tone-warning"), `${await text(hh)} | ${await hh.first().getAttribute("class")}`);
+  await over.close();
+  const sys = await open("variant=allok&sysrows=1");
+  await card(sys, 2).locator("button.wtile", { hasText: "System health" }).first().click();
+  await sys.waitForTimeout(700);
+  const dlgText = await text(card(sys, 2).locator("watchfor-detail dialog"));
+  check("System health with a warning (restarts, the recorder): 'Warning', never 'Failing'", /Warning/.test(dlgText) && !/Failing/.test(dlgText), dlgText.slice(0, 160));
+  await sys.close();
 }
 
 // ---------------------------------------------------------------- QA 2: one count model (hero = Home health)

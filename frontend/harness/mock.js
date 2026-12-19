@@ -452,8 +452,11 @@ export function ownerEntries(variant = "") {
     incidents = [];
     mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
     exp = [];
+    // ?more=1: four of them ("4 sensors unavailable", never "sensor unavailable: 4").
+    const more = typeof location !== "undefined" && new URLSearchParams(location.search).get("more") === "1";
+    const waiting = more ? ["door", "leak", "smoke", "water", "appliance"] : ["door", "leak", "smoke"];
     watchList = watches.map((w) =>
-      ["door", "leak", "smoke"].includes(w.id)
+      waiting.includes(w.id)
         ? { ...w, state: "unknown", reason: "Can't report right now (1): a sensor", problems: 0, items: [], pending: "sensors_unavailable" }
         : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
@@ -506,6 +509,12 @@ export function ownerEntries(variant = "") {
       // -warn (stage QA): a warning beside them (the Zigbee coordinator, amber): the Safety ones still lead.
       if (w.id === "device_health" && variant === "cantcheck-warn") return { ...w, safety: false, severity: "warning" };
       if (variant === "cantcheck-one" && w.id !== "freezer") return base;
+      // -held (0.7, contract v3.2): the leak sensor reported wet, then went silent: the alarm stands (failing, critical,
+      // "… — offline since …" as context), never "can't check" (the integration sends no cant_check for it).
+      if (w.id === "water" && variant === "cantcheck-held") {
+        const at = new Date(t - 9 * 60_000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+        return { ...base, state: "failing", severity: "critical", reason: `Bathroom leak sensor: wet — offline since ${at}`, problems: 1, check_keys: ["water"], cant_check: [], alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9) }] };
+      }
       if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
       // Still holding what WatchFor was told last ("OK"): it can't check all the same.
       if (w.id === "door") return { ...base, reason: "Can't report right now (2): Front door, Back door", cant_check: listed([["binary_sensor.front_door_contact", "Front door", 7], ["binary_sensor.back_door_contact", "Back door", 8]]) };
@@ -513,6 +522,9 @@ export function ownerEntries(variant = "") {
       return base;
     });
     // -gone (QA): past the grace WatchFor was told "sensors gone" for Water leak: its gone rule's incident (by key).
+    if (variant === "cantcheck-held") {
+      incidents = [{ id: 7102, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak", rule_name: "Water leak", check_key: "water", acknowledged: false, severity: "critical", started_at: ago(30), reason: "Bathroom leak sensor: wet", url: "https://watchfor.io/dashboard/organization/incidents/7102" }];
+    }
     if (variant === "cantcheck-gone") {
       incidents = [{ id: 7101, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak: sensors gone", rule_name: "Water leak: sensors gone", check_key: "water", acknowledged: false, severity: "warning", started_at: ago(4), reason: "Bathroom leak sensor offline", url: "https://watchfor.io/dashboard/organization/incidents/7101" }];
     }
@@ -950,6 +962,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         const at = Date.now();
         Object.assign(sys, {
           state: "failing",
+          // As the integration sends it: a preset is a warning (amber), so its status reads "Warning".
+          severity: "warning",
           reason: words.sysReason,
           problems: 2,
           items: [
@@ -979,6 +993,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       }
       for (const x of e.expiring ?? []) if (x.monitor_id === "cert-shop") x.name = cert;
     }
+    // QA: ?certonly=1, the Shop's own certificate isn't close to expiry (only the certificate monitor is).
+    if (qs.get("certonly") === "1") for (const m of e.monitors ?? []) if (m.id === "shop") m.ssl_days_left = 120;
     if (over && e.home) {
       const names = ["Pool pump", "Garage freezer", "Attic humidity", "Shed door", "Greenhouse heater", "Aquarium filter", "Boiler room leak"];
       e.home.over_limit = names.slice(0, over);

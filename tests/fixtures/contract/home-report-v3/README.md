@@ -10,7 +10,9 @@ level-only batteries, Home Assistant's behaviour per home state (§9), claim set
 the "checks not reporting" safety net, URL patterns and the 409 reasons of POST /homes (§5, §7, §8).
 v3.1 review rounds: the stored private setting is Home Assistant's, set only by POST /homes (§2.4, §7), fixed vocabularies
 for private items, a report within 60 s of every start (§3.1), 413 for an over-cap body on a home
-token (§9). v3.2 (2026-12-18, Home Assistant integration 0.7): the optional `host` block — CPU, memory,
+token (§9). One mode (owner decision 2026-12-18): Home Assistant connects only as a home — `claim` is
+accepted and ignored, `claim-preview` and Unmerge are gone, POST /homes never answers `claim_blocked` (§7).
+v3.2 (2026-12-18, Home Assistant integration 0.7): the optional `host` block — CPU, memory,
 disk and database size of the machine Home Assistant runs on — and the `host_resources` check (§2.5–§2.6),
 why an unknown check is unknown (`pending`, §2.7), and the `features` list on every Home answer that tells
 Home Assistant which of these the server accepts (§7.1).
@@ -391,11 +393,18 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
 |---|---|---|---|
 | `ok` | — | 0 | 0 |
 | `problem` | `""` | 1 | 0 |
-| `problem` | `sensors_gone` | **absent** | 1 |
+| `problem` | `sensors_gone` | **0** | 1 |
 | `paused`, `unknown` | — | absent | absent |
 
-  So problem → gone keeps the problem incident open, and OK → gone raises no problem alert
-  (`sequences/05`). `home.checks.problem_count` = checks with `status: problem` (either cause).
+  A gone check is **not a problem for the alarm rule** (v3.2, 2026-12-19): `sensors_gone` says its sensors
+  can't report — not a reading — so problem → gone resolves the problem incident and opens the gone one
+  (the gone rule's own severity), OK → gone raises no problem alert, and OK again resolves the gone one
+  (`sequences/05`). This closes the alarm incidents Home Assistant 0.6.x opened on sensors that couldn't
+  report (it sent that as a plain problem, `cause: ""`) once 0.7 names the same state `sensors_gone`.
+  **Senders**: `sensors_gone` only when no failing item is a real reading; a check whose last reading
+  was a problem (a leak sensor that reported wet, then went silent) stays `problem` without a cause, so
+  its alarm stays open. `home.checks.problem_count` = checks with `status: problem` (either cause). A
+  quiet check (§5: missing from N reports) still sets only `gone = 1` (its problem rule keeps its state).
 - Verdict `results.response.home`: `{v: 1, mode, sent_at, checks_truncated, checks: {<key>: {s, cause, sev,
   name, group, sum, since, failing, more, fp, fix, quiet}}}` with every kept check (`quiet: false`; §5 adds quiet keys). `sent_at` = the report's, or
   `received_ms` when `null` (display only). `failing` (status `problem` only): the first 20 `ok: false`
@@ -530,48 +539,36 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
 
 ## 7. Claims, tenancy and commands (`rest.ts`, `nats.ts`; review P2.4–P2.5)
 
-- Every `claim.alive_monitor_id` and `claim.legacy_monitor_ids` value must be a monitor **in the caller's
-  organization**, of type `heartbeat`, tagged `ha-<instance_short>`, not retired and not linked to any home.
-  The first failing check is the reason: `not_found` (missing **or another organization's** — they read the
-  same), `not_heartbeat`, `wrong_instance`, `retired`, `linked_elsewhere`, `recipients` (§7.4: alerting
-  can't be reproduced exactly).
-  `linked_elsewhere` also covers a monitor that is another home's `monitor_id`.
-- `claim_result.status`: `linked` (retired + linked, legacy tokens answer 410; `blocked = []`), `deferred`
-  (waiting for a slot: nothing retired AND **the alive monitor is not converted** — it stays a `heartbeat`
-  with its job running; `linked = blocked = []`; the conversion runs with the rest in `grantHomeSlots`;
-  `ping_url` is the alive monitor's own, unchanged URL; Home Assistant stays in legacy mode until an answer
-  says `linked` or a legacy token answers 410), `blocked` (**no mutation at all**: no home, no monitor
-  change, no rule; POST /homes answers 409 `{error: {code: "conflict", reason: "claim_blocked"},
-  claim_result}`; `linked = not_carried = []`).
-- POST /homes repeated after a `linked` claim answers 200 with the home and the **stored** linked
-  `claim_result`; the claim never runs twice.
-- **Which monitor becomes the home's** when the claim names `alive_monitor_id` (v3.1; the path the HA 0.6.0
-  review flagged as undefined):
-  - the home is new, or its monitor **is** that monitor (a claim that waited for a slot): that monitor is
-    converted in place — its URL, history and Missed Schedule rule become the home's;
-  - the home's monitor is still the unconverted heartbeat of a waiting claim and the claim names **another**
-    or **no** `alive_monitor_id`: `blocked`, `linked_elsewhere`, nothing changed (fail closed);
-  - **a fresh install without a free home**: the home was registered without a claim, so it got its own
-    `home` monitor while it waited; Home Assistant stayed in legacy mode, made its per-check monitors and
-    now claims them. While the home's own monitor **never got a report** (the home was never claimed, its
-    state is `waiting_for_slot` or `waiting_first_report`, and no ping is stored for its job), the claimed
-    `alive_monitor_id` **becomes the home's monitor** — converted as above, `ping_url` is its URL — and the
-    unused monitor goes (its job, rules and row; nothing was ever recorded on it). The claim answers with
-    the new `ping_url`; Home Assistant uses the URL of the newest answer;
-  - otherwise (the home's own monitor has reported): the home keeps its monitor and the claimed
-    `alive_monitor_id` is **retired as a holder** of it (its job paused, its open incidents resolved
-    quietly); Unmerge makes it a monitor again.
-- **Claim settings**: `claim.settings` `{silence_seconds?, gone_severity?, check_gone_severity?: {<key>:
-  severity}}` carries Home Assistant's local settings over **in the same POST**: `silence_seconds` and
-  `gone_severity` go on the `home` row at once when the claim is `linked` **or `deferred`** (never when
-  `blocked`); `check_gone_severity` becomes per-check overrides (`gone_severity`, also settable later in
-  PATCH `/alerting` `overrides`) when the check rules are made (at once when `linked`, at the slot grant
-  when `deferred`); `silence_seconds` below `alive_seconds + 60` is raised to it. **On a re-POST**: while
-  `deferred`, the newest POST's settings replace the stored ones (Home Assistant's current settings); once
-  `linked`, a re-POST's settings are ignored — they are WatchFor's (PATCH) — and the stored result is
-  answered.
-- **409 on POST /homes**, always `{error: {code: "conflict", message, reason}}`: `claim_blocked` (with
-  `claim_result`, nothing written), `idempotency_in_progress` (retry shortly), `idempotency_mismatch`
+- **One mode (2026-12-18).** Home Assistant connects only as a home. WatchFor no longer converts, links or
+  retires the per-watch heartbeat monitors an install made before 0.6.0: they stay ordinary heartbeat
+  monitors (pings accepted, alerts as before, listed under Monitors). `claim` in POST /homes is
+  **deprecated, accepted and ignored**: any JSON object passes (its content is never read — no 400 for a key
+  outside `checks`, a monitor named twice or a short `silence_seconds`), and the answer carries
+  `claim_result: {status: "linked", linked: [], resolved_quietly: 0, not_carried: [], blocked: []}` —
+  exactly that, every time — so Home Assistant 0.6.x leaves its legacy mode and reports through the home.
+  Without `claim`, `claim_result` is `null`. `POST /homes/claim-preview` and `POST /homes/{id}/unmerge` are
+  gone (no such routes). Home Assistant's next stable release sends no `claim`.
+- **Old monitors go with a new home** (option A, 2026-12-18). When POST /homes **creates** a home (201), the
+  install's old per-watch monitors in that organization — heartbeats tagged `home-assistant` **and**
+  `ha-<instance_short>`, neither retired nor a home's history holder nor a home's own monitor — are removed
+  (purged like any deleted monitor) when the home holds a slot. A new home **waiting for a slot** pauses them
+  instead (kept, no job, no alerts — never no monitoring, never a false "missed"): they are removed when it gets
+  its slot, and resumed if it is deleted while it still waits. The pause applies only to a home-only integration
+  (0.7.0+); a 0.6.x install keeps pinging its per-watch monitors while its home waits, so they keep running.
+  A 0.6.x re-POST for a home still waiting resumes the ones a 0.7.0+ re-POST paused (a **rollback**; logged
+  `home.legacy_monitors_resumed`, the answer says `legacy_paused: 0`); a later 0.7.0+ re-POST pauses them
+  again. A **re-POST** does the same for the install's
+  remaining old monitors only when `integration_version` is 0.7.0 or later (the home-only line; a prerelease such
+  as `0.7.0b1` counts; missing or unparsable reads as older): those may have been made after the home, as 0.6.x
+  falls back to them while its home waits. A 0.6.x re-POST never changes them (it may still ping them).
+  `legacy_removed` / `legacy_paused` in the answer say how many (always present; 0 when nothing was done — a
+  later re-POST finds none left). Home Assistant may tell the user ("7 old monitors removed").
+- A home connected **before** 2026-12-18 through the old claim keeps what that claim left: its monitor is
+  the converted "online" heartbeat (same id, token and history), its checks' `legacy_monitor_id` names the
+  retired heartbeat whose rows and incidents are the check's history before `claimed_at`, and
+  `home_check.continue_incident_ids` stays as written. Nothing writes these any more.
+- **409 on POST /homes**, always `{error: {code: "conflict", message, reason}}`: `idempotency_in_progress`
+  (retry shortly), `idempotency_mismatch`
   (that key was used with a different body; never retry with it), `instance_in_progress` (another POST
   for the same install is running; retry shortly), `checks_not_private` (a re-POST turns private mode on
   while a registered check fails `homePrivateCheckOk`; nothing changed — send `PUT /checks` first).
@@ -583,15 +580,25 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
   job with a fresh window, `state = waiting_first_report` (`waiting_for_slot` for a home that never had a
   slot). While paused the ingest answers 200 with `X-WatchFor-Home-State: paused` and publishes; the
   scheduler drops the pings.
+- **`Home.features`** (§7.1): `alert_route` = `POST /homes/{id}/alert-route` works — Home Assistant
+  shows its Email / Telegram / app buttons only then (before, it answered 501).
+- **`POST /alert-route`** (write scope; owners and admins for an OAuth member): the route joins the
+  home's own contact group (`Home · <name>`, made on the first click), which every **enabled** row of
+  the home alerts (and checks with their own groups), through channels of the home's own that serve
+  only that group — never the organization's default group or an organization channel, so the route
+  hears only this home; a switched-off row stays off. `email` → `ready` with the signed-in user's
+  verified account email (masked `to`; an API key has no email → 400) and the home's own email channel
+  (`Home · <name> email`); repeated, it changes nothing. `telegram` → `pending` with a single-use link
+  valid 15 minutes (at most 10 per organization per 10 minutes, then 429); the chat that sends
+  `/start <code>` to the bot becomes the home's own Telegram channel and the bot confirms. `app` →
+  `pending`; nothing changes on the server.
+- **`GET /alert-route`** lists who a Safety problem reaches (while the Safety row is on) **and** every
+  route of the home's own group, whatever the Safety row's state — so Home Assistant's Telegram poll
+  completes; labels masked, `nobody_told` when the list is empty.
 - **URLs Home Assistant shows** (`POST /alert-route`): `link` matches `HOME_TELEGRAM_LINK_RE`
   (`https://t.me/<bot>?start=<code>`); `play_url` matches `HOME_PLAY_URL_RE` (the Play page of
   `io.watchfor.android` only); `qr_url` is `<origin>/api/v1/homes/<id>/alert-route/app-qr.png`, served by
   www, and Home Assistant shows it only when `<origin>` is exactly the WatchFor origin it talks to.
-- `not_carried`: `{key, legacy_monitor_id, reason, detail}` — `reason` an enum (`custom_threshold`,
-  `extra_rule`, `status_page`, `maintenance_window`, `muted`, `other`), `detail` plain display text.
-- `POST /homes/claim-preview`: the POST /homes body as a dry run — read scope, no Idempotency-Key, the same
-  ownership checks, nothing written; answers `{claim_result, liveness: {before, after, override} | null,
-  checks: [{key, before, after, override}]}` (`liveness` = the "Home Assistant unreachable" row).
 - **Private mode, stored setting** (§2.4). `Home.private` is the home's stored setting: **Home
   Assistant's choice** (asked in its setup and options, off by default), set **only by POST /homes
   `private`**. No PATCH sets it — a WatchFor-side switch would leave Home Assistant in standard mode,
@@ -613,9 +620,11 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
 - REST names (`name`, check names) follow the report's text rule exactly: the cap counts code points **as
   sent** (before cleaning), the value is cleaned (§2) and stored cleaned, empty once cleaned is a 400;
   nothing re-caps the cleaned value. Request bodies are strict (unknown field = 400).
-- `DELETE /homes/{id}`: history holders are unlinked but keep `retired_at`, so the counting and listing
-  helpers exclude `retired_at IS NOT NULL` too.
-- `resolve-quiet` (`reason: moved_to_home | unmerged`) resolves an incident only when `incident.scheduler_id ∈
+- `DELETE /homes/{id}`: the history holders of a home connected through the old claim (retired monitors) are
+  deleted with it. The counting and listing helpers exclude `retired_at IS NOT NULL` and `parent_monitor_id IS
+  NOT NULL`, so a holder is never listed or counted while it exists.
+- `resolve-quiet` (`reason: moved_to_home | unmerged`; www no longer sends it — its senders were the claim
+  and Unmerge — the alert-manager still answers it) resolves an incident only when `incident.scheduler_id ∈
   scheduler_ids`, the www monitor with that `scheduler_job_id` has `organization_id` = the command's, the
   incident is open, and — `moved_to_home` — the monitor's `retired_at IS NOT NULL`, or — `unmerged` (Unmerge,
   sent before the home monitor turns back into a heartbeat) — the incident is a check incident
@@ -627,14 +636,19 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
 ### 7.1 `features`: what the server accepts (v3.2)
 
 Every Home answer (POST /homes, GET /homes, GET /homes/{id}, PATCH /homes/{id}, pause, resume) carries
-`features`: the additions beyond v3.1 this server accepts (`defaults.json` `features`; rest.ts `HOME_FEATURES`).
+`features` (an array of `[a-z][a-z0-9_]{0,39}` words, at most 32; absent on a server before 2026-12-18):
+the additions beyond v3.1 this server supports (`defaults.json` `features`; rest.ts `HOME_FEATURES`).
 Home Assistant keeps the list from the newest Home answer it got (registration, every start, every option
 change) and sends a newer field only while its feature is listed:
 
-| Feature | Home Assistant may send |
+| Feature | Home Assistant may send or offer |
 |---|---|
-| `host_resources` | the report's `host` block (with `limits`) or `host_unavailable`, and the `host_resources` check (registered with POST /homes or `PUT /checks`) |
+| `alert_route` | its Email / Telegram / app buttons (`POST /homes/{id}/alert-route`, §7) |
 | `check_pending` | `pending` / `pending_until` on unknown checks |
+| `homes_own` | a credential with the `homes:own` scope (read, plus only the home of the install that registered; /docs/api/home-assistant-scope): Home Assistant may ask for it when it connects. Listed on every Home answer, and Home answers exist only where Homes is on — exactly where the scope exists |
+| `host_resources` | the report's `host` block (with `limits`) or `host_unavailable`, and the `host_resources` check (registered with POST /homes or `PUT /checks`) |
+
+The list is sorted; a feature joins it in the release that makes it work.
 
 No list (a server older than v3.2) or a feature missing → leave the field out (a rolled-back server would drop
 it, and an older server's private-mode registration refuses the `host_resources` key). Unknown features are
@@ -646,7 +660,7 @@ their `limits`, the check's `status` and the resources `over_limit`; `null` when
 
 `defaults.json` holds the row defaults (plan §7.2), urgency → `{severity, delivery_mode}` and the test-alert
 severity, the gone rule per `gone_severity`, the rule condition (`>= 1`, threshold 1, no duration, system
-rule), the liveness rule, presets, battery thresholds, claim block reasons, limits, patterns and the ingest
+rule), the liveness rule, presets, battery thresholds, limits, patterns and the ingest
 budgets/headers/keys. `expected.rules` applies the default rows: problem rule
 `metrics['home.check.<key>.problem'] >= 1`, and for `safety`, `devices_offline`, `system`, `watches` a gone
 rule `metrics['home.check.<key>.gone'] >= 1` at `gone_severity` (default `warning`) with the row's quiet
@@ -707,7 +721,7 @@ that body (never re-sends it), logs keys and counts only, and trims the next rep
 
 **What Home Assistant does per home state** (`X-WatchFor-Home-State`): `active` and
 `waiting_first_report` — alive pings, change and refresh reports as usual. `paused` (paused in WatchFor)
-and `waiting_for_slot` (a home without a claim; with a deferred claim HA is in legacy mode, §7) — keep
+and `waiting_for_slot` — keep
 sending alive pings at `X-WatchFor-Alive-Seconds` and a refresh report every 600 s, send no change
 reports; on **any** change of the answered state out of `paused` or `waiting_for_slot` (to `active`,
 `waiting_first_report` or the other), send a refresh report at once. **In every state**, a report within
@@ -781,7 +795,7 @@ verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/in
 | 01 | minimal: required fields only |
 | 02 | the owner's home (8 checks), all OK, `refresh` |
 | 03 | a leak: Safety `change` with `priority: safety` |
-| 04 | sensors gone (`cause`), hints `warning` and `critical`: gone 1, problem absent |
+| 04 | sensors gone (`cause`), hints `warning` and `critical`: gone 1, problem 0 |
 | 05 | devices offline (+ Zigbee) |
 | 06 | device split with battery levels: 8 % leak → critical, 8 % remote → low, 4 % → critical, 25 % → ok |
 | 07 | a paused and an unknown check: no metrics |
