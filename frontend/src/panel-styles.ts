@@ -280,10 +280,17 @@ export const panelStyles = css`
     border-radius: 8px;
     font-size: var(--wf-fs-s);
     line-height: 1.35;
-    color: var(--wf-text);
-    background: var(--wf-surface, var(--card-background-color, #fff));
-    box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+    /* Inverted, so it stands out on the card in light and dark alike. */
+    color: var(--card-background-color, #fff);
+    background: var(--wf-text);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 28%);
     overflow-wrap: anywhere;
+    transform: translateX(var(--tip-shift, 0px));
+  }
+  /* No room above (phone width: the note's title is right there): below the button. */
+  .more-wrap .tip.below {
+    bottom: auto;
+    top: calc(100% + 6px);
   }
   .more-wrap:hover .tip,
   .more-names:focus-visible + .tip,
@@ -911,13 +918,11 @@ export const panelStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* 0.7: never cut: the line wraps whole. */
   .att-sum {
     font-size: var(--wf-fs-s);
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .since {
     font-size: var(--wf-fs-s);
@@ -1139,14 +1144,13 @@ export const panelStyles = css`
     min-width: 0;
     display: grid;
   }
+  /* 0.7: a watch's name wraps whole, never cut ("Haushaltsgerät meldet ein Problem", translated names are longer). */
   .wn {
     font-size: var(--wf-fs-s);
     font-weight: var(--wf-fw-medium);
     line-height: 1.3;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: break-word;
+    min-width: 0;
   }
   /* 0.7: never cut off ("23 devices offline · 3 l…"): the tile's short form, wrapped as far as it needs. */
   .ws {
@@ -1161,6 +1165,13 @@ export const panelStyles = css`
   }
   .wtile.tone-error .ws {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
+  }
+  /* 0.7: phone width, where a long line (German) makes one tile of a row much taller: every tile's icon and words
+     start at the top, so the row reads as one line of tiles, not two centred at different heights. */
+  @container (max-width: 520px) {
+    .wtile {
+      align-items: flex-start;
+    }
   }
 
   /* ---------------- monitors ---------------- */

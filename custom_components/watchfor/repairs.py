@@ -27,6 +27,7 @@ from .const import (
     SIGNAL_STATUS_UPDATED,
     markdown_text,
 )
+from .discovery import watch_name
 from .fixes import REMOVE, REPLACE, WAIT, Fix, apply_fixes, async_save
 from .gone import (
     MOVED_ISSUE_PREFIX,
@@ -204,7 +205,7 @@ class SensorSteps:
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
         for raw in (entry.options.get(CONF_WATCHES) or []) if entry else []:
             if WatchSpec.from_dict(raw).key == key:
-                return str(raw.get("name") or key)
+                return watch_name(self.hass, str(raw.get("name") or key))
         return key
 
     def _name(self, entity_id: str) -> str:
@@ -467,7 +468,9 @@ class WaitingWatchFlow(RepairsFlow):
         return self.async_show_menu(
             step_id="init",
             menu_options=["pick", "keep_waiting", "remove"],
-            description_placeholders={"watch": str(found[1].get("name"))},
+            description_placeholders={
+                "watch": watch_name(self.hass, str(found[1].get("name")))
+            },
         )
 
     async def async_step_pick(
@@ -498,7 +501,7 @@ class WaitingWatchFlow(RepairsFlow):
             data_schema=probatio.Schema(
                 {probatio.Required("replacement"): EntitySelector(config)}
             ),
-            description_placeholders={"watch": spec.name},
+            description_placeholders={"watch": watch_name(self.hass, spec.name)},
         )
 
     async def async_step_keep_waiting(

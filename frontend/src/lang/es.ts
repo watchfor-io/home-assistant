@@ -414,6 +414,10 @@ export const es: Strings = {
         return n(c, "reparación pendiente", "reparaciones pendientes");
       case "integration":
         return n(c, "integración con fallos", "integraciones con fallos");
+      case "recorder":
+        return "El registrador dejó de guardar el historial";
+      case "restarts":
+        return `${n(c, "reinicio inesperado", "reinicios inesperados")} hoy`;
       default:
         return n(c, "problema", "problemas");
     }

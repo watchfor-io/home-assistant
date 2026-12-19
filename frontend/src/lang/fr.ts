@@ -408,6 +408,10 @@ export const fr: Strings = {
         return p("correction en attente", "corrections en attente");
       case "integration":
         return p("intégration en échec", "intégrations en échec");
+      case "recorder":
+        return "L’enregistreur ne sauvegarde plus l’historique";
+      case "restarts":
+        return `${p("redémarrage inattendu", "redémarrages inattendus")} aujourd’hui`;
       default:
         return p("problème", "problèmes");
     }

@@ -776,6 +776,11 @@ const en: Strings = {
         return p("open repair", "open repairs");
       case "integration":
         return p("integration failing", "integrations failing");
+      // 0.7: System health's own rows: their own words, never "1 integration failing" or "1 problem".
+      case "recorder":
+        return "Recorder stopped saving history";
+      case "restarts":
+        return `${p("unexpected restart", "unexpected restarts")} today`;
       default:
         return p("problem", "problems");
     }
@@ -1360,6 +1365,10 @@ const lt: Strings = {
         return p("atviras remontas", "atviri remontai", "atvirų remontų");
       case "integration":
         return p("neveikianti integracija", "neveikiančios integracijos", "neveikiančių integracijų");
+      case "recorder":
+        return "Istorijos įrašymas sustojo";
+      case "restarts":
+        return `${p("netikėtas persikrovimas", "netikėti persikrovimai", "netikėtų persikrovimų")} šiandien`;
       default:
         return p("problema", "problemos", "problemų");
     }

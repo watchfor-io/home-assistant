@@ -93,7 +93,18 @@ export function isAliveWatch(w: Pick<WfWatch, "id" | "name" | "icon">): boolean 
 /* ------------------------------------------------------------------ */
 /* Watch details: structured `items` from the integration, or parsed from the human `reason`. */
 
-export type DetailKind = "offline" | "battery" | "update" | "repair" | "integration" | "backup" | "entity" | "stale" | "problem";
+export type DetailKind =
+  | "offline"
+  | "battery"
+  | "update"
+  | "repair"
+  | "integration"
+  | "recorder"
+  | "restarts"
+  | "backup"
+  | "entity"
+  | "stale"
+  | "problem";
 
 export interface DetailItem {
   kind: DetailKind;
@@ -144,6 +155,9 @@ function kindOf(raw: string | null | undefined): DetailKind {
   if (k === "update" || k === "updates") return "update";
   if (k === "repair" || k === "repairs") return "repair";
   if (k === "integration" || k === "integrations") return "integration";
+  // 0.7: System health's own rows, each with its own words (never "1 integration failing" / "1 problem").
+  if (k === "recorder") return "recorder";
+  if (k === "restarts") return "restarts";
   if (k === "backup") return "backup";
   if (k === "stale") return "stale";
   if (k === "entity") return "entity";
@@ -246,7 +260,8 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
       // 0.5.0: removed sensors have their own block (watchfor-gone) with the fixes.
       .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !x.quiet && x.kind !== "removed")
       .map((x) => {
-        const kind = kindOf(x.kind);
+        // An integration 0.7 batch 2 sent for the recorder (no config entry) is the recorder's own row.
+        const kind = !x.entry_id && x.kind === "integration" && x.integration === "recorder" ? "recorder" : kindOf(x.kind);
         const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;
         const item: DetailItem = {
           kind,
@@ -262,7 +277,7 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
         };
         if (x.state === "missing") item.missing = true;
         // 0.7: System health's own rows (no config entry): the recorder not recording, unexpected restarts.
-        if (!x.entry_id && x.state && (kind === "integration" || x.kind === "restarts")) {
+        if (!x.entry_id && x.state && (kind === "integration" || kind === "recorder" || kind === "restarts")) {
           item.state = x.state;
           item.note = x.detail ?? null;
         }
@@ -288,6 +303,9 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
         item.kind = "offline";
         item.members = members;
         counts.offline = (counts.offline ?? 0) + members.length;
+      } else if (item.kind === "restarts") {
+        // How many restarts (the row's value), not how many rows: "2 unexpected restarts today".
+        counts.restarts = (counts.restarts ?? 0) + (typeof item.num === "number" && item.num > 0 ? item.num : 1);
       } else counts[item.kind] = (counts[item.kind] ?? 0) + 1;
       items.push(item);
     }
@@ -306,7 +324,7 @@ export function detailSummary(d: WatchDetails, t: Strings): string {
     .join(" · ");
 }
 
-const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "backup", "stale", "entity", "problem"];
+const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "backup", "stale", "entity", "problem"];
 
 /**
  * "23 offline · 3 low batteries": the same, short enough for a tile's line (0.7: "23 devices offline · 3 l…" was cut

@@ -415,6 +415,10 @@ export const de: Strings = {
         return p("offene Reparatur", "offene Reparaturen");
       case "integration":
         return p("fehlerhafte Integration", "fehlerhafte Integrationen");
+      case "recorder":
+        return "Recorder speichert keinen Verlauf mehr";
+      case "restarts":
+        return `${p("unerwarteter Neustart", "unerwartete Neustarts")} heute`;
       default:
         return p("Problem", "Probleme");
     }

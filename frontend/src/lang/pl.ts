@@ -420,6 +420,10 @@ export const pl: Strings = {
         return p("problem do naprawy", "problemy do naprawy", "problemów do naprawy");
       case "integration":
         return p("integracja nie działa", "integracje nie działają", "integracji nie działa");
+      case "recorder":
+        return "Recorder przestał zapisywać historię";
+      case "restarts":
+        return `${p("nieoczekiwany restart", "nieoczekiwane restarty", "nieoczekiwanych restartów")} dziś`;
       default:
         return p("problem", "problemy", "problemów");
     }

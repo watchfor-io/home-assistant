@@ -662,3 +662,125 @@ async def test_new_texts_in_other_languages(hass: HomeAssistant, lang: str) -> N
     assert "{" not in describe.text(
         lang, "zwave_stuck", integration="Z-Wave JS", since="x", count="1"
     )
+
+
+# ------------------------------------------- batch 3: names and card kinds
+
+
+def _named_watch(watch_id: str, name: str, entity_id: str) -> dict[str, Any]:
+    return {
+        "id": watch_id,
+        "name": name,
+        "target": {"entity_id": [entity_id]},
+        "condition": "state_is",
+        "value": "on",
+        "for_minutes": 0,
+        "severity": "critical",
+    }
+
+
+@pytest.mark.parametrize(
+    ("lang", "leak", "problem", "health"),
+    [
+        ("lt", "Vandens nuotėkis", "Prietaisas praneša apie gedimą", "Prietaisų būklė"),
+        ("de", "Wasserleck", "Haushaltsgerät meldet ein Problem", "Gerätezustand"),
+    ],
+)
+async def test_default_names_follow_the_language(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    lang: str,
+    leak: str,
+    problem: str,
+    health: str,
+) -> None:
+    """A watch made from a suggestion speaks the language; a renamed one not.
+
+    WatchFor keeps getting the stored names (its rules are named after them).
+    """
+    hass.config.language = lang
+    for entity_id in (
+        "binary_sensor.leak",
+        "binary_sensor.washer",
+        "binary_sensor.kitchen",
+    ):
+        hass.states.async_set(entity_id, "off")
+    options = entry_options(
+        **{
+            CONF_PRESETS: {"alive": True, "device_health": True},
+            CONF_WATCHES: [
+                # Made in English, then in Lithuanian, and one renamed.
+                _named_watch("aaaaaaaaaaaa", "Water leak", "binary_sensor.leak"),
+                _named_watch(
+                    "bbbbbbbbbbbb",
+                    "Prietaisas praneša apie gedimą",
+                    "binary_sensor.washer",
+                ),
+                _named_watch("cccccccccccc", "Kitchen leak", "binary_sensor.kitchen"),
+            ],
+        }
+    )
+    entry = await setup_entry(hass, make_config_entry(options=options))
+    names = {
+        w["id"]: w["name"] for w in build_payload(hass, None)["entries"][0]["watches"]
+    }
+    assert names["watch_aaaaaaaaaaaa"] == leak
+    assert names["watch_bbbbbbbbbbbb"] == problem
+    assert names["watch_cccccccccccc"] == "Kitchen leak"
+    assert names["device_health"] == health
+    # The binary sensor of a watch carries the shown name.
+    registry = __import__(
+        "homeassistant.helpers.entity_registry", fromlist=["async_get"]
+    ).async_get(hass)
+    leak_entity = next(
+        e
+        for e in registry.entities.values()
+        if e.config_entry_id == entry.entry_id
+        and e.unique_id.endswith("_watch_watch_aaaaaaaaaaaa")
+    )
+    assert leak_entity.original_name == leak
+    # WatchFor still gets the names as stored.
+    await settle(hass, freezer, 5)
+    checks = {c["key"]: c for c in last_report(home_ping)["checks"]}
+    assert checks["watch_cccccccccccc"]["name"] == "Kitchen leak"
+    stored = {c["name"] for c in checks.values()}
+    assert "Water leak" in stored
+    assert "Prietaisas praneša apie gedimą" in stored
+
+
+def test_watch_name_keeps_what_the_person_typed(hass: HomeAssistant) -> None:
+    """Only a suggestion's default name in some language is translated."""
+    from custom_components.watchfor.discovery import watch_name  # noqa: PLC0415
+
+    hass.config.language = "de"
+    assert watch_name(hass, "  Water leak ") == "Wasserleck"
+    assert watch_name(hass, "Freezer too warm") == "Gefrierschrank zu warm"
+    assert watch_name(hass, "My water leak") == "My water leak"
+    hass.config.language = "en"
+    assert watch_name(hass, "Wasserleck") == "Water leak"
+
+
+def test_the_recorder_and_restarts_rows_have_their_own_card_kind() -> None:
+    """The card never counts the recorder as a failing integration."""
+    from custom_components.watchfor.report import (  # noqa: PLC0415
+        ReportItem,
+        card_items,
+    )
+
+    rows = card_items(
+        [
+            ReportItem(
+                kind=KIND_INTEGRATION,
+                ok=False,
+                name="Recorder",
+                integration="recorder",
+            ),
+            ReportItem(kind=KIND_INTEGRATION, ok=False, name="Hue", integration="hue"),
+            ReportItem(kind=KIND_RESTARTS, ok=False, name="Home Assistant", value=2),
+        ]
+    )
+    assert [r["kind"] for r in rows] == ["recorder", "integration", "restarts"]
+    assert rows[2]["value"] == 2

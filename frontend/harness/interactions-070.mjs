@@ -118,9 +118,36 @@ for (const [lang, word] of [
   check("unexpected restarts: what and what to do", flat.some((r) => r.includes("Restarted unexpectedly 2 times today") && r.includes("Check power or the SD card")), flat.join(" | "));
   check("a reboot required: said, not counted", flat.some((r) => r.includes("Reboot required to apply settings") && /not counted/i.test(r)), flat.join(" | "));
   check("…no broken actions on these rows (no Ignore, no Open device)", (await det.locator("li.said watchfor-ignore, li.said a.icon-btn, li.quiet watchfor-ignore").count()) === 0);
-  check("…the heading counts 2 problems", /2 problems|1 problem/.test(await text(det.locator("h3").first())), await text(det.locator("h3").first()));
+  // Batch 3: their own words, never "1 integration failing" or "1 problem".
+  const heading = await text(det.locator("h3").first());
+  check("…the heading: Recorder stopped saving history · 2 unexpected restarts today", heading.endsWith("Recorder stopped saving history · 2 unexpected restarts today"), heading);
   await pg.keyboard.press("Escape");
+  await pg.waitForTimeout(150);
+  const generic = /integrations? failing|\b\d+ problems?\b(?! ·)/;
+  const head = await text(card(pg, 0).locator(".headline"));
+  check("the headline names them in their own words", head.includes("Recorder stopped saving history · 2 unexpected restarts today") && !/integration failing/.test(head), head);
+  const tile = card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" });
+  const sub = await text(tile.locator(".k-sub"));
+  check("the Home health tile's line too", sub === "System health: Recorder stopped saving history · 2 unexpected restarts today", sub);
+  const wtile = await text(hh.locator('button.wtile[data-watch="system_health"] .ws'));
+  check("…and System health's own tile", wtile === "Recorder stopped saving history · 2 unexpected restarts today", wtile);
+  const row = await text(card(pg, 2).locator(".att-row", { hasText: "System health" }).first());
+  check("Needs attention says it the same way", row.includes("Recorder stopped saving history · 2 unexpected restarts today") && !generic.test(row.replace("Recorder stopped saving history · 2 unexpected restarts today", "")), row);
   await pg.close();
+  // In German and Lithuanian: the backend's names (Home Assistant's language) and the card's own words.
+  for (const [lang, sys, words] of [
+    ["de", "Systemzustand", "Recorder speichert keinen Verlauf mehr · 2 unerwartete Neustarts heute"],
+    ["lt", "Sistemos būklė", "Istorijos įrašymas sustojo · 2 netikėti persikrovimai šiandien"],
+  ]) {
+    const p = await open(`variant=allok&sysrows=1&lang=${lang}`);
+    const name = await text(card(p, 2).locator('button.wtile[data-watch="system_health"] .wn'));
+    const line = await text(card(p, 2).locator('button.wtile[data-watch="system_health"] .ws'));
+    check(`${lang}: System health's tile named in Home Assistant's language`, name === sys, name);
+    check(`${lang}: …and its line in the card's words`, line === words, line);
+    const dh = await text(card(p, 2).locator('button.wtile[data-watch="device_health"] .wn'));
+    check(`${lang}: Device health and the suggested watches too (no English left)`, !/Device health|Water leak|Appliance reports/.test(await text(card(p, 2).locator(".wgrid"))), dh);
+    await p.close();
+  }
 }
 
 // ---------------------------------------------------------------- over the limit: "+2 more" from the keyboard
@@ -161,6 +188,58 @@ for (const [lang, word] of [
   await more.click();
   await pg.waitForTimeout(100);
   check("a click from the mouse: no focus ring", (await more.evaluate((b) => getComputedStyle(b).outlineStyle)) === "none");
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- "+N more" at phone width, light and dark
+{
+  const lum = (rgb) => {
+    const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map((v) => {
+      const c = Number(v) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  for (const theme of ["light", "dark"]) {
+    for (const lang of ["en", "lt", "de"]) {
+      const pg = await open(`variant=allok&overlimit=5&theme=${theme}&lang=${lang}`, { width: 390, height: 900 });
+      const note = card(pg, 2).locator(".hh-note.over-limit");
+      const more = note.locator("button.more-names");
+      const tip = note.locator(".tip");
+      await more.scrollIntoViewIfNeeded();
+      await more.focus();
+      await pg.waitForTimeout(150);
+      const box = await tip.boundingBox();
+      const title = await note.locator(".hh-title").boundingBox();
+      const label = `${theme}/${lang}/390`;
+      check(`${label}: the tooltip shows`, await tip.isVisible());
+      check(`${label}: …fully inside the viewport`, !!box && box.x >= 0 && box.x + box.width <= 390 && box.y >= 0, JSON.stringify(box));
+      const overlaps = !!box && !!title && box.y < title.y + title.height && box.y + box.height > title.y && box.x < title.x + title.width && box.x + box.width > title.x;
+      check(`${label}: …never over the note's title`, !overlaps, JSON.stringify({ box, title }));
+      const colors = await tip.evaluate((el) => ({ fg: getComputedStyle(el).color, bg: getComputedStyle(el).backgroundColor }));
+      const ratio = contrast(colors.fg, colors.bg);
+      check(`${label}: …readable (contrast ${ratio.toFixed(1)}:1)`, ratio >= 4.5, JSON.stringify(colors));
+      const cardBg = await card(pg, 2).evaluate((el) => {
+        const panel = el.shadowRoot?.querySelector(".panel, ha-card") ?? el;
+        return getComputedStyle(panel).backgroundColor;
+      });
+      if (!/rgba\(0, 0, 0, 0\)|transparent/.test(cardBg)) check(`${label}: …and stands out on the card`, contrast(colors.bg, cardBg) >= 3, JSON.stringify({ tip: colors.bg, card: cardBg }));
+      await pg.close();
+    }
+  }
+  // Room above on a wide screen: it opens above as before.
+  const pg = await open("variant=allok&overlimit=5", { width: 1440, height: 900 });
+  const note = card(pg, 2).locator(".hh-note.over-limit");
+  await note.locator("button.more-names").hover();
+  await pg.waitForTimeout(150);
+  const tb = await note.locator(".tip").boundingBox();
+  const mb = await note.locator("button.more-names").boundingBox();
+  check("1440: the tooltip inside the viewport", !!tb && tb.x >= 0 && tb.x + tb.width <= 1440, JSON.stringify(tb));
+  check("1440: …and never over the title", !(await note.locator(".tip").evaluate((el) => el.classList.contains("below"))) || (!!tb && !!mb && tb.y >= mb.y), JSON.stringify({ tb, mb }));
   await pg.close();
 }
 

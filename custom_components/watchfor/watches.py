@@ -2386,6 +2386,8 @@ class SystemHealthEvaluator(Evaluator):
                             self.lang, "restarts_item", len(restarts)
                         ),
                         since=min(restarts),
+                        # The card counts them ("2 unexpected restarts today").
+                        value=len(restarts),
                         icon="mdi:restart-alert",
                         detail=describe.text(self.lang, "restarts_hint"),
                     )

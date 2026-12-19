@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { homeBlocked, notWatched } from "../src/access";
 import { goneStrings } from "../src/gone-i18n";
-import { detailSummaryShort, quietItems, watchDetails } from "../src/groups";
+import { detailSummary, detailSummaryShort, quietItems, watchDetails } from "../src/groups";
 import { LANGS, strings } from "../src/i18n";
 import { buildSection, notJudged, summarize, watchItem } from "../src/model";
 import { homeHealth } from "../src/overview";
@@ -78,9 +78,10 @@ describe("0.7 batch 2: System health's own rows", () => {
     const d = watchDetails(sys, now)!;
     expect(d.items).toHaveLength(2);
     const [rec, restarts] = d.items;
-    expect(rec).toMatchObject({ kind: "integration", name: "Recorder", state: "Not recording", icon: "mdi:database-off" });
+    // Batch 3: the recorder (sent as an integration by batch 2's backend) is its own kind, and so are restarts.
+    expect(rec).toMatchObject({ kind: "recorder", name: "Recorder", state: "Not recording", icon: "mdi:database-off" });
     expect(rec!.entryId).toBeUndefined();
-    expect(restarts).toMatchObject({ kind: "problem", state: "Restarted unexpectedly 2 times today", note: "Check power or the SD card", icon: "mdi:restart-alert" });
+    expect(restarts).toMatchObject({ kind: "restarts", state: "Restarted unexpectedly 2 times today", note: "Check power or the SD card", icon: "mdi:restart-alert" });
     const quiet = quietItems(sys);
     expect(quiet).toEqual([expect.objectContaining({ kind: "repair", name: "Home Assistant Supervisor", state: "Reboot required to apply settings", icon: "mdi:restart" })]);
   });
@@ -92,5 +93,57 @@ describe("0.7 batch 2: tiles say it short, never cut", () => {
     expect(detailSummaryShort(d, t, g.offlineShort)).toBe("23 offline · 3 low batteries");
     expect(detailSummaryShort(d, strings("lt"), goneStrings("lt").offlineShort)).toMatch(/^23 be ryšio · 3 /);
     for (const lang of LANGS) expect(goneStrings(lang).offlineShort(123)).toMatch(/^123 \S/);
+  });
+});
+
+describe("0.7 batch 3: System health's own rows have their own words", () => {
+  const sys = (items: unknown[], problems = items.length): WfWatch => ({ id: "system_health", name: "System health", state: "failing", problems, items: items as never });
+  const recorder = { kind: "recorder", ok: false, name: "Recorder", state: "Not recording", integration: "recorder", icon: "mdi:database-off" };
+  const restarts = (n: number) => ({ kind: "restarts", ok: false, name: "Home Assistant", state: `Restarted unexpectedly ${n} times today`, value: n, detail: "Check power or the SD card" });
+  const hue = { kind: "integration", ok: false, name: "Philips Hue", state: "failed to set up", entry_id: "hue1", entry_state: "setup_error" };
+
+  it("the headline and Needs attention: never '1 integration failing' or '1 problem'", () => {
+    // Both read detailSummary (the headline's "what", the row's line).
+    expect(detailSummary(watchDetails(sys([recorder]), now)!, t)).toBe("Recorder stopped saving history");
+    expect(detailSummary(watchDetails(sys([restarts(2)]), now)!, t)).toBe("2 unexpected restarts today");
+    expect(detailSummary(watchDetails(sys([restarts(3)]), now)!, t)).toBe("3 unexpected restarts today");
+    const both = detailSummary(watchDetails(sys([recorder, restarts(2), hue]), now)!, t);
+    expect(both).toBe("1 integration failing · Recorder stopped saving history · 2 unexpected restarts today");
+    expect(detailSummary(watchDetails(sys([recorder, restarts(2)]), now)!, t)).not.toMatch(/integration|problem/);
+  });
+
+  it("the tile's short line says the same", () => {
+    const d = watchDetails(sys([recorder, restarts(2)]), now)!;
+    expect(detailSummaryShort(d, t, g.offlineShort)).toBe("Recorder stopped saving history · 2 unexpected restarts today");
+  });
+
+  it("a restarts row without a count still reads right; batch 2's recorder row too", () => {
+    const old = { ...recorder, kind: "integration" };
+    expect(detailSummary(watchDetails(sys([old, { ...restarts(2), value: undefined }]), now)!, t)).toBe("Recorder stopped saving history · 1 unexpected restart today");
+    // An integration row with an entry is still an integration.
+    expect(detailSummary(watchDetails(sys([{ ...hue, integration: "recorder" }]), now)!, t)).toBe("1 integration failing");
+  });
+
+  it("in every language, plural-aware, and never the generic words", () => {
+    for (const lang of LANGS) {
+      const s = strings(lang);
+      const rec = s.detailCount("recorder", 1);
+      const r2 = s.detailCount("restarts", 2);
+      const r5 = s.detailCount("restarts", 5);
+      expect(rec.length > 10).toBe(true);
+      expect(r2).toContain("2");
+      expect(r5).toContain("5");
+      expect(rec).not.toBe(s.detailCount("integration", 1));
+      expect(r2).not.toBe(s.detailCount("problem", 2));
+      if (lang !== "en") {
+        expect(rec).not.toBe(t.detailCount("recorder", 1));
+        expect(r2).not.toBe(t.detailCount("restarts", 2));
+      }
+    }
+    expect(strings("lt").detailCount("restarts", 2)).toBe("2 netikėti persikrovimai šiandien");
+    expect(strings("lt").detailCount("restarts", 10)).toBe("10 netikėtų persikrovimų šiandien");
+    expect(strings("pl").detailCount("restarts", 2)).toBe("2 nieoczekiwane restarty dziś");
+    expect(strings("pl").detailCount("restarts", 5)).toBe("5 nieoczekiwanych restartów dziś");
+    expect(strings("de").detailCount("restarts", 1)).toBe("1 unerwarteter Neustart heute");
   });
 });

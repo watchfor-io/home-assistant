@@ -735,6 +735,157 @@ function latestFor(m) {
   }
 }
 
+// Batch 3: what the integration sends in Home Assistant's language (describe.py preset_*, discovery.py _LABELS,
+// the System health rows' words): a stored default name ("Water leak") comes translated, a renamed watch as written.
+export const BACKEND_WORDS = {
+  "en": {
+    "alive": "Home Assistant online",
+    "backups": "Backups",
+    "device_health": "Device health",
+    "system_health": "System health",
+    "zigbee": "Zigbee coordinator",
+    "water": "Water leak",
+    "smoke": "Smoke, gas or CO alarm",
+    "door": "Door or window left open",
+    "appliance": "Appliance reports a problem",
+    "recorderState": "Not recording",
+    "restartsState": "Restarted unexpectedly 2 times today",
+    "restartsHint": "Check power or the SD card",
+    "reboot": "Reboot required to apply settings",
+    "sysReason": "Home Assistant stopped saving history — restart it to resume (history, logbook and Energy have gaps meanwhile). Home Assistant restarted unexpectedly 2 times today — check power or the SD card"
+  },
+  "lt": {
+    "alive": "Home Assistant veikia",
+    "backups": "Atsarginės kopijos",
+    "device_health": "Prietaisų būklė",
+    "system_health": "Sistemos būklė",
+    "zigbee": "Zigbee koordinatorius",
+    "water": "Vandens nuotėkis",
+    "smoke": "Dūmų, dujų ar CO aliarmas",
+    "door": "Paliktos atviros durys ar langas",
+    "appliance": "Prietaisas praneša apie gedimą",
+    "recorderState": "Neįrašo",
+    "restartsState": "Šiandien netikėtai persikrovė 2 kartus",
+    "restartsHint": "Patikrinkite maitinimą arba SD kortelę",
+    "reboot": "Reikia perkrauti sistemą, kad įsigaliotų nustatymai",
+    "sysReason": "Home Assistant nustojo saugoti istoriją – paleiskite jį iš naujo, kad tęstų (istorijoje, žurnale ir Energijoje iki tol bus spragų). Home Assistant šiandien netikėtai persikrovė 2 kartus – patikrinkite maitinimą arba SD kortelę"
+  },
+  "de": {
+    "alive": "Home Assistant online",
+    "backups": "Backups",
+    "device_health": "Gerätezustand",
+    "system_health": "Systemzustand",
+    "zigbee": "Zigbee-Koordinator",
+    "water": "Wasserleck",
+    "smoke": "Rauch-, Gas- oder CO-Alarm",
+    "door": "Tür oder Fenster steht offen",
+    "appliance": "Haushaltsgerät meldet ein Problem",
+    "recorderState": "Zeichnet nicht auf",
+    "restartsState": "Heute 2-mal unerwartet neu gestartet",
+    "restartsHint": "Prüfe die Stromversorgung oder die SD-Karte",
+    "reboot": "Neustart nötig, damit Einstellungen wirken",
+    "sysReason": "Home Assistant speichert keinen Verlauf mehr – starte es neu, damit es weitergeht (Verlauf, Logbuch und Energie haben bis dahin Lücken). Home Assistant ist heute 2-mal unerwartet neu gestartet – prüfe die Stromversorgung oder die SD-Karte"
+  },
+  "nl": {
+    "alive": "Home Assistant online",
+    "backups": "Back-ups",
+    "device_health": "Apparaatstatus",
+    "system_health": "Systeemstatus",
+    "zigbee": "Zigbee-coördinator",
+    "water": "Waterlek",
+    "smoke": "Rook-, gas- of CO-melder",
+    "door": "Deur of raam staat open",
+    "appliance": "Apparaat meldt een probleem",
+    "recorderState": "Neemt niet op",
+    "restartsState": "Vandaag 2 keer onverwacht herstart",
+    "restartsHint": "Controleer de stroomvoorziening of de SD-kaart",
+    "reboot": "Herstart nodig om instellingen toe te passen",
+    "sysReason": "Home Assistant slaat geen geschiedenis meer op – herstart het om verder te gaan (geschiedenis, logboek en Energie hebben tot dan gaten). Home Assistant is vandaag 2 keer onverwacht herstart – controleer de stroomvoorziening of de SD-kaart"
+  },
+  "fr": {
+    "alive": "Home Assistant en ligne",
+    "backups": "Sauvegardes",
+    "device_health": "Santé des appareils",
+    "system_health": "Santé du système",
+    "zigbee": "Coordinateur Zigbee",
+    "water": "Fuite d'eau",
+    "smoke": "Alarme fumée, gaz ou CO",
+    "door": "Porte ou fenêtre restée ouverte",
+    "appliance": "Un appareil signale un problème",
+    "recorderState": "N’enregistre pas",
+    "restartsState": "Redémarré de façon inattendue 2 fois aujourd’hui",
+    "restartsHint": "Vérifiez l’alimentation ou la carte SD",
+    "reboot": "Redémarrage requis pour appliquer des réglages",
+    "sysReason": "Home Assistant n’enregistre plus l’historique – redémarrez-le pour reprendre (historique, journal et Énergie ont des trous en attendant). Home Assistant a redémarré de façon inattendue 2 fois aujourd’hui – vérifiez l’alimentation ou la carte SD"
+  },
+  "pl": {
+    "alive": "Home Assistant online",
+    "backups": "Kopie zapasowe",
+    "device_health": "Kondycja urządzeń",
+    "system_health": "Kondycja systemu",
+    "zigbee": "Koordynator Zigbee",
+    "water": "Wyciek wody",
+    "smoke": "Alarm dymu, gazu lub czadu",
+    "door": "Niezamknięte drzwi lub okno",
+    "appliance": "Urządzenie AGD zgłasza problem",
+    "recorderState": "Nie zapisuje",
+    "restartsState": "Dziś nieoczekiwanie uruchomiony ponownie 2 razy",
+    "restartsHint": "Sprawdź zasilanie lub kartę SD",
+    "reboot": "Wymagany restart, aby zastosować ustawienia",
+    "sysReason": "Home Assistant przestał zapisywać historię – uruchom go ponownie, aby wznowić (historia, dziennik i Energia mają do tego czasu luki). Home Assistant dziś nieoczekiwanie uruchomił się ponownie 2 razy – sprawdź zasilanie lub kartę SD"
+  },
+  "es": {
+    "alive": "Home Assistant en línea",
+    "backups": "Copias de seguridad",
+    "device_health": "Salud de dispositivos",
+    "system_health": "Salud del sistema",
+    "zigbee": "Coordinador Zigbee",
+    "water": "Fuga de agua",
+    "smoke": "Alarma de humo, gas o CO",
+    "door": "Puerta o ventana abierta",
+    "appliance": "Avería de electrodoméstico",
+    "recorderState": "No registra",
+    "restartsState": "Reiniciado inesperadamente 2 veces hoy",
+    "restartsHint": "Revisa la alimentación o la tarjeta SD",
+    "reboot": "Hay que reiniciar para aplicar ajustes",
+    "sysReason": "Home Assistant dejó de guardar el historial: reinícialo para continuar (historial, registro y Energía tienen huecos mientras tanto). Home Assistant se reinició inesperadamente 2 veces hoy: revisa la alimentación o la tarjeta SD"
+  },
+  "pt": {
+    "alive": "Home Assistant online",
+    "backups": "Cópias de segurança",
+    "device_health": "Saúde dos dispositivos",
+    "system_health": "Saúde do sistema",
+    "zigbee": "Coordenador Zigbee",
+    "water": "Fuga de água",
+    "smoke": "Alarme de fumo, gás ou CO",
+    "door": "Porta ou janela esquecida aberta",
+    "appliance": "Eletrodoméstico reporta um problema",
+    "recorderState": "Não está a gravar",
+    "restartsState": "Reiniciou inesperadamente 2 vezes hoje",
+    "restartsHint": "Verifique a alimentação ou o cartão SD",
+    "reboot": "É preciso reiniciar para aplicar definições",
+    "sysReason": "O Home Assistant deixou de guardar o histórico – reinicie-o para retomar (histórico, registo e Energia ficam com falhas entretanto). O Home Assistant reiniciou inesperadamente 2 vezes hoje – verifique a alimentação ou o cartão SD"
+  },
+  "pt-BR": {
+    "alive": "Home Assistant online",
+    "backups": "Backups",
+    "device_health": "Saúde dos dispositivos",
+    "system_health": "Saúde do sistema",
+    "zigbee": "Coordenador Zigbee",
+    "water": "Vazamento de água",
+    "smoke": "Alarme de fumaça, gás ou CO",
+    "door": "Porta ou janela esquecida aberta",
+    "appliance": "Aparelho informa um problema",
+    "recorderState": "Não está gravando",
+    "restartsState": "Reiniciou inesperadamente 2 vezes hoje",
+    "restartsHint": "Verifique a alimentação ou o cartão SD",
+    "reboot": "É preciso reiniciar para aplicar configurações",
+    "sysReason": "O Home Assistant parou de salvar o histórico – reinicie-o para retomar (histórico, registro e Energia ficam com falhas enquanto isso). O Home Assistant reiniciou inesperadamente 2 vezes hoje – verifique a alimentação ou o cartão SD"
+  }
+};
+// Watch ids of the scenarios → their built-in or suggested kind.
+const WATCH_KIND = { alive: "alive", backups: "backups", "w-backups": "backups", device_health: "device_health", "w-devices": "device_health", system_health: "system_health", "w-system": "system_health", zigbee: "zigbee", water: "water", smoke: "smoke", door: "door", appliance: "appliance" };
+
 export function createHass({ scenario = "demo", dark = false, language = "en", admin = true, pushMs = 15000, count = 500, rateLimit = false, variant = "" } = {}) {
   let budget = [];
   const userData = {};
@@ -751,7 +902,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // Batch 2: ?homeblocked=1 (POST /homes said 403: Repairs offers Reconnect), ?sysrows=1 (System health's own rows:
   // the recorder, unexpected restarts, a reboot required), ?bignums=1 (Device health: 123 offline, 37 low, 4 critical).
   const blocked = qs.get("homeblocked") === "1";
+  const words = BACKEND_WORDS[language] ?? BACKEND_WORDS.en;
   for (const e of entries) {
+    // The names as the integration sends them in Home Assistant's language (a renamed watch keeps its own).
+    for (const w of e.watches ?? []) {
+      const kind = WATCH_KIND[w.id];
+      if (kind && words[kind] && w.name === BACKEND_WORDS.en[kind]) w.name = words[kind];
+    }
     if (access) e.access = access;
     if (access === "read" || qs.get("homesoff") === "1" || blocked) e.home = null;
     if (qs.get("homesoff") === "1") e.homes_unavailable = true;
@@ -768,12 +925,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         const at = Date.now();
         Object.assign(sys, {
           state: "failing",
-          reason: "Home Assistant stopped saving history — restart it to resume (history, logbook and Energy have gaps meanwhile). Home Assistant restarted unexpectedly 2 times today — check power or the SD card",
+          reason: words.sysReason,
           problems: 2,
           items: [
-            { kind: "integration", ok: false, name: "Recorder", state: "Not recording", integration: "recorder", icon: "mdi:database-off", since: new Date(at - 24 * 60_000).toISOString() },
-            { kind: "restarts", ok: false, name: "Home Assistant", state: "Restarted unexpectedly 2 times today", detail: "Check power or the SD card", icon: "mdi:restart-alert", since: new Date(at - 5 * 3_600_000).toISOString() },
-            { kind: "repair", ok: true, quiet: true, name: "Home Assistant Supervisor", state: "Reboot required to apply settings", icon: "mdi:restart" },
+            // Batch 3: the recorder's own card kind, and the restarts row with its count.
+            { kind: "recorder", ok: false, name: "Recorder", state: words.recorderState, integration: "recorder", icon: "mdi:database-off", since: new Date(at - 24 * 60_000).toISOString() },
+            { kind: "restarts", ok: false, name: "Home Assistant", state: words.restartsState, value: 2, detail: words.restartsHint, icon: "mdi:restart-alert", since: new Date(at - 5 * 3_600_000).toISOString() },
+            { kind: "repair", ok: true, quiet: true, name: "Home Assistant Supervisor", state: words.reboot, icon: "mdi:restart" },
           ],
         });
       }
@@ -785,6 +943,16 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         const low = Array.from({ length: 41 }, (_, i) => ({ kind: "battery", name: `Door sensor ${i + 1}`, value: i < 4 ? 3 : 14, unit: "%" }));
         Object.assign(dh, { state: "failing", problems: off.length + low.length, items: [...off, ...low] });
       }
+    }
+    // Batch 3: ?longnames=1, long names where a KPI line names one (the soonest expiry, the incident's monitor).
+    if (qs.get("longnames") === "1") {
+      const cert = "checkout-eu-west-1.shop.maplestreet.studio certificate";
+      for (const m of e.monitors ?? []) {
+        if (m.id === "cert-shop") m.name = cert;
+        if (m.id === "shop") m.name = "Shop checkout (EU west, behind the CDN)";
+        if (m.type === "home") m.name = "Maple Street summer house by the lake";
+      }
+      for (const x of e.expiring ?? []) if (x.monitor_id === "cert-shop") x.name = cert;
     }
     if (over && e.home) {
       const names = ["Pool pump", "Garage freezer", "Attic humidity", "Shed door", "Greenhouse heater", "Aquarium filter", "Boiler room leak"];

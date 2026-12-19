@@ -72,6 +72,31 @@ const REPAIRS_PATH = "/config/repairs";
 /** 0.7: watches over the home's check limit named in the line; the rest behind "+N more" (keyboard too). */
 const OVER_LIMIT_NAMES = 3;
 
+/**
+ * 0.7: where the "+N more" names go. Above the button by default; below when there's no room above (it would
+ * leave the viewport or cover the note's title: at phone width the button sits right under it), and shifted
+ * left so it never runs off the right edge. Measured while hidden, so it opens in place (no jump).
+ */
+export function placeTip(wrap: HTMLElement): void {
+  const tip = wrap.querySelector<HTMLElement>(".tip");
+  if (!tip) return;
+  const title = wrap.closest(".hh-note")?.querySelector<HTMLElement>(".hh-title");
+  tip.classList.remove("below");
+  tip.style.removeProperty("--tip-shift");
+  const display = tip.style.display;
+  tip.style.visibility = "hidden";
+  tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  const t = title?.getBoundingClientRect();
+  const covers = !!t && r.bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right;
+  if (r.top < 8 || covers) tip.classList.add("below");
+  const placed = tip.getBoundingClientRect();
+  const over = placed.right - (document.documentElement.clientWidth - 8);
+  if (over > 0) tip.style.setProperty("--tip-shift", `${-Math.min(over, Math.max(placed.left - 8, 0))}px`);
+  tip.style.display = display;
+  tip.style.visibility = "";
+}
+
 export type PanelPart = "hero" | "incidents" | "attention" | "watches" | "silenced" | "monitors" | "hosts" | "certificates" | "row";
 export const PANEL_PARTS: PanelPart[] = ["hero", "incidents", "attention", "watches", "monitors", "hosts", "certificates"];
 /** Parts the dashboard places by itself (not offered in the card editor). */
@@ -1768,7 +1793,7 @@ export class WatchforPanelCard extends LitElement {
               const ping = relativeTime(i.w.last_ping_at ?? null, this._now, t);
               state = [state, ping ? t.lastPing(ping) : null, only && i.w.alert_after_s ? t.alertsAfter(Math.round(i.w.alert_after_s / 60)) : null].filter(Boolean).join(" · ");
             }
-            return html`${before}<li><button class="wtile tone-${tone}" @click=${() => this._detail(i)}>
+            return html`${before}<li><button class="wtile tone-${tone}" data-watch=${i.w.id} @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
               <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot ? "pend" : ""}" title=${state}>${state}</span>
                 ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true, inc.critical)}</span>` : nothing}</span>
@@ -1807,10 +1832,14 @@ export class WatchforPanelCard extends LitElement {
         <span class="hh-text">
           <span class="hh-title">${g.overLimit(o.names.length, o.limit)}</span>
           <span class="hh-sub">${shown.join(", ")}${hidden.length
-            ? html` <span class="more-wrap"
+            ? html` <span class="more-wrap" @mouseenter=${(ev: Event) => placeTip(ev.currentTarget as HTMLElement)}
                   ><button type="button" class="more-names" aria-describedby=${tipId} aria-label=${`${t.andMore(hidden.length)}: ${hidden.join(", ")}`}
                     aria-expanded=${this._namesOpen === o.entryId ? "true" : "false"}
-                    @click=${() => (this._namesOpen = this._namesOpen === o.entryId ? null : o.entryId)}
+                    @focus=${(ev: Event) => placeTip((ev.currentTarget as HTMLElement).parentElement!)}
+                    @click=${(ev: Event) => {
+                      placeTip((ev.currentTarget as HTMLElement).parentElement!);
+                      this._namesOpen = this._namesOpen === o.entryId ? null : o.entryId;
+                    }}
                     @keydown=${(ev: KeyboardEvent) => {
                       if (ev.key === "Escape") this._namesOpen = null;
                     }}

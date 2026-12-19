@@ -91,6 +91,7 @@ from .const import (
     SIGNAL_WATCHES_UPDATED,
     TAG_HOME_ASSISTANT,
 )
+from .discovery import watch_name
 from .gone import GoneSensors
 from .home import (
     PRIVATE_HOME_NAME,
@@ -393,7 +394,9 @@ class HeartbeatManager:
             evaluator = self._evaluator(key, spec)
             runner = Runner(
                 key=key,
-                name=spec.name if spec else preset_label(self.hass, key),
+                name=watch_name(self.hass, spec.name)
+                if spec
+                else preset_label(self.hass, key),
                 kind="custom" if spec else "preset",
                 evaluator=evaluator,
                 icon=watch_icon(self.hass, key, spec),

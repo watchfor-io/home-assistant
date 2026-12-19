@@ -424,6 +424,10 @@ export const ptBR: Strings = {
         return p("reparo em aberto", "reparos em aberto");
       case "integration":
         return p("integração com falha", "integrações com falha");
+      case "recorder":
+        return "O gravador parou de salvar o histórico";
+      case "restarts":
+        return `${p("reinício inesperado", "reinícios inesperados")} hoje`;
       default:
         return p("problema", "problemas");
     }

@@ -419,6 +419,10 @@ export const nl: Strings = {
         return p("openstaande reparatie", "openstaande reparaties");
       case "integration":
         return p("integratie laadt niet", "integraties laden niet");
+      case "recorder":
+        return "Recorder slaat geen geschiedenis meer op";
+      case "restarts":
+        return `${p("onverwachte herstart", "onverwachte herstarts")} vandaag`;
       default:
         return p("probleem", "problemen");
     }

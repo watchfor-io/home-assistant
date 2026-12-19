@@ -404,6 +404,10 @@ export const pt: Strings = {
         return n1(n, "correção pendente", "correções pendentes");
       case "integration":
         return n1(n, "integração com falha", "integrações com falha");
+      case "recorder":
+        return "O registador deixou de guardar o histórico";
+      case "restarts":
+        return `${n1(n, "reinício inesperado", "reinícios inesperados")} hoje`;
       default:
         return n1(n, "problema", "problemas");
     }

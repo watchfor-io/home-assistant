@@ -114,6 +114,7 @@ from .const import (
     home_url,
     with_query,
 )
+from .discovery import watch_name
 from .fixes import Fix, apply_fixes, forget_fixed
 from .home import has_home
 from .repairs import SensorSteps
@@ -745,7 +746,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                             options=[
                                 SelectOptionDict(
                                     value=w["id"],
-                                    label=f"{w.get('name')} — {self._watch_label(w)}",
+                                    label=f"{watch_name(self.hass, str(w.get('name')))} — {self._watch_label(w)}",
                                 )
                                 for w in watches
                             ],

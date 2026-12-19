@@ -289,7 +289,10 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
         {
             key: value
             for key, value in {
-                "kind": CARD_KINDS.get(item.kind, "entity"),
+                # 0.7: the recorder is no integration that fails to load.
+                "kind": "recorder"
+                if item.kind == KIND_INTEGRATION and item.integration == "recorder"
+                else CARD_KINDS.get(item.kind, "entity"),
                 "ok": item.ok,
                 "name": item.name[:MAX_FIELD],
                 "since": item.as_dict().get("since"),
