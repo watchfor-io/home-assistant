@@ -73,12 +73,17 @@ from .const import (
     markdown_text,
 )
 from .other_homes import (
+    HOMES_REFUSED_RETRY,
     OtherHomes,
     is_other_home,
     other_homes_from,
     own_home_monitor,
+    refused,
+    sensors_gone,
+    with_home_monitors,
     without_incidents,
 )
+from .report import CAUSE_SENSORS_GONE
 
 if TYPE_CHECKING:
     from .runtime import WatchForRuntime
@@ -195,6 +200,8 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._metrics_failures = 0
         self._last_maintenance: datetime | None = None
         self._fingerprint: tuple[int, ...] | None = None
+        # 0.7: GET /homes answered 403/404: not asked again before then.
+        self._homes_refused_until: datetime | None = None
         self._failures = 0
         self.known_monitor_ids: set[str] = set()
         self.known_host_ids: set[str] = set()
@@ -406,9 +413,14 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             k: i for k, i in incidents.items() if i.monitor_id not in legacy_ids
         }
 
-        # 0.7: another home's monitors and incidents are not this one's.
-        others = await self._read_other_homes(previous)
+        # 0.7: another home's monitors and incidents are not this one's: the
+        # homes list, and any "home" monitor the server lists that isn't ours.
         home_monitor = own_home_monitor(self.config_entry.data)
+        others = with_home_monitors(
+            await self._read_other_homes(previous, now),
+            (*monitors.values(), *problems.values()),
+            home_monitor,
+        )
 
         def theirs(item: Monitor | Incident) -> bool:
             return is_other_home(item, others, home_monitor)
@@ -430,7 +442,20 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         await self._maybe_refresh_extras(data, now, force=previous is None)
         await self._maybe_refresh_expiry(data, now)
         if previous is not None:
-            data.events = tuple(_diff_incidents(previous.incidents, data.incidents))
+            # Never news about another home: not when it shows up as one (the
+            # homes list read again) nor when it stops being one (not readable).
+            was_theirs = {i.id for i in previous.other_incidents}
+
+            def mine(listed: Mapping[int, Incident]) -> dict[int, Incident]:
+                return {
+                    k: i
+                    for k, i in listed.items()
+                    if not theirs(i) and k not in was_theirs
+                }
+
+            data.events = tuple(
+                _diff_incidents(mine(previous.incidents), mine(data.incidents))
+            )
             self._fire_events(data.events)
         self._update_scope_issue(in_scope_total, truncated)
         own = self.own_monitor_ids
@@ -457,19 +482,29 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         )
 
     async def _read_other_homes(
-        self, previous: WatchForData | None
+        self, previous: WatchForData | None, now: datetime
     ) -> OtherHomes | None:
-        """The organization's other homes; the last known when not readable now."""
+        """The organization's other homes; the last known when not readable now.
+
+        A key that may not list homes (403) or a server without the list
+        (404) is asked again an hour later. Meanwhile the homes known stay
+        other homes (their checks never become this one's), without a count
+        of their problems that can't be kept current.
+        """
+        known = previous.other_homes if previous else None
+        if self._homes_refused_until is not None and now < self._homes_refused_until:
+            return refused(known)
         try:
             homes = await self.client.list_homes()
         except WatchForForbiddenError, WatchForNotFoundError:
-            # A key without homes, or a server without the list: as before.
-            return None
+            self._homes_refused_until = now + HOMES_REFUSED_RETRY
+            return refused(known)
         except WatchForAuthenticationError:
             raise
         except WatchForError as err:
             LOGGER.debug("Homes not read, keeping the last known: %s", err)
-            return previous.other_homes if previous else None
+            return known
+        self._homes_refused_until = None
         return other_homes_from(homes, self.config_entry.data)
 
     async def _fetch_monitors(
@@ -814,7 +849,7 @@ def incident_event_data(
 ) -> dict[str, Any]:
     """Return the bus event payload for an incident change."""
     incident = event.incident
-    return {
+    data: dict[str, Any] = {
         "config_entry_id": entry.entry_id,
         "organization_id": client.organization_id or entry.unique_id,
         "type": event.event_type,
@@ -834,6 +869,11 @@ def incident_event_data(
         "started_at": incident.started_at.isoformat() if incident.started_at else None,
         "url": client.dashboard_url(f"/incidents/{incident.id}"),
     }
+    # 0.7: sensors gone from Home Assistant (this home's "<check>: sensors
+    # gone" rule): the blueprints never flash or announce a to-do.
+    if sensors_gone(incident, own_home_monitor(entry.data)):
+        data["cause"] = CAUSE_SENSORS_GONE
+    return data
 
 
 def without_monitors(summary: Summary, monitors: Iterable[Monitor]) -> Summary:

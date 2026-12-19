@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { strings } from "../src/i18n";
 import { collectItems, homeIncidents, itemIncident, watchRuleNames, type Item, type WatchItem } from "../src/model";
 import { baseFor, computeKpis, itemIncidents, pulseState } from "../src/overview";
@@ -111,6 +111,8 @@ describe("the home's own monitor", () => {
 
 describe("other homes in the organization", () => {
   it("one quiet line: how many have a problem, in every language, and where", async () => {
+    // Links go through safeUrl (resolved against the page, like Home Assistant's).
+    vi.stubGlobal("window", { location: { origin: "http://homeassistant.local:8123" } });
     const { OTHER_HOMES_LANGS, otherHomesOf, otherHomesText } = await import("../src/other-homes");
     expect(OTHER_HOMES_LANGS).toHaveLength(9);
     expect(otherHomesText("en", 1)).toBe("1 other home in this organization has a problem");
@@ -126,6 +128,7 @@ describe("other homes in the organization", () => {
     expect(otherHomesOf([{ entry_id: "a", other_homes: { problems: 0, url } }, { entry_id: "b", other_homes: null }, { entry_id: "c" }])).toBeNull();
     // Only a web link, never anything else the answer might carry.
     expect(otherHomesOf([{ entry_id: "a", other_homes: { problems: 1, url: "javascript:alert(1)" } }])).toEqual({ problems: 1, url: "" });
+    vi.unstubAllGlobals();
   });
 });
 

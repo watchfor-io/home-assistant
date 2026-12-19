@@ -148,3 +148,74 @@ def test_readme_imports_are_the_release_tag() -> None:
     for text in (readme, *(p.read_text() for p in SOURCE.glob("*.yaml"))):
         assert "/main/blueprints" not in text
         assert "%2Fmain%2Fblueprints" not in text
+
+
+@pytest.fixture
+def install_both(hass: HomeAssistant) -> None:
+    """Flash and announce, where Home Assistant looks for them."""
+    target = Path(hass.config.path("blueprints", "automation", "watchfor"))
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("flash_lights.yaml", "announce_incidents.yaml"):
+        shutil.copy(SOURCE / name, target / name)
+
+
+@pytest.mark.usefixtures("install_both")
+async def test_sensors_gone_is_a_to_do_not_an_alarm(hass: HomeAssistant) -> None:
+    """0.7: an incident the integration marks ``cause: sensors_gone`` is skipped."""
+    flashed = async_mock_service(hass, "scene", "create")
+    for domain, service in (
+        ("scene", "turn_on"),
+        ("scene", "delete"),
+        ("light", "turn_on"),
+        ("light", "turn_off"),
+    ):
+        async_mock_service(hass, domain, service)
+    spoken = async_mock_service(hass, "tts", "speak")
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": "flash",
+                    "alias": "Flash",
+                    "use_blueprint": {
+                        "path": "watchfor/flash_lights.yaml",
+                        "input": {
+                            "lights": ["light.kitchen"],
+                            "severity": "any",
+                            "flashes": 1,
+                        },
+                    },
+                },
+                {
+                    "id": "announce",
+                    "alias": "Announce",
+                    "use_blueprint": {
+                        "path": "watchfor/announce_incidents.yaml",
+                        "input": {
+                            "speakers": ["media_player.kitchen"],
+                            "tts_engine": "tts.home_assistant_cloud",
+                            # Quiet hours a second long: never now.
+                            "quiet_start": "03:00:00",
+                            "quiet_end": "03:00:01",
+                        },
+                    },
+                },
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+    base = {"type": "incident_opened", "severity": "critical", "monitor_name": "Home"}
+
+    async def fire(data: dict[str, object]) -> None:
+        hass.bus.async_fire("watchfor_incident", data)
+        for _ in range(3):
+            await hass.async_block_till_done(wait_background_tasks=True)
+
+    await fire(
+        {**base, "title": "Home: Water leak: sensors gone", "cause": "sensors_gone"}
+    )
+    assert (len(flashed), len(spoken)) == (0, 0)
+    await fire({**base, "title": "Home: Water leak"})
+    assert (len(flashed), len(spoken)) == (1, 1)

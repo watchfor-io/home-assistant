@@ -31,9 +31,11 @@ from custom_components.watchfor.api import (
     WatchForAuthenticationError,
     WatchForConnectionError,
     WatchForForbiddenError,
+    WatchForNotFoundError,
 )
 from custom_components.watchfor.const import DOMAIN, EVENT_INCIDENT
 from custom_components.watchfor.other_homes import (
+    HOMES_REFUSED_RETRY,
     OtherHomes,
     is_other_home,
     other_homes_from,
@@ -253,12 +255,17 @@ async def test_homes_not_readable(
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A key without homes shows what it did before; a hiccup keeps the last known."""
+    """A hiccup keeps the last known; a refusal is asked again an hour later.
+
+    Homes once known stay other homes: their incidents never become this
+    one's (no news about them either way).
+    """
     mock_client.list_homes.side_effect = WatchForConnectionError("down")
     entry = await start(hass, mock_client, freezer, OPEN)
     data = entry.runtime_data.coordinator.data
-    # Not known yet: nothing is left out, and no line.
-    assert data.other_homes is None
+    # Not known yet: only the "home" monitor the server lists is another's
+    # (its type says so); no line.
+    assert data.other_homes == OtherHomes(monitor_ids=frozenset({"mon_fifth"}))
     assert sorted(data.incidents) == [201, 202, 203, 204]
 
     mock_client.list_homes.side_effect = None
@@ -280,14 +287,54 @@ async def test_homes_not_readable(
     assert data.other_homes is not None
     assert sorted(data.incidents) == [201, 204]
 
-    # A key that may not list homes: as before 0.7.
+    # A key that may not list homes (any more): the homes known stay others,
+    # without a problem count that can't be kept current (no line).
+    events = async_capture_events(hass, EVENT_INCIDENT)
     mock_client.list_homes.side_effect = WatchForForbiddenError("no", status=403)
     mock_client.get_summary.return_value = make_summary(
         incidents={"firing": 3, "acknowledged": 1, "started_24h": 3}
     )
     await poll(hass, freezer)
     data = entry.runtime_data.coordinator.data
-    assert data.other_homes is None
+    assert data.other_homes is not None
+    assert data.other_homes.with_problems == 0
+    assert "mon_other" in data.other_homes.monitor_ids
+    assert sorted(data.incidents) == [201, 204]
+    assert events == []
+    # Not asked again every poll: an hour later.
+    asked = mock_client.list_homes.call_count
+    for n in range(3):
+        mock_client.get_summary.return_value = make_summary(
+            incidents={"firing": 3, "acknowledged": 1, "started_24h": 10 + n}
+        )
+        await poll(hass, freezer)
+    assert mock_client.list_homes.call_count == asked
+    assert sorted(entry.runtime_data.coordinator.data.incidents) == [201, 204]
+    mock_client.list_homes.side_effect = None
+    mock_client.list_homes.return_value = HOMES
+    freezer.tick(HOMES_REFUSED_RETRY)
+    mock_client.get_summary.return_value = make_summary(
+        incidents={"firing": 3, "acknowledged": 1, "started_24h": 20}
+    )
+    await poll(hass, freezer)
+    assert mock_client.list_homes.call_count == asked + 1
+    data = entry.runtime_data.coordinator.data
+    assert data.other_homes is not None
+    assert data.other_homes.with_problems == 2
+    assert events == []
+
+
+async def test_refused_before_any_home_is_known(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A server without the list (404): only "home" monitors it lists are others."""
+    mock_client.list_homes.side_effect = WatchForNotFoundError("no", status=404)
+    entry = await start(hass, mock_client, freezer, OPEN)
+    data = entry.runtime_data.coordinator.data
+    assert data.other_homes == OtherHomes(monitor_ids=frozenset({"mon_fifth"}))
     assert sorted(data.incidents) == [201, 202, 203, 204]
 
 

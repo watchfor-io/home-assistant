@@ -5,6 +5,7 @@
  */
 
 import { css, html, nothing, type TemplateResult } from "lit";
+import { safeUrl } from "./ha";
 import { icon } from "./icons";
 import { plural } from "./plural";
 import type { WfEntry } from "./types";
@@ -40,7 +41,8 @@ export function otherHomesOf(entries: readonly WfEntry[]): { problems: number; u
     const o = e.other_homes;
     if (!o || !(o.problems > 0)) continue;
     problems += o.problems;
-    url ||= typeof o.url === "string" && /^https?:\/\//.test(o.url) ? o.url : "";
+    // Only a web link (the shared check every WatchFor link goes through).
+    url ||= safeUrl(o.url) ?? "";
   }
   return problems > 0 ? { problems, url } : null;
 }

@@ -23,6 +23,8 @@ from .api import Home, Incident, Monitor, Summary
 from .const import CONF_HOME
 
 MONITOR_TYPE_HOME: Final = "home"
+# GET /homes answered 403/404: asked again this much later (not every poll).
+HOMES_REFUSED_RETRY: Final = timedelta(hours=1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +57,41 @@ def other_homes_from(
         monitor_ids=frozenset(h.monitor_id for h in others),
         with_problems=sum(1 for h in others if h.has_problems),
     )
+
+
+# WatchFor's rule for a check's sensors gone from Home Assistant: "<check>: sensors gone".
+GONE_RULE_SUFFIX: Final = ": sensors gone"
+
+
+def sensors_gone(incident: Incident, own_monitor: str) -> bool:
+    """An incident of this home about sensors gone (a to-do, never an alarm)."""
+    return (
+        bool(own_monitor)
+        and incident.monitor_id == own_monitor
+        and (incident.rule_name or "").endswith(GONE_RULE_SUFFIX)
+    )
+
+
+def refused(known: OtherHomes | None) -> OtherHomes | None:
+    """The homes list not allowed now: the known homes stay others, uncounted."""
+    return OtherHomes(monitor_ids=known.monitor_ids) if known else None
+
+
+def with_home_monitors(
+    others: OtherHomes | None, monitors: Iterable[Monitor], own_monitor: str
+) -> OtherHomes | None:
+    """Add the "home" monitors a server lists that aren't this one's.
+
+    They are other homes' even when the homes list can't be read.
+    """
+    ids = frozenset(
+        m.id for m in monitors if m.type == MONITOR_TYPE_HOME and m.id != own_monitor
+    )
+    if not ids:
+        return others
+    if others is None:
+        return OtherHomes(monitor_ids=ids)
+    return replace(others, monitor_ids=others.monitor_ids | ids)
 
 
 def is_other_home(
