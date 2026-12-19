@@ -112,6 +112,7 @@ from .restarts import RestartTracker, first_setup
 from .safety import SafetySensors
 from .watches import (
     PENDING_FIRST_CHECK,
+    PENDING_GRACE,
     PENDING_NO_HOME,
     PENDING_NOT_SEEN,
     PENDING_STARTING,
@@ -867,7 +868,8 @@ class HeartbeatManager:
             # offline devices are no news; the last result and report stand.
             return
         changed = runner.result != result or (
-            runner.result is not None and runner.result.note != result.note
+            runner.result is not None
+            and (runner.result.note, runner.result.grace) != (result.note, result.grace)
         )
         was_ok = runner.shown_ok
         runner.result = result
@@ -1293,9 +1295,17 @@ class HeartbeatManager:
 
     @staticmethod
     def _card_state(runner: Runner) -> str:
-        """The watch's state for the card: "can't check" is never "failing"."""
+        """The watch's state for the card: "can't check" is never "failing".
+
+        0.7.1 QA: bad but counting towards an alert (a grace) is never "OK"
+        on the card either: grey, "Checking … — offline, waiting 2 min".
+        """
         result = runner.result
-        return "unknown" if result is not None and result.cant_only else runner.state
+        if result is not None and (
+            result.cant_only or (result.ok is True and result.grace is not None)
+        ):
+            return "unknown"
+        return runner.state
 
     @classmethod
     def _pending_facts(cls, runner: Runner) -> dict[str, Any]:
@@ -1305,6 +1315,16 @@ class HeartbeatManager:
         result = runner.result
         if result is None:
             return {"pending": PENDING_FIRST_CHECK}
+        if (grace := result.grace) is not None and result.ok is True:
+            # 0.7.1 QA: what it waits on, how it reads, when it alerts.
+            until = grace.until.isoformat()
+            return {
+                "pending": PENDING_GRACE,
+                "pending_until": until,
+                "grace_until": until,
+                "grace_name": grace.name,
+                "grace_what": grace.what or None,
+            }
         evaluator = runner.evaluator
         return {
             "pending": result.pending or PENDING_FIRST_CHECK,

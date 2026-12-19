@@ -403,6 +403,26 @@ for (const width of [1440, 1280, 768, 390]) {
   }
 }
 
+// 0.7.1 QA: a battery online whose level reads "nan": "No reading" (its last known level), its own filter; never
+// "Offline". Without one there is no such filter.
+{
+  const pg = await open("batnan=1");
+  await openFromTile(pg);
+  const hall = rows(pg).filter({ hasText: "Hallway thermometer" });
+  check("nan battery: 'No reading', its last known level ('31 %'), never 'Offline'", (await text(hall.locator(".b-state"))) === "No reading" && (await text(hall.locator(".b-v"))) === "31 %", await text(hall));
+  const filters = (await dialog(pg).locator(".bat-filter button").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim()).join(" · ");
+  check("…its own filter: All 12 · Low 4 · Offline 1 · No reading 1 · Ignored 2", filters === "All 12 · Low 4 · Offline 1 · No reading 1 · Ignored 2", filters);
+  await dialog(pg).locator(".bat-filter button", { hasText: "No reading" }).click();
+  await pg.waitForTimeout(200);
+  check("…'No reading': just it", (await names(pg)).join("|") === "Hallway thermometer", (await names(pg)).join("|"));
+  await pg.close();
+  const lt = await open("batnan=1&lang=lt");
+  await openFromTile(lt);
+  const ltHall = rows(lt).filter({ hasText: "Hallway thermometer" });
+  check("…lt: 'Nėra duomenų' (never 'Be ryšio')", (await text(ltHall.locator(".b-state"))) === "Nėra duomenų", await text(ltHall));
+  await lt.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

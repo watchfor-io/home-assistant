@@ -166,6 +166,13 @@ export interface WfWatch {
   back?: number | null;
   total?: number | null;
   back_unit?: string | null;
+  /**
+   * 0.7.1 QA (pending "grace"): bad, but not alerting yet by design (the Zigbee bridge's 2 min, a watch's "for 10
+   * minutes"): what it waits on, how it reads now (null: private, or not the same for all), when WatchFor alerts.
+   */
+  grace_until?: string | null;
+  grace_name?: string | null;
+  grace_what?: string | null;
   /** 0.6.5+, a home's watch: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
   check_names?: string[] | null;
   /** 0.7+ (QA): its checks' keys (an incident's rule names its check by key, in any language). */
@@ -480,6 +487,8 @@ export interface WfAlarmOffline {
   last?: string | null;
   /** 0.7.1 QA: the reading as kept, so the card words it in the user's language ("uždaryta", never "closed"). */
   reading?: WfReading | null;
+  /** 0.7.1 QA: online without a number ("nan", "inf"): "no reading since …", never "offline". */
+  no_reading?: boolean | null;
 }
 
 /** A kept reading (the integration's describe.reading_of): a state and what translates it, a number and its unit. */

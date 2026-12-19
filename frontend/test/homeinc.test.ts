@@ -245,9 +245,12 @@ describe("an alarm that stands while its sensor can't report (0.7, contract v3.2
       { entity_id: "binary_sensor.a", name: "A", since: "2026-12-19T03:05:00Z" },
       { entity_id: "binary_sensor.b", name: "B", since: "2026-12-19T03:01:00Z" },
     ] } as unknown as WfWatch;
-    expect(alarmOffline(w)).toEqual({ count: 2, since: "2026-12-19T03:01:00.000Z", last: null });
+    // 0.7.1 QA: all of them offline (none online without a number).
+    const all = { count: 2, since: "2026-12-19T03:01:00.000Z" };
+    expect(alarmOffline(w)).toEqual({ ...all, last: null, offline: all, noReading: null });
     expect(alarmOffline({ ...w, alarm_offline: null })).toBeNull();
-    expect(alarmOffline({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] })).toEqual({ count: 1, since: null, last: null });
+    const one = { count: 1, since: null };
+    expect(alarmOffline({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] })).toEqual({ ...one, last: null, offline: one, noReading: null });
     // Never "can't check": the alarm stands.
     expect(cantCheck(w, Date.parse("2026-12-19T04:00:00Z"))).toBe(false);
   });

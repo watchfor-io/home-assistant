@@ -13,7 +13,7 @@ import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
 import { detailSummary, detailSummaryShort, expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, ownWatchReason, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
 import {
-  BATTERY_FILTERS,
+  batteryFilters,
   BATTERY_OVERRIDE_MS,
   batteryCounts,
   batteryKey,
@@ -60,7 +60,7 @@ import {
   type PanelId,
   type Visible,
 } from "./overview";
-import { hasResponseTime, hostReason, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
+import { closingWords, hasResponseTime, hostReason, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
 import { panelStyles } from "./panel-styles";
 import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentRowTone, incidentsTone, monitorsTone, watchesToLook, type SectionTone } from "./section-tone";
 import { blueprintImportPath, importedBlueprint, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
@@ -70,7 +70,7 @@ import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
-import { pendingTileNote, startingLine, watchStateWord } from "./pending";
+import { graceLine, pendingTileNote, startingLine, watchStateWord } from "./pending";
 import {
   daysSince,
   deviceLabel,
@@ -2012,7 +2012,7 @@ export class WatchforPanelCard extends LitElement {
     if (i.kind === "watches") {
       path = WATCH_ICONS[watchIconKey(i.w)];
       const goneCount = i.w.sensors_gone?.length ?? 0;
-      summary = this._held(i) ?? (d
+      summary = closingWords(i, goneStrings(this._lang)) ?? this._held(i) ?? (d
         ? detailSummary(d, t)
         : goneCount
           ? goneStrings(this._lang).goneSummary(goneCount)
@@ -2135,6 +2135,9 @@ export class WatchforPanelCard extends LitElement {
             if (i.watchState === "unknown" && i.w.pending === "starting") {
               state = capitalize(startingLine(i.w, goneStrings(this._lang), this._lang, this._hass?.locale, this._now));
             }
+            // 0.7.1 QA: bad, not alerting yet (a grace): grey, "Checking Zigbee2MQTT Bridge — offline, waiting 2 min".
+            const grace = i.watchState === "unknown" ? graceLine(i.w, this._lang, this._now) : null;
+            if (grace) state = capitalize(grace);
             // Judged on the rest; some of what it names is gone from Home Assistant (0.4.3+; 0.5.0 says "1 sensor gone").
             const gone = i.w.missing?.length ?? 0;
             if (gone && !d?.items.some((x) => x.missing)) {
@@ -2142,6 +2145,10 @@ export class WatchforPanelCard extends LitElement {
             }
             // 0.5.0: waiting for a sensor: say that instead.
             if (i.w.waiting) state = goneStrings(this._lang).stateWaiting;
+            // 0.7.1 QA: OK again, its incident still open (amber): "OK again — closing the incident" (the coordinator
+            // and Home Assistant online: "Back online — …").
+            const closing = closingWords(i, goneStrings(this._lang));
+            if (closing) state = closing;
             // 0.7: its sensors have been unavailable for a while: it can't check (never "OK").
             if (!i.w.waiting && cannot) {
               const time = clockTime(cantCheckSince(i.w), this._hass?.locale, this._now);
@@ -2512,7 +2519,7 @@ export class WatchforPanelCard extends LitElement {
         </div>
         <div class="bat-controls">
           <div class="bat-filter" role="group" aria-label=${s.filterLabel}>
-            ${BATTERY_FILTERS.map(
+            ${batteryFilters(counts, this._batFilter).map(
               // 0.7.1 (owner: words, never a bare 0): a filter with nothing in it shows no count.
               (f) => html`<button aria-pressed=${this._batFilter === f ? "true" : "false"} @click=${() => (this._batFilter = f)}>${s.filter[f]}${counts[f] ? html` <span class="n">${counts[f]}</span>` : nothing}</button>`,
             )}

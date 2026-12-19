@@ -133,7 +133,10 @@ from .report import (
     ReportItem,
 )
 from .watches import (
+    BACK_DEVICES,
     CONDITION_STATE_IS,
+    PENDING_GONE,
+    PENDING_NOT_IN_HA,
     CustomEvaluator,
     DeviceHealthEvaluator,
     WatchResult,
@@ -1863,7 +1866,13 @@ class HomeChannel:
                     base,
                     status=STATUS_UNKNOWN,
                     summary=result.reason,
-                    pending=result.pending,
+                    # 0.7.1 QA: a sensor seen before, out of Home Assistant now
+                    # (the card: "Not in Home Assistant right now") is "its
+                    # sensors left Home Assistant" to WatchFor, never "not
+                    # seen yet" (README §2.7).
+                    pending=PENDING_GONE
+                    if result.pending == PENDING_NOT_IN_HA
+                    else result.pending,
                     pending_until=result.until,
                 )
             ]
@@ -1931,6 +1940,16 @@ class HomeChannel:
                 return STATUS_PROBLEM
             return STATUS_UNKNOWN if undecided or hold else STATUS_OK
 
+        def held(problems: bool, hold: bool) -> bool:
+            # 0.7.1 QA: undecided by the start's hold: its words say so, as the
+            # card does ("Checking after restart · 0 of 1 device back"),
+            # never "1 device online" beside a check that isn't judged yet.
+            return (
+                result is not None
+                and split.starting
+                and status(problems, hold) == STATUS_UNKNOWN
+            )
+
         checks: list[Check] = []
         if (d := defs.get(GROUP_DEVICES_OFFLINE)) is not None:
             problem = bool(split.offline) and result is not None
@@ -1946,6 +1965,11 @@ class HomeChannel:
                     summary=". ".join(
                         [*split.offline, *split.notes]
                         if problem
+                        else [
+                            describe.checking_back(lang, split.back, BACK_DEVICES),
+                            *split.notes,
+                        ]
+                        if held(problem, split.devices_hold)
                         else [
                             # Never "0 devices online" (nothing counted yet).
                             *(
@@ -1982,6 +2006,8 @@ class HomeChannel:
             if problem:
                 # "Hallway motion: 15 % · Front door: 12 %".
                 summary = describe.join_problems(lang, list(split.low))
+            elif held(problem, split.batteries_hold):
+                summary = describe.text(lang, "checking_restart")
             elif split.batteries:
                 summary = describe.text(lang, "batteries_ok", count=split.batteries)
             else:
@@ -2020,6 +2046,8 @@ class HomeChannel:
                     severity="critical" if problem else "",
                     summary=describe.join_problems(lang, list(split.critical))
                     if problem
+                    else describe.text(lang, "checking_restart")
+                    if held(problem, split.batteries_hold)
                     else describe.text(lang, "batteries_none_critical"),
                     counts=(
                         len(split.critical),
@@ -2225,13 +2253,32 @@ class HomeChannel:
             return replace(
                 check,
                 status=STATUS_UNKNOWN,
-                summary="",
+                summary=self._hold_words(check.key),
                 pending=PENDING_STARTING,
                 pending_until=until,
                 counts=None,
                 items=(),
             )
         return check
+
+    def _hold_words(self, key: str) -> str:
+        """A check held by the start, in the card's words (0.7.1 QA).
+
+        "Checking after restart · 0 of 1 sensor back" while its watch counts
+        what is back, else "Checking after restart"; nothing in private mode.
+        """
+        if self.private:
+            return ""
+        lang = describe.language(self.hass)
+        for runner_key, keys in self.check_keys().items():
+            runner = self.manager.runners.get(runner_key)
+            if key in keys and runner is not None and runner.evaluator is not None:
+                evaluator = runner.evaluator
+                if evaluator.back_unit:
+                    return describe.checking_back(
+                        lang, evaluator.back, evaluator.back_unit
+                    )
+        return describe.text(lang, "checking_restart")
 
     @callback
     def observe_check(self, check: Check, now: datetime | None = None) -> None:

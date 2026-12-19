@@ -266,6 +266,171 @@ for (const lang of Object.keys(LANGS)) {
   }
 }
 
+// ---------------------------------------------------------------- 0.7.1 QA: words that never disagree
+// Every text the cards show, their shadow roots included (and open dialogs).
+const allText = (pg) =>
+  pg.evaluate(() => {
+    const out = [];
+    const walk = (root) => {
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+      if (root !== document && root.textContent) out.push(root.textContent);
+    };
+    walk(document);
+    return out.join(" ").replace(/\s+/g, " ");
+  });
+
+// Nothing to wait for (a fresh install, 0 of 0): "Checking after restart", never "0 of 0", never the far-off time.
+const EMPTY = {
+  en: { tile: "Checking after restart", health: "Device health: checking after restart", dialog: /Home Assistant just restarted\. Device health is judged in a moment, at \d{1,2}:\d{2} at the latest\./ },
+  lt: { tile: "Tikrinama po paleidimo", health: "Prietaisų būklė: tikrinama po paleidimo", dialog: /„Prietaisų būklė“ bus vertinama netrukus, vėliausiai \d{1,2}:\d{2}\./ },
+  de: { tile: "Prüfung nach Neustart", health: "Gerätezustand: Prüfung nach Neustart", dialog: /Gerätezustand wird gleich bewertet, spätestens um \d{1,2}:\d{2}\./ },
+};
+const ZERO = /\b0\s+(of|iš|von)\s+0\b/;
+for (const [lang, want] of Object.entries(EMPTY)) {
+  const pg = await open(`variant=restart-empty&lang=${lang}`);
+  const dh = await tileLine(pg, "device_health");
+  check(`${lang}: nothing to wait for: Device health says no count ('${want.tile}')`, dh === want.tile, dh);
+  const water = await tileLine(pg, "watch_water");
+  check(`${lang}: …a held watch with 0 of 0 sensors too`, water === want.tile, water);
+  const hh = await text(card(pg, 0).locator(".kpi").nth(1).locator(".k-sub"));
+  check(`${lang}: …Home health's line names it without a count`, hh.includes(want.health) && !/\d+\s+(of|iš|von)\s+\d+/.test(hh), hh);
+  await card(pg, 2).locator('.wtile[data-watch="device_health"]').first().click();
+  await pg.waitForTimeout(400);
+  const body = await text(card(pg, 2).locator("watchfor-detail dialog"));
+  check(`${lang}: …its dialog: judged in a moment, the latest time`, want.dialog.test(body), body.slice(0, 260));
+  const everything = await allText(pg);
+  check(`${lang}: '0 of 0' appears nowhere (cards and dialog)`, !ZERO.test(everything), (everything.match(ZERO) ?? [""])[0]);
+  await pg.keyboard.press("Escape");
+  await pg.close();
+}
+
+// A sensor online without a number ("nan"): "no reading since …", never "offline since".
+{
+  const NO_READING = /-2 °C when last seen · no reading since \d{1,2}:\d{2}/;
+  const pg = await open("variant=cantcheck-nan");
+  const tile = card(pg, 2).locator('button.wtile[data-watch="watch_freezer"]');
+  const tileText = await text(tile);
+  check("nan: the Freezer tile is the alarm: '-2 °C when last seen · no reading since …' (never 'offline')", NO_READING.test(tileText) && !/offline/i.test(tileText), tileText);
+  const row = card(pg, 2).locator(".att-row", { hasText: "Freezer" }).first();
+  const rowText = await text(row);
+  check("…Needs attention: the same words", NO_READING.test(rowText) && !/offline/i.test(rowText), rowText);
+  const sublines = card(pg, 0).locator(".subline");
+  const hero = `${await text(card(pg, 0).locator(".headline"))} | ${(await sublines.count()) ? await text(sublines) : ""}`;
+  check("…the hero: '-2 °C when last seen · no reading since …'", /no reading since \d{1,2}:\d{2}/.test(hero) && !/offline/i.test(hero), hero);
+  await tile.click();
+  await pg.waitForTimeout(400);
+  const dlg = await text(card(pg, 2).locator("watchfor-detail dialog"));
+  check("…its dialog: 'Failing · no reading', 'What's wrong · -2 °C when last seen · no reading since …'", /Status\s*Failing · no reading/.test(dlg) && /What's wrong · -2 °C when last seen · no reading since \d{1,2}:\d{2}/.test(dlg) && !/offline/i.test(dlg), dlg.slice(0, 260));
+  await pg.keyboard.press("Escape");
+  await pg.close();
+  const lt = await open("variant=cantcheck-nan&lang=lt");
+  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="watch_freezer"]'));
+  check("…lt: 'Paskutinį kartą: -2 °C · be rodmens nuo …' (never 'be ryšio')", /Paskutinį kartą: -2 °C · be rodmens nuo \d{1,2}:\d{2}/.test(ltTile) && !/ryšio/.test(ltTile), ltTile);
+  await lt.close();
+}
+
+// A sensor seen before, deleted a minute ago (inside the grace): "Not in Home Assistant right now", never "not seen yet".
+{
+  const pg = await open("variant=cantcheck-notinha");
+  const water = await tileLine(pg, "watch_water");
+  check("deleted sensor: 'Not in Home Assistant right now' (never 'Sensors not seen yet')", water === "Not in Home Assistant right now", water);
+  const everything = await allText(pg);
+  check("…'not seen yet' appears nowhere", !/not seen yet/i.test(everything), "");
+  await pg.close();
+}
+
+// The Zigbee coordinator back, WatchFor's incident still open: "Back online — closing the incident" (amber), never
+// "Online: Zigbee2MQTT Bridge" beside the amber dot.
+{
+  const pg = await open("variant=zigbee-back");
+  const row = card(pg, 2).locator(".att-row", { hasText: "Zigbee coordinator" }).first();
+  const rowText = await text(row);
+  check("coordinator back: Needs attention says 'Back online — closing the incident' (amber)", ((await row.getAttribute("class")) ?? "").includes("tone-warning") && rowText.includes("Back online — closing the incident") && !/Online: Zigbee2MQTT/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
+  const tile = card(pg, 2).locator('button.wtile[data-watch="zigbee"]');
+  const tileText = await text(tile);
+  check("…its tile the same, amber", ((await tile.getAttribute("class")) ?? "").includes("tone-warning") && tileText.includes("Back online — closing the incident"), `${await tile.getAttribute("class")} | ${tileText}`);
+  await pg.close();
+  const lt = await open("variant=zigbee-back&lang=lt");
+  const ltRow = await text(card(lt, 2).locator(".att-row", { hasText: "Zigbee" }).first());
+  check("…lt: 'Vėl veikia — incidentas uždaromas'", ltRow.includes("Vėl veikia — incidentas uždaromas"), ltRow);
+  await lt.close();
+}
+
+// Any other watch OK again, its incident still open: "OK again — closing the incident" (amber).
+{
+  const pg = await open("variant=ok-closing");
+  const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
+  const rowText = await text(row);
+  check("OK again: Needs attention says 'OK again — closing the incident' (amber), never '1 watched, all OK'", ((await row.getAttribute("class")) ?? "").includes("tone-warning") && rowText.includes("OK again — closing the incident") && !/all OK/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
+  const tile = card(pg, 2).locator('button.wtile[data-watch="watch_water"]');
+  check("…its tile the same", (await text(tile)).includes("OK again — closing the incident"), await text(tile));
+  await pg.close();
+  const lt = await open("variant=ok-closing&lang=lt");
+  const ltRow = await text(card(lt, 2).locator(".att-row").first());
+  check("…lt: 'Vėl gerai — incidentas uždaromas'", ltRow.includes("Vėl gerai — incidentas uždaromas"), ltRow);
+  await lt.close();
+}
+
+// A grace (owner rule, one with the start's hold): bad, not alerting yet: grey "checking" naming the check; the hero never
+// "All good"; past the grace, still bad: amber as usual.
+{
+  const GRACE = { en: "Checking Zigbee2MQTT Bridge — offline, waiting 1 min", lt: "Tikrinama: Zigbee2MQTT Bridge – nėra ryšio, laukiama 1 min." };
+  for (const [lang, words] of Object.entries(GRACE)) {
+    const pg = await open(`variant=grace&lang=${lang}`);
+    const tile = card(pg, 2).locator('button.wtile[data-watch="zigbee"]');
+    const tileText = await text(tile);
+    check(`${lang}: grace: the tile is grey and names the check ('${words}')`, ((await tile.getAttribute("class")) ?? "").includes("tone-neutral") && tileText.includes(words), `${await tile.getAttribute("class")} | ${tileText}`);
+    const hero = `${await text(card(pg, 0).locator(".headline"))} | ${(await card(pg, 0).locator(".subline").count()) ? await text(card(pg, 0).locator(".subline")) : ""}`;
+    check(`${lang}: …the hero: never 'All good', names the check`, !/All good|Viskas gerai/.test(hero) && hero.includes(words), hero);
+    const dot = (await card(pg, 0).locator(".pulse").first().getAttribute("class")) ?? "";
+    check(`${lang}: …its dot: grey, never green`, /\bs-none\b/.test(dot) && !/\bs-ok\b/.test(dot), dot);
+    const hh = await text(card(pg, 0).locator(".kpi").nth(1));
+    check(`${lang}: …Home health says it too`, hh.includes(words), hh);
+    await tile.click();
+    await pg.waitForTimeout(400);
+    const dlg = await text(card(pg, 2).locator("watchfor-detail dialog"));
+    check(`${lang}: …its dialog: when WatchFor alerts`, /\d{1,2}:\d{2}/.test(dlg) && dlg.includes("Zigbee2MQTT Bridge") && dlg.includes("WatchFor"), dlg.slice(0, 260));
+    await pg.keyboard.press("Escape");
+    await pg.close();
+  }
+  const over = await open("variant=grace-over");
+  const tile = card(over, 2).locator('button.wtile[data-watch="zigbee"]');
+  check("…past the grace, still off: amber, no 'checking'", ((await tile.getAttribute("class")) ?? "").includes("tone-warning") && !/Checking/.test(await text(tile)), `${await tile.getAttribute("class")} | ${await text(tile)}`);
+  await over.close();
+}
+
+// Every new line fits (wraps, never cut) at 1440/1280/768/390.
+for (const q of ["variant=restart-empty&lang=de", "variant=cantcheck-nan", "variant=cantcheck-nan&lang=lt", "variant=cantcheck-notinha&lang=pt", "variant=zigbee-back&lang=de", "variant=grace&lang=de", "variant=ok-closing&lang=pl"]) {
+  for (const width of [1440, 1280, 768, 390]) {
+    const pg = await open(q, { width, height: 1000 });
+    const cut = await pg.evaluate((sels) => {
+      const out = [];
+      for (const c of document.querySelectorAll("watchfor-panel-card")) {
+        for (const el of c.shadowRoot?.querySelectorAll(sels.join(",")) ?? []) {
+          if (!el.getBoundingClientRect().width) continue;
+          const cs = getComputedStyle(el);
+          const clipped = cs.overflow !== "visible" || cs.overflowX !== "visible" || cs.overflowY !== "visible";
+          if (clipped && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) out.push(`${el.className}: "${el.textContent}"`);
+        }
+        for (const tile of c.shadowRoot?.querySelectorAll(".wtile, .kpi") ?? []) {
+          const r = tile.getBoundingClientRect();
+          if (!r.width) continue;
+          for (const el of tile.querySelectorAll("*")) {
+            if (el.closest(".visually-hidden")) continue;
+            const e = el.getBoundingClientRect();
+            if (e.width && (e.right > r.right + 1 || e.left < r.left - 1)) out.push(`${tile.className.split(" ")[0]} › ${el.className || el.tagName} sticks out`);
+          }
+        }
+      }
+      return out;
+    }, CUT);
+    check(`fits: ${q}/${width}`, !cut.length, cut.slice(0, 3).join("; "));
+    await pg.close();
+  }
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

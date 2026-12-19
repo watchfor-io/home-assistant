@@ -263,6 +263,8 @@ const LOW_BATTERY = [["Bathroom TH sensor", 0], ["Mi T&H sensor", 1], ["Kitchen 
 function batteryList(t, variant) {
   const many = typeof location !== "undefined" && new URLSearchParams(location.search).get("batteries") === "many";
   const lt = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "lt";
+  // ?batnan=1 (0.7.1 QA): a battery online whose level reads "nan": "No reading" (its last known level), never "Offline".
+  const nan = typeof location !== "undefined" && new URLSearchParams(location.search).get("batnan") === "1";
   const ago = (min) => new Date(t - min * 60_000).toISOString();
   const row = (name, area, level, status, min, extra = {}) => ({
     entity_id: `sensor.${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "_")}_battery`,
@@ -290,6 +292,7 @@ function batteryList(t, variant) {
     row("Window contact living room", lt ? "Svetainė" : "Living room", null, "ok", 7000, { binary: true, low: false }),
     row("Remote", null, 100, "ok", 12000),
   ];
+  if (nan) rows.splice(6, 0, row("Hallway thermometer", lt ? "Koridorius" : "Hallway", 31, "no_reading", 25));
   if (!many) return rows;
   const areas = lt ? ["Svetainė", "Virtuvė", "Miegamasis", "Vaikų kambarys", "Garažas", "Rūsys"] : ["Living room", "Kitchen", "Bedroom", "Children's room upstairs", "Garage", "Basement storage room"];
   const extra = Array.from({ length: 50 }, (_, i) => {
@@ -543,18 +546,20 @@ export function ownerEntries(variant = "") {
       },
     };
   }
-  if (variant === "restart-back") {
+  if (variant === "restart-back" || variant === "restart-empty") {
     // 0.7.1: just restarted. Device health waits for the devices that were online before (9 of 12 back), the water
     // leak watch (a problem before the restart) for its sensor; System health says when it judges, as before.
+    // -empty (QA, a fresh install): nothing was online before (0 of 0): no count, as the integration says it.
+    const empty = variant === "restart-empty";
     incidents = [];
     mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
     exp = [];
-    const held = (w, back, total, unit) => ({ ...w, state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: iso(t + 13 * MIN), back, total, back_unit: unit });
+    const held = (w, back, total, unit) => ({ ...w, state: "unknown", reason: total ? null : "Checking after restart", problems: 0, items: [], pending: "starting", pending_until: iso(t + 13 * MIN), back, total, back_unit: unit });
     watchList = watches.map((w) =>
       w.id === "device_health"
-        ? held(w, 9, 12, "devices")
+        ? held(w, empty ? 0 : 9, empty ? 0 : 12, "devices")
         : w.id === "water"
-          ? held(w, 0, 1, "sensors")
+          ? held(w, 0, empty ? 0 : 1, "sensors")
           : w.id === "system_health"
             ? { ...w, state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: iso(t + 4 * MIN) }
             : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
@@ -621,6 +626,39 @@ export function ownerEntries(variant = "") {
       ),
       freezer,
     ];
+  }
+  if (variant === "grace" || variant === "grace-over") {
+    // 0.7.1 QA (owner rule): the Zigbee2MQTT bridge went off a minute ago, inside its 2-minute grace: grey, "Checking
+    // Zigbee2MQTT Bridge — offline, waiting 2 min"; the hero never "All good". -over: past it, still off: failing (amber).
+    const over = variant === "grace-over";
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
+    exp = [];
+    const lt = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "lt";
+    const until = iso(t + 1 * MIN);
+    const bridge = over
+      ? { state: "failing", severity: "warning", reason: "Zigbee2MQTT Bridge offline (since 13:01)", problems: 1 }
+      : { state: "unknown", reason: "Zigbee2MQTT Bridge offline — waiting 2 min before alerting", pending: "grace", pending_until: until, grace_until: until, grace_name: "Zigbee2MQTT Bridge", grace_what: lt ? "nėra ryšio" : "offline" };
+    watchList = [
+      ...watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [], ...(w.id === "device_health" ? { batteries: [] } : {}) })),
+      W("zigbee", "Zigbee coordinator", "preset", { check_keys: ["zigbee"], items: [], ...bridge }),
+    ];
+  }
+  if (variant === "ok-closing") {
+    // 0.7.1 QA: the water leak watch OK again, its WatchFor incident still open (it closes in a moment): amber, "OK again
+    // — closing the incident", never its OK reason beside the amber dot.
+    incidents = [{ id: 7202, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak", rule_name: "Water leak", check_key: "water", acknowledged: false, severity: "critical", started_at: iso(t - 6 * MIN), reason: "Bathroom leak sensor: wet", url: "https://watchfor.io/dashboard/organization/incidents/7202" }];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
+    exp = [];
+    watchList = watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : w.id === "water" ? "1 watched, all OK" : null, problems: 0, items: [], ...(w.id === "water" ? { check_keys: ["water"] } : {}) }));
+  }
+  if (variant === "zigbee-back") {
+    // 0.7.1 QA: the Zigbee2MQTT bridge is back, WatchFor's incident is still open (it closes it in a moment): amber,
+    // "Back online — closing the incident", never "Online: Zigbee2MQTT Bridge" beside the amber dot.
+    incidents = [{ id: 7201, monitor_id: "home", monitor_name: "Maple Street", title: "Zigbee coordinator", rule_name: "Zigbee coordinator", check_key: "zigbee", acknowledged: false, severity: "warning", started_at: iso(t - 6 * MIN), reason: "Zigbee2MQTT Bridge offline (since 13:01)", url: "https://watchfor.io/dashboard/organization/incidents/7201" }];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null }));
+    exp = [];
+    watchList = [...watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] })), W("zigbee", "Zigbee coordinator", "preset", { reason: "Online: Zigbee2MQTT Bridge", check_keys: ["zigbee"] })];
   }
   if (variant === "unavail") {
     // 0.6.7 (seen on a real home): three watches whose sensors are unavailable, nothing failing.
@@ -722,6 +760,29 @@ export function ownerEntries(variant = "") {
           // 0.7.1: with the reading as kept, so the card words it in the user's language ("šlapias").
           alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9), last: "wet", reading: { kind: "state", state: "on", domain: "binary_sensor", device_class: "moisture", platform: "zha" } }],
         };
+      }
+      // -nan (0.7.1 QA): the freezer read -2 °C (too warm), then "nan": online without a number. The alarm stands, in
+      // its own words: "-2 °C when last seen · no reading since …", never "offline". Its item: the threshold row, no value.
+      if (variant === "cantcheck-nan") {
+        if (w.id !== "freezer") return base;
+        const at = new Date(t - 9 * 60_000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+        return {
+          ...base,
+          state: "failing",
+          severity: "critical",
+          reason: `Garage freezer temperature: -2 °C when last seen · no reading since ${at}`,
+          problems: 1,
+          items: [{ kind: "entity", name: "Garage freezer temperature", since: ago(9), state: "unknown", unit: "°C", threshold: -10, entity_id: "sensor.garage_freezer_temperature" }],
+          check_keys: ["freezer"],
+          cant_check: [],
+          alarm_offline: [{ entity_id: "sensor.garage_freezer_temperature", name: "Garage freezer temperature", since: ago(9), last: "-2 °C", no_reading: true }],
+        };
+      }
+      // -notinha (0.7.1 QA): the leak sensor was deleted a minute ago (seen before, inside the grace): "Not in Home
+      // Assistant right now", never "Sensors not seen yet".
+      if (variant === "cantcheck-notinha") {
+        if (w.id !== "water") return base;
+        return { ...base, state: "unknown", reason: "Not in Home Assistant right now (1): Bathroom leak sensor", pending: "not_in_ha", check_keys: ["water"], cant_check: [] };
       }
       if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
       // Still holding what WatchFor was told last ("OK"): it can't check all the same.

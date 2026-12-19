@@ -897,13 +897,20 @@ export class WatchforDetail extends LitElement {
     }
     // QA 3: a watch whose sensors can't report says so (as its tile does), never "Failing".
     const cs = cantCheckStrings(lang);
-    // 0.7: an alarm that stands while its sensor can't report: "Failing · sensor offline".
+    // 0.7: an alarm that stands while its sensor can't report: "Failing · sensor offline". 0.7.1 QA: one online
+    // without a number ("nan"): "Failing · no reading", never "offline".
     const held = i.kind === "watches" && i.watchState === "failing" ? alarmOffline(i.w) : null;
     const statusText =
       i.kind === "watches"
         ? cantCheck(i.w, Date.now())
           ? `${cs.state} · ${cs.offline(i.w.cant_check?.length ?? 1)}`
-          : [watchStateWord(i.w, i.watchState, t, goneStrings(lang), i.severity), held ? cs.offline(held.count) : null].filter(Boolean).join(" · ")
+          : [
+              watchStateWord(i.w, i.watchState, t, goneStrings(lang), i.severity),
+              held?.offline ? cs.offline(held.offline.count) : null,
+              held?.noReading ? cs.heldNoReading(held.noReading.count) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
         : i.kind === "hosts"
           ? (t.hostStatus[i.status] ?? i.status)
           : (t.status[i.status] ?? i.status);

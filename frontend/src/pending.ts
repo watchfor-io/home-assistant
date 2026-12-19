@@ -26,14 +26,15 @@ export const PENDING_CODES = [
   "no_home",
   // 0.7 QA: the same while the home waits for a slot (WatchFor stays quiet).
   "waiting_for_slot",
+  // 0.7.1 QA: a sensor seen before is out of Home Assistant right now (deleted, being re-added), never "not seen yet".
+  "not_in_ha",
+  // 0.7.1 QA (card only, WatchFor is told OK): bad, but not alerting yet by design: grey, "Checking … — offline,
+  // waiting 2 min", never "OK" (one rule with the start's hold).
+  "grace",
 ] as const;
 
-type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors">;
+type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors" | "grace_until" | "grace_name" | "grace_what">;
 
-/**
- * Not judged yet, and soon will be: Home Assistant starting (the start's hold), the first check, sensors not seen or
- * not back yet. No reason (an older integration) reads "Checking" too.
- */
 /** Not judged and not about to be: these never end on their own, so they never read "checking". */
 const SETTLED: ReadonlySet<string> = new Set(["schedule", "nothing_to_check", "sensors_gone", "waiting_for_sensor", "no_home", "waiting_for_slot"]);
 
@@ -49,6 +50,21 @@ export function stillChecking(w: Pick<WfWatch, "pending" | "waiting">): boolean 
   return !w.waiting && !SETTLED.has(w.pending ?? "");
 }
 
+/** 0.7.1 QA: whole minutes until a grace ends (at least 1: "waiting 1 min" until the verdict comes in). */
+export function graceMinutes(w: PendingWatch, now = Date.now()): number {
+  const until = Date.parse(w.grace_until ?? w.pending_until ?? "");
+  return Number.isFinite(until) ? Math.max(1, Math.ceil((until - now) / 60_000)) : 1;
+}
+
+/**
+ * 0.7.1 QA: a watch in its grace, in a line: "checking Zigbee2MQTT Bridge — offline, waiting 2 min" (it names what
+ * it waits on); null when it isn't in one (or an older integration names nothing).
+ */
+export function graceLine(w: PendingWatch, lang: string, now = Date.now()): string | null {
+  if (w.pending !== "grace" || !w.grace_name) return null;
+  return restartStrings(lang).graceLine(w.grace_name, w.grace_what || null, graceMinutes(w, now));
+}
+
 /**
  * 0.7.1: a watch held after a restart, with a count of what it waits for ("9 of 12 devices back"); null without one (an
  * older integration, a watch that counts nothing, or nothing to wait for).
@@ -58,10 +74,19 @@ export function backCount(w: PendingWatch): { back: number; total: number; unit:
   return { back: Math.max(0, Math.min(w.back, w.total)), total: w.total, unit: w.back_unit === "sensors" ? "sensors" : "devices" };
 }
 
+/**
+ * 0.7.1 QA: held after a restart with a count of nothing (no device was online before, a fresh install): nothing to
+ * wait for, so no count ("Checking after restart", never "0 of 0") and no far-off time (it ends within a minute).
+ */
+export function nothingToWaitFor(w: PendingWatch): boolean {
+  return w.pending === "starting" && typeof w.back === "number" && typeof w.total === "number" && w.total <= 0;
+}
+
 /** A held watch's tile after a restart: "Checking after restart · 9 of 12 devices back", else "Checks again at 19:42". */
 export function startingLine(w: PendingWatch, g: GoneStrings, lang: string, locale?: HassLocale, now = Date.now()): string {
   const count = backCount(w);
   if (count) return restartStrings(lang).checkingBack(count.back, count.total, count.unit);
+  if (nothingToWaitFor(w)) return g.checkingSoon;
   const time = clockTime(w.pending_until ?? null, locale, now);
   return time ? g.checkingFrom(time) : g.checkingSoon;
 }
@@ -94,8 +119,13 @@ export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name:
       const time = clockTime(w.pending_until ?? null, locale, now);
       const count = backCount(w);
       if (count) return restartStrings(lang).pendBack(name, count.back, count.total, count.unit, time || null);
+      if (nothingToWaitFor(w)) return restartStrings(lang).pendSoon(name, time || null);
       return time ? g.pendStarting(name, time) : g.pendStartingNoTime(name);
     }
+    case "grace":
+      return w.grace_name
+        ? restartStrings(lang).pendGrace(w.grace_name, w.grace_what || null, graceMinutes(w, now), clockTime(w.grace_until ?? w.pending_until ?? null, locale, now) || null)
+        : w.reason || null;
     case "first_check":
       return w.reason || g.pendFirstCheck;
     case "no_home":
@@ -111,6 +141,9 @@ export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name:
  * "Device health: checking after restart · 9 of 12 devices back").
  */
 export function pendingTileNote(w: PendingWatch, name: string, g: GoneStrings, locale?: HassLocale, now = Date.now(), lang = "en"): string | null {
+  // 0.7.1 QA: a grace names what it waits on itself ("Checking Zigbee2MQTT Bridge — offline, waiting 2 min").
+  const grace = graceLine(w, lang, now);
+  if (grace) return grace.charAt(0).toLocaleUpperCase(lang) + grace.slice(1);
   if (w.pending !== "starting") return null;
   return `${name}: ${startingLine(w, g, lang, locale, now)}`;
 }

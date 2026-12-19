@@ -168,7 +168,8 @@ async def test_offline_keeps_its_last_known_level(
     hass.states.async_set(both, "not a number")
     rows = {r["entity_id"]: r for r in _rows(entry)}
     assert (rows[door]["status"], rows[door]["level"]) == ("offline", 37)
-    assert (rows[both]["status"], rows[both]["level"]) == ("offline", None)
+    # 0.7.1 QA: online, but not a number: no reading, never "offline".
+    assert (rows[both]["status"], rows[both]["level"]) == ("no_reading", None)
     assert low_lock not in rows
     # A state gone altogether: offline, never "changed".
     hass.states.async_remove(door)

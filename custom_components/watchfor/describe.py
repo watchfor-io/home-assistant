@@ -98,6 +98,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: alarm when last seen · offline {since}",
         "say_no_incidents": "no open incidents",
         "say_watches_ok": "all Home Assistant watches OK",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: {last} when last seen · no reading {since}",
+        "item_alarm_held_no_reading": "{name}: alarm when last seen · no reading {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "smoke detected",
         "detected_carbon_monoxide": "CO detected",
@@ -155,6 +158,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Checking: Home Assistant is still starting. System health is judged 5 minutes after it has started",
         "checking_devices_after_start": "Checking: Home Assistant just started and devices are still reporting back. Device health is judged from {time}",
         "checking_devices_back": "Checking: Home Assistant just restarted. Devices back: {back} of {total}. Device health is judged once all are back, at {time} at the latest",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Checking after restart",
+        "checking_back": "Checking after restart · {back} of {total} {noun} back",
         "system_ok": "No pending updates, repairs or failing integrations",
         "outside_not_public": "Home Assistant isn't reachable from the internet — that's normal and safe. Home Assistant reports to WatchFor by itself: a heartbeat tells WatchFor within minutes if Home Assistant, the power or the internet stops.",
         "rule_run_failed": "Problem reported",
@@ -233,6 +239,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "No Zigbee coordinator found in Home Assistant",
         "zigbee_waiting": "Waiting for the Zigbee coordinator to start",
         "zigbee_ok": "Online: {names}",
+        "zigbee_grace": "{name} offline — waiting {minutes} min before alerting",
+        "grace_offline": "offline",
         "zigbee_found": "Zigbee coordinator: {names}",
         "devices_skipped": "While {name} is offline, devices not checked: {count}",
         "coordinator_down_devices": "{name} offline ({since}), devices unreachable: {count}",
@@ -285,6 +293,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: paskutinį kartą aliarmas · nėra ryšio {since}",
         "say_no_incidents": "atvirų incidentų nėra",
         "say_watches_ok": "visos Home Assistant patikros tvarkoje",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: paskutinį kartą {last} · nėra rodmens {since}",
+        "item_alarm_held_no_reading": "{name}: paskutinį kartą aliarmas · nėra rodmens {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "aptikti dūmai",
         "detected_carbon_monoxide": "aptiktas CO",
@@ -342,6 +353,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Tikrinama: Home Assistant dar paleidžiamas. Sistemos būklė vertinama praėjus 5 minutėms po paleidimo",
         "checking_devices_after_start": "Tikrinama: Home Assistant ką tik paleistas, prietaisai dar jungiasi. Prietaisų būklė vertinama nuo {time}",
         "checking_devices_back": "Tikrinama: Home Assistant ką tik paleistas iš naujo. Grįžo prietaisų: {back} iš {total}. Prietaisų būklė bus įvertinta, kai grįš visi, vėliausiai {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Tikrinama po paleidimo",
+        "checking_back": "Tikrinama po paleidimo · grįžo {back} iš {total} {noun}",
         "system_ok": "Nėra laukiančių atnaujinimų, remontų ar neveikiančių integracijų",
         "outside_not_public": "Home Assistant nepasiekiamas iš interneto – tai normalu ir saugu. Home Assistant pats praneša WatchFor: gyvybės signalas per kelias minutes praneš, jei sustos Home Assistant, dings elektra ar internetas.",
         "outside_ask": "Home Assistant turi interneto adresą ({url}). Jei norite, WatchFor tikrinimo serveriai gali jį vieną kartą patikrinti iš išorės – pažymėkite langelį žemiau.",
@@ -423,6 +437,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "Home Assistant nerastas Zigbee koordinatorius",
         "zigbee_waiting": "Laukiama, kol pasileis Zigbee koordinatorius",
         "zigbee_ok": "Veikia: {names}",
+        "zigbee_grace": "{name} – nėra ryšio, prieš įspėjant laukiama {minutes} min.",
+        "grace_offline": "nėra ryšio",
         "zigbee_found": "Zigbee koordinatorius: {names}",
         "devices_skipped": "Kol {name} neveikia, netikrinami prietaisai: {count}",
         "coordinator_down_devices": "{name} neveikia ({since}), nepasiekiami prietaisai: {count}",
@@ -472,6 +488,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: zuletzt Alarm · offline {since}",
         "say_no_incidents": "keine offenen Vorfälle",
         "say_watches_ok": "alle Home-Assistant-Wächter in Ordnung",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: zuletzt {last} · kein Messwert {since}",
+        "item_alarm_held_no_reading": "{name}: zuletzt Alarm · kein Messwert {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "Rauch erkannt",
         "detected_carbon_monoxide": "CO erkannt",
@@ -529,6 +548,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Wird geprüft: Home Assistant startet noch. Der Systemzustand wird 5 Minuten nach dem Start bewertet",
         "checking_devices_after_start": "Wird geprüft: Home Assistant wurde gerade gestartet, Geräte melden sich noch zurück. Der Gerätezustand wird ab {time} bewertet",
         "checking_devices_back": "Wird geprüft: Home Assistant wurde gerade neu gestartet. Geräte zurück: {back} von {total}. Der Gerätezustand wird bewertet, sobald alle zurück sind, spätestens um {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Prüfung nach Neustart",
+        "checking_back": "Prüfung nach Neustart · {back} von {total} {noun} zurück",
         "system_ok": "Keine wartenden Updates, offenen Reparaturen oder fehlerhaften Integrationen",
         "outside_not_public": "Home Assistant ist aus dem Internet nicht erreichbar – das ist normal und sicher. Home Assistant meldet sich selbst bei WatchFor: Ein Heartbeat sagt WatchFor innerhalb von Minuten Bescheid, wenn Home Assistant, der Strom oder das Internet ausfällt.",
         "rule_run_failed": "Problem gemeldet",
@@ -607,6 +629,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "Kein Zigbee-Koordinator in Home Assistant gefunden",
         "zigbee_waiting": "Warten auf den Start des Zigbee-Koordinators",
         "zigbee_ok": "Online: {names}",
+        "zigbee_grace": "{name} offline — {minutes} Min. Wartezeit vor dem Alarm",
+        "grace_offline": "offline",
         "zigbee_found": "Zigbee-Koordinator: {names}",
         "devices_skipped": "Solange {name} offline ist, nicht geprüfte Geräte: {count}",
         "coordinator_down_devices": "{name} offline ({since}), nicht erreichbare Geräte: {count}",
@@ -659,6 +683,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: laatst gezien alarm · offline {since}",
         "say_no_incidents": "geen open incidenten",
         "say_watches_ok": "alle Home Assistant-bewakingen in orde",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: laatst gezien {last} · geen meetwaarde {since}",
+        "item_alarm_held_no_reading": "{name}: laatst gezien alarm · geen meetwaarde {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "rook gedetecteerd",
         "detected_carbon_monoxide": "CO gedetecteerd",
@@ -716,6 +743,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Bezig met controleren: Home Assistant start nog. De systeemstatus wordt 5 minuten na het starten beoordeeld",
         "checking_devices_after_start": "Bezig met controleren: Home Assistant is net gestart en apparaten melden zich nog. De apparaatstatus wordt beoordeeld vanaf {time}",
         "checking_devices_back": "Bezig met controleren: Home Assistant is net opnieuw gestart. Apparaten terug: {back} van {total}. De apparaatstatus wordt beoordeeld zodra ze allemaal terug zijn, uiterlijk om {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Controle na herstart",
+        "checking_back": "Controle na herstart · {back} van {total} {noun} terug",
         "system_ok": "Geen wachtende updates, reparaties of falende integraties",
         "outside_not_public": "Home Assistant is niet bereikbaar vanaf het internet — dat is normaal en veilig. Home Assistant meldt zich zelf bij WatchFor: een heartbeat laat WatchFor binnen enkele minuten weten dat Home Assistant, de stroom of het internet is uitgevallen.",
         "rule_run_failed": "Probleem gemeld",
@@ -794,6 +824,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "Geen Zigbee-coördinator gevonden in Home Assistant",
         "zigbee_waiting": "Wachten tot de Zigbee-coördinator is gestart",
         "zigbee_ok": "Online: {names}",
+        "zigbee_grace": "{name} offline — {minutes} min wachten voor een melding",
+        "grace_offline": "offline",
         "zigbee_found": "Zigbee-coördinator: {names}",
         "devices_skipped": "Zolang {name} offline is, worden apparaten overgeslagen: {count}",
         "coordinator_down_devices": "{name} offline ({since}), onbereikbare apparaten: {count}",
@@ -846,6 +878,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name} : alarme au dernier relevé · hors ligne {since}",
         "say_no_incidents": "aucun incident ouvert",
         "say_watches_ok": "toutes les surveillances Home Assistant sont OK",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name} : {last} au dernier relevé · aucune mesure {since}",
+        "item_alarm_held_no_reading": "{name} : alarme au dernier relevé · aucune mesure {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumée détectée",
         "detected_carbon_monoxide": "CO détecté",
@@ -903,6 +938,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Vérification : Home Assistant démarre encore. L'état du système est évalué 5 minutes après son démarrage",
         "checking_devices_after_start": "Vérification : Home Assistant vient de démarrer et les appareils se reconnectent. L'état des appareils est évalué à partir de {time}",
         "checking_devices_back": "Vérification : Home Assistant vient de redémarrer. Appareils de retour : {back} sur {total}. L'état des appareils est évalué dès qu'ils sont tous de retour, au plus tard à {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Vérification après redémarrage",
+        "checking_back": "Vérification après redémarrage · {back} {noun} sur {total} de retour",
         "system_ok": "Aucune mise à jour en attente, aucune correction ni intégration en échec",
         "outside_not_public": "Home Assistant n'est pas accessible depuis Internet — c'est normal et sûr. Home Assistant donne lui-même de ses nouvelles à WatchFor : un signal de vie (heartbeat) prévient WatchFor en quelques minutes si Home Assistant s'arrête ou si le courant ou Internet est coupé.",
         "rule_run_failed": "Problème signalé",
@@ -981,6 +1019,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "Aucun coordinateur Zigbee trouvé dans Home Assistant",
         "zigbee_waiting": "En attente du démarrage du coordinateur Zigbee",
         "zigbee_ok": "En ligne : {names}",
+        "zigbee_grace": "{name} hors ligne — {minutes} min d'attente avant l'alerte",
+        "grace_offline": "hors ligne",
         "zigbee_found": "Coordinateur Zigbee : {names}",
         "devices_skipped": "Tant que {name} est hors ligne, appareils non vérifiés : {count}",
         "coordinator_down_devices": "{name} hors ligne ({since}), appareils injoignables : {count}",
@@ -1033,6 +1073,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: ostatnio alarm · brak połączenia {since}",
         "say_no_incidents": "brak otwartych incydentów",
         "say_watches_ok": "wszystkie obserwacje Home Assistant w porządku",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: ostatnio {last} · brak odczytu {since}",
+        "item_alarm_held_no_reading": "{name}: ostatnio alarm · brak odczytu {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "wykryto dym",
         "detected_carbon_monoxide": "wykryto CO",
@@ -1090,6 +1133,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Sprawdzanie: Home Assistant wciąż się uruchamia. Stan systemu jest oceniany 5 minut po uruchomieniu",
         "checking_devices_after_start": "Sprawdzanie: Home Assistant właśnie się uruchomił, urządzenia jeszcze się zgłaszają. Stan urządzeń jest oceniany od {time}",
         "checking_devices_back": "Sprawdzanie: Home Assistant właśnie się zrestartował. Urządzenia z powrotem: {back} z {total}. Stan urządzeń zostanie oceniony, gdy wrócą wszystkie, najpóźniej o {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Sprawdzanie po restarcie",
+        "checking_back": "Sprawdzanie po restarcie · {back} z {total} {noun} już działa",
         "system_ok": "Brak oczekujących aktualizacji, problemów do naprawy i niedziałających integracji",
         "outside_not_public": "Home Assistant nie jest osiągalny z internetu – to normalne i bezpieczne. Home Assistant sam zgłasza się do WatchFor: dzięki sygnałowi życia (heartbeat) WatchFor w ciągu kilku minut wykryje, że Home Assistant przestał działać albo zabrakło prądu lub internetu.",
         "rule_run_failed": "Zgłoszono problem",
@@ -1168,6 +1214,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "Nie znaleziono koordynatora Zigbee w Home Assistant",
         "zigbee_waiting": "Oczekiwanie na uruchomienie koordynatora Zigbee",
         "zigbee_ok": "Online: {names}",
+        "zigbee_grace": "{name} offline — {minutes} min oczekiwania przed alarmem",
+        "grace_offline": "offline",
         "zigbee_found": "Koordynator Zigbee: {names}",
         "devices_skipped": "Gdy {name} jest offline, pominięte urządzenia: {count}",
         "coordinator_down_devices": "{name} offline ({since}), nieosiągalne urządzenia: {count}",
@@ -1220,6 +1268,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: alarma la última vez · sin conexión {since}",
         "say_no_incidents": "ningún incidente abierto",
         "say_watches_ok": "todas las vigilancias de Home Assistant bien",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: {last} la última vez · sin lectura {since}",
+        "item_alarm_held_no_reading": "{name}: alarma la última vez · sin lectura {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "humo detectado",
         "detected_carbon_monoxide": "CO detectado",
@@ -1277,6 +1328,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Comprobando: Home Assistant aún se está iniciando. El estado del sistema se evalúa 5 minutos después de iniciarse",
         "checking_devices_after_start": "Comprobando: Home Assistant acaba de iniciarse y los dispositivos aún se están reconectando. El estado de los dispositivos se evalúa desde las {time}",
         "checking_devices_back": "Comprobando: Home Assistant acaba de reiniciarse. Dispositivos de vuelta: {back} de {total}. El estado de los dispositivos se evalúa en cuanto vuelvan todos, a más tardar a las {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Comprobando tras el reinicio",
+        "checking_back": "Comprobando tras el reinicio · {back} de {total} {noun} de vuelta",
         "system_ok": "Sin actualizaciones pendientes, reparaciones ni integraciones con fallos",
         "outside_not_public": "Home Assistant no es accesible desde internet, y eso es normal y seguro. Home Assistant informa a WatchFor por su cuenta: un latido avisa a WatchFor en pocos minutos si Home Assistant deja de funcionar, se va la luz o se cae internet.",
         "rule_run_failed": "Problema notificado",
@@ -1355,6 +1409,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "No se ha encontrado ningún coordinador Zigbee en Home Assistant",
         "zigbee_waiting": "Esperando a que arranque el coordinador Zigbee",
         "zigbee_ok": "En línea: {names}",
+        "zigbee_grace": "{name} sin conexión — esperando {minutes} min antes de avisar",
+        "grace_offline": "sin conexión",
         "zigbee_found": "Coordinador Zigbee: {names}",
         "devices_skipped": "Mientras {name} esté sin conexión, dispositivos sin comprobar: {count}",
         "coordinator_down_devices": "{name} sin conexión ({since}), dispositivos inaccesibles: {count}",
@@ -1407,6 +1463,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: alarme da última vez · sem ligação {since}",
         "say_no_incidents": "nenhum incidente aberto",
         "say_watches_ok": "todas as monitorizações do Home Assistant OK",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: {last} da última vez · sem leitura {since}",
+        "item_alarm_held_no_reading": "{name}: alarme da última vez · sem leitura {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumo detetado",
         "detected_carbon_monoxide": "CO detetado",
@@ -1464,6 +1523,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "A verificar: o Home Assistant ainda está a arrancar. O estado do sistema é avaliado 5 minutos depois de arrancar",
         "checking_devices_after_start": "A verificar: o Home Assistant acabou de arrancar e os dispositivos ainda estão a reconectar. O estado dos dispositivos é avaliado a partir das {time}",
         "checking_devices_back": "A verificar: o Home Assistant acabou de reiniciar. Dispositivos de volta: {back} de {total}. O estado dos dispositivos é avaliado assim que voltarem todos, o mais tardar às {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "A verificar após o reinício",
+        "checking_back": "A verificar após o reinício · {back} de {total} {noun} de volta",
         "system_ok": "Sem atualizações nem correções pendentes, nem integrações com falhas",
         "outside_not_public": "O Home Assistant não está acessível a partir da internet — isso é normal e seguro. O Home Assistant reporta ao WatchFor por si próprio: um sinal de vida avisa o WatchFor em poucos minutos se o Home Assistant parar ou se faltar a luz ou a internet.",
         "rule_run_failed": "Problema reportado",
@@ -1542,6 +1604,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "Nenhum coordenador Zigbee encontrado no Home Assistant",
         "zigbee_waiting": "A aguardar o arranque do coordenador Zigbee",
         "zigbee_ok": "Online: {names}",
+        "zigbee_grace": "{name} offline — a aguardar {minutes} min antes de alertar",
+        "grace_offline": "offline",
         "zigbee_found": "Coordenador Zigbee: {names}",
         "devices_skipped": "Enquanto {name} estiver offline, dispositivos não verificados: {count}",
         "coordinator_down_devices": "{name} offline ({since}), dispositivos inacessíveis: {count}",
@@ -1594,6 +1658,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_held": "{name}: alarme da última vez · sem conexão {since}",
         "say_no_incidents": "nenhum incidente aberto",
         "say_watches_ok": "todas as verificações do Home Assistant OK",
+        # 0.7.1 QA: online, no number ("nan", "inf"): never "offline".
+        "item_alarm_last_no_reading": "{name}: {last} da última vez · sem leitura {since}",
+        "item_alarm_held_no_reading": "{name}: alarme da última vez · sem leitura {since}",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumaça detectada",
         "detected_carbon_monoxide": "CO detectado",
@@ -1651,6 +1718,9 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "checking_ha_starting": "Verificando: o Home Assistant ainda está iniciando. O estado do sistema é avaliado 5 minutos depois de iniciar",
         "checking_devices_after_start": "Verificando: o Home Assistant acabou de iniciar e os dispositivos ainda estão reconectando. O estado dos dispositivos é avaliado a partir das {time}",
         "checking_devices_back": "Verificando: o Home Assistant acabou de reiniciar. Dispositivos de volta: {back} de {total}. O estado dos dispositivos é avaliado assim que todos voltarem, no máximo às {time}",
+        # 0.7.1 QA: a hold after a restart as the card says it; no count when there is nothing to wait for.
+        "checking_restart": "Verificando após o reinício",
+        "checking_back": "Verificando após o reinício · {back} de {total} {noun} de volta",
         "system_ok": "Nenhuma atualização pendente, reparo em aberto ou integração com falha",
         "outside_not_public": "O Home Assistant não pode ser acessado pela internet — isso é normal e seguro. O Home Assistant se reporta sozinho ao WatchFor: um heartbeat (sinal de vida) avisa o WatchFor em poucos minutos se o Home Assistant, a energia ou a internet cair.",
         "rule_run_failed": "Problema informado",
@@ -1729,6 +1799,8 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_none": "Nenhum coordenador Zigbee encontrado no Home Assistant",
         "zigbee_waiting": "Aguardando o coordenador Zigbee iniciar",
         "zigbee_ok": "Online: {names}",
+        "zigbee_grace": "{name} offline — aguardando {minutes} min antes de alertar",
+        "grace_offline": "offline",
         "zigbee_found": "Coordenador Zigbee: {names}",
         "devices_skipped": "Enquanto {name} estiver offline, dispositivos não verificados: {count}",
         "coordinator_down_devices": "{name} offline ({since}), dispositivos inacessíveis: {count}",
@@ -2796,6 +2868,67 @@ def plural(lang: str, key: str, n: int) -> str:
     # =1; the categories cover the rest (Lithuanian "one" is also 21, 31 …).
     form = forms.get(f"={n}") or forms.get(plural_category(lang, n)) or forms["other"]
     return form.format(n=n)
+
+
+# 0.7.1 QA: what a hold after a restart waits for, as the card names it
+# ("9 of 12 devices back"; restart-i18n.ts): by the count of all of them (in
+# French by how many are back). A missing form falls back to "other".
+_BACK_NOUNS: Final[dict[str, dict[str, dict[str, str]]]] = {
+    "en": {
+        "devices": {"one": "device", "other": "devices"},
+        "sensors": {"one": "sensor", "other": "sensors"},
+    },
+    "lt": {
+        "devices": {"one": "prietaiso", "other": "prietaisų"},
+        "sensors": {"one": "jutiklio", "other": "jutiklių"},
+    },
+    "de": {
+        "devices": {"one": "Gerät", "other": "Geräten"},
+        "sensors": {"one": "Sensor", "other": "Sensoren"},
+    },
+    "nl": {
+        "devices": {"one": "apparaat", "other": "apparaten"},
+        "sensors": {"one": "sensor", "other": "sensoren"},
+    },
+    "fr": {
+        "devices": {"one": "appareil", "other": "appareils"},
+        "sensors": {"one": "capteur", "other": "capteurs"},
+    },
+    "pl": {
+        "devices": {"one": "urządzenia", "other": "urządzeń"},
+        "sensors": {"one": "czujnika", "other": "czujników"},
+    },
+    "es": {
+        "devices": {"one": "dispositivo", "other": "dispositivos"},
+        "sensors": {"one": "sensor", "other": "sensores"},
+    },
+    "pt": {
+        "devices": {"one": "dispositivo", "other": "dispositivos"},
+        "sensors": {"one": "sensor", "other": "sensores"},
+    },
+    "pt-BR": {
+        "devices": {"one": "dispositivo", "other": "dispositivos"},
+        "sensors": {"one": "sensor", "other": "sensores"},
+    },
+}
+
+
+def checking_back(lang: str, back: tuple[int, int] | None, unit: str) -> str:
+    """A hold after a restart in the card's words: "Checking after restart · 9 of 12 devices back".
+
+    ``back`` is (back, of); without a count, or with nothing to wait for,
+    just "Checking after restart" (never "0 of 0").
+    """
+    if back is None or back[1] <= 0:
+        return text(lang, "checking_restart")
+    total = back[1]
+    count = max(0, min(back[0], total))
+    if lang not in _BACK_NOUNS:
+        lang = "en"
+    forms = _BACK_NOUNS[lang]["sensors" if unit == "sensors" else "devices"]
+    category = plural_category(lang, count if lang == "fr" else total)
+    noun = forms.get(category) or forms["other"]
+    return text(lang, "checking_back", back=count, total=total, noun=noun)
 
 
 RUN_FAILED_RULE: Final = "Run Failed"

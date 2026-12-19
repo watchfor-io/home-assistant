@@ -8,9 +8,11 @@ import { plural } from "./plural";
 import { okMark } from "./status-words";
 import type { WfBattery, WfEntry } from "./types";
 
-export type BatteryFilter = "all" | "low" | "offline" | "ignored";
-export const BATTERY_FILTERS: BatteryFilter[] = ["all", "low", "offline", "ignored"];
-export type BatteryStatus = "ok" | "low" | "critical" | "offline" | "snoozed" | "not_checked";
+// 0.7.1 QA: "no_reading" (online, its level not a number: "nan"), never "Offline". Its filter shows only when some
+// battery has it (batteryFilters).
+export type BatteryFilter = "all" | "low" | "offline" | "no_reading" | "ignored";
+export const BATTERY_FILTERS: BatteryFilter[] = ["all", "low", "offline", "no_reading", "ignored"];
+export type BatteryStatus = "ok" | "low" | "critical" | "offline" | "no_reading" | "snoozed" | "not_checked";
 
 export interface BatteryRow extends WfBattery {
   entryId: string;
@@ -56,7 +58,7 @@ const en: BatteryStrings = {
   seeAll: (n) => `${n} ${plural("en", n, { one: "battery", other: "batteries" })} · see all`,
   count: (n) => `${n} ${plural("en", n, { one: "battery", other: "batteries" })}`,
   summary: (n, low) => `${n} ${plural("en", n, { one: "battery", other: "batteries" })}${low ? ` · ${low} low` : ""}`,
-  filter: { all: "All", low: "Low", offline: "Offline", ignored: "Ignored" },
+  filter: { all: "All", low: "Low", offline: "Offline", no_reading: "No reading", ignored: "Ignored" },
   filterLabel: "Show",
   searchPlaceholder: "Search batteries",
   colDevice: "Device",
@@ -65,7 +67,7 @@ const en: BatteryStrings = {
   changedAt: (time) => `Last changed ${time}`,
   colState: "State",
   colActions: "Actions",
-  status: { ok: "OK", low: "Low", critical: "Critical", offline: "Offline", snoozed: "Ignored until replaced", not_checked: "Not checked" },
+  status: { ok: "OK", low: "Low", critical: "Critical", offline: "Offline", no_reading: "No reading", snoozed: "Ignored until replaced", not_checked: "Not checked" },
   binaryLow: "Low",
   binaryOk: "OK",
   noLevel: "No reading",
@@ -83,7 +85,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("lt", n, { one: "baterija", few: "baterijos", other: "baterijų" })} · rodyti visas`,
     count: (n) => `${n} ${plural("lt", n, { one: "baterija", few: "baterijos", other: "baterijų" })}`,
     summary: (n, low) => `${n} ${plural("lt", n, { one: "baterija", few: "baterijos", other: "baterijų" })}${low ? ` · senka: ${low}` : ""}`,
-    filter: { all: "Visos", low: "Senkančios", offline: "Be ryšio", ignored: "Ignoruojamos" },
+    filter: { all: "Visos", low: "Senkančios", offline: "Be ryšio", no_reading: "Nėra duomenų", ignored: "Ignoruojamos" },
     filterLabel: "Rodyti",
     searchPlaceholder: "Ieškoti baterijų",
     colDevice: "Įrenginys",
@@ -92,7 +94,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Paskutinį kartą keitėsi ${time}`,
     colState: "Būsena",
     colActions: "Veiksmai",
-    status: { ok: "Gerai", low: "Senka", critical: "Kritinė", offline: "Be ryšio", snoozed: "Ignoruojama, kol bus pakeista", not_checked: "Netikrinama" },
+    status: { ok: "Gerai", low: "Senka", critical: "Kritinė", offline: "Be ryšio", no_reading: "Nėra duomenų", snoozed: "Ignoruojama, kol bus pakeista", not_checked: "Netikrinama" },
     binaryLow: "Senka",
     binaryOk: "Gerai",
     noLevel: "Nėra duomenų",
@@ -107,7 +109,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("de", n, { one: "Batterie", other: "Batterien" })} · alle ansehen`,
     count: (n) => `${n} ${plural("de", n, { one: "Batterie", other: "Batterien" })}`,
     summary: (n, low) => `${n} ${plural("de", n, { one: "Batterie", other: "Batterien" })}${low ? ` · ${low} schwach` : ""}`,
-    filter: { all: "Alle", low: "Schwach", offline: "Offline", ignored: "Ignoriert" },
+    filter: { all: "Alle", low: "Schwach", offline: "Offline", no_reading: "Kein Wert", ignored: "Ignoriert" },
     filterLabel: "Anzeigen",
     searchPlaceholder: "Batterien durchsuchen",
     colDevice: "Gerät",
@@ -116,7 +118,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Zuletzt geändert ${time}`,
     colState: "Status",
     colActions: "Aktionen",
-    status: { ok: "OK", low: "Schwach", critical: "Kritisch", offline: "Offline", snoozed: "Ignoriert bis zum Wechsel", not_checked: "Nicht geprüft" },
+    status: { ok: "OK", low: "Schwach", critical: "Kritisch", offline: "Offline", no_reading: "Kein Wert", snoozed: "Ignoriert bis zum Wechsel", not_checked: "Nicht geprüft" },
     binaryLow: "Schwach",
     binaryOk: "OK",
     noLevel: "Kein Wert",
@@ -131,7 +133,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("nl", n, { one: "batterij", other: "batterijen" })} · alles bekijken`,
     count: (n) => `${n} ${plural("nl", n, { one: "batterij", other: "batterijen" })}`,
     summary: (n, low) => `${n} ${plural("nl", n, { one: "batterij", other: "batterijen" })}${low ? ` · ${low} bijna leeg` : ""}`,
-    filter: { all: "Alle", low: "Bijna leeg", offline: "Offline", ignored: "Genegeerd" },
+    filter: { all: "Alle", low: "Bijna leeg", offline: "Offline", no_reading: "Geen waarde", ignored: "Genegeerd" },
     filterLabel: "Tonen",
     searchPlaceholder: "Batterijen zoeken",
     colDevice: "Apparaat",
@@ -140,7 +142,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Laatst gewijzigd ${time}`,
     colState: "Status",
     colActions: "Acties",
-    status: { ok: "OK", low: "Bijna leeg", critical: "Kritiek", offline: "Offline", snoozed: "Genegeerd tot vervangen", not_checked: "Niet gecontroleerd" },
+    status: { ok: "OK", low: "Bijna leeg", critical: "Kritiek", offline: "Offline", no_reading: "Geen waarde", snoozed: "Genegeerd tot vervangen", not_checked: "Niet gecontroleerd" },
     binaryLow: "Bijna leeg",
     binaryOk: "OK",
     noLevel: "Geen waarde",
@@ -155,7 +157,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("fr", n, { one: "batterie", other: "batteries" })} · tout voir`,
     count: (n) => `${n} ${plural("fr", n, { one: "batterie", other: "batteries" })}`,
     summary: (n, low) => `${n} ${plural("fr", n, { one: "batterie", other: "batteries" })}${low ? ` · ${low} faible${low > 1 ? "s" : ""}` : ""}`,
-    filter: { all: "Toutes", low: "Faibles", offline: "Hors ligne", ignored: "Ignorées" },
+    filter: { all: "Toutes", low: "Faibles", offline: "Hors ligne", no_reading: "Aucune valeur", ignored: "Ignorées" },
     filterLabel: "Afficher",
     searchPlaceholder: "Rechercher une batterie",
     colDevice: "Appareil",
@@ -164,7 +166,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Dernier changement : ${time}`,
     colState: "État",
     colActions: "Actions",
-    status: { ok: "OK", low: "Faible", critical: "Critique", offline: "Hors ligne", snoozed: "Ignorée jusqu'au remplacement", not_checked: "Non vérifiée" },
+    status: { ok: "OK", low: "Faible", critical: "Critique", offline: "Hors ligne", no_reading: "Aucune valeur", snoozed: "Ignorée jusqu'au remplacement", not_checked: "Non vérifiée" },
     binaryLow: "Faible",
     binaryOk: "OK",
     noLevel: "Aucune valeur",
@@ -179,7 +181,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("pl", n, { one: "bateria", few: "baterie", many: "baterii", other: "baterii" })} · zobacz wszystkie`,
     count: (n) => `${n} ${plural("pl", n, { one: "bateria", few: "baterie", many: "baterii", other: "baterii" })}`,
     summary: (n, low) => `${n} ${plural("pl", n, { one: "bateria", few: "baterie", many: "baterii", other: "baterii" })}${low ? ` · słabe: ${low}` : ""}`,
-    filter: { all: "Wszystkie", low: "Słabe", offline: "Offline", ignored: "Ignorowane" },
+    filter: { all: "Wszystkie", low: "Słabe", offline: "Offline", no_reading: "Brak odczytu", ignored: "Ignorowane" },
     filterLabel: "Pokaż",
     searchPlaceholder: "Szukaj baterii",
     colDevice: "Urządzenie",
@@ -188,7 +190,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Ostatnia zmiana: ${time}`,
     colState: "Stan",
     colActions: "Akcje",
-    status: { ok: "OK", low: "Słaba", critical: "Krytyczna", offline: "Offline", snoozed: "Ignorowana do wymiany", not_checked: "Niesprawdzana" },
+    status: { ok: "OK", low: "Słaba", critical: "Krytyczna", offline: "Offline", no_reading: "Brak odczytu", snoozed: "Ignorowana do wymiany", not_checked: "Niesprawdzana" },
     binaryLow: "Słaba",
     binaryOk: "OK",
     noLevel: "Brak odczytu",
@@ -203,7 +205,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("es", n, { one: "batería", other: "baterías" })} · ver todas`,
     count: (n) => `${n} ${plural("es", n, { one: "batería", other: "baterías" })}`,
     summary: (n, low) => `${n} ${plural("es", n, { one: "batería", other: "baterías" })}${low ? ` · ${low} baja${low > 1 ? "s" : ""}` : ""}`,
-    filter: { all: "Todas", low: "Bajas", offline: "Sin conexión", ignored: "Ignoradas" },
+    filter: { all: "Todas", low: "Bajas", offline: "Sin conexión", no_reading: "Sin lectura", ignored: "Ignoradas" },
     filterLabel: "Mostrar",
     searchPlaceholder: "Buscar baterías",
     colDevice: "Dispositivo",
@@ -212,7 +214,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Último cambio: ${time}`,
     colState: "Estado",
     colActions: "Acciones",
-    status: { ok: "OK", low: "Baja", critical: "Crítica", offline: "Sin conexión", snoozed: "Ignorada hasta cambiarla", not_checked: "Sin comprobar" },
+    status: { ok: "OK", low: "Baja", critical: "Crítica", offline: "Sin conexión", no_reading: "Sin lectura", snoozed: "Ignorada hasta cambiarla", not_checked: "Sin comprobar" },
     binaryLow: "Baja",
     binaryOk: "OK",
     noLevel: "Sin lectura",
@@ -227,7 +229,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("pt", n, { one: "bateria", other: "baterias" })} · ver todas`,
     count: (n) => `${n} ${plural("pt", n, { one: "bateria", other: "baterias" })}`,
     summary: (n, low) => `${n} ${plural("pt", n, { one: "bateria", other: "baterias" })}${low ? ` · ${low} fraca${low > 1 ? "s" : ""}` : ""}`,
-    filter: { all: "Todas", low: "Fracas", offline: "Sem ligação", ignored: "Ignoradas" },
+    filter: { all: "Todas", low: "Fracas", offline: "Sem ligação", no_reading: "Sem leitura", ignored: "Ignoradas" },
     filterLabel: "Mostrar",
     searchPlaceholder: "Procurar baterias",
     colDevice: "Dispositivo",
@@ -236,7 +238,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Última alteração: ${time}`,
     colState: "Estado",
     colActions: "Ações",
-    status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem ligação", snoozed: "Ignorada até ser trocada", not_checked: "Não verificada" },
+    status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem ligação", no_reading: "Sem leitura", snoozed: "Ignorada até ser trocada", not_checked: "Não verificada" },
     binaryLow: "Fraca",
     binaryOk: "OK",
     noLevel: "Sem leitura",
@@ -251,7 +253,7 @@ const LANGS: Record<string, BatteryStrings> = {
     seeAll: (n) => `${n} ${plural("pt-BR", n, { one: "bateria", other: "baterias" })} · ver todas`,
     count: (n) => `${n} ${plural("pt-BR", n, { one: "bateria", other: "baterias" })}`,
     summary: (n, low) => `${n} ${plural("pt-BR", n, { one: "bateria", other: "baterias" })}${low ? ` · ${low} fraca${low > 1 ? "s" : ""}` : ""}`,
-    filter: { all: "Todas", low: "Fracas", offline: "Sem conexão", ignored: "Ignoradas" },
+    filter: { all: "Todas", low: "Fracas", offline: "Sem conexão", no_reading: "Sem leitura", ignored: "Ignoradas" },
     filterLabel: "Mostrar",
     searchPlaceholder: "Buscar baterias",
     colDevice: "Dispositivo",
@@ -260,7 +262,7 @@ const LANGS: Record<string, BatteryStrings> = {
     changedAt: (time) => `Última alteração: ${time}`,
     colState: "Status",
     colActions: "Ações",
-    status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem conexão", snoozed: "Ignorada até a troca", not_checked: "Não verificada" },
+    status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem conexão", no_reading: "Sem leitura", snoozed: "Ignorada até a troca", not_checked: "Não verificada" },
     binaryLow: "Fraca",
     binaryOk: "OK",
     noLevel: "Sem leitura",
@@ -280,7 +282,7 @@ export function batteryStrings(language: string | undefined): BatteryStrings {
   return LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
 }
 
-const STATUSES = new Set<BatteryStatus>(["ok", "low", "critical", "offline", "snoozed", "not_checked"]);
+const STATUSES = new Set<BatteryStatus>(["ok", "low", "critical", "offline", "no_reading", "snoozed", "not_checked"]);
 
 /** Every battery the payload lists (Device health of each home in scope), as the integration sorted them. */
 export function batteryRows(entries: readonly WfEntry[], keyOf: (entryId: string, watchId: string) => string): BatteryRow[] {
@@ -390,6 +392,7 @@ export function filterBatteries(rows: readonly BatteryRow[], filter: BatteryFilt
   return rows.filter((r) => {
     if (filter === "low" && !batteryLow(r)) return false;
     if (filter === "offline" && r.status !== "offline") return false;
+    if (filter === "no_reading" && r.status !== "no_reading") return false;
     if (filter === "ignored" && !batteryIgnored(r)) return false;
     if (!words.length) return true;
     const hay = `${r.name} ${r.area ?? ""} ${s.status[r.status as BatteryStatus] ?? ""}`.toLowerCase();
@@ -403,8 +406,14 @@ export function batteryCounts(rows: readonly BatteryRow[]): Record<BatteryFilter
     all: rows.length,
     low: rows.filter(batteryLow).length,
     offline: rows.filter((r) => r.status === "offline").length,
+    no_reading: rows.filter((r) => r.status === "no_reading").length,
     ignored: rows.filter(batteryIgnored).length,
   };
+}
+
+/** The filters shown: "No reading" only when some battery has none (or it is the one picked). */
+export function batteryFilters(counts: Record<BatteryFilter, number>, picked: BatteryFilter): BatteryFilter[] {
+  return BATTERY_FILTERS.filter((f) => f !== "no_reading" || counts.no_reading > 0 || picked === f);
 }
 
 /**
@@ -432,7 +441,7 @@ export function batteryLevel(r: WfBattery, s: BatteryStrings, numLocale?: string
 
 /** The state chip's tone. */
 export function batteryTone(status: string): string {
-  return status === "critical" ? "error" : status === "low" ? "warning" : status === "ok" ? "success" : status === "offline" ? "neutral" : "paused";
+  return status === "critical" ? "error" : status === "low" ? "warning" : status === "ok" ? "success" : status === "offline" || status === "no_reading" ? "neutral" : "paused";
 }
 
 export interface BatteryTableOpts {

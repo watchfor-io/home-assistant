@@ -140,7 +140,36 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - A watch's name over 80 characters is refused with "That's too long",
   in the dashboard and in Configure alike, instead of being cut.
 - A temperature sensor reporting "nan" or "inf" no longer releases a held
-  alarm, and never raises a new one: it is no reading, like "unknown".
+  alarm, and never raises a new one: it is no reading, like "unknown". Its
+  alarm says "-2 °C when last seen · no reading since 13:41", never
+  "offline": the sensor is online, it just sends no number.
+- **What WatchFor is told after a restart matches the card.** While Device
+  health waits, its rows say "Checking after restart · 0 of 1 device back"
+  (never "1 device online" beside a check that isn't judged yet), and a
+  watch held by the restart says the same about its sensors. With nothing
+  to wait for (a new install without devices) it says "Checking after
+  restart", never "0 of 0", on the card too.
+- **Waiting before an alert reads "checking", never "OK".** Inside the
+  Zigbee coordinator's 2-minute grace a bridge that is off read "Online:
+  Zigbee2MQTT Bridge" beside a green dot. A check that is bad but not
+  alerting yet by design (the bridge's 2 minutes, a watch's "for 10
+  minutes" while it counts) is now grey and names what it waits on:
+  "Checking Zigbee2MQTT Bridge — offline, waiting 2 min" on its tile, in
+  Home health and in the headline, which never says "All good" then. Its
+  details say when WatchFor alerts if it still is so. WatchFor is still told
+  OK (no alert for a blip); past the wait it fails as before.
+- **OK again, incident still open:** a watch that is OK again while
+  WatchFor's incident is still open says "OK again — closing the incident"
+  ("Back online — …" for the Zigbee coordinator and Home Assistant online)
+  instead of its OK words beside an amber dot.
+- **A battery that reads "nan" or "inf"** is "No reading" in the Batteries
+  view (its last known level, its own filter), never "Offline". Device health
+  no longer stops working on such a level: it uses the battery's last known
+  level for a while, as for a sleepy sensor, and never counts it as fine.
+- **A sensor you just deleted** (seen before, inside the grace) reads "Not
+  in Home Assistant right now", never "Sensors not seen yet"; WatchFor hears
+  that its sensors left Home Assistant. "Not seen yet" stays for a sensor
+  that was never there.
 - **Recent incidents on a phone:** in a watch's or a monitor's details, an
   incident's title wraps at words instead of breaking letter by letter
   ("S y s t e m"); when and how long go under it.

@@ -60,7 +60,7 @@ describe("the Batteries view (0.7.1)", () => {
     expect(filterBatteries(rows, "low", "", s).map((r) => r.name)).toEqual(["Smoke alarm", "Remote", "Kitchen motion"]);
     expect(filterBatteries(rows, "offline", "", s).map((r) => r.name)).toEqual(["Garden thermometer"]);
     expect(filterBatteries(rows, "ignored", "", s).map((r) => r.name)).toEqual(["Front door lock", "Phone"]);
-    expect(batteryCounts(rows)).toEqual({ all: 9, low: 3, offline: 1, ignored: 2 });
+    expect(batteryCounts(rows)).toEqual({ all: 9, low: 3, offline: 1, no_reading: 0, ignored: 2 });
     // The search box: every word, in the name, the area or the state.
     expect(filterBatteries(rows, "all", "kitchen", s).map((r) => r.name)).toEqual(["Kitchen motion"]);
     expect(filterBatteries(rows, "all", "hallway smoke", s).map((r) => r.name)).toEqual(["Smoke alarm"]);
@@ -160,7 +160,7 @@ describe("Batteries: a click shows at once, the report takes over", () => {
     const o = new Map([[key("Kitchen motion"), over("snoozed", "low", { pending: true })]]);
     const shown = withBatteryOverrides(rows, o, T + 100);
     expect(shown.find((r) => r.name === "Kitchen motion")?.status).toBe("snoozed");
-    expect(batteryCounts(shown)).toEqual({ all: 9, low: 2, offline: 1, ignored: 3 });
+    expect(batteryCounts(shown)).toEqual({ all: 9, low: 2, offline: 1, no_reading: 0, ignored: 3 });
     // Nothing else changes, and the report itself is never touched.
     expect(shown.filter((r, i) => r !== rows[i]).map((r) => r.name)).toEqual(["Kitchen motion"]);
     expect(rows.find((r) => r.name === "Kitchen motion")?.status).toBe("low");

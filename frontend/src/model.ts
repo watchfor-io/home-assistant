@@ -2,7 +2,8 @@
 
 import { notWatched } from "./access";
 import { formatPercent, toMillis } from "./format";
-import { goneStrings } from "./gone-i18n";
+import { type GoneStrings, goneStrings } from "./gone-i18n";
+import { isAliveWatch } from "./groups";
 import type { Strings } from "./i18n";
 import type {
   OpenIncident,
@@ -176,6 +177,18 @@ export function itemIncident(i: Item): OpenIncident | null {
   return null;
 }
 export type Item = MonitorItem | HostItem | WatchItem;
+
+/**
+ * 0.7.1 QA: a watch OK again while its WatchFor incident is still open (amber until WatchFor closes it) says what
+ * happens next, never its OK reason ("Online: Zigbee2MQTT Bridge") beside the amber dot: "Back online — closing the
+ * incident" for the Zigbee coordinator and Home Assistant online, "OK again — closing the incident" for the others.
+ * Not one that can't check, waits for a sensor or lost one (those say so).
+ */
+export function closingWords(i: Item, g: Pick<GoneStrings, "backClosing" | "okClosing">): string | null {
+  if (i.kind !== "watches" || i.watchState !== "ok" || !i.incident) return null;
+  if ((i.w.cant_check?.length ?? 0) > 0 || i.w.waiting || (i.w.sensors_gone?.length ?? 0) > 0) return null;
+  return i.w.id === "zigbee" || isAliveWatch(i.w) ? g.backClosing : g.okClosing;
+}
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : v === null || v === undefined ? "" : String(v);

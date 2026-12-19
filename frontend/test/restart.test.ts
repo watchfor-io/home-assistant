@@ -81,11 +81,12 @@ describe("checking after a restart: N of M back (0.7.1)", () => {
     }
   });
 
-  it("without a count (an older integration, nothing to wait for): the time, as before", () => {
+  it("without a count (an older integration): the time, as before", () => {
     const g = goneStrings("en");
     expect(startingLine(watch({ pending: "starting", pending_until: until }), g, "en", locale, now)).toBe("checks again at 10:30");
     expect(startingLine(watch({ pending: "starting" }), g, "en", locale, now)).toBe("checking after restart");
-    expect(startingLine(watch({ pending: "starting", pending_until: until, back: 0, total: 0 }), g, "en", locale, now)).toBe("checks again at 10:30");
+    // 0.7.1 QA: nothing to wait for (0 of 0) is no count and no far-off time (it ends within a minute).
+    expect(startingLine(watch({ pending: "starting", pending_until: until, back: 0, total: 0 }), g, "en", locale, now)).toBe("checking after restart");
     expect(pendingTileNote(watch({ pending: "starting", pending_until: until }), "System health", g, locale, now)).toBe("System health: checks again at 10:30");
     expect(pendingSentence(watch({ pending: "starting", pending_until: until }), "System health", g, locale, now)).toBe(
       "Home Assistant just started. System health is judged from 10:30, so a restart can't raise a false alarm.",
