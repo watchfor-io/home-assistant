@@ -168,6 +168,10 @@ def _actions_off() -> llm.ToolResult:
     return llm.ToolResult(data={"done": False, "error": ACTIONS_OFF}, error=True)
 
 
+# A name in a confirmation question (one short line).
+CONFIRM_NAME_MAX: Final = 80
+
+
 def _needs_confirmation(question: str) -> llm.ToolResult:
     """Nothing was done: the assistant must ask first."""
     return llm.ToolResult(
@@ -476,7 +480,7 @@ class AcknowledgeTool(llm.Tool):
         if not entries:
             return _actions_off()
         wanted = tool_input.tool_args.get("incident_id")
-        candidates: list[tuple[WatchForConfigEntry, int]] = []
+        candidates: list[tuple[WatchForConfigEntry, Incident]] = []
         acknowledged = False
         for entry in entries:
             data = entry.runtime_data.coordinator.data
@@ -486,7 +490,7 @@ class AcknowledgeTool(llm.Tool):
                 if wanted is not None and incident.id != wanted:
                     continue
                 if incident.status == "firing":
-                    candidates.append((entry, incident.id))
+                    candidates.append((entry, incident))
                 else:
                     acknowledged = True
         if wanted is not None and not candidates and not acknowledged:
@@ -496,7 +500,7 @@ class AcknowledgeTool(llm.Tool):
                 fresh = await entry.runtime_data.coordinator.async_read_home_incidents()
                 if (found := fresh.get(wanted)) is not None:
                     if found.status == "firing":
-                        candidates.append((entry, found.id))
+                        candidates.append((entry, found))
                     else:
                         acknowledged = True
         if wanted is not None and not candidates:
@@ -519,13 +523,28 @@ class AcknowledgeTool(llm.Tool):
             return llm.ToolResult(
                 data={
                     "error": "Several incidents are open; ask which one.",
-                    "incident_ids": [c[1] for c in candidates],
+                    "incident_ids": [c[1].id for c in candidates],
                 },
                 error=True,
             )
-        entry, incident_id = candidates[0]
+        entry, chosen = candidates[0]
+        incident_id = chosen.id
         if not tool_input.tool_args.get("confirmed"):
-            return _needs_confirmation(f"Acknowledge WatchFor incident {incident_id}?")
+            # Its name ("Test Home · Water leak"), as text; under "Administrators
+            # only" a voice without a person hears the number only.
+            name = (
+                tool_text(
+                    " · ".join(filter(None, (chosen.monitor_name, chosen.rule_name))),
+                    CONFIRM_NAME_MAX,
+                )
+                if monitors_visible(entry, user)
+                else None
+            )
+            return _needs_confirmation(
+                f"Acknowledge '{name}'?"
+                if name
+                else f"Acknowledge WatchFor incident {incident_id}?"
+            )
         try:
             incident = await entry.runtime_data.client.acknowledge_incident(incident_id)
         except WatchForError as err:

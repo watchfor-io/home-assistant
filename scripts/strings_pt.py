@@ -1442,5 +1442,29 @@ S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
     "A casa de {organization} foi removida do WatchFor, por isso nada a vigia do exterior. Submeta para a adicionar de novo. Para a deixar de fora, feche isto e escolha **Ignorar** no menu ⋮ desta nota, em Definições › Reparações."
 )
 
+# QA final: Reconnect never starts Home Assistant's re-authentication (its
+# own "Authentication expired" note): a key is pasted in the fix flow; a
+# sign-in is changed with the entry's Reconfigure.
+_flow = S["issues"]["home_blocked"]["fix_flow"]
+_first = _flow["step"]["init"]["description"].split("\n\n", 1)[0]
+_flow["step"]["init"] = {
+    "title": S["config"]["step"]["reauth_home"]["title"],
+    "description": _first
+    + "\n\n"
+    + "Cole uma chave de API de leitura + escrita de um proprietário ou administrador da organização. O Home Assistant volta a perguntar ao WatchFor de imediato.",
+    "data": {"api_key": S["config"]["step"]["api_key"]["data"]["api_key"]},
+}
+_flow["error"] = {
+    "invalid_auth": S["config"]["error"]["invalid_auth"],
+    "cannot_connect": S["config"]["error"]["cannot_connect"],
+    "wrong_organization": S["config"]["abort"]["wrong_organization"],
+    "read_only": "Essa chave só pode ler. Crie uma chave de leitura + escrita como proprietário ou administrador.",
+}
+_flow["abort"].pop("reconnect_started")
+_flow["abort"]["reconnect_reconfigure"] = (
+    "Volte a ligar para o WatchFor poder adicionar esta casa: abra [o WatchFor em Definições › Dispositivos e serviços]({url}), escolha ⋮ › **Reconfigurar** e inicie sessão como proprietário ou administrador da organização."
+)
+S["config"]["step"].pop("reauth_home")
+
 if __name__ == "__main__":
     write_language("pt", S)

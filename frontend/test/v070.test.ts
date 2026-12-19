@@ -13,6 +13,19 @@ const g = goneStrings("en");
 const alive = (over: Partial<WfWatch> = {}): WfWatch => ({ id: "alive", name: "Home Assistant online", state: "unknown", pending: "no_home", reason: null, ...over });
 const now = Date.parse("2026-12-18T20:00:00Z");
 
+describe("QA final: Home Assistant online while the home waits for a slot", () => {
+  it("is not watched from outside, in every language", () => {
+    const waiting = alive({ pending: "waiting_for_slot" });
+    expect(notWatched(waiting)).toBe(true);
+    expect(PENDING_CODES).toContain("waiting_for_slot");
+    expect(watchStateWord(waiting, "unknown", t, g)).toBe("Not watched from outside · waiting for a slot");
+    for (const lang of LANGS) {
+      const x = goneStrings(lang);
+      expect(x.pendShort.waiting_for_slot).toContain(x.pendShort.no_home);
+    }
+  });
+});
+
 describe("QA 0.7: Homes not available, a new install vs an upgraded one", () => {
   it("never tells a new install to stay on 0.6.x", () => {
     const e = (over: Partial<WfEntry> = {}): WfEntry => ({ entry_id: "e1", homes_unavailable: true, ...over });
@@ -115,7 +128,7 @@ describe("0.7 batch 2: System health's own rows", () => {
     problems: 2,
     items: [
       { kind: "integration", ok: false, name: "Recorder", state: "Not recording", integration: "recorder", icon: "mdi:database-off", since: "2026-12-18T19:40:00Z" } as never,
-      { kind: "restarts", ok: false, name: "Home Assistant", state: "Restarted unexpectedly 2 times today", detail: "Check power or the SD card", icon: "mdi:restart-alert" } as never,
+      { kind: "restarts", ok: false, name: "Home Assistant", state: "Restarted unexpectedly 2 times in the last 24 hours", detail: "Check the power supply or storage", icon: "mdi:restart-alert" } as never,
       { kind: "repair", ok: true, quiet: true, name: "Home Assistant Supervisor", state: "Reboot required to apply settings", icon: "mdi:restart" } as never,
     ],
   };
@@ -127,7 +140,7 @@ describe("0.7 batch 2: System health's own rows", () => {
     // Batch 3: the recorder (sent as an integration by batch 2's backend) is its own kind, and so are restarts.
     expect(rec).toMatchObject({ kind: "recorder", name: "Recorder", state: "Not recording", icon: "mdi:database-off" });
     expect(rec!.entryId).toBeUndefined();
-    expect(restarts).toMatchObject({ kind: "restarts", state: "Restarted unexpectedly 2 times today", note: "Check power or the SD card", icon: "mdi:restart-alert" });
+    expect(restarts).toMatchObject({ kind: "restarts", state: "Restarted unexpectedly 2 times in the last 24 hours", note: "Check the power supply or storage", icon: "mdi:restart-alert" });
     const quiet = quietItems(sys);
     expect(quiet).toEqual([expect.objectContaining({ kind: "repair", name: "Home Assistant Supervisor", state: "Reboot required to apply settings", icon: "mdi:restart" })]);
   });
@@ -145,27 +158,27 @@ describe("0.7 batch 2: tiles say it short, never cut", () => {
 describe("0.7 batch 3: System health's own rows have their own words", () => {
   const sys = (items: unknown[], problems = items.length): WfWatch => ({ id: "system_health", name: "System health", state: "failing", problems, items: items as never });
   const recorder = { kind: "recorder", ok: false, name: "Recorder", state: "Not recording", integration: "recorder", icon: "mdi:database-off" };
-  const restarts = (n: number) => ({ kind: "restarts", ok: false, name: "Home Assistant", state: `Restarted unexpectedly ${n} times today`, value: n, detail: "Check power or the SD card" });
+  const restarts = (n: number) => ({ kind: "restarts", ok: false, name: "Home Assistant", state: `Restarted unexpectedly ${n} times in the last 24 hours`, value: n, detail: "Check the power supply or storage" });
   const hue = { kind: "integration", ok: false, name: "Philips Hue", state: "failed to set up", entry_id: "hue1", entry_state: "setup_error" };
 
   it("the headline and Needs attention: never '1 integration failing' or '1 problem'", () => {
     // Both read detailSummary (the headline's "what", the row's line).
     expect(detailSummary(watchDetails(sys([recorder]), now)!, t)).toBe("Recorder stopped saving history");
-    expect(detailSummary(watchDetails(sys([restarts(2)]), now)!, t)).toBe("2 unexpected restarts today");
-    expect(detailSummary(watchDetails(sys([restarts(3)]), now)!, t)).toBe("3 unexpected restarts today");
+    expect(detailSummary(watchDetails(sys([restarts(2)]), now)!, t)).toBe("2 unexpected restarts in the last 24 hours");
+    expect(detailSummary(watchDetails(sys([restarts(3)]), now)!, t)).toBe("3 unexpected restarts in the last 24 hours");
     const both = detailSummary(watchDetails(sys([recorder, restarts(2), hue]), now)!, t);
-    expect(both).toBe("1 integration failing · Recorder stopped saving history · 2 unexpected restarts today");
+    expect(both).toBe("1 integration failing · Recorder stopped saving history · 2 unexpected restarts in the last 24 hours");
     expect(detailSummary(watchDetails(sys([recorder, restarts(2)]), now)!, t)).not.toMatch(/integration|problem/);
   });
 
   it("the tile's short line says the same", () => {
     const d = watchDetails(sys([recorder, restarts(2)]), now)!;
-    expect(detailSummaryShort(d, t, g.offlineShort)).toBe("Recorder stopped saving history · 2 unexpected restarts today");
+    expect(detailSummaryShort(d, t, g.offlineShort)).toBe("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours");
   });
 
   it("a restarts row without a count still reads right; batch 2's recorder row too", () => {
     const old = { ...recorder, kind: "integration" };
-    expect(detailSummary(watchDetails(sys([old, { ...restarts(2), value: undefined }]), now)!, t)).toBe("Recorder stopped saving history · 1 unexpected restart today");
+    expect(detailSummary(watchDetails(sys([old, { ...restarts(2), value: undefined }]), now)!, t)).toBe("Recorder stopped saving history · 1 unexpected restart in the last 24 hours");
     // An integration row with an entry is still an integration.
     expect(detailSummary(watchDetails(sys([{ ...hue, integration: "recorder" }]), now)!, t)).toBe("1 integration failing");
   });
@@ -186,10 +199,10 @@ describe("0.7 batch 3: System health's own rows have their own words", () => {
         expect(r2).not.toBe(t.detailCount("restarts", 2));
       }
     }
-    expect(strings("lt").detailCount("restarts", 2)).toBe("2 netikėti persikrovimai šiandien");
-    expect(strings("lt").detailCount("restarts", 10)).toBe("10 netikėtų persikrovimų šiandien");
-    expect(strings("pl").detailCount("restarts", 2)).toBe("2 nieoczekiwane restarty dziś");
-    expect(strings("pl").detailCount("restarts", 5)).toBe("5 nieoczekiwanych restartów dziś");
-    expect(strings("de").detailCount("restarts", 1)).toBe("1 unerwarteter Neustart heute");
+    expect(strings("lt").detailCount("restarts", 2)).toBe("2 netikėti persikrovimai per paskutines 24 valandas");
+    expect(strings("lt").detailCount("restarts", 10)).toBe("10 netikėtų persikrovimų per paskutines 24 valandas");
+    expect(strings("pl").detailCount("restarts", 2)).toBe("2 nieoczekiwane restarty w ciągu ostatnich 24 godzin");
+    expect(strings("pl").detailCount("restarts", 5)).toBe("5 nieoczekiwanych restartów w ciągu ostatnich 24 godzin");
+    expect(strings("de").detailCount("restarts", 1)).toBe("1 unerwarteter Neustart in den letzten 24 Stunden");
   });
 });

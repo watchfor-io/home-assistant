@@ -70,8 +70,11 @@ class Server:
     async def list_incidents(self, **kwargs: Any) -> list[Incident]:
         if monitor_id := kwargs.get("monitor_id"):
             self.home_reads += 1
-            # Newest first, resolved ones included.
-            return [i for i in self.listed if i.monitor_id == monitor_id]
+            return [
+                i
+                for i in self.listed
+                if i.monitor_id == monitor_id and i.status == kwargs.get("status")
+            ]
         return [i for i in self.listed if i.status == kwargs.get("status")]
 
 
@@ -141,7 +144,8 @@ async def test_a_homes_incident_changes_between_full_reads(
     server.listed = [make_incident(), _leak("acknowledged")]
     reads = server.home_reads
     await poll(hass, freezer)
-    assert server.home_reads == reads + 1
+    # Its firing and acknowledged incidents, each in full (two requests).
+    assert server.home_reads == reads + 2
     assert coordinator.data.incidents[301].status == "acknowledged"
     assert coordinator.data.summary.incidents_acknowledged == 1
     assert coordinator.data.summary.incidents_firing == 1
@@ -644,7 +648,7 @@ async def test_a_removed_home_drops_its_0_6_ref(
 
 
 async def test_homes_unavailable_is_said_before_the_questions(
-    hass: HomeAssistant, mock_client: MockClient, auto_share_names: None
+    hass: HomeAssistant, mock_client: MockClient
 ) -> None:
     """GET /homes 404 at the analysis: said first, in a new install's words.
 
@@ -654,7 +658,6 @@ async def test_homes_unavailable_is_said_before_the_questions(
     from pathlib import Path  # noqa: PLC0415
 
     from homeassistant.const import CONF_API_KEY  # noqa: PLC0415
-    from homeassistant.data_entry_flow import FlowResultType  # noqa: PLC0415
 
     from custom_components.watchfor.api import WatchForNotFoundError  # noqa: PLC0415
 
@@ -676,6 +679,11 @@ async def test_homes_unavailable_is_said_before_the_questions(
         mock_client.list_homes.assert_awaited_once_with(max_items=1)
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
         assert result["step_id"] == "package"
+        # Never "the whole home is one monitor": nothing is sent (QA final).
+        plan = result["description_placeholders"]["plan_line"]
+        assert "isn't available" in plan
+        assert "one monitor" not in plan
+        # No privacy question: the entry is made at once.
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], PACKAGE
         )
@@ -850,47 +858,6 @@ async def test_the_telegram_wait_ends_when_home_assistant_stops(
     assert task.cancelled()
 
 
-async def test_reconnect_with_a_sign_in_goes_to_sign_in(
-    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
-) -> None:
-    """From Repairs, a sign-in entry: its reason, then the sign-in again."""
-    from custom_components.watchfor.const import (  # noqa: PLC0415
-        AUTH_OAUTH,
-        CONF_AUTH_TYPE,
-        REAUTH_HOME,
-    )
-
-    from .conftest import home_data  # noqa: PLC0415
-
-    entry = make_config_entry(
-        data=entry_data(
-            **{CONF_AUTH_TYPE: AUTH_OAUTH},
-            home={**home_data(), "blocked": True},
-        )
-    )
-    entry.add_to_hass(hass)
-    with patch(
-        "custom_components.watchfor.config_flow.WatchForConfigFlow.async_step_oauth",
-        return_value={
-            "type": FlowResultType.ABORT,
-            "reason": "signed_in",
-            "flow_id": "x",
-            "handler": DOMAIN,
-            "description_placeholders": None,
-        },
-    ) as oauth:
-        result = await entry.start_reauth_flow(
-            hass, data={**entry.data, REAUTH_HOME: True}
-        )
-        assert result["step_id"] == "reauth_home"
-        assert result["description_placeholders"]["reason"] == "HTTP 403"
-        await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    oauth.assert_awaited_once()
-
-
-# ------------------------------------------------------- QA batch 2 (7–9)
-
-
 async def test_every_home_assistants_heartbeat_is_left_out(
     hass: HomeAssistant,
     mock_client: MockClient,
@@ -1036,11 +1003,11 @@ async def test_another_installs_monitors_never_reach_this_one(
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Two installs, one still on 0.6.x: B's monitors are never A's.
+    """Two installs, one still on 0.6.x: B's monitors per watch are never A's.
 
     No device, entity or "Monitoring" switch (nobody pauses B's monitors from
-    A), no event; devices an earlier build made for them go. A's own outside
-    check stays.
+    A), no event; devices an earlier build made for them go. Outside checks
+    (A's own, B's too) are plain monitors and keep their devices (review 3).
     """
     freezer.move_to(NOW)
     tag = await async_instance_tag(hass)
@@ -1078,6 +1045,11 @@ async def test_another_installs_monitors_never_reach_this_one(
         identifiers={(DOMAIN, "monitor_hb_b_leak")},
         name="Test Home · Water leak",
     )
+    kept = registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, "monitor_out_b")},
+        name="Cabin site",
+    )
     devices, entities = _registry_watch(hass)
     events = async_capture_events(hass, EVENT_INCIDENT)
     hass.states.async_set("sensor.freezer_temperature", "-18")
@@ -1085,17 +1057,19 @@ async def test_another_installs_monitors_never_reach_this_one(
     await hass.async_block_till_done(wait_background_tasks=True)
     coordinator = entry.runtime_data.coordinator
     assert registry.async_get(stale.id) is None
-    for old in [*b_ids, "out_b"]:
+    assert registry.async_get(kept.id) is not None
+    for old in b_ids:
         assert not [d for d in devices if old in d]
         assert not [u for u in entities if old in u]
         assert old not in coordinator.data.monitors
     assert "out_a" in coordinator.data.monitors
+    assert "out_b" in coordinator.data.monitors
     switches = [
         e.unique_id
         for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
         if e.domain == "switch"
     ]
-    assert not [s for s in switches if "hb_b_" in s or "out_b" in s]
+    assert not [s for s in switches if "hb_b_" in s]
     assert 701 not in coordinator.data.incidents
     coordinator._last_full = None
     await coordinator.async_refresh()

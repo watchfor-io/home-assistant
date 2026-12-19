@@ -16,7 +16,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_API_KEY, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -164,39 +164,91 @@ async def test_a_refusal_without_words_still_says_why(
     assert issue.translation_placeholders["reason"] == "HTTP 403"
 
 
-async def test_reconnect_lands_on_re_auth(
+async def test_reconnect_takes_a_new_key_here(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
 ) -> None:
-    """Repairs › Reconnect starts Home Assistant's re-authentication."""
+    """Repairs › Reconnect (an API key): a new key here, checked; never re-auth.
+
+    Home Assistant's re-authentication would add its own "Authentication
+    expired" note: none is started, none shows.
+    """
+    from custom_components.watchfor.api import (  # noqa: PLC0415
+        WatchForAuthenticationError,
+        WatchForError,
+    )
+
+    from .conftest import make_identity  # noqa: PLC0415
+
     assert await async_setup_component(hass, "repairs", {})
     mock_client.create_home.side_effect = WatchForForbiddenError("no", status=403)
     entry = await unregistered_setup(hass)
     client = await hass_client()
     data = await start_repair_fix_flow(client, DOMAIN, f"home_blocked_{entry.entry_id}")
     assert data["step_id"] == "init"
-    assert data["description_placeholders"] == {"organization": "Acme Home"}
-    data = await process_repair_fix_flow(client, data["flow_id"], {})
-    # Never "repaired": where the reconnect waits, linked.
+    assert data["description_placeholders"] == {
+        "organization": "Acme Home",
+        "reason": "no",
+    }
+    flow_id = data["flow_id"]
+    for failure, error in (
+        (WatchForAuthenticationError("revoked"), "invalid_auth"),
+        (WatchForError("down", status=503), "cannot_connect"),
+        (None, "wrong_organization"),
+        (None, "read_only"),
+    ):
+        mock_client.get_me.side_effect = failure
+        mock_client.get_me.return_value = (
+            make_identity(org_id="org_other")
+            if error == "wrong_organization"
+            else make_identity("read")
+        )
+        data = await process_repair_fix_flow(client, flow_id, {"api_key": "wf_new"})
+        assert data["errors"] == {"base": error}
+    mock_client.get_me.side_effect = None
+    mock_client.get_me.return_value = make_identity()
+    mock_client.create_home.side_effect = None
+    mock_client.create_home.return_value = make_home()
+    data = await process_repair_fix_flow(client, flow_id, {"api_key": " wf_new "})
+    assert data["type"] == "create_entry"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data["api_key"] == "wf_new"
+    assert "blocked" not in entry.data[CONF_HOME]
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    issues = ir.async_get(hass).issues
+    assert not [i for (d, i) in issues if i.startswith("config_entry_reauth")]
+    assert ("watchfor", f"home_blocked_{entry.entry_id}") not in issues
+
+
+async def test_reconnect_a_sign_in_points_to_reconfigure(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+) -> None:
+    """A sign-in: where Reconfigure is (linked); no re-auth, no "expired"."""
+    from custom_components.watchfor.const import AUTH_OAUTH, CONF_AUTH_TYPE  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "repairs", {})
+    mock_client.create_home.side_effect = WatchForForbiddenError("no", status=403)
+    entry = await unregistered_setup(hass)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_AUTH_TYPE: AUTH_OAUTH}
+    )
+    client = await hass_client()
+    data = await start_repair_fix_flow(client, DOMAIN, f"home_blocked_{entry.entry_id}")
     assert data["type"] == "abort"
-    assert data["reason"] == "reconnect_started"
+    assert data["reason"] == "reconnect_reconfigure"
     assert data["description_placeholders"] == {
         "url": "/config/integrations/integration/watchfor"
     }
-    await hass.async_block_till_done()
-    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
-    assert [f["context"]["source"] for f in flows] == [SOURCE_REAUTH]
-    # Worded for this ("so WatchFor can add this home"), never "expired".
-    assert [f["step_id"] for f in flows] == ["reauth_home"]
-    result = await hass.config_entries.flow.async_configure(flows[0]["flow_id"])
-    assert result["step_id"] == "reauth_home"
-    assert result["description_placeholders"]["organization"] == "Acme Home"
-    assert result["description_placeholders"]["reason"] == "no"
-    result = await hass.config_entries.flow.async_configure(flows[0]["flow_id"], {})
-    assert result["step_id"] == "api_key"
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    issues = ir.async_get(hass).issues
+    assert not [i for (d, i) in issues if i.startswith("config_entry_reauth")]
 
 
 async def test_reconnect_without_the_entry(hass: HomeAssistant) -> None:
@@ -596,14 +648,36 @@ async def test_two_unexpected_restarts_are_a_warning(
     assert system.evaluate(started).ok is None
     result = system.evaluate(started + timedelta(minutes=6))
     assert result.ok is False
+    # The last 24 hours (never "today"); "storage" on Container and Core.
     assert (
-        "Home Assistant restarted unexpectedly 2 times today — check power or "
-        "the SD card"
+        "Home Assistant restarted unexpectedly 2 times in the last 24 hours — "
+        "check the power supply or storage"
     ) in result.reason
     item = next(i for i in result.items if i.kind == KIND_RESTARTS)
     assert item.name == "Home Assistant"
-    assert item.state == "Restarted unexpectedly 2 times today"
-    assert item.detail == "Check power or the SD card"
+    assert item.state == "Restarted unexpectedly 2 times in the last 24 hours"
+    assert item.detail == "Check the power supply or storage"
+    # Home Assistant OS on a Raspberry Pi: the SD card by name.
+    import sys  # noqa: PLC0415
+    from types import ModuleType  # noqa: PLC0415
+
+    from custom_components.watchfor.watches import on_sd_card  # noqa: PLC0415
+
+    supervisor = ModuleType("homeassistant.components.hassio")
+    supervisor.get_os_info = lambda _: {"board": "rpi4-64"}  # type: ignore[attr-defined]
+    with (
+        patch.dict(sys.modules, {"homeassistant.components.hassio": supervisor}),
+        patch("custom_components.watchfor.watches.is_hassio", return_value=True),
+    ):
+        on_pi = system.evaluate(started + timedelta(minutes=6))
+        assert "check the power supply or SD card" in on_pi.reason
+        item = next(i for i in on_pi.items if i.kind == KIND_RESTARTS)
+        assert item.detail == "Check the power supply or SD card"
+        # Another board (a Green, a NUC): storage.
+        supervisor.get_os_info = lambda _: {"board": "green"}  # type: ignore[attr-defined]
+        assert on_sd_card(hass) is False
+        supervisor.get_os_info = None  # type: ignore[attr-defined]
+        assert on_sd_card(hass) is False
     # The card's row kind.
     payload = build_payload(hass, None)["entries"][0]
     assert payload["entry_id"] == entry.entry_id

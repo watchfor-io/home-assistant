@@ -83,5 +83,5 @@ export function homeRemoved(entries: readonly WfEntry[]): boolean {
 
 /** A watch WatchFor doesn't hear about at all (no home registered): neither OK nor checking. */
 export function notWatched(w: { pending?: string | null } | null | undefined): boolean {
-  return w?.pending === "no_home";
+  return w?.pending === "no_home" || w?.pending === "waiting_for_slot";
 }

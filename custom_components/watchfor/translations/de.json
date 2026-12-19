@@ -169,10 +169,6 @@
           "refused_finish": "Ohne Zuhause abschließen (Einstellungen › Reparaturen bietet die erneute Verbindung an)",
           "refused_back": "Zurück und als Eigentümer oder Admin verbinden"
         }
-      },
-      "reauth_home": {
-        "title": "Neu verbinden, damit WatchFor dieses Zuhause hinzufügen kann",
-        "description": "WatchFor hat abgelehnt, das Zuhause von {organization} hinzuzufügen: {reason}\n\nMelde dich erneut als Eigentümer oder Admin der Organisation an oder füge einen Schlüssel mit Lesen + Schreiben ein. Deine Prüfungen laufen solange in Home Assistant weiter."
       }
     },
     "progress": {
@@ -1333,13 +1329,22 @@
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Neu mit WatchFor verbinden?",
-            "description": "WatchFor hat abgelehnt, das Zuhause von {organization} hinzuzufügen: {reason}\n\nDas passiert mit der Anmeldung eines Mitglieds, das weder Eigentümer noch Admin ist, mit einem Nur-Lese-Schlüssel oder mit einem Schlüssel „nur dieses Zuhause“, der für ein anderes Home Assistant erstellt wurde. Bestätige, um dich als Eigentümer oder Admin neu anzumelden (oder einen neuen Schlüssel einzufügen). Home Assistant fragt außerdem einmal am Tag erneut."
+            "title": "Neu verbinden, damit WatchFor dieses Zuhause hinzufügen kann",
+            "description": "WatchFor hat abgelehnt, das Zuhause von {organization} hinzuzufügen: {reason}\n\nFüge einen API-Schlüssel mit Lesen + Schreiben eines Eigentümers oder Admins der Organisation ein. Home Assistant fragt WatchFor dann sofort erneut.",
+            "data": {
+              "api_key": "API-Schlüssel"
+            }
           }
         },
         "abort": {
           "failed": "Das hat nicht geklappt: {error}",
-          "reconnect_started": "Neu verbinden, damit WatchFor dieses Zuhause hinzufügen kann: Öffne [WatchFor unter Einstellungen › Geräte & Dienste]({url}) und schließe die Verbindung dort ab. Dieser Hinweis verschwindet, sobald das Zuhause hinzugefügt ist."
+          "reconnect_reconfigure": "Neu verbinden, damit WatchFor dieses Zuhause hinzufügen kann: Öffne [WatchFor unter Einstellungen › Geräte & Dienste]({url}), wähle ⋮ › **Neu konfigurieren** und melde dich als Eigentümer oder Admin der Organisation an."
+        },
+        "error": {
+          "invalid_auth": "Dieser Schlüssel funktioniert nicht. Stelle sicher, dass du den ganzen Schlüssel kopiert hast und er nicht widerrufen wurde.",
+          "cannot_connect": "WatchFor ist nicht erreichbar. Prüfe die Internetverbindung von Home Assistant und versuche es erneut.",
+          "wrong_organization": "Dieser Schlüssel oder dieses Konto gehört zu einer anderen WatchFor-Organisation. Verwende einen Schlüssel oder ein Konto der ursprünglich verbundenen Organisation.",
+          "read_only": "Dieser Schlüssel kann nur lesen. Erstelle als Eigentümer oder Admin einen Schlüssel mit Lesen + Schreiben."
         }
       }
     },

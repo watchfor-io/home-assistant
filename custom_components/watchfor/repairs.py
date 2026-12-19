@@ -13,19 +13,33 @@ import logging
 from typing import Any, cast
 
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
+from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 import probatio
 
 from .abandoned import STUCK_ISSUE_PREFIX, keep_watching, stop_watching
+from .api import WatchForAuthenticationError, WatchForClient, WatchForError
 from .const import (
+    AUTH_OAUTH,
+    CONF_AUTH_TYPE,
     CONF_EXCLUDE_DEVICES,
     CONF_HOME,
+    CONF_SERVER,
     CONF_WATCHES,
+    DEFAULT_SERVER,
     DOMAIN,
-    REAUTH_HOME,
     SIGNAL_STATUS_UPDATED,
+    USER_AGENT,
     markdown_text,
 )
 from .discovery import watch_name
@@ -36,7 +50,7 @@ from .gone import (
     WAITING_ISSUE_PREFIX,
     GoneSensors,
 )
-from .home import ISSUE_HOME_BLOCKED, ISSUE_UNMERGED
+from .home import ISSUE_HOME_BLOCKED, ISSUE_UNMERGED, REFUSAL_KEYS
 from .safety import (
     ISSUE_PREFIX as SAFETY_ISSUE_PREFIX,
     add_to_watch,
@@ -728,7 +742,12 @@ class RegroupHomeFlow(RepairsFlow):
 
 
 class ReconnectFlow(RepairsFlow):
-    """WatchFor refused to add the home (403): sign in again, or a new key."""
+    """WatchFor refused to add the home (403): another key, or Reconfigure.
+
+    Never Home Assistant's re-authentication (it adds its own "Authentication
+    expired" note): a key is pasted right here and checked; a sign-in is
+    changed with the entry's Reconfigure, which this flow points to.
+    """
 
     def __init__(self, entry_id: str) -> None:
         """Remember the entry."""
@@ -737,28 +756,75 @@ class ReconnectFlow(RepairsFlow):
     async def async_step_init(
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
-        """Confirm; Home Assistant's re-authentication takes over."""
+        """An API key: paste a new one. A sign-in: where Reconfigure is."""
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
         if entry is None or entry.domain != DOMAIN:
             return self.async_abort(
                 reason="failed", description_placeholders={"error": "not found"}
             )
-        if _opening(user_input):
-            return self.async_show_form(
-                step_id="init",
-                data_schema=probatio.Schema({}),
-                description_placeholders={"organization": markdown_text(entry.title)},
+        if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
+            return self.async_abort(
+                reason="reconnect_reconfigure",
+                description_placeholders={
+                    "url": f"/config/integrations/integration/{DOMAIN}"
+                },
             )
-        # Home Assistant's re-authentication, worded for this (never
-        # "expired"); this note stays until the home is added. Where it
-        # waits is said, never "repaired".
-        entry.async_start_reauth(self.hass, data={**entry.data, REAUTH_HOME: True})
-        return self.async_abort(
-            reason="reconnect_started",
+        errors: dict[str, str] = {}
+        if not _opening(user_input) and user_input is not None:
+            key = str(user_input.get(CONF_API_KEY) or "").strip()
+            errors["base"] = await self._check_key(entry, key)
+            if not errors["base"]:
+                home = {
+                    k: v
+                    for k, v in (entry.data.get(CONF_HOME) or {}).items()
+                    if k not in REFUSAL_KEYS
+                }
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_API_KEY: key, CONF_HOME: home}
+                )
+                ir.async_delete_issue(
+                    self.hass, DOMAIN, f"{ISSUE_HOME_BLOCKED}_{entry.entry_id}"
+                )
+                # The home is asked for again at once (the reload).
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_create_entry(data={})
+        known = entry.data.get(CONF_HOME)
+        reason = known.get("blocked_reason") if isinstance(known, dict) else None
+        return self.async_show_form(
+            step_id="init",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(probatio.Secret(CONF_API_KEY)): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    )
+                }
+            ),
+            errors={k: v for k, v in errors.items() if v},
             description_placeholders={
-                "url": f"/config/integrations/integration/{DOMAIN}"
+                "organization": markdown_text(entry.title),
+                "reason": markdown_text(str(reason or "HTTP 403"), 300),
             },
         )
+
+    async def _check_key(self, entry: Any, key: str) -> str:
+        """Check the key: "" when it may add this home, else the error key."""
+        client = WatchForClient(
+            async_get_clientsession(self.hass),
+            key,
+            server=str(entry.data.get(CONF_SERVER) or DEFAULT_SERVER),
+            user_agent=USER_AGENT,
+        )
+        try:
+            identity = await client.get_me()
+        except WatchForAuthenticationError:
+            return "invalid_auth"
+        except WatchForError:
+            return "cannot_connect"
+        if identity.organization.id != entry.unique_id:
+            return "wrong_organization"
+        if not (identity.can_write or identity.home_only):
+            return "read_only"
+        return ""
 
 
 def _finish(flow: RepairsFlow, fixes: list[Fix], who: str) -> RepairsFlowResult:

@@ -124,8 +124,8 @@ def has_domain_expiry(monitor: Monitor) -> bool:
 # The tag every Home Assistant install puts on the monitors it made ("ha-"
 # and 8 hex of its instance id's sha256).
 INSTANCE_TAG_RE: Final = re.compile(r"ha-[0-9a-f]{8}")
-# A home's newest incidents read at every poll (its open ones are among them).
-HOME_INCIDENTS_READ: Final = 50
+# A home's open incidents read at every poll (per status, all of them).
+HOME_INCIDENTS_READ: Final = 1000
 OPEN_STATUSES: Final = ("firing", "acknowledged")
 
 
@@ -265,25 +265,27 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         return set(legacy_monitor_ids(self.config_entry.data))
 
     def is_legacy(self, monitor: Monitor) -> bool:
-        """A monitor some Home Assistant install made, or 0.6's refs name.
+        """A monitor per watch some Home Assistant made, or 0.6's refs name.
 
-        Any monitor tagged with an install's ``ha-<8 hex>``: this install's
-        old monitors per watch and every other install's (their heartbeats,
-        their outside checks) belong to a Home Assistant. They never become
-        a device, entity, switch, tile, count, incident or event here, so
-        nobody pauses another install's monitors from this one. A heartbeat
-        the person tagged ``home-assistant`` themselves (no ``ha-`` tag)
-        stays theirs. Never the home's own monitor (a 0.6 home waiting for a
-        slot keeps its tagged "online" heartbeat as the home's) nor this
-        entry's own outside checks.
+        A heartbeat tagged with an install's ``ha-<8 hex>``: this install's
+        old monitors per watch and every other install's belong to a Home
+        Assistant. They never become a device, entity, switch, tile, count,
+        incident or event here, so nobody pauses another install's monitors
+        from this one. Outside checks (an install's HTTPS and certificate
+        checks) are plain monitors. A heartbeat the person tagged
+        ``home-assistant`` themselves (no ``ha-`` tag) stays theirs. Never
+        the home's own monitor (a 0.6 home waiting for a slot keeps its
+        tagged "online" heartbeat as the home's) nor this entry's own outside
+        checks.
         """
         data = self.config_entry.data
         if monitor.id == own_home_monitor(data) or monitor.id in (
             data.get(CONF_OUTSIDE_MONITORS) or ()
         ):
             return False
-        return monitor.id in self._legacy_refs() or any(
-            INSTANCE_TAG_RE.fullmatch(tag) for tag in monitor.tags
+        return monitor.id in self._legacy_refs() or (
+            monitor.type == "heartbeat"
+            and any(INSTANCE_TAG_RE.fullmatch(tag) for tag in monitor.tags)
         )
 
     @callback
@@ -539,18 +541,24 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
     async def _with_home_incidents(
         self, incidents: dict[int, Incident]
     ) -> dict[int, Incident]:
-        """The open incidents with the home's read again (one request).
+        """The open incidents with the home's read again (two requests).
 
-        The home monitor's newest incidents (open ones are among them); the
-        same dict when there is no home or they can't be read now.
+        The home monitor's firing and acknowledged incidents, each listed in
+        full (never the newest of any status, which an old open incident
+        falls out of): one that is in neither list is closed. The same dict
+        when there is no home or they can't be read now.
         """
         home_monitor = own_home_monitor(self.config_entry.data)
         if not home_monitor:
             return incidents
+        listed: list[Incident] = []
         try:
-            listed = await self.client.list_incidents(
-                monitor_id=home_monitor, max_items=HOME_INCIDENTS_READ
-            )
+            for status in OPEN_STATUSES:
+                listed += await self.client.list_incidents(
+                    monitor_id=home_monitor,
+                    status=status,
+                    max_items=HOME_INCIDENTS_READ,
+                )
         except WatchForAuthenticationError:
             raise
         except WatchForError as err:

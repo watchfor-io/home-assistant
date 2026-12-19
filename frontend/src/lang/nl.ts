@@ -422,7 +422,7 @@ export const nl: Strings = {
       case "recorder":
         return "Recorder slaat geen geschiedenis meer op";
       case "restarts":
-        return `${p("onverwachte herstart", "onverwachte herstarts")} vandaag`;
+        return `${p("onverwachte herstart", "onverwachte herstarts")} in de afgelopen 24 uur`;
       default:
         return p("probleem", "problemen");
     }

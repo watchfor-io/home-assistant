@@ -759,10 +759,10 @@ export const BACKEND_WORDS = {
     "door": "Door or window left open",
     "appliance": "Appliance reports a problem",
     "recorderState": "Not recording",
-    "restartsState": "Restarted unexpectedly 2 times today",
-    "restartsHint": "Check power or the SD card",
+    "restartsState": "Restarted unexpectedly 2 times in the last 24 hours",
+    "restartsHint": "Check the power supply or storage",
     "reboot": "Reboot required to apply settings",
-    "sysReason": "Home Assistant stopped saving history — restart it to resume (history, logbook and Energy have gaps meanwhile). Home Assistant restarted unexpectedly 2 times today — check power or the SD card"
+    "sysReason": "Home Assistant stopped saving history — restart it to resume (history, logbook and Energy have gaps meanwhile). Home Assistant restarted unexpectedly 2 times in the last 24 hours — check the power supply or storage"
   },
   "lt": {
     "alive": "Home Assistant veikia",
@@ -775,10 +775,10 @@ export const BACKEND_WORDS = {
     "door": "Paliktos atviros durys ar langas",
     "appliance": "Prietaisas praneša apie gedimą",
     "recorderState": "Neįrašo",
-    "restartsState": "Šiandien netikėtai persikrovė 2 kartus",
-    "restartsHint": "Patikrinkite maitinimą arba SD kortelę",
+    "restartsState": "Per paskutines 24 valandas netikėtai persikrovė 2 kartus",
+    "restartsHint": "Patikrinkite maitinimą arba laikmeną",
     "reboot": "Reikia perkrauti sistemą, kad įsigaliotų nustatymai",
-    "sysReason": "Home Assistant nustojo saugoti istoriją – paleiskite jį iš naujo, kad tęstų (istorijoje, žurnale ir Energijoje iki tol bus spragų). Home Assistant šiandien netikėtai persikrovė 2 kartus – patikrinkite maitinimą arba SD kortelę"
+    "sysReason": "Home Assistant nustojo saugoti istoriją – paleiskite jį iš naujo, kad tęstų (istorijoje, žurnale ir Energijoje iki tol bus spragų). Home Assistant per paskutines 24 valandas netikėtai persikrovė 2 kartus – patikrinkite maitinimą arba laikmeną"
   },
   "de": {
     "alive": "Home Assistant online",
@@ -791,10 +791,10 @@ export const BACKEND_WORDS = {
     "door": "Tür oder Fenster steht offen",
     "appliance": "Haushaltsgerät meldet ein Problem",
     "recorderState": "Zeichnet nicht auf",
-    "restartsState": "Heute 2-mal unerwartet neu gestartet",
-    "restartsHint": "Prüfe die Stromversorgung oder die SD-Karte",
+    "restartsState": "In den letzten 24 Stunden 2-mal unerwartet neu gestartet",
+    "restartsHint": "Prüfe die Stromversorgung oder den Speicher",
     "reboot": "Neustart nötig, damit Einstellungen wirken",
-    "sysReason": "Home Assistant speichert keinen Verlauf mehr – starte es neu, damit es weitergeht (Verlauf, Logbuch und Energie haben bis dahin Lücken). Home Assistant ist heute 2-mal unerwartet neu gestartet – prüfe die Stromversorgung oder die SD-Karte"
+    "sysReason": "Home Assistant speichert keinen Verlauf mehr – starte es neu, damit es weitergeht (Verlauf, Logbuch und Energie haben bis dahin Lücken). Home Assistant ist in den letzten 24 Stunden 2-mal unerwartet neu gestartet – prüfe die Stromversorgung oder den Speicher"
   },
   "nl": {
     "alive": "Home Assistant online",
@@ -807,10 +807,10 @@ export const BACKEND_WORDS = {
     "door": "Deur of raam staat open",
     "appliance": "Apparaat meldt een probleem",
     "recorderState": "Neemt niet op",
-    "restartsState": "Vandaag 2 keer onverwacht herstart",
-    "restartsHint": "Controleer de stroomvoorziening of de SD-kaart",
+    "restartsState": "In de afgelopen 24 uur 2 keer onverwacht herstart",
+    "restartsHint": "Controleer de stroomvoorziening of de opslag",
     "reboot": "Herstart nodig om instellingen toe te passen",
-    "sysReason": "Home Assistant slaat geen geschiedenis meer op – herstart het om verder te gaan (geschiedenis, logboek en Energie hebben tot dan gaten). Home Assistant is vandaag 2 keer onverwacht herstart – controleer de stroomvoorziening of de SD-kaart"
+    "sysReason": "Home Assistant slaat geen geschiedenis meer op – herstart het om verder te gaan (geschiedenis, logboek en Energie hebben tot dan gaten). Home Assistant is in de afgelopen 24 uur 2 keer onverwacht herstart – controleer de stroomvoorziening of de opslag"
   },
   "fr": {
     "alive": "Home Assistant en ligne",
@@ -823,10 +823,10 @@ export const BACKEND_WORDS = {
     "door": "Porte ou fenêtre restée ouverte",
     "appliance": "Un appareil signale un problème",
     "recorderState": "N’enregistre pas",
-    "restartsState": "Redémarré de façon inattendue 2 fois aujourd’hui",
-    "restartsHint": "Vérifiez l’alimentation ou la carte SD",
+    "restartsState": "Redémarré de façon inattendue 2 fois au cours des dernières 24 heures",
+    "restartsHint": "Vérifiez l’alimentation ou le stockage",
     "reboot": "Redémarrage requis pour appliquer des réglages",
-    "sysReason": "Home Assistant n’enregistre plus l’historique – redémarrez-le pour reprendre (historique, journal et Énergie ont des trous en attendant). Home Assistant a redémarré de façon inattendue 2 fois aujourd’hui – vérifiez l’alimentation ou la carte SD"
+    "sysReason": "Home Assistant n’enregistre plus l’historique – redémarrez-le pour reprendre (historique, journal et Énergie ont des trous en attendant). Home Assistant a redémarré de façon inattendue 2 fois au cours des dernières 24 heures – vérifiez l’alimentation ou le stockage"
   },
   "pl": {
     "alive": "Home Assistant online",
@@ -839,10 +839,10 @@ export const BACKEND_WORDS = {
     "door": "Niezamknięte drzwi lub okno",
     "appliance": "Urządzenie AGD zgłasza problem",
     "recorderState": "Nie zapisuje",
-    "restartsState": "Dziś nieoczekiwanie uruchomiony ponownie 2 razy",
-    "restartsHint": "Sprawdź zasilanie lub kartę SD",
+    "restartsState": "W ciągu ostatnich 24 godzin nieoczekiwanie uruchomiony ponownie 2 razy",
+    "restartsHint": "Sprawdź zasilanie lub pamięć masową",
     "reboot": "Wymagany restart, aby zastosować ustawienia",
-    "sysReason": "Home Assistant przestał zapisywać historię – uruchom go ponownie, aby wznowić (historia, dziennik i Energia mają do tego czasu luki). Home Assistant dziś nieoczekiwanie uruchomił się ponownie 2 razy – sprawdź zasilanie lub kartę SD"
+    "sysReason": "Home Assistant przestał zapisywać historię – uruchom go ponownie, aby wznowić (historia, dziennik i Energia mają do tego czasu luki). Home Assistant w ciągu ostatnich 24 godzin nieoczekiwanie uruchomił się ponownie 2 razy – sprawdź zasilanie lub pamięć masową"
   },
   "es": {
     "alive": "Home Assistant en línea",
@@ -855,10 +855,10 @@ export const BACKEND_WORDS = {
     "door": "Puerta o ventana abierta",
     "appliance": "Avería de electrodoméstico",
     "recorderState": "No registra",
-    "restartsState": "Reiniciado inesperadamente 2 veces hoy",
-    "restartsHint": "Revisa la alimentación o la tarjeta SD",
+    "restartsState": "Reiniciado inesperadamente 2 veces en las últimas 24 horas",
+    "restartsHint": "Revisa la alimentación o el almacenamiento",
     "reboot": "Hay que reiniciar para aplicar ajustes",
-    "sysReason": "Home Assistant dejó de guardar el historial: reinícialo para continuar (historial, registro y Energía tienen huecos mientras tanto). Home Assistant se reinició inesperadamente 2 veces hoy: revisa la alimentación o la tarjeta SD"
+    "sysReason": "Home Assistant dejó de guardar el historial: reinícialo para continuar (historial, registro y Energía tienen huecos mientras tanto). Home Assistant se reinició inesperadamente 2 veces en las últimas 24 horas: revisa la alimentación o el almacenamiento"
   },
   "pt": {
     "alive": "Home Assistant online",
@@ -871,10 +871,10 @@ export const BACKEND_WORDS = {
     "door": "Porta ou janela esquecida aberta",
     "appliance": "Eletrodoméstico reporta um problema",
     "recorderState": "Não está a gravar",
-    "restartsState": "Reiniciou inesperadamente 2 vezes hoje",
-    "restartsHint": "Verifique a alimentação ou o cartão SD",
+    "restartsState": "Reiniciou inesperadamente 2 vezes nas últimas 24 horas",
+    "restartsHint": "Verifique a alimentação ou o armazenamento",
     "reboot": "É preciso reiniciar para aplicar definições",
-    "sysReason": "O Home Assistant deixou de guardar o histórico – reinicie-o para retomar (histórico, registo e Energia ficam com falhas entretanto). O Home Assistant reiniciou inesperadamente 2 vezes hoje – verifique a alimentação ou o cartão SD"
+    "sysReason": "O Home Assistant deixou de guardar o histórico – reinicie-o para retomar (histórico, registo e Energia ficam com falhas entretanto). O Home Assistant reiniciou inesperadamente 2 vezes nas últimas 24 horas – verifique a alimentação ou o armazenamento"
   },
   "pt-BR": {
     "alive": "Home Assistant online",
@@ -887,10 +887,10 @@ export const BACKEND_WORDS = {
     "door": "Porta ou janela esquecida aberta",
     "appliance": "Aparelho informa um problema",
     "recorderState": "Não está gravando",
-    "restartsState": "Reiniciou inesperadamente 2 vezes hoje",
-    "restartsHint": "Verifique a alimentação ou o cartão SD",
+    "restartsState": "Reiniciou inesperadamente 2 vezes nas últimas 24 horas",
+    "restartsHint": "Verifique a alimentação ou o armazenamento",
     "reboot": "É preciso reiniciar para aplicar configurações",
-    "sysReason": "O Home Assistant parou de salvar o histórico – reinicie-o para retomar (histórico, registro e Energia ficam com falhas enquanto isso). O Home Assistant reiniciou inesperadamente 2 vezes hoje – verifique a alimentação ou o cartão SD"
+    "sysReason": "O Home Assistant parou de salvar o histórico – reinicie-o para retomar (histórico, registro e Energia ficam com falhas enquanto isso). O Home Assistant reiniciou inesperadamente 2 vezes nas últimas 24 horas – verifique a alimentação ou o armazenamento"
   }
 };
 // Watch ids of the scenarios → their built-in or suggested kind.
@@ -925,6 +925,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     // 0.7 QA: ?slot=1, the home waits for a slot in the plan (nothing watches it from outside yet).
     if (qs.get("slot") === "1" && e.home) {
       e.home = { ...e.home, state: "waiting_for_slot", slots_url: "https://watchfor.io/dashboard/organization/homes", plans_url: "https://watchfor.io/pricing" };
+      // As the integration sends it: pinged, but WatchFor quiet until the slot.
+      for (const w of e.watches ?? []) {
+        if (w.id === "alive") Object.assign(w, { state: "unknown", pending: "waiting_for_slot", reason: null });
+      }
     }
     // ?homesoff=new: the same for a new install (never told to stay on 0.6.x).
     const homesOff = qs.get("homesoff") === "1" || qs.get("homesoff") === "new";

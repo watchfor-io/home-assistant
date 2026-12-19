@@ -106,7 +106,6 @@ from .const import (
     PRESET_SYSTEM_HEALTH,
     PRESET_ZIGBEE,
     PRIVACY_URL,
-    REAUTH_HOME,
     SCOPE_ALL,
     SCOPE_TAGS,
     SIGNUP_PATH,
@@ -724,7 +723,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             # One home, however many watches it has.
             "plan_line": describe.text(
                 lang,
-                "plan_line_home",
+                # No home possible: never "the whole home is one monitor".
+                "plan_line_no_home" if self._homes_unavailable else "plan_line_home",
                 plan=markdown_text(plan.name) if plan else "?",
                 used=used,
                 limit=limit,
@@ -839,8 +839,8 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Sensor names in WatchFor, or private (verdicts and counts only)?"""
-        if not self._can_write:
-            # A read-only key sends nothing about the home.
+        if not self._can_write or self._homes_unavailable:
+            # A read-only key, or no Homes yet: nothing about the home is sent.
             return await self._async_start_monitoring(self._package_input)
         return self.async_show_menu(
             step_id="privacy",
@@ -1420,35 +1420,9 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
-        """The key stopped working, or the sign-in expired.
-
-        From Repairs' Reconnect (WatchFor refused to add the home with this
-        connection): its own words, never "expired".
-        """
+        """The key stopped working or the sign-in expired."""
         self._server = entry_data.get(CONF_SERVER, DEFAULT_SERVER)
-        if entry_data.get(REAUTH_HOME):
-            return await self.async_step_reauth_home()
         return await self.async_step_reauth_confirm()
-
-    async def async_step_reauth_home(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Reconnect so WatchFor can add this home."""
-        entry = self._get_reauth_entry()
-        if user_input is None:
-            home = entry.data.get(CONF_HOME)
-            reason = home.get("blocked_reason") if isinstance(home, Mapping) else None
-            return self.async_show_form(
-                step_id="reauth_home",
-                data_schema=probatio.Schema({}),
-                description_placeholders={
-                    "organization": markdown_text(entry.title),
-                    "reason": markdown_text(str(reason or "HTTP 403"), 300),
-                },
-            )
-        if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
-            return await self.async_step_oauth()
-        return await self.async_step_api_key()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None

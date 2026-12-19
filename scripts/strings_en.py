@@ -1442,6 +1442,30 @@ S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
     "The home of {organization} was removed from WatchFor, so nothing watches it from outside. Submit to add it again. To leave it out, close this and choose **Ignore** in this note's ⋮ menu in Settings › Repairs."
 )
 
+# QA final: Reconnect never starts Home Assistant's re-authentication (its
+# own "Authentication expired" note): a key is pasted in the fix flow; a
+# sign-in is changed with the entry's Reconfigure.
+_flow = S["issues"]["home_blocked"]["fix_flow"]
+_first = _flow["step"]["init"]["description"].split("\n\n", 1)[0]
+_flow["step"]["init"] = {
+    "title": S["config"]["step"]["reauth_home"]["title"],
+    "description": _first
+    + "\n\n"
+    + "Paste a read + write API key of an owner or admin of the organization. Home Assistant then asks WatchFor again at once.",
+    "data": {"api_key": S["config"]["step"]["api_key"]["data"]["api_key"]},
+}
+_flow["error"] = {
+    "invalid_auth": S["config"]["error"]["invalid_auth"],
+    "cannot_connect": S["config"]["error"]["cannot_connect"],
+    "wrong_organization": S["config"]["abort"]["wrong_organization"],
+    "read_only": "That key can only read. Make a read + write key as an owner or admin.",
+}
+_flow["abort"].pop("reconnect_started")
+_flow["abort"]["reconnect_reconfigure"] = (
+    "Reconnect so WatchFor can add this home: open [WatchFor in Settings › Devices & services]({url}), choose ⋮ › **Reconfigure** and sign in as an owner or admin of the organization."
+)
+S["config"]["step"].pop("reauth_home")
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

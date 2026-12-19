@@ -205,7 +205,8 @@ async def test_acknowledge_tool(
     allow_changes(hass, init_integration)
     result = await run(hass, tool, {}, hass_admin_user)
     assert result.data["done"] is False
-    assert result.data["ask_the_user"] == "Acknowledge WatchFor incident 101?"
+    # Its name, never a bare number (QA final).
+    assert result.data["ask_the_user"] == "Acknowledge 'API · Status code'?"
     mock_client.acknowledge_incident.assert_not_called()
 
     result = await run(hass, tool, {"confirmed": True}, hass_admin_user)

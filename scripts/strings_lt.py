@@ -1452,6 +1452,30 @@ S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
     "Organizacijos {organization} namai pašalinti iš WatchFor, todėl jų niekas nestebi iš išorės. Patvirtinkite, kad pridėtumėte juos iš naujo. Jei norite jų nepridėti, uždarykite šį langą ir skiltyje Nustatymai › Taisymai šios pastabos ⋮ meniu pasirinkite **Ignoruoti**."
 )
 
+# QA final: Reconnect never starts Home Assistant's re-authentication (its
+# own "Authentication expired" note): a key is pasted in the fix flow; a
+# sign-in is changed with the entry's Reconfigure.
+_flow = S["issues"]["home_blocked"]["fix_flow"]
+_first = _flow["step"]["init"]["description"].split("\n\n", 1)[0]
+_flow["step"]["init"] = {
+    "title": S["config"]["step"]["reauth_home"]["title"],
+    "description": _first
+    + "\n\n"
+    + "Įklijuokite organizacijos savininko ar administratoriaus skaitymo ir rašymo API raktą. Tada Home Assistant iškart vėl paklaus WatchFor.",
+    "data": {"api_key": S["config"]["step"]["api_key"]["data"]["api_key"]},
+}
+_flow["error"] = {
+    "invalid_auth": S["config"]["error"]["invalid_auth"],
+    "cannot_connect": S["config"]["error"]["cannot_connect"],
+    "wrong_organization": S["config"]["abort"]["wrong_organization"],
+    "read_only": "Šis raktas skirtas tik skaitymui. Sukurkite skaitymo ir rašymo raktą kaip savininkas ar administratorius.",
+}
+_flow["abort"].pop("reconnect_started")
+_flow["abort"]["reconnect_reconfigure"] = (
+    "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus: atidarykite [WatchFor skiltyje Nustatymai › Įrenginiai ir paslaugos]({url}), pasirinkite ⋮ › **Perkonfigūruoti** ir prisijunkite kaip organizacijos savininkas ar administratorius."
+)
+S["config"]["step"].pop("reauth_home")
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

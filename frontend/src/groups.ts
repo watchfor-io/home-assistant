@@ -306,7 +306,7 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
         item.members = members;
         counts.offline = (counts.offline ?? 0) + members.length;
       } else if (item.kind === "restarts") {
-        // How many restarts (the row's value), not how many rows: "2 unexpected restarts today".
+        // How many restarts (the row's value), not how many rows: "2 unexpected restarts in the last 24 hours".
         counts.restarts = (counts.restarts ?? 0) + (typeof item.num === "number" && item.num > 0 ? item.num : 1);
       } else counts[item.kind] = (counts[item.kind] ?? 0) + 1;
       items.push(item);

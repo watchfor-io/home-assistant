@@ -22,6 +22,8 @@ export const PENDING_CODES = [
   "zigbee_waiting",
   // 0.7: "Home Assistant online" without a home: nothing reports it to WatchFor (card only, never a check's).
   "no_home",
+  // 0.7 QA: the same while the home waits for a slot (WatchFor stays quiet).
+  "waiting_for_slot",
 ] as const;
 
 type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting">;

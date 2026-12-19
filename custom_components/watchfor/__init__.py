@@ -11,9 +11,11 @@ Two-way integration with WatchFor (https://watchfor.io):
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components import persistent_notification
-from homeassistant.const import CONF_API_KEY
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import CONF_API_KEY, EVENT_CORE_CONFIG_UPDATE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
@@ -274,6 +276,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         )
 
     entry.async_on_unload(async_at_started(hass, started))
+    # Home Assistant's language changed: built-in watches' names and every
+    # text in the new one. A reload (quiet: same boot, last verdicts).
+    language = hass.config.language
+
+    @callback
+    def config_updated(_: Event[Any]) -> None:
+        if hass.config.language != language:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(
+        hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, config_updated)
+    )
     LOGGER.debug("WatchFor %s set up: %s watches", entry.title, len(heartbeats.runners))
 
 

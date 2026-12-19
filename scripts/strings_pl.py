@@ -1437,5 +1437,29 @@ S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
     "Dom {organization} usunięto z WatchFor, więc nic nie obserwuje go z zewnątrz. Zatwierdź, aby dodać go ponownie. Aby go pominąć, zamknij to okno i wybierz **Ignoruj** w menu ⋮ tej uwagi w Ustawienia › Naprawy."
 )
 
+# QA final: Reconnect never starts Home Assistant's re-authentication (its
+# own "Authentication expired" note): a key is pasted in the fix flow; a
+# sign-in is changed with the entry's Reconfigure.
+_flow = S["issues"]["home_blocked"]["fix_flow"]
+_first = _flow["step"]["init"]["description"].split("\n\n", 1)[0]
+_flow["step"]["init"] = {
+    "title": S["config"]["step"]["reauth_home"]["title"],
+    "description": _first
+    + "\n\n"
+    + "Wklej klucz API z odczytem i zapisem właściciela lub administratora organizacji. Home Assistant od razu zapyta WatchFor ponownie.",
+    "data": {"api_key": S["config"]["step"]["api_key"]["data"]["api_key"]},
+}
+_flow["error"] = {
+    "invalid_auth": S["config"]["error"]["invalid_auth"],
+    "cannot_connect": S["config"]["error"]["cannot_connect"],
+    "wrong_organization": S["config"]["abort"]["wrong_organization"],
+    "read_only": "Ten klucz pozwala tylko na odczyt. Utwórz klucz z odczytem i zapisem jako właściciel lub administrator.",
+}
+_flow["abort"].pop("reconnect_started")
+_flow["abort"]["reconnect_reconfigure"] = (
+    "Połącz się ponownie, aby WatchFor mógł dodać ten dom: otwórz [WatchFor w Ustawienia › Urządzenia oraz usługi]({url}), wybierz ⋮ › **Zmień konfigurację** i zaloguj się jako właściciel lub administrator organizacji."
+)
+S["config"]["step"].pop("reauth_home")
+
 if __name__ == "__main__":
     write_language("pl", S)

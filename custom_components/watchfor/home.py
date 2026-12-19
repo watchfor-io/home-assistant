@@ -709,6 +709,22 @@ def _rows(result: WatchResult) -> list[ReportItem]:
 
 
 @dataclass(slots=True)
+class _Carry:
+    """What a reload of the entry keeps (in this process only)."""
+
+    boot: str
+    seq: int
+    private: bool
+    latest: dict[str, Check]
+    sent_fp: dict[str, tuple[Any, ...]]
+    sent_status: dict[str, str]
+
+
+# The entries' carried state between unload and setup (a reload).
+DATA_CARRY: Final = f"{DOMAIN}_home_carry"
+
+
+@dataclass(slots=True)
 class _Track:
     """A check's history as far as the report needs it."""
 
@@ -775,10 +791,15 @@ class HomeChannel:
         self.hass = manager.hass
         self.entry = manager.entry
         self.instance = ""
-        # A new id at every start or load, never stored (≥ 96 random bits):
-        # WatchFor drops late reports of the boots it saw replaced.
-        self.boot = secrets.token_urlsafe(16)
-        self.seq = 0
+        # A new id at every start, never stored (≥ 96 random bits): WatchFor
+        # drops late reports of the boots it saw replaced. A reload (options
+        # saved) goes on with the same boot and count, and the last verdicts:
+        # never a restart nor a burst of "unknown" for unchanged checks.
+        self._carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
+            self.entry.entry_id, None
+        )
+        self.boot = self._carried.boot if self._carried else secrets.token_urlsafe(16)
+        self.seq = self._carried.seq if self._carried else 0
         self._store: Store[dict[str, Any]] = Store(
             self.hass, STORE_VERSION, f"{DOMAIN}.home_{self.entry.entry_id}"
         )
@@ -886,6 +907,16 @@ class HomeChannel:
             for key, value in (stored.get(name) or {}).items():
                 if when := dt_util.parse_datetime(str(value)):
                     target[str(key)] = when
+        if (carried := self._carried) is not None and carried.private == self.private:
+            # A reload: the last verdicts (and what WatchFor was told) carry
+            # over for the checks still there, so the load's first report
+            # never turns them "unknown". Each watch updates them as it runs.
+            self._latest = {k: c for k, c in carried.latest.items() if k in keys}
+            self._sent_fp = {k: v for k, v in carried.sent_fp.items() if k in keys}
+            self._sent_status = {
+                k: v for k, v in carried.sent_status.items() if k in keys
+            }
+        self._carried = None
         self._unsubs.append(
             async_dispatcher_connect(
                 self.hass,
@@ -898,6 +929,18 @@ class HomeChannel:
         self._host_registered = bool(self._extra_defs())
         self.host_changed()
         self._sync_legacy()
+        if (until := self._start_until(dt_util.utcnow())) is not None:
+            # When the start's hold ends, the checks it held say their
+            # verdict at once (never "starting" until their watch runs again).
+            self._unsubs.append(
+                async_call_later(
+                    self.hass,
+                    (until - dt_util.utcnow()).total_seconds() + 1,
+                    HassJob(
+                        self._hold_ended, "watchfor start hold", cancel_on_shutdown=True
+                    ),
+                )
+            )
         if self.active:
             self._sync_issues(str(self.data.get("state") or ""))
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
@@ -1005,11 +1048,19 @@ class HomeChannel:
 
     @callback
     def stop(self) -> None:
-        """Send nothing more (entry unload)."""
+        """Send nothing more (entry unload); a reload goes on from here."""
         self._stopped = True
         self._cancel_timer()
         while self._unsubs:
             self._unsubs.pop()()
+        self.hass.data.setdefault(DATA_CARRY, {})[self.entry.entry_id] = _Carry(
+            boot=self.boot,
+            seq=self.seq,
+            private=self.private,
+            latest=dict(self._latest),
+            sent_fp=dict(self._sent_fp),
+            sent_status=dict(self._sent_status),
+        )
 
     def _save(self) -> None:
         self._store.async_delay_save(self._stored, STORE_SAVE_DELAY)
@@ -1808,10 +1859,19 @@ class HomeChannel:
                         [*split.offline, *split.notes]
                         if problem
                         else [
-                            describe.text(
-                                lang,
-                                "devices_online",
-                                devices=describe.plural(lang, "device", split.devices),
+                            # Never "0 devices online" (nothing counted yet).
+                            *(
+                                [
+                                    describe.text(
+                                        lang,
+                                        "devices_online",
+                                        devices=describe.plural(
+                                            lang, "device", split.devices
+                                        ),
+                                    )
+                                ]
+                                if split.devices
+                                else []
                             ),
                             *split.notes,
                         ]
@@ -2005,6 +2065,15 @@ class HomeChannel:
             check.group,
             tuple(sorted(i.id or i.name for i in check.items if not i.ok)),
         )
+
+    @callback
+    def _hold_ended(self, _: datetime) -> None:
+        """The start's hold is over: every check is observed again, once."""
+        if self._stopped:
+            return
+        for runner in self.manager.runners.values():
+            self.observe(runner)
+        self.host_changed()
 
     @callback
     def observe(self, runner: Runner) -> None:
@@ -2604,6 +2673,26 @@ class HomeChannel:
             return key, clean_text(local, CHECK_NAME_SPOKEN_MAX) or key
         return None
 
+    def held_until(self, runner_key: str, now: datetime) -> datetime | None:
+        """The start hold's end while it holds a check of this watch, else None.
+
+        What WatchFor is told (unknown, "starting") is what the card shows:
+        a watch that was a problem and reads fine during the hold is never
+        "OK" there either.
+        """
+        if (until := self._start_until(now)) is None:
+            return None
+        for key in self.check_keys().get(runner_key, []):
+            check = self._latest.get(key)
+            if (
+                check is not None
+                and check.status == STATUS_UNKNOWN
+                and check.pending == PENDING_STARTING
+                and check.pending_until == until
+            ):
+                return until
+        return None
+
     def check_keys(self) -> dict[str, list[str]]:
         """Runner key → its checks' keys (0.7 QA: an incident's rule says its key).
 
@@ -2951,7 +3040,8 @@ def async_get_home_pinger(hass: HomeAssistant, entry_id: str) -> HomeAlivePinger
 
 
 async def async_remove_home_store(hass: HomeAssistant, entry_id: str) -> None:
-    """The per-check history of a removed entry goes with it."""
+    """The per-check history of a removed entry goes with it (and its carry)."""
+    hass.data.get(DATA_CARRY, {}).pop(entry_id, None)
     store: Store[dict[str, Any]] = Store(
         hass, STORE_VERSION, f"{DOMAIN}.home_{entry_id}"
     )

@@ -1181,7 +1181,8 @@ async def test_device_health_skips_unknown_device(
     evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
     with patch.object(dr.DeviceRegistry, "async_get", return_value=None):
         result = evaluator.evaluate(NOW + timedelta(hours=1))
-    assert result == WatchResult(True, "0 devices online, no low batteries")
+    # Never "0 devices online" (QA final): nothing counted says so.
+    assert result == WatchResult(True, "Nothing to check")
 
 
 async def test_device_health_watched_count_keeps_batteries(

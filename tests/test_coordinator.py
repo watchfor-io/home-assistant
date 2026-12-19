@@ -116,10 +116,11 @@ async def test_unchanged_summary_skips_lists(
     mock_client.get_summary.assert_awaited_once()
     mock_client.list_monitors.assert_not_called()
     mock_client.list_hosts.assert_not_called()
-    # Only the home's incidents (the summary never counts them).
-    mock_client.list_incidents.assert_awaited_once_with(
-        monitor_id=HOME_MONITOR, max_items=50
-    )
+    # Only the home's open incidents (the summary never counts them).
+    assert [c.kwargs for c in mock_client.list_incidents.await_args_list] == [
+        {"monitor_id": HOME_MONITOR, "status": "firing", "max_items": 1000},
+        {"monitor_id": HOME_MONITOR, "status": "acknowledged", "max_items": 1000},
+    ]
     mock_client.get_monitor_metrics.assert_not_called()
     mock_client.list_maintenance_windows.assert_not_called()
     mock_client.get_plan.assert_not_called()

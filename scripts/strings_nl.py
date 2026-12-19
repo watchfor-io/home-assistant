@@ -1439,5 +1439,29 @@ S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
     "Het huis van {organization} is uit WatchFor verwijderd, dus niemand bewaakt het van buitenaf. Bevestig om het opnieuw toe te voegen. Wil je het weglaten, sluit dit dan en kies **Negeren** in het ⋮-menu van deze melding onder Instellingen › Reparaties."
 )
 
+# QA final: Reconnect never starts Home Assistant's re-authentication (its
+# own "Authentication expired" note): a key is pasted in the fix flow; a
+# sign-in is changed with the entry's Reconfigure.
+_flow = S["issues"]["home_blocked"]["fix_flow"]
+_first = _flow["step"]["init"]["description"].split("\n\n", 1)[0]
+_flow["step"]["init"] = {
+    "title": S["config"]["step"]["reauth_home"]["title"],
+    "description": _first
+    + "\n\n"
+    + "Plak een API-sleutel met lees- en schrijfrechten van een eigenaar of beheerder van de organisatie. Home Assistant vraagt het WatchFor dan meteen opnieuw.",
+    "data": {"api_key": S["config"]["step"]["api_key"]["data"]["api_key"]},
+}
+_flow["error"] = {
+    "invalid_auth": S["config"]["error"]["invalid_auth"],
+    "cannot_connect": S["config"]["error"]["cannot_connect"],
+    "wrong_organization": S["config"]["abort"]["wrong_organization"],
+    "read_only": "Deze sleutel kan alleen lezen. Maak als eigenaar of beheerder een sleutel met lees- en schrijfrechten.",
+}
+_flow["abort"].pop("reconnect_started")
+_flow["abort"]["reconnect_reconfigure"] = (
+    "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}), kies ⋮ › **Opnieuw configureren** en meld je aan als eigenaar of beheerder van de organisatie."
+)
+S["config"]["step"].pop("reauth_home")
+
 if __name__ == "__main__":
     write_language("nl", S)

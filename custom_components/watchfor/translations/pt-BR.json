@@ -169,10 +169,6 @@
           "refused_finish": "Concluir sem casa (Configurações › Reparos oferece reconectar)",
           "refused_back": "Voltar e conectar como proprietário ou administrador"
         }
-      },
-      "reauth_home": {
-        "title": "Reconecte para o WatchFor poder adicionar esta casa",
-        "description": "O WatchFor recusou adicionar a casa de {organization}: {reason}\n\nEntre de novo como proprietário ou administrador da organização, ou cole uma chave de leitura + escrita. Enquanto isso, suas verificações continuam funcionando no Home Assistant."
       }
     },
     "progress": {
@@ -1333,13 +1329,22 @@
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Conectar de novo ao WatchFor?",
-            "description": "O WatchFor recusou adicionar a casa de {organization}: {reason}\n\nIsso acontece com o login de um membro que não é proprietário nem administrador, com uma chave somente leitura ou com uma chave \"só esta casa\" criada para outro Home Assistant. Confirme para entrar de novo (ou colar uma chave nova) como proprietário ou administrador. O Home Assistant também pergunta de novo uma vez por dia."
+            "title": "Reconecte para o WatchFor poder adicionar esta casa",
+            "description": "O WatchFor recusou adicionar a casa de {organization}: {reason}\n\nCole uma chave de API de leitura + escrita de um proprietário ou administrador da organização. O Home Assistant pergunta de novo ao WatchFor na hora.",
+            "data": {
+              "api_key": "Chave de API"
+            }
           }
         },
         "abort": {
           "failed": "Não foi possível: {error}",
-          "reconnect_started": "Reconecte para o WatchFor poder adicionar esta casa: abra [o WatchFor em Configurações › Dispositivos e serviços]({url}) e conclua a reconexão lá. Esta nota some quando a casa for adicionada."
+          "reconnect_reconfigure": "Reconecte para o WatchFor poder adicionar esta casa: abra [o WatchFor em Configurações › Dispositivos e serviços]({url}), escolha ⋮ › **Reconfigurar** e entre como proprietário ou administrador da organização."
+        },
+        "error": {
+          "invalid_auth": "Essa chave não funciona. Verifique se você copiou a chave inteira e se ela não foi revogada.",
+          "cannot_connect": "Não foi possível acessar o WatchFor. Verifique a conexão do Home Assistant com a internet e tente novamente.",
+          "wrong_organization": "Essa chave ou conta pertence a outra organização do WatchFor. Use uma da organização que você conectou originalmente.",
+          "read_only": "Essa chave só pode ler. Crie uma chave de leitura + escrita como proprietário ou administrador."
         }
       }
     },

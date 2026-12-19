@@ -95,6 +95,7 @@ from .discovery import watch_name
 from .gone import GoneSensors
 from .home import (
     PRIVATE_HOME_NAME,
+    STATE_WAITING_FOR_SLOT,
     HomeChannel,
     async_ensure_home_pinger,
     async_get_home_pinger,
@@ -108,6 +109,8 @@ from .safety import SafetySensors
 from .watches import (
     PENDING_FIRST_CHECK,
     PENDING_NO_HOME,
+    PENDING_STARTING,
+    PENDING_WAITING_SLOT,
     BackupEvaluator,
     CustomEvaluator,
     DeviceHealthEvaluator,
@@ -358,7 +361,10 @@ class HeartbeatManager:
             system.recent_restarts = self.restarts.recent
             return system
         if key == PRESET_ZIGBEE:
-            return ZigbeeEvaluator(self.hass, key, name, options)
+            zigbee = ZigbeeEvaluator(self.hass, key, name, options)
+            # Since when a coordinator has been down, across restarts.
+            zigbee.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
+            return zigbee
         return None
 
     def _device_health(self) -> DeviceHealthEvaluator | None:
@@ -648,11 +654,13 @@ class HeartbeatManager:
         """
         if (runner := self.runners.get(PRESET_ALIVE)) is None:
             return
-        runner.result = (
-            WatchResult(True, "")
-            if self.home.active
-            else WatchResult(None, "", pending=PENDING_NO_HOME)
-        )
+        if not self.home.active:
+            runner.result = WatchResult(None, "", pending=PENDING_NO_HOME)
+        elif self.home.data.get("state") == STATE_WAITING_FOR_SLOT:
+            # 0.7 QA: pinged, but WatchFor stays quiet until it has a slot.
+            runner.result = WatchResult(None, "", pending=PENDING_WAITING_SLOT)
+        else:
+            runner.result = WatchResult(True, "")
 
     # ------------------------------------------------------------- evaluating
 
@@ -1150,11 +1158,17 @@ class HeartbeatManager:
         keys = self.home.check_keys() if self.home.active else {}
         # 0.7: how many watches check each sensor (Ignore is for all of them).
         uses = sensor_uses(self.runners.values())
+        now = dt_util.utcnow()
         for runner in self.runners.values():
             reason = runner.result.reason if runner.result else None
             if runner.result is not None and runner.result.note:
                 # Can't report right now: told on the card only.
                 reason = ". ".join(filter(None, (reason, runner.result.note)))
+            held = (
+                self.home.held_until(runner.key, now)
+                if runner.result is not None and runner.result.ok is True
+                else None
+            )
             result.append(
                 {
                     "id": runner.key,
@@ -1180,6 +1194,17 @@ class HeartbeatManager:
                     # Undecided (0.6.5): why, and until when if known, so the
                     # card never shows a bare "Unknown".
                     **self._pending_facts(runner),
+                    # 0.7 QA: held by the start (WatchFor hears "starting"):
+                    # the card says the same, never "OK".
+                    **(
+                        {
+                            "state": "unknown",
+                            "pending": PENDING_STARTING,
+                            "pending_until": held.isoformat(),
+                        }
+                        if held is not None
+                        else {}
+                    ),
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
                     **self._backup_facts(runner),

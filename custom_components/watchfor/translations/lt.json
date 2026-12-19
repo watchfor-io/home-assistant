@@ -169,10 +169,6 @@
           "refused_finish": "Baigti be namų (Nustatymai › Taisymai pasiūlys prisijungti iš naujo)",
           "refused_back": "Grįžti ir prisijungti kaip savininkas ar administratorius"
         }
-      },
-      "reauth_home": {
-        "title": "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus",
-        "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nPrisijunkite iš naujo kaip organizacijos savininkas ar administratorius arba įklijuokite skaitymo ir rašymo raktą. Tuo metu jūsų patikros Home Assistant veikia toliau."
       }
     },
     "progress": {
@@ -1333,13 +1329,22 @@
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Prisijungti prie WatchFor iš naujo?",
-            "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nTaip būna, kai prisijungęs narys nėra savininkas ar administratorius, kai raktas tik skaitymui arba kai rakto „tik šie namai“ sukurtas kitam Home Assistant. Patvirtinkite ir prisijunkite iš naujo (arba įklijuokite naują raktą) kaip savininkas ar administratorius. Home Assistant taip pat kartą per dieną paklausia dar kartą."
+            "title": "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus",
+            "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nĮklijuokite organizacijos savininko ar administratoriaus skaitymo ir rašymo API raktą. Tada Home Assistant iškart vėl paklaus WatchFor.",
+            "data": {
+              "api_key": "API raktas"
+            }
           }
         },
         "abort": {
           "failed": "Nepavyko: {error}",
-          "reconnect_started": "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus: atidarykite [WatchFor skiltyje Nustatymai › Įrenginiai ir paslaugos]({url}) ir ten užbaikite prisijungimą. Ši pastaba dings, kai namai bus pridėti."
+          "reconnect_reconfigure": "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus: atidarykite [WatchFor skiltyje Nustatymai › Įrenginiai ir paslaugos]({url}), pasirinkite ⋮ › **Perkonfigūruoti** ir prisijunkite kaip organizacijos savininkas ar administratorius."
+        },
+        "error": {
+          "invalid_auth": "Šis raktas neveikia. Patikrinkite, ar nukopijavote visą raktą ir ar jis neatšauktas.",
+          "cannot_connect": "Nepavyksta pasiekti WatchFor. Patikrinkite Home Assistant interneto ryšį ir bandykite dar kartą.",
+          "wrong_organization": "Šis raktas ar paskyra priklauso kitai WatchFor organizacijai. Naudokite tos organizacijos, kurią prijungėte iš pradžių.",
+          "read_only": "Šis raktas skirtas tik skaitymui. Sukurkite skaitymo ir rašymo raktą kaip savininkas ar administratorius."
         }
       }
     },

@@ -423,7 +423,7 @@ export const pl: Strings = {
       case "recorder":
         return "Recorder przestał zapisywać historię";
       case "restarts":
-        return `${p("nieoczekiwany restart", "nieoczekiwane restarty", "nieoczekiwanych restartów")} dziś`;
+        return `${p("nieoczekiwany restart", "nieoczekiwane restarty", "nieoczekiwanych restartów")} w ciągu ostatnich 24 godzin`;
       default:
         return p("problem", "problemy", "problemów");
     }

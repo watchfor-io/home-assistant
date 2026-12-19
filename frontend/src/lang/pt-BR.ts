@@ -427,7 +427,7 @@ export const ptBR: Strings = {
       case "recorder":
         return "O gravador parou de salvar o histórico";
       case "restarts":
-        return `${p("reinício inesperado", "reinícios inesperados")} hoje`;
+        return `${p("reinício inesperado", "reinícios inesperados")} nas últimas 24 horas`;
       default:
         return p("problema", "problemas");
     }

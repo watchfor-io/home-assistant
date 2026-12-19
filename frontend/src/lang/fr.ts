@@ -411,7 +411,7 @@ export const fr: Strings = {
       case "recorder":
         return "L’enregistreur ne sauvegarde plus l’historique";
       case "restarts":
-        return `${p("redémarrage inattendu", "redémarrages inattendus")} aujourd’hui`;
+        return `${p("redémarrage inattendu", "redémarrages inattendus")} au cours des dernières 24 heures`;
       default:
         return p("problème", "problèmes");
     }

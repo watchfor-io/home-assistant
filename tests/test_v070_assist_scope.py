@@ -247,7 +247,7 @@ async def test_a_just_opened_incident_is_read_once_before_refusing(
     async def list_incidents(**kwargs: Any) -> list[Incident]:
         reads.append(kwargs)
         if kwargs.get("monitor_id") == HOME_MONITOR:
-            return [OPEN[0], fresh, seen]
+            return [i for i in (OPEN[0], fresh, seen) if i.status == kwargs["status"]]
         return [OPEN[0]]
 
     mock_client.list_incidents.side_effect = list_incidents
@@ -255,7 +255,11 @@ async def test_a_just_opened_incident_is_read_once_before_refusing(
         hass, tool, acknowledge(incident_id=209, confirmed=True), hass_admin_user
     )
     assert result.error is not True
-    assert reads[0] == {"monitor_id": HOME_MONITOR, "max_items": 50}
+    assert reads[0] == {
+        "monitor_id": HOME_MONITOR,
+        "status": "firing",
+        "max_items": 1000,
+    }
     mock_client.acknowledge_incident.assert_awaited_once_with(209)
     # Acknowledged a moment ago in WatchFor: said so, no call.
     result = await run(hass, tool, acknowledge(incident_id=210), hass_admin_user)
@@ -268,5 +272,9 @@ async def test_a_just_opened_incident_is_read_once_before_refusing(
     result = await run(hass, tool, acknowledge(incident_id=999), hass_admin_user)
     assert result.error is True
     assert result.data == {"done": False, "error": watchfor_llm.NOT_THIS_HOME}
-    assert reads[0] == {"monitor_id": HOME_MONITOR, "max_items": 50}
+    assert reads[0] == {
+        "monitor_id": HOME_MONITOR,
+        "status": "firing",
+        "max_items": 1000,
+    }
     mock_client.acknowledge_incident.assert_awaited_once_with(209)

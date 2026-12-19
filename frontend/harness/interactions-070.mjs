@@ -161,29 +161,29 @@ for (const [lang, word] of [
   const all = await rows.allTextContents();
   const flat = all.map((r) => r.replace(/\s+/g, " ").trim());
   check("the recorder: Recorder · Not recording", flat.some((r) => r.startsWith("Recorder") && r.includes("Not recording")), flat.join(" | "));
-  check("unexpected restarts: what and what to do", flat.some((r) => r.includes("Restarted unexpectedly 2 times today") && r.includes("Check power or the SD card")), flat.join(" | "));
+  check("unexpected restarts: what and what to do", flat.some((r) => r.includes("Restarted unexpectedly 2 times in the last 24 hours") && r.includes("Check the power supply or storage")), flat.join(" | "));
   check("a reboot required: said, not counted", flat.some((r) => r.includes("Reboot required to apply settings") && /not counted/i.test(r)), flat.join(" | "));
   check("…no broken actions on these rows (no Ignore, no Open device)", (await det.locator("li.said watchfor-ignore, li.said a.icon-btn, li.quiet watchfor-ignore").count()) === 0);
   // Batch 3: their own words, never "1 integration failing" or "1 problem".
   const heading = await text(det.locator("h3").first());
-  check("…the heading: Recorder stopped saving history · 2 unexpected restarts today", heading.endsWith("Recorder stopped saving history · 2 unexpected restarts today"), heading);
+  check("…the heading: Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", heading.endsWith("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours"), heading);
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(150);
   const generic = /integrations? failing|\b\d+ problems?\b(?! ·)/;
   const head = await text(card(pg, 0).locator(".headline"));
-  check("the headline names them in their own words", head.includes("Recorder stopped saving history · 2 unexpected restarts today") && !/integration failing/.test(head), head);
+  check("the headline names them in their own words", head.includes("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours") && !/integration failing/.test(head), head);
   const tile = card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" });
   const sub = await text(tile.locator(".k-sub"));
-  check("the Home health tile's line too", sub === "System health: Recorder stopped saving history · 2 unexpected restarts today", sub);
+  check("the Home health tile's line too", sub === "System health: Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", sub);
   const wtile = await text(hh.locator('button.wtile[data-watch="system_health"] .ws'));
-  check("…and System health's own tile", wtile === "Recorder stopped saving history · 2 unexpected restarts today", wtile);
+  check("…and System health's own tile", wtile === "Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", wtile);
   const row = await text(card(pg, 2).locator(".att-row", { hasText: "System health" }).first());
-  check("Needs attention says it the same way", row.includes("Recorder stopped saving history · 2 unexpected restarts today") && !generic.test(row.replace("Recorder stopped saving history · 2 unexpected restarts today", "")), row);
+  check("Needs attention says it the same way", row.includes("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours") && !generic.test(row.replace("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", "")), row);
   await pg.close();
   // In German and Lithuanian: the backend's names (Home Assistant's language) and the card's own words.
   for (const [lang, sys, words] of [
-    ["de", "Systemzustand", "Recorder speichert keinen Verlauf mehr · 2 unerwartete Neustarts heute"],
-    ["lt", "Sistemos būklė", "Istorijos įrašymas sustojo · 2 netikėti persikrovimai šiandien"],
+    ["de", "Systemzustand", "Recorder speichert keinen Verlauf mehr · 2 unerwartete Neustarts in den letzten 24 Stunden"],
+    ["lt", "Sistemos būklė", "Istorijos įrašymas sustojo · 2 netikėti persikrovimai per paskutines 24 valandas"],
   ]) {
     const p = await open(`variant=allok&sysrows=1&lang=${lang}`);
     const name = await text(card(p, 2).locator('button.wtile[data-watch="system_health"] .wn'));
@@ -286,6 +286,16 @@ for (const [lang, word] of [
   const mb = await note.locator("button.more-names").boundingBox();
   check("1440: the tooltip inside the viewport", !!tb && tb.x >= 0 && tb.x + tb.width <= 1440, JSON.stringify(tb));
   check("1440: …and never over the title", !(await note.locator(".tip").evaluate((el) => el.classList.contains("below"))) || (!!tb && !!mb && tb.y >= mb.y), JSON.stringify({ tb, mb }));
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- QA: waiting for a slot, never "OK · Last ping"
+{
+  const pg = await open("scenario=owner&slot=1");
+  const alive = card(pg, 2).locator("button.wtile", { hasText: /Home Assistant online/ }).first();
+  const line = await text(alive.locator(".ws"));
+  check("waiting for a slot: the online tile isn't OK", line === "Not watched from outside · waiting for a slot", line);
+  check("…neutral, no Last ping", (await alive.getAttribute("class")).includes("tone-neutral") && !/Last ping/.test(await text(alive)));
   await pg.close();
 }
 

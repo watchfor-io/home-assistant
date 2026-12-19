@@ -782,7 +782,7 @@ const en: Strings = {
       case "recorder":
         return "Recorder stopped saving history";
       case "restarts":
-        return `${p("unexpected restart", "unexpected restarts")} today`;
+        return `${p("unexpected restart", "unexpected restarts")} in the last 24 hours`;
       default:
         return p("problem", "problems");
     }
@@ -1371,7 +1371,7 @@ const lt: Strings = {
       case "recorder":
         return "Istorijos įrašymas sustojo";
       case "restarts":
-        return `${p("netikėtas persikrovimas", "netikėti persikrovimai", "netikėtų persikrovimų")} šiandien`;
+        return `${p("netikėtas persikrovimas", "netikėti persikrovimai", "netikėtų persikrovimų")} per paskutines 24 valandas`;
       default:
         return p("problema", "problemos", "problemų");
     }

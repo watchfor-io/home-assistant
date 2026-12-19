@@ -1887,7 +1887,7 @@ export class WatchforPanelCard extends LitElement {
               // "since 23:56" stays together when the line wraps.
               state = [cs.state, time ? keepTogether(cs.since(time)) : null].filter(Boolean).join(" · ");
             }
-            if (isAliveWatch(i.w)) {
+            if (isAliveWatch(i.w) && !notWatched(i.w)) {
               const ping = relativeTime(i.w.last_ping_at ?? null, this._now, t);
               state = [state, ping ? t.lastPing(ping) : null, only && i.w.alert_after_s ? t.alertsAfter(Math.round(i.w.alert_after_s / 60)) : null].filter(Boolean).join(" · ");
             }

@@ -495,6 +495,7 @@ async def test_voice_acknowledge_follows_visibility(
         voice_acknowledge=True,
         monitors_visible_to=visible_to,
     )
+    asked = await run(hass, watchfor_llm.AcknowledgeTool(), {})
     voice = await run(hass, watchfor_llm.AcknowledgeTool(), {"confirmed": True})
     admin = await run(
         hass,
@@ -506,8 +507,11 @@ async def test_voice_acknowledge_follows_visibility(
     if visible_to == "admins":
         assert voice.data == {"acknowledged": 101, "status": "acknowledged"}
         assert "API" not in json.dumps(voice.data)
+        # The question too: the number only.
+        assert asked.data["ask_the_user"] == "Acknowledge WatchFor incident 101?"
     else:
         assert voice.data == admin.data
+        assert asked.data["ask_the_user"] == "Acknowledge 'API · Status code'?"
 
 
 async def test_only_allowed_organizations_change(

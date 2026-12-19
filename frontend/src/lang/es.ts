@@ -417,7 +417,7 @@ export const es: Strings = {
       case "recorder":
         return "El registrador dejó de guardar el historial";
       case "restarts":
-        return `${n(c, "reinicio inesperado", "reinicios inesperados")} hoy`;
+        return `${n(c, "reinicio inesperado", "reinicios inesperados")} en las últimas 24 horas`;
       default:
         return n(c, "problema", "problemas");
     }

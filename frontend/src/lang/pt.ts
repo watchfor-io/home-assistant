@@ -407,7 +407,7 @@ export const pt: Strings = {
       case "recorder":
         return "O registador deixou de guardar o histórico";
       case "restarts":
-        return `${n1(n, "reinício inesperado", "reinícios inesperados")} hoje`;
+        return `${n1(n, "reinício inesperado", "reinícios inesperados")} nas últimas 24 horas`;
       default:
         return n1(n, "problema", "problemas");
     }

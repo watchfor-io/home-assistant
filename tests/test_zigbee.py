@@ -376,8 +376,8 @@ async def test_device_health_skips_devices_of_offline_bridge(
     later = NOW + timedelta(hours=1)
     result = evaluator.evaluate(later)
     assert result.ok is True
+    # Never "0 devices online" (QA final): only what is said about them.
     assert result.reason == (
-        "0 devices online, no low batteries. "
         "While Zigbee2MQTT Bridge is offline, devices not checked: 2"
     )
 

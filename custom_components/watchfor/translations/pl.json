@@ -169,10 +169,6 @@
           "refused_finish": "Zakończ bez domu (Ustawienia › Naprawy zaproponują ponowne połączenie)",
           "refused_back": "Wróć i połącz się jako właściciel lub administrator"
         }
-      },
-      "reauth_home": {
-        "title": "Połącz się ponownie, aby WatchFor mógł dodać ten dom",
-        "description": "WatchFor odmówił dodania domu {organization}: {reason}\n\nZaloguj się ponownie jako właściciel lub administrator organizacji albo wklej klucz z odczytem i zapisem. Twoje obserwacje w tym czasie nadal działają w Home Assistant."
       }
     },
     "progress": {
@@ -1333,13 +1329,22 @@
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Połączyć ponownie z WatchFor?",
-            "description": "WatchFor odmówił dodania domu organizacji {organization}: {reason}\n\nTak się dzieje przy logowaniu członka, który nie jest właścicielem ani administratorem, przy kluczu tylko do odczytu albo przy kluczu „tylko ten dom” utworzonym dla innego Home Assistant. Zatwierdź, aby zalogować się ponownie (lub wkleić nowy klucz) jako właściciel lub administrator. Home Assistant pyta też ponownie raz dziennie."
+            "title": "Połącz się ponownie, aby WatchFor mógł dodać ten dom",
+            "description": "WatchFor odmówił dodania domu organizacji {organization}: {reason}\n\nWklej klucz API z odczytem i zapisem właściciela lub administratora organizacji. Home Assistant od razu zapyta WatchFor ponownie.",
+            "data": {
+              "api_key": "Klucz API"
+            }
           }
         },
         "abort": {
           "failed": "Nie udało się: {error}",
-          "reconnect_started": "Połącz się ponownie, aby WatchFor mógł dodać ten dom: otwórz [WatchFor w Ustawienia › Urządzenia oraz usługi]({url}) i dokończ tam łączenie. Ta uwaga zniknie, gdy dom zostanie dodany."
+          "reconnect_reconfigure": "Połącz się ponownie, aby WatchFor mógł dodać ten dom: otwórz [WatchFor w Ustawienia › Urządzenia oraz usługi]({url}), wybierz ⋮ › **Zmień konfigurację** i zaloguj się jako właściciel lub administrator organizacji."
+        },
+        "error": {
+          "invalid_auth": "Ten klucz nie działa. Sprawdź, czy został skopiowany w całości i czy nie został unieważniony.",
+          "cannot_connect": "Nie można połączyć się z WatchFor. Sprawdź połączenie Home Assistant z internetem i spróbuj ponownie.",
+          "wrong_organization": "Ten klucz lub konto należy do innej organizacji WatchFor. Użyj klucza lub konta tej organizacji, którą połączono na początku.",
+          "read_only": "Ten klucz pozwala tylko na odczyt. Utwórz klucz z odczytem i zapisem jako właściciel lub administrator."
         }
       }
     },

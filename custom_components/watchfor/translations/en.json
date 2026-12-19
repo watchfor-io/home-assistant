@@ -169,10 +169,6 @@
           "refused_finish": "Finish without a home (Settings › Repairs offers to reconnect)",
           "refused_back": "Go back and connect as an owner or admin"
         }
-      },
-      "reauth_home": {
-        "title": "Reconnect so WatchFor can add this home",
-        "description": "WatchFor refused to add the home of {organization}: {reason}\n\nSign in again as an owner or admin of the organization, or paste a read + write key. Your watches keep working in Home Assistant meanwhile."
       }
     },
     "progress": {
@@ -1333,13 +1329,22 @@
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Reconnect to WatchFor?",
-            "description": "WatchFor refused to add the home of {organization}: {reason}\n\nThat happens with the sign-in of a member who isn't an owner or admin, a read-only key, or a \"this home only\" key made for another Home Assistant. Submit to sign in again (or paste a new key) as an owner or admin. Home Assistant also asks again once a day."
+            "title": "Reconnect so WatchFor can add this home",
+            "description": "WatchFor refused to add the home of {organization}: {reason}\n\nPaste a read + write API key of an owner or admin of the organization. Home Assistant then asks WatchFor again at once.",
+            "data": {
+              "api_key": "API key"
+            }
           }
         },
         "abort": {
           "failed": "Couldn't do it: {error}",
-          "reconnect_started": "Reconnect so WatchFor can add this home: open [WatchFor in Settings › Devices & services]({url}) and finish the reconnect there. This note goes away once the home is added."
+          "reconnect_reconfigure": "Reconnect so WatchFor can add this home: open [WatchFor in Settings › Devices & services]({url}), choose ⋮ › **Reconfigure** and sign in as an owner or admin of the organization."
+        },
+        "error": {
+          "invalid_auth": "That key doesn't work. Check that you copied the whole key and that it wasn't revoked.",
+          "cannot_connect": "Can't reach WatchFor. Check the internet connection of Home Assistant and try again.",
+          "wrong_organization": "That key or account belongs to a different WatchFor organization. Use one for the organization you connected originally.",
+          "read_only": "That key can only read. Make a read + write key as an owner or admin."
         }
       }
     },

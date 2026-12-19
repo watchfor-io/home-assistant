@@ -29,13 +29,20 @@ itself.
   so before its questions, and Settings › Repairs keeps one calm note: your
   watches still work in Home Assistant, but WatchFor can't alert you about
   them. Only an install updated from 0.6.x is told to stay on 0.6.x until it
-  is. Home Assistant asks WatchFor again once a day.
+  is. Setup then asks no privacy question (nothing is sent). Home Assistant
+  asks WatchFor again once a day.
 - **A connection that can't add the home** (a member who isn't an owner or
   admin, a read-only key, or a "this home only" key made for another Home
   Assistant): setup shows WatchFor's reason and lets you finish without a
   home or go back and connect differently. Afterwards Repairs shows the
-  reason and **Reconnect**, which opens a reconnect that says why (never
-  "Authentication expired"). It is asked again once a day.
+  reason: with an API key you paste a read + write key right there; a
+  sign-in is changed with the integration's ⋮ › Reconfigure, which the note
+  links to. Never an "Authentication expired" note. It is asked again once
+  a day.
+- **"Home Assistant online" is honest while the home waits for a slot**
+  ("Not watched from outside · waiting for a slot"), and a watch held after
+  a restart shows "Checking" until the hold ends, as WatchFor is told. A
+  Zigbee coordinator's "since" no longer resets at every restart.
 - **A home's own incidents reach Home Assistant.** A Water leak on the home
   shows in Open incidents, fires `watchfor_incident` events and can be
   acknowledged, also when the organization's summary doesn't count it. The
@@ -47,11 +54,20 @@ itself.
   its own); email, Telegram and the app each say their own failure with
   WatchFor's reason; the app's QR code shows.
 - **Monitors other Home Assistant installs made** (their old per-watch
-  heartbeats and outside checks, tagged `ha-…`) and other homes' own
-  monitors never become devices, switches, tiles, counts or events here, so
-  nobody pauses another install's monitors from this one; devices an
-  earlier build made for them are removed. A heartbeat you tagged
-  `home-assistant` yourself still shows.
+  heartbeats, tagged `ha-…`) and other homes' own monitors never become
+  devices, switches, tiles, counts or events here, so nobody pauses another
+  install's monitors from this one; devices an earlier build made for them
+  are removed. Outside checks (HTTPS, certificate) stay plain monitors, and
+  a heartbeat you tagged `home-assistant` yourself still shows.
+- **Saving the options is quiet.** The reload goes on with the last
+  verdicts and the same report sequence: WatchFor's Activity no longer
+  fills with "Unknown → Problem" lines, and nothing is registered again
+  when the checks didn't change. A change of Home Assistant's language
+  renames the built-in watches the same way.
+- **Unexpected restarts** say "in the last 24 hours" and "check the power
+  supply or storage" ("SD card" only on Home Assistant OS on a Raspberry
+  Pi). Assist asks "Acknowledge 'Test Home · Water leak'?" and never says
+  "0 devices online".
 - **"Edit this watch" stays in the dashboard** for a watch of your own: its
   sensor picker when its sensors are gone, else the Watches list with that
   watch highlighted. Only "Something else" opens Home Assistant's

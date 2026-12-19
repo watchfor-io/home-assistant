@@ -44,6 +44,7 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.target import (
     TargetStateChangedData,
@@ -171,7 +172,7 @@ SKIP_PLATFORMS: Final = frozenset(
 # What a watch remembers across restarts (Home Assistant's storage).
 MEMORY_VERSION: Final = 1
 MEMORY_SAVE_DELAY: Final = 60
-MEMORY_WATCHES: Final = ("device_health", "system_health")
+MEMORY_WATCHES: Final = ("device_health", "system_health", "zigbee")
 # A battery's last known level stands in for a sensor that hasn't reported
 # since the restart, for this long.
 BATTERY_MEMORY_MAX: Final = timedelta(days=7)
@@ -424,7 +425,10 @@ PENDING_GONE: Final = "sensors_gone"
 # 0.7, the card only (never in a report): "Home Assistant online" without a
 # home in WatchFor, so nothing watches it from outside.
 PENDING_NO_HOME: Final = "no_home"
+# 0.7 QA: the same while the home waits for a slot (WatchFor quiet).
+PENDING_WAITING_SLOT: Final = "waiting_for_slot"
 PENDING_REASONS: Final = (
+    PENDING_WAITING_SLOT,
     PENDING_STARTING,
     PENDING_FIRST_CHECK,
     PENDING_WAITING_SENSOR,
@@ -2028,12 +2032,22 @@ class DeviceHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
-        reason = describe.text(
-            self.lang,
-            "devices_ok",
-            devices=describe.plural(self.lang, "device", len(per_device)),
+        # Never "0 devices online": nothing counted (yet) says no number.
+        counted = (
+            [
+                describe.text(
+                    self.lang,
+                    "devices_ok",
+                    devices=describe.plural(self.lang, "device", len(per_device)),
+                )
+            ]
+            if per_device
+            else []
         )
-        return WatchResult(True, ". ".join([reason, *notes]), 0, tuple(items))
+        reason = ". ".join([*counted, *notes]) or describe.text(
+            self.lang, "nothing_to_check"
+        )
+        return WatchResult(True, reason, 0, tuple(items))
 
 
 # A repair counts once it has been open this long (reloads raise and clear
@@ -2061,6 +2075,24 @@ NOT_RECORDING_AFTER: Final = timedelta(minutes=10)
 # 0.7: unexpected restarts this many within 24 hours are a warning.
 RESTARTS_WARN_AT: Final = 2
 ZWAVE_DOMAIN: Final = "zwave_js"
+
+
+def on_sd_card(hass: HomeAssistant) -> bool:
+    """Home Assistant OS on a Raspberry Pi: its storage is an SD card (mostly).
+
+    Container, Core, or a board that isn't a Pi: "storage".
+    """
+    if not is_hassio(hass):
+        return False
+    try:
+        from homeassistant.components.hassio import (  # noqa: PLC0415
+            get_os_info,
+        )
+
+        board = str((get_os_info(hass) or {}).get("board") or "")
+    except Exception:  # noqa: BLE001 - the Supervisor not ready, or no such field
+        return False
+    return board.startswith("rpi")
 
 
 def _no_restarts(_: datetime) -> list[datetime]:
@@ -2378,8 +2410,12 @@ class SystemHealthEvaluator(Evaluator):
                 held = True
             else:
                 problems += 1
+                # "SD card" only where it is one (HA OS on a Raspberry Pi).
+                sd = "_sd" if on_sd_card(self.hass) else ""
                 parts.append(
-                    describe.plural(self.lang, "restarts_unexpected", len(restarts))
+                    describe.plural(
+                        self.lang, f"restarts_unexpected{sd}", len(restarts)
+                    )
                 )
                 items.append(
                     ReportItem(
@@ -2393,7 +2429,7 @@ class SystemHealthEvaluator(Evaluator):
                         # The card counts them ("2 unexpected restarts today").
                         value=len(restarts),
                         icon="mdi:restart-alert",
-                        detail=describe.text(self.lang, "restarts_hint"),
+                        detail=describe.text(self.lang, f"restarts_hint{sd}"),
                     )
                 )
         if parts:
@@ -2477,6 +2513,23 @@ class ZigbeeEvaluator(Evaluator):
         self._state_unsub: CALLBACK_TYPE | None = None
 
     @override
+    def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Since when each coordinator has been down (0.7 QA: kept across restarts)."""
+        down = data.get("down_since")
+        self._down_since = {
+            str(key): when
+            for key, raw in (down.items() if isinstance(down, dict) else ())
+            if (when := dt_util.parse_datetime(str(raw))) is not None
+        }
+        return {"down_since": {k: v.isoformat() for k, v in self._down_since.items()}}
+
+    def _remember_down(self) -> None:
+        stored = {k: v.isoformat() for k, v in self._down_since.items()}
+        if self.memory.data.get("down_since") != stored:
+            self.memory.data["down_since"] = stored
+            self.memory.save()
+
+    @override
     async def _async_subscribe(self) -> None:
         @callback
         def mark_dirty(_: Event[Any]) -> None:
@@ -2551,7 +2604,8 @@ class ZigbeeEvaluator(Evaluator):
             if status.online is None:
                 continue
             if status.online:
-                self._down_since.pop(coordinator.key, None)
+                if self._down_since.pop(coordinator.key, None) is not None:
+                    self._remember_down()
                 running.append(coordinator.name)
                 item(True, status.detail)
                 continue
@@ -2562,7 +2616,12 @@ class ZigbeeEvaluator(Evaluator):
                 )
                 item(False, status.detail)
                 continue
-            since = self._down_since.setdefault(coordinator.key, status.since or now)
+            # Since when it has been down, also across a restart (its state
+            # changed at the start, it didn't come back).
+            if coordinator.key not in self._down_since:
+                self._down_since[coordinator.key] = status.since or now
+                self._remember_down()
+            since = self._down_since[coordinator.key]
             if now - since < COORDINATOR_GRACE:
                 running.append(coordinator.name)
                 item(True, status.detail, since)

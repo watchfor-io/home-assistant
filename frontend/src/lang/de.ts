@@ -418,7 +418,7 @@ export const de: Strings = {
       case "recorder":
         return "Recorder speichert keinen Verlauf mehr";
       case "restarts":
-        return `${p("unerwarteter Neustart", "unerwartete Neustarts")} heute`;
+        return `${p("unerwarteter Neustart", "unerwartete Neustarts")} in den letzten 24 Stunden`;
       default:
         return p("Problem", "Probleme");
     }

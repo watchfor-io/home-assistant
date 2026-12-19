@@ -169,10 +169,6 @@
           "refused_finish": "Afronden zonder huis (Instellingen › Reparaties biedt aan opnieuw te verbinden)",
           "refused_back": "Terug en verbinden als eigenaar of beheerder"
         }
-      },
-      "reauth_home": {
-        "title": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen",
-        "description": "WatchFor weigerde het huis van {organization} toe te voegen: {reason}\n\nMeld je opnieuw aan als eigenaar of beheerder van de organisatie, of plak een sleutel met lees- en schrijfrechten. Je controles blijven intussen werken in Home Assistant."
       }
     },
     "progress": {
@@ -1333,13 +1329,22 @@
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Opnieuw met WatchFor verbinden?",
-            "description": "WatchFor weigerde het huis van {organization} toe te voegen: {reason}\n\nDat gebeurt bij de aanmelding van een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” die voor een andere Home Assistant is gemaakt. Bevestig om je opnieuw aan te melden (of een nieuwe sleutel te plakken) als eigenaar of beheerder. Home Assistant vraagt het ook één keer per dag opnieuw."
+            "title": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen",
+            "description": "WatchFor weigerde het huis van {organization} toe te voegen: {reason}\n\nPlak een API-sleutel met lees- en schrijfrechten van een eigenaar of beheerder van de organisatie. Home Assistant vraagt het WatchFor dan meteen opnieuw.",
+            "data": {
+              "api_key": "API-sleutel"
+            }
           }
         },
         "abort": {
           "failed": "Dat lukte niet: {error}",
-          "reconnect_started": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}) en rond het verbinden daar af. Deze melding verdwijnt zodra het huis is toegevoegd."
+          "reconnect_reconfigure": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}), kies ⋮ › **Opnieuw configureren** en meld je aan als eigenaar of beheerder van de organisatie."
+        },
+        "error": {
+          "invalid_auth": "Die sleutel werkt niet. Controleer of je de hele sleutel hebt gekopieerd en of hij niet is ingetrokken.",
+          "cannot_connect": "Kan WatchFor niet bereiken. Controleer de internetverbinding van Home Assistant en probeer het opnieuw.",
+          "wrong_organization": "Die sleutel of dat account hoort bij een andere WatchFor-organisatie. Gebruik er een van de organisatie die je oorspronkelijk hebt verbonden.",
+          "read_only": "Deze sleutel kan alleen lezen. Maak als eigenaar of beheerder een sleutel met lees- en schrijfrechten."
         }
       }
     },

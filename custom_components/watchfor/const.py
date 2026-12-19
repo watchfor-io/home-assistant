@@ -74,9 +74,6 @@ LEGACY_DATA_KEYS: Final = (
     "sensor_key_salt",
 )
 LEGACY_OPTION_KEYS: Final = ("silence_minutes", "send_entity_ids")
-# Re-authentication started from Repairs' "Reconnect" (WatchFor refused to
-# add the home): flow data marker, so the step says why (never "expired").
-REAUTH_HOME: Final = "watchfor_reconnect_home"
 
 
 def legacy_monitor_ids(data: Mapping[str, Any]) -> list[str]:
