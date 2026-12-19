@@ -30,7 +30,7 @@ import {
   type BatteryOverride,
   type BatteryRow,
 } from "./batteries";
-import { groupStatus, okMark, statusWords } from "./status-words";
+import { groupStatus, healthTileValue, homeAttention, okMark, statusWords, type HomeAttention } from "./status-words";
 import { ensureHaForm, fire, hassSignature, languageOf, navigate, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { GROUP_ICONS, icon, ICONS, logomark, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -52,6 +52,7 @@ import {
   repeatedKeys,
   visibleFor,
   type Base,
+  type HomeHealth,
   type IncidentRow,
   type Kpis,
   type PanelId,
@@ -59,7 +60,7 @@ import {
 } from "./overview";
 import { hasResponseTime, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
 import { panelStyles } from "./panel-styles";
-import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentRowTone, incidentsTone, monitorsTone, watchesToLook } from "./section-tone";
+import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentRowTone, incidentsTone, monitorsTone, watchesToLook, type SectionTone } from "./section-tone";
 import { blueprintImportPath, importedBlueprint, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
 import { highlightRanges, search, withBatteriesView, type Query, type SearchResult } from "./search";
 import { baseStyles } from "./styles";
@@ -92,6 +93,7 @@ import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
 import { accessNoteFor, changesWatchfor, homeBlocked, homeRemoved, homesUnavailable, homesUnavailableNew, notWatched, overLimit } from "./access";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
+import { heldWordFor, notSeenYet } from "./watch-names";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
 const ADD_INTEGRATION = "/config/integrations/dashboard/add?domain=watchfor";
@@ -876,14 +878,35 @@ export class WatchforPanelCard extends LitElement {
     return { text: cs.line(cantNames(cant, 1)), sub: [capitalize(cs.why), time ? keepTogether(cs.since(time)) : null].filter(Boolean).join(" · ") };
   }
 
+  /** What needs attention, in the hero's order (QA 3): the hero names it, the Home health tile reads it. */
+  private _attentionList(b: Base): Item[] {
+    return withoutRepeatedCertificates(
+      b.items.filter((i) => i.severity === "problem" || i.severity === "warning"),
+      (i) => certOf(b, i),
+    ).sort((a, c) => this._attOrder(b, a, c));
+  }
+
+  /**
+   * 0.7.1 (owner): what the hero names under Home health: its watches that need attention (in the hero's order) and
+   * the host over a limit (counted by WatchFor or local only). The Home health tile and its section read this.
+   */
+  private _homeAttention(b: Base): HomeAttention & { items: WatchItem[]; host: HostView | null } {
+    const view = this._host(b);
+    const host = hostNeedsAttention(view) ? view : null;
+    return { ...homeAttention(this._attentionList(b), !!host), host };
+  }
+
+  /** Home health's tone, the tile's and its section's: a local host over a limit is amber too (the hero names it). */
+  private _healthTone(b: Base, h: HomeHealth): SectionTone {
+    const notSent = overLimit(b.entries).reduce((n, o) => n + o.names.length, 0);
+    const localHost = hostNeedsAttention(this._host(b)) && h.host !== "problem" ? 1 : 0;
+    return healthTone(h, { notSent, look: watchesToLook(b.items) + localHost });
+  }
+
   /** "1 problem: Device health — 4 low batteries · incident open, acknowledged" */
   private _headlineBase(b: Base): { text: string; sub: string } {
     const t = this._t;
-    const attention = withoutRepeatedCertificates(
-      b.items.filter((i) => i.severity === "problem" || i.severity === "warning"),
-      (i) => certOf(b, i),
-    )
-      .sort((a, c) => this._attOrder(b, a, c));
+    const attention = this._attentionList(b);
     const problems = attention.filter((i) => i.severity === "problem");
     const lead = problems.length ? problems : attention;
     const incidents = b.incidents;
@@ -1017,7 +1040,8 @@ export class WatchforPanelCard extends LitElement {
       const held = this._held(i);
       if (held) return held;
       const d = this._base?.details.get(i.key);
-      return d ? detailSummary(d, t) : (i.w.reason ?? "");
+      // 0.7.1 QA: what the card can say itself in the user's language before Home Assistant's sentence.
+      return d ? detailSummary(d, t) : (notSeenYet(i.w, this._lang) ?? i.w.reason ?? "");
     }
     if (i.kind === "hosts") return t.hostStatus[i.status] ?? i.status;
     const ssl = i.sslWarn && typeof i.m.ssl_days_left === "number" ? t.sslDays(i.m.ssl_days_left) : null;
@@ -1027,7 +1051,7 @@ export class WatchforPanelCard extends LitElement {
   /** QA (safety): a held alarm mid-sentence: "wet when last seen · offline since 07:07" (null when not held). */
   private _held(i: Item): string | null {
     if (i.kind !== "watches") return null;
-    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now));
+    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang));
     return line ? line.charAt(0).toLowerCase() + line.slice(1) : null;
   }
 
@@ -1210,42 +1234,37 @@ export class WatchforPanelCard extends LitElement {
       const h = k.health;
       // QA: watches over the home's check limit aren't sent to WatchFor: never a quiet green tile.
       const notSent = overLimit(b.entries).reduce((n, o) => n + o.names.length, 0);
-      const d = h.worst ? this._base?.details.get(h.worst.key) : null;
-      // 0.7: the host as one of the home's checks ("8 of 9 OK · Host: Disk 92% full"), and the watches that
-      // can't check ("4 of 7 OK · 3 can't check"), never counted as OK.
-      const hostFails = h.host === "problem";
-      const watchFails = h.failing - (hostFails ? 1 : 0);
-      const hv = this._host(b);
+      // 0.7.1 (owner): one source of truth with the hero. What it names under Home health (its watches that need
+      // attention, the host over a limit, counted by WatchFor or local only) is the tile's word: "1 problem" (red),
+      // "2 need attention" (amber), never "All OK" beside a headline about the disk.
+      const att = this._homeAttention(b);
+      const lead = att.items[0] ?? null;
+      const d = lead ? this._base?.details.get(lead.key) : null;
+      const short = d ? detailSummaryShort(d, t, goneStrings(this._lang).offlineShort) : "";
       const hs = hostStrings(this._lang);
-      const healthTn = healthTone(h, { notSent, look: watchesToLook(b.items) });
+      const healthTn = this._healthTone(b, h);
       // Every watch OK, nothing else to say: "All OK" (8 watches), green with its check mark.
-      const allOk = !watchFails && !hostFails && h.ok === h.total && !h.cantCheck.length && !notSent && healthTn === "success";
+      const allOk = !att.count && h.ok === h.total && !h.cantCheck.length && !notSent && healthTn === "success";
       tiles.push({
         id: "health",
         tone: healthTn,
         good: allOk,
-        path: h.worst ? WATCH_ICONS[watchIconKey((h.worst as Extract<Item, { kind: "watches" }>).w)] : hostFails ? HOST_ICON : h.cantCheck.length ? CANT_CHECK_ICON : WATCH_ICONS.generic,
+        path: lead ? WATCH_ICONS[watchIconKey(lead.w)] : att.host ? HOST_ICON : h.cantCheck.length ? CANT_CHECK_ICON : WATCH_ICONS.generic,
         title: t.kpiHealth,
-        value: watchFails ? t.problems(h.failing) : allOk ? sw.allOk : t.kpiHealthOk(h.ok, h.total),
-        // "All OK" only when every watch is; else which ones and why (5 of 6 OK said "6 watches · all OK").
-        sub: watchFails
-          ? [
-              d ? `${h.worst!.name}: ${detailSummaryShort(d, t, goneStrings(this._lang).offlineShort)}` : h.worst!.name,
-              h.cantCheck.length ? cantCheckStrings(this._lang).count(h.cantCheck.length) : null,
-              notSent ? homeWatchStrings(this._lang).notSent(notSent) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : [
-              allOk ? t.watchesN(h.total) : null,
-              // QA: the tile's short form; the hero and Needs attention say the whole sentence.
-              hostFails && hv ? `${hs.tile}: ${hostProblemShort(hv, hs, this._numLoc, this._lang)}` : null,
-              h.cantCheck.length ? cantCheckStrings(this._lang).count(h.cantCheck.length) : null,
-              h.ok + h.failing + h.cantCheck.length < h.total ? this._healthWhy(b, h) : null,
-              notSent ? homeWatchStrings(this._lang).notSent(notSent) : null,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+        value: healthTileValue(h, att, allOk, t, statusWords(this._lang)),
+        // The hero's first under Home health ("Device health: 23 offline"), then the rest in words.
+        sub: [
+          lead ? (short ? `${lead.name}: ${short}` : lead.name) : null,
+          // QA: the tile's short form; the hero and Needs attention say the whole sentence.
+          att.host ? `${hs.tile}: ${hostProblemShort(att.host, hs, this._numLoc, this._lang)}` : null,
+          att.critical && att.count > att.critical ? t.needAttention(att.count - att.critical) : null,
+          allOk ? t.watchesN(h.total) : null,
+          h.cantCheck.length ? cantCheckStrings(this._lang).count(h.cantCheck.length) : null,
+          !att.count && h.ok + h.failing + h.cantCheck.length < h.total ? this._healthWhy(b, h) : null,
+          notSent ? homeWatchStrings(this._lang).notSent(notSent) : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       });
     }
     if (k.monitors.total) {
@@ -1955,7 +1974,7 @@ export class WatchforPanelCard extends LitElement {
         ? detailSummary(d, t)
         : goneCount
           ? goneStrings(this._lang).goneSummary(goneCount)
-          : (i.w.reason ?? watchStateWord(i.w, i.watchState, t, goneStrings(this._lang))));
+          : (notSeenYet(i.w, this._lang) ?? i.w.reason ?? watchStateWord(i.w, i.watchState, t, goneStrings(this._lang))));
       sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
     } else if (i.kind === "hosts") {
       path = ICONS.server;
@@ -2045,7 +2064,7 @@ export class WatchforPanelCard extends LitElement {
         // 0.7.1: the worst of its tiles, as the Home health tile above says it (only Home Assistant's: as its tile).
         only
           ? haTone(computeKpis(b).ha.state, homeWatch(b.entries).state === "waiting")
-          : healthTone(health, { notSent: overLimit(b.entries).reduce((n, o) => n + o.names.length, 0), look: watchesToLook(b.items) }),
+          : this._healthTone(b, health),
         t.fromHa,
       )}
       ${this._admin && !only ? this._abandoned(b) : nothing}
@@ -2067,7 +2086,7 @@ export class WatchforPanelCard extends LitElement {
                 : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
             // 0.7 QA (safety): its alarm stands while the sensor that raised it can't report: "Wet when last seen · offline
             // since 07:07", never "1 offline" (a detected leak must not read like an offline sensor).
-            const held = heldLine(i.w, cs, (iso) => clockTime(iso, this._hass?.locale, this._now));
+            const held = heldLine(i.w, cs, (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang));
             if (held) state = held;
             // 0.6.5: held after a start: "Checks again at 19:42" (never a bare "Unknown"); 0.7.1, with a count:
             // "Checking after restart · 9 of 12 devices back" (it ends as soon as all are back).

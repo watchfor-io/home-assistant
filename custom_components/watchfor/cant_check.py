@@ -168,6 +168,9 @@ def cant_check_facts(
             # Its reading when last seen ("wet"): the card says "Wet when last
             # seen · offline since …", never just "offline".
             "last": evaluator.last_word(entity_id) or None,
+            # 0.7.1 QA: the reading itself, so a card in another language
+            # than Home Assistant's words it in its own ("uždaryta").
+            "reading": evaluator.last_reading(entity_id) or None,
         }
         for entity_id in evaluator.held
         if entity_id in since

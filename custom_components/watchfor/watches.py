@@ -4086,6 +4086,15 @@ class CustomEvaluator(Evaluator):
             return ""
         return describe.reading_word(self.hass, held[3]) or held[2]
 
+    def last_reading(self, entity_id: str) -> dict[str, str]:
+        """A held alarm's reading as kept (0.7.1 QA): the card words it in the user's language.
+
+        Empty when private, not held or kept before 0.7.1 (the card then
+        uses ``last_word``).
+        """
+        held = self.alarm.get(entity_id)
+        return dict(held[3]) if held else {}
+
     def _last_reading(
         self, entity_id: str, state: State | None
     ) -> tuple[str, dict[str, str]]:

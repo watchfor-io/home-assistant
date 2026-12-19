@@ -9,6 +9,7 @@ import type { GoneStrings } from "./gone-i18n";
 import type { Strings } from "./i18n";
 import { type BackUnit, restartStrings } from "./restart-i18n";
 import type { HassLocale, WfWatch } from "./types";
+import { notSeenYet } from "./watch-names";
 
 /** The reasons the integration sends (watches.py PENDING_*). */
 export const PENDING_CODES = [
@@ -27,7 +28,7 @@ export const PENDING_CODES = [
   "waiting_for_slot",
 ] as const;
 
-type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit">;
+type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors">;
 
 /**
  * 0.7.1: a watch held after a restart, with a count of what it waits for ("9 of 12 devices back"); null without one (an
@@ -81,7 +82,8 @@ export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name:
     case "no_home":
       return g.pendNoHome;
     default:
-      return w.reason || null;
+      // 0.7.1 QA: "Not in Home Assistant right now (1): …" in the user's language when the sensors came with it.
+      return notSeenYet(w, lang) ?? (w.reason || null);
   }
 }
 

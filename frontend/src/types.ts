@@ -157,6 +157,8 @@ export interface WfWatch {
   /** 0.6.5+: why it has no verdict (starting, first_check, waiting_for_sensor, …) and until when, if known. */
   pending?: string | null;
   pending_until?: string | null;
+  /** 0.7.1 QA: "not_seen_yet": the sensors it waits for, by name (the card says it in the user's language). */
+  pending_sensors?: string[] | null;
   /**
    * 0.7.1+, held after a restart: of what it reads that reported before (`total`), how much is back (`back`), and what
    * that is ("devices" or "sensors"). The hold ends once all are back; `pending_until` stays the latest it ends.
@@ -176,7 +178,7 @@ export interface WfWatch {
    * 0.7 (contract v3.2): sensors whose last reading was the alarm and that can't report now. The watch stays failing
    * (its alarm stands); the card adds "sensor offline since …" beside it, never "can't check".
    */
-  alarm_offline?: { entity_id: string; name: string; since?: string | null; last?: string | null }[] | null;
+  alarm_offline?: WfAlarmOffline[] | null;
   /** 0.7.1, Device health only: every battery device (local: the card's payload), lowest first. */
   batteries?: WfBattery[] | null;
   /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
@@ -470,6 +472,27 @@ export interface HassLocale {
   time_format?: string;
 }
 
+/** 0.7: a sensor whose alarm stands while it can't report: its word then ("wet", Home Assistant's language). */
+export interface WfAlarmOffline {
+  entity_id: string;
+  name: string;
+  since?: string | null;
+  last?: string | null;
+  /** 0.7.1 QA: the reading as kept, so the card words it in the user's language ("uždaryta", never "closed"). */
+  reading?: WfReading | null;
+}
+
+/** A kept reading (the integration's describe.reading_of): a state and what translates it, a number and its unit. */
+export interface WfReading {
+  kind?: "state" | "number" | "value" | string;
+  state?: string;
+  unit?: string;
+  domain?: string;
+  device_class?: string;
+  platform?: string;
+  translation_key?: string;
+}
+
 export interface HassEntityLike {
   entity_id: string;
   state: string;
@@ -484,6 +507,9 @@ export interface HomeAssistant {
   locale?: HassLocale;
   language?: string;
   states: Record<string, HassEntityLike>;
+  /** Home Assistant's own state words in the user's language (2023.9+), and its translations. */
+  formatEntityState?(stateObj: HassEntityLike, state?: string): string;
+  localize?(key: string, ...args: unknown[]): string;
   themes?: { darkMode?: boolean };
   hassUrl?(path?: string): string;
 }

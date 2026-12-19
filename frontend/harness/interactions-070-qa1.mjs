@@ -157,7 +157,8 @@ for (const [q, why] of [
   // The same words in Lithuanian (the reading as Home Assistant said it).
   const lt = await open("variant=cantcheck-held&lang=lt");
   const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="watch_water"]'));
-  check("…lt: 'Paskutinį kartą: wet · be ryšio nuo …'", /Paskutinį kartą: wet · be ryšio nuo \d{1,2}:\d{2}/.test(ltTile), ltTile);
+  // 0.7.1 QA: Home Assistant's own word for the user ("šlapias"), never the English "wet" beside Lithuanian.
+  check("…lt: 'Paskutinį kartą: šlapias · be ryšio nuo …'", /Paskutinį kartą: šlapias · be ryšio nuo \d{1,2}:\d{2}/.test(ltTile) && !/\bwet\b/.test(ltTile), ltTile);
   await lt.close();
 }
 
@@ -269,9 +270,10 @@ for (const [q, why] of [
     const heroCant = plus ? Number(plus[1]) + 1 : /can't check$/.test(h) ? 1 : Number(/(\d+) can't check/.exec(sl)?.[1] ?? 0);
     const tileCant = Number(/(\d+) can't check/.exec(ks)?.[1] ?? 0);
     const heroProblems = Number(/^(\d+) problems?/.exec(h)?.[1] ?? 0) + (/Also needs attention: Device health/.test(sl) ? 1 : 0);
-    const tileProblems = Number(/^(\d+) problems?$/.exec(kv)?.[1] ?? 0);
-    const heroHost = /Disk \d+% full/.test(`${h} ${sl}`) ? 1 : 0;
+    // 0.7.1 (owner): the tile's word is the hero's ("1 problem", "2 need attention"), the host included in it.
     const tileHost = /Host: /.test(ks) ? 1 : 0;
+    const tileProblems = Number(/^(\d+) (?:problems?|needs? attention)$/.exec(kv)?.[1] ?? 0) + Number(/(\d+) needs? attention/.exec(ks)?.[1] ?? 0) - tileHost;
+    const heroHost = /Disk \d+% full/.test(`${h} ${sl}`) ? 1 : 0;
     return { heroCant, tileCant, heroProblems, tileProblems, heroHost, tileHost, h, sl, kv, ks };
   };
   for (const q of ["variant=cantcheck", "variant=cantcheck-problem", "variant=cantcheck-warn", "variant=allok&host=disk"]) {
@@ -313,9 +315,10 @@ for (const [q, why] of [
     const mv = (await monitors.count()) ? await text(monitors.locator(".k-value")) : "";
     const ms = (await monitors.count()) ? await text(monitors.locator(".k-sub")) : "";
     const tiles =
-      Number(/^(\d+) problems?$/.exec(hv)?.[1] ?? 0) +
+      // 0.7.1 (owner): Home health's word is the hero's, the host counted in it ("1 needs attention · Host: …").
+      Number(/^(\d+) (?:problems?|needs? attention)$/.exec(hv)?.[1] ?? 0) +
+      Number(/(\d+) needs? attention/.exec(hsub)?.[1] ?? 0) +
       Number(/(\d+) can't check/.exec(hsub)?.[1] ?? 0) +
-      (/Host: /.test(hsub) ? 1 : 0) +
       Number(/^(\d+) down$/.exec(mv)?.[1] ?? 0) +
       Number(/(\d+) needs? attention/.exec(`${mv} · ${ms}`)?.[1] ?? 0); // the value when nothing is down, else the line
     return { hero, badge, tiles, h, sl, hv, hsub, mv, ms };

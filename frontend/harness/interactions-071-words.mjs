@@ -120,6 +120,59 @@ for (const lang of ["en", "lt", "de"]) {
   await lt.close();
 }
 
+// 0.7.1 (owner): one source of truth. Home health never says "All OK" while the headline names something under it:
+// the hero's word, amber ("1 needs attention · Host: Disk 92% — over its limit"), also for a host that is only local
+// information (not one of the home's checks in WatchFor), and its section header the same colour.
+for (const [kind, lang, word, host] of [
+  ["disk-local", "en", "1 needs attention", "Host: Disk 92% — over its limit"],
+  ["disk", "en", "1 needs attention", "Host: Disk 92% — over its limit"],
+  ["disk-local", "lt", null, null],
+]) {
+  const pg = await open(`view=v2&scenario=owner&variant=allok&host=${kind}&lang=${lang}`);
+  const top = pg.locator("watchfor-panel-card").first();
+  const head = ((await top.locator(".headline").textContent()) ?? "").trim();
+  const tile = top.locator(".kpi").nth(1);
+  const value = ((await tile.locator(".k-value").textContent()) ?? "").trim();
+  const sub = ((await tile.locator(".k-sub").textContent()) ?? "").trim();
+  const cls = (await tile.getAttribute("class")) ?? "";
+  const sw = lang === "lt" ? "Viskas gerai" : "All OK";
+  check(`${lang}/${kind}: the headline names the disk`, /Disk 92%|Diskas|disko|92 %/i.test(head), head);
+  check(
+    `${lang}/${kind}: Home health says the hero's word in amber, never '${sw}'`,
+    value !== sw && (word ? value === word && sub === host : /\d/.test(value)) && cls.includes("tone-warning") && (await tile.locator("svg.okmark").count()) === 0,
+    `${value} | ${sub} | ${cls}`,
+  );
+  const section = await pg.locator("watchfor-panel-card").nth(2).locator(".ph").first().getAttribute("class");
+  check(`${lang}/${kind}: …and its section header is amber too`, (section ?? "").includes("tone-warning"), section ?? "");
+  await pg.close();
+}
+
+// 0.7.1 QA (real HA, Home Assistant in English, the user in Lithuanian): what the card can word itself reads in the
+// user's language. A watch whose sensor isn't in Home Assistant right now (its incident still open) and a held alarm
+// ("Paskutinį kartą: šlapias", Home Assistant's own state word, never "closed" or "wet").
+for (const [lang, notSeen, held, english] of [
+  ["lt", "Šiuo metu nėra Home Assistant (1): Freezer thermometer", "paskutinį kartą: šlapias", /Not in Home Assistant right now|when last seen|: wet\b|: closed\b/],
+  ["de", "Gerade nicht in Home Assistant (1): Freezer thermometer", "zuletzt: nass", /Not in Home Assistant right now|when last seen|: wet\b/],
+  ["en", "Not in Home Assistant right now (1): Freezer thermometer", "wet when last seen", null],
+]) {
+  const pg = await open(`view=v2&scenario=owner&variant=allok&notseen=1&lang=${lang}`);
+  const top = pg.locator("watchfor-panel-card").first();
+  const head = ((await top.locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
+  const row = ((await pg.locator("watchfor-panel-card").nth(2).locator(".att-panel li.att-row").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
+  check(`${lang}: not in Home Assistant right now, in the user's words (hero and Needs attention)`, head.includes(notSeen) && row.includes(notSeen) && !(english && (english.test(head) || english.test(row))), `${head} | ${row.slice(0, 160)}`);
+  // Its dialog says it the same way.
+  await pg.locator("watchfor-panel-card").nth(2).locator('button.wtile[data-watch="watch_freezer"]').click();
+  await pg.waitForTimeout(500);
+  const dlg = ((await pg.locator("watchfor-panel-card").nth(2).locator("watchfor-detail dialog").textContent()) ?? "").replace(/\s+/g, " ");
+  check(`${lang}: …and its dialog`, dlg.includes(notSeen), dlg.slice(0, 200));
+  await pg.close();
+  const hp = await open(`view=v2&scenario=owner&variant=cantcheck-held&lang=${lang}`);
+  const hhead = ((await hp.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
+  const tile = ((await hp.locator("watchfor-panel-card").nth(2).locator('button.wtile[data-watch="watch_water"] .ws').textContent()) ?? "").replace(/\s+/g, " ").trim();
+  check(`${lang}: a held alarm in Home Assistant's own word for the user ('${held}')`, hhead.toLowerCase().includes(held) && tile.toLowerCase().includes(held) && !(english && (english.test(hhead) || english.test(tile))), `${hhead} | ${tile}`);
+  await hp.close();
+}
+
 // 0.7.1 QA (real HA): Home Assistant in English, the user in Lithuanian. Every built-in check and every watch still
 // under a suggestion's default name reads in Lithuanian, like the host tile; a watch the person renamed keeps its name.
 {

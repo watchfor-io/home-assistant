@@ -6,7 +6,8 @@
 import type { TemplateResult } from "lit";
 import type { Strings } from "./i18n";
 import { icon, ICONS } from "./icons";
-import { needsAttention, pendingLabel, type Item } from "./model";
+import { needsAttention, pendingLabel, type Item, type WatchItem } from "./model";
+import type { HomeHealth } from "./overview";
 import { plural } from "./plural";
 
 export interface StatusWords {
@@ -111,4 +112,30 @@ export function groupStatus(list: readonly Item[], t: Strings, language: string)
     : [up ? t.groupAllUp(up) : null, paused ? t.paused(paused) : null, waiting.length ? pendingLabel(t, waiting) : null].filter(Boolean).join(" · ") ||
       statusWords(language).noReport;
   return { tone, text };
+}
+
+/** What the hero names under Home health: how many things, how many of them critical. */
+export interface HomeAttention {
+  critical: number;
+  count: number;
+}
+
+/**
+ * What the hero names under Home health, from its attention list (in its order): the watches, and the host when it is
+ * over a limit (counted by WatchFor or local only: the hero names it either way).
+ */
+export function homeAttention(attention: readonly Item[], hostOver: boolean): HomeAttention & { items: WatchItem[] } {
+  const items = attention.filter((i): i is WatchItem => i.kind === "watches");
+  return { items, critical: items.filter((i) => i.severity === "problem").length, count: items.length + (hostOver ? 1 : 0) };
+}
+
+/**
+ * 0.7.1 (owner): the Home health tile's word, the hero's: "1 problem" when something critical, "2 need attention" when
+ * something needs a look (a watch, the host over a limit, also a local one); "All OK" only when nothing does; else the
+ * count ("5 of 8 OK": not judged yet, can't check).
+ */
+export function healthTileValue(h: Pick<HomeHealth, "ok" | "total">, att: HomeAttention, allOk: boolean, t: Strings, sw: StatusWords): string {
+  if (att.critical) return t.problems(att.critical);
+  if (att.count) return t.needAttention(att.count);
+  return allOk ? sw.allOk : t.kpiHealthOk(h.ok, h.total);
 }

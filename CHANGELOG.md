@@ -57,7 +57,14 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   one language and your profile in another, Device health, System health,
   Backups and a suggested watch still under its own name ("Water leak") read
   in your language, like the host tile (also in the Watches dialog and what
-  it offers to add). A name you typed stays as typed.
+  it offers to add). A name you typed stays as typed. A held alarm's last
+  reading uses Home Assistant's own word for you ("Paskutinį kartą:
+  uždaryta", never "closed"), and a sensor not in Home Assistant right now
+  is said in your language too.
+- **Home health says what the headline says.** When the headline names
+  something under Home health, the tile names it with the same word, in its
+  colour ("1 needs attention · Host: Disk 92% — over its limit"), also for a
+  host that is only watched locally; never "All OK" beside it.
 - **A held alarm's words follow Home Assistant's language.** "Wet when last
   seen" is worded when it is shown, so a language switch never leaves an
   old-language word behind (also in what WatchFor is told). Smoke, CO and

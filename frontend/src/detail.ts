@@ -27,6 +27,7 @@ import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
+import { heldWordFor } from "./watch-names";
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
 export interface WatchIncidents {
@@ -1116,7 +1117,7 @@ export class WatchforDetail extends LitElement {
     // Only device health can leave a device out (the exclusions are its settings).
     const ctx = ignoreContext(w, admin);
     // QA (safety): a held alarm says what the sensor last read, never just "1 offline".
-    const held = heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale));
+    const held = heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale), heldWordFor(this.hass, lang));
     const heldWords = held ? held.charAt(0).toLowerCase() + held.slice(1) : null;
     return html`<div>
       <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t)}</h3>

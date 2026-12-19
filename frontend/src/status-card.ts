@@ -50,6 +50,7 @@ import { watchStateWord } from "./pending";
 import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, type Query } from "./search";
 import { baseStyles, statusCardStyles } from "./styles";
 import type { HomeAssistant, ShowKind, StatusCardConfig } from "./types";
+import { heldWordFor } from "./watch-names";
 
 const TICK_MS = 30_000;
 const STALE_MS = 10 * 60_000;
@@ -603,7 +604,7 @@ export class WatchforStatusCard extends LitElement {
 
   /** A held alarm in words ("Wet when last seen · offline since 07:07"), mid-sentence in lower case; null otherwise. */
   private _held(i: WatchItem, lower: boolean): string | null {
-    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now));
+    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang));
     return line && lower ? line.charAt(0).toLowerCase() + line.slice(1) : line;
   }
 

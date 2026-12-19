@@ -1,5 +1,8 @@
 """0.7.1 QA: the card names built-in checks and suggested watches in the user's language.
 
+It also says a few of the integration's sentences itself (not seen yet, smoke
+detected), from the same table.
+
 The card carries the integration's own words (frontend/src/watch-names.ts); they
 must stay equal to describe.py's preset_* and discovery.py's labels, or a name
 Home Assistant sends would no longer be recognised as a default.
@@ -15,6 +18,13 @@ from custom_components.watchfor import describe, discovery
 from custom_components.watchfor.const import ALL_PRESETS
 
 TS = Path(__file__).parent.parent / "frontend" / "src" / "watch-names.ts"
+WORDS = (
+    "not_seen_yet",
+    "and_more",
+    "detected_smoke",
+    "detected_carbon_monoxide",
+    "detected_gas",
+)
 
 
 def _card_names() -> dict[str, dict[str, dict[str, str]]]:
@@ -41,6 +51,10 @@ def test_card_names_are_the_integrations() -> None:
             k.removeprefix("found_"): v
             for k, v in labels.items()
             if k.startswith("found_")
+        }, lang
+        # 0.7.1 QA: the sentences the card says itself in the user's language.
+        assert card[lang]["words"] == {
+            key: describe._TEXTS[lang][key] for key in WORDS
         }, lang
 
 

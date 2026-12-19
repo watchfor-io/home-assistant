@@ -423,6 +423,29 @@ export function ownerEntries(variant = "") {
     watchList = watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] }));
     exp = [];
   }
+  // 0.7.1 QA (real HA, Home Assistant in English): the freezer watch's sensor isn't in Home Assistant right now (it
+  // was re-paired), its earlier incident still open. As the integration sends it: its reason in Home Assistant's
+  // language, the sensors it waits for by name.
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("notseen") === "1") {
+    watchList = [
+      ...watchList,
+      {
+        ...W("freezer", "Freezer too warm", "custom"),
+        state: "unknown",
+        pending: "not_seen_yet",
+        pending_until: null,
+        pending_sensors: ["Freezer thermometer"],
+        reason: "Not in Home Assistant right now (1): Freezer thermometer",
+        check_keys: ["freezer"],
+        entity_id: "binary_sensor.watchfor_freezer",
+        device_id: "dev-org",
+      },
+    ];
+    incidents = [
+      ...incidents,
+      { id: 5120, title: "Freezer too warm", rule_name: "Freezer too warm", check_key: "freezer", monitor_id: "home", monitor_name: "Maple Street", severity: "warning", acknowledged: false, started_at: iso(t - 25 * MIN), reason: "Freezer thermometer: -9 °C (above -15 °C)", url: "https://watchfor.io/dashboard/organization/incidents/5120" },
+    ];
+  }
   // All clear, with what "Needs attention" adds (0.4.5): coming up, recently, one tip.
   let extras = null;
   if (variant.startsWith("allclear") && variant !== "allclear-empty") {
@@ -612,7 +635,8 @@ export function ownerEntries(variant = "") {
           items: [{ kind: "offline", name: "Bathroom leak sensor", since: ago(9), device_id: "dev-bath-leak" }],
           check_keys: ["water"],
           cant_check: [],
-          alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9), last: "wet" }],
+          // 0.7.1: with the reading as kept, so the card words it in the user's language ("šlapias").
+          alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9), last: "wet", reading: { kind: "state", state: "on", domain: "binary_sensor", device_class: "moisture", platform: "zha" } }],
         };
       }
       if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
@@ -1546,6 +1570,15 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     entities: {},
     themes: { darkMode: dark },
     hassUrl: (p = "") => p,
+    // 0.7.1 QA: Home Assistant's own state words (hass.formatEntityState), from its translations (binary_sensor,
+    // cover) in the user's language; a state it has no word for comes back as it is.
+    formatEntityState: (stateObj, state) => {
+      const raw = state ?? stateObj.state;
+      const domain = String(stateObj.entity_id).split(".")[0];
+      const dc = stateObj.attributes?.device_class ?? "_";
+      const words = HA_STATE_WORDS[language] ?? HA_STATE_WORDS.en;
+      return words[domain]?.[dc]?.[raw] ?? words[domain]?._?.[raw] ?? raw;
+    },
   };
   // A home with lights, a speaker and battery sensors (the all-clear tips need them).
   if (/^allclear-(tip|many)/.test(variant)) {
@@ -1650,6 +1683,13 @@ function stateChoices(ids, states, language) {
   const numeric = ids.length > 0 && ids.every((id) => !!states[id]?.attributes?.unit_of_measurement || (states[id] && Number.isFinite(Number(states[id].state))));
   return { options, none_shared: Array.isArray(shared) && shared.length === 0, numeric, unit: units.size === 1 ? [...units][0] : null };
 }
+
+/** Home Assistant's own state translations (core binary_sensor and cover strings) the card asks hass for. */
+const HA_STATE_WORDS = {
+  en: { binary_sensor: { moisture: { on: "Wet", off: "Dry" }, door: { on: "Open", off: "Closed" }, _: { on: "On", off: "Off" } }, cover: { _: { closed: "Closed", open: "Open" } } },
+  lt: { binary_sensor: { moisture: { on: "Šlapias", off: "Sausas" }, door: { on: "Atidaryta", off: "Uždaryta" }, _: { on: "Įjungta", off: "Išjungta" } }, cover: { _: { closed: "Uždaryta", open: "Atidaryta" } } },
+  de: { binary_sensor: { moisture: { on: "Nass", off: "Trocken" }, door: { on: "Offen", off: "Geschlossen" }, _: { on: "An", off: "Aus" } }, cover: { _: { closed: "Geschlossen", open: "Offen" } } },
+};
 
 /**
  * QA 0.7.1 (stage: "This watch no longer exists." for every watch): the payload as the integration sends it. The

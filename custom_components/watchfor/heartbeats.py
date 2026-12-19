@@ -112,6 +112,7 @@ from .safety import SafetySensors
 from .watches import (
     PENDING_FIRST_CHECK,
     PENDING_NO_HOME,
+    PENDING_NOT_SEEN,
     PENDING_STARTING,
     PENDING_WAITING_SLOT,
     BackupEvaluator,
@@ -1308,9 +1309,19 @@ class HeartbeatManager:
         result = runner.result
         if result is None:
             return {"pending": PENDING_FIRST_CHECK}
+        evaluator = runner.evaluator
         return {
             "pending": result.pending or PENDING_FIRST_CHECK,
             "pending_until": result.until.isoformat() if result.until else None,
+            # 0.7.1 QA: which sensors aren't in Home Assistant yet, so the card
+            # says it in the user's language (the reason is Home Assistant's).
+            **(
+                {"pending_sensors": [evaluator.name_of(e) for e in evaluator.pending]}
+                if result.pending == PENDING_NOT_SEEN
+                and isinstance(evaluator, CustomEvaluator)
+                and evaluator.pending
+                else {}
+            ),
         }
 
     @staticmethod

@@ -4,7 +4,8 @@
  * so a Lithuanian user of an English server saw "Device health" beside "Home Assistant kompiuteris". A name the person
  * typed stays as typed (and WatchFor always gets the stored one).
  */
-import type { WfWatch } from "./types";
+import { formatEntityStateWord } from "./ha";
+import type { HomeAssistant, WfAlarmOffline, WfReading, WfWatch } from "./types";
 
 interface Names {
   /** A built-in check by its key (describe.py preset_*). */
@@ -13,6 +14,8 @@ interface Names {
   kinds: Record<string, string>;
   /** "leak sensors: {count}": what was found for a suggestion (discovery.py found_*). */
   found: Record<string, string>;
+  /** 0.7.1 QA: the integration's sentences the card says itself (describe.py): not seen yet, smoke detected. */
+  words: Record<string, string>;
 }
 
 // BEGIN NAMES: the integration's own words, kept equal by tests/test_v071_watch_names.py.
@@ -42,6 +45,13 @@ const NAMES: Record<string, Names> = {
       "doors": "door/window sensors: {count}",
       "garage": "garage doors: {count}",
       "problem": "appliance problem sensors: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Not in Home Assistant right now ({count}): {items}",
+      "and_more": "and {count} more",
+      "detected_smoke": "smoke detected",
+      "detected_carbon_monoxide": "CO detected",
+      "detected_gas": "gas detected"
     }
   },
   "lt": {
@@ -69,6 +79,13 @@ const NAMES: Record<string, Names> = {
       "doors": "durų/langų jutiklių: {count}",
       "garage": "garažo vartų: {count}",
       "problem": "prietaisų gedimo jutiklių: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Šiuo metu nėra Home Assistant ({count}): {items}",
+      "and_more": "ir dar {count}",
+      "detected_smoke": "aptikti dūmai",
+      "detected_carbon_monoxide": "aptiktas CO",
+      "detected_gas": "aptiktos dujos"
     }
   },
   "de": {
@@ -96,6 +113,13 @@ const NAMES: Record<string, Names> = {
       "doors": "Tür-/Fenstersensoren: {count}",
       "garage": "Garagentore: {count}",
       "problem": "Problemsensoren von Haushaltsgeräten: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Gerade nicht in Home Assistant ({count}): {items}",
+      "and_more": "und {count} weitere",
+      "detected_smoke": "Rauch erkannt",
+      "detected_carbon_monoxide": "CO erkannt",
+      "detected_gas": "Gas erkannt"
     }
   },
   "nl": {
@@ -123,6 +147,13 @@ const NAMES: Record<string, Names> = {
       "doors": "deur-/raamsensoren: {count}",
       "garage": "garagedeuren: {count}",
       "problem": "probleemsensoren van apparaten: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Nu niet in Home Assistant ({count}): {items}",
+      "and_more": "en nog {count}",
+      "detected_smoke": "rook gedetecteerd",
+      "detected_carbon_monoxide": "CO gedetecteerd",
+      "detected_gas": "gas gedetecteerd"
     }
   },
   "fr": {
@@ -150,6 +181,13 @@ const NAMES: Record<string, Names> = {
       "doors": "capteurs de porte/fenêtre : {count}",
       "garage": "portes de garage : {count}",
       "problem": "capteurs de panne d'appareil : {count}"
+    },
+    "words": {
+      "not_seen_yet": "Absents de Home Assistant pour l'instant ({count}) : {items}",
+      "and_more": "et {count} de plus",
+      "detected_smoke": "fumée détectée",
+      "detected_carbon_monoxide": "CO détecté",
+      "detected_gas": "gaz détecté"
     }
   },
   "pl": {
@@ -177,6 +215,13 @@ const NAMES: Record<string, Names> = {
       "doors": "czujniki drzwi/okien: {count}",
       "garage": "bramy garażowe: {count}",
       "problem": "czujniki problemów urządzeń AGD: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Chwilowo nie ma w Home Assistant ({count}): {items}",
+      "and_more": "i jeszcze {count}",
+      "detected_smoke": "wykryto dym",
+      "detected_carbon_monoxide": "wykryto CO",
+      "detected_gas": "wykryto gaz"
     }
   },
   "es": {
@@ -204,6 +249,13 @@ const NAMES: Record<string, Names> = {
       "doors": "sensores de puerta/ventana: {count}",
       "garage": "puertas de garaje: {count}",
       "problem": "sensores de avería de electrodomésticos: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Ahora no están en Home Assistant ({count}): {items}",
+      "and_more": "y {count} más",
+      "detected_smoke": "humo detectado",
+      "detected_carbon_monoxide": "CO detectado",
+      "detected_gas": "gas detectado"
     }
   },
   "pt": {
@@ -231,6 +283,13 @@ const NAMES: Record<string, Names> = {
       "doors": "sensores de porta/janela: {count}",
       "garage": "portas de garagem: {count}",
       "problem": "sensores de problema de eletrodomésticos: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Neste momento não estão no Home Assistant ({count}): {items}",
+      "and_more": "e mais {count}",
+      "detected_smoke": "fumo detetado",
+      "detected_carbon_monoxide": "CO detetado",
+      "detected_gas": "gás detetado"
     }
   },
   "pt-BR": {
@@ -258,6 +317,13 @@ const NAMES: Record<string, Names> = {
       "doors": "sensores de porta/janela: {count}",
       "garage": "portas de garagem: {count}",
       "problem": "sensores de problema de aparelhos: {count}"
+    },
+    "words": {
+      "not_seen_yet": "Fora do Home Assistant no momento ({count}): {items}",
+      "and_more": "e mais {count}",
+      "detected_smoke": "fumaça detectada",
+      "detected_carbon_monoxide": "CO detectado",
+      "detected_gas": "gás detectado"
     }
   }
 };
@@ -312,4 +378,55 @@ export function watchDisplayName(w: Pick<WfWatch, "id" | "name" | "kind">, langu
   }
   const kind = KIND_BY_NAME.get(name);
   return (kind ? suggestionName(kind, language) : null) ?? (typed || id);
+}
+
+/** "Freezer thermometer, Garage freezer and 2 more" (the integration's describe.join_items: five, then how many). */
+export function joinNames(list: readonly string[], language: string | undefined, limit = 5): string {
+  const shown = list.slice(0, limit).join(", ");
+  if (list.length <= limit) return shown;
+  const more = names(language).words.and_more;
+  return `${shown} ${more ? more.replace("{count}", String(list.length - limit)) : `+${list.length - limit}`}`;
+}
+
+/**
+ * 0.7.1 QA: "Not in Home Assistant right now (1): Freezer thermometer" in the user's language, from the sensors the
+ * watch waits for (`pending_sensors`); null when the integration didn't send them (its own sentence stands).
+ */
+export function notSeenYet(w: Pick<WfWatch, "pending" | "pending_sensors">, language: string | undefined): string | null {
+  const list = (w.pending_sensors ?? []).filter((x): x is string => typeof x === "string" && !!x.trim());
+  if (w.pending !== "not_seen_yet" || !list.length) return null;
+  const say = names(language).words.not_seen_yet;
+  return say ? say.replace("{count}", String(list.length)).replace("{items}", joinNames(list, language)) : null;
+}
+
+/** Binary sensors whose "on" Home Assistant words as a bare "Detected": the integration says what (describe.py). */
+const DETECTED = new Set(["smoke", "carbon_monoxide", "gas"]);
+
+/**
+ * 0.7.1 QA: a held alarm's reading in the user's language ("wet", "uždaryta", "-2 °C", "smoke detected"), worded
+ * here as the integration words it (describe.reading_word) but with the user's translations; null when nothing was
+ * kept (an alarm kept before 0.7.1, a private sensor): the integration's word stands.
+ */
+export function readingWord(
+  reading: WfReading | null | undefined,
+  entityId: string,
+  language: string | undefined,
+  format: (entityId: string, state: string, hint: { domain?: string | undefined; device_class?: string | undefined }) => string,
+): string | null {
+  const state = reading?.state ?? "";
+  const kind = reading?.kind ?? "";
+  if (!state || !kind) return null;
+  if (kind === "number") return reading?.unit ? `${state} ${reading.unit}` : state;
+  if (kind !== "state") return state;
+  const dc = reading?.device_class ?? "";
+  if (reading?.domain === "binary_sensor" && state === "on" && DETECTED.has(dc)) return names(language).words[`detected_${dc}`] ?? null;
+  const word = format(entityId, state, { domain: reading?.domain, device_class: dc || undefined });
+  // A state as a word in a sentence: "Wet" → "wet"; "UV", "OK" stay (describe.lower_state).
+  const two = word.slice(0, 2);
+  return two === two.toLocaleUpperCase(language) && two !== two.toLocaleLowerCase(language) ? word : word.charAt(0).toLocaleLowerCase(language) + word.slice(1);
+}
+
+/** A held alarm's reading in the user's language, with Home Assistant's own state words (cant-check's HeldWord). */
+export function heldWordFor(hass: HomeAssistant | undefined, language: string | undefined): (row: WfAlarmOffline) => string | null {
+  return (row) => readingWord(row.reading, row.entity_id, language, (id, state, hint) => formatEntityStateWord(hass, id, state, hint));
 }
