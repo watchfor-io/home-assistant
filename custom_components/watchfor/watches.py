@@ -485,6 +485,24 @@ class Evaluator(ABC):
         # how many (None: not known).
         self.released = False
         self.back: tuple[int, int] | None = None
+        # When Home Assistant had started (the manager sets it): only a
+        # reading reported after it is "back" (None: not started yet).
+        self.reported_after: datetime | None = None
+
+    def reported(self, state: State | None) -> bool:
+        """A real reading reported since Home Assistant started (0.7.1).
+
+        A value an integration restored at the start (RestoreEntity: a ZHA
+        sleepy device, its last state from before) proves nothing until the
+        device reports again: that one waits, up to the restart grace.
+        """
+        started = self.reported_after
+        return (
+            state is not None
+            and started is not None
+            and real_state(state)
+            and state.last_reported > started
+        )
 
     def inputs_back(self, now: datetime) -> tuple[int, int] | None:
         """After a restart: (back, of) what reported before it (0.7.1).
@@ -1455,9 +1473,10 @@ class DeviceHealthEvaluator(Evaluator):
     def inputs_back(self, now: datetime) -> tuple[int, int] | None:
         """The devices online before the restart that are back (0.7.1).
 
-        Back once one of its entities has had a real state again (not
-        unavailable, unknown or restored). Only devices still watched and
-        not ignored count; None before a first count (an upgrade).
+        Back once one of its entities (its battery too) has reported a real
+        state since Home Assistant started: a restored one doesn't count.
+        Only devices still watched and not ignored count; None before a
+        first count (an upgrade).
         """
         before = self._online_before
         if before is None:
@@ -1474,10 +1493,15 @@ class DeviceHealthEvaluator(Evaluator):
             ):
                 continue
             watched.add(device_id)
-            if device_id in self._missing and real_state(
+            if device_id in self._missing and self.reported(
                 self.hass.states.get(entity_id)
             ):
                 self._missing.discard(device_id)
+        # A sleepy sensor's battery is often what it reports first.
+        for entity_id, (device_id, _) in self._batteries.items():
+            if device_id in watched and device_id in self._missing:
+                if self.reported(self.hass.states.get(entity_id)):
+                    self._missing.discard(device_id)
         return len(watched - self._missing), len(watched)
 
     def _remember_online(self, online: set[str], offline: dict[str, datetime]) -> None:
@@ -1823,7 +1847,8 @@ class DeviceHealthEvaluator(Evaluator):
             offline = all(s.state in bad_states for s in states)
             if any(real_state(s) for s in states):
                 online_now.add(device_id)
-                missing.discard(device_id)
+                if any(self.reported(s) for s in states):
+                    missing.discard(device_id)
             if not offline:
                 self._offline_before.pop(device_id, None)
             if device_id in self.snoozed_devices:
@@ -3788,9 +3813,10 @@ class CustomEvaluator(Evaluator):
     def inputs_back(self, now: datetime) -> tuple[int, int] | None:
         """The sensors it checks that reported before the restart, and how many are back.
 
-        Back once it has had a real reading again. One unavailable or gone
-        since before the start (its clock is kept) is no reason to wait;
-        neither is one ignored or turned off.
+        Back once it has reported a real reading since Home Assistant started
+        (a restored value doesn't count). One unavailable or gone since
+        before the start (its clock is kept) is no reason to wait; neither
+        is one ignored or turned off.
         """
         booted = self.booted_at
         if booted is None:
@@ -3808,7 +3834,7 @@ class CustomEvaluator(Evaluator):
             e for e in self.watched() - skip if sensor_status(self.hass, e) != DISABLED
         }
         for entity_id in inputs - self._seen_back:
-            if real_state(self.hass.states.get(entity_id)):
+            if self.reported(self.hass.states.get(entity_id)):
                 self._seen_back.add(entity_id)
         return len(inputs & self._seen_back), len(inputs)
 

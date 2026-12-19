@@ -726,8 +726,10 @@ class _Carry:
     booted_at: datetime | None = None
     hold_until: datetime | None = None
     tracks: dict[str, _Track] = field(default_factory=dict)
-    # 0.7.1: the watches whose start hold ended early (what they read is back).
+    # 0.7.1: the watches whose start hold ended early (what they read is back),
+    # and when Home Assistant had started (what reported since is back).
     released: set[str] = field(default_factory=set)
+    ha_started_at: datetime | None = None
 
 
 # The entries' carried state between unload and setup (a reload).
@@ -817,6 +819,7 @@ class HomeChannel:
             if manager.booted_at is None:
                 manager.booted_at = self._carried.booted_at
             manager.released = set(self._carried.released)
+            manager.ha_started_at = self._carried.ha_started_at
         self._store: Store[dict[str, Any]] = Store(
             self.hass, STORE_VERSION, f"{DOMAIN}.home_{self.entry.entry_id}"
         )
@@ -1089,6 +1092,7 @@ class HomeChannel:
             hold_until=self._start_until(dt_util.utcnow()),
             tracks={k: replace(t) for k, t in self._tracks.items()},
             released=set(self.manager.released),
+            ha_started_at=self.manager.ha_started_at,
         )
 
     def _save(self) -> None:

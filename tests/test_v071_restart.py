@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EntityCategory
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
@@ -137,6 +137,11 @@ def health_entry() -> MockConfigEntry:
     )
 
 
+def before_restart(freezer: FrozenDateTimeFactory) -> None:
+    """The clock before the restart: states set now are from the last run."""
+    freezer.move_to(NOW - timedelta(minutes=5))
+
+
 async def restart(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory, entry: MockConfigEntry
 ) -> Any:
@@ -194,6 +199,7 @@ async def test_all_devices_back_ends_the_hold_early(
     owner: MockConfigEntry,
 ) -> None:
     """Every device online before is back at +2 min: judged then, not at +15."""
+    before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
     for _, entity_id in made:
         hass.states.async_set(entity_id, "unavailable")
@@ -249,6 +255,7 @@ async def test_a_device_offline_before_is_judged_at_once(
     owner: MockConfigEntry,
 ) -> None:
     """Offline for two days before the restart: offline at the early end, never OK."""
+    before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
     for _, entity_id in made:
         hass.states.async_set(entity_id, "off")
@@ -273,7 +280,15 @@ async def test_a_device_offline_before_is_judged_at_once(
     item = next(i for i in runner.result.items if i.name == "Shed plug")
     assert item.since == NOW - timedelta(days=2)
     assert "device_health" not in manager.released
+    # The others read as before the restart, but haven't reported since.
     await at(hass, freezer, NOW + timedelta(seconds=61))
+    assert "device_health" not in manager.released
+    assert runner.evaluator is not None
+    assert runner.evaluator.back == (0, 3)
+    freezer.move_to(NOW + timedelta(seconds=90))
+    for _, entity_id in made:
+        hass.states.async_set(entity_id, "off")
+    await at(hass, freezer, NOW + timedelta(seconds=121))
     assert runner.result.ok is False
     assert "device_health" in manager.released
     reports = statuses(home_ping)
@@ -281,7 +296,6 @@ async def test_a_device_offline_before_is_judged_at_once(
     assert all(s.get("devices_offline") != "ok" for s in reports)
     assert reports[-1]["devices_offline"] == "problem"
     # Still offline: its clock is kept for the next restart.
-    assert runner.evaluator is not None
     assert runner.evaluator.memory.data["offline"] == {
         gone_id: (NOW - timedelta(days=2)).isoformat()
     }
@@ -301,7 +315,10 @@ async def test_a_sleepy_sensor_holds_until_the_grace(
 
     A check that was a problem never says OK meanwhile.
     """
+    before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
+    # Unavailable from the start (as Home Assistant comes up).
+    freezer.move_to(NOW)
     for _, entity_id in made:
         hass.states.async_set(entity_id, "unavailable")
     entry = health_entry()
@@ -310,6 +327,7 @@ async def test_a_sleepy_sensor_holds_until_the_grace(
     manager.home._tracks["devices_offline"] = _Track(status=STATUS_PROBLEM, since=NOW)
     runner = manager.runners["device_health"]
     count = len(sent(home_ping))
+    freezer.move_to(NOW + timedelta(seconds=30))
     for _, entity_id in made[:2]:
         hass.states.async_set(entity_id, "off")
     await at(hass, freezer, NOW + timedelta(seconds=121))
@@ -350,6 +368,7 @@ async def test_the_first_minute_is_held_even_when_all_is_back(
     owner: MockConfigEntry,
 ) -> None:
     """Everything back at +10 s: still held until a minute after the start."""
+    before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
     for _, entity_id in made:
         hass.states.async_set(entity_id, "unavailable")
@@ -358,9 +377,9 @@ async def test_the_first_minute_is_held_even_when_all_is_back(
     manager = await restart(hass, freezer, entry)
     manager.home._tracks["devices_offline"] = _Track(status=STATUS_PROBLEM, since=NOW)
     runner = manager.runners["device_health"]
+    freezer.move_to(NOW + timedelta(seconds=10))
     for _, entity_id in made:
         hass.states.async_set(entity_id, "off")
-    freezer.move_to(NOW + timedelta(seconds=10))
     await manager._evaluate(runner)
     assert runner.result is not None
     assert runner.result.ok is None
@@ -391,6 +410,7 @@ async def test_a_reload_inside_the_hold_keeps_the_count_and_the_max(
     The end at the latest stays the start's; a watch whose hold already
     ended stays judged.
     """
+    before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
     for _, entity_id in made:
         hass.states.async_set(entity_id, "unavailable")
@@ -401,12 +421,14 @@ async def test_a_reload_inside_the_hold_keeps_the_count_and_the_max(
     )
     remember(hass_storage, entry, [d for d, _ in made])
     manager = await restart(hass, freezer, entry)
+    freezer.move_to(NOW + timedelta(seconds=30))
     for _, entity_id in made[:2]:
         hass.states.async_set(entity_id, "off")
+    hass.states.async_set(FREEZER_ENTITY, "-18", {"unit_of_measurement": "°C"})
     await at(hass, freezer, NOW + timedelta(seconds=121))
     assert manager.runners["device_health"].evaluator is not None
     assert manager.runners["device_health"].evaluator.back == (2, 3)
-    # The freezer watch's sensor was there all along: its hold is over.
+    # The freezer watch's sensor reported again: its hold is over.
     assert WATCH_KEY in manager.released
     before = shown(hass, entry, "device_health")
     freezer.move_to(NOW + timedelta(minutes=3))
@@ -417,6 +439,8 @@ async def test_a_reload_inside_the_hold_keeps_the_count_and_the_max(
     await hass.async_block_till_done(wait_background_tasks=True)
     manager = entry.runtime_data.heartbeats
     assert manager.booted_at == NOW
+    # When Home Assistant started goes on too: what reported since is back.
+    assert manager.ha_started_at == NOW
     assert WATCH_KEY in manager.released
     runner = manager.runners["device_health"]
     assert runner.result is not None
@@ -431,10 +455,133 @@ async def test_a_reload_inside_the_hold_keeps_the_count_and_the_max(
     assert isinstance(freezer_watch, CustomEvaluator)
     assert freezer_watch.booted_at is None
     # The last one comes back: judged at once.
+    freezer.move_to(NOW + timedelta(minutes=3, seconds=30))
     hass.states.async_set(made[2][1], "off")
     await at(hass, freezer, NOW + timedelta(minutes=4, seconds=1))
     assert runner.result.ok is True
     assert "device_health" in manager.released
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def restart_restored(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    entities: list[str],
+) -> Any:
+    """A start where the integrations load after WatchFor and restore states.
+
+    Like ZHA's sleepy devices (RestoreEntity): their last values, "available",
+    written while Home Assistant starts, before any device reported.
+    """
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to(NOW)
+    hass.set_state(CoreState.starting)
+    await setup_entry(hass, entry)
+    freezer.move_to(NOW + timedelta(seconds=20))
+    for entity_id in entities:
+        hass.states.async_set(entity_id, "off")
+    freezer.move_to(NOW + timedelta(seconds=30))
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    manager = entry.runtime_data.heartbeats
+    assert manager.ha_started_at == NOW + timedelta(seconds=30)
+    return manager
+
+
+async def test_a_restored_value_waits_until_the_grace(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    owner: MockConfigEntry,
+) -> None:
+    """Restored at the start and never reported again: held until the grace.
+
+    Then judged as it reads (its integration says it's there).
+    """
+    before_restart(freezer)
+    made = [add_device(hass, owner, name) for name in DEVICES]
+    for _, entity_id in made:
+        hass.states.async_set(entity_id, "unavailable")
+    entry = health_entry()
+    remember(hass_storage, entry, [d for d, _ in made])
+    manager = await restart_restored(hass, freezer, entry, [e for _, e in made])
+    manager.home._tracks["devices_offline"] = _Track(status=STATUS_PROBLEM, since=NOW)
+    runner = manager.runners["device_health"]
+    assert runner.result is not None
+    assert runner.result.ok is None
+    count = len(sent(home_ping))
+    # Two report again; the sleepy one only reads as it was restored.
+    freezer.move_to(NOW + timedelta(seconds=90))
+    for _, entity_id in made[:2]:
+        hass.states.async_set(entity_id, "off")
+    await at(hass, freezer, NOW + timedelta(minutes=5, seconds=1))
+    assert runner.result.ok is None
+    assert runner.evaluator is not None
+    assert runner.evaluator.back == (2, 3)
+    assert "device_health" not in manager.released
+    await at(hass, freezer, NOW + GRACE + timedelta(seconds=1))
+    assert runner.result.ok is True
+    assert "device_health" not in manager.released
+    reports = statuses(home_ping, count)
+    assert all(s["devices_offline"] != "ok" for s in reports[:-1])
+    assert reports[-1]["devices_offline"] == "ok"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_restored_device_that_reports_is_back(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    owner: MockConfigEntry,
+) -> None:
+    """The same, but it reports after the start (here its battery): back, judged then."""
+    before_restart(freezer)
+    made = [add_device(hass, owner, name) for name in DEVICES]
+    sleepy_id = made[2][0]
+    battery = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "sensor",
+            "fake_zigbee",
+            "garden_battery",
+            device_id=sleepy_id,
+            config_entry=owner,
+            original_device_class="battery",
+            entity_category=EntityCategory.DIAGNOSTIC,
+        )
+        .entity_id
+    )
+    for _, entity_id in made:
+        hass.states.async_set(entity_id, "unavailable")
+    hass.states.async_set(battery, "80")
+    entry = health_entry()
+    remember(hass_storage, entry, [d for d, _ in made])
+    manager = await restart_restored(
+        hass, freezer, entry, [*(e for _, e in made), battery]
+    )
+    runner = manager.runners["device_health"]
+    freezer.move_to(NOW + timedelta(seconds=90))
+    for _, entity_id in made[:2]:
+        hass.states.async_set(entity_id, "off")
+    await at(hass, freezer, NOW + timedelta(minutes=2, seconds=1))
+    assert runner.evaluator is not None
+    assert runner.evaluator.back == (2, 3)
+    # The sleepy sensor wakes up: its battery reports (its motion sensor not).
+    freezer.move_to(NOW + timedelta(minutes=2, seconds=30))
+    hass.states.async_set(battery, "79")
+    await at(hass, freezer, NOW + timedelta(minutes=3, seconds=1))
+    assert runner.result is not None
+    assert runner.result.ok is True
+    assert "device_health" in manager.released
+    assert statuses(home_ping)[-1]["devices_offline"] == "ok"
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -447,6 +594,7 @@ async def test_without_a_count_the_old_hold_stays(
     owner: MockConfigEntry,
 ) -> None:
     """The first restart after the update (nothing counted yet): as before."""
+    before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
     for _, entity_id in made:
         hass.states.async_set(entity_id, "off")
@@ -474,9 +622,10 @@ async def test_without_a_count_the_old_hold_stays(
 
 
 async def test_device_health_memory_and_ignored_devices(
-    hass: HomeAssistant, owner: MockConfigEntry
+    hass: HomeAssistant, owner: MockConfigEntry, freezer: FrozenDateTimeFactory
 ) -> None:
     """The count is read with care; ignored devices are no reason to wait."""
+    before_restart(freezer)
     made = [add_device(hass, owner, name) for name in DEVICES]
     evaluator = DeviceHealthEvaluator(
         hass,
@@ -484,6 +633,8 @@ async def test_device_health_memory_and_ignored_devices(
         "Device health",
         {"snoozed_devices": {made[0][0]: "until_back"}},
     )
+    # As restored while Home Assistant started: no report (not started yet).
+    hass.states.async_set(made[1][1], "off")
     data = evaluator._clean_memory(
         {"online": [made[1][0], 5, made[2][0]], "offline": {made[0][0]: "nope"}}
     )
@@ -491,6 +642,10 @@ async def test_device_health_memory_and_ignored_devices(
     assert data["offline"] == {}
     assert evaluator._offline_before == {}
     assert evaluator.inputs_back(NOW) == (0, 2)
+    evaluator.reported_after = NOW
+    assert evaluator.inputs_back(NOW) == (0, 2)
+    # It reports after the start: back.
+    freezer.move_to(NOW + timedelta(seconds=20))
     hass.states.async_set(made[1][1], "off")
     assert evaluator.inputs_back(NOW) == (1, 2)
     # Seen back once counts, even if it drops again.
@@ -527,9 +682,13 @@ async def test_device_health_memory_and_ignored_devices(
 
 
 async def test_a_custom_watch_waits_for_its_sensors_that_reported(
-    hass: HomeAssistant,
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Only the sensors that reported before; one down before, ignored or off: no wait."""
+    """Only the sensors that reported before; one down before, ignored or off: no wait.
+
+    A sensor whose value was only restored at the start waits for a report.
+    """
+    before_restart(freezer)
     registry = er.async_get(hass)
     ids = [
         registry.async_get_or_create(
@@ -538,8 +697,10 @@ async def test_a_custom_watch_waits_for_its_sensors_that_reported(
         for n in range(5)
     ]
     registry.async_update_entity(ids[4], disabled_by=er.RegistryEntryDisabler.USER)
-    for entity_id in ids[:4]:
+    for entity_id in ids[:3]:
         hass.states.async_set(entity_id, "unavailable")
+    # Restored by its integration while Home Assistant started.
+    hass.states.async_set(ids[3], "off")
     spec = WatchSpec.from_dict(
         {
             "id": "doors",
@@ -554,6 +715,7 @@ async def test_a_custom_watch_waits_for_its_sensors_that_reported(
     # Not set up while Home Assistant started: nothing to wait for.
     assert evaluator.inputs_back(NOW) is None
     evaluator.booted_at = NOW
+    evaluator.reported_after = NOW
     evaluator.missing_after = NOW + GRACE
     # Unavailable since before the start (its clock kept), one ignored.
     evaluator.unavailable_since = {
@@ -563,7 +725,11 @@ async def test_a_custom_watch_waits_for_its_sensors_that_reported(
     evaluator.ignored_sensors = {ids[2]}
     evaluator.evaluate(NOW + timedelta(seconds=10))
     assert evaluator.back == (0, 2)
+    freezer.move_to(NOW + timedelta(seconds=20))
     hass.states.async_set(ids[0], "off")
+    evaluator.evaluate(NOW + timedelta(seconds=25))
+    assert evaluator.back == (1, 2)
+    # The restored one reports (the same value): back too.
     hass.states.async_set(ids[3], "off")
     evaluator.evaluate(NOW + timedelta(seconds=30))
     assert evaluator.back == (2, 2)
@@ -590,6 +756,7 @@ async def test_a_held_watch_says_how_many_sensors_are_back(
 
     Once it reads again (and a minute is over) the verdict goes at once.
     """
+    before_restart(freezer)
     hass.states.async_set(FREEZER_ENTITY, "unknown")
     entry = make_config_entry(options=entry_options(**{CONF_PRESETS: {"alive": True}}))
     manager = await restart(hass, freezer, entry)

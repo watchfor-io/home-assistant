@@ -305,6 +305,9 @@ class HeartbeatManager:
         # 0.7.1: the watches whose start hold ended early (what they read is
         # back); a reload inside the hold keeps it (the home carries it).
         self.released: set[str] = set()
+        # When Home Assistant had started: only a reading reported after it
+        # is "back" (a restored value isn't). The home carries it too.
+        self.ha_started_at: datetime | None = None
         # Sensors that left Home Assistant (0.5.0).
         self.gone = GoneSensors(self)
         # 0.7: a watch turned OK: read WatchFor again soon (its incident closes).
@@ -429,6 +432,8 @@ class HeartbeatManager:
         )
         for key, spec in self._enabled_keys().items():
             evaluator = self._evaluator(key, spec)
+            if evaluator is not None:
+                evaluator.reported_after = self.ha_started_at
             runner = Runner(
                 key=key,
                 name=watch_name(self.hass, spec.name)
@@ -580,6 +585,13 @@ class HeartbeatManager:
 
     @callback
     def _on_started(self, _: HomeAssistant) -> None:
+        if self.ha_started_at is None:
+            # 0.7.1: what reports from now on is back after a restart; a
+            # value restored while Home Assistant started is not.
+            self.ha_started_at = dt_util.utcnow()
+        for runner in self.runners.values():
+            if runner.evaluator is not None:
+                runner.evaluator.reported_after = self.ha_started_at
         self._background(self._first_round(), "watchfor first heartbeat round")
 
     @callback

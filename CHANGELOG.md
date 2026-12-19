@@ -32,7 +32,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   health, the Zigbee coordinator and your watches no longer wait the whole
   restart grace (15 minutes by default) before they judge. They judge as
   soon as every device or sensor that was online before the restart reports
-  again, at the earliest one minute after the start, so most homes get a
+  again (a value only restored from before the restart doesn't count), at
+  the earliest one minute after the start, so most homes get a
   verdict within 1–3 minutes. The grace is now only the longest wait: a
   sleepy battery sensor that takes longer is waited for until then, and
   after the grace only the devices still missing count as offline. A device
