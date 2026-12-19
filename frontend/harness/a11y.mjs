@@ -58,7 +58,18 @@ const V071 = {
   v2servererror: "&scenario=owner&variant=allok&servers=1",
   v2serverdenied: "&scenario=owner&variant=allok&servers=1&serversdenied=1",
 };
-Object.assign(V065, V070, V070ONE, V071);
+// 0.7.1: the watch editor (as opened, a field wrong, the sensor search open, saved with Undo, read-only).
+const V071E = {
+  v2editor: "&scenario=owner",
+  v2editorerr: "&scenario=owner",
+  v2editorlist: "&scenario=owner",
+  v2editorsaved: "&scenario=owner",
+  v2editorro: "&scenario=owner&admin=0",
+  // The state select: "Other value…" with its text, and sensors that share no state (said so, typed).
+  v2editorother: "&scenario=owner",
+  v2editornone: "&scenario=owner",
+};
+Object.assign(V065, V070, V070ONE, V071, V071E);
 for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -173,6 +184,38 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
     if (view === "v2sysrows") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
       await page.waitForTimeout(600);
+    }
+    if (view.startsWith("v2editor")) {
+      const hh = page.locator("watchfor-panel-card").nth(2);
+      await hh.locator("button.wtile", { hasText: "Water leak" }).first().click();
+      await page.waitForTimeout(500);
+      await hh.locator("watchfor-detail").getByRole("button", { name: view === "v2editorro" ? "See its settings" : "Edit this watch" }).click();
+      await page.waitForTimeout(600);
+      const ed = hh.locator("watchfor-settings dialog watchfor-watch-editor");
+      if (view === "v2editorerr") {
+        await ed.locator("#we-name").fill("");
+        await ed.getByRole("button", { name: "Save" }).click();
+        await page.waitForTimeout(300);
+      }
+      if (view === "v2editorlist") {
+        await ed.locator("#we-add").fill("leak");
+        await page.waitForTimeout(200);
+      }
+      if (view === "v2editorother") {
+        await ed.locator("#we-value").selectOption({ label: "Other value…" });
+        await ed.locator("#we-value-other").fill("moist");
+        await page.waitForTimeout(200);
+      }
+      if (view === "v2editornone") {
+        await ed.locator("#we-add").fill("washing machine status");
+        await ed.locator("#we-list [role=option]").first().click();
+        await page.waitForTimeout(500);
+      }
+      if (view === "v2editorsaved") {
+        await ed.locator("#we-for_minutes").fill("5");
+        await ed.getByRole("button", { name: "Save" }).click();
+        await page.waitForTimeout(400);
+      }
     }
     if (view === "v2moretip") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.more-names").click();

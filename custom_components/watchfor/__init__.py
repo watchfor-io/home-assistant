@@ -86,6 +86,7 @@ from .home import (
     async_remove_home_store,
     async_stop_home_pinger,
 )
+from .quiet import async_quiet_reload, async_schedule_settle
 from .restarts import async_remove_restarts
 from .runtime import WatchForRuntime
 from .safety import ISSUE_PREFIX as SAFETY_ISSUE_PREFIX
@@ -184,6 +185,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
     # outage, a 429, a revoked key or an expired sign-in never stops it (and
     # never looks like "Home Assistant offline"). It survives setup retries.
     async_ensure_home_pinger(hass, entry)
+    # A quiet reload: what didn't come back is settled in two minutes.
+    async_schedule_settle(hass, entry.entry_id)
     client = async_build_client(hass, entry)
     try:
         identity = await client.get_me()
@@ -283,7 +286,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
     @callback
     def config_updated(_: Event[Any]) -> None:
         if hass.config.language != language:
-            hass.config_entries.async_schedule_reload(entry.entry_id)
+            async_quiet_reload(hass, entry.entry_id)
 
     entry.async_on_unload(
         hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, config_updated)

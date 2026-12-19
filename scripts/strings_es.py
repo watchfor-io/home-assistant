@@ -1467,5 +1467,9 @@ _flow["abort"]["reconnect_reconfigure"] = (
 )
 S["config"]["step"].pop("reauth_home")
 
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Escribe un número, como 20 o 4,5."
+S["options"]["error"]["value_required"] = "Rellena este campo."
+
 if __name__ == "__main__":
     write_language("es", S)

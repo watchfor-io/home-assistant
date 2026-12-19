@@ -1163,6 +1163,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     return undo;
   };
   const listeners = new Set();
+  // 0.7.1: watches of your own as saved from the editor (by id).
+  const edited = new Map();
 
   function mutate() {
     const t = now();
@@ -1305,6 +1307,54 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         if (new URLSearchParams(location.search).get("nostats") === "1") return Promise.resolve({});
         return new Promise((res) => setTimeout(() => res(hostStats(msg.statistic_ids, hostKind)), 120));
       }
+      // 0.7.1: a watch of your own, read and saved from the panel's editor (?watchget=fail: it can't be read).
+      if (msg.type === "watchfor/watches/get") {
+        state.watchGets = [...(state.watchGets ?? []), msg];
+        if (qs.get("watchget") === "fail") return Promise.reject({ code: "home_assistant_error", message: "WatchFor isn't loaded" });
+        const found = customWatch(entries, msg.watch_id);
+        if (!found) return Promise.reject({ code: "not_found", message: "No such watch" });
+        const cfg = editedWatch(found.w, edited);
+        const readOnly = access === "read";
+        return new Promise((res) =>
+          setTimeout(
+            () =>
+              res({
+                entry_id: found.e.entry_id,
+                watch: cfg,
+                choices: EDIT_CHOICES,
+                can_edit: admin && !readOnly,
+                reason: !admin ? "admin_only" : readOnly ? "read_only" : null,
+                entities: (cfg.target.entity_id ?? []).map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? id })),
+                states: stateChoices(cfg.target.entity_id ?? [], hass.states, language),
+              }),
+            120,
+          ),
+        );
+      }
+      // What the editor's chosen sensors can be (asked again whenever they change).
+      if (msg.type === "watchfor/watches/states") {
+        state.watchStates = [...(state.watchStates ?? []), msg];
+        const ids = msg.target?.entity_id ?? [];
+        return new Promise((res) =>
+          setTimeout(() => res({ entities: ids.map((id) => ({ entity_id: id, name: hass.states[id]?.attributes?.friendly_name ?? id })), ...stateChoices(ids, hass.states, language) }), 80),
+        );
+      }
+      if (msg.type === "watchfor/watches/update") {
+        state.watchUpdates = [...(state.watchUpdates ?? []), msg];
+        if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        if (access === "read") return Promise.reject({ code: "read_only", message: "The WatchFor connection is read-only" });
+        const found = customWatch(entries, msg.watch_id);
+        if (!found) return Promise.reject({ code: "not_found", message: "No such watch" });
+        const { watch, errors } = checkWatch({ ...editedWatch(found.w, edited), ...msg.watch, id: found.w.id });
+        if (Object.keys(errors).length) return new Promise((res) => setTimeout(() => res({ saved: false, errors }), 150));
+        edited.set(found.w.id, watch);
+        // The integration reloads quietly: the watch's new name (and how urgent) come with the next status.
+        found.w.name = watch.name;
+        found.w.severity = watch.severity;
+        entries = JSON.parse(JSON.stringify(entries));
+        setTimeout(() => listeners.forEach((l) => l()), 300);
+        return new Promise((res) => setTimeout(() => res({ saved: true, watch }), 150));
+      }
       // 0.6.5: the watches dialog.
       if (msg.type === "watchfor/watches/catalog") {
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
@@ -1436,6 +1486,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     hass.states["sensor.front_door_battery"] = { entity_id: "sensor.front_door_battery", state: "76", attributes: { device_class: "battery", friendly_name: "Front door battery" } };
   }
   if (hostKind) Object.assign(hass.states, hostSensorStates(entries[0]?.host));
+  // 0.7.1: the sensors and automations the watch editor finds ("Add a sensor"), an area and a device it names.
+  Object.assign(hass.states, EDITOR_STATES);
+  hass.areas = { basement: { area_id: "basement", name: "Basement" } };
+  hass.devices = { "dev-garage-door": { id: "dev-garage-door", name: "Garage door opener", name_by_user: null } };
   for (const e of entries) {
     for (const m of e.monitors) if (m.entity_id) {
       hass.states[m.entity_id] = { entity_id: m.entity_id, state: m.status === "down" ? "on" : "off", attributes: { friendly_name: m.name } };
@@ -1443,6 +1497,168 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
   }
   return { hass, state, push: () => { mutate(); listeners.forEach((l) => l()); } };
+}
+
+/* ------------------------------------------------------------------ */
+/* 0.7.1: the watch editor (the integration's watch_edit.py: the settings it keeps, its checks). */
+
+const st = (id, state, name, extra = {}) => ({ entity_id: id, state, attributes: { friendly_name: name, ...extra } });
+const EDITOR_STATES = Object.fromEntries(
+  [
+    st("binary_sensor.bathroom_leak_water_leak", "off", "Bathroom leak sensor", { device_class: "moisture" }),
+    st("binary_sensor.kitchen_leak_water_leak", "off", "Kitchen leak sensor", { device_class: "moisture" }),
+    st("binary_sensor.boiler_room_leak_water_leak", "off", "Boiler room leak sensor", { device_class: "moisture" }),
+    st("binary_sensor.water_leak_2_water_leak", "off", "Water leak 2", { device_class: "moisture" }),
+    st("binary_sensor.hallway_smoke_smoke", "off", "Hallway smoke detector", { device_class: "smoke" }),
+    st("binary_sensor.front_door_contact", "off", "Front door", { device_class: "door" }),
+    st("binary_sensor.back_door_contact", "off", "Back door", { device_class: "door" }),
+    st("binary_sensor.washing_machine_problem", "off", "Washing machine problem", { device_class: "problem" }),
+    st("sensor.garage_freezer_temperature", "-18.4", "Garage freezer temperature", { device_class: "temperature", unit_of_measurement: "°C" }),
+    st("sensor.attic_humidity", "54", "Attic humidity", { device_class: "humidity", unit_of_measurement: "%" }),
+    st("sensor.washing_machine_status", "idle", "Washing machine status", { device_class: "enum", options: ["idle", "washing", "rinsing", "spinning", "finished", "error"] }),
+    st("sensor.router_wan_status", "connected", "Router internet"),
+    st("automation.nightly_backup", "on", "Nightly backup"),
+    st("automation.water_the_garden", "on", "Water the garden"),
+  ].map((x) => [x.entity_id, x]),
+);
+const EDIT_CHOICES = {
+  conditions: ["unavailable", "below", "above", "state_is", "state_not", "stale", "attribute_is", "happens_by"],
+  severities: ["warning", "critical"],
+  gone_actions: ["default", "critical", "warning", "notify"],
+  triggers: ["automation", "state", "event"],
+  stale_bases: ["last_reported", "last_updated", "last_changed"],
+};
+const EDIT_DEFAULTS = { condition: "unavailable", target: {}, integration: "", value: "", attribute: "", for_minutes: 0, stale_hours: 24, stale_basis: "last_reported", deadline: "07:00", trigger: "state", event_type: "", severity: "warning", gone_action: "default" };
+// The demo homes' watches of your own, as Configure › Add a watch keeps them.
+const EDIT_WATCHES = {
+  water: { condition: "state_is", value: "on", severity: "critical", target: { entity_id: ["binary_sensor.bathroom_leak_water_leak", "binary_sensor.kitchen_leak_water_leak"], area_id: ["basement"] } },
+  smoke: { condition: "state_is", value: "on", severity: "critical", gone_action: "critical", target: { entity_id: ["binary_sensor.hallway_smoke_smoke"] } },
+  door: { condition: "state_is", value: "on", for_minutes: 10, target: { entity_id: ["binary_sensor.front_door_contact", "binary_sensor.back_door_contact"], device_id: ["dev-garage-door"] } },
+  appliance: { condition: "state_is", value: "on", target: { entity_id: ["binary_sensor.washing_machine_problem"] } },
+  freezer: { condition: "above", value: "-12", for_minutes: 20, target: { entity_id: ["sensor.garage_freezer_temperature"] } },
+  "w-garage": { condition: "below", value: "20", target: { entity_id: ["sensor.garage_door_battery"] } },
+};
+
+// Home Assistant's words for the states (the integration sends them in its language).
+const STATE_WORDS = {
+  moisture: { en: ["Wet", "Dry"], lt: ["Šlapias", "Sausas"], de: ["Nass", "Trocken"] },
+  door: { en: ["Open", "Closed"], lt: ["Atidaryta", "Uždaryta"], de: ["Offen", "Geschlossen"] },
+  smoke: { en: ["Detected", "Clear"], lt: ["Aptikta", "Švaru"], de: ["Erkannt", "Frei"] },
+  problem: { en: ["Problem", "OK"], lt: ["Problema", "Gerai"], de: ["Problem", "OK"] },
+  default: { en: ["On", "Off"], lt: ["Įjungta", "Išjungta"], de: ["An", "Aus"] },
+};
+const ENUM_WORDS = {
+  en: { idle: "Idle", washing: "Washing", rinsing: "Rinsing", spinning: "Spinning", finished: "Finished", error: "Error" },
+  lt: { idle: "Neveikia", washing: "Skalbia", rinsing: "Skalauja", spinning: "Gręžia", finished: "Baigta", error: "Klaida" },
+  de: { idle: "Leerlauf", washing: "Waschen", rinsing: "Spülen", spinning: "Schleudern", finished: "Fertig", error: "Fehler" },
+};
+
+/** watch_edit.async_state_choices: the states every sensor shares, labelled ("Wet / Open" for a mix). */
+function stateChoices(ids, states, language) {
+  const lang = ["lt", "de"].includes(language) ? language : "en";
+  const known = (id) => {
+    const domain = id.split(".")[0];
+    const opts = states[id]?.attributes?.options;
+    if (Array.isArray(opts) && opts.length) return opts;
+    return ["binary_sensor", "automation", "switch", "input_boolean"].includes(domain) ? ["on", "off"] : null;
+  };
+  const label = (id, raw) => {
+    const attrs = states[id]?.attributes ?? {};
+    if (attrs.device_class === "enum") return ENUM_WORDS[lang][raw] ?? raw;
+    const words = (STATE_WORDS[attrs.device_class] ?? STATE_WORDS.default)[lang];
+    return raw === "on" ? words[0] : raw === "off" ? words[1] : raw;
+  };
+  let shared = null;
+  for (const id of ids) {
+    const k = known(id);
+    if (k === null) {
+      shared = null;
+      break;
+    }
+    shared = shared === null ? [...k] : shared.filter((x) => k.includes(x));
+  }
+  const options = (shared ?? []).map((raw) => ({ value: raw, label: [...new Set(ids.map((id) => label(id, raw)))].slice(0, 3).join(" / ") }));
+  const units = new Set(ids.map((id) => states[id]?.attributes?.unit_of_measurement).filter(Boolean));
+  const numeric = ids.length > 0 && ids.every((id) => !!states[id]?.attributes?.unit_of_measurement || (states[id] && Number.isFinite(Number(states[id].state))));
+  return { options, none_shared: Array.isArray(shared) && shared.length === 0, numeric, unit: units.size === 1 ? [...units][0] : null };
+}
+
+function customWatch(entries, id) {
+  for (const e of entries) for (const w of e.watches ?? []) if (w.id === id && w.kind === "custom") return { e, w };
+  return null;
+}
+
+function editedWatch(w, edited) {
+  return { ...EDIT_DEFAULTS, ...(EDIT_WATCHES[w.id] ?? {}), ...(edited.get(w.id) ?? {}), id: w.id, name: edited.get(w.id)?.name ?? w.name };
+}
+
+/** watch_edit.check_watch: the settings as kept, and what is wrong ({field: code}). */
+function checkWatch(f) {
+  const errors = {};
+  const num = (v) => {
+    const n = Number(String(v ?? "").trim().replace(",", "."));
+    return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null;
+  };
+  const name = String(f.name ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, 80);
+  if (!name) errors.name = "name_required";
+  const condition = String(f.condition ?? "");
+  if (!EDIT_CHOICES.conditions.includes(condition)) errors.condition = "condition_invalid";
+  const target = {};
+  for (const k of ["entity_id", "device_id", "area_id", "label_id"]) {
+    const list = [...new Set((f.target?.[k] ?? []).filter((x) => typeof x === "string" && x))];
+    if (list.length) target[k] = list;
+  }
+  const integration = String(f.integration ?? "").trim();
+  if (!Object.keys(target).length && !integration && condition !== "happens_by") errors.target = "target_required";
+  let value = String(f.value ?? "").trim();
+  const attribute = String(f.attribute ?? "").trim();
+  if (condition === "above" || condition === "below") {
+    if (!value) errors.value = "value_required";
+    else if (num(value) === null) errors.value = "value_number";
+  } else if ((condition === "state_is" || condition === "state_not") && !value) errors.value = "value_required";
+  else if (condition === "attribute_is") {
+    if (["latitude", "longitude", "gps_accuracy", "location", "address", "altitude"].includes(attribute.toLowerCase())) errors.attribute = "attribute_private";
+    else if (!attribute) errors.attribute = "value_required";
+  }
+  const minutes = num(f.for_minutes ?? 0);
+  if (minutes === null || minutes < 0 || minutes > 1440) errors.for_minutes = "for_minutes_range";
+  const hours = num(f.stale_hours ?? 24);
+  if (condition === "stale" && (hours === null || hours < 0.25 || hours > 720)) errors.stale_hours = "stale_hours_range";
+  const deadline = String(f.deadline || "07:00").slice(0, 5);
+  if (condition === "happens_by" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(deadline)) errors.deadline = "deadline_invalid";
+  const trigger = EDIT_CHOICES.triggers.includes(f.trigger) ? f.trigger : "state";
+  let eventType = String(f.event_type ?? "").trim();
+  if (condition === "happens_by") {
+    if (trigger === "event") {
+      value = "";
+      if (!eventType) errors.event_type = "event_type_required";
+    } else {
+      eventType = "";
+      if (trigger === "automation") value = "";
+    }
+  }
+  const severity = String(f.severity || "warning");
+  if (!EDIT_CHOICES.severities.includes(severity)) errors.severity = "severity_invalid";
+  const gone = String(f.gone_action || "default");
+  if (!EDIT_CHOICES.gone_actions.includes(gone)) errors.gone_action = "gone_action_invalid";
+  const watch = {
+    id: f.id,
+    name,
+    target,
+    integration,
+    condition,
+    value,
+    attribute,
+    for_minutes: minutes ?? 0,
+    stale_hours: hours ?? 24,
+    stale_basis: EDIT_CHOICES.stale_bases.includes(f.stale_basis) ? f.stale_basis : "last_reported",
+    deadline,
+    trigger,
+    event_type: eventType,
+    severity,
+    gone_action: gone,
+  };
+  return { watch, errors };
 }
 
 /* ------------------------------------------------------------------ */

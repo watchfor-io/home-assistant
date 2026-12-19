@@ -253,6 +253,133 @@ for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(
 }
 failed += ph;
 
+// 0.7.1: the watch editor, EN/LT/DE at 1440/1280/768/390: every condition's fields, a field wrong, "Saved · Undo",
+// read-only, and the Watches list with Choose sensors + Change on a row. Nothing sticks out of the dialog, no text
+// is clipped, and every option of every select fits its box (a native select cuts a long option off silently).
+let editorBad = 0;
+const editorFit = () => {
+  const out = [];
+  const settings = [...document.querySelectorAll("watchfor-panel-card")].flatMap((c) => [
+    ...(c.shadowRoot?.querySelectorAll("watchfor-settings") ?? []),
+    ...[...(c.shadowRoot?.querySelectorAll("watchfor-detail") ?? [])].flatMap((d) => [...(d.shadowRoot?.querySelectorAll("watchfor-settings") ?? [])]),
+  ]);
+  const dlg = settings.map((x) => x.shadowRoot?.querySelector("dialog[open]")).find(Boolean);
+  if (!dlg) return { out: ["no dialog open"], seen: 0 };
+  const box = dlg.getBoundingClientRect();
+  const ctx = document.createElement("canvas").getContext("2d");
+  const roots = [dlg.getRootNode(), ...[...dlg.querySelectorAll("watchfor-watch-editor")].map((e) => e.shadowRoot)];
+  let seen = 0;
+  for (const root of roots) {
+    const scope = root === dlg.getRootNode() ? dlg : root;
+    for (const el of scope.querySelectorAll("*")) {
+      if (el.closest(".visually-hidden") || el.closest("[hidden]") || el.tagName === "OPTION" || el.tagName === "DATALIST") continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      seen++;
+      if (r.right > box.right + 1 || r.left < box.left - 1) out.push(`${el.id || el.className || el.tagName} sticks out ${Math.round(r.right - box.right)} px`);
+      const cs = getComputedStyle(el);
+      const clips = cs.overflowX !== "visible" || cs.overflowY !== "visible";
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+      if (own && clips && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && (el.scrollWidth > el.clientWidth + 1 || cs.textOverflow === "ellipsis")) out.push(`"${el.textContent.trim().slice(0, 40)}" is clipped`);
+      if (el.tagName === "SELECT") {
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        // Chrome's arrow takes ~21 px; a select at its own width fits its longest option, a capped one may not.
+        const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 21;
+        const capped = el.offsetWidth >= el.parentElement.clientWidth - 1;
+        for (const opt of el.options) {
+          const need = ctx.measureText(opt.text).width;
+          if (need > room + 2 || (capped && need > room + 0.5)) out.push(`${el.id}: "${opt.text}" ${Math.ceil(need)}/${Math.floor(room)} px`);
+        }
+      }
+      if (el.tagName === "INPUT" && el.value && el.type === "text") {
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (ctx.measureText(el.value).width > room + 1 && el.id !== "we-add") out.push(`${el.id}: "${el.value}" doesn't fit`);
+      }
+    }
+  }
+  return { out, seen };
+};
+const WATER = { en: "water", lt: "water", de: "water" };
+for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
+  for (const width of [1440, 1280, 768, 390]) {
+    for (const who of ["admin", "readonly", "list"]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      await page.goto(`${base}?view=v2&scenario=owner${who === "readonly" ? "&admin=0" : who === "list" ? "&variant=gone050" : ""}&lang=${lang}&theme=light&push=0`);
+      await page.waitForFunction(() => window.__wf?.ready === true);
+      await page.waitForTimeout(400);
+      const hh = page.locator("watchfor-panel-card").nth(2);
+      const results = [];
+      const look = async (what) => {
+        await page.waitForTimeout(120);
+        const r = await page.evaluate(editorFit);
+        results.push(...r.out.map((x) => `${what}: ${x}`));
+        if (!r.seen) results.push(`${what}: nothing seen`);
+      };
+      if (who === "list") {
+        await hh.locator(".pfoot .pf-links button").last().click();
+        await page.waitForTimeout(400);
+        await look("watches list");
+      } else {
+        await hh.locator(`.wtile[data-watch="${WATER[lang] ?? "water"}"]`).first().click();
+        await page.waitForTimeout(400);
+        await hh.locator("watchfor-detail footer button[aria-haspopup=dialog]").click();
+        await page.waitForTimeout(500);
+        const ed = hh.locator("watchfor-settings dialog[open] watchfor-watch-editor");
+        if (who === "readonly") await look("read-only");
+        else {
+          await look("as opened");
+          for (const cond of ["happens_by", "stale", "above", "attribute_is", "unavailable"]) {
+            await ed.locator("#we-condition").selectOption(cond);
+            if (cond === "happens_by") {
+              for (const trig of ["event", "automation", "state"]) {
+                await ed.locator("#we-trigger").selectOption(trig);
+                await look(`${cond}/${trig}`);
+              }
+            } else await look(cond);
+          }
+          // The state select: Home Assistant's words, "Other value…" with its text, a mix ("Wet / Open"), none shared.
+          await ed.locator("#we-condition").selectOption("state_is");
+          await ed.locator("#we-value").selectOption({ index: 1 });
+          await look("a state picked");
+          await ed.locator("#we-value").selectOption({ index: 2 });
+          await ed.locator("#we-value-other").fill("moist");
+          await look("other value");
+          await ed.locator("#we-add").fill("front");
+          await ed.locator("#we-list [role=option]").first().click();
+          await page.waitForTimeout(400);
+          await look("a mix of sensors");
+          await ed.locator("#we-add").fill("washing machine status");
+          await ed.locator("#we-list [role=option]").first().click();
+          await page.waitForTimeout(400);
+          await look("no state in common");
+          await ed.locator("#we-add").fill("leak");
+          await look("sensor search open");
+          await ed.locator("#we-add").fill("");
+          await ed.locator("#we-name").fill("");
+          await ed.locator("#we-save").click();
+          await look("a field wrong");
+          await ed.locator("#we-name").fill("Basement water leak by the boiler");
+          await ed.locator("#we-for_minutes").fill("5");
+          await ed.locator("#we-save").click();
+          await page.waitForTimeout(300);
+          await look("saved with Undo");
+          await ed.locator("#we-for_minutes").fill("6");
+          await page.keyboard.press("Escape");
+          await look("unsaved changes");
+        }
+      }
+      const label = `editor/${who}/${lang}/${width}`;
+      if (results.length) {
+        editorBad++;
+        console.log(`FAIL  ${label}: ${[...new Set(results)].slice(0, 5).join("; ")}`);
+      } else console.log(`PASS  ${label}`);
+      await page.close();
+    }
+  }
+}
+failed += editorBad;
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} layout(s) overflow or cut off` : "no overflow anywhere, nothing cut off");

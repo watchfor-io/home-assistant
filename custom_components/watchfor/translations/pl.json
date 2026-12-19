@@ -501,7 +501,9 @@
       "attribute_private": "Atrybutów lokalizacji (szerokość geograficzna, adres, …) nie można obserwować – opuściłyby twój dom.",
       "target_required": "Wybierz co najmniej jedną encję, urządzenie, obszar, piętro, etykietę lub integrację.",
       "critical_above_low": "Próg krytyczny nie może być wyższy niż próg słabej baterii.",
-      "safety_below_critical": "Próg dla czujników bezpieczeństwa nie może być niższy niż próg krytyczny."
+      "safety_below_critical": "Próg dla czujników bezpieczeństwa nie może być niższy niż próg krytyczny.",
+      "value_number": "Wpisz liczbę, np. 20 lub 4,5.",
+      "value_required": "Wypełnij to pole."
     },
     "abort": {
       "ai_done": "Nic nie zmieniono. Narzędzia WatchFor pozostają dostępne dla twojego asystenta AI.",

@@ -1466,6 +1466,10 @@ _flow["abort"]["reconnect_reconfigure"] = (
 )
 S["config"]["step"].pop("reauth_home")
 
+# 0.7.1: one set of checks for a watch (Configure and the dashboard's editor).
+S["options"]["error"]["value_number"] = "Enter a number, like 20 or 4.5."
+S["options"]["error"]["value_required"] = "Fill this in."
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

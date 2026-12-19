@@ -501,7 +501,9 @@
       "attribute_private": "Location attributes (latitude, address, …) can't be watched — they would leave your home.",
       "target_required": "Pick at least one entity, device, area, floor, label or integration.",
       "critical_above_low": "A critical limit can't be higher than the low battery limit.",
-      "safety_below_critical": "The limit for safety sensors can't be lower than the critical limit."
+      "safety_below_critical": "The limit for safety sensors can't be lower than the critical limit.",
+      "value_number": "Enter a number, like 20 or 4.5.",
+      "value_required": "Fill this in."
     },
     "abort": {
       "ai_done": "Nothing changed. WatchFor's tools stay available to your AI assistant.",

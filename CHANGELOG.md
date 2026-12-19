@@ -78,6 +78,23 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   incident's title wraps at words instead of breaking letter by letter
   ("S y s t e m"); when and how long go under it.
 
+- **Saving the options no longer flashes your entities.** WatchFor's
+  sensors, binary sensors, events and switches keep their state while the
+  integration reloads: no "unavailable" or "unknown" lines in the logbook,
+  and automations don't see a change that didn't happen. Changing only the
+  polling interval doesn't reload at all.
+
+### Added
+
+- **Edit a watch of your own in the dashboard.** "Edit this watch" opens
+  its settings right there: name, sensors, condition, how long, how urgent
+  and what happens when its sensors leave Home Assistant. A state is picked
+  in Home Assistant's own words ("Wet", "Open"), with "Other value…" for
+  anything else; a number shows its unit. The same checks as Configure ›
+  Add a watch; saving keeps the watch's history and any open alert in
+  WatchFor. Anyone can see a watch's settings there; administrators change
+  them.
+
 ## 0.7.0 — unreleased
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on

@@ -31,6 +31,7 @@ from .const import (
 from .discovery import watch_name
 from .home import watch_group
 from .home_report import GROUP_SAFETY
+from .quiet import async_quiet_reload
 from .watches import SKIP_PLATFORMS, WatchSpec, covers_more, explicit_entities
 
 if TYPE_CHECKING:
@@ -114,7 +115,7 @@ def add_to_watch(
             entry, options={**entry.options, CONF_WATCHES: watches}
         )
         # The watch starts over with the sensor (as after any options change).
-        hass.config_entries.async_schedule_reload(entry.entry_id)
+        async_quiet_reload(hass, entry.entry_id)
         return True
     return False
 

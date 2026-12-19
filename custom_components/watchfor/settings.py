@@ -71,6 +71,7 @@ from .options_flow import (
     device_scope_options,
     monitors_options,
 )
+from .quiet import async_quiet_reload
 from .silenced import SilencedMemo
 from .watches import DeviceHealthEvaluator, entry_display_name, integration_name
 
@@ -601,7 +602,7 @@ def ws_settings_set(
         # Remembering "keep watching" changes nothing that runs: no reload,
         # but the dashboard's suggestion card must update now.
         if changed != [CONF_ABANDON_DISMISSED]:
-            hass.config_entries.async_schedule_reload(entry.entry_id)
+            async_quiet_reload(hass, entry.entry_id)
         else:
             async_dispatcher_send(hass, SIGNAL_STATUS_UPDATED)
     connection.send_result(

@@ -61,6 +61,7 @@ from .discovery import async_discover
 from .entity import MONITOR_TYPE_NAMES
 from .heartbeats import PRESET_LABELS, monitor_name
 from .other_homes import own_home_monitor
+from .quiet import async_quiet_reload
 from .sanitize import NAME_MAX, TARGET_MAX, TEXT_MAX, tool_enum, tool_text
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 from .zigbee import async_find_coordinators
@@ -724,7 +725,7 @@ class StarterPackageTool(llm.Tool):
         hass.config_entries.async_update_entry(
             entry, options={**options, CONF_PRESETS: presets, CONF_WATCHES: watches}
         )
-        hass.config_entries.async_schedule_reload(entry.entry_id)
+        async_quiet_reload(hass, entry.entry_id)
         return llm.ToolResult(
             data={
                 "created": sorted(wanted),

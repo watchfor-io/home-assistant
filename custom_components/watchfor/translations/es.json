@@ -501,7 +501,9 @@
       "attribute_private": "Los atributos de ubicación (latitud, dirección, …) no se pueden vigilar: saldrían de tu casa.",
       "target_required": "Elige al menos una entidad, dispositivo, área, planta, etiqueta o integración.",
       "critical_above_low": "Un límite crítico no puede ser mayor que el límite de batería baja.",
-      "safety_below_critical": "El límite de los sensores de seguridad no puede ser menor que el límite crítico."
+      "safety_below_critical": "El límite de los sensores de seguridad no puede ser menor que el límite crítico.",
+      "value_number": "Escribe un número, como 20 o 4,5.",
+      "value_required": "Rellena este campo."
     },
     "abort": {
       "ai_done": "No ha cambiado nada. Las herramientas de WatchFor siguen disponibles para tu asistente de IA.",

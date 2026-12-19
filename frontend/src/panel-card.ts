@@ -736,7 +736,7 @@ export class WatchforPanelCard extends LitElement {
           id: String(i.w.id),
           name: i.name,
           state: i.watchState === "failing" && d ? detailSummary(d, t) : watchStateWord(i.w, i.watchState, t, g, i.severity),
-          section: watchSettingsSection(String(i.w.id)),
+          section: watchSettingsSection(String(i.w.id), i.w.kind),
           // QA 0.7: a watch of your own whose sensors are gone: its picker, without leaving the panel.
           pick: hasGoneFacts(i.w) ? () => void this._detail(i)?.focusPicker() : undefined,
         };

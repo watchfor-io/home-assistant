@@ -1,0 +1,471 @@
+"""0.7.1: a watch of your own edited from the dashboard (one set of checks)."""
+
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import AsyncMock
+
+from homeassistant.auth.models import User
+from homeassistant.core import HomeAssistant
+import pytest
+from pytest_homeassistant.typing import WebSocketGenerator
+
+from custom_components.watchfor.const import CONF_WATCHES
+from custom_components.watchfor.watch_edit import (
+    attribute_error,
+    check_watch,
+    editable,
+    stored_watch,
+    target_error,
+)
+
+from .conftest import (
+    WATCH_ID,
+    WATCH_KEY,
+    MockClient,
+    entry_options,
+    make_config_entry,
+    setup_entry,
+)
+from .test_home import home_ping  # noqa: F401
+
+
+async def _ws(client: Any, msg: dict[str, Any]) -> dict[str, Any]:
+    await client.send_json_auto_id(msg)
+    return await client.receive_json()
+
+
+BASE = {
+    "name": "Freezer",
+    "target": {"entity_id": ["sensor.freezer_temperature"]},
+    "condition": "above",
+    "value": "-12",
+    "for_minutes": 20,
+    "severity": "critical",
+}
+
+
+@pytest.mark.parametrize(
+    ("change", "errors"),
+    [
+        ({"name": "   "}, {"name": "name_required"}),
+        ({"condition": "nope"}, {"condition": "condition_invalid"}),
+        ({"target": {}}, {"target": "target_required"}),
+        ({"target": "junk"}, {"target": "target_required"}),
+        ({"value": ""}, {"value": "value_required"}),
+        ({"value": "warm"}, {"value": "value_number"}),
+        ({"value": "inf"}, {"value": "value_number"}),
+        ({"condition": "state_is", "value": " "}, {"value": "value_required"}),
+        (
+            {"condition": "attribute_is", "attribute": "latitude", "value": "1"},
+            {"attribute": "attribute_private"},
+        ),
+        ({"condition": "attribute_is", "value": "1"}, {"attribute": "value_required"}),
+        ({"for_minutes": 2000}, {"for_minutes": "for_minutes_range"}),
+        ({"for_minutes": None}, {"for_minutes": "for_minutes_range"}),
+        (
+            {"condition": "stale", "stale_hours": 0.1},
+            {"stale_hours": "stale_hours_range"},
+        ),
+        (
+            {"condition": "happens_by", "deadline": "25:00", "target": {}},
+            {"deadline": "deadline_invalid"},
+        ),
+        (
+            {"condition": "happens_by", "trigger": "event", "target": {}},
+            {"event_type": "event_type_required"},
+        ),
+        ({"severity": "loud"}, {"severity": "severity_invalid"}),
+        ({"gone_action": "shout"}, {"gone_action": "gone_action_invalid"}),
+    ],
+)
+def test_one_set_of_checks(change: dict[str, Any], errors: dict[str, str]) -> None:
+    """What the options flow and the editor both refuse, by field."""
+    assert check_watch({**BASE, **change})[1] == errors
+
+
+def test_kept_as_the_options_flow_keeps_it() -> None:
+    """Cleaned once; an edit keeps the watch's id, key and group."""
+    cleaned, errors = check_watch(
+        {
+            **BASE,
+            "name": "  Freezer   too  warm ",
+            "value": " -10,5 ",
+            "target": {"entity_id": ["sensor.a", "sensor.a", 7], "area_id": "kitchen"},
+            "gone_action": "default",
+            "stale_basis": "weird",
+            "trigger": "weird",
+        }
+    )
+    assert errors == {}
+    assert cleaned["name"] == "Freezer too warm"
+    assert cleaned["value"] == "-10,5"
+    assert cleaned["target"] == {"entity_id": ["sensor.a"], "area_id": ["kitchen"]}
+    assert cleaned["gone_action"] == ""
+    assert cleaned["stale_basis"] == "last_reported"
+    assert cleaned["trigger"] == "state"
+    # "Must happen by": by an automation, nothing to reach; by an event, its
+    # type; never a target needed.
+    by = check_watch(
+        {**BASE, "condition": "happens_by", "trigger": "automation", "target": {}}
+    )[0]
+    assert (by["value"], by["event_type"]) == ("", "")
+    by = check_watch(
+        {
+            **BASE,
+            "condition": "happens_by",
+            "trigger": "event",
+            "event_type": " backup_done ",
+            "target": {},
+        }
+    )[0]
+    assert (by["value"], by["event_type"]) == ("", "backup_done")
+    previous = {
+        "id": WATCH_ID,
+        "check_key": WATCH_KEY,
+        "group": "watches",
+        "waiting": True,
+        "waiting_since": "x",
+    }
+    kept = stored_watch(cleaned, previous=previous)
+    assert (kept["id"], kept["check_key"], kept["group"]) == (
+        WATCH_ID,
+        WATCH_KEY,
+        "watches",
+    )
+    assert kept["waiting"] is False
+    assert "waiting_since" not in kept
+    assert "nonsense" not in stored_watch({"nonsense": 1, "id": "x"})
+    shown = editable({**previous, **cleaned})
+    assert shown["gone_action"] == "default"
+    assert target_error({}, "zha", "above") == ""
+    assert attribute_error(None) == ""
+
+
+async def test_the_editor_reads_and_saves_a_watch(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Get, a refused save (field errors), a rename, a real change."""
+    entry = await setup_entry(hass, make_config_entry())
+    client = await hass_ws_client(hass)
+    got = await _ws(client, {"type": "watchfor/watches/get", "watch_id": WATCH_ID})
+    result = got["result"]
+    assert result["watch"]["name"] == "Freezer"
+    assert result["watch"]["condition"] == "above"
+    assert result["can_edit"] is True
+    assert result["reason"] is None
+    assert "happens_by" in result["choices"]["conditions"]
+    assert [e["entity_id"] for e in result["entities"]] == [
+        "sensor.freezer_temperature"
+    ]
+    missing = await _ws(client, {"type": "watchfor/watches/get", "watch_id": "nope"})
+    assert missing["error"]["code"] == "not_found"
+    # Field errors: nothing saved.
+    bad = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": WATCH_ID,
+            "watch": {"value": "warm", "unknown_field": 1},
+        },
+    )
+    assert bad["result"] == {"saved": False, "errors": {"value": "value_number"}}
+    # Unchanged: nothing to do (no reload, nothing sent). The card sends
+    # every field back as it got them (the target's empty lists too).
+    mock_client.put_home_checks.reset_mock()
+    heartbeats = entry.runtime_data.heartbeats
+    echoed = {
+        **result["watch"],
+        "target": {**result["watch"]["target"], "device_id": [], "area_id": []},
+    }
+    same = await _ws(
+        client,
+        {"type": "watchfor/watches/update", "watch_id": WATCH_ID, "watch": echoed},
+    )
+    assert same["result"]["saved"] is True
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.heartbeats is heartbeats
+    mock_client.put_home_checks.assert_not_awaited()
+    # A rename: the same check (its key), its verdict kept, the new name sent.
+    heartbeats = entry.runtime_data.heartbeats
+    runner = heartbeats.runners[WATCH_KEY]
+    verdict = runner.result
+    assert verdict is not None
+    mock_client.put_home_checks.reset_mock()
+    renamed = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": WATCH_ID,
+            "watch": {"name": "Garage freezer"},
+        },
+    )
+    assert renamed["result"]["saved"] is True
+    await hass.async_block_till_done(wait_background_tasks=True)
+    stored = entry.options[CONF_WATCHES][0]
+    assert stored["name"] == "Garage freezer"
+    assert stored["check_key"] == WATCH_KEY
+    new = entry.runtime_data.heartbeats.runners[WATCH_KEY]
+    assert new is not runner
+    assert new.result is not None
+    assert new.result.ok == verdict.ok
+    sent = mock_client.put_home_checks.await_args.args[1]
+    assert {c["key"]: c["name"] for c in sent}[WATCH_KEY] == "Garage freezer"
+    # A real change: saved, reloaded, sent.
+    mock_client.put_home_checks.reset_mock()
+    changed = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": WATCH_ID,
+            "watch": {"value": "-8", "for_minutes": 5},
+        },
+    )
+    assert changed["result"]["watch"]["value"] == "-8"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options[CONF_WATCHES][0]["for_minutes"] == 5
+    # A read-only connection can't save.
+    entry.runtime_data.can_write = False
+    entry.runtime_data.home_only = False
+    refused = await _ws(
+        client,
+        {"type": "watchfor/watches/update", "watch_id": WATCH_ID, "watch": {}},
+    )
+    assert refused["error"]["code"] == "read_only"
+    got = await _ws(client, {"type": "watchfor/watches/get", "watch_id": WATCH_ID})
+    assert (got["result"]["can_edit"], got["result"]["reason"]) == (
+        False,
+        "read_only",
+    )
+    gone = await _ws(
+        client, {"type": "watchfor/watches/update", "watch_id": "nope", "watch": {}}
+    )
+    assert gone["error"]["code"] == "not_found"
+
+
+async def test_only_administrators_save(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: User,
+) -> None:
+    """Anyone reads (with the reason); only an administrator saves."""
+    await setup_entry(hass, make_config_entry())
+    hass_admin_user.groups = []
+    client = await hass_ws_client(hass)
+    got = await _ws(client, {"type": "watchfor/watches/get", "watch_id": WATCH_ID})
+    assert (got["result"]["can_edit"], got["result"]["reason"]) == (
+        False,
+        "admin_only",
+    )
+    refused = await _ws(
+        client,
+        {"type": "watchfor/watches/update", "watch_id": WATCH_ID, "watch": {}},
+    )
+    assert refused["error"]["code"] == "unauthorized"
+
+
+async def test_a_kept_state_without_a_state(hass: HomeAssistant) -> None:
+    """Leaving quietly with no state at all: as Home Assistant would."""
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    from custom_components.watchfor.quiet import _KeepState  # noqa: PLC0415
+
+    entry = er.async_get(hass).async_get_or_create("sensor", "watchfor", "x")
+    _KeepState(entry, entry.entity_id).write_unavailable_state(hass)
+    assert hass.states.get(entry.entity_id).state == "unavailable"
+
+
+async def test_configure_says_the_same_as_the_editor(
+    hass: HomeAssistant, init_integration: Any
+) -> None:
+    """Configure › Add a watch refuses a word for "above" (the shared check)."""
+    from .test_options_flow import _configure, _open  # noqa: PLC0415
+
+    result = await _open(hass, init_integration, "add_watch")
+    result = await _configure(
+        hass,
+        result,
+        {
+            "name": "Freezer",
+            "target": {"entity_id": ["sensor.freezer_temperature"]},
+            "condition": "above",
+        },
+    )
+    assert result["step_id"] == "watch_details"
+    result = await _configure(
+        hass,
+        result,
+        {"above_value": "warm", "for_minutes": 0, "severity": "warning"},
+    )
+    assert result["errors"] == {"above_value": "value_number"}
+    result = await _configure(
+        hass,
+        result,
+        {"above_value": "-12", "for_minutes": 0, "severity": "warning"},
+    )
+    assert result["step_id"] == "watch_confirm"
+
+
+def _sensors(hass: HomeAssistant) -> None:
+    # Loaded as they would be with such entities (their words come along).
+    for component in ("climate", "lock", "person"):
+        hass.config.components.add(component)
+    hass.states.async_set(
+        "binary_sensor.leak",
+        "off",
+        {"device_class": "moisture", "friendly_name": "Leak"},
+    )
+    hass.states.async_set(
+        "binary_sensor.door", "off", {"device_class": "door", "friendly_name": "Door"}
+    )
+    hass.states.async_set(
+        "sensor.washer",
+        "idle",
+        {"device_class": "enum", "options": ["idle", "washing", "done"]},
+    )
+    hass.states.async_set(
+        "sensor.temp",
+        "4.5",
+        {"unit_of_measurement": "°C", "device_class": "temperature"},
+    )
+    hass.states.async_set("sensor.count", "12")
+    hass.states.async_set("sensor.words", "hello")
+    hass.states.async_set("lock.front", "locked")
+    hass.states.async_set("person.anna", "home")
+    hass.states.async_set("zone.work", "0", {"friendly_name": "Work"})
+    hass.states.async_set("zone.home", "0", {"friendly_name": "Home"})
+    hass.states.async_set(
+        "climate.hall", "heat", {"hvac_modes": ["off", "heat", "auto"]}
+    )
+
+
+async def test_the_states_to_pick_from(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Home Assistant's own words for the sensors' states, raw underneath."""
+    await setup_entry(hass, make_config_entry())
+    _sensors(hass)
+    client = await hass_ws_client(hass)
+
+    async def states(*ids: str) -> dict[str, Any]:
+        answer = await _ws(
+            client,
+            {"type": "watchfor/watches/states", "target": {"entity_id": list(ids)}},
+        )
+        return answer["result"]
+
+    leak = await states("binary_sensor.leak")
+    assert leak["options"] == [
+        {"value": "on", "label": "Wet"},
+        {"value": "off", "label": "Dry"},
+    ]
+    assert (leak["none_shared"], leak["numeric"], leak["unit"]) == (False, False, None)
+    assert leak["entities"] == [{"entity_id": "binary_sensor.leak", "name": "Leak"}]
+    # A leak sensor and a door: the states they share, both words.
+    mix = await states("binary_sensor.leak", "binary_sensor.door")
+    assert mix["options"] == [
+        {"value": "on", "label": "Open / Wet"},
+        {"value": "off", "label": "Closed / Dry"},
+    ]
+    # An enum sensor and a thermostat list their own.
+    washer = await states("sensor.washer")
+    assert [o["value"] for o in washer["options"]] == ["idle", "washing", "done"]
+    hall = await states("climate.hall")
+    assert [o["label"] for o in hall["options"]] == ["Off", "Heat", "Auto"]
+    lock = await states("lock.front")
+    assert {"value": "locked", "label": "Locked"} in lock["options"]
+    # A person can be at home, away or in a zone (by its name).
+    anna = await states("person.anna")
+    assert [o["value"] for o in anna["options"]] == ["home", "not_home", "Work"]
+    # Nothing shared: said so; unknown states: typed.
+    none = await states("binary_sensor.leak", "sensor.washer")
+    assert (none["options"], none["none_shared"]) == ([], True)
+    words = await states("sensor.words", "binary_sensor.leak")
+    assert (words["options"], words["none_shared"], words["numeric"]) == (
+        [],
+        False,
+        False,
+    )
+    # Numbers: the unit when they share one.
+    temp = await states("sensor.temp")
+    assert (temp["options"], temp["numeric"], temp["unit"]) == ([], True, "°C")
+    both = await states("sensor.temp", "sensor.count")
+    assert (both["numeric"], both["unit"]) == (True, "°C")
+    assert (await states())["numeric"] is False
+    assert (await states("sensor.missing"))["numeric"] is False
+    # Not loaded: not found.
+    gone = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/states",
+            "entry_id": "nope",
+            "target": {"entity_id": ["binary_sensor.leak"]},
+        },
+    )
+    assert gone["error"]["code"] == "not_found"
+
+
+async def test_states_in_home_assistants_language(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Lithuanian Home Assistant: "Šlapias", the raw "on" saved."""
+    hass.config.language = "lt"
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            options=entry_options(
+                watches=[
+                    {
+                        "id": "leakw",
+                        "name": "Leak",
+                        "target": {"entity_id": ["binary_sensor.leak"]},
+                        "condition": "state_is",
+                        # An older watch kept the word.
+                        "value": "wet",
+                        "for_minutes": 0,
+                        "severity": "critical",
+                    }
+                ]
+            )
+        ),
+    )
+    _sensors(hass)
+    client = await hass_ws_client(hass)
+    got = (await _ws(client, {"type": "watchfor/watches/get", "watch_id": "leakw"}))[
+        "result"
+    ]
+    assert got["watch"]["value"] == "on"
+    assert got["states"]["options"] == [
+        {"value": "on", "label": "Šlapias"},
+        {"value": "off", "label": "Sausas"},
+    ]
+    saved = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": "leakw",
+            "watch": {"value": "off"},
+        },
+    )
+    assert saved["result"]["saved"] is True
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options[CONF_WATCHES][0]["value"] == "off"
+    # More than one kind of entity: shown as kept.
+    from custom_components.watchfor.watch_edit import shown_value  # noqa: PLC0415
+
+    assert (
+        shown_value(hass, "state_is", ["binary_sensor.a", "lock.b"], "open") == "open"
+    )
+    assert shown_value(hass, "above", ["binary_sensor.a"], "open") == "open"

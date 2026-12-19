@@ -501,7 +501,9 @@
       "attribute_private": "Locatie-attributen (breedtegraad, adres, …) kunnen niet worden bewaakt — die zouden je huis verlaten.",
       "target_required": "Kies minstens één entiteit, apparaat, ruimte, verdieping, label of integratie.",
       "critical_above_low": "Een kritieke grens mag niet hoger zijn dan de grens voor bijna lege batterijen.",
-      "safety_below_critical": "De grens voor veiligheidssensoren mag niet lager zijn dan de kritieke grens."
+      "safety_below_critical": "De grens voor veiligheidssensoren mag niet lager zijn dan de kritieke grens.",
+      "value_number": "Vul een getal in, bijvoorbeeld 20 of 4,5.",
+      "value_required": "Vul dit in."
     },
     "abort": {
       "ai_done": "Er is niets gewijzigd. De tools van WatchFor blijven beschikbaar voor je AI-assistent.",

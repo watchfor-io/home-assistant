@@ -105,6 +105,7 @@ from .home import (
 )
 from .home_report import REFRESH_SECONDS
 from .host import HostMonitor
+from .quiet import is_quiet
 from .report import card_items
 from .restarts import RestartTracker, first_setup
 from .safety import SafetySensors
@@ -250,6 +251,8 @@ NO_RELOAD_OPTIONS: Final = frozenset(
         CONF_SNOOZED_BATTERIES,
     }
 )
+# The watches' last verdicts per entry, carried over a reload (0.7.1).
+DATA_RESULTS_CARRY: Final = f"{DOMAIN}_results_carry"
 # After an options change, how long reports wait for the reload at most.
 HOLD_MAX_SECONDS: Final = 30
 
@@ -419,6 +422,11 @@ class HeartbeatManager:
         await self.restarts.async_start(
             starting=first_setup(self.hass, self.entry.entry_id)
         )
+        # 0.7.1: a reload (options saved) starts from the last verdicts, so
+        # the watches' entities never read "unknown" meanwhile.
+        carried = self.hass.data.get(DATA_RESULTS_CARRY, {}).pop(
+            self.entry.entry_id, {}
+        )
         for key, spec in self._enabled_keys().items():
             evaluator = self._evaluator(key, spec)
             runner = Runner(
@@ -429,6 +437,7 @@ class HeartbeatManager:
                 kind="custom" if spec else "preset",
                 evaluator=evaluator,
                 icon=watch_icon(self.hass, key, spec),
+                result=carried.get(key),
             )
             self.runners[key] = runner
             if evaluator is not None:
@@ -643,8 +652,18 @@ class HeartbeatManager:
 
     @callback
     def async_stop(self) -> None:
-        """Stop evaluators and timers (entry unload)."""
+        """Stop evaluators and timers (entry unload).
+
+        A quiet reload (options saved) goes on from the watches' verdicts;
+        an unload that isn't one (disabled, removed, stopping) keeps none.
+        """
         self._stopping = True
+        if is_quiet(self.hass, self.entry.entry_id):
+            self.hass.data.setdefault(DATA_RESULTS_CARRY, {})[self.entry.entry_id] = {
+                key: runner.result
+                for key, runner in self.runners.items()
+                if runner.result is not None
+            }
         while self._unsubs:
             self._unsubs.pop()()
         self.home.stop()

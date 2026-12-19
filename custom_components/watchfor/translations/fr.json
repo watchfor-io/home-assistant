@@ -501,7 +501,9 @@
       "attribute_private": "Les attributs de localisation (latitude, adresse…) ne peuvent pas être surveillés — ils quitteraient votre maison.",
       "target_required": "Choisissez au moins une entité, un appareil, une pièce, un étage, une étiquette ou une intégration.",
       "critical_above_low": "Un seuil critique ne peut pas dépasser le seuil de pile faible.",
-      "safety_below_critical": "Le seuil des capteurs de sécurité ne peut pas être inférieur au seuil critique."
+      "safety_below_critical": "Le seuil des capteurs de sécurité ne peut pas être inférieur au seuil critique.",
+      "value_number": "Saisissez un nombre, par exemple 20 ou 4,5.",
+      "value_required": "Remplissez ce champ."
     },
     "abort": {
       "ai_done": "Rien n'a changé. Les outils WatchFor restent disponibles pour votre assistant IA.",

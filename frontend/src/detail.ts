@@ -24,6 +24,7 @@ import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
+import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
@@ -934,7 +935,7 @@ export class WatchforDetail extends LitElement {
               this._pins = pinned();
             }}>${icon(isPinned ? ICONS.unpin : ICONS.pin)}${isPinned ? t.unpin : t.pin}</button>`
           : nothing}
-        ${i.kind === "watches" && admin ? this._editWatch(i) : nothing}
+        ${i.kind === "watches" ? this._editWatch(i, admin) : nothing}
         <span class="spacer"></span>
         ${limited ? html`<span class="note access-note" role="note">${icon(ICONS.lock, "icon sm")}${limited}</span>` : nothing}
         ${monitorId && writes
@@ -960,12 +961,21 @@ export class WatchforDetail extends LitElement {
    * "Edit this watch" (0.6.5): a built-in check opens its own settings right here (System health, Device health);
    * "Home Assistant online" has nothing to change. QA 0.7: a watch of your own stays in the panel too: its sensor
    * picker when its sensors are gone, else the Watches list with this watch highlighted (only "Something else"
-   * there goes to Home Assistant's Configure).
+   * there goes to Home Assistant's Configure). 0.7.1: a watch of your own opens its editor (its sensor picker stays
+   * in this dialog); someone who isn't an administrator sees its settings there, read-only.
    */
-  private _editWatch(i: Extract<Item, { kind: "watches" }>): TemplateResult | typeof nothing {
+  private _editWatch(i: Extract<Item, { kind: "watches" }>, admin: boolean): TemplateResult | typeof nothing {
     const t = this.t;
-    const section = watchSettingsSection(String(i.w.id));
+    const section = watchSettingsSection(String(i.w.id), i.w.kind);
     if (!section) return nothing;
+    if (section === "edit_watch") {
+      return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
+        const rows = this._last?.opts.watchRows?.() ?? [];
+        this.close();
+        if (this.hass) openSettings(this.renderRoot, this.hass, i.entryId, "edit_watch", rows, this._reopen, String(i.w.id));
+      }}>${icon(ICONS.settings)}${admin ? t.editThisWatch : editorStrings(languageOf(this.hass)).seeSettings}</button>`;
+    }
+    if (!admin) return nothing;
     if (section === "ha") {
       return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
         if (hasGoneFacts(i.w)) {

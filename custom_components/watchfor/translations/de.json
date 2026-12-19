@@ -501,7 +501,9 @@
       "attribute_private": "Standortattribute (Breitengrad, Adresse, …) können nicht überwacht werden – sie würden dein Zuhause verlassen.",
       "target_required": "Wähle mindestens eine Entität, ein Gerät, einen Bereich, eine Etage, ein Label oder eine Integration.",
       "critical_above_low": "Eine kritische Grenze darf nicht höher sein als die Grenze für schwache Batterien.",
-      "safety_below_critical": "Die Grenze für Sicherheitssensoren darf nicht unter der kritischen Grenze liegen."
+      "safety_below_critical": "Die Grenze für Sicherheitssensoren darf nicht unter der kritischen Grenze liegen.",
+      "value_number": "Gib eine Zahl ein, z. B. 20 oder 4,5.",
+      "value_required": "Füll dieses Feld aus."
     },
     "abort": {
       "ai_done": "Nichts geändert. Die WatchFor-Tools bleiben für deinen KI-Assistenten verfügbar.",
