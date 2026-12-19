@@ -108,7 +108,7 @@ from .home import (
 )
 from .home_report import REFRESH_SECONDS
 from .host import HostMonitor
-from .quiet import is_quiet
+from .quiet import carry_key, is_quiet, take_carry
 from .report import card_items
 from .restarts import RestartTracker, first_setup
 from .safety import SafetySensors
@@ -270,7 +270,7 @@ NO_RELOAD_OPTIONS: Final = frozenset(
     }
 )
 # The watches' last verdicts per entry, carried over a reload (0.7.1).
-DATA_RESULTS_CARRY: Final = f"{DOMAIN}_results_carry"
+DATA_RESULTS_CARRY: Final = carry_key("results_carry")
 # System and device health's clocks per entry, over a quiet reload (0.7.2).
 DATA_HEALTH_CARRY: Final = f"{DOMAIN}_health_carry"
 # After an options change, how long reports wait for the reload at most.
@@ -457,9 +457,7 @@ class HeartbeatManager:
         )
         # 0.7.1: a reload (options saved) starts from the last verdicts, so
         # the watches' entities never read "unknown" meanwhile.
-        carried = self.hass.data.get(DATA_RESULTS_CARRY, {}).pop(
-            self.entry.entry_id, {}
-        )
+        carried = take_carry(self.hass, DATA_RESULTS_CARRY, self.entry.entry_id) or {}
         # 0.7.2: and from System and device health's clocks (a quiet reload
         # only).
         self._health_carry = self.hass.data.get(DATA_HEALTH_CARRY, {}).pop(

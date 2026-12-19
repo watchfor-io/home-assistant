@@ -30,6 +30,9 @@ from .const import DOMAIN
 DATA_QUIET: Final = f"{DOMAIN}_quiet_reload"
 # After the reload, when what didn't come back is settled.
 QUIET_HOLD: Final = timedelta(minutes=2)
+# The hass.data keys of what a quiet reload hands over (each: entry id → what
+# the old run knew); dropped once the reload is over.
+CARRIES: Final[set[str]] = set()
 
 
 @callback
@@ -41,6 +44,31 @@ def mark_quiet(hass: HomeAssistant, entry_id: str) -> None:
 def is_quiet(hass: HomeAssistant, entry_id: str) -> bool:
     """The entry is reloading quietly (what it knows goes on)."""
     return entry_id in hass.data.get(DATA_QUIET, {})
+
+
+def carry_key(name: str) -> str:
+    """The hass.data key of something a quiet reload hands over."""
+    key = f"{DOMAIN}_{name}"
+    CARRIES.add(key)
+    return key
+
+
+@callback
+def take_carry(hass: HomeAssistant, key: str, entry_id: str) -> Any:
+    """What a quiet reload handed over, taken once (None: start afresh).
+
+    Only while the reload is still quiet: one left by a quiet reload whose
+    setup failed is stale for any later start (a full reload, days on).
+    """
+    carried = hass.data.get(key, {}).pop(entry_id, None)
+    return carried if is_quiet(hass, entry_id) else None
+
+
+@callback
+def drop_carries(hass: HomeAssistant, entry_id: str) -> None:
+    """Forget what a quiet reload handed over and nothing took."""
+    for key in CARRIES:
+        hass.data.get(key, {}).pop(entry_id, None)
 
 
 @callback
@@ -55,8 +83,10 @@ def async_quiet_settle(hass: HomeAssistant, entry_id: str) -> None:
     """After the reload: what didn't come back says so, as Home Assistant would.
 
     A watch removed in the options: its entity left quietly and has no new
-    one. Its state becomes "unavailable" (registered) or goes (not).
+    one. Its state becomes "unavailable" (registered) or goes (not). What
+    nothing took (the setup failed) goes too.
     """
+    drop_carries(hass, entry_id)
     left = hass.data.get(DATA_QUIET, {}).pop(entry_id, None)
     if not left:
         return
