@@ -442,7 +442,7 @@ const isOpen = (loc) => loc.evaluate((d) => d.open);
   check("not an administrator: 'See its settings' opens it read-only", (await isOpen(dlg)) && (await title(dlg)) === "Water leak");
   check("…why, in plain words", (await text(ed.locator(".why"))) === "Only administrators can change watches.");
   check("…no field, no Save", (await ed.locator("input, select").count()) === 0 && (await ed.getByRole("button", { name: "Save" }).count()) === 0 && (await dlg.getByRole("button", { name: "All settings in Home Assistant" }).count()) === 0);
-  const ro = await ed.locator("dl.ro > div").evaluateAll((rows) => rows.map((r) => `${r.querySelector("dt").textContent}: ${r.querySelector("dd").textContent}`));
+  const ro = await ed.locator("dl.ro > div").evaluateAll((rows) => rows.map((r) => `${r.querySelector("dt").textContent}: ${r.querySelector("dd").textContent}`.replace(/\s+/g, " ")));
   check("…no 'Open in WatchFor' for someone who isn't an administrator", (await ed.getByRole("link", { name: "Open in WatchFor" }).count()) === 0);
   check("…what it watches and when it alerts", ro.includes("Sensors: Bathroom leak sensor, Kitchen leak sensor") && ro.includes("Alert when: the state is Wet") && ro.includes("How urgent: Set in WatchFor: Safety alerts are critical unless you change that there.") && ro.includes("Lasts at least: 0 min"), JSON.stringify(ro));
   await pg.keyboard.press("Escape");

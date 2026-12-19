@@ -107,7 +107,7 @@ for (const [q, why] of [
   await hh.locator(".pfoot").getByRole("button", { name: "Review" }).click();
   await pg.waitForTimeout(300);
   const dlg = hh.locator("dialog.sil-dlg");
-  const groups = await dlg.locator(".sil-group").evaluateAll((els) => els.map((g) => ({ title: g.querySelector(".xh")?.textContent?.trim(), names: [...g.querySelectorAll("li")].map((li) => li.textContent.replace(/\s+/g, " ").trim()) })));
+  const groups = await dlg.locator(".sil-group").evaluateAll((els) => els.map((g) => ({ title: g.querySelector(".xh")?.textContent?.replace(/\s+/g, " ").trim(), names: [...g.querySelectorAll("li")].map((li) => li.textContent.replace(/\s+/g, " ").trim()) })));
   // QA: one verb everywhere (the menu's): "Ignored until back online", "Ignored for 24 h", "Ignored for good".
   const until = groups.find((g) => g.title === "Ignored until back online");
   const day = groups.find((g) => g.title === "Ignored for 24 h");
