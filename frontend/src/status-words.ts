@@ -4,6 +4,7 @@
  * "1 offline"); no data says so in grey words ("No report yet"). Never a bare 0, 1 or "—" where it means good or bad.
  */
 import type { TemplateResult } from "lit";
+import { capitalize } from "./format";
 import type { Strings } from "./i18n";
 import { icon, ICONS } from "./icons";
 import { needsAttention, pendingLabel, type Item, type WatchItem } from "./model";
@@ -107,10 +108,13 @@ export function groupStatus(list: readonly Item[], t: Strings, language: string)
   const paused = list.filter((m) => m.severity === "paused").length;
   const waiting = list.filter((m) => m.severity === "neutral").map((m) => m.name);
   const tone = issues ? (list.some((m) => m.severity === "problem") ? "error" : "warning") : up ? "success" : "neutral";
+  // QA batch 8: the words of the other headers and tiles, capitalised ("✓ All up", "All 15 up · 1 paused"), never a
+  // lone lower-case "up".
+  const sw = statusWords(language);
+  const upText = up ? (up === 1 && up + paused === list.length ? sw.allUp : t.groupAllUp(up)) : null;
   const text = issues
     ? t.groupIssues(issues)
-    : [up ? t.groupAllUp(up) : null, paused ? t.paused(paused) : null, waiting.length ? pendingLabel(t, waiting) : null].filter(Boolean).join(" · ") ||
-      statusWords(language).noReport;
+    : capitalize([upText, paused ? t.paused(paused) : null, waiting.length ? pendingLabel(t, waiting) : null].filter(Boolean).join(" · ")) || sw.noReport;
   return { tone, text };
 }
 

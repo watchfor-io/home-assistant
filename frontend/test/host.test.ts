@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barTone, gbText, holdText, hostMatches, hostNeedsAttention, hostNumbers, hostProblemShort,
+import { barTone, dbText, gbText, holdText, hostMatches, hostNeedsAttention, hostNumbers, hostProblemShort,
   hostProblemSub, hostProblemText, hostViewOf, tileTone, verdictOf } from "../src/host";
 import { linePath, peakOf, statPoints } from "../src/host-dialog";
 import { HOST_LANGS, hostStrings } from "../src/host-i18n";
@@ -92,6 +92,19 @@ describe("verdicts and words", () => {
     expect(gbText(230 * GIB)).toBe("230 GB");
     expect(gbText(null)).toBe("—");
     expect(gbText(Number.NaN)).toBe("—");
+    // QA batch 8: never "0 GB" for something that is there; the database below a gigabyte in words.
+    expect(gbText(0.02 * GIB)).toBe("< 0.1 GB");
+    expect(gbText(0.02 * GIB, "lt")).toBe("< 0,1 GB");
+    expect(gbText(0)).toBe("0 GB");
+    expect(dbText(40e6, hostStrings("en"))).toBe("under 1 GB");
+    expect(dbText(0.9 * GIB, hostStrings("de"))).toBe("unter 1 GB");
+    expect(dbText(2.4 * GIB, hostStrings("en"))).toBe("2.4 GB");
+    expect(dbText(null, hostStrings("en"))).toBe("—");
+    for (const [lang, strs] of Object.entries(HOST_LANGS)) {
+      const said = hostStrings(lang).dbSize(dbText(40e6, hostStrings(lang)));
+      expect(said, lang).not.toMatch(/(^|\s)0([.,]0)? ?GB/);
+      expect(strs.underOneGb ?? hostStrings(lang).underOneGb, lang).toMatch(/1 GB/);
+    }
     expect([0, 30, 900, 3600, 5400].map(holdText)).toEqual(["", "1 min", "15 min", "1 h", "1 h 30 min"]);
   });
 

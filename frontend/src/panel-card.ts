@@ -11,7 +11,7 @@ import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
-import { detailSummary, detailSummaryShort, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, ownWatchReason, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type WatchDetails } from "./groups";
+import { detailSummary, detailSummaryShort, expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, ownWatchReason, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
 import {
   BATTERY_FILTERS,
   BATTERY_OVERRIDE_MS,
@@ -1134,7 +1134,7 @@ export class WatchforPanelCard extends LitElement {
     const shown = (i: Item) => !vis?.keys || vis.keys.has(i.key);
     const searching = !!vis && !vis.q.empty;
     if (f === "expiring") {
-      const list = this._certList(b);
+      const list = this._certList(b, b.expiries);
       return t.domCerts(list.filter((e) => e.kind === "certificate").length, list.filter((e) => e.kind === "domain").length, list.filter((e) => isExpiringSoon(e.days)).length);
     }
     if (f === "incidents") {
@@ -1361,7 +1361,7 @@ export class WatchforPanelCard extends LitElement {
         tone: expiryTone(k.expiring.days),
         path: k.expiring.kind === "domain" ? ICONS.domain : ICONS.cert,
         title: t.kpiExpiring,
-        value: k.expiring.days < 0 ? t.expiredAgo(-k.expiring.days) : t.daysLeft(k.expiring.days),
+        value: k.expiring.days <= 0 ? t.expiredAgo(-k.expiring.days) : t.daysLeft(k.expiring.days),
         sub: t.kpiExpiringSub(k.expiring.name),
       });
     }
@@ -1892,7 +1892,7 @@ export class WatchforPanelCard extends LitElement {
     }
     const days = r.days ?? 0;
     const label = r.kind === "domain" ? t.domain : t.certificate;
-    return this._xrow(r.kind === "domain" ? ICONS.domain : ICONS.cert, expiryTone(days), `${label} · ${r.name}`, days < 0 ? t.expiredAgo(-days) : t.daysLeft(days), open, r.url, absoluteTime(r.at, this._hass?.locale) ?? "");
+    return this._xrow(r.kind === "domain" ? ICONS.domain : ICONS.cert, expiryTone(days), `${label} · ${r.name}`, days <= 0 ? t.expiredAgo(-days) : t.daysLeft(days), open, r.url, absoluteTime(r.at, this._hass?.locale) ?? "");
   }
 
   private _recentRow(r: RecentRow, b: Base): TemplateResult {
@@ -2638,8 +2638,11 @@ export class WatchforPanelCard extends LitElement {
     // Certificate / domain monitors: the days left *are* the headline number.
     const certDays = monitorGroup(m.type) === "certs" ? (typeof m.ssl_days_left === "number" ? m.ssl_days_left : typeof m.domain_days_left === "number" ? m.domain_days_left : null) : null;
     if (certDays !== null && (i.status === "up" || i.status === "degraded")) {
-      meta = certDays < 0 ? t.expiredAgo(-certDays) : t.daysLeft(certDays);
+      meta = certDays <= 0 ? t.expiredAgo(-certDays) : t.daysLeft(certDays);
       if (isExpiringSoon(certDays)) badges.push(html`<span class="badge tone-${expiryTone(certDays)}">${t.daysShort(certDays)}</span>`);
+    } else if (certDays === null && expiryMonitor(m.type) && (i.status === "up" || i.status === "degraded")) {
+      // QA batch 8: a certificate or domain monitor with no expiry yet says so (never "0 ms · 100%").
+      meta = statusWords(this._lang).noReport;
     } else if (typeof m.ssl_days_left === "number" && isExpiringSoon(m.ssl_days_left))
       badges.push(html`<span class="badge tone-${expiryTone(m.ssl_days_left)}" title=${t.certificate}>SSL ${t.daysShort(m.ssl_days_left)}</span>`);
     if (certDays === null && typeof m.domain_days_left === "number" && isExpiringSoon(m.domain_days_left))
@@ -2794,12 +2797,12 @@ export class WatchforPanelCard extends LitElement {
   }
 
   /** Every known certificate and domain, soonest first; a search narrows it (the full view ignores the page filter). */
-  private _certList(b: Base): Expiry[] {
+  private _certList<T extends Pick<Expiry, "monitorId" | "name" | "target">>(b: Base, list: readonly T[]): readonly T[] {
     const q = this._vis?.q;
-    if (this._certsFull || !q || q.empty) return b.expiries;
+    if (this._certsFull || !q || q.empty) return list;
     const keys = this._vis?.keys;
     const words = q.words;
-    return b.expiries.filter((e) => {
+    return list.filter((e) => {
       const item = e.monitorId ? b.items.find((i) => i.kind === "monitors" && i.id === e.monitorId) : undefined;
       if (item && keys?.has(item.key)) return true;
       const text = `${e.name} ${e.target ?? ""}`.toLowerCase();
@@ -2810,26 +2813,34 @@ export class WatchforPanelCard extends LitElement {
   private _certificates(b: Base): TemplateResult {
     const t = this._t;
     if (!this._certsFull && !panelInFilter("certificates", this._vs.filter)) return html``;
-    const all = this._certList(b);
+    const all = this._certList(b, b.expiries);
+    // QA batch 8: a certificate or domain monitor with no expiry yet is listed ("No report yet"), after the dated ones
+    // (the "expiring soon" filter shows only those).
+    const waiting = this._vs.filter === "expiring" ? [] : this._certList(b, b.unreported);
     const searching = !this._certsFull && !!this._vis && !this._vis.q.empty;
-    if (searching && !all.length) return html``;
+    if (searching && !all.length && !waiting.length) return html``;
     const limit = this._vs.filter === "expiring" || this._certsFull ? 0 : (this._config?.limit ?? 0);
     const list = limit > 0 ? all.slice(0, limit) : all;
+    const waitList = limit > 0 ? waiting.slice(0, Math.max(0, limit - list.length)) : waiting;
+    const total = all.length + waiting.length;
     const path = this._config?.view_all_path;
     const certs = all.filter((e) => e.kind === "certificate").length;
     const soon = all.filter((e) => isExpiringSoon(e.days)).length;
     const add = safeUrl(b.orgUrl ? `${b.orgUrl}/monitors?create=ssl` : null);
+    const sw = statusWords(this._lang);
     return html`<section class="panel">
       ${this._head(ICONS.cert, t.certsTitle, nothing, certsTone(b.expiries), t.fromWatchfor)}
-      ${all.length
-        ? html`<div class="c-summary tone-${certsTone(all)}">${certsTone(all) === "success" ? okMark() : nothing}${t.certsSummary(certs, all.length - certs, soon)}${b.expiryPending ? ` · ${t.certsReading(b.expiryPending)}` : ""}</div>
+      ${total
+        ? html`${all.length
+              ? html`<div class="c-summary tone-${certsTone(all)}">${certsTone(all) === "success" ? okMark() : nothing}${t.certsSummary(certs, all.length - certs, soon)}${b.expiryPending ? ` · ${t.certsReading(b.expiryPending)}` : ""}</div>`
+              : html`<div class="c-summary tone-neutral">${b.expiryPending ? t.certsReading(b.expiryPending) : sw.noReport}</div>`}
             <div class="ctable" role="table" aria-label=${t.certsTitle}>
               <div class="c-head" role="row">
                 <span role="columnheader">${t.colName}</span><span role="columnheader">${t.colKind}</span>
                 <span role="columnheader">${t.colExpiresOn}</span><span role="columnheader" class="num">${t.colDaysLeft}</span>
                 <span role="columnheader" class="c-go"><span class="visually-hidden">${t.openInWatchfor}</span></span>
               </div>
-              ${list.map((e) => this._certRow(e, b))}
+              ${list.map((e) => this._certRow(e, b))}${waitList.map((e) => this._certRow(e, b))}
             </div>`
         : b.expiryPending
           ? html`<div class="empty small" role="status"><span class="status-icon">${icon(ICONS.cert)}</span><div>
@@ -2839,22 +2850,24 @@ export class WatchforPanelCard extends LitElement {
             <div class="et">${t.noExpiriesTitle}</div><div class="eb">${t.noExpiriesBody}</div>
             ${add ? html`<a class="btn outline sm add" href=${add} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.addMonitor}</a>` : nothing}
           </div></div>`}
-      ${limit > 0 && all.length > limit && path
-        ? html`<a class="btn outline sm more" href=${viewHref(path)} @click=${(ev: Event) => this._navigate(ev, viewHref(path))}>${t.viewAll} (${all.length})</a>`
+      ${limit > 0 && total > limit && path
+        ? html`<a class="btn outline sm more" href=${viewHref(path)} @click=${(ev: Event) => this._navigate(ev, viewHref(path))}>${t.viewAll} (${total})</a>`
         : nothing}
     </section>`;
   }
 
-  private _certRow(e: Expiry, b: Base): TemplateResult {
+  private _certRow(e: Expiry | UnreportedExpiry, b: Base): TemplateResult {
     const t = this._t;
-    const tone = expiryTone(e.days);
+    // QA batch 8: no expiry yet says so in grey words (never "0 days" or an empty row).
+    const dated = "days" in e ? e : null;
+    const tone = dated ? expiryTone(dated.days) : "neutral";
     const item = b.items.find((i) => i.kind === "monitors" && i.id === e.monitorId);
     // HTTP monitors report only the days left; the date is then derived (and marked so).
-    const estimated = !e.expiresAt;
-    const day = e.expiresAt ? e.expiresAt.slice(0, 10) : new Date(Date.now() + e.days * 86_400_000).toISOString().slice(0, 10);
-    const date = `${estimated ? "≈ " : ""}${longDate(day, this._lang)}`;
+    const estimated = !!dated && !dated.expiresAt;
+    const day = !dated ? null : dated.expiresAt ? dated.expiresAt.slice(0, 10) : new Date(Date.now() + dated.days * 86_400_000).toISOString().slice(0, 10);
+    const date = day ? `${estimated ? "≈ " : ""}${longDate(day, this._lang)}` : "";
     const kind = e.kind === "domain" ? t.domain : t.certificate;
-    const days = e.days < 0 ? t.expiredAgo(-e.days) : t.daysLeft(e.days);
+    const days = !dated ? statusWords(this._lang).noReport : dated.days <= 0 ? t.expiredAgo(-dated.days) : t.daysLeft(dated.days);
     // The row opens the detail dialog (the name is its keyboard target); the trailing icon opens
     // the monitor in WatchFor directly, in a new tab.
     const open = item ? () => this._detail(item) : null;
@@ -2867,7 +2880,7 @@ export class WatchforPanelCard extends LitElement {
               ev.stopPropagation();
               open();
             }}>${name}</button>`
-          : html`<span class="c-name">${name}</span>`}${prettyTarget(e.target) ? html`<span class="c-sub">${prettyTarget(e.target)}</span>` : nothing}<span class="c-mob" aria-hidden="true">${kind} · ${date}</span></span></span>
+          : html`<span class="c-name">${name}</span>`}${prettyTarget(e.target) ? html`<span class="c-sub">${prettyTarget(e.target)}</span>` : nothing}<span class="c-mob" aria-hidden="true">${date ? `${kind} · ${date}` : kind}</span></span></span>
       <span role="cell" class="c-kind">${kind}</span>
       <span role="cell" class="c-date" title=${estimated ? t.dateEstimated : nothing}>${date}</span>
       <span role="cell" class="num"><span class="badge tone-${tone}">${days}</span></span>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   collectExpiries,
+  collectUnreportedExpiries,
+  expiryMonitor,
   detailSummary,
   expiryTone,
   isAliveWatch,
@@ -122,6 +124,31 @@ describe("certificates & domains", () => {
     const list = collectExpiries(p, {});
     expect(list.map((x) => `${x.name}:${x.days}`)).toEqual(["Old API:-2", "Shop certificate:9", "Domain:23", "Site:64"]);
     expect(collectExpiries(p, { tags: ["web"] }).map((x) => x.name)).toEqual(["Old API", "Shop"]);
+  });
+  it("QA batch 8: a certificate or domain monitor with no expiry yet is listed (No report yet), once", () => {
+    const q: StatusPayload = {
+      entries: [
+        {
+          entry_id: "e",
+          monitors: [
+            { id: "new", name: "qa071 cert", status: "up", type: "ssl", target: "qa071.example.com:443", response_time_ms: 0, uptime_pct_30d: 100 },
+            { id: "dom", name: "example.lt", status: "up", type: "rdap", target: "example.lt" },
+            // The same host's certificate is already reported by an HTTP monitor: that row says it.
+            { id: "web", name: "Shop", status: "up", type: "http", target: "https://shop.example.com", ssl_days_left: 40 },
+            { id: "ssl", name: "Shop certificate", status: "up", type: "ssl", target: "shop.example.com:443" },
+            { id: "ok", name: "Site certificate", status: "up", type: "ssl", target: "site.example.com:443", ssl_days_left: 64 },
+            { id: "http", name: "Plain", status: "up", type: "http", target: "https://plain.example.com" },
+          ],
+        },
+      ],
+    };
+    const known = collectExpiries(q, {});
+    const waiting = collectUnreportedExpiries(q, {}, known);
+    expect(waiting.map((x) => `${x.name}:${x.kind}`)).toEqual(["example.lt:domain", "qa071 cert:certificate"]);
+    expect(collectUnreportedExpiries(q, { tags: ["web"] })).toEqual([]);
+    expect(expiryMonitor("SSL")).toBe(true);
+    expect(expiryMonitor("rdap")).toBe(true);
+    expect(expiryMonitor("breach")).toBe(false);
   });
   it("tones", () => {
     // ≤ 7 days red, ≤ 30 days amber, otherwise green.

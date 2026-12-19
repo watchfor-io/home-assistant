@@ -72,6 +72,10 @@ describe("numbers", () => {
     expect(formatResponseTime(12_400, "en")).toBe("12 s");
     expect(formatResponseTime(null, "en")).toBeNull();
     expect(formatResponseTime(-1, "en")).toBeNull();
+    // QA batch 8: never "0 ms" (0 is no reading; a fraction of a millisecond is under one).
+    expect(formatResponseTime(0, "en")).toBeNull();
+    expect(formatResponseTime(0.3, "en")).toBe("< 1 ms");
+    expect(formatResponseTime(0.6, "en")).toBe("1 ms");
   });
   it("uptime never rounds up to 100", () => {
     expect(formatUptime(99.996, "en", "en")).toBe("99.99%");
@@ -85,6 +89,10 @@ describe("numbers", () => {
     expect(formatPercent(93.6, "en", "en")).toBe("94%");
     expect(formatPercent(93.6, "lt", "lt")).toBe("94 %");
     expect(formatPercent(undefined)).toBeNull();
+    // QA batch 8: a share that rounds to 0 but isn't says so; a real 0 stays.
+    expect(formatPercent(0.3, "en", "en")).toBe("< 1%");
+    expect(formatPercent(0.3, "lt", "lt")).toBe("< 1\u00a0%");
+    expect(formatPercent(0, "en", "en")).toBe("0%");
   });
   it("maps HA number formats", () => {
     expect(numberLocale({ language: "lt", number_format: "comma_decimal" })).toBe("en-US");

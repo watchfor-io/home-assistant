@@ -220,6 +220,75 @@ for (const [lang, notSeen, held, english] of [
   await de.close();
 }
 
+// ---------------------------------------------------------------- QA batch 8 (real HA, a66230b)
+const tx = async (loc) => ((await loc.first().textContent()) ?? "").replace(/\s+/g, " ").trim();
+// 1–2: names typed by the user stay whole; a certificate monitor with no expiry yet says so everywhere.
+for (const [lang, noReport, allUp] of [
+  ["en", "No report yet", "All up"],
+  ["lt", "Dar nėra duomenų", "Visi veikia"],
+  ["de", "Noch keine Daten", "Alle laufen"],
+]) {
+  const pg = await open(`view=v2&scenario=owner&qa8=1&lang=${lang}`);
+  const hero = pg.locator("watchfor-panel-card").first();
+  const head = `${await tx(hero.locator(".headline"))} ${await tx(hero.locator(".h-sub, .hero-sub, .sub").first())}`;
+  if (lang === "en") check("qa8/en: the hero never cuts a name ending in a status word ('qa071 down — Down')", /qa071 down — Down/.test(head) && /qa071 up — Down/.test(head), head);
+  const mons = pg.locator("watchfor-panel-card").filter({ has: pg.locator("ul.mgrid") }).first();
+  const tile = mons.locator("button.mtile", { hasText: "qa071 cert" });
+  const meta = await tx(tile.locator(".mt-meta"));
+  check(`qa8/${lang}: the new SSL monitor's tile says '${noReport}', never '0 ms · 100%'`, meta === noReport, meta);
+  const certHead = mons.locator(".group").filter({ has: tile }).locator(".gs");
+  check(`qa8/${lang}: its group header reads '✓ ${allUp}' (never a lone lower-case 'up')`, (await tx(certHead)) === allUp && (await certHead.locator("svg.okmark").count()) === 1, await tx(certHead));
+  const certs = pg.locator("watchfor-panel-card").filter({ has: pg.locator(".ctable, .empty .et") }).last();
+  const row = certs.locator(".crow", { hasText: "qa071 cert" });
+  check(`qa8/${lang}: Certificates & domains lists it with '${noReport}', not 'none yet'`, (await row.count()) === 1 && (await tx(row.locator(".badge"))) === noReport && !(await certs.locator(".empty .et").count()), await tx(certs));
+  await pg.close();
+}
+// 3: the host's database under a gigabyte, in words.
+for (const [lang, want] of [
+  ["en", "database under 1 GB"],
+  ["lt", "duomenų bazė mažesnė nei 1 GB"],
+  ["de", "Datenbank unter 1 GB"],
+]) {
+  const pg = await open(`view=v2&scenario=owner&variant=allok&host=smalldb&lang=${lang}`);
+  await pg.locator("watchfor-panel-card").first().locator("button.host-tile").click();
+  await pg.waitForTimeout(500);
+  const foot = (await pg.locator("watchfor-panel-card").first().locator("watchfor-host-dialog dialog .metric .mfoot").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(`host/${lang}: '${want}', never '0 GB'`, foot.some((x) => x.includes(want)) && !foot.some((x) => /(^|\s)0 GB/.test(x)), foot.join(" | "));
+  await pg.close();
+}
+// 4: a good server's status carries its check mark; German says Datenträger in the row and the dialog.
+for (const lang of ["en", "de"]) {
+  const pg = await open(`view=v2&scenario=owner&variant=allok&servers=1&lang=${lang}`);
+  const panel = pg.locator("watchfor-panel-card").filter({ has: pg.locator("ul.hlist") }).first();
+  const srow = panel.locator("button.hrow").filter({ has: pg.locator(".tone-success, .okmark") }).first();
+  const rowText = await tx(srow);
+  if (lang === "de") check("de: the Servers row says Datenträger, never Disk", /Datenträger/.test(rowText) && !/\bDisk\b/.test(rowText), rowText);
+  await srow.click();
+  await pg.waitForTimeout(500);
+  const stat = panel.locator("watchfor-detail dialog .stat").first();
+  check(`server/${lang}: the dialog's good status has the check mark, as its row`, (await stat.locator("svg.okmark").count()) === 1, await tx(stat));
+  if (lang === "de") {
+    const dlg = await tx(panel.locator("watchfor-detail dialog"));
+    check("de: the server dialog never says Disk", !/\bDisk\b/.test(dlg), dlg.slice(0, 200));
+  }
+  await pg.close();
+}
+// 5: Device health's recent incidents: a low battery is an "info" incident, called Info in the user's language (amber).
+for (const [lang, word] of [
+  ["en", "Info"],
+  ["lt", "Informacija"],
+  ["de", "Hinweis"],
+]) {
+  const pg = await open(`view=v2&scenario=owner&lang=${lang}`);
+  const hh = pg.locator("watchfor-panel-card").nth(2);
+  await hh.locator('button.wtile[data-watch="device_health"]').first().click();
+  await pg.waitForTimeout(800);
+  const inc = hh.locator("watchfor-detail .winc li.inc").first();
+  const sev = inc.locator(".sev");
+  check(`devhealth/${lang}: an info incident reads '${word}', amber, never Warning`, (await tx(sev.locator(".visually-hidden"))).startsWith(word) && (await sev.getAttribute("title")) === word && ((await sev.getAttribute("class")) ?? "").includes("tone-warning"), `${await sev.getAttribute("title")}`);
+  await pg.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

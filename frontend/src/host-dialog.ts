@@ -8,7 +8,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { clockTime, numberLocale, relativeTime } from "./format";
 import { languageOf, navigate } from "./ha";
-import { barTone, gbText, holdText, HOST_ICON, hostViewOf, pctText, verdictOf, type HostKind, type HostView } from "./host";
+import { barTone, dbText, gbText, holdText, HOST_ICON, hostViewOf, pctText, verdictOf, type HostKind, type HostView } from "./host";
 import { DAY_MS, linePath, lineSvg, metricCard, metricCardStyles, NO_LINE, peakOf, statPoints, type StatPoint } from "./host-chart";
 import { hostStrings, type HostStrings } from "./host-i18n";
 import { strings } from "./i18n";
@@ -201,8 +201,8 @@ export class WatchforHostDialog extends LitElement {
     const db =
       n.db !== null
         ? view.enabled && view.host.limits?.db_max_bytes
-          ? hs.dbLimited(gbText(n.db, numLoc), gbText(view.host.limits.db_max_bytes, numLoc))
-          : hs.dbSize(gbText(n.db, numLoc))
+          ? hs.dbLimited(dbText(n.db, hs, numLoc), gbText(view.host.limits.db_max_bytes, numLoc))
+          : hs.dbSize(dbText(n.db, hs, numLoc))
         : null;
     // QA: the database over its limit is marked like the disk (amber, "Over its limit").
     const dbOver = view.enabled && verdictOf(view, "host_database") === "problem";

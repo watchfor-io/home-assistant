@@ -63,14 +63,14 @@ def test_lithuanian_and_german() -> None:
     """In Home Assistant's language, with its plural forms."""
     assert say_status("lt", monitors=(36, 36, 0, 0), incidents=0, watches=OK) == (
         "visi 36 monitoriai veikia · atvirų incidentų nėra · "
-        "visi Home Assistant stebėjimai tvarkoje"
+        "visos Home Assistant patikros tvarkoje"
     )
     assert say_status("lt", monitors=(12, 10, 2, 0), incidents=11, watches=[]) == (
         "2 monitoriai neveikia · 11 atvirų incidentų"
     )
     assert say_status("de", monitors=(36, 35, 1, 0), incidents=2, watches=OK) == (
         "1 Monitor ausgefallen · 2 offene Vorfälle · "
-        "alle Home-Assistant-Überwachungen in Ordnung"
+        "alle Home-Assistant-Wächter in Ordnung"
     )
     for lang in ("nl", "fr", "pl", "es", "pt", "pt-BR"):
         said = say_status(lang, monitors=(3, 3, 0, 0), incidents=0, watches=OK)

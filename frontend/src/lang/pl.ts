@@ -92,6 +92,7 @@ export const pl: Strings = {
   incident: "Incydent",
   severityCritical: "Krytyczny",
   severityWarning: "Ostrzeżenie",
+  severityInfo: "Informacja",
   acknowledged: "Potwierdzony",
   acknowledge: "Potwierdź",
   acknowledging: "Potwierdzanie…",

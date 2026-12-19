@@ -1,7 +1,7 @@
 /* Shared derived data for the dashboard panels: computed once per data push and reused by every panel. */
 
 import { notWatched } from "./access";
-import { collectExpiries, isAliveWatch, monitorGroup, watchDetails, type Expiry, type WatchDetails } from "./groups";
+import { collectExpiries, collectUnreportedExpiries, isAliveWatch, monitorGroup, watchDetails, type Expiry, type UnreportedExpiry, type WatchDetails } from "./groups";
 import { hostOf, withoutRepeatedCertificates, type CertItem } from "./hero-words";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
@@ -38,6 +38,8 @@ export interface Base {
   entries: WfEntry[];
   details: Map<string, WatchDetails | null>;
   expiries: Expiry[];
+  /** QA batch 8: certificate and domain monitors with no expiry yet (listed as "No report yet"). */
+  unreported: UnreportedExpiry[];
   incidents: IncidentRow[];
   /** Expiries still being read by the integration (after a restart they fill in over a few polls). */
   expiryPending: number;
@@ -76,11 +78,13 @@ export function baseFor(
   const entries = (payload.entries ?? []).filter((e) => !scope.entryId || e.entry_id === scope.entryId);
   const org = entries.length === 1 ? entries[0]?.organization : undefined;
   let docs: SearchDoc[] | null = null;
+  const expiries = collectExpiries(payload, scope);
   const base: Base = {
     items,
     entries,
     details,
-    expiries: collectExpiries(payload, scope),
+    expiries,
+    unreported: collectUnreportedExpiries(payload, scope, expiries),
     incidents: collectIncidents(payload, items, scope.entryId),
     expiryPending: entries.reduce((n, e) => n + (e.expiry_pending ?? 0), 0),
     summary: summarize(items, payload, { entryId: scope.entryId, tagsOrTypesFiltered: scope.tags.length > 0 }, t, numLocale, lang),

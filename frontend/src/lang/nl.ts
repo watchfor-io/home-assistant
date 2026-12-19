@@ -84,6 +84,7 @@ export const nl: Strings = {
   // HA nl Reparaties severities (config.repairs.critical / .warning).
   severityCritical: "Kritiek",
   severityWarning: "Waarschuwing",
+  severityInfo: "Info",
   acknowledged: "Bevestigd",
   acknowledge: "Bevestigen",
   acknowledging: "Bevestigen…",

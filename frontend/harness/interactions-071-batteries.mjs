@@ -47,7 +47,7 @@ const openFromTile = async (pg) => {
   const head = await dialog(pg).locator(".b-head [role=columnheader]").allTextContents();
   check("…sentence-case headers: Device, Level, Last changed, State", head.slice(0, 4).join("|") === "Device|Level|Last changed|State" && head.every((h) => h !== h.toUpperCase() || !h.trim()), head.join("|"));
   const first = rows(pg).first();
-  check("…a row: its name and area, level with a bar, when it changed, its state", (await text(first.locator(".b-area"))) === "Bathroom" && (await text(first.locator(".b-v"))) === "0 %" && (await first.locator(".b-bar").count()) === 1 && /^\d{2}:\d{2}$/.test(await text(first.locator(".b-changed"))) && (await text(first.locator(".b-state"))) === "Critical", await text(first));
+  check("…a row: its name and area, level with a bar, when it changed, its state", (await text(first.locator(".b-area"))) === "Bathroom" && (await text(first.locator(".b-v"))) === "0 %" && (await first.locator(".b-bar").count()) === 1 && /^\d{2}:\d{2}$/.test(await text(first.locator(".b-changed .b-wide"))) && (await text(first.locator(".b-state"))) === "Critical", await text(first));
   const back = rows(pg).filter({ hasText: "Back door contact" });
   check("…a binary one: 'Low' (no percent), 'Low'", (await text(back.locator(".b-v"))) === "Low" && (await text(back.locator(".b-state"))) === "Low", await text(back));
   const states = await dialog(pg).locator(".b-state").allTextContents();
@@ -389,9 +389,16 @@ for (const width of [1440, 1280, 768, 390]) {
           }
         }
       }
-      return { bad: [...new Set(bad)].slice(0, 6), rows: d.querySelectorAll(".brow").length };
+      // QA batch 8: where the column headers are hidden, a time never stands bare ("Last changed 15:16").
+      const head = d.querySelector(".b-head");
+      const narrow = !head || getComputedStyle(head).display === "none";
+      const times = [...d.querySelectorAll(".b-changed")].map((c) => c.innerText.trim()).filter(Boolean);
+      const bare = narrow ? times.filter((x) => /^[\d:.\s]+(AM|PM)?$/.test(x)) : [];
+      if (bare.length) bad.push(`bare time: ${bare[0]}`);
+      return { bad: [...new Set(bad)].slice(0, 6), rows: d.querySelectorAll(".brow").length, narrow, time: times[0] ?? "" };
     });
     check(`batteries/${lang}/${width}: ${found.rows} rows, nothing cut or wider than the dialog`, found.rows === 61 && !found.bad.length, found.bad.join("; "));
+    if (found.narrow) check(`batteries/${lang}/${width}: no column headers, so each time says what it is ("${found.time}")`, !!found.time && !/^[\d:.\s]+$/.test(found.time), found.time);
     await pg.close();
   }
 }

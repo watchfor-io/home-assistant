@@ -786,7 +786,7 @@
         "name": "Arbeitsspeicher"
       },
       "disk": {
-        "name": "Festplatte"
+        "name": "Datenträger"
       },
       "last_seen": {
         "name": "Zuletzt gesehen"
@@ -865,7 +865,7 @@
       "incident_resolved": "Sobald ein Vorfall gelöst wird",
       "went_offline": "Sobald der Server offline geht",
       "came_online": "Sobald der Server wieder online ist",
-      "disk_above": "Sobald die Festplattenbelegung den angegebenen Prozentwert übersteigt",
+      "disk_above": "Sobald die Datenträgerbelegung den angegebenen Prozentwert übersteigt",
       "watch_problem": "Sobald {entity_name} ein Problem meldet",
       "watch_ok": "Sobald {entity_name} wieder OK ist"
     },
@@ -877,7 +877,7 @@
       "has_open_incident": "Wenn der Monitor einen offenen Vorfall hat",
       "is_offline": "Wenn der Server offline ist",
       "is_online": "Wenn der Server online ist",
-      "disk_above": "Wenn die Festplattenbelegung über dem angegebenen Prozentwert liegt",
+      "disk_above": "Wenn die Datenträgerbelegung über dem angegebenen Prozentwert liegt",
       "watch_is_problem": "Wenn {entity_name} ein Problem meldet",
       "watch_is_ok": "Wenn {entity_name} OK ist"
     },
@@ -896,7 +896,7 @@
     },
     "extra_fields_descriptions": {
       "days": "Greift, wenn noch höchstens so viele Tage übrig sind (14 = zwei Wochen oder weniger).",
-      "percent": "Greift, wenn die Festplattenbelegung des Servers diesen Wert übersteigt.",
+      "percent": "Greift, wenn die Datenträgerbelegung des Servers diesen Wert übersteigt.",
       "duration": "Dauer des Wartungsfensters in Minuten. Währenddessen werden Alarme zurückgehalten.",
       "for": "Erst auslösen, wenn der Zustand mindestens so lange besteht."
     }

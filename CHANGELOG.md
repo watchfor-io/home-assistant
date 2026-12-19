@@ -57,7 +57,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   bad one names the problem ("1 open", "1 needs attention", "1 offline"); no
   data says so ("No report yet", or "Not sent" for a metric an older agent
   doesn't send). Never a bare 0, 1 or "—": the tiles,
-  Home health, the Monitors groups ("all 15 up · 1 paused", never counting a
+  Home health, the Monitors groups ("All 15 up · 1 paused", never counting a
   paused one as up), Servers, Certificates & domains, Batteries, the host
   and server dialogs and the status card. Assist answers in words too
   ("all 36 monitors are up · no open incidents").
@@ -142,6 +142,25 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Home Assistant's own words, whole:** a failing integration in a watch's
   details shows Home Assistant's message in full, wrapped, no longer one line
   cut with "…". Needs attention keeps the short line; a tap shows the rest.
+- **A name is never cut.** A monitor named after a state ("qa071 down")
+  keeps its whole name in the headline ("qa071 down — Down").
+- **A new SSL or domain monitor is listed.** Certificates & domains shows it
+  with "No report yet" until WatchFor reads its expiry (it said "No
+  certificates or domains yet"), and its tile says the same instead of "0 ms
+  · 100%". One expiring today says "expires today", not "0 days left".
+- **Never "0 GB" or "0 ms" for something that is there.** The host's
+  database under a gigabyte reads "under 1 GB"; a value too small to round
+  reads "< 1 ms", "< 1%" or "< 0.1 GB".
+- **A good server's status has its check mark** in its dialog, as in its
+  row. German says "Datenträger" for a disk everywhere (the Servers row,
+  the dialogs and the entity names).
+- **A low battery's incident is called Info,** no longer "Warning", in
+  Recent incidents (in your language, amber as before).
+- **Assist calls a watch what the card calls it** in every language
+  (Lithuanian "patikros", German "Wächter", Dutch "bewakingen", Portuguese
+  "monitorizações", Brazilian Portuguese "verificações").
+- **Batteries on a phone:** each time says what it is ("Last changed
+  15:16"), as the column header does on a wide screen.
 
 ## 0.7.0 — unreleased
 

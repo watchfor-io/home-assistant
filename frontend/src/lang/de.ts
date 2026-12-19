@@ -1,7 +1,7 @@
 /* German card strings. HA de wording: Einstellungen › Geräte & Dienste, Entität, Gerät, Bereich, Pausiert, Quittiert.
  * WatchFor words: Monitor (pl. Monitore), Wächter (a watch), Vorfall, quittieren, lösen, Heartbeat, Wartung, Verfügbarkeit (uptime), Server,
- * Hausstatus (home health). Card meter labels stay short like CPU/RAM: "Disk" (entity name: Festplatte).
- * Automate menu: HA de "Automation", "Auslöser", "Bedingungen", "Aktionen"; disk use = Festplattenbelegung.
+ * Hausstatus (home health). Disk = "Datenträger" everywhere (meters, dialogs, entity names; QA batch 8: one term).
+ * Automate menu: HA de "Automation", "Auslöser", "Bedingungen", "Aktionen"; disk use = Datenträgerbelegung.
  * Compact durations: Min. / Std. / Tg. (Intl de short units). */
 
 import type { Strings } from "../i18n";
@@ -84,6 +84,7 @@ export const de: Strings = {
   incident: "Vorfall",
   severityCritical: "Kritisch",
   severityWarning: "Warnung",
+  severityInfo: "Hinweis",
   acknowledged: "Quittiert",
   acknowledge: "Quittieren",
   acknowledging: "Wird quittiert…",
@@ -324,7 +325,7 @@ export const de: Strings = {
   autoIncidentOpened: "Neuer Vorfall",
   autoOffline: "Geht offline",
   autoOnline: "Wieder online",
-  autoDisk: (n) => `Festplattenbelegung steigt über ${n} %`,
+  autoDisk: (n) => `Datenträgerbelegung steigt über ${n} %`,
   autoWatchProblem: "Meldet ein Problem",
   autoWatchOk: "Wieder OK",
   autoDevicePage: "Alle Auslöser, Bedingungen und Aktionen…",
@@ -341,7 +342,7 @@ export const de: Strings = {
   sslDays: (n) => (n <= 0 ? "SSL abgelaufen" : `SSL ${n} Tg.`),
   cpu: "CPU",
   ram: "RAM",
-  disk: "Disk",
+  disk: "Datenträger",
   lastSeen: (rel) => `Gesehen ${rel}`,
   checked: (rel) => `Geprüft ${rel}`,
   lastPing: (rel) => `Letzter Ping ${rel}`,

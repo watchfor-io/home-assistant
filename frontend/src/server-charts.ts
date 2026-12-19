@@ -210,6 +210,8 @@ export function rateText(bps: number, numLoc?: string): string {
 /** "640 MB", "1.2 GB" (counted in 1024s and called MB/GB, as Home Assistant does). */
 export function sizeText(bytes: number, numLoc?: string): string {
   const mb = Math.max(0, bytes) / 1024 ** 2;
+  // QA batch 8: never "0 MB" for something that is there.
+  if (mb > 0 && mb < 0.05) return `< ${nf(numLoc, 1, 1).format(0.1)} MB`;
   if (mb < 1024) return `${nf(numLoc, 0, mb < 10 ? 1 : 0).format(mb)} MB`;
   const gb = mb / 1024;
   return `${nf(numLoc, 0, gb < 100 ? 1 : 0).format(gb)} GB`;
@@ -218,6 +220,8 @@ export function sizeText(bytes: number, numLoc?: string): string {
 /** A small share with its tenth ("0.8%", "4.2%"), whole from 10 ("12%"): I/O wait. */
 export function finePct(v: number, numLoc?: string, lang?: string): string {
   const x = Math.max(0, Math.min(100, v));
+  // QA batch 8: never "0%" for a share that is there but under a tenth.
+  if (x > 0 && x < 0.05) return `< ${nf(numLoc, 1, 1).format(0.1)}${percentSuffix(lang ?? numLoc)}`;
   return `${nf(numLoc, 0, x < 10 ? 1 : 0).format(x)}${percentSuffix(lang ?? numLoc)}`;
 }
 

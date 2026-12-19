@@ -284,7 +284,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_last": "{name}: paskutinį kartą {last} · nėra ryšio {since}",
         "item_alarm_held": "{name}: paskutinį kartą aliarmas · nėra ryšio {since}",
         "say_no_incidents": "atvirų incidentų nėra",
-        "say_watches_ok": "visi Home Assistant stebėjimai tvarkoje",
+        "say_watches_ok": "visos Home Assistant patikros tvarkoje",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "aptikti dūmai",
         "detected_carbon_monoxide": "aptiktas CO",
@@ -366,7 +366,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "watched_safety": "Saugumas: {items}",
         "watched_devices": "Prietaisai: {devices}, {batteries}",
         "watched_system": "Sistema: {items}",
-        "watched_watches": "Mano stebėjimai: {count}",
+        "watched_watches": "Mano patikros: {count}",
         "watched_nothing": "kol kas nieko",
         "watched_backups": "atsarginės kopijos",
         "watched_updates": "atnaujinimai ir taisymai",
@@ -383,7 +383,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_route_email": "Įspėjimai keliauja į {to}.",
         "home_route_telegram": "Telegram prijungtas: įspėjimai keliauja ir ten.",
         "home_route_pending": "Telegram dar neprijungtas. Tai galite padaryti vėliau WatchFor.",
-        "new_safety_sensor_added": "Naujas jutiklis pats prisijungė prie saugumo stebėjimo: {items}",
+        "new_safety_sensor_added": "Naujas jutiklis pats prisijungė prie saugumo patikros: {items}",
         "home_note_advanced": "WatchFor namuose tai, kiek laiko Home Assistant gali tylėti iki įspėjimo, nustatoma WatchFor › Namai › Įspėjimai ([atverti]({url})).",
         "home_note_gone": "WatchFor namuose tai, kaip garsiai įspėjama apie pašalintus jutiklius, nustatoma WatchFor › Namai › Įspėjimai ([atverti]({url})). „Tik Home Assistant pranešimas“ čia veikia ir toliau.",
         "urgency_safety": "**Skubumas:** nustatomas WatchFor › Namai › Įspėjimai{link}. Saugumo įspėjimai yra kritiniai, nebent tai ten pakeisite.",
@@ -471,7 +471,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_last": "{name}: zuletzt {last} · offline {since}",
         "item_alarm_held": "{name}: zuletzt Alarm · offline {since}",
         "say_no_incidents": "keine offenen Vorfälle",
-        "say_watches_ok": "alle Home-Assistant-Überwachungen in Ordnung",
+        "say_watches_ok": "alle Home-Assistant-Wächter in Ordnung",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "Rauch erkannt",
         "detected_carbon_monoxide": "CO erkannt",
@@ -550,7 +550,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "watched_safety": "Sicherheit: {items}",
         "watched_devices": "Geräte: {devices}, {batteries}",
         "watched_system": "System: {items}",
-        "watched_watches": "Meine Überwachungen: {count}",
+        "watched_watches": "Meine Wächter: {count}",
         "watched_nothing": "noch nichts",
         "watched_backups": "Backups",
         "watched_updates": "Updates und Reparaturen",
@@ -567,7 +567,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_route_email": "Alarme gehen an {to}.",
         "home_route_telegram": "Telegram ist verbunden: Alarme gehen auch dorthin.",
         "home_route_pending": "Telegram ist noch nicht verbunden. Du kannst das später in WatchFor nachholen.",
-        "new_safety_sensor_added": "Ein neuer Sensor ist von selbst einer Sicherheitsüberwachung beigetreten: {items}",
+        "new_safety_sensor_added": "Ein neuer Sensor ist von selbst einem Sicherheitswächter beigetreten: {items}",
         "home_note_advanced": "In einem WatchFor-Zuhause wird unter WatchFor › Zuhause › Alarme eingestellt, wie lange Home Assistant still sein darf, bevor ein Alarm kommt ([öffnen]({url})).",
         "home_note_gone": "In einem WatchFor-Zuhause wird unter WatchFor › Zuhause › Alarme eingestellt, wie laut ein Alarm über entfernte Sensoren ist ([öffnen]({url})). „Nur Home-Assistant-Benachrichtigung“ funktioniert hier weiterhin.",
         "urgency_safety": "**Dringlichkeit:** wird unter WatchFor › Zuhause › Alarme eingestellt{link}. Sicherheitsalarme sind kritisch, außer du änderst das dort.",
@@ -658,7 +658,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_last": "{name}: laatst gezien {last} · offline {since}",
         "item_alarm_held": "{name}: laatst gezien alarm · offline {since}",
         "say_no_incidents": "geen open incidenten",
-        "say_watches_ok": "alle Home Assistant-controles in orde",
+        "say_watches_ok": "alle Home Assistant-bewakingen in orde",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "rook gedetecteerd",
         "detected_carbon_monoxide": "CO gedetecteerd",
@@ -1406,7 +1406,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_last": "{name}: {last} da última vez · sem ligação {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem ligação {since}",
         "say_no_incidents": "nenhum incidente aberto",
-        "say_watches_ok": "todas as vigilâncias do Home Assistant OK",
+        "say_watches_ok": "todas as monitorizações do Home Assistant OK",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumo detetado",
         "detected_carbon_monoxide": "CO detetado",
@@ -1485,7 +1485,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "watched_safety": "Segurança: {items}",
         "watched_devices": "Dispositivos: {devices}, {batteries}",
         "watched_system": "Sistema: {items}",
-        "watched_watches": "As minhas verificações: {count}",
+        "watched_watches": "As minhas monitorizações: {count}",
         "watched_nothing": "nada por agora",
         "watched_backups": "cópias de segurança",
         "watched_updates": "atualizações e reparações",
@@ -1502,7 +1502,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "home_route_email": "Os alertas vão para {to}.",
         "home_route_telegram": "O Telegram está ligado: os alertas também vão para lá.",
         "home_route_pending": "O Telegram ainda não está ligado. Pode fazê-lo mais tarde no WatchFor.",
-        "new_safety_sensor_added": "Um sensor novo juntou-se sozinho a uma verificação de segurança: {items}",
+        "new_safety_sensor_added": "Um sensor novo juntou-se sozinho a uma monitorização de segurança: {items}",
         "home_note_advanced": "Numa casa WatchFor, quanto tempo o Home Assistant pode ficar calado antes de um alerta define-se em WatchFor › Casa › Alertas ([abrir]({url})).",
         "home_note_gone": "Numa casa WatchFor, o quão forte é um alerta sobre sensores removidos define-se em WatchFor › Casa › Alertas ([abrir]({url})). «Só notificação do Home Assistant» continua a funcionar aqui.",
         "urgency_safety": "**Urgência:** define-se em WatchFor › Casa › Alertas{link}. Os alertas de segurança são críticos, a menos que o altere lá.",
@@ -1593,7 +1593,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "item_alarm_last": "{name}: {last} da última vez · sem conexão {since}",
         "item_alarm_held": "{name}: alarme da última vez · sem conexão {since}",
         "say_no_incidents": "nenhum incidente aberto",
-        "say_watches_ok": "todos os monitoramentos do Home Assistant OK",
+        "say_watches_ok": "todas as verificações do Home Assistant OK",
         # 0.7.1: smoke, CO and gas say what was detected (Home Assistant says just "Detected").
         "detected_smoke": "fumaça detectada",
         "detected_carbon_monoxide": "CO detectado",
@@ -2089,9 +2089,9 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "other": "{n} atvirų incidentų",
         },
         "say_watches_failing": {
-            "one": "{n} Home Assistant stebėjimui reikia dėmesio",
-            "few": "{n} Home Assistant stebėjimams reikia dėmesio",
-            "other": "{n} Home Assistant stebėjimų reikia dėmesio",
+            "one": "{n} Home Assistant patikrai reikia dėmesio",
+            "few": "{n} Home Assistant patikroms reikia dėmesio",
+            "other": "{n} Home Assistant patikrų reikia dėmesio",
         },
         "kind_leak": {
             "one": "{n} nuotėkio jutiklis",
@@ -2187,8 +2187,8 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "other": "{n} offene Vorfälle",
         },
         "say_watches_failing": {
-            "one": "{n} Home-Assistant-Überwachung braucht Aufmerksamkeit",
-            "other": "{n} Home-Assistant-Überwachungen brauchen Aufmerksamkeit",
+            "one": "{n} Home-Assistant-Wächter braucht Aufmerksamkeit",
+            "other": "{n} Home-Assistant-Wächter brauchen Aufmerksamkeit",
         },
         "kind_leak": {"one": "{n} Wassermelder", "other": "{n} Wassermelder"},
         "kind_smoke": {
@@ -2273,8 +2273,8 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "other": "{n} open incidenten",
         },
         "say_watches_failing": {
-            "one": "{n} Home Assistant-controle vraagt aandacht",
-            "other": "{n} Home Assistant-controles vragen aandacht",
+            "one": "{n} Home Assistant-bewaking vraagt aandacht",
+            "other": "{n} Home Assistant-bewakingen vragen aandacht",
         },
         "kind_leak": {"one": "{n} lekkagesensor", "other": "{n} lekkagesensoren"},
         "kind_smoke": {
@@ -2650,8 +2650,8 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "other": "{n} incidentes abertos",
         },
         "say_watches_failing": {
-            "one": "{n} vigilância do Home Assistant precisa de atenção",
-            "other": "{n} vigilâncias do Home Assistant precisam de atenção",
+            "one": "{n} monitorização do Home Assistant precisa de atenção",
+            "other": "{n} monitorizações do Home Assistant precisam de atenção",
         },
         "kind_leak": {"one": "{n} sensor de fuga", "other": "{n} sensores de fuga"},
         "kind_smoke": {
@@ -2739,8 +2739,8 @@ _PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
             "other": "{n} incidentes abertos",
         },
         "say_watches_failing": {
-            "one": "{n} monitoramento do Home Assistant precisa de atenção",
-            "other": "{n} monitoramentos do Home Assistant precisam de atenção",
+            "one": "{n} verificação do Home Assistant precisa de atenção",
+            "other": "{n} verificações do Home Assistant precisam de atenção",
         },
         "kind_leak": {
             "one": "{n} sensor de vazamento",

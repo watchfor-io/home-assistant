@@ -400,6 +400,11 @@ export interface Expiry {
   dedicated: boolean;
 }
 
+/** The host a certificate or domain belongs to ("shop.example.com" from "https://shop.example.com/x" or "…:443"). */
+function expiryHost(x: Pick<Expiry, "target" | "name">): string {
+  return String(x.target ?? x.name).replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").toLowerCase();
+}
+
 export function collectExpiries(payload: StatusPayload | undefined, opts: { entryId?: string | undefined; tags?: string[] }): Expiry[] {
   const out = new Map<string, Expiry>();
   const tags = (opts.tags ?? []).map((x) => x.toLowerCase());
@@ -445,14 +450,63 @@ export function collectExpiries(payload: StatusPayload | undefined, opts: { entr
     }
   }
   // An HTTP monitor and an SSL monitor of the same host report the same certificate: keep one (the SSL/RDAP one).
-  const host = (x: Expiry) => String(x.target ?? x.name).replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").toLowerCase();
   const best = new Map<string, Expiry>();
   for (const x of out.values()) {
-    const k = `${x.kind}|${host(x)}`;
+    const k = `${x.kind}|${expiryHost(x)}`;
     const cur = best.get(k);
     if (!cur || (x.dedicated && !cur.dedicated)) best.set(k, x);
   }
   return [...best.values()].sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
+}
+
+/** QA batch 8: a certificate or domain monitor that has not reported an expiry yet (listed as "No report yet"). */
+export type UnreportedExpiry = Omit<Expiry, "days" | "expiresAt">;
+
+const CERT_TYPES = new Set(["ssl", "tls", "certificate"]);
+const DOMAIN_TYPES = new Set(["rdap", "domain"]);
+
+/** A certificate (SSL) or domain (RDAP) monitor: its expiry is what it reports. */
+export function expiryMonitor(type: string | null | undefined): boolean {
+  const x = String(type ?? "").toLowerCase();
+  return CERT_TYPES.has(x) || DOMAIN_TYPES.has(x);
+}
+
+/**
+ * QA batch 8: the SSL / RDAP monitors with no expiry yet (just added, or WatchFor has not read it), by name. The
+ * Certificates & domains card lists them with "No report yet" instead of saying there are none.
+ */
+export function collectUnreportedExpiries(
+  payload: StatusPayload | undefined,
+  opts: { entryId?: string | undefined; tags?: string[] },
+  known: readonly Expiry[] = collectExpiries(payload, opts),
+): UnreportedExpiry[] {
+  const tags = (opts.tags ?? []).map((x) => x.toLowerCase());
+  // Another monitor of the same host already reports it (an HTTP monitor's certificate): that row says it.
+  const reported = new Set(known.map((x) => `${x.kind}|${expiryHost(x)}`));
+  const out: UnreportedExpiry[] = [];
+  for (const e of payload?.entries ?? []) {
+    if (opts.entryId && e.entry_id !== opts.entryId) continue;
+    for (const m of e.monitors ?? []) {
+      if (!m?.id) continue;
+      const type = String(m.type ?? "").toLowerCase();
+      const kind = CERT_TYPES.has(type) ? "certificate" : DOMAIN_TYPES.has(type) ? "domain" : null;
+      if (!kind || typeof (kind === "domain" ? m.domain_days_left : m.ssl_days_left) === "number") continue;
+      if (tags.length && !(m.tags ?? []).some((x) => tags.includes(String(x).toLowerCase()))) continue;
+      if (reported.has(`${kind}|${expiryHost({ target: m.target ?? null, name: m.name })}`)) continue;
+      out.push({
+        key: `${m.id}|${kind}`,
+        monitorId: m.id,
+        entryId: e.entry_id,
+        name: m.name,
+        kind,
+        target: m.target ?? null,
+        url: m.dashboard_url ?? null,
+        entityId: m.entity_id ?? null,
+        dedicated: true,
+      });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 export type ExpiryTone = "error" | "warning" | "success";

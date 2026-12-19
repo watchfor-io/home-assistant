@@ -71,7 +71,7 @@ export function formatMetric(m: LatestMetric, t: Strings, now: number, lang: str
         tone = v >= 0.9 ? "success" : v >= 0.5 ? "warning" : "error";
         break;
       case "d":
-        value = v < 0 ? t.expiredAgo(-v) : t.daysLeft(v);
+        value = v <= 0 ? t.expiredAgo(-v) : t.daysLeft(v);
         tone = v <= 7 ? "error" : v <= 30 ? "warning" : "success";
         break;
       case "bytes":

@@ -55,6 +55,8 @@ export interface Strings {
   incident: string;
   severityCritical: string;
   severityWarning: string;
+  /** QA batch 8: an "info" incident (a low battery), amber like a warning but called what it is. */
+  severityInfo: string;
   acknowledged: string;
   acknowledge: string;
   acknowledging: string;
@@ -455,6 +457,7 @@ const en: Strings = {
   incident: "Incident",
   severityCritical: "Critical",
   severityWarning: "Warning",
+  severityInfo: "Info",
   acknowledged: "Acknowledged",
   acknowledge: "Acknowledge",
   acknowledging: "Acknowledging…",
@@ -1047,6 +1050,7 @@ const lt: Strings = {
   incident: "Incidentas",
   severityCritical: "Kritinis",
   severityWarning: "Įspėjimas",
+  severityInfo: "Informacija",
   acknowledged: "Perimtas",
   acknowledge: "Perimti",
   acknowledging: "Perimama…",

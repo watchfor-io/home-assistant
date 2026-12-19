@@ -103,9 +103,13 @@ export function nf(locale: string | undefined, min: number, max: number, groupin
   return f;
 }
 
-/** "182 ms", "1.8 s", "12 s". */
+/**
+ * "182 ms", "1.8 s", "12 s". QA batch 8: never "0 ms": a check that took a fraction of a millisecond is "< 1 ms", and
+ * exactly 0 is no reading (WatchFor sends 0 for a check without a response time, an SSL check's), so null.
+ */
 export function formatResponseTime(ms: number | null | undefined, locale?: string): string | null {
-  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return null;
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms <= 0) return null;
+  if (ms < 0.5) return "< 1 ms";
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const s = ms / 1000;
   return `${nf(locale, 0, s < 10 ? 1 : 0).format(s)} s`;
@@ -132,9 +136,10 @@ export function formatUptime(pct: number | null | undefined, locale?: string, la
   return `${nf(locale, 2, 2).format(floored)}${suffix}`;
 }
 
-/** Whole percent for resource usage: "94%". */
+/** Whole percent for resource usage: "94%"; QA batch 8: "< 1%" for a share that rounds to 0 but isn't (0 stays 0%). */
 export function formatPercent(pct: number | null | undefined, locale?: string, language?: string): string | null {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) return null;
+  if (pct > 0 && pct < 0.5) return `< ${nf(locale, 0, 0).format(1)}${percentSuffix(language ?? locale)}`;
   return `${nf(locale, 0, 0).format(Math.round(Math.min(100, Math.max(0, pct))))}${percentSuffix(language ?? locale)}`;
 }
 

@@ -87,6 +87,7 @@ export const fr: Strings = {
   incident: "Incident",
   severityCritical: "Critique",
   severityWarning: "Avertissement",
+  severityInfo: "Information",
   acknowledged: "Acquitté",
   acknowledge: "Acquitter",
   acknowledging: "Acquittement…",

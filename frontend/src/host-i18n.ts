@@ -53,6 +53,8 @@ export interface HostStrings {
   gbFree: string;
   alertAboveWord: string;
   dbNow(size: string): string;
+  /** QA batch 8: a database under a gigabyte, in words (never "0 GB"): "database under 1 GB". */
+  underOneGb: string;
   notAvailable: string;
   notAvailableHow: string;
   addSystemMonitor: string;
@@ -104,6 +106,7 @@ const en: HostStrings = {
   gbFree: "GB free",
   alertAboveWord: "Alert above",
   dbNow: (size) => `now ${size}`,
+  underOneGb: "under 1 GB",
   notAvailable: "Not available on this install",
   notAvailableHow: "Home Assistant reads these with psutil. Add the System Monitor integration, which installs it; WatchFor finds it within half an hour.",
   addSystemMonitor: "Add System Monitor",
@@ -153,6 +156,7 @@ const lt: Partial<HostStrings> = {
   gbFree: "GB",
   alertAboveWord: "Įspėti, kai daugiau nei",
   dbNow: (size) => `dabar ${size}`,
+  underOneGb: "mažesnė nei 1 GB",
   notAvailable: "Šiame diegime nepasiekiama",
   notAvailableHow: "Home Assistant šiuos skaičius nuskaito per psutil. Pridėkite integraciją System Monitor (ji jį įdiegia); WatchFor jį ras per pusvalandį.",
   addSystemMonitor: "Pridėti System Monitor",
@@ -202,6 +206,7 @@ const de: Partial<HostStrings> = {
   gbFree: "GB frei",
   alertAboveWord: "Warnen über",
   dbNow: (size) => `jetzt ${size}`,
+  underOneGb: "unter 1 GB",
   notAvailable: "Auf dieser Installation nicht verfügbar",
   notAvailableHow: "Home Assistant liest diese Werte mit psutil. Füge die Integration System Monitor hinzu, sie installiert es; WatchFor findet es innerhalb einer halben Stunde.",
   addSystemMonitor: "System Monitor hinzufügen",
@@ -251,6 +256,7 @@ const nl: Partial<HostStrings> = {
   gbFree: "GB vrij",
   alertAboveWord: "Melding boven",
   dbNow: (size) => `nu ${size}`,
+  underOneGb: "kleiner dan 1 GB",
   notAvailable: "Niet beschikbaar op deze installatie",
   notAvailableHow: "Home Assistant leest deze met psutil. Voeg de integratie System Monitor toe, die het installeert; WatchFor vindt het binnen een half uur.",
   addSystemMonitor: "System Monitor toevoegen",
@@ -300,6 +306,7 @@ const fr: Partial<HostStrings> = {
   gbFree: "GB libres",
   alertAboveWord: "Alerte au-delà de",
   dbNow: (size) => `actuellement ${size}`,
+  underOneGb: "inférieure à 1 GB",
   notAvailable: "Indisponible sur cette installation",
   notAvailableHow: "Home Assistant lit ces valeurs avec psutil. Ajoutez l'intégration System Monitor, qui l'installe ; WatchFor le trouve en une demi-heure.",
   addSystemMonitor: "Ajouter System Monitor",
@@ -349,6 +356,7 @@ const pl: Partial<HostStrings> = {
   gbFree: "GB wolnego",
   alertAboveWord: "Alert powyżej",
   dbNow: (size) => `teraz ${size}`,
+  underOneGb: "poniżej 1 GB",
   notAvailable: "Niedostępne w tej instalacji",
   notAvailableHow: "Home Assistant odczytuje je przez psutil. Dodaj integrację System Monitor, która go instaluje; WatchFor znajdzie go w ciągu pół godziny.",
   addSystemMonitor: "Dodaj System Monitor",
@@ -398,6 +406,7 @@ const es: Partial<HostStrings> = {
   gbFree: "GB libres",
   alertAboveWord: "Alerta por encima de",
   dbNow: (size) => `ahora ${size}`,
+  underOneGb: "menos de 1 GB",
   notAvailable: "No disponible en esta instalación",
   notAvailableHow: "Home Assistant los lee con psutil. Añade la integración System Monitor, que lo instala; WatchFor lo encuentra en media hora.",
   addSystemMonitor: "Añadir System Monitor",
@@ -447,6 +456,7 @@ const pt: Partial<HostStrings> = {
   gbFree: "GB livres",
   alertAboveWord: "Alerta acima de",
   dbNow: (size) => `agora ${size}`,
+  underOneGb: "menos de 1 GB",
   notAvailable: "Indisponível nesta instalação",
   notAvailableHow: "O Home Assistant lê estes valores com psutil. Adicione a integração System Monitor, que o instala; o WatchFor encontra-o em meia hora.",
   addSystemMonitor: "Adicionar System Monitor",

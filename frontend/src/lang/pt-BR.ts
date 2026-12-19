@@ -91,6 +91,7 @@ export const ptBR: Strings = {
   incident: "Incidente",
   severityCritical: "Crítico",
   severityWarning: "Aviso",
+  severityInfo: "Informação",
   acknowledged: "Reconhecido",
   acknowledge: "Reconhecer",
   acknowledging: "Reconhecendo…",

@@ -15,7 +15,7 @@ import { goneStrings, type GoneStrings } from "./gone-i18n";
 import { languageOf, navigate, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS } from "./icons";
-import { gbText } from "./host";
+import { dbText } from "./host";
 import { hostStrings } from "./host-i18n";
 import { hostChanges, hostDraft, hostDraftDirty, hostDraftValid, renderHostSettings, SYSTEM_MONITOR_ADD, type HostDraft, type HostSettings } from "./host-settings";
 import { numberLocale } from "./format";
@@ -756,7 +756,7 @@ export class WatchforSettings extends LitElement {
       draft: dr.host ?? hostDraft(data),
       busy: this._busy,
       set: (next) => (this._draft = { ...dr, host: next }),
-      gb: (bytes) => gbText(bytes, numLoc),
+      gb: (bytes) => dbText(bytes, hs, numLoc),
       addSystemMonitor: () => {
         this.close();
         navigate(SYSTEM_MONITOR_ADD);

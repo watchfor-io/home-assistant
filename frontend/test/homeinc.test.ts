@@ -194,6 +194,24 @@ describe("the hero says a certificate once (QA)", () => {
     expect(withoutRepeatedNoun("shop.maplestreet.studio certificate", what)).toBe("shop.maplestreet.studio");
     expect(withoutRepeatedNoun("Shop", what)).toBe("Shop");
     expect(withoutRepeatedNoun("certificate", what)).toBe("certificate");
+    expect(withoutRepeatedNoun("example.lt domain", heroWords("en").domainIn(20))).toBe("example.lt");
+    expect(withoutRepeatedNoun("boutique certificat", heroWords("fr").certIn(9))).toBe("boutique");
+    expect(withoutRepeatedNoun("Shop certificate", "Down · HTTP 503")).toBe("Shop certificate");
+  });
+
+  it("QA batch 8: a name ending in a status word stays whole", async () => {
+    const { withoutRepeatedNoun } = await import("../src/hero-words");
+    expect(withoutRepeatedNoun("qa071 down", "Down · qa071-nothing.innospike.invalid.example.com")).toBe("qa071 down");
+    expect(withoutRepeatedNoun("qa071 up", "Down · watchfor-stage.innospike.com")).toBe("qa071 up");
+    for (const [name, what] of [
+      ["Router offline", "Offline"],
+      ["API up", "Up · 120 ms"],
+      ["Shop paused", "Paused"],
+      ["Garage unknown", "Unknown"],
+      ["Sandėlis neveikia", "Neveikia · HTTP 503"],
+    ] as const) {
+      expect(withoutRepeatedNoun(name, what)).toBe(name);
+    }
   });
 });
 

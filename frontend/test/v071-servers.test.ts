@@ -212,6 +212,10 @@ describe("a server's chart model", () => {
     expect(sizeText(200 * 1024 ** 3, "en")).toBe("200 GB");
     expect(loadText(0.4, "en")).toBe("0.40");
     expect(finePct(0.84, "en", "en")).toBe("0.8%");
+    // QA batch 8: never a bare "0" for something that is there.
+    expect(finePct(0.02, "en", "en")).toBe("< 0.1%");
+    expect(finePct(0, "en", "en")).toBe("0%");
+    expect(sizeText(20_000, "en")).toBe("< 0.1 MB");
     expect(finePct(12.4, "de", "de")).toBe(formatPercent(12, "de", "de"));
     expect(pctTone(50, false)).toBe("success");
     expect(pctTone(90, false)).toBe("warning");

@@ -180,6 +180,7 @@ export const pt: Strings = {
   // HA pt severity words (repairs / logs level filter): Crítico, Aviso.
   severityCritical: "Crítico",
   severityWarning: "Aviso",
+  severityInfo: "Informação",
   acknowledged: "Assumido",
   acknowledge: "Assumir",
   acknowledging: "A assumir…",

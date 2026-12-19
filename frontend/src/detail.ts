@@ -11,7 +11,7 @@ import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
-import { detailSummary, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
+import { detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -28,6 +28,7 @@ import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
 import { heldWordFor } from "./watch-names";
+import { okMark, statusWords } from "./status-words";
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
 export interface WatchIncidents {
@@ -1029,8 +1030,12 @@ export class WatchforDetail extends LitElement {
       if (rt) stats.push(["neutral", isRunTime(m) ? t.metric.run_time! : t.responseTime, rt]);
       const up = formatUptime(m.uptime_pct_30d, numLoc, lang);
       if (up) stats.push([typeof m.uptime_pct_30d === "number" && m.uptime_pct_30d < 99.9 ? "warning" : "neutral", t.uptime30d, up]);
-      if (typeof m.ssl_days_left === "number") stats.push([expiryTone(m.ssl_days_left), t.certificate, m.ssl_days_left < 0 ? t.expiredAgo(-m.ssl_days_left) : t.daysLeft(m.ssl_days_left)]);
-      if (typeof m.domain_days_left === "number") stats.push([expiryTone(m.domain_days_left), t.domain, t.daysLeft(m.domain_days_left)]);
+      if (typeof m.ssl_days_left === "number") stats.push([expiryTone(m.ssl_days_left), t.certificate, m.ssl_days_left <= 0 ? t.expiredAgo(-m.ssl_days_left) : t.daysLeft(m.ssl_days_left)]);
+      if (typeof m.domain_days_left === "number") stats.push([expiryTone(m.domain_days_left), t.domain, m.domain_days_left <= 0 ? t.expiredAgo(-m.domain_days_left) : t.daysLeft(m.domain_days_left)]);
+      // QA batch 8: a certificate or domain monitor with no expiry yet says so.
+      if (expiryMonitor(m.type) && typeof m.ssl_days_left !== "number" && typeof m.domain_days_left !== "number") {
+        stats.push(["neutral", /^(rdap|domain)$/i.test(String(m.type)) ? t.domain : t.certificate, statusWords(lang).noReport]);
+      }
       const last = relativeTime(m.last_check_at, now, t);
       if (last) stats.push(["neutral", hasResponseTime(m) ? t.lastCheck : t.lastPingTitle, last]);
     } else if (i.kind === "hosts") {
@@ -1038,8 +1043,10 @@ export class WatchforDetail extends LitElement {
       if (seen) stats.push(["neutral", t.lastSeenTitle, seen]);
     }
     // A watch's "What's wrong · 1 integration failing" heads its list below (0.6.5: not also a stat here).
+    // QA batch 8: a good status carries its check mark, as its row does ("✓ Online").
     return html`<div class="stats">${stats.map(
-      ([tone, k, v]) => html`<div class="stat tone-${tone}" title=${v}><div class="k">${k}</div><div class="v">${v}</div></div>`,
+      ([tone, k, v], n) =>
+        html`<div class="stat tone-${tone}" title=${v}><div class="k">${k}</div><div class="v">${n === 0 && tone === "success" ? okMark() : nothing}${v}</div></div>`,
     )}</div>`;
   }
 
@@ -1234,9 +1241,10 @@ export class WatchforDetail extends LitElement {
     const end = toMillis(x.resolved_at ?? null);
     const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
     // As everywhere (and the history bars above): missing or "critical" is red; "warning", "info" (a low battery): amber.
+    // QA batch 8: an "info" one is called Info (never "Warning"), in the same amber.
     const critical = isCritical(x.severity);
     const sev = critical ? "error" : "warning";
-    const sevText = critical ? t.severityCritical : t.severityWarning;
+    const sevText = critical ? t.severityCritical : String(x.severity ?? "").toLowerCase() === "info" ? t.severityInfo : t.severityWarning;
     const url = safeUrl(x.url ?? null);
     const when = relativeTime(x.started_at ?? null, Date.now(), t);
     // QA 3: "opened 1 h ago · lasted 59 min" (never "1 h ago · 59 min").

@@ -446,6 +446,28 @@ export function ownerEntries(variant = "") {
       { id: 5120, title: "Freezer too warm", rule_name: "Freezer too warm", check_key: "freezer", monitor_id: "home", monitor_name: "Maple Street", severity: "warning", acknowledged: false, started_at: iso(t - 25 * MIN), reason: "Freezer thermometer: -9 °C (above -15 °C)", url: "https://watchfor.io/dashboard/organization/incidents/5120" },
     ];
   }
+  // QA batch 8 (real HA, "Homes QA"): monitors named after their state ("qa071 down", "qa071 up", both down), one
+  // paused, and an SSL monitor just added (WatchFor sends 0 ms and 100 %, no expiry yet).
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("qa8") === "1") {
+    const DASH = "https://watchfor.io/dashboard/organization/incidents/";
+    const down = (id, name, target, inc) =>
+      mon({ id, name, type: "http", target, status: "down", response_time_ms: null, uptime_pct_30d: 97.4, tags: ["ha-demo"], open_incident: { id: inc, title: `${name}: Availability Check`, started_at: iso(t - 2 * MIN), acknowledged: false, severity: "critical" } });
+    const qa = [
+      down("qa-down", "qa071 down", "https://qa071-nothing.innospike.invalid.example.com", 8101),
+      down("qa-up", "qa071 up", "https://watchfor-stage.innospike.com", 8102),
+      mon({ id: "qa-paused", name: "qa071 paused", type: "http", target: "https://watchfor-stage.innospike.com", status: "paused", response_time_ms: null, uptime_pct_30d: null, tags: ["ha-demo"] }),
+      mon({ id: "qa-cert", name: "qa071 cert", type: "ssl", target: "watchfor-stage.innospike.com:443", status: "up", response_time_ms: 0, uptime_pct_30d: 100, tags: ["ha-demo"] }),
+    ];
+    for (const m of qa) m.device_id = `dev-${m.id}`;
+    mlist = [...mlist.filter((m) => m.type === "home" || m.type === "heartbeat"), ...qa];
+    exp = [];
+    incidents = [
+      ...incidents,
+      ...qa
+        .filter((m) => m.open_incident)
+        .map((m) => ({ id: m.open_incident.id, title: m.open_incident.title, monitor_id: m.id, monitor_name: m.name, severity: "critical", acknowledged: false, started_at: m.open_incident.started_at, reason: "Down", url: `${DASH}${m.open_incident.id}` })),
+    ];
+  }
   // All clear, with what "Needs attention" adds (0.4.5): coming up, recently, one tip.
   let extras = null;
   if (variant.startsWith("allclear") && variant !== "allclear-empty") {
@@ -1574,7 +1596,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
                 { id: 6256, title: "System health", rule_name: "System health", reason: "1 integration failing", severity: "warning", status: "firing", started_at: iso(tNow - 52 * 60_000), resolved_at: null, url: `${DASH}6256` },
                 { id: 6248, title: "System health", rule_name: "System health", reason: "1 update waiting", severity: "warning", status: "resolved", started_at: iso(tNow - 9 * 3_600_000), resolved_at: iso(tNow - 9 * 3_600_000 + 445 * 60_000), url: `${DASH}6248` },
               ]
-            : [];
+            : msg.watch === "device_health"
+              ? [
+                  // QA batch 8 (real HA): a low battery is an "info" incident.
+                  { id: 6262, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 57 * 60_000), resolved_at: null, url: `${DASH}6262` },
+                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 2 * 3_600_000), resolved_at: iso(tNow - 2 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
+                ]
+              : [];
         state.watchIncidents = [...(state.watchIncidents ?? []), msg];
         return new Promise((res) => setTimeout(() => res({ watch: msg.watch, supported: true, incidents: rows, total: rows.length, all_url: `${home.url}?tab=incidents` }), 80));
       }
@@ -1977,6 +2005,8 @@ export function hostFor(hostKind) {
   if (kind === "first") return { ...base, status: "unknown", verdicts: {}, over_since: {}, reading: null, sensors: {} };
   // QA 2: ?host=db, the database over its 1 GB limit (the dialog marks it as the disk).
   if (kind === "db") return { ...base, status: "problem", limits: { ...base.limits, db_max_bytes: GIB }, verdicts: { ...base.verdicts, host_database: "problem" } };
+  // QA batch 8: ?host=smalldb, a database under a gigabyte (a fresh install: 38 MiB) — "under 1 GB", never "0 GB".
+  if (kind === "smalldb") return { ...base, reading: { ...base.reading, db_bytes: 38 * 1024 ** 2 } };
   // Container or Core: psutil, no Hardware page to open.
   if (kind === "container") return { ...base, source: "psutil", installation: "Home Assistant Container", hardware_page: null };
   return base;

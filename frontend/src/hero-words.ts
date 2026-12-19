@@ -156,10 +156,33 @@ export function withoutRepeatedCertificates<T>(items: readonly T[], cert: (i: T)
   });
 }
 
-/** QA: never the same noun twice: "shop.maplestreet.studio certificate" + "certificate expires …" → "shop.maplestreet.studio". */
+/** The certificate and domain nouns the hero's expiry words use, in every language (certIn / domainIn above). */
+const EXPIRY_NOUNS = new Set([
+  "certificate",
+  "domain",
+  "sertifikatas",
+  "domenas",
+  "zertifikat",
+  "certificaat",
+  "domein",
+  "certificat",
+  "domaine",
+  "certyfikat",
+  "domena",
+  "certificado",
+  "dominio",
+  "domínio",
+]);
+
+/**
+ * QA: never the same noun twice: "shop.maplestreet.studio certificate" + "certificate expires …" →
+ * "shop.maplestreet.studio". Only a certificate or domain noun is dropped, and only when the words after it say it
+ * again: a name the user typed ("qa071 down" — "Down · …") always stays whole.
+ */
 export function withoutRepeatedNoun(name: string, what: string): string {
-  const first = what.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-  if (!first) return name;
   const words = name.trim().split(/\s+/);
-  return words.length > 1 && words[words.length - 1]!.toLowerCase() === first ? words.slice(0, -1).join(" ") : name;
+  const last = words[words.length - 1]?.toLowerCase() ?? "";
+  if (words.length < 2 || !EXPIRY_NOUNS.has(last)) return name;
+  const said = what.toLowerCase().split(/[^\p{L}]+/u);
+  return said.includes(last) ? words.slice(0, -1).join(" ") : name;
 }

@@ -124,7 +124,15 @@ export function hostNeedsAttention(view: HostView | null): view is HostView {
 export function gbText(bytes: number | null | undefined, numLoc?: string): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
   const v = bytes / GIB;
+  // QA batch 8: never "0 GB" for something that is there: under a tenth says so.
+  if (v > 0 && v < 0.05) return `< ${nf(numLoc, 1, 1).format(0.1)} GB`;
   return `${nf(numLoc, 0, v < 100 ? 1 : 0).format(v)} GB`;
+}
+
+/** QA batch 8: the database's size, "under 1 GB" in words below a gigabyte (its limit is set in whole GB). */
+export function dbText(bytes: number | null | undefined, hs: Pick<HostStrings, "underOneGb">, numLoc?: string): string {
+  if (typeof bytes === "number" && Number.isFinite(bytes) && bytes >= 0 && bytes < GIB) return hs.underOneGb;
+  return gbText(bytes, numLoc);
 }
 
 export function pctText(v: number | null | undefined, numLoc?: string, lang?: string): string {
@@ -156,7 +164,7 @@ export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string
       }
       if (k === "host_cpu") return `${hs.headCpu(pctText(n.cpu, numLoc, lang))}${over(l ? pctText(l.cpu_pct, numLoc, lang) : null)}`;
       if (k === "host_memory") return `${hs.headMem(pctText(n.mem, numLoc, lang))}${over(l ? pctText(l.mem_pct, numLoc, lang) : null)}`;
-      return `${hs.headDb(gbText(n.db, numLoc))}${over(l?.db_max_bytes ? gbText(l.db_max_bytes, numLoc) : null)}`;
+      return `${hs.headDb(dbText(n.db, hs, numLoc))}${over(l?.db_max_bytes ? gbText(l.db_max_bytes, numLoc) : null)}`;
     })
     .join(" · ");
 }
@@ -176,7 +184,7 @@ export function hostProblemShort(view: HostView, hs: HostStrings, numLoc?: strin
           ? `${hs.cpu} ${pctText(n.cpu, numLoc, lang)} — ${over}`
           : k === "host_memory"
             ? `${hs.memory} ${pctText(n.mem, numLoc, lang)} — ${over}`
-            : `${hs.database} ${gbText(n.db, numLoc)} — ${over}`,
+            : `${hs.database} ${dbText(n.db, hs, numLoc)} — ${over}`,
     )
     .join(" · ");
 }

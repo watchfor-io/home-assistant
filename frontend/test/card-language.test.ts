@@ -163,3 +163,33 @@ describe("Home Assistant's state words in the user's language (0.7.1 QA)", () =>
     expect(pendingSentence({ pending: "not_seen_yet", reason: "Not in Home Assistant right now (1): X" }, "Freezer", g, undefined, 0, "lt")).toBe("Not in Home Assistant right now (1): X");
   });
 });
+
+describe("QA batch 8: words for what a value is", () => {
+  it("an info incident is called what it is, in every language", async () => {
+    const { LANGS } = await import("../src/i18n");
+    for (const lang of LANGS) {
+      const t = strings(lang);
+      expect(t.severityInfo.trim().length, lang).toBeGreaterThan(2);
+      expect(t.severityInfo, lang).not.toBe(t.severityWarning);
+    }
+    expect(strings("de").severityInfo).toBe("Hinweis");
+    expect(strings("lt").severityInfo).toBe("Informacija");
+  });
+
+  it("a battery's time says what it is where the column header is hidden", async () => {
+    const { BATTERY_LANGS, batteryStrings } = await import("../src/batteries");
+    for (const lang of BATTERY_LANGS) {
+      const said = batteryStrings(lang).changedAt("15:16");
+      expect(said, lang).toContain("15:16");
+      expect(said, lang).toMatch(/\p{L}{4}/u);
+    }
+    expect(batteryStrings("en").changedAt("15:16")).toBe("Last changed 15:16");
+  });
+
+  it("German says Datenträger for a disk everywhere (QA batch 8: one term)", async () => {
+    const { hostStrings } = await import("../src/host-i18n");
+    expect(strings("de").disk).toBe("Datenträger");
+    expect(hostStrings("de").disk).toBe("Datenträger");
+    expect(strings("de").autoDisk(90)).toContain("Datenträger");
+  });
+});

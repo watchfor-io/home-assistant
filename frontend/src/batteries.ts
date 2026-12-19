@@ -31,6 +31,8 @@ export interface BatteryStrings {
   colDevice: string;
   colLevel: string;
   colChanged: string;
+  /** QA batch 8: the narrow layout has no column header: the time says what it is ("Last changed 15:16"). */
+  changedAt(time: string): string;
   colState: string;
   /** The action column's header (read out only): Ignore or Stop ignoring, whichever the row offers. */
   colActions: string;
@@ -60,6 +62,7 @@ const en: BatteryStrings = {
   colDevice: "Device",
   colLevel: "Level",
   colChanged: "Last changed",
+  changedAt: (time) => `Last changed ${time}`,
   colState: "State",
   colActions: "Actions",
   status: { ok: "OK", low: "Low", critical: "Critical", offline: "Offline", snoozed: "Ignored until replaced", not_checked: "Not checked" },
@@ -86,6 +89,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Įrenginys",
     colLevel: "Lygis",
     colChanged: "Paskutinį kartą keitėsi",
+    changedAt: (time) => `Paskutinį kartą keitėsi ${time}`,
     colState: "Būsena",
     colActions: "Veiksmai",
     status: { ok: "Gerai", low: "Senka", critical: "Kritinė", offline: "Be ryšio", snoozed: "Ignoruojama, kol bus pakeista", not_checked: "Netikrinama" },
@@ -109,6 +113,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Gerät",
     colLevel: "Stand",
     colChanged: "Zuletzt geändert",
+    changedAt: (time) => `Zuletzt geändert ${time}`,
     colState: "Status",
     colActions: "Aktionen",
     status: { ok: "OK", low: "Schwach", critical: "Kritisch", offline: "Offline", snoozed: "Ignoriert bis zum Wechsel", not_checked: "Nicht geprüft" },
@@ -132,6 +137,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Apparaat",
     colLevel: "Niveau",
     colChanged: "Laatst gewijzigd",
+    changedAt: (time) => `Laatst gewijzigd ${time}`,
     colState: "Status",
     colActions: "Acties",
     status: { ok: "OK", low: "Bijna leeg", critical: "Kritiek", offline: "Offline", snoozed: "Genegeerd tot vervangen", not_checked: "Niet gecontroleerd" },
@@ -155,6 +161,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Appareil",
     colLevel: "Niveau",
     colChanged: "Dernier changement",
+    changedAt: (time) => `Dernier changement : ${time}`,
     colState: "État",
     colActions: "Actions",
     status: { ok: "OK", low: "Faible", critical: "Critique", offline: "Hors ligne", snoozed: "Ignorée jusqu'au remplacement", not_checked: "Non vérifiée" },
@@ -178,6 +185,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Urządzenie",
     colLevel: "Poziom",
     colChanged: "Ostatnia zmiana",
+    changedAt: (time) => `Ostatnia zmiana: ${time}`,
     colState: "Stan",
     colActions: "Akcje",
     status: { ok: "OK", low: "Słaba", critical: "Krytyczna", offline: "Offline", snoozed: "Ignorowana do wymiany", not_checked: "Niesprawdzana" },
@@ -201,6 +209,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Dispositivo",
     colLevel: "Nivel",
     colChanged: "Último cambio",
+    changedAt: (time) => `Último cambio: ${time}`,
     colState: "Estado",
     colActions: "Acciones",
     status: { ok: "OK", low: "Baja", critical: "Crítica", offline: "Sin conexión", snoozed: "Ignorada hasta cambiarla", not_checked: "Sin comprobar" },
@@ -224,6 +233,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Dispositivo",
     colLevel: "Nível",
     colChanged: "Última alteração",
+    changedAt: (time) => `Última alteração: ${time}`,
     colState: "Estado",
     colActions: "Ações",
     status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem ligação", snoozed: "Ignorada até ser trocada", not_checked: "Não verificada" },
@@ -247,6 +257,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colDevice: "Dispositivo",
     colLevel: "Nível",
     colChanged: "Última alteração",
+    changedAt: (time) => `Última alteração: ${time}`,
     colState: "Status",
     colActions: "Ações",
     status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem conexão", snoozed: "Ignorada até a troca", not_checked: "Não verificada" },
@@ -467,7 +478,9 @@ export function renderBatteryTable(o: BatteryTableOpts): TemplateResult {
                 : html`<span class="b-bar none" aria-hidden="true"></span>`}
               <span class="b-v">${level.text}</span>
             </span>
-            <span role="cell" class="b-changed">${changed ?? ""}</span>
+            <span role="cell" class="b-changed">${changed
+              ? html`<span class="b-wide">${changed}</span><span class="b-narrow">${s.changedAt(changed)}</span>`
+              : nothing}</span>
             <span role="cell" class="b-state"><span class="chip tone-${batteryTone(r.status)}">${r.status === "ok" ? okMark() : nothing}${s.status[r.status as BatteryStatus] ?? r.status}</span></span>
             ${acts ? html`<span role="cell" class="b-act">${o.action(r, n)}</span>` : nothing}
           </div>`;
@@ -634,6 +647,10 @@ export const batteryStyles = css`
     color: var(--wf-text2);
     overflow-wrap: break-word;
   }
+  /* QA batch 8: under its column header the time alone; in the narrow layout (no header) with its words. */
+  .b-narrow {
+    display: none;
+  }
   .b-level {
     grid-column: span 2;
     display: grid;
@@ -703,6 +720,12 @@ export const batteryStyles = css`
     .b-changed {
       grid-column: 1;
       grid-row: 3;
+    }
+    .b-changed .b-wide {
+      display: none;
+    }
+    .b-changed .b-narrow {
+      display: inline;
     }
     .b-state {
       grid-column: 2;
