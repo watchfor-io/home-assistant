@@ -23,6 +23,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     EVENT_HOMEASSISTANT_FINAL_WRITE,
     EVENT_HOMEASSISTANT_STARTED,
@@ -130,6 +131,16 @@ def held(docs: list[dict[str, dict[str, Any]]]) -> None:
         assert battery["summary"] == "Front door: battery low"
 
 
+def plug_since(docs: list[dict[str, dict[str, Any]]]) -> list[str]:
+    """Since when each report says the plug is offline."""
+    return [
+        item["since"]
+        for doc in docs
+        for item in doc["devices_offline"]["items"]
+        if item["name"] == "Kitchen plug" and not item["ok"]
+    ]
+
+
 def episodes(entry: MockConfigEntry) -> dict[str, Any]:
     """The open problems as the home tracks them (never a new episode)."""
     tracks = entry.runtime_data.heartbeats.home._tracks
@@ -203,12 +214,7 @@ async def test_a_restart_keeps_what_the_bridge_hides(
     manager = await start(hass, freezer, zigbee_entry(mock_client))
     entry = manager.entry
     await at(hass, freezer, NOW + timedelta(minutes=20))
-    plug = z2m.device_ids["Kitchen plug"]
-    offline_since = next(
-        i.since
-        for i in manager.runners["device_health"].result.items
-        if i.name == "Kitchen plug"
-    )
+    (offline_since,) = plug_since(reports(home_ping)[-1:])
     away(hass, z2m)
     hass.states.async_set(low, "unavailable")
     await at(hass, freezer, NOW + timedelta(minutes=25))
@@ -228,16 +234,61 @@ async def test_a_restart_keeps_what_the_bridge_hides(
     hass.set_state(CoreState.running)
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done(wait_background_tasks=True)
-    runner = entry.runtime_data.heartbeats.runners["device_health"]
-    assert runner.evaluator is not None
-    assert runner.evaluator._held_offline[plug][0] == offline_since
     for minutes in (1, 3, 10):
         await at(hass, freezer, later + timedelta(minutes=minutes))
-    held(reports(home_ping, count))
+    # From the first report on: the plug offline since it went, never anew.
+    after = reports(home_ping, count)
+    held(after)
+    assert set(plug_since(after)) == {offline_since}
     assert episodes(entry) == before
-    item = next(i for i in runner.result.items if i.name == "Kitchen plug")
-    assert (item.ok, item.since) == (False, offline_since)
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_offline_before_the_bridge_left_is_offline_when_it_is_back(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+) -> None:
+    """Offline a minute, then the bridge goes; back an hour on: offline at once."""
+    plug = z2m.devices["Kitchen plug"]
+    hass.states.async_set(BRIDGE_ENTITY, "on")
+    for entity_id in z2m.devices.values():
+        hass.states.async_set(entity_id, "120")
+    hass.states.async_set(z2m.battery, "80")
+    manager = await start(hass, freezer, zigbee_entry(mock_client))
+    freezer.move_to(NOW + timedelta(minutes=2))
+    hass.states.async_set(plug, "unavailable")
+    await at(hass, freezer, NOW + timedelta(minutes=3))
+    # Offline, not for long enough yet: no problem.
+    assert reports(home_ping)[-1]["devices_offline"]["status"] == "ok"
+    freezer.move_to(NOW + timedelta(minutes=10))
+    away(hass, z2m)
+    await at(hass, freezer, NOW + timedelta(minutes=11))
+    await at(hass, freezer, NOW + timedelta(minutes=30))
+    count = len(sent(home_ping))
+
+    # Back after an hour; Zigbee2MQTT writes the plug's state anew (still
+    # offline): offline since it went, so a problem at once (never 15 more
+    # minutes of "offline, waiting").
+    freezer.move_to(NOW + timedelta(minutes=70))
+    hass.states.async_set(BRIDGE_ENTITY, "on")
+    hass.states.async_set(plug, "unknown")
+    hass.states.async_set(plug, "unavailable")
+    hass.states.async_set(z2m.devices["Front door"], "120")
+    hass.states.async_set(z2m.battery, "80")
+    await at(hass, freezer, NOW + timedelta(minutes=71))
+    back = reports(home_ping, count)
+    assert back
+    offline = back[-1]["devices_offline"]
+    assert offline["status"] == "problem"
+    assert offline["summary"].startswith("Kitchen plug: offline")
+    assert set(plug_since(back[-1:])) == {
+        (NOW + timedelta(minutes=2)).isoformat().replace("+00:00", "Z")
+    }
+    await hass.config_entries.async_unload(manager.entry.entry_id)
 
 
 async def evaluator_of(hass: HomeAssistant) -> DeviceHealthEvaluator:
@@ -281,6 +332,50 @@ async def test_a_hold_lasts_a_week_at_most(
     assert (result.ok, result.pending, result.reason) == (None, "zigbee_away", NOTE)
     assert (evaluator.split.low, evaluator.split.offline) == ((), ())
     evaluator.stop()
+
+
+async def test_a_restart_never_starts_the_week_again(
+    hass: HomeAssistant, z2m: SimpleZ2M, freezer: FrozenDateTimeFactory
+) -> None:
+    """Away since day 0, restarted on day 6: nothing held on day 7."""
+    zigbee_low(hass, z2m)
+    evaluator = await evaluator_of(hass)
+    later = NOW + timedelta(hours=1)
+    evaluator.evaluate(later)
+    freezer.move_to(later)
+    away(hass, z2m)
+    assert evaluator.evaluate(later + timedelta(minutes=5)).ok is False
+    assert evaluator.memory.data["down_since"] == dict.fromkeys(
+        evaluator.memory.data["down_since"], later.isoformat()
+    )
+    evaluator.stop()
+
+    # A restart on day 6: every state written anew (the bridge's too), the
+    # watch's memory as it was saved.
+    day6 = later + timedelta(days=6)
+    freezer.move_to(day6)
+    for entity_id in (BRIDGE_ENTITY, *z2m.devices.values(), z2m.battery):
+        hass.states.async_set(entity_id, "unknown")
+        hass.states.async_set(entity_id, "unavailable")
+    again = DeviceHealthEvaluator(
+        hass, "device_health", "Device health", {}, coordinator_watched=True
+    )
+    again.memory = evaluator.memory
+    await again.async_start(MagicMock())
+    stored = dict(again.memory.data["down_since"])
+    # MQTT still starting: the bridge isn't back, its clock is kept.
+    z2m.mqtt.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+    again.evaluate(day6 + timedelta(minutes=1))
+    assert again.memory.data["down_since"] == stored
+    z2m.mqtt.mock_state(hass, ConfigEntryState.LOADED)
+    result = again.evaluate(day6 + timedelta(hours=1))
+    assert result.ok is False
+    assert again.split.offline == ("Kitchen plug: offline",)
+    # A week after the bridge went (not after the restart): not checked.
+    result = again.evaluate(later + HELD_MAX + timedelta(minutes=1))
+    assert (result.ok, result.pending, result.reason) == (None, "zigbee_away", NOTE)
+    assert again.split.offline == ()
+    again.stop()
 
 
 async def test_a_bridge_without_its_state_sensor_holds_nothing(

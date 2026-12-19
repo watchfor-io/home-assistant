@@ -139,6 +139,7 @@ from .zigbee import (
     KIND_ZHA,
     NO_ENTITY,
     REPAIR,
+    STARTING,
     ZHA_DOMAIN,
     ZigbeeCoordinator,
     async_find_coordinators,
@@ -1261,6 +1262,12 @@ class DeviceHealthEvaluator(Evaluator):
             for device_id, at in offline.items()
             if (when := dt_util.parse_datetime(at)) is not None
         }
+        # 0.7.1 review: since when each coordinator has been down (its
+        # devices' hold lasts a week from then, also through a restart).
+        down = stamps(data.get("down_since"))
+        for key, at in down.items():
+            if (when := dt_util.parse_datetime(at)) is not None:
+                self._down_since.setdefault(key, when)
         held = data.get("held")
         self._held_before = (
             {d for d in held if isinstance(d, str) and d in offline}
@@ -1283,6 +1290,7 @@ class DeviceHealthEvaluator(Evaluator):
                 if before is not None
                 else {}
             ),
+            "down_since": down,
             # 0.7.1 review: a binary battery's last state ("on": low), held
             # while its Zigbee coordinator can't speak, also after a reload.
             "binary": {
@@ -1910,17 +1918,29 @@ class DeviceHealthEvaluator(Evaluator):
         zha: tuple[str, datetime] | None = None
         for coordinator in self._coordinators:
             status = coordinator_status(self.hass, coordinator)
+            if status.detail == STARTING:
+                # Its integration is starting: not down, but not back either
+                # (its clock is kept through a restart).
+                continue
             # 0.7.1 review: a bridge whose connection state sensor is off
             # (disabled) says nothing about its devices: they report as they
             # are, never held nor left out.
             if status.online is not False or status.detail in (REPAIR, NO_ENTITY):
                 self._down_since.pop(coordinator.key, None)
                 continue
+            # Kept since it went (also through a restart: its state changes
+            # at the start, it didn't come back).
             since = self._down_since.setdefault(coordinator.key, status.since or now)
             if coordinator.kind == KIND_Z2M and coordinator.device_id:
                 bridges[coordinator.device_id] = (coordinator.name, since)
             elif coordinator.kind == KIND_ZHA:
                 zha = (coordinator.name, since)
+        known = {c.key for c in self._coordinators}
+        self._down_since = {k: v for k, v in self._down_since.items() if k in known}
+        stored = {k: v.isoformat() for k, v in sorted(self._down_since.items())}
+        if self.memory.data.get("down_since") != stored:
+            self.memory.data["down_since"] = stored
+            self.memory.save()
         return bridges, zha
 
     @override
@@ -2605,6 +2625,9 @@ class DeviceHealthEvaluator(Evaluator):
                 ):
                     if (when := dt_util.parse_datetime(at)) is not None:
                         offline_now.setdefault(device_id, when)
+                        # 0.7.1 review: and when its coordinator is back, its
+                        # clock goes on from there (never 15 more minutes).
+                        self._offline_before.setdefault(device_id, when)
             self._remember_online(online_now, offline_now, self._held_offline)
         waiting = waiting or devices_waiting or batteries_waiting
         # 0.7.1: also while a device online before the restart isn't back
