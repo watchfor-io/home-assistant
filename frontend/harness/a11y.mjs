@@ -69,7 +69,15 @@ const V071E = {
   v2editorother: "&scenario=owner",
   v2editornone: "&scenario=owner",
 };
-Object.assign(V065, V070, V070ONE, V071, V071E);
+// QA 0.7.1: the start hold (a fresh install: Needs attention's grey "Checking" line), a watch of your own failing with
+// its incident beside a server listed for its CPU (the hero's words).
+const V071H = {
+  v2holdfresh: "&scenario=owner&variant=allok&hold=fresh",
+  v2hostfirst: "&scenario=owner&variant=allok&host=first",
+  v2dooropen: "&scenario=owner&variant=door-open&servers=cpu",
+  v2severity: "&scenario=owner&variant=severity-one-leak&admin=0",
+};
+Object.assign(V065, V070, V070ONE, V071, V071E, V071H);
 for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

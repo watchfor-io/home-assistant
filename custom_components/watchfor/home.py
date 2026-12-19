@@ -332,6 +332,50 @@ def watch_group(hass: HomeAssistant, spec: WatchSpec) -> str:
     return GROUP_WATCHES
 
 
+# The home itself ("Home Assistant online"): WatchFor's "unreachable" row.
+ROW_UNREACHABLE: Final = "unreachable"
+# WatchFor's severity for a problem of each group, as its default rows set it
+# (www lib/homes/contract/rules.ts: DEFAULT_HOME_ROWS urgency, then the
+# urgency's rule severity). The contract's defaults.json pins both ("rows",
+# "urgency_rules"); a test compares this table with it, so drift is loud.
+DEFAULT_GROUP_SEVERITY: Final = {
+    ROW_UNREACHABLE: "critical",
+    GROUP_SAFETY: "critical",
+    GROUP_DEVICES_OFFLINE: "warning",
+    GROUP_BATTERIES_LOW: "info",
+    GROUP_BATTERIES_CRITICAL: "warning",
+    GROUP_SYSTEM: "warning",
+    GROUP_WATCHES: "warning",
+}
+SEVERITY_ORDER: Final = ("critical", "warning", "info")
+
+
+def preset_group(key: str) -> str:
+    """The group of a preset's one check (Device health has three)."""
+    return GROUP_DEVICES_OFFLINE if key == PRESET_ZIGBEE else GROUP_SYSTEM
+
+
+def watchfor_severity(hass: HomeAssistant, key: str, spec: WatchSpec | None) -> str:
+    """How WatchFor alerts on a watch's problem (QA 0.7.1: one severity).
+
+    By its check's group, as WatchFor's rows set it: the home itself and
+    Safety critical, the rest a warning (Device health: the worst of its
+    three checks). Never the "How urgent" stored in Home Assistant: WatchFor
+    alerts by group, so a Freezer stored as critical was red on the card and
+    amber in WatchFor. An open incident's own severity wins on the card.
+    """
+    if key == PRESET_ALIVE:
+        groups = [ROW_UNREACHABLE]
+    elif spec is not None:
+        groups = [watch_group(hass, spec)]
+    elif key == PRESET_DEVICE_HEALTH:
+        groups = [GROUP_DEVICES_OFFLINE, GROUP_BATTERIES_LOW, GROUP_BATTERIES_CRITICAL]
+    else:
+        groups = [preset_group(key)]
+    found = {DEFAULT_GROUP_SEVERITY.get(group, "warning") for group in groups}
+    return next(level for level in SEVERITY_ORDER if level in found)
+
+
 def is_private(options: Mapping[str, Any]) -> bool:
     """Private mode: verdicts and counts only leave the home."""
     return bool(options.get(CONF_PRIVATE_MODE, False))
@@ -478,7 +522,7 @@ def all_check_defs(
         defs.append(
             CheckDef(
                 PRESET_CHECK_KEYS[key],
-                GROUP_DEVICES_OFFLINE if key == PRESET_ZIGBEE else GROUP_SYSTEM,
+                preset_group(key),
                 describe.text(lang, f"preset_{key}"),
                 ORIGIN_PRESET,
             )

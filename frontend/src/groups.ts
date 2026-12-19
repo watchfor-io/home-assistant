@@ -319,6 +319,16 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
   return null;
 }
 
+/**
+ * QA 0.7.1: what a failing watch of your own says, as the integration words it ("Hall door Contact: open"): its
+ * sensors by name with their reading. Its count ("1 problem") says nothing a headline doesn't already: "1 problem: Door
+ * or window left open — 1 problem". Null for a preset (it counts: "4 low batteries"), a watch not failing, or no words.
+ */
+export function ownWatchReason(w: Pick<WfWatch, "kind" | "state" | "reason">): string | null {
+  if (w.kind !== "custom" || String(w.state).toLowerCase() !== "failing") return null;
+  return w.reason?.trim() || null;
+}
+
 /** "23 devices offline · 3 low batteries". */
 export function detailSummary(d: WatchDetails, t: Strings): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])

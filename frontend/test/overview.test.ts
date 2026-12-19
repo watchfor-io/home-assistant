@@ -76,7 +76,7 @@ describe("overview model", () => {
     const failingAlive = { ...alive, watchState: "failing" } as typeof alive;
     expect(homeHealth([failingAlive, ...b.items.filter((i) => i !== alive)]).worst?.name).toBe("Device health");
     expect(homeHealth([failingAlive]).worst?.name).toBe("Home Assistant online");
-    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], cantCheck: [], cantSafety: 0, host: null });
+    expect(homeHealth([])).toEqual({ ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], checking: [], cantCheck: [], cantSafety: 0, host: null });
   });
   it("0.6.4: the counts agree and name what isn't checked yet", () => {
     // A watch not judged yet: "5 of 6 OK" never comes with "all OK".

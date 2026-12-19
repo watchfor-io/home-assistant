@@ -5,15 +5,16 @@
  * - red: anything critical or down;
  * - amber: anything that needs a look (a warning, a Safety watch that can't check, watches not sent, a server over a limit);
  * - green: everything judged is OK;
- * - grey: nothing to judge (empty, all paused, not checked yet, held after a start), and a watch that can't check but
- *   isn't a Safety one (0.7: calm, grey on its tile, its line and the tile above).
+ * - grey: nothing to judge (empty, all paused, not checked yet), Home health while it is still checking (a fresh
+ *   install, held after a start: QA 0.7.1, as the hero's dot), and a watch that can't check but isn't a Safety one
+ *   (0.7: calm, grey on its tile, its line and the tile above).
  */
 import { cantTone } from "./cant-check";
 import type { Expiry } from "./groups";
 import { expiryTone } from "./groups";
 import type { Item, WatchItem } from "./model";
 import type { HomeHealth, Kpis } from "./overview";
-import { isCritical } from "./overview";
+import { checkingCount, isCritical } from "./overview";
 
 export type SectionTone = "error" | "warning" | "success" | "neutral";
 
@@ -36,13 +37,14 @@ export function sectionTone(n: SectionCounts): SectionTone {
 /**
  * Home health: its watches and the host check (as WatchFor counts them), the watches that can't check (Safety ones
  * amber, the rest grey), watches over the home's limit (not sent: amber) and a watch OK at home that still needs a
- * look (its incident still open, a sensor gone: amber).
+ * look (its incident still open, a sensor gone: amber). QA 0.7.1: while it is still checking (a fresh install, the
+ * start's hold, the host's first reading) grey, as the hero's dot: never green beside a grey "checking" hero.
  */
 export function healthTone(h: HomeHealth, extra: { notSent?: number; look?: number } = {}): SectionTone {
   return sectionTone({
     critical: h.critical,
     warning: h.failing - h.critical + h.cantSafety + (extra.notSent ?? 0) + (extra.look ?? 0),
-    calm: h.cantCheck.length - h.cantSafety,
+    calm: h.cantCheck.length - h.cantSafety + checkingCount(h),
     ok: h.ok,
   });
 }
@@ -96,9 +98,15 @@ export function incidentRowTone(r: { acknowledged: boolean; severity: string | n
 
 /**
  * Needs attention: green when all is clear, red when anything critical, amber for warnings (a server over a limit, a
- * home waiting for a slot, Safety watches that can't check); only other watches that can't check: grey.
+ * home waiting for a slot, Safety watches that can't check); only other watches that can't check: grey. QA 0.7.1:
+ * while Home health is still checking (``HomeHealth.checking``) grey too, never a green "All clear".
  */
-export function attentionTone(n: { problems: number; warnings: number; cant: readonly WatchItem[] }): SectionTone {
+export function attentionTone(n: { problems: number; warnings: number; cant: readonly WatchItem[]; checking?: number }): SectionTone {
   const cant = n.cant.length ? cantTone(n.cant) : null;
-  return sectionTone({ critical: n.problems, warning: n.warnings + (cant === "warning" ? 1 : 0), calm: cant === "neutral" ? 1 : 0, ok: 1 });
+  return sectionTone({
+    critical: n.problems,
+    warning: n.warnings + (cant === "warning" ? 1 : 0),
+    calm: (cant === "neutral" ? 1 : 0) + (n.checking ? 1 : 0),
+    ok: 1,
+  });
 }

@@ -71,7 +71,7 @@ describe("Home health counts", () => {
     expect(homeHealth(base, { now: NOW, host: { status: "ok" } })).toMatchObject({ ok: 2, failing: 0, total: 2, host: "ok" });
     expect(homeHealth(base, { now: NOW, host: { status: "paused" } })).toMatchObject({ ok: 1, total: 2, host: "unknown" });
     const entry = (check: boolean | null): WfEntry => ({ entry_id: "e", host: { source: "psutil", status: "problem", check } });
-    expect(hostCheckOf([entry(true)])).toEqual({ status: "problem" });
+    expect(hostCheckOf([entry(true)])).toEqual({ status: "problem", first: false });
     expect(hostCheckOf([entry(false)])).toBeNull();
     expect(hostCheckOf([entry(null)])).toBeNull();
     expect(hostCheckOf([{ entry_id: "e" }])).toBeNull();

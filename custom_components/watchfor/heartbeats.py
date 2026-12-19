@@ -102,6 +102,7 @@ from .home import (
     async_ensure_home_pinger,
     async_get_home_pinger,
     is_private,
+    watchfor_severity,
 )
 from .home_report import REFRESH_SECONDS
 from .host import HostMonitor
@@ -1215,15 +1216,10 @@ class HeartbeatManager:
         }
 
     def _severity(self, runner: Runner) -> str:
-        """Critical for Home Assistant online and custom watches set so; warning otherwise."""
-        if runner.key == PRESET_ALIVE:
-            return "critical"
-        spec = self._enabled_keys().get(runner.key)
-        return (
-            "critical"
-            if spec is not None and spec.severity == "critical"
-            else "warning"
-        )
+        """How WatchFor alerts on the watch (QA 0.7.1: never the stored "How urgent")."""
+        evaluator = runner.evaluator
+        spec = evaluator.spec if isinstance(evaluator, CustomEvaluator) else None
+        return watchfor_severity(self.hass, runner.key, spec)
 
     def watches_payload(self) -> list[dict[str, Any]]:
         """The ``watches`` list of the card payload."""

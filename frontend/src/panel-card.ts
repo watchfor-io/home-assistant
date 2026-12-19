@@ -11,7 +11,7 @@ import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
-import { detailSummary, detailSummaryShort, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type WatchDetails } from "./groups";
+import { detailSummary, detailSummaryShort, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, ownWatchReason, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type WatchDetails } from "./groups";
 import {
   BATTERY_FILTERS,
   BATTERY_OVERRIDE_MS,
@@ -38,6 +38,7 @@ import {
   baseFor,
   certOf,
   computeKpis,
+  checkingCount,
   heroDot,
   homeHealth,
   hostCheckOf,
@@ -58,7 +59,7 @@ import {
   type PanelId,
   type Visible,
 } from "./overview";
-import { hasResponseTime, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
+import { hasResponseTime, hostReason, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
 import { panelStyles } from "./panel-styles";
 import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentRowTone, incidentsTone, monitorsTone, watchesToLook, type SectionTone } from "./section-tone";
 import { blueprintImportPath, importedBlueprint, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
@@ -979,7 +980,7 @@ export class WatchforPanelCard extends LitElement {
     // QA 0.7.1 (a fresh install): never "All good" while Home health isn't: a watch not judged yet says why, as the tile
     // does ("Home health: 5 of 8 OK" · "3 sensors unavailable"; "Checking after restart" while Home Assistant starts).
     const h = homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) });
-    if (h.pending.length) {
+    if (checkingCount(h)) {
       const starting = b.items.some((i) => i.kind === "watches" && h.pending.includes(i.name) && i.w.pending === "starting");
       return { text: starting ? capitalize(goneStrings(this._lang).checkingSoon) : `${t.kpiHealth}: ${t.kpiHealthOk(h.ok, h.total)}`, sub: this._healthWhy(b, h) };
     }
@@ -1033,17 +1034,22 @@ export class WatchforPanelCard extends LitElement {
     return `${name}${what ? ` — ${what}` : ""}${state ? ` (${state})` : ""}`;
   }
 
-  /** What is wrong with an item, in a few words ("4 low batteries", "Down · HTTP 503"). */
+  /** What is wrong with an item, in a few words ("4 low batteries", "Hall door Contact: open", "Down · HTTP 503"). */
   private _what(i: Item): string {
     const t = this._t;
     if (i.kind === "watches") {
       const held = this._held(i);
       if (held) return held;
+      // QA 0.7.1: a watch of your own says what its sensors say ("Hall door Contact: open"): its count ("1 problem")
+      // made the hero say "1 problem: Door or window left open — 1 problem".
+      const own = ownWatchReason(i.w);
+      if (own) return own;
       const d = this._base?.details.get(i.key);
       // 0.7.1 QA: what the card can say itself in the user's language before Home Assistant's sentence.
       return d ? detailSummary(d, t) : (notSeenYet(i.w, this._lang) ?? i.w.reason ?? "");
     }
-    if (i.kind === "hosts") return t.hostStatus[i.status] ?? i.status;
+    // QA 0.7.1: as its own row says it ("CPU 97%"), never "Online" for a server listed for its CPU.
+    if (i.kind === "hosts") return hostReason(i, t, this._numLoc, this._lang);
     const ssl = i.sslWarn && typeof i.m.ssl_days_left === "number" ? t.sslDays(i.m.ssl_days_left) : null;
     return [i.severity === "warning" && i.status === "up" ? null : (t.status[i.status] ?? i.status), ssl].filter(Boolean).join(" · ");
   }
@@ -1056,8 +1062,8 @@ export class WatchforPanelCard extends LitElement {
   }
 
   /** The animated status dot (WatchFor's sonar): one element, two pseudo-element rings, CSS only. */
-  private _pulse(state: string, ping: boolean, small = false): TemplateResult {
-    const label = this._t.pulse[state] ?? state;
+  private _pulse(state: string, ping: boolean, small = false, said?: string): TemplateResult {
+    const label = said ?? this._t.pulse[state] ?? state;
     return html`<span class="pulse s-${state} ${ping ? "ping" : "beat"} ${small ? "sm" : ""} ${this._still ? "still" : ""}" role="img" aria-label=${label}></span>`;
   }
 
@@ -1066,14 +1072,18 @@ export class WatchforPanelCard extends LitElement {
     const k = computeKpis(b);
     const head = this._headline(b);
     const available = this._snap.status !== "error" && !this._snap.data?.entries?.some((e) => e.available === false);
+    // QA 0.7.1: still checking (a fresh install, the start's hold): the signal Home health and Needs attention read too.
+    const checking = checkingCount(homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) }));
     // The dot and the words never disagree: amber names why (0.7.1: also what is coming up).
     const p = heroDot(b, {
       available,
       host: hostNeedsAttention(this._host(b)),
       cant: cantCheckItems(b.items, this._now),
       watched: homeWatch(b.entries).state === "watched",
-      pending: homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) }).pending.length,
+      pending: checking,
     });
+    // Its grey dot says "Checking" then, never "No data".
+    const said = available && checking && p.state === "none" ? (t.watchState.unknown ?? t.pulse.none) : t.pulse[p.state];
     const tone = p.state === "problem" ? "error" : p.state === "warning" ? "warning" : p.state === "ok" ? "success" : p.state === "acked" ? "work" : "neutral";
     const updated = relativeTime(b.updatedAt, this._now, t);
     const showSearch = this._config?.show_search !== false;
@@ -1083,9 +1093,9 @@ export class WatchforPanelCard extends LitElement {
     return html`<div class="panel hero">
       <div class="hero-top">
         <div class="headline-block tone-${tone}">
-          ${this._pulse(p.state, p.ping)}
+          ${this._pulse(p.state, p.ping, false, said)}
           <div class="hl">
-            <div class="headline" role="status" aria-live="polite"><span class="visually-hidden">${t.pulse[p.state]}: </span>${head.text}</div>
+            <div class="headline" role="status" aria-live="polite"><span class="visually-hidden">${said}: </span>${head.text}</div>
             ${head.sub ? html`<div class="subline">${head.sub}</div>` : nothing}
             <div class="meta" title=${absoluteTime(b.updatedAt, this._hass?.locale) ?? ""}>${[b.orgName, updated ? t.updated(updated) : null].filter(Boolean).join(" · ")}</div>
           </div>
@@ -1241,6 +1251,8 @@ export class WatchforPanelCard extends LitElement {
       const lead = att.items[0] ?? null;
       const d = lead ? this._base?.details.get(lead.key) : null;
       const short = d ? detailSummaryShort(d, t, goneStrings(this._lang).offlineShort) : "";
+      // QA 0.7.1: a watch of your own says what its sensors say ("Hall door Contact: open"), never "1 problem" again.
+      const own = lead?.kind === "watches" ? ownWatchReason(lead.w) : null;
       const hs = hostStrings(this._lang);
       const healthTn = this._healthTone(b, h);
       // Every watch OK, nothing else to say: "All OK" (8 watches), green with its check mark.
@@ -1254,7 +1266,7 @@ export class WatchforPanelCard extends LitElement {
         value: healthTileValue(h, att, allOk, t, statusWords(this._lang)),
         // The hero's first under Home health ("Device health: 23 offline"), then the rest in words.
         sub: [
-          lead ? (short ? `${lead.name}: ${short}` : lead.name) : null,
+          lead ? (own ?? (short ? `${lead.name}: ${short}` : lead.name)) : null,
           // QA: the tile's short form; the hero and Needs attention say the whole sentence.
           att.host ? `${hs.tile}: ${hostProblemShort(att.host, hs, this._numLoc, this._lang)}` : null,
           att.critical && att.count > att.critical ? t.needAttention(att.count - att.critical) : null,
@@ -1401,6 +1413,8 @@ export class WatchforPanelCard extends LitElement {
       h.host === "unknown"
         ? `${hostStrings(this._lang).tile}: ${(this._host(b)?.host.unavailable ? hostStrings(this._lang).cantRead : statusWords(this._lang).noReport).toLocaleLowerCase(this._lang)}`
         : null,
+      // QA 0.7.1: before its first reading: "checking", never "can't read".
+      h.host === "checking" ? `${hostStrings(this._lang).tile}: ${(t.watchState.unknown ?? "").toLocaleLowerCase(this._lang)}` : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -1559,10 +1573,14 @@ export class WatchforPanelCard extends LitElement {
     const firstExpandable = rows.find((r) => r.kind === "watches" && (this._base?.details.get(r.key)?.items.length ?? 0) > 0);
     // 0.7.1: the header and its badge in one colour: red for anything critical, amber for warnings, green when all is
     // clear; only watches that can't check: as calm as their line (amber for Safety, else grey).
+    // QA 0.7.1: while Home health is still checking (a fresh install, the start's hold), as the hero: grey, "Checking"
+    // with what Home health waits for, never a green "All clear".
+    const health = homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) });
     const tone = attentionTone({
       problems: rows.filter((i) => i.severity === "problem").length,
       warnings: rows.filter((i) => i.severity !== "problem" && !settled(i)).length + (hostRow ? 1 : 0) + (hw.state === "waiting" ? 1 : 0),
       cant,
+      checking: checkingCount(health),
     });
     return html`<section class="panel att-panel" aria-labelledby="wf-att">
       ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${tone}">${count}</span>` : nothing, tone)}
@@ -1571,8 +1589,11 @@ export class WatchforPanelCard extends LitElement {
         ? html`<ul class="att">${slotRow}${rows.filter((i) => i.severity === "problem").map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${cantFirst ? cantRow : nothing}${hostRow ?? nothing}${rows
             .filter((i) => i.severity !== "problem")
             .map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${cantFirst ? nothing : (cantRow ?? nothing)}</ul>`
-        : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>
-            ${this._extras(b)}`}
+        : checkingCount(health)
+          ? html`<div class="empty small tone-neutral att-checking"><span class="status-icon">${icon(ICONS.pending)}</span><div><div class="et">${t.watchState.unknown}</div><div class="eb">${capitalize(this._healthWhy(b, health))}</div></div></div>
+              ${this._extras(b)}`
+          : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>
+              ${this._extras(b)}`}
       ${this._longOffline(b)}
       ${this._silencedReminder(b)}
       ${this._z2mTip(b)}
@@ -1978,7 +1999,7 @@ export class WatchforPanelCard extends LitElement {
       sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
     } else if (i.kind === "hosts") {
       path = ICONS.server;
-      summary = i.hottest ? `${i.hottest.what === "cpu" ? t.cpu : i.hottest.what === "ram" ? t.ram : t.disk} ${formatPercent(i.hottest.pct, this._numLoc, this._lang)}` : (t.hostStatus[i.status] ?? i.status);
+      summary = hostReason(i, t, this._numLoc, this._lang);
       sinceMs = i.status === "down" ? toMillis(i.h.last_seen_at ?? null) : null;
     } else {
       path = i.severity === "ok" ? monitorTypeIcon(i.m.type) : severityIcon(i.severity, i.status);
@@ -2052,7 +2073,7 @@ export class WatchforPanelCard extends LitElement {
       health.host && hv && !only && (!this._vs.filter || this._vs.filter === "health") && hostMatches(hv, this._vis?.active ? this._vis.q.words : [], hs)
         ? html`<li><button class="wtile tone-${health.host === "problem" ? "warning" : health.host === "ok" ? "success" : "neutral"} host-wtile" aria-haspopup="dialog" @click=${this._openHost}>
             <span class="status-icon">${icon(HOST_ICON)}</span>
-            <span class="wt"><span class="wn">${this._name(hs.title, this._vis?.q)}</span><span class="ws ${health.host === "unknown" ? "pend" : ""}">${health.host === "ok" ? okMark() : nothing}${health.host === "problem" ? hostProblemShort(hv, hs, this._numLoc, this._lang) : health.host === "ok" ? (t.watchState.ok ?? "OK") : hv?.host.unavailable ? hs.cantRead : statusWords(this._lang).noReport}</span></span>
+            <span class="wt"><span class="wn">${this._name(hs.title, this._vis?.q)}</span><span class="ws ${health.host === "unknown" || health.host === "checking" ? "pend" : ""}">${health.host === "ok" ? okMark() : nothing}${health.host === "problem" ? hostProblemShort(hv, hs, this._numLoc, this._lang) : health.host === "ok" ? (t.watchState.ok ?? "OK") : health.host === "checking" ? t.watchState.unknown : hv?.host.unavailable ? hs.cantRead : statusWords(this._lang).noReport}</span></span>
           </button></li>`
         : null;
     const hostRank = health.host === "problem" ? 0 : health.host === "ok" ? 2 : 3;
@@ -2487,6 +2508,7 @@ export class WatchforPanelCard extends LitElement {
             changed: (iso) => sinceLabel(toMillis(iso ?? null), this._now, when, this._lang, this._h12),
             open: (r) => this._batGo(r),
             action: (r, n) => this._batAction(r, n, b),
+            actions: this._admin,
           })}
         </div>
       </div>

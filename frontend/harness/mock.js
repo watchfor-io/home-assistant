@@ -538,6 +538,68 @@ export function ownerEntries(variant = "") {
             : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
   }
+  if (variant.startsWith("door-open")) {
+    // QA 0.7.1 (real HA): the door left open. The watch as the integration sends it (taken from a real watchfor/status:
+    // failing, its sensor by name with its reading, an "entity" item), WatchFor's incident on the home's check, nobody
+    // on it. The hero said "1 problem: Door or window left open — 1 problem (incident open)".
+    // -acked: someone is on it; -two: and a second door.
+    const two = variant === "door-open-two";
+    const hall = { kind: "entity", ok: false, name: "Hall door Contact", since: iso(t - 9 * MIN), state: "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" };
+    const back = { ...hall, name: "Back door Contact", since: iso(t - 4 * MIN), entity_id: "binary_sensor.back_door_contact" };
+    const reason = two ? "Hall door Contact: open · Back door Contact: open" : "Hall door Contact: open";
+    const acked = variant === "door-open-acked";
+    incidents = [
+      { id: 5120, monitor_id: "home", monitor_name: "Maple Street", title: "Door or window left open", rule_name: "Door or window left open", check_key: "door", acknowledged: acked, severity: "critical", started_at: iso(t - 9 * MIN), reason, url: "https://watchfor.io/dashboard/organization/incidents/5120" },
+    ];
+    mlist = mlist.map((m) => ({
+      ...m,
+      status: m.status === "paused" ? "paused" : "up",
+      open_incident: m.id === "home" ? { id: 5120, title: "Door or window left open", started_at: iso(t - 9 * MIN), acknowledged: acked, severity: "critical" } : null,
+      ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left,
+      domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 41) : m.domain_days_left,
+    }));
+    exp = [];
+    watchList = watches.map((w) =>
+      w.id === "door"
+        ? // 0.7.1 sends WatchFor's severity: a Safety watch is critical (the real payload had its stored "warning").
+          { ...w, state: "failing", severity: "critical", reason, problems: two ? 2 : 1, items: two ? [hall, back] : [hall], check_keys: ["door"], icon: "mdi:door", icon_hint: "door", missing: [], sensors_gone: [], cant_check: [] }
+        : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
+  if (variant.startsWith("severity-one")) {
+    // QA 0.7.1 (real HA): one severity per problem. The Freezer's stored "How urgent" is Critical (an integration
+    // before 0.7.1 sent it as the watch's severity); WatchFor alerts on it as a warning (its incident). -leak: and a
+    // Safety watch failing, its incident critical.
+    const leak = variant === "severity-one-leak";
+    const freezer = W("freezer", "Freezer too warm", "custom", {
+      state: "failing",
+      severity: "critical",
+      reason: "Freezer thermometer: -5 °C",
+      problems: 1,
+      items: [{ kind: "entity", ok: false, name: "Freezer thermometer", since: iso(t - 14 * MIN), value: -5, unit: "°C", entity_id: "sensor.freezer_temperature" }],
+      check_keys: ["freezer"],
+    });
+    incidents = [
+      { id: 7110, monitor_id: "home", monitor_name: "Maple Street", title: "Freezer too warm", rule_name: "Freezer too warm", check_key: "freezer", acknowledged: false, severity: "warning", started_at: iso(t - 12 * MIN), reason: "Freezer thermometer: -5 °C", url: "https://watchfor.io/dashboard/organization/incidents/7110" },
+      ...(leak ? [{ id: 7111, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak", rule_name: "Water leak", check_key: "water", acknowledged: false, severity: "critical", started_at: iso(t - 3 * MIN), reason: "Bathroom leak sensor: wet", url: "https://watchfor.io/dashboard/organization/incidents/7111" }] : []),
+    ];
+    mlist = mlist.map((m) => ({
+      ...m,
+      status: m.status === "paused" ? "paused" : "up",
+      open_incident: m.id === "home" ? { id: incidents[incidents.length - 1].id, title: incidents[incidents.length - 1].title, started_at: incidents[incidents.length - 1].started_at, acknowledged: false, severity: incidents[incidents.length - 1].severity } : null,
+      ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left,
+      domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 41) : m.domain_days_left,
+    }));
+    exp = [];
+    watchList = [
+      ...watches.map((w) =>
+        leak && w.id === "water"
+          ? { ...w, state: "failing", severity: "critical", safety: true, reason: "Bathroom leak sensor: wet", problems: 1, items: [{ kind: "entity", ok: false, name: "Bathroom leak sensor", since: iso(t - 3 * MIN), state: "Wet", entity_id: "binary_sensor.bathroom_leak" }], check_keys: ["water"] }
+          : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+      ),
+      freezer,
+    ];
+  }
   if (variant === "unavail") {
     // 0.6.7 (seen on a real home): three watches whose sensors are unavailable, nothing failing.
     incidents = [];
@@ -1125,6 +1187,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     // (every watch held after a start, nothing judged yet).
     const servers = qs.get("servers");
     if (servers === "hot") e.hosts = (e.hosts ?? []).map((h, i) => (i === 0 ? { ...h, disk_pct: 93 } : h));
+    // QA 0.7.1: ?servers=cpu, a server listed for its CPU (its reason in the hero's lists, as its own row says it).
+    if (servers === "cpu") e.hosts = (e.hosts ?? []).map((h, i) => (i === 0 ? { ...h, cpu_pct: 97 } : h));
     if (servers === "down") e.hosts = (e.hosts ?? []).map((h, i) => (i === 0 ? { ...h, status: "offline" } : h));
     if (servers === "paused") e.hosts = (e.hosts ?? []).map((h) => ({ ...h, status: "paused" }));
     if (qs.get("monitors") === "paused") e.monitors = (e.monitors ?? []).map((m) => (m.type === "home" ? m : { ...m, status: "paused", open_incident: null }));
@@ -1137,6 +1201,18 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     if (qs.get("hold") === "all") {
       const until = new Date(Date.now() + 4 * 60_000).toISOString();
       for (const w of e.watches ?? []) Object.assign(w, { state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: until });
+    }
+    // QA 0.7.1 (f1, one rule during the start hold): ?hold=fresh, a fresh install (three watches whose sensors aren't
+    // back yet, the rest judged OK); ?hold=some, just restarted (Device health and System health held, the rest OK).
+    if (qs.get("hold") === "fresh" || qs.get("hold") === "some") {
+      const fresh = qs.get("hold") === "fresh";
+      const until = new Date(Date.now() + 4 * 60_000).toISOString();
+      for (const w of e.watches ?? []) {
+        const id = String(w.id).replace(/^watch_/, "");
+        if (fresh && ["water", "smoke", "door"].includes(id))
+          Object.assign(w, { state: "unknown", reason: "Can't report right now (1): a sensor", problems: 0, items: [], pending: "sensors_unavailable" });
+        if (!fresh && ["device_health", "system_health"].includes(id)) Object.assign(w, { state: "unknown", reason: null, problems: 0, items: [], pending: "starting", pending_until: until });
+      }
     }
     if (over && e.home) {
       const names = ["Pool pump", "Garage freezer", "Attic humidity", "Shed door", "Greenhouse heater", "Aquarium filter", "Boiler room leak"];
@@ -1242,6 +1318,14 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   state.report = () => {
     entries = JSON.parse(JSON.stringify(entries));
     listeners.forEach((l) => l());
+  };
+  // QA 0.7.1: the start's hold ends (every watch not judged yet is judged OK), as the next report says it.
+  state.endHold = () => {
+    const done = { state: "ok", reason: null, pending: undefined, pending_until: undefined, back: undefined, total: undefined, back_unit: undefined };
+    for (const e of entries) for (const w of e.watches ?? []) if (w.state === "unknown" && !w.waiting) Object.assign(w, done);
+    // The host's first reading, too.
+    for (const e of entries) if (e.host && !e.host.reading && !e.host.unavailable && e.host.status === "unknown") e.host = { ...hostFor("ok"), check: e.host.check };
+    state.report();
   };
   // 0.7.1: watches of your own as saved from the editor (by id).
   const edited = new Map();
@@ -1857,8 +1941,8 @@ export function hostFor(hostKind) {
   };
   if (kind === "none") return { source: null, unavailable: "no_source", enabled: true, status: null, installation: "Home Assistant Core", hardware_page: null, limits: base.limits, verdicts: {}, over_since: {}, reading: null, sensors: {}, check: false };
   if (kind === "denied") return { ...base, unavailable: "permission", verdicts: {}, reading: null };
-  // 0.7.1: ?host=first, the first reading not taken yet ("No report yet", never "—").
-  if (kind === "first") return { ...base, status: "unknown", verdicts: {}, over_since: {}, reading: null };
+  // QA 0.7.1: ?host=first, just set up (or Home Assistant just started): no reading yet, nothing stops one.
+  if (kind === "first") return { ...base, status: "unknown", verdicts: {}, over_since: {}, reading: null, sensors: {} };
   // QA 2: ?host=db, the database over its 1 GB limit (the dialog marks it as the disk).
   if (kind === "db") return { ...base, status: "problem", limits: { ...base.limits, db_max_bytes: GIB }, verdicts: { ...base.verdicts, host_database: "problem" } };
   // Container or Core: psutil, no Hardware page to open.

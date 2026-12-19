@@ -11,6 +11,7 @@ import type { StatusPayload, WfEntry } from "./types";
 import type { KpiFilter } from "./viewstate";
 import { cantCheck, cantCheckItems, cantTone } from "./cant-check";
 import { hostViewOf } from "./host";
+import { stillChecking } from "./pending";
 
 /** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
 export interface IncidentRow {
@@ -292,8 +293,9 @@ export interface HeroFacts {
   /** WatchFor watches this home (not "no home", not waiting for a slot). */
   watched: boolean;
   /**
-   * QA 0.7.1 (a fresh install): how many watches Home health counts as not judged yet (Home Assistant starting, their
-   * sensors unavailable, their first check). Never "All good" then, never green: the hero says what the tile says.
+   * QA 0.7.1 (a fresh install, a restart): how many watches Home health is still checking (``HomeHealth.checking``:
+   * Home Assistant starting, their sensors not back yet, their first check). Never "All good" then, never green: the
+   * hero says what the tile says.
    */
   pending?: number;
 }
@@ -358,7 +360,10 @@ export interface HomeHealth {
   /** 0.7: watches that can't check (their sensors unavailable for a while), Safety ones first; how many are Safety. */
   cantCheck: string[];
   cantSafety: number;
-  /** 0.7: the host check as WatchFor counts it (ok, problem, unknown), or null when it isn't one of the home's checks. */
+  /**
+   * 0.7: the host check as WatchFor counts it (ok, problem, unknown: can't read), or null when it isn't one of the
+   * home's checks. QA 0.7.1: "checking" before its first reading (not judged yet: grey, never green).
+   */
   host: string | null;
   /** The first failing watch, preferring one that isn't "Home Assistant online". */
   worst: Item | null;
@@ -367,14 +372,29 @@ export interface HomeHealth {
   /** Neither OK nor failing, by why (their names, so the counts say which): not checked yet, waiting for a sensor. */
   pending: string[];
   waiting: string[];
+  /**
+   * QA 0.7.1: of ``pending``, the watches Home health is still checking (the start's hold, the first check, sensors not
+   * back yet). With the host's first reading (``host === "checking"``) the one signal the hero, the Home health tile
+   * and header and Needs attention read: see ``checkingCount``.
+   */
+  checking: string[];
+}
+
+/**
+ * QA 0.7.1 (one rule during the start hold): how many of Home health's checks aren't judged yet and soon will be (its
+ * watches still checking, the host before its first reading). While any is, the hero, the Home health tile and header
+ * and Needs attention are grey and say "checking", never green or "All clear"; worse (red, amber) still wins.
+ */
+export function checkingCount(h: HomeHealth): number {
+  return h.checking.length + (h.host === "checking" ? 1 : 0);
 }
 
 /**
  * The single source for "Home health" counts: the KPI tile and the Home health panel both use it, so they can't
  * disagree. Every watch counts — "Home Assistant online" too: the panel shows it and the KPI filter selects it.
  */
-export function homeHealth(items: readonly Item[], opts: { now?: number; host?: { status: string } | null } = {}): HomeHealth {
-  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], cantCheck: [], cantSafety: 0, host: null };
+export function homeHealth(items: readonly Item[], opts: { now?: number; host?: { status: string; first?: boolean } | null } = {}): HomeHealth {
+  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], checking: [], cantCheck: [], cantSafety: 0, host: null };
   const now = opts.now ?? Date.now();
   for (const i of cantCheckItems(items, now)) {
     h.cantCheck.push(i.name);
@@ -394,12 +414,15 @@ export function homeHealth(items: readonly Item[], opts: { now?: number; host?: 
       if (!worst || (isAliveWatch(worst.w) && !isAliveWatch(i.w))) h.worst = i;
     } else if (i.watchState === "ok") h.ok++;
     else if (i.w.waiting) h.waiting.push(i.name);
-    else h.pending.push(i.name);
+    else {
+      h.pending.push(i.name);
+      if (stillChecking(i.w)) h.checking.push(i.name);
+    }
   }
   // 0.7: the host is one of the home's checks when WatchFor gets it as one (as WatchFor counts it).
   if (opts.host) {
     h.total++;
-    h.host = opts.host.status === "ok" || opts.host.status === "problem" ? opts.host.status : "unknown";
+    h.host = opts.host.status === "ok" || opts.host.status === "problem" ? opts.host.status : opts.host.first ? "checking" : "unknown";
     if (h.host === "ok") h.ok++;
     else if (h.host === "problem") h.failing++;
   }
@@ -407,9 +430,12 @@ export function homeHealth(items: readonly Item[], opts: { now?: number; host?: 
 }
 
 /** The host check, when Home health counts it (the integration reports it to WatchFor as one of the home's checks). */
-export function hostCheckOf(entries: readonly WfEntry[]): { status: string } | null {
+export function hostCheckOf(entries: readonly WfEntry[]): { status: string; first: boolean } | null {
   const v = hostViewOf(entries);
-  return v && v.host.check === true ? { status: v.status } : null;
+  if (!v || v.host.check !== true) return null;
+  // QA 0.7.1: no reading yet and nothing stops one (just set up, Home Assistant just started): its first reading.
+  const first = v.enabled && v.status !== "ok" && v.status !== "problem" && !v.host.unavailable && !v.host.reading;
+  return { status: v.status, first };
 }
 
 export interface Kpis {

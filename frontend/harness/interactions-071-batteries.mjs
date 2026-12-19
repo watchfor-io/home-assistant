@@ -300,6 +300,49 @@ const openFromTile = async (pg) => {
   const ro = await open("admin=0");
   await openFromTile(ro);
   check("not an administrator: every battery, no Ignore or Stop ignoring", (await rows(ro).count()) === 11 && (await dialog(ro).locator("watchfor-ignore, .b-act button").count()) === 0);
+  // QA 0.7.1: no actions, so no action column at all: no empty cells, no "Actions" header for a screen reader; the
+  // four columns fill the table (an administrator gets five).
+  const cols = await dialog(ro).evaluate((d) => {
+    const t = d.querySelector(".btable");
+    return {
+      act: d.querySelectorAll(".b-act").length,
+      headers: [...d.querySelectorAll('[role="columnheader"]')].map((h) => h.textContent.trim()),
+      cells: [...d.querySelectorAll('.brow')].map((r) => r.querySelectorAll('[role="cell"]').length),
+      tracks: getComputedStyle(t).gridTemplateColumns.split(" ").length,
+      text: d.textContent,
+    };
+  });
+  check(
+    "not an administrator: no action column (no cells, no \"Actions\" header), four columns",
+    cols.act === 0 && cols.headers.length === 4 && !cols.headers.includes("Actions") && !/\bActions\b/.test(cols.text) && cols.cells.every((n) => n === 4) && cols.tracks === 4,
+    JSON.stringify({ ...cols, text: undefined }),
+  );
+  {
+    // An administrator: the fifth column with its screen-reader header.
+    const ad = await open("");
+    await openFromTile(ad);
+    const a = await dialog(ad).evaluate((d) => ({ headers: d.querySelectorAll('[role="columnheader"]').length, tracks: getComputedStyle(d.querySelector(".btable")).gridTemplateColumns.split(" ").length, sr: d.querySelector(".b-head .b-act .visually-hidden")?.textContent }));
+    check("an administrator: five columns, the last one's header \"Actions\" for a screen reader", a.headers === 5 && a.tracks === 5 && a.sr === "Actions", JSON.stringify(a));
+    await ad.close();
+  }
+  // Narrow (a phone) without actions: name, level and when stacked, the state beside; nothing sticks out.
+  {
+    const nr = await open("admin=0", { width: 390, height: 900 });
+    await openFromTile(nr);
+    const out = await dialog(nr).evaluate((d) => {
+      const bad = [];
+      for (const row of d.querySelectorAll(".brow")) {
+        const box = row.getBoundingClientRect();
+        for (const el of row.querySelectorAll("*")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && (r.right > box.right + 1 || r.left < box.left - 1)) bad.push(`${el.className || el.tagName}`);
+        }
+      }
+      return { bad, tracks: getComputedStyle(d.querySelector(".btable")).gridTemplateColumns.split(" ").length };
+    });
+    check("not an administrator at 390: two columns, nothing sticks out", out.tracks === 2 && !out.bad.length, JSON.stringify(out).slice(0, 200));
+    await nr.close();
+  }
   // QA: Home Assistant sends a user who isn't an administrator from /config back to the Overview: a name opens the
   // battery's own dialog (more-info) instead, and the page stays.
   await ro.evaluate(() => {

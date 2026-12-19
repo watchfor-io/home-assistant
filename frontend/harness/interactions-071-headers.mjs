@@ -54,18 +54,25 @@ const CASES = [
   ["all OK", "variant=allok", { "Needs attention": "success", "Home health": "success", Monitors: "success", Servers: "success", "Certificates & domains": "success", "Open incidents": "-" }],
   ["all clear, a certificate in 21 days", "variant=allclear", { "Needs attention": "success", "Home health": "success", Monitors: "success", "Certificates & domains": "warning" }],
   ["a warning (a slow API)", "variant=warn", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "success", Monitors: "warning", Servers: "success" }],
-  ["critical (Device health, nobody acknowledged)", "variant=unack", { "Open incidents": "warning", "Needs attention": "error", "Home health": "error", Monitors: "warning", "Certificates & domains": "warning" }],
+  // QA 0.7.1: one severity per problem: Device health's incident nobody acknowledged is a warning, so Home health and
+  // Needs attention are amber like Open incidents (red before: the mock's watch carries no severity, as before 0.3.1).
+  ["Device health, its warning incident nobody acknowledged", "variant=unack", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning", Monitors: "warning", "Certificates & domains": "warning" }],
   ["acknowledged: someone's on it", "", { "Open incidents": "work", "Home health": "error" }],
   ["a server over a limit", "variant=allok&servers=hot", { "Needs attention": "warning", Servers: "warning", Monitors: "success" }],
   ["a server offline", "variant=allok&servers=down", { "Needs attention": "error", Servers: "error" }],
   ["everything paused", "variant=allok&monitors=paused&servers=paused", { Monitors: "neutral", Servers: "neutral", "Needs attention": "success", "Home health": "success" }],
-  ["start hold, nothing judged yet", "variant=allok&hold=all", { "Home health": "neutral", "Needs attention": "success" }],
-  ["start hold of one, the rest OK", "variant=sysint-start", { "Home health": "success" }],
+  // QA 0.7.1 (f1): one rule during the start hold: Home health and Needs attention grey ("checking"), as the hero.
+  ["start hold, nothing judged yet", "variant=allok&hold=all", { "Home health": "neutral", "Needs attention": "neutral" }],
+  ["start hold of one, the rest OK", "variant=sysint-start", { "Home health": "neutral" }],
+  ["a fresh install, sensors not back yet", "variant=allok&hold=fresh", { "Home health": "neutral", "Needs attention": "neutral", Monitors: "success" }],
   ["a watch that can't check (not Safety): calm", "variant=cantcheck-one", { "Home health": "neutral", "Needs attention": "neutral" }],
   ["Safety watches that can't check", "variant=cantcheck", { "Home health": "warning", "Needs attention": "warning" }],
   ["watches over the home's limit", "variant=allok&overlimit=5", { "Home health": "warning" }],
   // QA r8 (real HA): a low battery's incident has severity "info": amber, never red.
   ["a low battery ('info' incident, nobody acknowledged)", "variant=homeinc-lowbattery", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning", Monitors: "success" }],
+  // QA 0.7.1 (real HA): one severity per problem, WatchFor's: the Freezer's stored "Critical" never turns it red.
+  ["the Freezer stored as Critical, WatchFor's incident a warning", "variant=severity-one", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning" }],
+  ["…and a Safety watch failing (critical)", "variant=severity-one-leak", { "Open incidents": "error", "Needs attention": "error", "Home health": "error" }],
 ];
 
 for (const theme of ["light", "dark"]) {
@@ -179,6 +186,98 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
   const tips = await ps.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].flatMap((c) => [...(c.shadowRoot?.querySelectorAll(".sil-panel .ph-icon, .sil-dlg .ph-icon") ?? [])].map((x) => x.getAttribute("title") ?? "")));
   check("Ignored & paused: grey, its icon keeps its tooltip", tips.length > 0 && tips.every((x) => x.length > 0), JSON.stringify(tips));
   await ps.close();
+}
+
+// ---------------------------------------------------------------- the hero's words: each thing once, with its reason
+// QA 0.7.1 (real HA): "1 problem: Door or window left open — 1 problem (incident open)": a watch of your own (as the
+// integration sends it, with WatchFor's incident on its check) names what its sensor says. And "Also needs attention:
+// qa-ha071-host — Online" for a server listed for its CPU: each entry with its reason, as its own row says it.
+{
+  const hero = (pg) =>
+    pg.evaluate(() => {
+      const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+      const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const head = roots[0].querySelector(".headline");
+      const vh = txt(head?.querySelector(".visually-hidden"));
+      const rows = roots.flatMap((r) => [...r.querySelectorAll(".att-panel .att > li")]).map((li) => txt(li));
+      const tile = [...roots[0].querySelectorAll(".kpi")].map((k) => txt(k)).find((x) => x.startsWith("Home health")) ?? "";
+      const why = roots.flatMap((r) => [...r.querySelectorAll(".inc-row .inc-why")]).map((x) => txt(x));
+      return { text: txt(head).slice(vh.length).trim(), sub: txt(roots[0].querySelector(".subline")), rows, tile, why };
+    });
+  for (const variant of ["door-open", "door-open-acked", "door-open-two"]) {
+    const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}&servers=cpu`);
+    await pg.waitForFunction(() => window.__wf?.ready === true);
+    await pg.waitForTimeout(700);
+    const h = await hero(pg);
+    const reason = variant === "door-open-two" ? "Hall door Contact: open · Back door Contact: open" : "Hall door Contact: open";
+    // A Safety watch: WatchFor's severity is critical, acknowledged or not (someone's on it).
+    const acked = variant === "door-open-acked";
+    const want = `1 problem: Door or window left open — ${reason} (${acked ? "someone's on it" : "incident open"})`;
+    const line = "Also needs attention: edge-eu-1 — CPU 97%";
+    check(`${variant}: the hero names the watch and what its sensor says, once`, h.text === want && (h.text.match(/problem/g) ?? []).length <= 1, h.text);
+    check(`${variant}: the Home health tile says the same, never "1 problem" twice`, h.tile.includes(reason) && (h.tile.match(/1 problem/g) ?? []).length <= 1, h.tile);
+    check(`${variant}: the incident's row says it too`, h.why.includes(reason), JSON.stringify(h.why));
+    // The server listed for its CPU: "edge-eu-1 — CPU 97%" in the hero, "CPU 97%" on its own row; never "Online".
+    const row = h.rows.find((r) => r.startsWith("edge-eu-1")) ?? "";
+    check(`${variant}: the hero's other entry names its reason as its row does ("edge-eu-1 — CPU 97%")`, h.sub === line && row.includes("CPU 97%") && !h.sub.includes("Online"), `${h.sub} | row: ${row}`);
+    await pg.close();
+  }
+  // One severity per problem (QA 0.7.1, real HA): the hero, the Home health tile, the Freezer's tile, its Needs attention
+  // row, its incident's row and the Open incidents tile all amber; a Safety watch red.
+  for (const [variant, want] of [
+    ["severity-one", { hero: "warning", freezer: "warning", leak: "success", health: "warning", incidents: "warning" }],
+    ["severity-one-leak", { hero: "error", freezer: "warning", leak: "error", health: "error", incidents: "error" }],
+  ]) {
+    const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}`);
+    await pg.waitForFunction(() => window.__wf?.ready === true);
+    await pg.waitForTimeout(700);
+    const got = await pg.evaluate(() => {
+      const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+      const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const tone = (el) => (el?.className.match(/tone-(\w+)/) ?? [])[1] ?? null;
+      const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+      const kpi = (name) => tone([...roots[0].querySelectorAll(".kpi")].find((k) => txt(k).startsWith(name)));
+      const by = (sel, name) => tone(all(sel).find((x) => txt(x).includes(name)));
+      return {
+        hero: tone(roots[0].querySelector(".headline-block")),
+        health: kpi("Home health"),
+        incidents: kpi("Open incidents"),
+        freezer: by(".wtile", "Freezer too warm"),
+        leak: by(".wtile", "Water leak"),
+        freezerRow: by(".att > li", "Freezer too warm"),
+        freezerInc: by(".inc-row", "Freezer too warm"),
+      };
+    });
+    if (variant === "severity-one") {
+      // Two warnings (the Freezer, a server over its CPU limit): "2 need attention", each with its reason underneath.
+      await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}&servers=cpu`);
+      await pg.waitForFunction(() => window.__wf?.ready === true);
+      await pg.waitForTimeout(700);
+      const h = await hero(pg);
+      check(
+        "severity-one + a hot server: '2 need attention', each named with its reason",
+        h.text === "2 need attention" && h.sub === "Freezer too warm — Freezer thermometer: -5 °C (incident open) · edge-eu-1 — CPU 97%",
+        `${h.text} | ${h.sub}`,
+      );
+    }
+    check(
+      `${variant}: one severity per problem (the Freezer amber everywhere${variant.endsWith("leak") ? ", the Safety watch red" : ""})`,
+      got.hero === want.hero && got.health === want.health && got.incidents === want.incidents && got.freezer === want.freezer && got.leak === want.leak && got.freezerRow === "warning" && got.freezerInc === "warning",
+      JSON.stringify(got),
+    );
+    await pg.close();
+  }
+
+  // LT: the same, in its words.
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=allok&servers=cpu&lang=lt`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(700);
+  const lt = await hero(pg);
+  check("lt: a server alone in the hero: its name and its CPU, as its row", /^edge-eu-1 — CPU 97\s?%$/.test(lt.text) && lt.rows.some((r) => /CPU 97\s?%/.test(r)), `${lt.text} | ${lt.rows.join(" / ")}`);
+  await pg.close();
 }
 
 await browser.close();

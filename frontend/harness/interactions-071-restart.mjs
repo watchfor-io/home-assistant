@@ -77,11 +77,97 @@ for (const [lang, want] of Object.entries(LANGS)) {
   await pg.close();
 }
 
+// ---------------------------------------------------------------- one rule during the start hold (QA 0.7.1, f1)
+// The hero's dot was grey ("checking") while the Home health tile, its header icon and "Needs attention: All clear"
+// were green. While Home health is still checking: grey everywhere, "Checking" in Needs attention (never "All clear"),
+// WatchFor's monitors as they are; once the hold ends (the next report) green everywhere again.
+const CHECKING = { en: "Checking", lt: "Tikrinama", de: "Wird geprüft", nl: "Bezig met controleren", fr: "Vérification", pl: "Sprawdzanie", es: "Comprobando", pt: "A verificar", "pt-BR": "Verificando" };
+const CLEAR = { en: "All clear", lt: "Viskas tvarkoje", de: "Alles in Ordnung", nl: "Alles in orde", fr: "Tout va bien", pl: "Wszystko w porządku", es: "Todo en orden", pt: "Tudo em ordem", "pt-BR": "Tudo certo" };
+const surfaces = (pg) =>
+  pg.evaluate(() => {
+    const cards = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const tone = (el) => (el?.className.match(/tone-(\w+)/) ?? [])[1] ?? null;
+    const hero = cards[0];
+    const kpis = [...hero.querySelectorAll(".kpi")];
+    const healthTile = kpis.find((k) => k.querySelector(".k-value") && /Home health|Namų būklė|Gerätezustand|Hausstatus|Gezondheid|Santé|Stan|Salud|Saúde/.test(txt(k))) ?? kpis[1];
+    const att = cards.map((c) => c.querySelector(".att-panel")).find(Boolean);
+    const healthPanel = cards.flatMap((c) => [...c.querySelectorAll("section.panel")]).find((s) => s.querySelector(".wgrid"));
+    // A watch judged OK keeps its own green tile (and its link, "11 batteries · see all"): it is OK. Everything that
+    // sums up Home health doesn't.
+    const green = (root) => (root ? [...root.querySelectorAll(".tone-success")].filter((el) => !el.closest(".wtile, .wcell")).length + (root.matches(".tone-success") ? 1 : 0) : -1);
+    return {
+      dot: tone(hero.querySelector(".headline-block")),
+      said: hero.querySelector(".pulse")?.getAttribute("aria-label") ?? "",
+      hidden: txt(hero.querySelector(".headline .visually-hidden")),
+      tile: tone(healthTile),
+      tileGreen: green(healthTile),
+      header: tone(healthPanel?.querySelector(".ph")),
+      healthGreen: green(healthPanel),
+      attHeader: tone(att?.querySelector(".ph")),
+      attGreen: green(att),
+      attText: txt(att),
+      checkingLine: txt(att?.querySelector(".att-checking .et")),
+      checkingWhy: txt(att?.querySelector(".att-checking .eb")),
+      monitorsTile: tone(kpis.find((k) => k.querySelector(".k-value") && /\bup\b|veikia/.test(txt(k)))),
+    };
+  });
+for (const lang of Object.keys(CHECKING)) {
+  for (const hold of lang === "en" || lang === "lt" ? ["fresh", "some", "all"] : ["fresh"]) {
+    const pg = await open(`variant=allok&hold=${hold}&lang=${lang}`);
+    const s = await surfaces(pg);
+    const tag = `${lang} hold=${hold}`;
+    check(`${tag}: the hero's dot is grey and says "${CHECKING[lang]}"`, s.dot === "neutral" && s.said === CHECKING[lang] && s.hidden.startsWith(CHECKING[lang]), `${s.dot} · ${s.said} · ${s.hidden}`);
+    check(`${tag}: the Home health tile is grey, nothing green in it`, s.tile === "neutral" && s.tileGreen === 0, `${s.tile} · ${s.tileGreen}`);
+    check(`${tag}: Home health's header is grey, nothing green outside its watches' own tiles`, s.header === "neutral" && s.healthGreen === 0, `${s.header} · ${s.healthGreen}`);
+    check(`${tag}: Needs attention is grey, says "${CHECKING[lang]}" with what Home health waits for, never "${CLEAR[lang]}"`, s.attHeader === "neutral" && s.attGreen === 0 && s.checkingLine === CHECKING[lang] && s.checkingWhy.length > 0 && !s.attText.includes(CLEAR[lang]), `${s.attHeader} · ${s.checkingLine} · ${s.checkingWhy.slice(0, 80)}`);
+    if (lang === "en") check(`${tag}: WatchFor's monitors aren't held (their real state)`, s.monitorsTile === "success", String(s.monitorsTile));
+    if (hold === "fresh" && lang === "en") check(`${tag}: Needs attention says what the tile says`, s.checkingWhy === "3 sensors unavailable", s.checkingWhy);
+    if (hold === "fresh" || lang === "en") {
+      // The hold ends: the next report judges them, every surface green again, "All clear" back.
+      await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.endHold());
+      await pg.waitForTimeout(500);
+      const a = await surfaces(pg);
+      check(
+        `${tag}: after the hold green everywhere, "${CLEAR[lang]}" again`,
+        a.dot === "success" && a.tile === "success" && a.header === "success" && a.attHeader === "success" && a.attText.includes(CLEAR[lang]) && !a.checkingLine,
+        `${a.dot} · ${a.tile} · ${a.header} · ${a.attHeader} · ${a.attText.slice(0, 60)}`,
+      );
+    }
+    await pg.close();
+  }
+}
+// The host as one of Home health's checks, before its first reading: "checking", grey, never green or "can't read".
+for (const lang of ["en", "lt"]) {
+  const pg = await open(`variant=allok&host=first&lang=${lang}`);
+  const s = await surfaces(pg);
+  const hostTile = await text(card(pg, 2).locator(".host-wtile .ws"));
+  const hostTone = await card(pg, 2).locator(".host-wtile").first().getAttribute("class");
+  check(
+    `${lang} host's first reading: grey everywhere, "${CHECKING[lang]}" in Needs attention and on its tile`,
+    s.dot === "neutral" && s.tile === "neutral" && s.header === "neutral" && s.healthGreen === 0 && s.attHeader === "neutral" && s.checkingLine === CHECKING[lang] && !s.attText.includes(CLEAR[lang]) && hostTile === CHECKING[lang] && /tone-neutral/.test(hostTone ?? ""),
+    `${s.dot} · ${s.tile} · ${s.header} · ${s.attHeader} · ${s.checkingWhy} · tile: ${hostTile}`,
+  );
+  await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.endHold());
+  await pg.waitForTimeout(500);
+  const a = await surfaces(pg);
+  check(`${lang} host read: green everywhere, "${CLEAR[lang]}"`, a.dot === "success" && a.tile === "success" && a.header === "success" && a.attText.includes(CLEAR[lang]), `${a.dot} · ${a.tile} · ${a.header} · ${a.attHeader}`);
+  await pg.close();
+}
+// Worse still wins during the hold: a slow site stays amber, Needs attention lists it (no "Checking" line then).
+{
+  const pg = await open("variant=unavail");
+  const s = await surfaces(pg);
+  check("hold with a real warning: the hero amber, Home health grey, Needs attention amber with its row", s.dot === "warning" && s.tile === "neutral" && s.attHeader === "warning" && !s.checkingLine && !s.attText.includes("All clear"), `${s.dot} · ${s.tile} · ${s.attHeader}`);
+  await pg.close();
+}
+
 // ---------------------------------------------------------------- nothing cut off, nothing sticks out
-const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".hh-note .hh-title", ".hh-note .hh-sub"];
+// QA 0.7.1: and the start hold's "Checking" line in Needs attention (the whole list of what is held, hold=all).
+const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".hh-note .hh-title", ".hh-note .hh-sub", ".att-checking .et", ".att-checking .eb", ".headline", ".subline"];
 for (const lang of Object.keys(LANGS)) {
-  for (const width of [1440, 1280, 768, 390]) {
-    const pg = await open(`variant=restart-back&lang=${lang}`, { width, height: 1000 });
+  for (const [variant, width] of [1440, 1280, 768, 390].flatMap((w) => ["restart-back", "allok&hold=all", "allok&hold=fresh"].map((v) => [v, w]))) {
+    const pg = await open(`variant=${variant}&lang=${lang}`, { width, height: 1000 });
     const found = await pg.evaluate((sels) => {
       const out = [];
       let seen = 0;
@@ -120,7 +206,8 @@ for (const lang of Object.keys(LANGS)) {
       return { out, seen };
     }, CUT);
     const dh = await tileLine(pg, "device_health");
-    check(`fits: ${lang}/${width} (${found.seen} lines; Device health: ${dh})`, !found.out.length && found.seen > 0 && dh === LANGS[lang].devices, found.out.slice(0, 3).join("; "));
+    const line = variant === "restart-back" ? dh === LANGS[lang].devices : (await card(pg, 2).locator(".att-checking").count()) === 1;
+    check(`fits: ${variant} ${lang}/${width} (${found.seen} lines; Device health: ${dh})`, !found.out.length && found.seen > 0 && line, found.out.slice(0, 3).join("; "));
     await pg.close();
   }
 }

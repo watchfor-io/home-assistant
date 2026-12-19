@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { cantCheckItems } from "../src/cant-check";
 import { homeWatch } from "../src/home-watch";
 import { strings } from "../src/i18n";
-import { baseFor, heroAllGood, heroDot, homeHealth, itemIncidents, soonExpiries } from "../src/overview";
-import { healthTone, incidentRowTone, incidentsTone, watchesToLook } from "../src/section-tone";
+import { detailSummary, ownWatchReason } from "../src/groups";
+import { hostItem, hostReason, watchIsCritical } from "../src/model";
+import { baseFor, checkingCount, computeKpis, heroAllGood, heroDot, homeHealth, hostCheckOf, itemIncidents, soonExpiries } from "../src/overview";
+import { attentionTone, healthTone, incidentRowTone, incidentsTone, watchesToLook } from "../src/section-tone";
 import type { StatusPayload, WfEntry, WfMonitor, WfWatch } from "../src/types";
 
 const t = strings("en");
@@ -54,7 +56,8 @@ const factsOf = (b: NonNullable<ReturnType<typeof baseFor>>) => ({
   host: false,
   cant: cantCheckItems(b.items, NOW),
   watched: homeWatch(b.entries).state === "watched",
-  pending: homeHealth(b.items, { now: NOW }).pending.length,
+  // As the panel gives it: Home health's "still checking" (the signal its tile, header and Needs attention read too).
+  pending: checkingCount(homeHealth(b.items, { now: NOW, host: hostCheckOf(b.entries) })),
 });
 
 describe("the hero's dot and its words never disagree (0.7.1)", () => {
@@ -209,5 +212,219 @@ describe("an incident's severity: red only when critical (or missing), one rule 
       expect(incidentsTone(b.incidents), String(severity)).toBe("work");
       expect(b.incidents.map(incidentRowTone), String(severity)).toEqual(["work"]);
     }
+  });
+});
+
+// QA 0.7.1 (f1-fresh-t2, real HA): one rule during the start hold. The hero's dot was grey ("checking") while the Home
+// health tile, its header and "Needs attention: All clear" were green. While Home health is still checking every one of
+// them is grey; WatchFor's own monitors keep their real state; after the hold all agree again.
+describe("the start hold: the hero, Home health's tile and header and Needs attention say the same", () => {
+  const surfaces = (e: WfEntry) => {
+    const b = baseFor({ entries: [e] }, { tags: [] }, t, "en", "en")!;
+    const facts = factsOf(b);
+    const h = homeHealth(b.items, { now: NOW, host: hostCheckOf(b.entries) });
+    const dot = heroDot(b, { ...facts, available: true }).state;
+    return {
+      hero: dot === "ok" ? "success" : dot === "none" ? "neutral" : dot === "problem" ? "error" : dot,
+      allGood: heroAllGood(b, facts),
+      tile: healthTone(computeKpis(b).health, { look: watchesToLook(b.items) }),
+      header: healthTone(h, { look: watchesToLook(b.items) }),
+      attention: attentionTone({ problems: 0, warnings: 0, cant: [], checking: checkingCount(h) }),
+      monitors: b.items.filter((i) => i.kind === "monitors").map((i) => i.severity),
+    };
+  };
+  const held = (pending: string, extra: Partial<WfWatch> = {}) => ({ state: "unknown", pending, ...extra }) as Partial<WfWatch>;
+  const home = (watches: WfWatch[]) => entry({ watches: [W("alive", { kind: "preset" }), ...watches] });
+
+  it.each([
+    ["a fresh install (sensors not back yet)", home(["water", "door", "freezer"].map((id) => W(`watch_${id}`, held("sensors_unavailable", { reason: "Can't report right now (1): a sensor" }))))],
+    ["just restarted (Device health held, a count of what is back)", home([W("device_health", { kind: "preset", ...held("starting", { back: 9, total: 12, back_unit: "devices" }) }), W("water")])],
+    ["the first check", home([W("system_health", { kind: "preset", ...held("first_check") }), W("water")])],
+    // The owner's rule: a check in its grace (a "for N minutes" watch counting, the Zigbee bridge's wait) reads the same.
+    ["a check in its grace", home([W("watch_freezer", held("grace")), W("water")])],
+    ["an older integration (no reason sent)", home([W("system_health", { kind: "preset", state: "unknown" })])],
+  ])("%s: grey everywhere, never \"All good\" or \"All clear\"", (_name, e) => {
+    const s = surfaces(e);
+    expect([s.hero, s.tile, s.header, s.attention, s.allGood]).toEqual(["neutral", "neutral", "neutral", "neutral", false]);
+    // WatchFor's own monitors aren't held: their real state.
+    expect(s.monitors).toEqual(["ok", "ok"]);
+  });
+
+  // The host as one of Home health's checks: before its first reading it is "checking" (grey), never OK; read, green.
+  const host = (over: Record<string, unknown>) =>
+    entry({
+      watches: [W("alive", { kind: "preset" }), W("water")],
+      host: { source: "supervisor", enabled: true, check: true, unavailable: null, verdicts: {}, status: "unknown", reading: null, ...over },
+    } as unknown as Partial<WfEntry>);
+  it("the host's first reading: checking, grey everywhere; read: green; one it can't read is no \"checking\"", () => {
+    const first = host({});
+    const b = baseFor({ entries: [first] }, { tags: [] }, t, "en", "en")!;
+    const h = homeHealth(b.items, { now: NOW, host: hostCheckOf(b.entries) });
+    expect([h.host, h.ok, h.total, checkingCount(h)]).toEqual(["checking", 2, 3, 1]);
+    const s = surfaces(first);
+    expect([s.hero, s.tile, s.header, s.attention, s.allGood]).toEqual(["neutral", "neutral", "neutral", "neutral", false]);
+    const read = surfaces(host({ status: "ok", reading: { cpu_pct: 12, mem_pct: 41, disk_pct: 63, sampled_at: ago(1) } }));
+    expect([read.hero, read.tile, read.header, read.attention, read.allGood]).toEqual(["success", "success", "success", "success", true]);
+    const denied = baseFor({ entries: [host({ unavailable: "permission" })] }, { tags: [] }, t, "en", "en")!;
+    const hd = homeHealth(denied.items, { now: NOW, host: hostCheckOf(denied.entries) });
+    expect([hd.host, checkingCount(hd)]).toEqual(["unknown", 0]);
+  });
+
+  it("after the hold: green everywhere again", () => {
+    const s = surfaces(home([W("device_health", { kind: "preset" }), W("water"), W("door")]));
+    expect([s.hero, s.tile, s.header, s.attention, s.allGood]).toEqual(["success", "success", "success", "success", true]);
+  });
+
+  it("worse still wins during the hold: a site down is red, a held watch never hides it", () => {
+    const e = entry({ monitors: [M("web", { status: "down" }), M("api")], watches: [W("alive", { kind: "preset" }), W("device_health", { kind: "preset", ...held("starting") })] });
+    expect(surfaces(e).hero).toBe("error");
+  });
+
+  it("a watch WatchFor judges (a schedule) or one with nothing left to check is no \"checking\" that never ends", () => {
+    for (const pending of ["schedule", "nothing_to_check", "sensors_gone"]) {
+      const e = home([W("water"), W("nightly", held(pending))]);
+      const b = baseFor({ entries: [e] }, { tags: [] }, t, "en", "en")!;
+      expect(homeHealth(b.items, { now: NOW }).pending, pending).toEqual(["nightly"]);
+      expect(homeHealth(b.items, { now: NOW }).checking, pending).toEqual([]);
+      const s = surfaces(e);
+      expect([s.hero, s.tile, s.header, s.attention], pending).toEqual(["success", "success", "success", "success"]);
+    }
+  });
+});
+
+// QA 0.7.1 (real HA): "1 problem: Door or window left open — 1 problem (incident open)". The watch as the integration
+// sends it (taken from a real watchfor/status), with WatchFor's incident on its check: the hero names the watch and
+// what its sensor says, once.
+describe("a watch of your own: the hero names it and its reason once", () => {
+  const door = {
+    id: "watch_door01",
+    name: "Door or window left open",
+    kind: "custom",
+    state: "failing",
+    reason: "Hall door Contact: open",
+    check_names: ["Door or window left open"],
+    check_keys: ["watch_door01"],
+    severity: "warning",
+    missing: [],
+    icon: "mdi:door",
+    icon_hint: "door",
+    problems: 1,
+    items: [{ kind: "entity", ok: false, name: "Hall door Contact", since: ago(9), state: "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" }],
+    sensors_gone: [],
+    cant_report: [],
+    waiting: false,
+    safety: false,
+    cant_check: [],
+  } as unknown as WfWatch;
+  const incident = {
+    id: 5120,
+    title: "Door or window left open",
+    rule_name: "Door or window left open",
+    check_key: "watch_door01",
+    monitor_id: "home",
+    monitor_name: "Maple Street",
+    severity: "critical",
+    acknowledged: false,
+    started_at: ago(9),
+    reason: "Hall door Contact: open",
+  };
+  const b = baseFor({ entries: [entry({ watches: [W("alive", { kind: "preset" }), door], incidents: [incident] } as unknown as Partial<WfEntry>)] }, { tags: [] }, t, "en", "en")!;
+  const item = b.items.find((i) => i.name === "Door or window left open")!;
+
+  it("its words are its sensor's, never a count that repeats the headline", () => {
+    expect(item.kind === "watches" && item.severity).toBe("problem");
+    expect(itemIncidents(b, item)).toMatchObject({ count: 1, acked: false });
+    // The count was what the hero used: "1 problem", as the headline's own "1 problem:".
+    expect(detailSummary(b.details.get(item.key)!, t)).toBe("1 problem");
+    const what = item.kind === "watches" ? ownWatchReason(item.w) : null;
+    expect(what).toBe("Hall door Contact: open");
+    const headline = t.headOne(item.name, what!);
+    expect(headline).toBe("1 problem: Door or window left open — Hall door Contact: open");
+    expect(headline.match(/1 problem/g)).toHaveLength(1);
+  });
+
+  it("a preset keeps its count (\"4 low batteries\"); a watch not failing, or without words, has none", () => {
+    expect(ownWatchReason({ kind: "preset", state: "failing", reason: "Low batteries (4): …" })).toBeNull();
+    expect(ownWatchReason({ kind: "custom", state: "ok", reason: "Hall door Contact: closed" })).toBeNull();
+    expect(ownWatchReason({ kind: "custom", state: "failing", reason: "  " })).toBeNull();
+    expect(ownWatchReason({ kind: "custom", state: "failing", reason: null })).toBeNull();
+  });
+});
+
+// QA 0.7.1 (real HA): the hero's "Also needs attention" said "qa-ha071-host — Online" for a server listed for its CPU.
+// One wording for its row and the hero's lists: the reading past its limit, else its status.
+describe("a server's reason: the same in the hero's lists as on its row", () => {
+  const host = (extra: Record<string, unknown>) => hostItem("e", { id: "h", name: "qa-ha071-host", status: "online", cpu_pct: 12, mem_pct: 40, disk_pct: 50, ...extra } as never);
+  it("its reading past the limit, never \"Online\"", () => {
+    expect(hostReason(host({ cpu_pct: 97 }), t, "en", "en")).toBe("CPU 97%");
+    expect(hostReason(host({ disk_pct: 93 }), t, "en", "en")).toBe("Disk 93%");
+    expect(hostReason(host({ cpu_pct: 97 }), strings("lt"), "lt", "lt")).toMatch(/^CPU 97\s%$/);
+  });
+  it("else its status (offline, or online when nothing is past a limit)", () => {
+    expect(hostReason(host({ status: "offline", cpu_pct: 97 }), t, "en", "en")).toBe("Offline");
+    expect(hostReason(host({}), t, "en", "en")).toBe("Online");
+  });
+});
+
+// QA 0.7.1 (real HA): one severity per problem. The Freezer's stored "How urgent" was Critical in Home Assistant: the
+// hero, Home health and its tile were red while WatchFor's incident and the Open incidents tile were amber. The card
+// follows WatchFor: its open incident's severity (nobody on it yet), else WatchFor's for the watch (the integration
+// sends it by the check's group: Safety critical, the rest a warning), never the stored option.
+describe("one severity per problem: WatchFor's, on every surface", () => {
+  const freezer = (severity: string, extra: Partial<WfWatch> = {}) =>
+    W("watch_freezer", { name: "Freezer too warm", state: "failing", severity, reason: "Freezer: -5 °C", problems: 1, check_keys: ["watch_freezer"], ...extra } as Partial<WfWatch>);
+  const leak = (severity: string) =>
+    W("leak", { name: "Water leak", state: "failing", severity, safety: true, reason: "Bathroom leak sensor: wet", problems: 1, check_keys: ["leak"] } as Partial<WfWatch>);
+  const inc = (key: string, severity: string, acknowledged = false) => ({
+    id: key === "leak" ? 7102 : 7103,
+    title: key,
+    rule_name: key,
+    check_key: key,
+    monitor_id: "home",
+    monitor_name: "Maple Street",
+    severity,
+    acknowledged,
+    started_at: ago(12),
+  });
+  const colours = (watches: WfWatch[], incidents: ReturnType<typeof inc>[]) => {
+    const b = baseFor({ entries: [entry({ watches: [W("alive", { kind: "preset" }), ...watches], incidents } as unknown as Partial<WfEntry>)] }, { tags: [] }, t, "en", "en")!;
+    const items = b.items.filter((i) => i.kind === "watches" && i.watchState === "failing");
+    const facts = { host: false, cant: cantCheckItems(b.items, NOW), watched: homeWatch(b.entries).state === "watched" };
+    const dot = heroDot(b, { ...facts, available: true }).state;
+    const h = homeHealth(b.items, { now: NOW });
+    const tone = (x: string) => (x === "problem" || x === "error" ? "red" : x === "warning" ? "amber" : x === "acked" || x === "work" ? "blue" : x);
+    return {
+      hero: tone(dot),
+      tile: tone(healthTone(computeKpis(b).health, { look: watchesToLook(b.items) })),
+      header: tone(healthTone(h, { look: watchesToLook(b.items) })),
+      watch: items.map((i) => tone(i.severity)),
+      attention: tone(attentionTone({ problems: items.filter((i) => i.severity === "problem").length, warnings: items.filter((i) => i.severity === "warning").length, cant: [] })),
+      incidents: tone(incidentsTone(b.incidents)),
+      rows: b.incidents.map((r) => tone(incidentRowTone(r))),
+    };
+  };
+  it.each([
+    // [case, watches, incidents, colour everywhere]
+    ["stored Critical (an integration that still sends it), WatchFor's incident a warning → amber", [freezer("critical")], [inc("watch_freezer", "warning")], "amber"],
+    ["WatchFor's severity for the watch (a warning), no incident yet → amber", [freezer("warning")], [], "amber"],
+    ["WatchFor's severity a warning, its incident a warning → amber", [freezer("warning")], [inc("watch_freezer", "warning")], "amber"],
+    ["a Safety watch: critical, its incident critical → red", [leak("critical")], [inc("leak", "critical")], "red"],
+    ["a Safety watch before its incident opens → red", [leak("critical")], [], "red"],
+    ["WatchFor raised it to critical (its incident critical) → red", [freezer("warning")], [inc("watch_freezer", "critical")], "red"],
+  ] as const)("%s", (_name, watches, incidents, colour) => {
+    const c = colours([...watches], [...incidents]);
+    expect([c.hero, c.tile, c.header, c.attention, ...c.watch]).toEqual([colour, colour, colour, colour, ...watches.map(() => colour)]);
+    // WatchFor's own surfaces agree (an open incident).
+    if (incidents.length) expect([c.incidents, ...c.rows]).toEqual([colour, colour]);
+  });
+
+  it("the one rule: an open incident nobody is on says it; else WatchFor's for the watch; an older integration: red", () => {
+    expect(watchIsCritical({ severity: "critical" }, [{ acknowledged: false, severity: "warning" }])).toBe(false);
+    expect(watchIsCritical({ severity: "warning" }, [{ acknowledged: false, severity: "warning" }, { acknowledged: false, severity: "critical" }])).toBe(true);
+    // Someone is on it: WatchFor's for the watch again.
+    expect(watchIsCritical({ severity: "warning" }, [{ acknowledged: true, severity: "critical" }])).toBe(false);
+    expect(watchIsCritical({ severity: "critical" }, [])).toBe(true);
+    expect(watchIsCritical({ severity: "info" }, [])).toBe(false);
+    expect(watchIsCritical({}, [])).toBe(true);
   });
 });

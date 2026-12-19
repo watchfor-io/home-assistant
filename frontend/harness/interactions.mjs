@@ -30,7 +30,9 @@ const firstCard = "watchfor-status-card >> nth=0";
   const page = await open("overview");
   const card = page.locator(firstCard);
   const headline = await card.locator(".headline").textContent();
-  check("summary headline", /1 problem · 2 incidents open \(1 acknowledged\)/.test(headline ?? ""), headline ?? "");
+  // QA 0.7.1: one severity per problem, WatchFor's: the Garage battery's incident nobody acknowledged is a warning, so the
+  // watch is amber too (it was red only because the demo's watch sends no severity).
+  check("summary headline", /3 need attention · 2 incidents open \(1 acknowledged\)/.test(headline ?? ""), headline ?? "");
   const btn = card.getByRole("button", { name: /Acknowledge: Garage battery/ });
   check("acknowledge button on the home's row", (await btn.count()) === 1);
   await btn.click();

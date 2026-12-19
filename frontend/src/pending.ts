@@ -31,6 +31,25 @@ export const PENDING_CODES = [
 type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors">;
 
 /**
+ * Not judged yet, and soon will be: Home Assistant starting (the start's hold), the first check, sensors not seen or
+ * not back yet. No reason (an older integration) reads "Checking" too.
+ */
+/** Not judged and not about to be: these never end on their own, so they never read "checking". */
+const SETTLED: ReadonlySet<string> = new Set(["schedule", "nothing_to_check", "sensors_gone", "waiting_for_sensor", "no_home", "waiting_for_slot"]);
+
+/**
+ * QA 0.7.1 (one rule during the start hold): a watch Home health is still checking. While one is, the hero, the Home
+ * health tile and header and Needs attention all say "checking" in grey, never green or "All clear". Every reason the
+ * integration sends is "checking" (the start's hold, the first check, sensors not back yet, the Zigbee bridge's wait, a
+ * check in its grace, an older integration's none) except the settled ones: a watch WatchFor judges (a schedule), one
+ * with nothing left to check, its sensors gone, paused, or no home: "checking" would never end. A new reason the card
+ * doesn't know yet counts as checking (it is about to be judged).
+ */
+export function stillChecking(w: Pick<WfWatch, "pending" | "waiting">): boolean {
+  return !w.waiting && !SETTLED.has(w.pending ?? "");
+}
+
+/**
  * 0.7.1: a watch held after a restart, with a count of what it waits for ("9 of 12 devices back"); null without one (an
  * older integration, a watch that counts nothing, or nothing to wait for).
  */

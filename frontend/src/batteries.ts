@@ -433,18 +433,24 @@ export interface BatteryTableOpts {
   open: (r: BatteryRow) => void;
   /** Ignore (low or critical, admins) / Stop ignoring (ignored until replaced, admins). */
   action: (r: BatteryRow, index: number) => TemplateResult | typeof nothing;
+  /**
+   * QA 0.7.1: false for someone who isn't an administrator: no actions, so no action column at all (no empty cells, no
+   * "Actions" header for a screen reader).
+   */
+  actions?: boolean;
 }
 
 /** The table (the panel's table pattern: sentence-case headers, rows that never cut a name). */
 export function renderBatteryTable(o: BatteryTableOpts): TemplateResult {
   const s = o.s;
-  return html`<div class="btable" role="table" aria-label=${s.title}>
+  const acts = o.actions !== false;
+  return html`<div class="btable ${acts ? "" : "no-act"}" role="table" aria-label=${s.title}>
     <div class="b-head" role="row">
       <span role="columnheader">${s.colDevice}</span>
       <span role="columnheader">${s.colLevel}</span>
       <span role="columnheader">${s.colChanged}</span>
       <span role="columnheader">${s.colState}</span>
-      <span role="columnheader" class="b-act"><span class="visually-hidden">${s.colActions}</span></span>
+      ${acts ? html`<span role="columnheader" class="b-act"><span class="visually-hidden">${s.colActions}</span></span>` : nothing}
     </div>
     ${o.rows.length
       ? o.rows.map((r, n) => {
@@ -463,7 +469,7 @@ export function renderBatteryTable(o: BatteryTableOpts): TemplateResult {
             </span>
             <span role="cell" class="b-changed">${changed ?? ""}</span>
             <span role="cell" class="b-state"><span class="chip tone-${batteryTone(r.status)}">${r.status === "ok" ? okMark() : nothing}${s.status[r.status as BatteryStatus] ?? r.status}</span></span>
-            <span role="cell" class="b-act">${o.action(r, n)}</span>
+            ${acts ? html`<span role="cell" class="b-act">${o.action(r, n)}</span>` : nothing}
           </div>`;
         })
       : html`<div class="b-empty" role="row"><span role="cell">${s.empty}</span></div>`}
@@ -556,6 +562,9 @@ export const batteryStyles = css`
     overflow: hidden;
     border: 1px solid var(--wf-divider);
     border-radius: 12px;
+  }
+  .btable.no-act {
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.3fr);
   }
   .b-head,
   .brow,
@@ -666,7 +675,8 @@ export const batteryStyles = css`
     color: var(--wf-text2);
   }
   @container (max-width: 640px) {
-    .btable {
+    .btable,
+    .btable.no-act {
       grid-template-columns: minmax(0, 1fr) auto;
     }
     .b-head {

@@ -26,9 +26,25 @@ describe("one rule", () => {
 });
 
 describe("Home health: the worst of its tiles", () => {
-  it("green: every watch OK (one not judged yet, held after a start, doesn't change that)", () => {
+  it("green: every watch OK, or judged elsewhere (a schedule WatchFor checks: no \"checking\" that never ends)", () => {
     expect(health([w("a"), w("b")])).toBe("success");
-    expect(health([w("a"), w("b", { state: "unknown", pending: "starting" })])).toBe("success");
+    expect(health([w("a"), w("b", { state: "unknown", pending: "schedule" })])).toBe("success");
+  });
+  // QA 0.7.1 (f1-fresh-t2): one rule during the start hold. The hero's dot was grey ("checking") while Home health's
+  // tile and header were green: grey everywhere while Home health is still checking, as the hero.
+  it("grey while still checking: held after a start, the first check, sensors not back yet (a fresh install)", () => {
+    // "grace": a check in its grace (the Zigbee bridge's wait, a "for N minutes" watch counting): the same rule. A
+    // reason this card doesn't know yet is about to be judged too.
+    for (const pending of ["starting", "first_check", "not_seen_yet", "sensors_unavailable", "zigbee_waiting", "grace", "a_new_reason", undefined]) {
+      const items = [w("a"), w("b"), w("c", { state: "unknown", ...(pending ? { pending } : {}) })];
+      expect(health(items), String(pending)).toBe("neutral");
+      expect(healthTone(kpis(items).health), String(pending)).toBe("neutral");
+    }
+    // Worse still wins: a failing watch stays amber or red during the hold.
+    expect(health([w("a", { state: "failing", severity: "warning" }), w("b", { state: "unknown", pending: "starting" })])).toBe("warning");
+    expect(health([w("a", { state: "failing", severity: "critical" }), w("b", { state: "unknown", pending: "starting" })])).toBe("error");
+    // After the hold: green again.
+    expect(health([w("a"), w("b"), w("c")])).toBe("success");
   });
   it("amber: a warning, a watch OK with its incident still open or a sensor gone, a Safety watch that can't check, watches not sent", () => {
     expect(health([w("a"), w("b", { state: "failing", severity: "warning" })])).toBe("warning");
@@ -89,6 +105,15 @@ describe("Needs attention", () => {
     expect(attentionTone({ problems: 0, warnings: 0, cant: cantList(true) })).toBe("warning");
     expect(attentionTone({ problems: 0, warnings: 0, cant: cantList(false) })).toBe("neutral");
     expect(attentionTone({ problems: 0, warnings: 1, cant: cantList(false) })).toBe("warning");
+  });
+  it("QA 0.7.1: grey while Home health is still checking (never a green \"All clear\"); worse still wins", () => {
+    const checking = homeHealth([w("a"), w("b", { state: "unknown", pending: "sensors_unavailable" })], { now: NOW }).checking.length;
+    expect(checking).toBe(1);
+    expect(attentionTone({ problems: 0, warnings: 0, cant: [], checking })).toBe("neutral");
+    expect(attentionTone({ problems: 0, warnings: 1, cant: [], checking })).toBe("warning");
+    expect(attentionTone({ problems: 1, warnings: 0, cant: [], checking })).toBe("error");
+    // After the hold.
+    expect(attentionTone({ problems: 0, warnings: 0, cant: [], checking: 0 })).toBe("success");
   });
 });
 

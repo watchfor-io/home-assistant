@@ -146,6 +146,19 @@ export function homeIncidents(entry: WfEntry): WfIncident[] {
 }
 
 /** Of a watch's incidents, the one its row acts on: the newest nobody acknowledged, else the newest. */
+/**
+ * QA 0.7.1 (real HA): one severity per problem, WatchFor's, on every surface (the hero, Home health, its tile, Needs
+ * attention): red only when WatchFor alerts on it as critical. Its open incident nobody is on yet says it (any critical
+ * one: red); otherwise how WatchFor alerts on the watch (``severity``: the integration sends WatchFor's, by the check's
+ * group: Safety and "Home Assistant online" critical, the rest a warning; never the "How urgent" stored in Home
+ * Assistant, which made a Freezer red here and amber in WatchFor). An older integration sends none: red, as before.
+ */
+export function watchIsCritical(w: Pick<WfWatch, "severity">, incidents: readonly Pick<WfIncident, "acknowledged" | "severity">[]): boolean {
+  const open = incidents.filter((x) => !x.acknowledged);
+  if (open.length) return open.some((x) => isCritical(x.severity));
+  return isCritical(w.severity);
+}
+
 function pickIncident(list: WfIncident[]): OpenIncident | null {
   if (!list.length) return null;
   const newest = (a: WfIncident, b: WfIncident) => (toMillis(b.started_at ?? null) ?? 0) - (toMillis(a.started_at ?? null) ?? 0);
@@ -240,10 +253,9 @@ export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident
   const keys = new Set((w.check_keys ?? []).filter((k): k is string => typeof k === "string" && !!k));
   const own = home.filter((x) => (x.check_key ? keys.has(x.check_key) : !!x.rule_name && names.has(x.rule_name)));
   const incident = pickIncident(own);
-  // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch set to critical,
-  // a critical incident nobody acknowledged); low batteries, a door left open or backups are warnings → amber.
-  // Older integrations send no severity: red.
-  const critical = isCritical(w.severity) || (!!incident && !incident.acknowledged && isCritical(incident.severity));
+  // A failing watch is red only when WatchFor treats it as critical (its open incident's severity, else WatchFor's for
+  // the watch: Home Assistant online, Safety); low batteries, a door left open or backups are warnings → amber.
+  const critical = watchIsCritical(w, own);
   let severity: Severity = watchState === "failing" ? (critical ? "problem" : "warning") : watchState === "ok" ? "ok" : "neutral";
   // OK at home but its WatchFor incident still open → needs attention (acknowledge/resolve; the integration polls
   // WatchFor again shortly after a watch turns OK, so this is brief when WatchFor closes it).
@@ -479,6 +491,19 @@ export function unwatchedLabel(language: string | undefined, names: readonly str
 export function waitingLabel(language: string | undefined, names: readonly string[]): string {
   const s = goneStrings(language).stateWaiting;
   return `${s.charAt(0).toLocaleLowerCase(language)}${s.slice(1)}: ${names.length <= 2 ? names.join(", ") : names.length}`;
+}
+
+/**
+ * A server's reason in a few words, one wording for its Needs attention row and the hero's lists (QA 0.7.1: the hero
+ * said "qa-ha071-host — Online" for a server listed for its CPU): the reading past its limit ("CPU 97%"), else its
+ * status ("Offline").
+ */
+export function hostReason(i: HostItem, t: Strings, numberLocale?: string, language?: string): string {
+  if (i.hottest) {
+    const what = i.hottest.what === "cpu" ? t.cpu : i.hottest.what === "ram" ? t.ram : t.disk;
+    return `${what} ${formatPercent(i.hottest.pct, numberLocale, language)}`;
+  }
+  return t.hostStatus[i.status] ?? i.status;
 }
 
 export function issueText(i: Item, t: Strings, numberLocale?: string, language?: string, held?: (i: WatchItem) => string | null): string {
