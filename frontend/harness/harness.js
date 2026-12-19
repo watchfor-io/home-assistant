@@ -102,6 +102,15 @@ const views = {
   async v2certs() {
     await renderStrategy(1);
   },
+  // ?view=status: the status card on the requested scenario and variant (default owner), as on a home's dashboard.
+  status() {
+    document.getElementById("viewtitle").textContent = "Status card";
+    const sc = q.get("scenario") || "owner";
+    root.append(
+      col([status({ title: "WatchFor" }, sc)]),
+      col([status({ title: lang === "lt" ? "Namų būklė" : "Home health", show: ["watches"], show_header: false }, sc)]),
+    );
+  },
   overview() {
     document.getElementById("viewtitle").textContent = "Home";
     root.append(

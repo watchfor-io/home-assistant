@@ -466,7 +466,7 @@ export function waitingLabel(language: string | undefined, names: readonly strin
   return `${s.charAt(0).toLocaleLowerCase(language)}${s.slice(1)}: ${names.length <= 2 ? names.join(", ") : names.length}`;
 }
 
-export function issueText(i: Item, t: Strings, numberLocale?: string, language?: string): string {
+export function issueText(i: Item, t: Strings, numberLocale?: string, language?: string, held?: (i: WatchItem) => string | null): string {
   if (i.kind === "monitors") {
     if (i.status === "down") return t.issueDown(i.name);
     if (i.status === "degraded") return t.issueDegraded(i.name);
@@ -483,14 +483,18 @@ export function issueText(i: Item, t: Strings, numberLocale?: string, language?:
     if (i.status === "degraded") return t.issueDegraded(i.name);
     return i.name;
   }
-  if (i.watchState === "failing") return t.issueFailing(i.name);
+  if (i.watchState === "failing") {
+    // QA (safety): "Water leak: wet when last seen · offline since 07:07", never "Water leak failing".
+    const words = held?.(i);
+    return words ? `${i.name}${t.colon}${words}` : t.issueFailing(i.name);
+  }
   return itemIncident(i) ? t.issueIncident(i.name) : i.name;
 }
 
 export function summarize(
   items: Item[],
   payload: StatusPayload | undefined,
-  opts: { entryId?: string | undefined; tagsOrTypesFiltered: boolean },
+  opts: { entryId?: string | undefined; tagsOrTypesFiltered: boolean; held?: (i: WatchItem) => string | null },
   t: Strings,
   numberLocale?: string,
   language?: string,
@@ -532,7 +536,7 @@ export function summarize(
   const sortedAttention = attention
     .slice()
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.name.localeCompare(b.name));
-  const issues = sortedAttention.slice(0, 3).map((i) => issueText(i, t, numberLocale, language));
+  const issues = sortedAttention.slice(0, 3).map((i) => issueText(i, t, numberLocale, language, opts.held));
   const moreIssues = Math.max(0, sortedAttention.length - 3);
   const oneLead = counts.problem === 0 && counts.warning === 1 && sortedAttention.length === 1 && issues.length === 1;
 

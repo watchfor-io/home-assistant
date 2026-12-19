@@ -3294,11 +3294,7 @@ class CustomEvaluator(Evaluator):
                 )
                 report.append(self._offline_item(entity_id, state, since))
                 continue
-            if (
-                item is None
-                and entity_id in self.alarm
-                and (state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE))
-            ):
+            if item is None and entity_id in self.alarm and self._no_reading(state):
                 # "unknown" is no reading (a Zigbee2MQTT or MQTT sensor after a
                 # restart, until it reports again): the alarm stands, as while
                 # it can't report. Only a real reading lets it go.
@@ -3660,6 +3656,21 @@ class CustomEvaluator(Evaluator):
                 self.lang, "since", time=describe.format_time(since, now)
             ),
         )
+
+    def _no_reading(self, state: State | None) -> bool:
+        """No real reading: none, "unknown", or (a threshold watch) not a number.
+
+        Only a real reading lets a held alarm go: a freezer whose sensor says
+        "error" is no warmer or colder than before.
+        """
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return True
+        if self.spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
+            try:
+                float(state.state)
+            except ValueError:
+                return True
+        return False
 
     def last_word(self, entity_id: str) -> str:
         """A held alarm's reading in a word ("wet"), for the card; "" when private or not held."""

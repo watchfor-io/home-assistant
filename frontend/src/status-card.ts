@@ -7,6 +7,7 @@ import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
 import {
   absoluteTime,
   checkTime,
+  clockTime,
   compactDuration,
   formatPercent,
   formatUptime,
@@ -15,6 +16,8 @@ import {
   relativeTime,
   toMillis,
 } from "./format";
+import { heldLine } from "./cant-check";
+import { cantCheckStrings } from "./cant-check-i18n";
 import { ensureHaForm, fire, hassSignature, languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, logomark, monitorTypeIcon, severityIcon } from "./icons";
@@ -259,7 +262,7 @@ export class WatchforStatusCard extends LitElement {
     const summary = summarize(
       scope,
       data,
-      { entryId: c.entryId, tagsOrTypesFiltered: c.tags.length > 0 || c.monitorTypes.length > 0 },
+      { entryId: c.entryId, tagsOrTypesFiltered: c.tags.length > 0 || c.monitorTypes.length > 0, held: (i) => this._held(i, true) },
       this._t,
       this._numLocale,
       this._lang,
@@ -576,10 +579,20 @@ export class WatchforStatusCard extends LitElement {
       return html`${i.severity === "ok" ? label : html`<span class="lead">${label}</span>`}${seen ? ` · ${t.lastSeen(seen)}` : ""}`;
     }
     if (i.watchState === "failing") {
+      // QA (safety): an alarm that stands while its sensor can't report says what it read: "Wet when last seen · offline
+      // since 07:07" (the reason says the same about the sensor: not twice).
+      const held = this._held(i, false);
+      if (held) return html`<span class="lead">${held}</span>`;
       return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${i.w.reason}` : nothing}`;
     }
     const kind = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     return html`${i.severity === "ok" ? `${this._statusLabel(i)} · ${kind}` : html`<span class="lead">${this._statusLabel(i)}</span> · ${kind}`}`;
+  }
+
+  /** A held alarm in words ("Wet when last seen · offline since 07:07"), mid-sentence in lower case; null otherwise. */
+  private _held(i: WatchItem, lower: boolean): string | null {
+    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now));
+    return line && lower ? line.charAt(0).toLowerCase() + line.slice(1) : line;
   }
 
   private _monitorMetrics(i: MonitorItem): TemplateResult | typeof nothing {

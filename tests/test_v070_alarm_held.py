@@ -593,3 +593,54 @@ async def test_a_held_alarm_without_its_word_says_alarm(hass: HomeAssistant) -> 
     assert evaluator.last_word(leak) == ""
     assert evaluator.last_word("binary_sensor.other") == ""
     evaluator.stop()
+
+
+async def test_a_non_number_keeps_a_temperature_alarm(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Review: "error" from a freezer's sensor is no reading; the alarm stands."""
+    temp = "sensor.garage_freezer_temperature"
+    hass.states.async_set(temp, "-2", {"unit_of_measurement": "°C"})
+    await start(hass, watch(temp, condition="above", value="-10"))
+    await tick(hass, freezer, 2)
+    assert sent(mock_send_ping)[-1]["status"] == "problem"
+    hass.states.async_set(temp, "error", {"unit_of_measurement": "°C"})
+    for minutes in (2, 30):
+        await tick(hass, freezer, minutes)
+        last = sent(mock_send_ping)[-1]
+        assert (last["status"], last.get("cause", "")) == ("problem", "")
+        assert "-2 °C when last seen" in last["summary"], last["summary"]
+    # A real number again, cold enough: OK.
+    hass.states.async_set(temp, "-18", {"unit_of_measurement": "°C"})
+    await tick(hass, freezer, 6)
+    assert sent(mock_send_ping)[-1]["status"] == "ok"
+
+
+async def test_a_hold_is_written_at_once(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Review: a hold that begins or ends is on disk at once (a crash keeps it)."""
+    since = dt_util.parse_datetime("2026-12-19T03:01:00+00:00")
+    assert since is not None
+    key = "watchfor.e9.sensors"
+    memory = SensorMemory(hass, "e9")
+    memory.set_alarm(WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet", "wet")})
+    await hass.async_block_till_done()
+    assert hass_storage[key]["data"]["alarm"][WATCH_KEY]["binary_sensor.leak"][
+        "text"
+    ] == ("Leak: wet")
+    # Only its words change: the batch (not at once).
+    memory.set_alarm(WATCH_KEY, {"binary_sensor.leak": (since, "Leak: wet!", "wet")})
+    await hass.async_block_till_done()
+    assert hass_storage[key]["data"]["alarm"][WATCH_KEY]["binary_sensor.leak"][
+        "text"
+    ] == ("Leak: wet")
+    # It ends: at once (and the batch is not needed any more).
+    memory.set_alarm(WATCH_KEY, {})
+    await hass.async_block_till_done()
+    assert WATCH_KEY not in hass_storage[key]["data"]["alarm"]
+    # In memory only (no entry): nothing to write.
+    SensorMemory(hass, None).save_now()

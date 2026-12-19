@@ -490,6 +490,7 @@ class SensorMemory:
 
     def __init__(self, hass: HomeAssistant, entry_id: str | None) -> None:
         """Without an entry id it lives in memory only (tests, previews)."""
+        self._hass = hass
         self._store: Store[dict[str, Any]] | None = (
             Store(hass, STORE_VERSION, store_key(entry_id)) if entry_id else None
         )
@@ -569,6 +570,14 @@ class SensorMemory:
         """Save a little later (changes are batched)."""
         if self._store is not None:
             self._store.async_delay_save(self._data, STORE_SAVE_DELAY)
+
+    @callback
+    def save_now(self) -> None:
+        """Write at once (a held alarm begins or ends)."""
+        if self._store is not None:
+            self._hass.async_create_task(
+                self._store.async_save(self._data()), "watchfor: save held alarms"
+            )
 
     async def async_remove(self) -> None:
         """Delete what was saved (the entry is removed); nothing is written later."""
@@ -662,13 +671,19 @@ class SensorMemory:
             e: {"since": t.isoformat(), "text": text, "last": last}
             for e, (t, text, last) in alarm.items()
         }
-        if raw == (self.alarm.get(key) or {}):
+        before = self.alarm.get(key) or {}
+        if raw == before:
             return
         if raw:
             self.alarm[key] = raw
         else:
             self.alarm.pop(key, None)
-        self.save()
+        # A hold that begins or ends is written at once: a crash right after
+        # a leak is seen must not lose it. Anything else waits for the batch.
+        if set(raw) != set(before):
+            self.save_now()
+        else:
+            self.save()
 
     @callback
     def drop_covered(self, pairs: Iterable[tuple[str, str]]) -> bool:

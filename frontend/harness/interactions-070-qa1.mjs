@@ -161,6 +161,20 @@ for (const [q, why] of [
   await lt.close();
 }
 
+// The compact status card says it too: "Water leak: wet when last seen · offline since …", never "Water leak failing".
+{
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  pg.on("pageerror", (e) => check("no page errors (status card, held)", false, e.message));
+  await pg.goto(`${base}?view=status&push=0&scenario=owner&variant=cantcheck-held`);
+  await pg.waitForTimeout(1500);
+  const cardEl = pg.locator("watchfor-status-card").first();
+  const subline = await text(cardEl.locator(".subline"));
+  check("status card: its line under the headline: 'Water leak: wet when last seen · offline since …'", /Water leak: wet when last seen · offline since \d{1,2}:\d{2}/.test(subline) && !/Water leak failing/.test(subline), subline);
+  const row = await text(pg.locator("watchfor-status-card").nth(1).locator("li", { hasText: "Water leak" }).first());
+  check("…and the watch's row: 'Wet when last seen · offline since …' (the reason not twice)", /Wet when last seen · offline since \d{1,2}:\d{2}/.test(row) && !/Bathroom leak sensor: wet/.test(row), row);
+  await pg.close();
+}
+
 // ---------------------------------------------------------------- the hero: each item with its reason and state
 {
   const pg = await open("variant=homeinc");

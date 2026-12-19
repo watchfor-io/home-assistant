@@ -20,7 +20,7 @@ import {
   watchItem,
   type FilterOptions,
 } from "../src/model";
-import type { StatusPayload, WfMonitor } from "../src/types";
+import type { StatusPayload, WfMonitor, WfWatch } from "../src/types";
 
 const en = strings("en");
 const lt = strings("lt");
@@ -311,6 +311,38 @@ describe("summary", () => {
     expect(s.tone).toBe("warning");
     expect(s.headline).toBe("Shop API degraded");
     expect(s.issues).toEqual([]);
+  });
+  it("an alarm held while its sensor can't report says what it read (QA safety), never 'failing'", async () => {
+    const { heldLine } = await import("../src/cant-check");
+    const { cantCheckStrings } = await import("../src/cant-check-i18n");
+    const p: StatusPayload = {
+      entries: [
+        {
+          entry_id: "e",
+          watches: [
+            {
+              id: "water",
+              name: "Water leak",
+              kind: "custom",
+              state: "failing",
+              severity: "critical",
+              alarm_offline: [{ entity_id: "binary_sensor.a", name: "Bathroom leak sensor", since: "2026-12-19T07:07:00Z", last: "wet" }],
+            },
+          ],
+        },
+      ],
+    };
+    const items = collectItems(p, ALL);
+    const lower = (x: string | null) => (x ? x.charAt(0).toLowerCase() + x.slice(1) : null);
+    const held = (i: { w: WfWatch }) => lower(heldLine(i.w, cantCheckStrings("en"), () => "07:07"));
+    const s = summarize(items, p, { tagsOrTypesFiltered: false, held }, en);
+    expect(s.issues.map((x) => x.replace(/\u00a0/g, " "))).toEqual(["Water leak: wet when last seen · offline since 07:07"]);
+    // Without the wording (an older caller): as before.
+    expect(summarize(items, p, { tagsOrTypesFiltered: false }, en).issues).toEqual(["Water leak failing"]);
+    // German, the card's own colon and words.
+    const de = strings("de");
+    const heldDe = (i: { w: WfWatch }) => lower(heldLine(i.w, cantCheckStrings("de"), () => "07:07"));
+    expect(summarize(items, p, { tagsOrTypesFiltered: false, held: heldDe }, de).issues[0]?.replace(/\u00a0/g, " ")).toBe(`Water leak${de.colon}zuletzt: wet · offline seit 07:07`);
   });
   it("lists at most three issues", () => {
     const p: StatusPayload = { entries: [{ entry_id: "e", monitors: Array.from({ length: 5 }, (_, i) => m({ id: `${i}`, name: `S${i}`, status: "down" })) }] };
