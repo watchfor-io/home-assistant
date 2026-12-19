@@ -350,6 +350,8 @@ def build_entry_payload(
         # POST /homes said 403: this connection can't add the home (Repairs
         # offers to reconnect).
         "home_blocked": runtime.heartbeats.home.blocked,
+        # 0.7: removed in WatchFor; Repairs offers to add it again.
+        "home_removed": runtime.heartbeats.home.removed,
         "access": runtime.access,
         # 0.7: other homes in the organization with a problem (their checks
         # are never shown here): how many, and the Homes page. None: none.

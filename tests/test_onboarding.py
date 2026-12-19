@@ -121,7 +121,9 @@ async def test_one_click_setup_shows_whats_watched(
     home = result["data"][CONF_HOME]
     assert home["id"] == HOME_ID
     assert home["ping_url"] == make_home().ping_url
-    assert not {"mode", "claim", "legacy_removed", "legacy_paused"} & set(home)
+    assert not {"claim", "legacy_removed", "legacy_paused"} & set(home)
+    # 0.6.x's word for it, for a downgrade (0.7 never reads it).
+    assert home["mode"] == "home"
     assert result["options"]["watches"][0]["group"] == "safety"
 
 

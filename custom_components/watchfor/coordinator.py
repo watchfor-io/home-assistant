@@ -9,7 +9,7 @@ minutes. Steady state is about two requests a minute.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, override
@@ -198,6 +198,11 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._failures = 0
         self.known_monitor_ids: set[str] = set()
         self.known_host_ids: set[str] = set()
+        # 0.7: this install's tag ("ha-<8 hex>", set before the first read)
+        # and its monitors per watch from 0.5/0.6 as last read (never shown).
+        self.instance_tag = ""
+        self.legacy: tuple[Monitor, ...] = ()
+        self.legacy_incidents: tuple[Incident, ...] = ()
         self.devices_held = False
         self._expiry_cache: dict[str, tuple[datetime, ExpiryInfo]] = {}
 
@@ -215,14 +220,26 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
     @property
     def own_monitor_ids(self) -> set[str]:
-        """The home's own monitor: Home Assistant itself.
+        """The home's own monitor and this install's old per-watch monitors.
 
-        Its watches already appear as sensors on the organization device, so
-        it doesn't get a monitor device of its own.
+        The home's watches already appear as sensors on the organization
+        device, so it doesn't get a monitor device of its own. The monitors
+        per watch from 0.5/0.6 (until WatchFor removes them, or for good
+        where Homes isn't available) are never a device, an entity, a
+        Monitors tile, a count or an event.
         """
         home = self.config_entry.data.get(CONF_HOME) or {}
         monitor_id = home.get("monitor_id") if isinstance(home, Mapping) else None
-        return {str(monitor_id)} if monitor_id else set()
+        own = {m.id for m in self.legacy}
+        return own | {str(monitor_id)} if monitor_id else own
+
+    def is_legacy(self, monitor: Monitor) -> bool:
+        """A heartbeat of this install's from 0.5/0.6 (its ``ha-…`` tag)."""
+        return (
+            bool(self.instance_tag)
+            and monitor.type == "heartbeat"
+            and self.instance_tag in monitor.tags
+        )
 
     @callback
     def seed_known_devices(self) -> None:
@@ -279,6 +296,12 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
     async def _async_update_data(self) -> WatchForData:
         try:
             data = await self._fetch()
+            # This install's old per-watch monitors count nowhere (0.7).
+            data.summary = without_incidents(
+                without_monitors(data.summary, self.legacy),
+                self.legacy_incidents,
+                dt_util.utcnow(),
+            )
         except WatchForAuthenticationError as err:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
@@ -360,6 +383,9 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         monitors, problems, in_scope_total, truncated = await self._fetch_monitors(
             summary
         )
+        monitors, problems, in_scope_total = self._without_legacy(
+            monitors, problems, in_scope_total
+        )
         hosts: dict[str, Host] = {}
         if self.show_hosts and summary.hosts_total > 0:
             host_list = await self.client.list_hosts(max_items=MAX_HOST_DEVICES)
@@ -372,6 +398,13 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                     status=status, max_items=1000
                 ):
                     incidents[incident.id] = incident
+        legacy_ids = {m.id for m in self.legacy}
+        self.legacy_incidents = tuple(
+            i for i in incidents.values() if i.monitor_id in legacy_ids
+        )
+        incidents = {
+            k: i for k, i in incidents.items() if i.monitor_id not in legacy_ids
+        }
 
         # 0.7: another home's monitors and incidents are not this one's.
         others = await self._read_other_homes(previous)
@@ -406,6 +439,22 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             hosts,
         )
         return data
+
+    def _without_legacy(
+        self, monitors: dict[str, Monitor], problems: dict[str, Monitor], total: int
+    ) -> tuple[dict[str, Monitor], dict[str, Monitor], int]:
+        """Leave out this install's old per-watch monitors (remembered)."""
+        self.legacy = tuple(
+            m for m in {**problems, **monitors}.values() if self.is_legacy(m)
+        )
+        if not self.legacy:
+            return monitors, problems, total
+        listed = sum(1 for m in self.legacy if m.id in monitors)
+        return (
+            {k: m for k, m in monitors.items() if not self.is_legacy(m)},
+            {k: m for k, m in problems.items() if not self.is_legacy(m)},
+            max(0, total - listed),
+        )
 
     async def _read_other_homes(
         self, previous: WatchForData | None
@@ -785,3 +834,24 @@ def incident_event_data(
         "started_at": incident.started_at.isoformat() if incident.started_at else None,
         "url": client.dashboard_url(f"/incidents/{incident.id}"),
     }
+
+
+def without_monitors(summary: Summary, monitors: Iterable[Monitor]) -> Summary:
+    """The summary's monitor counts without these (0.7: this install's old ones)."""
+    gone = list(monitors)
+    if not gone:
+        return summary
+
+    def less(count: int, status: str | None = None) -> int:
+        left = sum(1 for m in gone if status is None or m.status == status)
+        return max(0, count - left)
+
+    return replace(
+        summary,
+        monitors_total=less(summary.monitors_total),
+        monitors_up=less(summary.monitors_up, "up"),
+        monitors_degraded=less(summary.monitors_degraded, "degraded"),
+        monitors_down=less(summary.monitors_down, "down"),
+        monitors_paused=less(summary.monitors_paused, "paused"),
+        monitors_unknown=less(summary.monitors_unknown, "unknown"),
+    )

@@ -600,8 +600,8 @@ def make_config_entry(
         unique_id=ORG_ID,
         data=entry_data() if data is None else data,
         options=entry_options() if options is None else options,
-        version=2,
-        minor_version=1,
+        version=1,
+        minor_version=2,
     )
 
 

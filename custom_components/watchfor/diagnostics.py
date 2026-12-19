@@ -14,6 +14,8 @@ from .home import async_get_home_pinger
 
 TO_REDACT = {
     CONF_API_KEY,
+    # 0.6.x's sensor groups salt, kept for a downgrade.
+    "sensor_key_salt",
     "token",
     "access_token",
     "refresh_token",

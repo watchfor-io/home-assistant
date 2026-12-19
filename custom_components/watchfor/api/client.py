@@ -823,6 +823,8 @@ def _error_from_response(
     code: str | None = None
     reason: str | None = None
     message = body[:300] if body else f"HTTP {status}"
+    # Its own words only from the API's error (a refusal is shown to people).
+    said: str | None = None
     try:
         payload = json.loads(body) if body else None
     except ValueError, RecursionError:
@@ -833,11 +835,14 @@ def _error_from_response(
         code = err.get("code") if isinstance(err.get("code"), str) else None
         reason = err.get("reason") if isinstance(err.get("reason"), str) else None
         if isinstance(err.get("message"), str):
-            message = err["message"]
+            message = said = err["message"]
     if status == 401:
         return WatchForAuthenticationError(message, status=status, code=code)
     if status == 403:
-        return WatchForForbiddenError(message, status=status, code=code)
+        # Never an HTML page or a proxy's text: WatchFor's message, or none.
+        return WatchForForbiddenError(
+            said or f"HTTP {status}", status=status, code=code
+        )
     if status == 404:
         return WatchForNotFoundError(message, status=status, code=code)
     if status == 409:

@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 import json
+import math
 import re
 from typing import Any, Final
 
@@ -615,7 +616,22 @@ class HostReading:
     limits: HostLimits | None = None
 
     def as_dict(self) -> dict[str, Any] | None:
-        """``host`` as sent; None when it can't be (receivers drop it whole)."""
+        """``host`` as sent; None when it can't be (receivers drop it whole).
+
+        Also None with a value that isn't a finite number (NaN is not JSON).
+        """
+        numbers = (
+            self.cpu_pct,
+            self.mem_pct,
+            self.disk_pct,
+            self.disk_free_bytes,
+            self.disk_total_bytes,
+            self.mem_used_bytes,
+            self.mem_total_bytes,
+            0 if self.db_bytes is None else self.db_bytes,
+        )
+        if not all(math.isfinite(v) for v in numbers):
+            return None
         free = _host_bytes(self.disk_free_bytes)
         total = _host_bytes(self.disk_total_bytes, 1)
         used = _host_bytes(self.mem_used_bytes)

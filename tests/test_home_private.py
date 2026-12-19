@@ -251,7 +251,8 @@ async def test_setup_asks_and_keeps_the_answer(
         result["flow_id"], {"next_step_id": "finish"}
     )
     assert result["options"][CONF_PRIVATE_MODE] is True
-    assert "mode" not in result["data"][CONF_HOME]
+    # 0.6.x's word for it, for a downgrade (0.7 never reads it).
+    assert result["data"][CONF_HOME]["mode"] == "home"
     assert result["data"][CONF_HOME]["private_sent"] is True
 
 

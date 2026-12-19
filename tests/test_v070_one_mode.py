@@ -71,7 +71,7 @@ PACKAGE = {
     "show_monitors": True,
 }
 
-# What a 0.6.x entry kept that one mode has no use for.
+# What a 0.6.x entry kept that one mode has no use for (and leaves in place).
 LEGACY_DATA = {
     "heartbeats": {
         "alive": {"monitor_id": "hb_alive", "ping_url": "https://watchfor.io/p/a"},
@@ -91,7 +91,7 @@ LEGACY_HOME_KEYS = {
 
 
 def legacy_entry(*, version: int = 1, home: dict[str, Any] | None = None) -> Any:
-    """An entry as 0.6.x left it (version 1)."""
+    """An entry as 0.6.x left it (version 1.1)."""
     data = {**entry_data(), **LEGACY_DATA, CONF_NAMES_PRIVATE: False}
     if home is None:
         data.pop(CONF_HOME)
@@ -111,28 +111,47 @@ def legacy_entry(*, version: int = 1, home: dict[str, Any] | None = None) -> Any
 # ----------------------------------------------------------------- migration
 
 
-async def test_migration_drops_the_per_watch_monitors(
+async def test_migration_keeps_the_0_6_keys(
     hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
 ) -> None:
-    """Version 1 → 2: the per-watch references go; the home stays as it was."""
-    entry = legacy_entry(home={**home_data(), **LEGACY_HOME_KEYS})
+    """1.1 → 1.2: nothing removed, so 0.6.x loads the entry again (rollback).
+
+    The major stays 1: Home Assistant runs 0.6.x (1.1, no migration of its
+    own) on a 1.2 entry as it is, and 0.6.x finds its heartbeats, its 0.6
+    home keys and its options. 0.7 ignores them.
+    """
+    home = {
+        **home_data(),
+        **LEGACY_HOME_KEYS,
+        # As 0.6.7 told WatchFor (0.7 tells it the new versions).
+        "sent_facts": ["0.6.7", "2026.12.2"],
+    }
+    entry = legacy_entry(home=home)
     await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.version == 2
-    assert entry.minor_version == 1
-    assert not set(LEGACY_DATA) & set(entry.data)
-    # The from-outside checks' naming stays (it is not per watch).
+    assert (entry.version, entry.minor_version) == (1, 2)
+    for key, value in LEGACY_DATA.items():
+        assert entry.data[key] == value
     assert entry.data[CONF_NAMES_PRIVATE] is False
-    home = entry.data[CONF_HOME]
-    assert not set(LEGACY_HOME_KEYS) & set(home)
-    assert home["id"] == HOME_ID
-    assert home["ping_url"] == HOME_URL
-    assert home["state"] == "active"
-    assert "silence_minutes" not in entry.options
-    assert "send_entity_ids" not in entry.options
+    kept = entry.data[CONF_HOME]
+    for key in ("claim", "dropped", "switches"):
+        assert kept[key] == LEGACY_HOME_KEYS[key]
+    assert kept["id"] == HOME_ID
+    assert kept["ping_url"] == HOME_URL
+    assert kept["state"] == "active"
+    assert entry.options["silence_minutes"] == 10
+    assert entry.options["send_entity_ids"] is False
     assert entry.options["presets"]["alive"] is True
-    # Registered already: no POST, and nothing done to an old monitor.
-    mock_client.create_home.assert_not_awaited()
+    # 0.6.x's own loader: the same major and no newer minor of its own, so
+    # Home Assistant takes the entry as it is (config_entries.async_migrate).
+    assert entry.version == 1
+    # The versions re-POST: the home's data whole, 0.6's keys still there,
+    # "mode" home (0.6.x then reports through it at once after a downgrade).
+    mock_client.create_home.assert_awaited_once()
+    assert "claim" not in mock_client.create_home.await_args.args[0]
+    kept = entry.data[CONF_HOME]
+    assert kept["sent_facts"] != ["0.6.7", "2026.12.2"]
+    assert kept["claim"] == "deferred"
     mock_client.delete_monitor.assert_not_called()
     mock_client.pause_monitor.assert_not_called()
     mock_client.update_monitor.assert_not_called()
@@ -148,7 +167,7 @@ async def test_a_legacy_install_registers_its_home(
     mock_client.create_home.return_value = make_home(legacy_removed=2, created=True)
     entry = legacy_entry()
     await setup_entry(hass, entry)
-    assert entry.version == 2
+    assert (entry.version, entry.minor_version) == (1, 2)
     mock_client.create_home.assert_awaited_once()
     body = mock_client.create_home.await_args.args[0]
     assert "claim" not in body
@@ -156,7 +175,9 @@ async def test_a_legacy_install_registers_its_home(
     assert "hb_w" not in str(body)
     assert entry.data[CONF_HOME]["id"] == HOME_ID
     assert entry.data[CONF_HOME]["legacy_removed"] == 2
-    assert "heartbeats" not in entry.data
+    # Kept for a downgrade; the home says "home" mode to 0.6.x.
+    assert entry.data["heartbeats"] == LEGACY_DATA["heartbeats"]
+    assert entry.data[CONF_HOME]["mode"] == "home"
     mock_client.delete_monitor.assert_not_called()
     mock_client.pause_monitor.assert_not_called()
     assert {c.args[1] for c in mock_send_ping.await_args_list} == {HOME_URL}
@@ -185,8 +206,8 @@ async def test_a_home_removed_in_watchfor_waits_for_repairs(
         unique_id=ORG_ID,
         data=data,
         options=entry_options(),
-        version=2,
-        minor_version=1,
+        version=1,
+        minor_version=2,
     )
     await setup_entry(hass, entry)
     mock_client.create_home.assert_not_awaited()
@@ -202,12 +223,12 @@ async def test_a_home_removed_in_watchfor_waits_for_repairs(
 async def test_a_newer_entry_is_refused(
     hass: HomeAssistant, mock_client: MockClient
 ) -> None:
-    """An entry from a later version (a downgrade) isn't read."""
-    entry = legacy_entry(version=3, home=home_data())
+    """An entry of a later major (a downgrade) isn't read."""
+    entry = legacy_entry(version=2, home=home_data())
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.MIGRATION_ERROR
-    assert entry.version == 3
+    assert entry.version == 2
     assert "heartbeats" in entry.data
 
 
@@ -215,7 +236,7 @@ async def test_migrate_refuses_a_newer_version(hass: HomeAssistant) -> None:
     """Called for a newer entry anyway: it isn't touched."""
     from custom_components.watchfor import async_migrate_entry  # noqa: PLC0415
 
-    entry = legacy_entry(version=3, home=home_data())
+    entry = legacy_entry(version=2, home=home_data())
     entry.add_to_hass(hass)
     assert await async_migrate_entry(hass, entry) is False
     assert "heartbeats" in entry.data
@@ -224,7 +245,7 @@ async def test_migrate_refuses_a_newer_version(hass: HomeAssistant) -> None:
 async def test_a_current_entry_is_left_alone(
     hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
 ) -> None:
-    """Version 2 needs nothing."""
+    """Minor 2 needs nothing (a later minor neither: it loads as it is)."""
     entry = await setup_entry(
         hass,
         MockConfigEntry(
@@ -232,11 +253,19 @@ async def test_a_current_entry_is_left_alone(
             unique_id=ORG_ID,
             data=entry_data(),
             options=entry_options(),
-            version=2,
+            version=1,
+            minor_version=2,
         ),
     )
-    assert entry.version == 2
+    assert (entry.version, entry.minor_version) == (1, 2)
     assert entry.data[CONF_HOME] == {**home_data(), **entry.data[CONF_HOME]}
+    from custom_components.watchfor import async_migrate_entry  # noqa: PLC0415
+
+    later = legacy_entry(home=home_data())
+    later.add_to_hass(hass)
+    hass.config_entries.async_update_entry(later, minor_version=3)
+    assert await async_migrate_entry(hass, later) is True
+    assert later.minor_version == 3
 
 
 # ------------------------------------------------------------ access at setup
@@ -503,7 +532,8 @@ async def test_a_home_only_key_at_runtime(
             unique_id=ORG_ID,
             data=entry_data(outside_monitors=["out_http"]),
             options=entry_options(),
-            version=2,
+            version=1,
+            minor_version=2,
         ),
     )
     runtime = entry.runtime_data
@@ -553,7 +583,8 @@ async def test_oauth_access_at_runtime(
             unique_id=ORG_ID,
             data=data,
             options=entry_options(),
-            version=2,
+            version=1,
+            minor_version=2,
         ),
     )
     runtime = entry.runtime_data
@@ -575,7 +606,8 @@ async def _oauth_entry(hass: HomeAssistant, mock_client: MockClient) -> Any:
             unique_id=ORG_ID,
             data={**oauth_data(), CONF_ACCESS: "write"},
             options=entry_options(),
-            version=2,
+            version=1,
+            minor_version=2,
         ),
     )
 
@@ -622,7 +654,8 @@ async def test_options_without_the_offer_or_sign_in(
         unique_id="org_key",
         data=entry_data(organization_id="org_key"),
         options=entry_options(),
-        version=2,
+        version=1,
+        minor_version=2,
     )
     await setup_entry(hass, key_entry)
     result = await hass.config_entries.options.async_init(key_entry.entry_id)

@@ -103,7 +103,7 @@ from .home import (
 from .home_report import REFRESH_SECONDS
 from .host import HostMonitor
 from .report import card_items
-from .restarts import RestartTracker
+from .restarts import RestartTracker, first_setup
 from .safety import SafetySensors
 from .watches import (
     PENDING_FIRST_CHECK,
@@ -387,9 +387,11 @@ class HeartbeatManager:
         )
         await self.gone.async_load()
         self.gone.drop_stale_issues()
-        # Set up while Home Assistant starts (never a reload): a stop that
-        # wasn't clean before it counts.
-        await self.restarts.async_start(starting=self.booted_at is not None)
+        # The first setup since Home Assistant started (never a reload, also
+        # after a setup retry): a stop that wasn't clean before it counts.
+        await self.restarts.async_start(
+            starting=first_setup(self.hass, self.entry.entry_id)
+        )
         for key, spec in self._enabled_keys().items():
             evaluator = self._evaluator(key, spec)
             runner = Runner(

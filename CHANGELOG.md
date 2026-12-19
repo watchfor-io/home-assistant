@@ -7,7 +7,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 ## 0.7.0 — unreleased
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
-0.6.x — 0.7.0 stops the old per-watch monitors and they would alert.
+0.6.x — 0.7.0 stops the old per-watch monitors and they would alert. You can
+go back to 0.6.x after updating: nothing 0.6.x keeps is removed.
 
 ### Changed
 
@@ -18,7 +19,9 @@ Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
   creates, renames, pings, pauses or deletes a monitor per watch. A calm
   notification says so once: "Your 4 old WatchFor monitors were replaced by
   this home". A home that waits for a free slot keeps them paused until it
-  gets one ("… are paused until this home gets a slot").
+  gets one ("… are paused until this home gets a slot"). Until WatchFor
+  removes them, the old monitors never show up as devices, Monitors tiles,
+  counts or incident events.
 - **WatchFor Homes not available for your organization yet?** Settings ›
   Repairs says so in one calm note ("… so WatchFor won't alert you about
   these watches. Stay on 0.6.x until it is"), your watches are still checked

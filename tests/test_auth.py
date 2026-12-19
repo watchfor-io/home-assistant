@@ -11,6 +11,7 @@ import pytest
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.watchfor.auth import (
+    DISCOVERY_FAILED_TTL_SECONDS,
     DISCOVERY_TTL_SECONDS,
     SCOPES_BY_ACCESS,
     STORAGE_KEY,
@@ -224,15 +225,27 @@ async def test_offers_home_only_asks_again_after_an_hour(
         {"exc": aiohttp.ClientError("refused")},
         {"exc": TimeoutError()},
         {"text": "<html>not json</html>"},
+        {"status": 503, "text": "down"},
     ],
 )
-async def test_offers_home_only_errors_are_not_kept(
+async def test_offers_home_only_errors_are_kept_10_minutes(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
     mock_kwargs: dict[str, Any],
 ) -> None:
-    """No answer means no choice now; the next look asks again."""
+    """No answer means no choice now, asked again only after 10 minutes.
+
+    Never a request per options page or setup retry while the server is down.
+    """
     aioclient_mock.get(DISCOVERY_URL, **mock_kwargs)
-    assert await async_offers_home_only(hass, SERVER) is False
-    assert await async_offers_home_only(hass, SERVER) is False
-    assert aioclient_mock.call_count == 2
+    monotonic = "custom_components.watchfor.auth.time.monotonic"
+    with patch(monotonic, return_value=1000.0):
+        assert await async_offers_home_only(hass, SERVER) is False
+    with patch(monotonic, return_value=1000.0 + DISCOVERY_FAILED_TTL_SECONDS - 1):
+        assert await async_offers_home_only(hass, SERVER) is False
+    assert aioclient_mock.call_count == 1
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(DISCOVERY_URL, json={"scopes_supported": ["homes:own"]})
+    with patch(monotonic, return_value=1000.0 + DISCOVERY_FAILED_TTL_SECONDS + 1):
+        assert await async_offers_home_only(hass, SERVER) is True
+    assert aioclient_mock.call_count == 1

@@ -752,10 +752,14 @@ def test_home_data_keeps_the_newest_list() -> None:
     data = home_data(with_list, previous={})
     assert data["features"] == ["host_resources"]
     assert "features" not in home_data(make_home(), previous=data)
-    # What 0.6 kept about a claim and its mode goes with the next answer.
+    # What 0.6 kept stays for a downgrade, its mode now "home".
     old = {"mode": "legacy", "claim": "deferred", "dropped": ["x"], "keep": 1}
     assert home_data(make_home(), previous=old)["keep"] == 1
-    assert not {"mode", "claim", "dropped"} & set(home_data(make_home(), previous=old))
+    kept = home_data(make_home(), previous={**old, "unmerged": True})
+    assert kept["mode"] == "home"
+    assert kept["claim"] == "deferred"
+    assert kept["dropped"] == ["x"]
+    assert "unmerged" not in kept
     assert Home.from_api({"features": ["a", 3]}).features == ("a",)
     assert Home.from_api({"features": "a"}).features is None
 

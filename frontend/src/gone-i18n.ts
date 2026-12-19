@@ -130,6 +130,8 @@ export interface GoneStrings {
   overLimitFix: string;
   /** 0.7: the connection can't add the home (WatchFor said 403); Repairs offers Reconnect. */
   homeBlocked: string;
+  /** 0.7: the home was removed in WatchFor; Repairs offers to add it again. */
+  homeRemoved: string;
   openRepairs: string;
   /** 0.7: "Home Assistant online" without a home: nothing reports it to WatchFor (the dialog's sentence). */
   pendNoHome: string;
@@ -275,6 +277,7 @@ const en: GoneStrings = {
   overLimit: (n, limit) => (n === 1 ? `1 watch over the ${limit}-check limit isn't sent to WatchFor` : `${n} watches over the ${limit}-check limit aren't sent to WatchFor`),
   overLimitFix: "Remove or combine watches to send them.",
   homeBlocked: "This WatchFor connection can't add this home. Reconnect it in Settings › Repairs.",
+  homeRemoved: "This home was removed from WatchFor, so nothing watches it from outside. Add it again in Settings › Repairs.",
   openRepairs: "Open Repairs",
   pendNoHome: "Nothing reports this Home Assistant to WatchFor now, so WatchFor can't tell you when it goes offline.",
   offlineShort: (n) => `${n} offline`,
@@ -419,6 +422,7 @@ const lt: GoneStrings = {
     `${n} ${plural("lt", n, { one: "patikra", few: "patikros", many: "patikrų", other: "patikrų" })} virš ${limit} patikrų ribos ${plural("lt", n, { one: "nesiunčiama", few: "nesiunčiamos", many: "nesiunčiama", other: "nesiunčiama" })} į WatchFor`,
   overLimitFix: "Pašalinkite arba sujunkite patikras, kad jos būtų siunčiamos.",
   homeBlocked: "Šis WatchFor ryšys negali pridėti šių namų. Prijunkite jį iš naujo skiltyje Nustatymai › Remontai.",
+  homeRemoved: "Šie namai pašalinti iš WatchFor, todėl jų niekas nestebi iš išorės. Pridėkite juos iš naujo skiltyje Nustatymai › Remontai.",
   openRepairs: "Atidaryti Remontus",
   pendNoHome: "Šiuo metu niekas nepraneša WatchFor apie šį Home Assistant, todėl WatchFor negalės pranešti, kai jis atsijungs.",
   offlineShort: (n) => `${n} be ryšio`,
@@ -564,6 +568,7 @@ const de: GoneStrings = {
   overLimit: (n, limit) => `${n} Wächter über dem Limit von ${limit} Prüfungen ${plural("de", n, { one: "wird", other: "werden" })} nicht an WatchFor gesendet`,
   overLimitFix: "Entferne Wächter oder fasse sie zusammen, damit sie gesendet werden.",
   homeBlocked: "Diese WatchFor-Verbindung kann dieses Zuhause nicht hinzufügen. Verbinde sie unter Einstellungen › Reparaturen neu.",
+  homeRemoved: "Dieses Zuhause wurde aus WatchFor entfernt, darum überwacht es niemand von außen. Füge es unter Einstellungen › Reparaturen wieder hinzu.",
   openRepairs: "Reparaturen öffnen",
   pendNoHome: "Gerade meldet nichts dieses Home Assistant an WatchFor, deshalb kann WatchFor dir nicht sagen, wenn es offline geht.",
   offlineShort: (n) => `${n} offline`,
@@ -710,6 +715,7 @@ const nl: GoneStrings = {
     `${n} ${plural("nl", n, { one: "bewaking", other: "bewakingen" })} boven de limiet van ${limit} controles ${plural("nl", n, { one: "wordt", other: "worden" })} niet naar WatchFor gestuurd`,
   overLimitFix: "Verwijder of combineer bewakingen om ze te versturen.",
   homeBlocked: "Deze WatchFor-koppeling kan dit huis niet toevoegen. Koppel opnieuw via Instellingen › Reparaties.",
+  homeRemoved: "Dit huis is uit WatchFor verwijderd, dus niets bewaakt het van buitenaf. Voeg het opnieuw toe via Instellingen › Reparaties.",
   openRepairs: "Reparaties openen",
   pendNoHome: "Niets meldt deze Home Assistant nu aan WatchFor, dus WatchFor kan je niet laten weten wanneer hij offline gaat.",
   offlineShort: (n) => `${n} offline`,
@@ -856,6 +862,7 @@ const fr: GoneStrings = {
     `${n} ${plural("fr", n, { one: "surveillance", other: "surveillances" })} au-delà de la limite de ${limit} vérifications ${plural("fr", n, { one: "n'est pas envoyée", other: "ne sont pas envoyées" })} à WatchFor`,
   overLimitFix: "Supprimez ou regroupez des surveillances pour les envoyer.",
   homeBlocked: "Cette connexion WatchFor ne peut pas ajouter cette maison. Reconnectez-la dans Paramètres › Corrections.",
+  homeRemoved: "Cette maison a été retirée de WatchFor, donc rien ne la surveille de l’extérieur. Ajoutez-la de nouveau dans Paramètres › Corrections.",
   openRepairs: "Ouvrir Corrections",
   pendNoHome: "Rien ne signale ce Home Assistant à WatchFor pour l'instant : WatchFor ne peut donc pas vous prévenir s'il se déconnecte.",
   offlineShort: (n) => `${n} hors ligne`,
@@ -1013,6 +1020,7 @@ const pl: GoneStrings = {
     `${n} ${plural("pl", n, { one: "obserwacja", few: "obserwacje", many: "obserwacji", other: "obserwacji" })} ponad limit ${limit} sprawdzeń ${plural("pl", n, { one: "nie jest wysyłana", few: "nie są wysyłane", many: "nie jest wysyłanych", other: "nie jest wysyłanych" })} do WatchFor`,
   overLimitFix: "Usuń lub połącz obserwacje, aby je wysłać.",
   homeBlocked: "To połączenie z WatchFor nie może dodać tego domu. Połącz je ponownie w Ustawienia › Problemy.",
+  homeRemoved: "Ten dom został usunięty z WatchFor, więc nic nie obserwuje go z zewnątrz. Dodaj go ponownie w Ustawienia › Problemy.",
   openRepairs: "Otwórz Problemy",
   pendNoHome: "Obecnie nic nie zgłasza tego Home Assistant do WatchFor, więc WatchFor nie powiadomi Cię, gdy przestanie działać.",
   offlineShort: (n) => `${n} offline`,
@@ -1159,6 +1167,7 @@ const es: GoneStrings = {
     `${n} ${plural("es", n, { one: "vigilancia", other: "vigilancias" })} por encima del límite de ${limit} comprobaciones no se ${plural("es", n, { one: "envía", other: "envían" })} a WatchFor`,
   overLimitFix: "Quita o combina vigilancias para enviarlas.",
   homeBlocked: "Esta conexión con WatchFor no puede añadir esta casa. Vuelve a conectarla en Configuración › Reparaciones.",
+  homeRemoved: "Esta casa se eliminó de WatchFor, así que nada la vigila desde fuera. Vuelve a añadirla en Configuración › Reparaciones.",
   openRepairs: "Abrir Reparaciones",
   pendNoHome: "Ahora nada informa de este Home Assistant a WatchFor, así que WatchFor no puede avisarte si se desconecta.",
   offlineShort: (n) => `${n} sin conexión`,
@@ -1307,6 +1316,7 @@ const pt: GoneStrings = {
     `${n} ${plural("pt", n, { one: "monitorização", other: "monitorizações" })} acima do limite de ${limit} verificações não ${plural("pt", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
   overLimitFix: "Remova ou junte monitorizações para as enviar.",
   homeBlocked: "Esta ligação ao WatchFor não pode adicionar esta casa. Volte a ligá-la em Configuração › Correções.",
+  homeRemoved: "Esta casa foi removida do WatchFor, por isso nada a vigia de fora. Adicione-a de novo em Configuração › Correções.",
   openRepairs: "Abrir Correções",
   pendNoHome: "Neste momento nada comunica este Home Assistant ao WatchFor, por isso o WatchFor não o pode avisar se ficar offline.",
   offlineShort: (n) => `${n} offline`,
@@ -1455,6 +1465,7 @@ const ptBR: GoneStrings = {
     `${n} ${plural("pt-BR", n, { one: "verificação", other: "verificações" })} acima do limite de ${limit} verificações não ${plural("pt-BR", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
   overLimitFix: "Remova ou combine verificações para enviá-las.",
   homeBlocked: "Esta conexão com o WatchFor não pode adicionar esta casa. Reconecte em Configurações › Reparos.",
+  homeRemoved: "Esta casa foi removida do WatchFor, então nada a monitora de fora. Adicione-a de novo em Configurações › Reparos.",
   openRepairs: "Abrir Reparos",
   pendNoHome: "No momento nada informa este Home Assistant ao WatchFor, então o WatchFor não pode avisar quando ele ficar offline.",
   offlineShort: (n) => `${n} offline`,

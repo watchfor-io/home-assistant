@@ -60,16 +60,15 @@ CONF_ACCESS: Final = "access"
 ACCESS_WRITE: Final = "write"
 ACCESS_HOME_ONLY: Final = "home_only"
 ACCESS_READ: Final = "read"
-# Entry data a monitor per watch needed (0.5.x/0.6.x), dropped by the entry
-# migration to version 2 (one mode, 0.7.0).
+# What a monitor per watch needed (0.5.x/0.6.x): entry data and options 0.7
+# never reads and never removes, so going back to 0.6.x finds them as they
+# were (rollback, entry minor version 2).
 LEGACY_DATA_KEYS: Final = (
     "heartbeats",
     "removed_monitors",
     "sensor_groups",
     "sensor_key_salt",
 )
-# … and the options only they used: the online monitor's silence (a home's is
-# set in WatchFor) and sensor groups' entity ids.
 LEGACY_OPTION_KEYS: Final = ("silence_minutes", "send_entity_ids")
 
 # ------------------------------------------------------------------- options
@@ -276,6 +275,11 @@ def server_link(url: object, server: str, built: str) -> str:
     if text and same_origin(text, server) and link_safe(text):
         return text
     return built
+
+
+def backoff(current: float, first: float, most: float) -> float:
+    """The next wait after a failure: ``first``, then doubling up to ``most``."""
+    return min(max(current * 2, first), most)
 
 
 def home_url(server: str, home: Mapping[str, Any] | None) -> str:

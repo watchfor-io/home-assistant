@@ -11,6 +11,7 @@ Two-way integration with WatchFor (https://watchfor.io):
 
 from __future__ import annotations
 
+from homeassistant.components import persistent_notification
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import (
@@ -53,8 +54,6 @@ from .const import (
     DATA_FRESH_SETUP,
     DEFAULT_SERVER,
     DOMAIN,
-    LEGACY_DATA_KEYS,
-    LEGACY_OPTION_KEYS,
     LOGGER,
     NEW_DEVICE_HOLD_SECONDS,
     PLATFORMS,
@@ -71,14 +70,15 @@ from .gone import (
     NEW_SENSOR_ISSUE_PREFIX,
     WAITING_ISSUE_PREFIX,
 )
-from .heartbeats import HeartbeatManager, async_delete_monitors
+from .heartbeats import HeartbeatManager, async_delete_monitors, async_instance_tag
 from .home import (
+    ISSUE_HOME_BLOCKED,
     ISSUE_HOMES_UNAVAILABLE,
     ISSUE_PAUSED,
     ISSUE_TOO_MANY_CHECKS,
     ISSUE_UNMERGED,
     ISSUE_WAITING_FOR_SLOT,
-    LEGACY_HOME_KEYS,
+    NOTICE_LEGACY,
     async_ensure_home_pinger,
     async_remove_home_store,
     async_stop_home_pinger,
@@ -158,29 +158,20 @@ def async_build_client(
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> bool:
-    """Version 2 (one mode, 0.7.0): no monitor per watch is kept any more.
+    """Minor version 2 (one mode, 0.7.0): nothing is removed.
 
-    The per-watch monitor references go, and what only they used. WatchFor
+    What a monitor per watch needed (``LEGACY_DATA_KEYS``,
+    ``LEGACY_OPTION_KEYS``, 0.6's home keys) stays in place: 0.7 never reads
+    it, and a downgrade to 0.6.x finds everything as it was. WatchFor
     removes an install's old per-watch monitors itself when its home is
     registered; Home Assistant never deletes or pings them.
     """
-    if entry.version > 2:
-        # A newer version's entry (a downgrade): not ours to read.
+    if entry.version > 1:
+        # A newer major (a downgrade from a later version): not ours to read.
         return False
-    if entry.version == 1:
-        data = {k: v for k, v in entry.data.items() if k not in LEGACY_DATA_KEYS}
-        home = entry.data.get(CONF_HOME)
-        if isinstance(home, dict):
-            data[CONF_HOME] = {
-                k: v for k, v in home.items() if k not in LEGACY_HOME_KEYS
-            }
-        options = {
-            k: v for k, v in entry.options.items() if k not in LEGACY_OPTION_KEYS
-        }
-        hass.config_entries.async_update_entry(
-            entry, data=data, options=options, version=2, minor_version=1
-        )
-        LOGGER.debug("WatchFor entry %s migrated to one mode", entry.title)
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(entry, minor_version=2)
+        LOGGER.debug("WatchFor entry %s: one mode (0.6 keys kept)", entry.title)
     return True
 
 
@@ -227,6 +218,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         ) from err
 
     coordinator = WatchForCoordinator(hass, entry, client)
+    # Before the first read: this install's old per-watch monitors are known
+    # by their tag and never become devices (0.7).
+    coordinator.instance_tag = await async_instance_tag(hass)
     coordinator.seed_known_devices()
     fresh: set[str] = hass.data.get(DATA_FRESH_SETUP, set())
     if entry.unique_id in fresh:
@@ -346,10 +340,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
         ISSUE_UNMERGED,
         ISSUE_WAITING_FOR_SLOT,
         ISSUE_HOMES_UNAVAILABLE,
+        ISSUE_HOME_BLOCKED,
         ISSUE_TOO_MANY_CHECKS,
         ISSUE_PAUSED,
     ):
         ir.async_delete_issue(hass, DOMAIN, f"{name}_{entry.entry_id}")
+    # "Your old WatchFor monitors were replaced" goes with the entry.
+    persistent_notification.async_dismiss(hass, NOTICE_LEGACY.format(entry.entry_id))
     others = [
         e
         for e in hass.config_entries.async_entries(DOMAIN)

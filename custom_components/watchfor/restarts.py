@@ -6,9 +6,10 @@ every restart would look like a crash) when Home Assistant stops or the
 entry unloads, and taken back right after a start. A start that finds it
 not clean was unexpected: a power cut, a crash, a pulled plug.
 
-Only the first setup while Home Assistant starts counts: a reload never
-does, and neither does a fresh install or an upgrade from 0.6.x (nothing
-stored yet). Two or more within 24 hours are a System health warning; a
+Only the first setup of an entry since Home Assistant started counts (also
+one that retried until the internet came back after a power cut): a reload
+never does, and neither does a fresh install or an upgrade from 0.6.x
+(nothing stored yet). Two or more within 24 hours are a System health warning; a
 single one is a logbook line. Only the times are kept.
 """
 
@@ -30,6 +31,21 @@ STORE_VERSION: Final = 1
 RESTARTS_WINDOW: Final = timedelta(hours=24)
 # Home Assistant's own logbook entry (the logbook integration listens).
 EVENT_LOGBOOK_ENTRY: Final = "logbook_entry"
+# The entries set up since Home Assistant started (in this process only).
+DATA_SET_UP: Final = f"{DOMAIN}_set_up_since_start"
+
+
+@callback
+def first_setup(hass: HomeAssistant, entry_id: str) -> bool:
+    """Whether it is the entry's first setup since Home Assistant started.
+
+    A setup that retried until after the start (no internet yet after a
+    power cut) is still the first one; a reload or an options change is not.
+    """
+    seen: set[str] = hass.data.setdefault(DATA_SET_UP, set())
+    first = entry_id not in seen
+    seen.add(entry_id)
+    return first
 
 
 def store_key(entry_id: str) -> str:
@@ -53,8 +69,8 @@ class RestartTracker:
     async def async_start(self, *, starting: bool) -> None:
         """Read the last stop; from now on unclean until a clean stop.
 
-        ``starting``: this setup is part of Home Assistant starting (only
-        then does an unclean flag mean an unexpected restart).
+        ``starting``: this entry's first setup since Home Assistant started
+        (only then does an unclean flag mean an unexpected restart).
         """
         data = await self._store.async_load()
         now = dt_util.utcnow()

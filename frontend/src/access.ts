@@ -70,6 +70,11 @@ export function homeBlocked(entries: readonly WfEntry[]): boolean {
   return entries.some((e) => e.home_blocked === true);
 }
 
+/** Entries whose home was removed in WatchFor: Repairs offers to add it again. */
+export function homeRemoved(entries: readonly WfEntry[]): boolean {
+  return entries.some((e) => e.home_removed === true);
+}
+
 /** A watch WatchFor doesn't hear about at all (no home registered): neither OK nor checking. */
 export function notWatched(w: { pending?: string | null } | null | undefined): boolean {
   return w?.pending === "no_home";

@@ -904,6 +904,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // Batch 2: ?homeblocked=1 (POST /homes said 403: Repairs offers Reconnect), ?sysrows=1 (System health's own rows:
   // the recorder, unexpected restarts, a reboot required), ?bignums=1 (Device health: 123 offline, 37 low, 4 critical).
   const blocked = qs.get("homeblocked") === "1";
+  // ?homeremoved=1: the home was removed in WatchFor (Repairs offers to add it again).
+  const removed = qs.get("homeremoved") === "1";
   const words = BACKEND_WORDS[language] ?? BACKEND_WORDS.en;
   for (const e of entries) {
     // The names as the integration sends them in Home Assistant's language (a renamed watch keeps its own).
@@ -912,9 +914,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (kind && words[kind] && w.name === BACKEND_WORDS.en[kind]) w.name = words[kind];
     }
     if (access) e.access = access;
-    if (access === "read" || qs.get("homesoff") === "1" || blocked) e.home = null;
+    if (access === "read" || qs.get("homesoff") === "1" || blocked || removed) e.home = null;
     if (qs.get("homesoff") === "1") e.homes_unavailable = true;
     if (blocked) e.home_blocked = true;
+    if (removed) e.home_removed = true;
     if (!e.home) {
       // No home: nothing reports "Home Assistant online" to WatchFor (never "OK · Last ping just now").
       for (const w of e.watches ?? []) {

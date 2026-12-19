@@ -73,7 +73,7 @@ async def test_the_card_and_the_alive_watch_in_home_mode(
     """The card knows the home; the online watch shows the home's alive ping."""
     entry = await leak_home(hass, freezer)
     payload = build_payload(hass, entry.entry_id)["entries"][0]
-    # One mode (0.7.0): no "mode" any more; the 64-check limit and access.
+    # One mode (0.7.0): no "mode" for the card; the 64-check limit and access.
     assert "mode" not in payload["home"]
     assert payload["home"]["url"].endswith("3c2b1a09-8f7e-4d6c-b5a4-938271605f4e")
     assert payload["home"]["over_limit"] == []

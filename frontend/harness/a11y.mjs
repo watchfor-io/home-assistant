@@ -38,6 +38,8 @@ const V070ONE = {
   // Batch 2: a connection that can't add the home; "Home Assistant online" without a home (its Details); System
   // health's own rows (recorder, restarts, a reboot required); "+2 more" over the limit with its tooltip open.
   v2homeblocked: "&scenario=owner&homeblocked=1",
+  // Review r35: the home was removed in WatchFor (Repairs offers to add it again).
+  v2homeremoved: "&scenario=owner&homeremoved=1",
   v2nohomedialog: "&scenario=owner&homesoff=1",
   v2sysrows: "&scenario=owner&variant=allok&sysrows=1",
   v2moretip: "&scenario=owner&variant=allok&overlimit=5",

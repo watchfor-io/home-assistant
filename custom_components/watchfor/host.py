@@ -27,6 +27,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 import importlib
+import math
 import os
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Final
@@ -251,8 +252,20 @@ class _Raw:
 
 
 def _load_psutil() -> ModuleType | None:
-    """psutil, or None where it isn't installed (Core without it)."""
+    """psutil, or None where it isn't installed (Core without it).
+
+    Home Assistant's own wrapper first (``psutil_home_assistant``, there
+    with System Monitor): a copy of its own, so its CPU % since the last
+    read is never shared with another integration's reads.
+    """
     importlib.invalidate_caches()
+    try:
+        wrapper = importlib.import_module("psutil_home_assistant")
+        own: ModuleType = wrapper.PsutilWrapper().psutil
+    except Exception:  # noqa: BLE001 - not installed, or not as expected
+        pass
+    else:
+        return own
     try:
         return importlib.import_module("psutil")
     except ImportError:
@@ -413,7 +426,8 @@ class HostMonitor:
         except Exception as err:
             # Not ready yet, or no such field.
             raise HostReadError(UNAVAILABLE_ERROR) from err
-        if total <= 0:
+        # NaN or infinity (never valid JSON, never a reading).
+        if not all(math.isfinite(v) for v in (total, used, free)) or total <= 0:
             raise HostReadError(UNAVAILABLE_ERROR)
         return used / total * 100, int(free), int(total)
 

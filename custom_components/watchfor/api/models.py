@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 import math
+import re
 from typing import Any, Final, Literal, cast
 
 type JsonDict = dict[str, Any]
@@ -64,6 +65,21 @@ def _str_list(value: object) -> tuple[str, ...]:
 
 def _dict(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
+
+
+# A home's ``features`` and old-monitor counts, as kept in the entry.
+FEATURES_MAX: Final = 32
+FEATURE_RE: Final = re.compile(r"[a-z0-9_]{1,40}")
+COUNT_MAX: Final = 10_000
+
+
+def _features(value: list[Any]) -> tuple[str, ...]:
+    names = (v for v in _str_list(value) if FEATURE_RE.fullmatch(v))
+    return tuple(dict.fromkeys(names))[:FEATURES_MAX]
+
+
+def _count(value: object) -> int:
+    return min(max(_int(value, 0), 0), COUNT_MAX)
 
 
 @dataclass(frozen=True, slots=True)
@@ -628,13 +644,17 @@ class Home:
 
     @classmethod
     def from_api(cls, data: object) -> Home:
-        """Parse a Home object (tolerant: missing fields become defaults)."""
+        """Parse a Home object (tolerant: missing fields become defaults).
+
+        What is kept in the entry is bounded: up to 32 feature names of the
+        expected form (others are skipped) and counts up to 10,000.
+        """
         row = _dict(data)
         features = row.get("features")
         return cls(
-            legacy_removed=max(_int(row.get("legacy_removed"), 0), 0),
-            legacy_paused=max(_int(row.get("legacy_paused"), 0), 0),
-            features=_str_list(features) if isinstance(features, list) else None,
+            legacy_removed=_count(row.get("legacy_removed")),
+            legacy_paused=_count(row.get("legacy_paused")),
+            features=_features(features) if isinstance(features, list) else None,
             id=_str(row.get("id")),
             monitor_id=_str(row.get("monitor_id")),
             state=_str(row.get("state"), "waiting_first_report"),

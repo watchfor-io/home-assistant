@@ -95,12 +95,39 @@ for (const [lang, word] of [
   await viewer.close();
 }
 
+// ---------------------------------------------------------------- a home removed in WatchFor
+{
+  const pg = await open("homeremoved=1");
+  const note = card(pg, 2).locator(".hh-note.home-removed");
+  check("removed: one calm line", (await note.count()) === 1);
+  check(
+    "…in plain words",
+    (await text(note.locator(".hh-title"))) ===
+      "This home was removed from WatchFor, so nothing watches it from outside. Add it again in Settings › Repairs.",
+    await text(note),
+  );
+  const link = note.getByRole("link", { name: "Open Repairs" });
+  check("…Open Repairs goes to Settings › Repairs", (await link.getAttribute("href")) === "/config/repairs");
+  check("…the Home Assistant tile isn't OK", (await text(card(pg, 0).locator(".kpis > .kpi").first().locator(".k-value"))) === "Not watched from outside");
+  await link.click();
+  await pg.waitForTimeout(150);
+  check("…inside Home Assistant (no new tab)", (await pg.evaluate(() => location.pathname)) === "/config/repairs", await pg.evaluate(() => location.pathname));
+  await pg.close();
+  const lt = await open("homeremoved=1&lang=lt");
+  const ltNote = await text(card(lt, 2).locator(".hh-note.home-removed .hh-title"));
+  check("…lt: in its language", ltNote.startsWith("Šie namai pašalinti iš WatchFor"), ltNote);
+  await lt.close();
+  const viewer = await open("homeremoved=1&admin=0");
+  check("…a user who isn't an admin reads the line without the button", (await card(viewer, 2).locator(".hh-note.home-removed a").count()) === 0 && (await card(viewer, 2).locator(".hh-note.home-removed").count()) === 1);
+  await viewer.close();
+}
+
 // ---------------------------------------------------------------- with a home: as before
 {
   const pg = await open("variant=allok");
   const ha = card(pg, 0).locator(".kpis > .kpi").first();
   check("with a home: Online, checked from outside", (await text(ha.locator(".k-value"))) === "Online" && (await text(ha.locator(".k-sub"))).startsWith("checked from outside"), await text(ha));
-  check("…no Homes or blocked line", (await card(pg, 2).locator(".hh-note.homes-off, .hh-note.home-blocked").count()) === 0);
+  check("…no Homes, blocked or removed line", (await card(pg, 2).locator(".hh-note.homes-off, .hh-note.home-blocked, .hh-note.home-removed").count()) === 0);
   await pg.close();
 }
 

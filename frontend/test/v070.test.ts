@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeBlocked, notWatched } from "../src/access";
+import { homeBlocked, homeRemoved, notWatched } from "../src/access";
 import { goneStrings } from "../src/gone-i18n";
 import { detailSummary, detailSummaryShort, quietItems, watchDetails } from "../src/groups";
 import { LANGS, strings } from "../src/i18n";
@@ -30,6 +30,22 @@ describe("0.7 batch 2: a connection that can't add the home", () => {
         expect(x.pendShort.no_home).not.toBe(g.pendShort.no_home);
         expect(x.pendNoHome).not.toBe(g.pendNoHome);
       }
+    }
+  });
+});
+
+describe("0.7 review: a home removed in WatchFor", () => {
+  it("knows it per entry, and says so in every language", () => {
+    const e = (over: Partial<WfEntry> = {}): WfEntry => ({ entry_id: "e1", ...over });
+    expect(homeRemoved([e(), e({ entry_id: "e2", home_removed: true })])).toBe(true);
+    expect(homeRemoved([e({ home_removed: false }), e({ home_blocked: true })])).toBe(false);
+    expect(g.homeRemoved).toBe(
+      "This home was removed from WatchFor, so nothing watches it from outside. Add it again in Settings › Repairs.",
+    );
+    for (const lang of LANGS) {
+      const x = goneStrings(lang);
+      expect(x.homeRemoved.length).toBeGreaterThan(20);
+      if (lang !== "en") expect(x.homeRemoved).not.toBe(g.homeRemoved);
     }
   });
 });

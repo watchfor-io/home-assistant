@@ -194,8 +194,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     """Config flow for WatchFor."""
 
     DOMAIN = DOMAIN
-    VERSION = 2
-    MINOR_VERSION = 1
+    # 0.7.0: minor 2 (one mode). The major stays 1, so 0.6.x still loads the
+    # entry after a downgrade (Home Assistant refuses a newer major).
+    VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Initialize."""

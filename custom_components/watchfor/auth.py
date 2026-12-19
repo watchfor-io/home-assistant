@@ -47,6 +47,9 @@ DISCOVERY_PATH: Final = "/.well-known/oauth-authorization-server"
 # A discovery answer is a few kilobytes; asked again after this long.
 DISCOVERY_MAX: Final = 256 * 1024
 DISCOVERY_TTL_SECONDS: Final = 3600.0
+# A failed read (no answer, an error page) is not asked again for this long:
+# never a request per options page or setup retry while the server is down.
+DISCOVERY_FAILED_TTL_SECONDS: Final = 600.0
 DATA_OFFERS: Final = f"{DOMAIN}_offers_home_only"
 STORAGE_KEY: Final = f"{DOMAIN}.oauth_clients"
 STORAGE_VERSION: Final = 1
@@ -190,13 +193,14 @@ async def async_offers_home_only(hass: HomeAssistant, server: str) -> bool:
     It says so in its OAuth discovery's ``scopes_supported`` (WatchFor
     lists the scope once Homes is public). Anything else, an error
     included, means no: the connection stays read + write as before. The
-    answer is kept for an hour.
+    answer is kept for an hour, a failed read for 10 minutes.
     """
     cache: dict[str, tuple[float, bool]] = hass.data.setdefault(DATA_OFFERS, {})
     now = time.monotonic()
-    if (hit := cache.get(server)) is not None and now - hit[0] < DISCOVERY_TTL_SECONDS:
+    if (hit := cache.get(server)) is not None and now < hit[0]:
         return hit[1]
     offers = False
+    ttl = DISCOVERY_FAILED_TTL_SECONDS
     try:
         async with async_get_clientsession(hass).get(
             f"{server}{DISCOVERY_PATH}",
@@ -213,9 +217,9 @@ async def async_offers_home_only(hass: HomeAssistant, server: str) -> bool:
                     data.get("scopes_supported") if isinstance(data, dict) else None
                 )
                 offers = isinstance(scopes, list) and SCOPE_HOMES_OWN in scopes
+                ttl = DISCOVERY_TTL_SECONDS
     except (TimeoutError, aiohttp.ClientError, WatchForError) as err:
-        # Not known now: asked again next time.
+        # Not known now: asked again in 10 minutes.
         LOGGER.debug("OAuth discovery not read: %s", err)
-        return False
-    cache[server] = (now, offers)
+    cache[server] = (now + ttl, offers)
     return offers

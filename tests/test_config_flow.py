@@ -274,7 +274,8 @@ async def test_api_key_full_flow(
     }
     assert home["id"] == HOME_ID
     assert home["ping_url"]
-    assert "mode" not in home
+    # 0.6.x's word for it, for a downgrade (0.7 never reads it).
+    assert home["mode"] == "home"
     assert "claim" not in home
     assert result["options"] == {
         "presets": {

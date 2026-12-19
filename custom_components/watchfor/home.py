@@ -85,6 +85,7 @@ from .const import (
     REPAIRS_URL,
     USER_AGENT,
     VERSION,
+    backoff,
     home_url,
     integration_url,
     markdown_text,
@@ -432,7 +433,7 @@ def all_check_defs(
     """Every check of the enabled watches, however many (the first 64 report).
 
     ``extra``: checks judged outside the watches (0.7: host resources), after
-    the built-in ones.
+    the person's watches.
     """
     lang = describe.language(hass)
     presets = options.get(CONF_PRESETS) or {}
@@ -470,7 +471,6 @@ def all_check_defs(
                 ORIGIN_PRESET,
             )
         )
-    defs += extra
     from .discovery import kind_label  # noqa: PLC0415
 
     private = is_private(options)
@@ -497,6 +497,9 @@ def all_check_defs(
                 waiting_since=spec.waiting_since,
             )
         )
+    # Built-in extras (the host check) after the person's watches: over the
+    # 64-check limit, a watch is never the one left out for them.
+    defs += extra
     return defs
 
 
@@ -551,20 +554,17 @@ def registration_body(
     return body
 
 
-# What 0.6 kept about its home that one mode has no use for.
-LEGACY_HOME_KEYS: Final = (
-    "mode",
-    "claim",
-    "dropped",
-    "switches",
-    "unmerged",
-)
+# 0.6.x's own: kept (0.7 ignores them) so a downgrade finds its home again.
+# Only "unmerged" goes once a home is there (0.6 would never ping it), and
+# "mode" says "home" (0.6 then reports through it at once).
+MODE_HOME_06: Final = "home"
 
 
 def home_data(home: Home, *, previous: Mapping[str, Any]) -> dict[str, Any]:
     """What the entry keeps about its home (never the ping URL in logs)."""
     data = {
-        **{k: v for k, v in previous.items() if k not in LEGACY_HOME_KEYS},
+        **{k: v for k, v in previous.items() if k != "unmerged"},
+        "mode": MODE_HOME_06,
         "id": home.id,
         "monitor_id": home.monitor_id,
         "ping_url": home.ping_url or str(previous.get("ping_url") or ""),
@@ -806,6 +806,10 @@ class HomeChannel:
         self._fast_backoff = 0.0
         self._checks_backoff = 0.0
         self._checks_retry_at: float | None = None
+        # The versions re-POST (an upgrade): again from the minute tick
+        # after a failure (1 min doubling to 15) until it got through.
+        self._facts_backoff = 0.0
+        self._facts_retry_at: float | None = None
         # For diagnostics and the card.
         self.reports_sent = 0
         self.coalesced = 0
@@ -853,6 +857,11 @@ class HomeChannel:
         """POST /homes said this connection may not add the home (403)."""
         return bool(self.data.get("blocked")) and not self.active
 
+    @property
+    def removed(self) -> bool:
+        """The home was removed in WatchFor (Repairs offers to add it again)."""
+        return bool(self.data.get("removed")) and not self.active
+
     async def async_start(self) -> None:
         """Load the history; with a home sync the checks and start reporting."""
         self.instance = await async_instance_hash(self.hass)
@@ -891,8 +900,10 @@ class HomeChannel:
             # unknown): WatchFor's "checks not reporting" counts from it.
             self.request_refresh()
             return
-        if self.data.get("removed"):
-            # Removed in WatchFor: Repairs asks before it comes back.
+        if self.removed:
+            # Removed in WatchFor: Repairs asks before it comes back (also
+            # after a restart).
+            self._removed_issue()
             return
         refused = "blocked_at" if self.blocked else "unavailable_at"
         tried = dt_util.parse_datetime(str(self.data.get(refused) or ""))
@@ -1353,16 +1364,7 @@ class HomeChannel:
         """
         if not self.home_id:
             return
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            f"{ISSUE_UNMERGED}_{self.entry.entry_id}",
-            is_fixable=True,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key=ISSUE_UNMERGED,
-            translation_placeholders={"organization": markdown_text(self.entry.title)},
-            data={"entry_id": self.entry.entry_id},
-        )
+        self._removed_issue()
         for name in (ISSUE_WAITING_FOR_SLOT, ISSUE_PAUSED, ISSUE_TOO_MANY_CHECKS):
             ir.async_delete_issue(self.hass, DOMAIN, f"{name}_{self.entry.entry_id}")
         data = {
@@ -1371,7 +1373,17 @@ class HomeChannel:
             if k not in ("id", "ping_url", "checks_sig", "state")
         }
         self.hass.config_entries.async_update_entry(
-            self.entry, data={**self.entry.data, CONF_HOME: {**data, "removed": True}}
+            self.entry,
+            data={
+                **self.entry.data,
+                # 0.6.x reads the same as its own "gone" after a downgrade.
+                CONF_HOME: {
+                    **data,
+                    "removed": True,
+                    "unmerged": True,
+                    "mode": "legacy",
+                },
+            },
         )
         async_stop_home_pinger(self.hass, self.entry.entry_id)
         self._cancel_timer()
@@ -1381,6 +1393,21 @@ class HomeChannel:
             self.entry.title,
         )
         self.manager.notify()
+
+    @callback
+    def _removed_issue(self) -> None:
+        """Repairs: "Add this home to WatchFor again?" (kept across restarts)."""
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{ISSUE_UNMERGED}_{self.entry.entry_id}",
+            is_fixable=True,
+            is_persistent=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_UNMERGED,
+            translation_placeholders={"organization": markdown_text(self.entry.title)},
+            data={"entry_id": self.entry.entry_id},
+        )
 
     @callback
     def _sync_issues(self, state: str) -> None:
@@ -1479,7 +1506,9 @@ class HomeChannel:
 
         Idempotent per install; WatchFor keeps the home's name and, once a
         claim is linked, its own settings (it applies a claim's settings only
-        before that). A refusal is tried again at the next start.
+        before that). After an upgrade WatchFor learns from it what to do
+        with the old per-watch monitors, so a failure is tried again from the
+        minute tick (1 minute, doubling to 15), never only at the next start.
         """
         now = dt_util.utcnow()
         body = registration_body(
@@ -1491,7 +1520,13 @@ class HomeChannel:
             )
         except WatchForError as err:
             LOGGER.debug("Versions not sent to WatchFor: %s %s", err.status, err.reason)
+            self._facts_backoff = backoff(
+                self._facts_backoff, RETRY_FAST_SECONDS, RETRY_FAST_MAX_SECONDS
+            )
+            self._facts_retry_at = time.monotonic() + self._facts_backoff
             return
+        self._facts_backoff = 0.0
+        self._facts_retry_at = None
         self._set_data(sent_facts=install_facts())
         self._heard(home)
 
@@ -1981,6 +2016,12 @@ class HomeChannel:
         ):
             self._checks_retry_at = None
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
+        if (
+            self._facts_retry_at is not None
+            and time.monotonic() >= self._facts_retry_at
+        ):
+            self._facts_retry_at = None
+            self.manager.background(self._async_post_facts(), "watchfor home facts")
 
     # --------------------------------------------------------------- sending
 

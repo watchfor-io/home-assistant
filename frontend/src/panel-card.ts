@@ -63,7 +63,7 @@ import { CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckSt
 import { cantCheckStrings } from "./cant-check-i18n";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
-import { accessNoteFor, changesWatchfor, homeBlocked, homesUnavailable, notWatched, overLimit } from "./access";
+import { accessNoteFor, changesWatchfor, homeBlocked, homeRemoved, homesUnavailable, notWatched, overLimit } from "./access";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
@@ -1815,13 +1815,20 @@ export class WatchforPanelCard extends LitElement {
     const over = overLimit(b.entries);
     const unavailable = homesUnavailable(b.entries);
     const blocked = homeBlocked(b.entries);
-    if (!over.length && !unavailable && !blocked) return nothing;
+    const removed = homeRemoved(b.entries);
+    if (!over.length && !unavailable && !blocked && !removed) return nothing;
     return html`${unavailable
       ? html`<div class="hh-note tone-neutral homes-off" role="note">${icon(ICONS.cloudOff)}<span class="hh-text"><span class="hh-title">${g.homesUnavailable}</span></span></div>`
       : nothing}${blocked
       ? html`<div class="hh-note tone-neutral home-blocked" role="note">
           ${icon(ICONS.lock)}
           <span class="hh-text"><span class="hh-title">${g.homeBlocked}</span></span>
+          ${this._admin ? html`<a class="btn text sm" href=${REPAIRS_PATH} @click=${(ev: Event) => this._navigate(ev, REPAIRS_PATH)}>${g.openRepairs}</a>` : nothing}
+        </div>`
+      : nothing}${removed
+      ? html`<div class="hh-note tone-neutral home-removed" role="note">
+          ${icon(ICONS.cloudOff)}
+          <span class="hh-text"><span class="hh-title">${g.homeRemoved}</span></span>
           ${this._admin ? html`<a class="btn text sm" href=${REPAIRS_PATH} @click=${(ev: Event) => this._navigate(ev, REPAIRS_PATH)}>${g.openRepairs}</a>` : nothing}
         </div>`
       : nothing}${over.map((o) => {

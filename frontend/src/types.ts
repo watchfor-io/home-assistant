@@ -260,6 +260,8 @@ export interface WfEntry {
   homes_unavailable?: boolean | null;
   /** 0.7+: this connection can't add the home (403: a member, a read scope, a "this home only" key of another install); Repairs offers Reconnect. */
   home_blocked?: boolean | null;
+  /** 0.7+: the home was removed in WatchFor (nothing watches it from outside); Repairs offers to add it again. */
+  home_removed?: boolean | null;
   /** 0.7+: other homes in the organization with a problem (never shown here), and the Homes page; null: none. */
   other_homes?: { problems: number; url: string } | null;
   /** 0.6.5+: integrations Device health can't reach for a long time (a gentle nudge, never an alert). */
