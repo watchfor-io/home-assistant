@@ -1109,7 +1109,7 @@ export class WatchforDetail extends LitElement {
           // 0.6.5: a failing integration: what fails in plain words, Open device, Ignore.
           if (x.entryId) {
             return html`<li class="ent"><watchfor-entry-row .hass=${this.hass} .entryId=${item?.entryId ?? null} .watchKey=${item?.key ?? ""} .item=${x}
-              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .leave=${() => this.close()}></watchfor-entry-row></li>`;
+              .index=${index} .ctx=${ctx} .t=${t} .g=${goneStrings(lang)} .now=${now} .lang=${lang} .h12=${h12} .whole=${true} .leave=${() => this.close()}></watchfor-entry-row></li>`;
           }
           const kind = mediaKind(x.hint);
           const when = sinceLabel(x.sinceMs, now, t, lang, h12);

@@ -79,6 +79,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Recent incidents on a phone:** in a watch's or a monitor's details, an
   incident's title wraps at words instead of breaking letter by letter
   ("S y s t e m"); when and how long go under it.
+- **Home Assistant's own words, whole:** a failing integration in a watch's
+  details shows Home Assistant's message in full, wrapped, no longer one line
+  cut with "…". Needs attention keeps the short line; a tap shows the rest.
 
 ## 0.7.0 — unreleased
 

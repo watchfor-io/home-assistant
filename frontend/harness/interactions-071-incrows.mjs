@@ -1,6 +1,7 @@
 // 0.7.1 in a real browser (mock hass): a detail dialog's "Recent incidents" rows (a home's watch: System health; a
 // monitor: its last 30 days) never break a title letter by letter ("S y s t e m" at 390 px, since 0.7.0). The title
-// wraps at words; on a phone its times go under it. 390 / 768 / 1440, English, Lithuanian, German.
+// wraps at words; on a phone its times go under it. 390 / 768 / 1440, English, Lithuanian, German. And System health's
+// dialog shows Home Assistant's own words whole (0.7.1), nothing in it cut off.
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
 
@@ -75,7 +76,68 @@ for (const [what, q, tile, det] of DIALOGS) {
   }
 }
 
+// ---------------------------------------------------------------- System health's dialog: Home Assistant's words whole
+// (0.7.1: "HA says: Error communicating with the bri…" was one line cut with …). Nothing in its rows ends in … or is
+// clamped or cut by a parent (a scrolling body scrolls, it doesn't cut): 390 and 1440, English, Lithuanian, German.
+for (const variant of ["sysint", "sysint-long"]) {
+  for (const lang of ["en", "lt", "de"]) {
+    for (const width of [390, 1440]) {
+      const pg = await browser.newPage({ viewport: { width, height: 1000 } });
+      pg.on("pageerror", (e) => check(`no page errors (${variant} ${lang} ${width})`, false, e.message));
+      await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}&lang=${lang}&theme=light`);
+      await pg.waitForFunction(() => window.__wf?.ready === true);
+      await pg.waitForTimeout(500);
+      await card(pg, 2).locator("button.wtile", { hasText: /System health|Sistemos būklė|Systemzustand/ }).first().click();
+      await pg.waitForTimeout(900);
+      const found = await card(pg, 2)
+        .locator("watchfor-detail")
+        .evaluate((host) => {
+          const dlg = host.shadowRoot?.querySelector("dialog[open]");
+          const out = [];
+          const ha = [];
+          let seen = 0;
+          const all = (root) => [...root.querySelectorAll("*")].flatMap((el) => [el, ...(el.shadowRoot ? all(el.shadowRoot) : [])]);
+          const parentOf = (el) => el.parentElement ?? el.getRootNode()?.host ?? null;
+          for (const el of dlg ? all(dlg) : []) {
+            const r = el.getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())) continue;
+            if (el.closest(".visually-hidden")) continue;
+            seen++;
+            const cs = getComputedStyle(el);
+            const clips = cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.overflowY === "hidden" || cs.overflowY === "clip";
+            const text = el.textContent.trim().slice(0, 60);
+            if (cs.textOverflow === "ellipsis" && clips && el.scrollWidth > el.clientWidth + 1) out.push(`"${text}" ends in …`);
+            else if (cs.webkitLineClamp && cs.webkitLineClamp !== "none" && el.scrollHeight > el.clientHeight + 1) out.push(`"${text}" is clamped`);
+            else if (clips && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) out.push(`"${text}" is clipped`);
+            else {
+              for (let a = parentOf(el); a && a !== host; a = parentOf(a)) {
+                const as = getComputedStyle(a);
+                if (!["hidden", "clip"].includes(as.overflowX) && !["hidden", "clip"].includes(as.overflowY)) continue;
+                const ar = a.getBoundingClientRect();
+                if (r.right > ar.right + 1 || r.bottom > ar.bottom + 1 || r.left < ar.left - 1) {
+                  out.push(`"${text}" is cut by ${a.className || a.tagName}`);
+                  break;
+                }
+              }
+            }
+            if (el.classList.contains("ha")) ha.push({ text: el.textContent.trim(), ws: cs.whiteSpace, tag: el.tagName });
+          }
+          return { out, seen, ha };
+        });
+      const label = `System health dialog ${variant} ${lang} ${width}`;
+      check(`${label}: ${found.seen} lines, none ends in …, none clamped or cut`, found.seen > 0 && !found.out.length, found.out.slice(0, 4).join("; "));
+      check(
+        `${label}: Home Assistant's words whole, wrapped (${found.ha.length})`,
+        found.ha.length > 0 && found.ha.every((h) => h.ws === "normal" && h.tag === "SPAN") && found.ha.some((h) => /Error communicating with the bridge at 192\.168\.1\.20: 403 Forbidden \(.+set the integration up again\)$/.test(h.text)),
+        found.ha.map((h) => `${h.tag} ${h.ws} "${h.text.slice(-40)}"`).join("; "),
+      );
+      await pg.close();
+    }
+  }
+}
+
 await browser.close();
 server.close();
-console.log(failed ? `${failed} incident row check(s) failed` : "incident rows: titles wrap at words, times under them on a phone");
+console.log(failed ? `${failed} incident row check(s) failed` : "incident rows: titles wrap at words, times under them on a phone; System health's dialog: nothing cut off");
 process.exitCode = failed ? 1 : 0;
