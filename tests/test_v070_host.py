@@ -404,6 +404,8 @@ async def test_a_home_reports_its_host(
     }
     assert card["sensors"]["host_cpu"] == ids["host_cpu"]
     assert card["reading"]["mem_total_bytes"] == 8 * GIB
+    # One of the home's checks in WatchFor: Home health counts it.
+    assert card["check"] is True
 
 
 async def test_limits_crossed(
@@ -628,6 +630,8 @@ async def test_switched_off_is_paused(
     put = mock_client.put_home_checks.await_args.args[1]
     assert next(c for c in put if c["key"] == "host_resources")["paused"] is True
     assert monitor(entry).card()["enabled"] is False
+    # Off: local information only (Home health doesn't count it).
+    assert entry.runtime_data.heartbeats.home.host_reported() is False
 
 
 async def test_private_mode_keeps_the_host_block(
@@ -671,11 +675,13 @@ async def test_without_features_nothing_new_is_sent(
     assert all(c["key"] != "host_resources" for c in doc["checks"])
     assert all("pending" not in c for c in doc["checks"])
     assert monitor(entry).card()["status"] == "ok"
+    assert entry.runtime_data.heartbeats.home.host_reported() is False
     # A newer answer lists them: the check is registered, reasons go.
     mock_client.get_home.return_value = replace(make_home(), features=tuple(FEATURES))
     await settle(hass, freezer, 60)
     await settle(hass, freezer, 6)
     assert entry.data[CONF_HOME]["features"] == FEATURES
+    assert entry.runtime_data.heartbeats.home.host_reported() is True
     assert "host_resources" in _put_keys(mock_client)
     doc = last_report(home_ping)
     assert host_check(doc)["status"] == "ok"
@@ -864,6 +870,7 @@ async def test_no_home_reads_without_reporting(
     entry = await setup_entry(hass, make_config_entry(data=unregistered_data()))
     assert monitor(entry).status == "ok"
     assert entry.runtime_data.heartbeats.home._host_fields(datetime.now(UTC)) == {}
+    assert entry.runtime_data.heartbeats.home.host_reported() is False
 
 
 # ----------------------------------------------------------------- settings

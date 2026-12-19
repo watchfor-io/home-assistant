@@ -338,6 +338,11 @@ class StatusTool(llm.Tool):
                     "problem_monitors": problems,  # type: ignore[dict-item]
                     "open_incidents": incidents,  # type: ignore[dict-item]
                     "home_assistant_watches": watches,  # type: ignore[dict-item]
+                    # 0.7: other homes are not this one's (never listed here):
+                    # only how many have a problem.
+                    "other_homes_with_problems": data.other_homes.with_problems
+                    if data.other_homes
+                    else 0,
                     UNTRUSTED: {"organization": tool_text(runtime.organization_name)},
                 }
             )

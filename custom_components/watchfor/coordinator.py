@@ -72,6 +72,13 @@ from .const import (
     TAG_HOME_ASSISTANT,
     markdown_text,
 )
+from .other_homes import (
+    OtherHomes,
+    is_other_home,
+    other_homes_from,
+    own_home_monitor,
+    without_incidents,
+)
 
 if TYPE_CHECKING:
     from .runtime import WatchForRuntime
@@ -142,6 +149,10 @@ class WatchForData:
     monitors_truncated: bool = False
     updated_at: datetime = field(default_factory=dt_util.utcnow, compare=False)
     events: tuple[IncidentEvent, ...] = field(default=(), compare=False)
+    # 0.7: the organization's other homes (None: not known), and their open
+    # incidents, left out of everything above (``summary`` counts included).
+    other_homes: OtherHomes | None = None
+    other_incidents: tuple[Incident, ...] = ()
 
 
 class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
@@ -327,7 +338,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
         if not need_full and previous is not None:
             data = WatchForData(
-                summary=summary,
+                summary=without_incidents(summary, previous.other_incidents, now),
                 monitors=previous.monitors,
                 problem_monitors=previous.problem_monitors,
                 hosts=previous.hosts,
@@ -338,6 +349,8 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 maintenance=previous.maintenance,
                 monitors_in_scope_total=previous.monitors_in_scope_total,
                 monitors_truncated=previous.monitors_truncated,
+                other_homes=previous.other_homes,
+                other_incidents=previous.other_incidents,
             )
             await self._maybe_refresh_extras(data, now, force=False)
             await self._maybe_refresh_expiry(data, now)
@@ -360,28 +373,55 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 ):
                     incidents[incident.id] = incident
 
+        # 0.7: another home's monitors and incidents are not this one's.
+        others = await self._read_other_homes(previous)
+        home_monitor = own_home_monitor(self.config_entry.data)
+
+        def theirs(item: Monitor | Incident) -> bool:
+            return is_other_home(item, others, home_monitor)
+
+        dropped = tuple(i for i in incidents.values() if theirs(i))
         data = WatchForData(
-            summary=summary,
-            monitors=monitors,
-            problem_monitors=problems,
+            summary=without_incidents(summary, dropped, now),
+            monitors={k: m for k, m in monitors.items() if not theirs(m)},
+            problem_monitors={k: m for k, m in problems.items() if not theirs(m)},
             hosts=hosts,
-            incidents=incidents,
+            incidents={k: i for k, i in incidents.items() if not theirs(i)},
             metrics=previous.metrics if previous else {},
             maintenance=previous.maintenance if previous else (),
             monitors_in_scope_total=in_scope_total,
             monitors_truncated=truncated,
+            other_homes=others,
+            other_incidents=dropped,
         )
         await self._maybe_refresh_extras(data, now, force=previous is None)
         await self._maybe_refresh_expiry(data, now)
         if previous is not None:
-            data.events = tuple(_diff_incidents(previous.incidents, incidents))
+            data.events = tuple(_diff_incidents(previous.incidents, data.incidents))
             self._fire_events(data.events)
         self._update_scope_issue(in_scope_total, truncated)
         own = self.own_monitor_ids
         self._remove_stale_devices(
-            {key: value for key, value in monitors.items() if key not in own}, hosts
+            {key: value for key, value in data.monitors.items() if key not in own},
+            hosts,
         )
         return data
+
+    async def _read_other_homes(
+        self, previous: WatchForData | None
+    ) -> OtherHomes | None:
+        """The organization's other homes; the last known when not readable now."""
+        try:
+            homes = await self.client.list_homes()
+        except WatchForForbiddenError, WatchForNotFoundError:
+            # A key without homes, or a server without the list: as before.
+            return None
+        except WatchForAuthenticationError:
+            raise
+        except WatchForError as err:
+            LOGGER.debug("Homes not read, keeping the last known: %s", err)
+            return previous.other_homes if previous else None
+        return other_homes_from(homes, self.config_entry.data)
 
     async def _fetch_monitors(
         self, summary: Summary

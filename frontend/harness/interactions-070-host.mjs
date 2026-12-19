@@ -156,7 +156,7 @@ const sent = (pg) =>
   const row = card(pg, 2).locator("li.host-row");
   check("a Needs attention line", (await row.count()) === 1 && (await text(row.locator(".att-sum"))) === "Disk 92% full · 2.4 GB free");
   check("…counted", (await text(card(pg, 2).locator(".att-panel .count"))) === "1");
-  check("Home Health doesn't count it (every fact once)", (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-value"))) === "8 of 8 OK");
+  check("Home health counts it as one of the home's checks: 8 of 9 OK · Host: Disk 92% full", (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-value"))) === "8 of 9 OK" && (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-sub"))) === "Host: Disk 92% full");
   await row.locator("button.att-hit").click();
   await pg.waitForTimeout(500);
   const d = card(pg, 2).locator("watchfor-host-dialog dialog");
@@ -239,6 +239,51 @@ const sent = (pg) =>
 {
   const pg = await open("host=disk&lang=de");
   check("German: 1 zu beachten: Datenträger zu 92 % voll", (await text(card(pg, 0).locator(".headline"))).endsWith("1 zu beachten: Datenträger zu 92 % voll"), await text(card(pg, 0).locator(".headline")));
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- one count everywhere (0.7, decided)
+// The host is one of the home's checks only when WatchFor takes it as one (registered, not off); then the headline,
+// the Home health tile, Needs attention and the Home health panel's tiles all count it. Else it is local information.
+for (const [kind, want] of [
+  ["disk", { head: "1 needs attention: Disk 92% full", value: "8 of 9 OK", sub: "Host: Disk 92% full", att: 1, tiles: 9, hostTile: "Disk 92% full" }],
+  ["ok", { head: "All good", value: "9 of 9 OK", sub: "", att: 0, tiles: 9, hostTile: "OK" }],
+  ["off", { head: "All good", value: "8 of 8 OK", sub: "", att: 0, tiles: 8, hostTile: null }],
+  ["none", { head: "All good", value: "8 of 8 OK", sub: "", att: 0, tiles: 8, hostTile: null }],
+  ["disk-local", { head: "1 needs attention: Disk 92% full", value: "8 of 8 OK", sub: "", att: 1, tiles: 8, hostTile: null }],
+]) {
+  const pg = await open(`host=${kind}`);
+  const head = await text(card(pg, 0).locator(".headline"));
+  const kpi = card(pg, 0).locator(".kpi", { hasText: "Home health" });
+  const value = await text(kpi.locator(".k-value"));
+  const sub = await text(kpi.locator(".k-sub"));
+  const attRows = await card(pg, 2).locator(".att-panel li.att-row").count();
+  const badge = attRows ? await text(card(pg, 2).locator(".att-panel .count")) : "0";
+  const wtiles = await card(pg, 2).locator("button.wtile").count();
+  const hostW = card(pg, 2).locator("button.wtile.host-wtile");
+  const hostWText = (await hostW.count()) ? await text(hostW.locator(".ws")) : null;
+  check(
+    `${kind}: headline, Home health, Needs attention and its tiles agree`,
+    head.endsWith(want.head) && value === want.value && sub === want.sub && attRows === want.att && badge === String(want.att) && wtiles === want.tiles && hostWText === want.hostTile,
+    JSON.stringify({ head, value, sub, attRows, badge, wtiles, hostWText }),
+  );
+  if (kind === "disk") {
+    check("…the host's tile comes first in Home health (a problem)", ((await card(pg, 2).locator("button.wtile").first().getAttribute("class")) ?? "").includes("host-wtile"));
+    await hostW.click();
+    await pg.waitForTimeout(400);
+    check("…and opens the host dialog", await isOpen(card(pg, 2).locator("watchfor-host-dialog dialog")));
+    await pg.keyboard.press("Escape");
+  }
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- "Open in Home Assistant" stays in Home Assistant
+{
+  const pg = await open("host=ok");
+  await tile(pg).click();
+  await pg.waitForTimeout(400);
+  const btn = dialog(pg).getByRole("button", { name: "Open in Home Assistant" });
+  check("Open in Home Assistant shows Home Assistant's icon, not a new-tab one", (await btn.locator("ha-icon").evaluate((e) => e.icon)) === "mdi:home-assistant" && (await btn.locator(":scope > svg").count()) === 0);
   await pg.close();
 }
 

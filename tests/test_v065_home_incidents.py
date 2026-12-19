@@ -61,8 +61,12 @@ async def test_a_home_watch_knows_its_check_names(
     ]
     assert watches["system_health"]["check_names"] == [names["system_health"]]
     assert watches[f"watch_{WATCH_ID}"]["check_names"] == ["Freezer"]
-    # The alive preset is the home itself: no check, no names.
-    assert watches["alive"]["check_names"] is None
+    # The alive preset is the home itself: no check of its own, but WatchFor's
+    # rules for the home (it went silent; its reports stopped) are its (0.7).
+    assert watches["alive"]["check_names"] == [
+        "Home Assistant unreachable",
+        "Home Assistant: checks not reporting",
+    ]
 
 
 async def test_private_names_are_the_registered_ones(

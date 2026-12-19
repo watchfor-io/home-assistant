@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { strings } from "../src/i18n";
+import { collectItems, homeIncidents, itemIncident, watchRuleNames, type Item, type WatchItem } from "../src/model";
+import { baseFor, computeKpis, itemIncidents, pulseState } from "../src/overview";
+import type { StatusPayload, WfEntry, WfIncident } from "../src/types";
+
+// 0.7, home mode: a watch's incidents are the home monitor's, one rule per check named after it.
+const t = strings("en");
+const inc = (extra: Partial<WfIncident> = {}): WfIncident => ({
+  id: 7,
+  title: "Water leak",
+  rule_name: "Water leak",
+  monitor_id: "home",
+  monitor_name: "Home",
+  severity: "critical",
+  acknowledged: true,
+  started_at: "2026-12-18T19:00:00Z",
+  ...extra,
+});
+const entry = (incidents: WfIncident[], extra: Partial<WfEntry> = {}): WfEntry => ({
+  entry_id: "e",
+  home: { state: "active", monitor_id: "home" },
+  monitors: [
+    { id: "home", name: "Home", status: "down", type: "heartbeat", open_incident: { id: 7, acknowledged: true, severity: "critical" } },
+    { id: "web", name: "Website", status: "up", type: "http" },
+  ],
+  incidents,
+  watches: [
+    { id: "alive", name: "Home Assistant online", state: "ok" },
+    { id: "water", name: "Water leak", state: "failing", severity: "critical", check_names: ["Water leak"] },
+    { id: "device_health", name: "Device health", state: "ok", severity: "warning", check_names: ["Devices offline", "Batteries low"] },
+  ],
+  ...extra,
+});
+const payload = (e: WfEntry): StatusPayload => ({ entries: [e] });
+const items = (e: WfEntry) => collectItems(payload(e), { show: ["monitors", "hosts", "watches"], tags: [], monitorTypes: [], statusFilter: "all" });
+const watch = (list: Item[], id: string) => list.find((i): i is WatchItem => i.kind === "watches" && i.id === id)!;
+
+describe("a home watch's incidents", () => {
+  it("are found by rule name (its checks, and '<check>: sensors gone')", () => {
+    expect([...watchRuleNames(["Water leak", "", null])]).toEqual(["Water leak", "Water leak: sensors gone"]);
+    expect(homeIncidents(entry([inc(), inc({ id: 8, monitor_id: "web" })])).map((x) => x.id)).toEqual([7]);
+    expect(homeIncidents(entry([inc()], { home: null }))).toEqual([]);
+    const w = watch(items(entry([inc({ id: 9, rule_name: "Water leak: sensors gone" })])), "water");
+    expect(w.incidentIds).toEqual([9]);
+  });
+
+  it("acknowledged: the badge and no Acknowledge, the calm pulse (not red 'nobody's on it')", () => {
+    const e = entry([inc()]);
+    const list = items(e);
+    const w = watch(list, "water");
+    expect(itemIncident(w)).toMatchObject({ id: 7, acknowledged: true });
+    const b = baseFor(payload(e), { tags: [] }, t, "en", "en")!;
+    const own = itemIncidents(b, w)!;
+    expect(own).toMatchObject({ count: 1, acked: true, ackTarget: null });
+    expect(b.incidents[0]).toMatchObject({ source: { key: w.key }, home: "Home", rule: "Water leak" });
+    expect(pulseState(b).state).toBe("acked");
+  });
+
+  it("not acknowledged: Acknowledge acts on it, red", () => {
+    const e = entry([inc({ acknowledged: false }), inc({ id: 6, acknowledged: true, started_at: "2026-12-18T20:00:00Z" })]);
+    const b = baseFor(payload(e), { tags: [] }, t, "en", "en")!;
+    const w = watch(b.items, "water");
+    // The one nobody acknowledged first, even though older.
+    expect(itemIncident(w)).toMatchObject({ id: 7, acknowledged: false });
+    expect(itemIncidents(b, w)).toMatchObject({ count: 2, ackedCount: 1, acked: false, ackTarget: 7 });
+    expect(pulseState(b)).toEqual({ state: "problem", ping: true });
+  });
+
+  it("an OK watch whose incident is still open needs a look (amber), as with its own monitor", () => {
+    const w = watch(items(entry([inc({ id: 3, rule_name: "Batteries low", severity: "warning", acknowledged: false })])), "device_health");
+    expect(w.severity).toBe("warning");
+    expect(itemIncident(w)?.id).toBe(3);
+  });
+
+  it("no match: unchanged", () => {
+    const e = entry([inc({ rule_name: "Garage door left open" })]);
+    const list = items(e);
+    const plain = items(entry([]));
+    for (const id of ["alive", "water", "device_health"]) {
+      const w = watch(list, id);
+      expect(itemIncident(w), id).toBeNull();
+      expect(w.severity, id).toBe(watch(plain, id).severity);
+    }
+    const b = baseFor(payload(e), { tags: [] }, t, "en", "en")!;
+    // Still an open incident (the home's): counted, named after its check.
+    expect(b.incidents[0]).toMatchObject({ source: null, home: "Home", rule: "Garage door left open" });
+    expect(pulseState(b).state).toBe("problem");
+  });
+});
+
+describe("the home's own monitor", () => {
+  it("is never a monitor: not a tile, not counted, not searched", () => {
+    const e = entry([inc()]);
+    const list = items(e);
+    expect(list.filter((i) => i.kind === "monitors").map((i) => i.id)).toEqual(["web"]);
+    const b = baseFor(payload(e), { tags: [] }, t, "en", "en")!;
+    // "1 up": the Monitors tile counts the website only.
+    const k = computeKpis(b);
+    expect(k.monitors).toMatchObject({ total: 1, up: 1, down: 0 });
+    expect(b.docs().some((d) => d.item.kind === "monitors" && d.item.id === "home")).toBe(false);
+    expect(b.docs().some((d) => d.name === "Home")).toBe(false);
+    // Only shown as a monitor list (no watches): still left out.
+    const only = collectItems(payload(e), { show: ["monitors"], tags: [], monitorTypes: [], statusFilter: "all" });
+    expect(only.map((i) => i.id)).toEqual(["web"]);
+    // Before the home has a monitor nothing is left out.
+    const before = collectItems(payload(entry([], { home: null })), { show: ["monitors"], tags: [], monitorTypes: [], statusFilter: "all" });
+    expect(before.map((i) => i.id)).toEqual(["home", "web"]);
+  });
+});
+
+describe("other homes in the organization", () => {
+  it("one quiet line: how many have a problem, in every language, and where", async () => {
+    const { OTHER_HOMES_LANGS, otherHomesOf, otherHomesText } = await import("../src/other-homes");
+    expect(OTHER_HOMES_LANGS).toHaveLength(9);
+    expect(otherHomesText("en", 1)).toBe("1 other home in this organization has a problem");
+    expect(otherHomesText("en", 2)).toBe("2 other homes in this organization have problems");
+    expect(otherHomesText("lt", 1)).toBe("1 kitas šios organizacijos namas turi problemų");
+    expect(otherHomesText("lt", 12)).toBe("12 kitų šios organizacijos namų turi problemų");
+    expect(otherHomesText("pl", 5)).toBe("5 innych domów w tej organizacji ma problemy");
+    expect(otherHomesText("de-CH", 1)).toBe("1 anderes Zuhause in dieser Organisation hat ein Problem");
+    expect(otherHomesText("xx", 3)).toBe("3 other homes in this organization have problems");
+    for (const lang of OTHER_HOMES_LANGS) for (const n of [1, 2, 5, 22]) expect(otherHomesText(lang, n), lang).toMatch(new RegExp(`^${n} `));
+    const url = "https://watchfor.io/dashboard/organization/homes";
+    expect(otherHomesOf([{ entry_id: "a", other_homes: { problems: 2, url } }, { entry_id: "b", other_homes: { problems: 1, url } }])).toEqual({ problems: 3, url });
+    expect(otherHomesOf([{ entry_id: "a", other_homes: { problems: 0, url } }, { entry_id: "b", other_homes: null }, { entry_id: "c" }])).toBeNull();
+    // Only a web link, never anything else the answer might carry.
+    expect(otherHomesOf([{ entry_id: "a", other_homes: { problems: 1, url: "javascript:alert(1)" } }])).toEqual({ problems: 1, url: "" });
+  });
+});
+
+describe("the home went silent", () => {
+  it("its incident is Home Assistant online's (WatchFor's liveness rule)", () => {
+    const e = entry([inc({ id: 9, rule_name: "Home Assistant unreachable", severity: "critical", acknowledged: false })]);
+    e.watches = [{ id: "alive", name: "Home Assistant online", state: "ok", check_names: ["Home Assistant unreachable", "Home Assistant: checks not reporting"] }, ...(e.watches ?? []).slice(1)];
+    const b = baseFor(payload(e), { tags: [] }, t, "en", "en")!;
+    expect(itemIncident(watch(b.items, "alive"))?.id).toBe(9);
+    expect(b.incidents[0]?.source?.name).toBe("Home Assistant online");
+  });
+});

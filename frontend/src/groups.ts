@@ -124,6 +124,8 @@ export interface DetailItem {
   state?: string | null;
   note?: string | null;
   icon?: string | null;
+  /** 0.7, a watch that can't check: its sensors that can't report (Ignore offers to stop counting them). */
+  sensorIds?: string[];
 }
 
 export interface WatchDetails {

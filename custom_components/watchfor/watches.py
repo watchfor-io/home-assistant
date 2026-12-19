@@ -2922,6 +2922,12 @@ class CustomEvaluator(Evaluator):
         self.unavailable_since: dict[str, datetime] = {}
         # Unavailable, not for long enough yet to count (for the card).
         self.quiet: list[str] = []
+        # 0.7: sensors ignored while they can't report: for good, and until
+        # they report again (None) or until a time; the manager is told when
+        # a snooze ends (cant_check.py).
+        self.ignored_sensors: set[str] = set()
+        self.snoozed_sensors: dict[str, datetime | None] = {}
+        self.on_released: Callable[[list[str]], None] | None = None
         # What the area, floor, device, label or integration covered (the
         # manager keeps it). Sensors turned off with their integration stay
         # (they can't report); once it covers nothing else, the deleted ones
@@ -3131,7 +3137,12 @@ class CustomEvaluator(Evaluator):
         self.missing = self._count_missing(absent, now)
         self.pending = sorted(absent - set(self.missing))
         self.disabled = sorted(e for e, s in status.items() if s == DISABLED)
-        checked = {e for e, s in status.items() if s in (PRESENT, STATUS_UNAVAILABLE)}
+        ignored = self._ignored_now(status, now)
+        checked = {
+            e
+            for e, s in status.items()
+            if s == PRESENT or (s == STATUS_UNAVAILABLE and e not in ignored)
+        }
         # "Bathroom leak sensor: wet": the sensor by its device's name.
         names = sensor_names(self.hass, checked, self.name_of)
         items: list[str] = []
@@ -3327,15 +3338,34 @@ class CustomEvaluator(Evaluator):
             note=note,
         )
 
-    def _cant_report_counts(self, since: datetime, now: datetime) -> bool:
-        """Unavailable long enough on end, outside a start or planned outage."""
+    def _ignored_now(self, status: Mapping[str, str], now: datetime) -> set[str]:
+        """Sensors ignored while they can't report (0.7).
+
+        A snooze ends when its sensor reports again or its time is up; the
+        manager is told, so it leaves the options too.
+        """
+        released = [
+            entity_id
+            for entity_id, until in self.snoozed_sensors.items()
+            if (now >= until if until is not None else status.get(entity_id) == PRESENT)
+        ]
+        for entity_id in released:
+            del self.snoozed_sensors[entity_id]
+        if released and self.on_released is not None:
+            self.on_released(released)
+        return self.ignored_sensors | set(self.snoozed_sensors)
+
+    def counting(self, now: datetime) -> bool:
+        """Outside a start or a planned outage: a sensor that can't report counts."""
         if self.hass.state is not CoreState.running or now < self.missing_after:
             return False
-        if self.quiet_until is not None and now < self.quiet_until:
-            return False
+        return self.quiet_until is None or now >= self.quiet_until
+
+    def _cant_report_counts(self, since: datetime, now: datetime) -> bool:
+        """Unavailable long enough on end, outside a start or planned outage."""
         # Never longer than 15 minutes, whatever the watch's "for": a leak
         # sensor that can't report protects nothing.
-        return now - since >= UNAVAILABLE_GRACE
+        return self.counting(now) and now - since >= UNAVAILABLE_GRACE
 
     def _notes(self, lang: str, cant: list[str]) -> list[str]:
         """The side notes of a result: gone, turned off, can't report, an integration down."""

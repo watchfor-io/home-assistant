@@ -232,8 +232,11 @@ export class WatchforStatusCard extends LitElement {
     // Optimistic acknowledgements: hide our local flag once the server reports it (or the incident is gone).
     if (this._ackedLocal.size && data) {
       const open = new Set<string>();
-      for (const e of data.entries ?? [])
+      for (const e of data.entries ?? []) {
         for (const m of e.monitors ?? []) if (m?.open_incident && !m.open_incident.acknowledged) open.add(String(m.open_incident.id));
+        // 0.7: a home watch's incidents are on the home's monitor (the list has every open one).
+        for (const x of e.incidents ?? []) if (x && !x.acknowledged) open.add(String(x.id));
+      }
       for (const id of [...this._ackedLocal]) if (!open.has(id)) this._ackedLocal.delete(id);
     }
     const scope = collectItems(data, {

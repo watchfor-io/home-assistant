@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 import json
 from pathlib import Path
+import re
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -263,3 +264,13 @@ async def test_create_home_reads_the_old_monitor_counts() -> None:
         0,
         5,
     )
+
+
+async def test_list_homes_from_the_contract() -> None:
+    """0.7: the organization's homes, each with its monitor and its problems."""
+    fake = FakeSession()
+    fake.get(re.compile(rf"{re.escape(BASE)}/homes\?.*"), payload=rest("home_list")[0])
+    homes = await make_client(fake).list_homes()
+    assert [h.monitor_id for h in homes] == ["0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21"]
+    assert (homes[0].status, homes[0].problems_count) == ("up", 0)
+    assert not homes[0].has_problems

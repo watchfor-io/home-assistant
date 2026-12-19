@@ -306,6 +306,13 @@ export class WatchforMonitorCard extends LitElement {
         width: 16px;
         height: 16px;
       }
+      .incident .access-note {
+        border-radius: 6px;
+        outline: none;
+      }
+      .incident .access-note:focus-visible {
+        box-shadow: 0 0 0 2px var(--wf-primary);
+      }
       .incident .itext {
         flex: 1;
         min-width: 100px;
@@ -607,7 +614,8 @@ export class WatchforMonitorCard extends LitElement {
       ${canAck
         ? html`<button class="btn" ?disabled=${this._busy} @click=${(e: Event) => this._ack(e, item)}>${this._busy ? t.acknowledging : t.acknowledge}</button>`
         : why
-          ? html`<span class="access-note" title=${why}>${icon(ICONS.lock)}<span class="visually-hidden">${why}</span></span>`
+          ? // Focusable, so a keyboard reaches its tooltip too; read out as its words.
+            html`<span class="access-note" tabindex="0" role="img" aria-label=${why} title=${why}>${icon(ICONS.lock)}</span>`
           : nothing}
     </div>`;
   }

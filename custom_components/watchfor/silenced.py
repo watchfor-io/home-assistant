@@ -27,6 +27,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .cant_check import CONF_IGNORED_SENSORS, CONF_SNOOZED_SENSORS
 from .const import (
     CONF_EXCLUDE_CONFIG_ENTRIES,
     CONF_EXCLUDE_DEVICES,
@@ -197,6 +198,27 @@ def silenced_payload(
             id=entry_id,
             # "until_loaded", or when the hours are over.
             until=until,
+        )
+    # 0.7: a watch's sensors ignored while they can't report.
+    for entity_id, until in (options.get(CONF_SNOOZED_SENSORS) or {}).items():
+        row(
+            GROUP_MUTED,
+            "sensor",
+            f"sns:{entity_id}",
+            entity_name(hass, entity_id),
+            "unsnooze_sensor",
+            id=entity_id,
+            # "until_online" (until it reports again), or when the hours are over.
+            until=until,
+        )
+    for entity_id in options.get(CONF_IGNORED_SENSORS) or []:
+        row(
+            GROUP_IGNORED,
+            "sensor",
+            f"exs:{entity_id}",
+            entity_name(hass, entity_id),
+            "unignore_sensor",
+            id=entity_id,
         )
     for entry_id in options.get(CONF_EXCLUDE_CONFIG_ENTRIES) or []:
         row(

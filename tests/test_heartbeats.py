@@ -145,7 +145,11 @@ async def test_first_round(
         "kind": "preset",
         "state": "ok",
         "reason": None,
-        "check_names": None,
+        # 0.7: WatchFor's rules for the home itself (it went silent).
+        "check_names": [
+            "Home Assistant unreachable",
+            "Home Assistant: checks not reporting",
+        ],
         "severity": "critical",
         "missing": [],
         "icon": "mdi:home-assistant",

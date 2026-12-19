@@ -616,6 +616,15 @@ class Home:
     # slot (removed once it has one). 0 when absent or unreadable.
     legacy_removed: int = 0
     legacy_paused: int = 0
+    # 0.7: "up", "down" (unreachable) or "unknown", and how many of its checks
+    # have a problem (``GET /homes``: other homes in the organization).
+    status: str = "unknown"
+    problems_count: int = 0
+
+    @property
+    def has_problems(self) -> bool:
+        """Unreachable, or a check with a problem."""
+        return self.status == "down" or self.problems_count > 0
 
     @classmethod
     def from_api(cls, data: object) -> Home:
@@ -635,6 +644,8 @@ class Home:
             name=_str(row.get("name")),
             ping_url=_str(row.get("ping_url")),
             created_at=parse_datetime(row.get("created_at")),
+            status=_str(row.get("status"), "unknown"),
+            problems_count=_int(row.get("problems_count"), 0),
         )
 
 

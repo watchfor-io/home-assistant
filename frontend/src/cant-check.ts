@@ -1,0 +1,189 @@
+/*
+ * A watch that can't check (integration 0.7): every sensor it checks has been unavailable for a while (outside a
+ * start or a planned outage; the integration lists them in `cant_check`). Nothing protects that spot then, so the
+ * dashboard never says "All good": the headline says "3 watches can't check", Home health counts them apart
+ * ("4 of 7 OK · 3 can't check") and Needs attention has one calm line for them, Safety watches first (amber; the
+ * others grey). After 15 minutes the watch itself reports a problem and shows as any failing watch.
+ */
+
+import { css, html, nothing, type TemplateResult } from "lit";
+import type { CantCheckStrings } from "./cant-check-i18n";
+import { toMillis } from "./format";
+import { icon, ICONS } from "./icons";
+import type { DetailItem } from "./groups";
+import { ghostsOf, type Ghost } from "./ignore";
+import type { Item, WatchItem } from "./model";
+import type { WfWatch } from "./types";
+
+/** A sensor that drops out for a moment is no news: a watch can't check once this has lasted. */
+export const CANT_CHECK_AFTER_MS = 5 * 60_000;
+export const CANT_CHECK_ICON = "mdi:access-point-network-off";
+
+/** Since when every sensor of the watch can't report (the earliest), or null. */
+export function cantCheckSince(w: WfWatch): number | null {
+  let best: number | null = null;
+  for (const s of w.cant_check ?? []) {
+    const ms = toMillis(s.since ?? null);
+    if (ms !== null && (best === null || ms < best)) best = ms;
+  }
+  return best;
+}
+
+/** It can't check now: its sensors have been unavailable long enough (never a watch failing or waiting). */
+export function cantCheck(w: WfWatch, now: number): boolean {
+  if (w.state === "failing" || w.waiting) return false;
+  const since = cantCheckSince(w);
+  return since !== null && now - since >= CANT_CHECK_AFTER_MS;
+}
+
+/** "since 23:56" stays together when a line wraps; with a date it may break after the date's comma only. */
+export const keepTogether = (text: string): string => text.replace(/ /g, "\u00a0").replace(/,\u00a0/g, ", ");
+
+/** One order everywhere: Safety watches first, then the longest out (the oldest "since"), then by name. */
+export function cantCompare(a: WatchItem, b: WatchItem): number {
+  return (
+    Number(!!b.w.safety) - Number(!!a.w.safety) ||
+    (cantCheckSince(a.w) ?? Number.POSITIVE_INFINITY) - (cantCheckSince(b.w) ?? Number.POSITIVE_INFINITY) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+/** The watches that can't check, in that order. */
+export function cantCheckItems(items: readonly Item[], now: number): WatchItem[] {
+  return items.filter((i): i is WatchItem => i.kind === "watches" && cantCheck(i.w, now)).sort(cantCompare);
+}
+
+/** Ignore's target for a watch: its sensors that can't report (one line per watch: its Undo and ghost). */
+export function cantIgnoreItem(i: WatchItem): DetailItem {
+  return {
+    kind: "offline",
+    name: i.name,
+    sinceMs: cantCheckSince(i.w),
+    value: null,
+    entityId: null,
+    deviceId: `cant:${i.w.id}`,
+    sensorIds: (i.w.cant_check ?? []).map((x) => x.entity_id),
+  };
+}
+
+/** How many watches check these sensors (the most of any of them): ignoring them is for all of those. */
+export function cantSharedBy(i: WatchItem): number {
+  return Math.max(1, ...(i.w.cant_check ?? []).map((x) => (typeof x.watches === "number" && x.watches > 0 ? x.watches : 1)));
+}
+
+/** Ignore's menu says so when other watches check the same sensors; "" when only this one does. */
+export function cantIgnoreCaption(i: WatchItem, cs: CantCheckStrings): string {
+  const shared = cantSharedBy(i);
+  return shared > 1 ? cs.ignoreShared(i.w.cant_check?.length ?? 1, shared) : "";
+}
+
+/** A line just ignored from "can't check" (shown in that line only, never under the watch's own row). */
+export const isCantGhost = (g: Ghost): boolean => g.line.startsWith("d:cant:");
+
+/** The just-ignored lines (with Undo) of these watches, kept while they slide away. */
+export function cantGhosts(items: readonly Item[]): Ghost[] {
+  return items.flatMap((i) => (i.kind === "watches" ? ghostsOf(i.key).filter(isCantGhost) : []));
+}
+
+/** A watch's own just-ignored lines (its problem lines), without the can't-check ones. */
+export const ownGhosts = (key: string): Ghost[] => ghostsOf(key).filter((g) => !isCantGhost(g));
+
+/** "Water leak, Freezer too warm +1": the first `shown`, then how many more. */
+export function cantNames(list: readonly WatchItem[], shown = 2): string {
+  const names = list.slice(0, shown).map((i) => i.name).join(", ");
+  return list.length > shown ? `${names} +${list.length - shown}` : names;
+}
+
+/** Amber when a Safety watch can't check (leak, smoke, a door), grey otherwise. */
+export function cantTone(list: readonly WatchItem[]): "warning" | "neutral" {
+  return list.some((i) => i.w.safety) ? "warning" : "neutral";
+}
+
+export interface CantRowContext {
+  list: readonly WatchItem[];
+  cs: CantCheckStrings;
+  /** "Choose sensors" (the watch's picker), for administrators. */
+  chooseLabel: string;
+  details: string;
+  admin: boolean;
+  /** The list of several is open. */
+  open: boolean;
+  toggle(): void;
+  /** "19:02" (the person's time format), or null. */
+  time(ms: number | null): string | null;
+  choose(i: WatchItem): void;
+  show(i: WatchItem): void;
+  name(text: string): TemplateResult | string;
+  /** Its Ignore menu (until it's back · 24 hours · for good), for administrators. */
+  ignore(i: WatchItem, index: number): TemplateResult | typeof nothing;
+  /** Lines just ignored, with Undo. */
+  ghosts: readonly Ghost[];
+  ghost(g: Ghost): TemplateResult;
+}
+
+/**
+ * Needs attention's one line: "Water leak, Freezer too warm +1 can't check" · "their sensors are unavailable". One
+ * watch: Choose sensors beside it; several: they open below, each with its own.
+ */
+export function renderCantCheckRow(c: CantRowContext): TemplateResult {
+  const { list, cs } = c;
+  // Only lines just ignored are left: their Undo, nothing else.
+  if (!list.length) return html`<li class="att-row cant-row"><ul class="dev-list cant-list">${c.ghosts.map((g) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${c.ghost(g)}</li>`)}</ul></li>`;
+  const ghostOf = (i: WatchItem) => c.ghosts.find((g) => g.watchKey === i.key);
+  const single = list.length === 1 && !c.ghosts.length ? list[0]! : null;
+  const since = c.time(Math.min(...list.map((i) => cantCheckSince(i.w) ?? Number.POSITIVE_INFINITY)));
+  const sum = single ? [cs.whyOne(single.w.cant_check?.length ?? 1), since ? cs.since(since) : null].filter(Boolean).join(" · ") : cs.why;
+  const choose = (i: WatchItem, cls: string) =>
+    c.admin
+      ? html`<button class=${cls} aria-haspopup="dialog" aria-label=${`${c.chooseLabel}: ${i.name}`} @click=${() => c.choose(i)}>${c.chooseLabel}</button>`
+      : nothing;
+  return html`<li class="att-row tone-${cantTone(list)} cant-row">
+    <div class="att-main">
+      <button class="att-hit" aria-haspopup=${single ? "dialog" : nothing} aria-expanded=${single ? nothing : c.open ? "true" : "false"}
+        @click=${() => (single ? c.show(single) : c.toggle())}>
+        <span class="status-icon">${icon(CANT_CHECK_ICON)}</span>
+        <span class="att-text">
+          <span class="att-name">${c.name(cs.line(cantNames(list)))}</span>
+          <span class="att-sum">${sum}</span>
+        </span>
+        ${single ? nothing : icon(c.open ? ICONS.chevronUp : ICONS.chevronDown, "icon chev")}
+      </button>
+      ${single
+        ? html`<div class="att-actions">
+            ${choose(single, "btn outline sm")}
+            ${c.ignore(single, 0)}
+            <button class="icon-btn" aria-haspopup="dialog" @click=${() => c.show(single)} title=${c.details} aria-label=${`${c.details}: ${single.name}`}>${icon(ICONS.chevronRight)}</button>
+          </div>`
+        : nothing}
+    </div>
+    ${!single && (c.open || c.ghosts.length)
+      ? html`<ul class="dev-list cant-list">${list
+          .filter((i) => !ghostOf(i))
+          .map((i, n) => {
+            const when = c.time(cantCheckSince(i.w));
+            return html`<li>
+              ${icon(CANT_CHECK_ICON)}
+              <button class="link" aria-haspopup="dialog" @click=${() => c.show(i)}>${c.name(i.name)}</button>
+              <span class="ds">${when ? cs.since(when) : ""}</span>
+              <span class="acts">${choose(i, "btn text sm")}${c.ignore(i, n)}</span>
+            </li>`;
+          })}${c.ghosts.map((g) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${c.ghost(g)}</li>`)}</ul>`
+      : nothing}
+  </li>`;
+}
+
+/** The line's name may take two lines: "… can't check" is the news and must never be cut off. */
+export const cantCheckStyles = css`
+  .cant-list li .acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .cant-row .att-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+`;

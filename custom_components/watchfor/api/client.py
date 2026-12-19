@@ -725,6 +725,13 @@ class WatchForClient:
         # 201: this POST made the home; 200: this install's home existed.
         return replace(Home.from_api(data), created=status == 201)
 
+    async def list_homes(self, *, max_items: int = 200) -> list[Home]:
+        """The organization's homes (``GET /homes``), newest first."""
+        return [
+            Home.from_api(row)
+            async for row in self._paginate("/homes", {}, max_items=max_items)
+        ]
+
     async def get_home(self, home_id: str) -> Home:
         """Read one home (``GET /homes/{id}``)."""
         return Home.from_api(

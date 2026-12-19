@@ -19,6 +19,8 @@ export interface WfIncident {
   title?: string | null;
   monitor_id?: string | null;
   monitor_name?: string | null;
+  /** 0.7+: the alert rule's name; in home mode it is the check's (a watch's incidents on the home's monitor). */
+  rule_name?: string | null;
   severity?: string | null;
   acknowledged?: boolean | null;
   started_at?: string | null;
@@ -155,6 +157,10 @@ export interface WfWatch {
   pending_until?: string | null;
   /** 0.6.5+, a home's watch: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
   check_names?: string[] | null;
+  /** 0.7+: a Safety watch (leak, smoke, a door): the card nudges about it first. */
+  safety?: boolean | null;
+  /** 0.7+: every sensor it checks can't report (outside a start or a planned outage), each since when and how many watches check it. */
+  cant_check?: { entity_id: string; name: string; since?: string | null; watches?: number | null }[] | null;
   /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
   gone_mode?: string | null;
   fix_url?: string | null;
@@ -254,6 +260,8 @@ export interface WfEntry {
   homes_unavailable?: boolean | null;
   /** 0.7+: this connection can't add the home (403: a member, a read scope, a "this home only" key of another install); Repairs offers Reconnect. */
   home_blocked?: boolean | null;
+  /** 0.7+: other homes in the organization with a problem (never shown here), and the Homes page; null: none. */
+  other_homes?: { problems: number; url: string } | null;
   /** 0.6.5+: integrations Device health can't reach for a long time (a gentle nudge, never an alert). */
   long_offline?: WfLongOffline[] | null;
   /** 0.6.7+: "Administrators only" and this user isn't one: monitors, hosts and incidents are left out. */
@@ -318,6 +326,8 @@ export interface WfHaHost {
   } | null;
   /** The sensors' entity ids by key (host_cpu, host_memory, host_disk, host_disk_free, host_database). */
   sensors?: Record<string, string | null> | null;
+  /** One of the home's checks in WatchFor now (registered, not off): Home health counts it. */
+  check?: boolean | null;
 }
 
 /** 0.6.5+: an integration whose device has been out of reach for long (Device health's "remove it or fix it?"). */

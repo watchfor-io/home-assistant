@@ -114,7 +114,12 @@ for (const [access, why] of [["home_only", "The WatchFor connection can change o
   const page = await open("tiles", "&access=home_only");
   const booking = page.locator("watchfor-monitor-card >> nth=1");
   check("limited tile: no Acknowledge", (await booking.getByRole("button", { name: /Acknowledge/ }).count()) === 0);
-  check("limited tile: the lock says why", (await booking.locator(".incident .access-note").getAttribute("title")) === "The WatchFor connection can change only this home.");
+  const lock = booking.locator(".incident .access-note");
+  check("limited tile: the lock says why", (await lock.getAttribute("title")) === "The WatchFor connection can change only this home.");
+  check("…a keyboard reaches it, read out as its words", (await lock.getAttribute("tabindex")) === "0" && (await lock.getAttribute("role")) === "img" && (await lock.getAttribute("aria-label")) === "The WatchFor connection can change only this home.");
+  await page.keyboard.press("Tab");
+  await lock.focus();
+  check("…with a ring when focused from the keyboard", await lock.evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).boxShadow !== "none"));
   const full = await open("tiles");
   check("full access tile: Acknowledge as before", (await full.locator("watchfor-monitor-card >> nth=1").getByRole("button", { name: /Acknowledge/ }).count()) === 1);
   await page.close();

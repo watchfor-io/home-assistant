@@ -26,19 +26,19 @@ const tiles = () => card(3).locator("button.mtile").count();
 
 const headline = (await card(0).locator(".headline").textContent()) ?? "";
 check("hero headline names the problem and its incident", /1 problem: Device health — 23 devices offline · 3 low batteries · incident open, acknowledged/.test(headline), headline);
-// 0.7, one mode: the failing watch has no incident of its own (the home's monitor has it), so the pulse is red.
-check("status pulse is red with a text label", (await card(0).locator(".pulse.s-problem").getAttribute("aria-label")) === "Problem");
-check("open incidents list shows the incident, its source (the home's monitor) and state", /Monitors › Maple Street/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
+// 0.7: the home's incident is the failing watch's (its rule carries the check's name), acknowledged: calm amber.
+check("status pulse is calm amber with a text label", (await card(0).locator(".pulse.s-warning").getAttribute("aria-label")) === "Needs attention");
+check("open incidents list shows the incident, its source (the home · the watch) and state", /Maple Street · Device health/.test((await card(1).locator(".inc-row").textContent()) ?? "") && !/Monitors ›/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
 const all = await tiles();
-check("all 38 monitors as tiles (the home's own monitor too: nothing folded)", all === 38, String(all));
+check("all 37 monitors as tiles (the home's own monitor is Home health, never a tile)", all === 37, String(all));
 
 // KPI filter: a tile shows its whole domain, problems first; other panels step aside
 const kpi = card(0).getByRole("button", { name: /^Monitors/ });
 await kpi.click();
 await page.waitForTimeout(150);
 check("KPI pressed", (await kpi.getAttribute("aria-pressed")) === "true");
-check("KPI 'Monitors' shows all 38 monitors", (await tiles()) === all, String(await tiles()));
-check("…with a plain count", /38 monitors · 3 need attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""));
+check("KPI 'Monitors' shows all 37 monitors", (await tiles()) === all, String(await tiles()));
+check("…with a plain count", /37 monitors · 2 need attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""));
 check("…and hides home health, servers and incidents (no 'Nothing matches')", (await card(2).locator("button.wtile").count()) === 0 && (await card(4).locator(".hrow").count()) === 0 && (await card(1).locator(".inc-row").count()) === 0);
 check("no 'Nothing matches' anywhere", !/Nothing matches/.test(await page.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.textContent ?? "").join(" "))));
 await kpi.click();
@@ -155,7 +155,7 @@ check("pin stored in HA user data", JSON.stringify(saved) === '["site"]', JSON.s
 const hit = card(2).locator("button.att-hit").first();
 check("Device health starts expanded", (await hit.getAttribute("aria-expanded")) === "true");
 check("…listing all 26 problems from the integration", (await card(2).locator(".dev-list li").count()) === 26);
-check("…the home's monitor carries the incident badge (a watch has none of its own)", /Incident open\s·\sAcknowledged/.test((await card(2).locator(".att-row", { hasText: "Maple Street" }).first().textContent()) ?? "") && !/Incident open/.test((await card(2).locator(".att-row").first().textContent()) ?? ""));
+check("…with its incident badge (the home's incident is this watch's)", /Incident open\s·\sAcknowledged/.test((await card(2).locator(".att-row").first().textContent()) ?? "") && (await card(2).locator(".att-row", { hasText: "Maple Street" }).count()) === 0);
 await hit.click();
 check("…and collapses", (await hit.getAttribute("aria-expanded")) === "false");
 

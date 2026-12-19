@@ -149,6 +149,12 @@ STATE_PAUSED: Final = "paused"
 # refresh only, no change reports (fixtures README §9).
 QUIET_STATES: Final = (STATE_PAUSED, STATE_WAITING_FOR_SLOT)
 CHECKS_NOT_PRIVATE: Final = "checks_not_private"
+# WatchFor's rules for the home itself (lib/homes/alert-settings.ts): its
+# liveness ("the home went silent") and the safety net when reports stop.
+HOME_ALIVE_RULES: Final = (
+    "Home Assistant unreachable",
+    "Home Assistant: checks not reporting",
+)
 STATE_WAITING_FIRST_REPORT: Final = "waiting_first_report"
 # A report delivered while the home waits for its first one: WatchFor makes
 # it active right after, so the state shown is asked again this soon (not a
@@ -2364,6 +2370,13 @@ class HomeChannel:
             return {"host_unavailable": host.unavailable} if host.unavailable else {}
         return {"host": replace(reading, limits=host.limits)}
 
+    def host_reported(self) -> bool:
+        """WatchFor gets host resources as a check now (registered, not off)."""
+        host = getattr(self.manager, "host", None)
+        return bool(
+            self.active and host is not None and host.enabled and self._extra_defs()
+        )
+
     def _not_judged_yet(self) -> str:
         """Why a watch has no verdict yet: Home Assistant just started, else new."""
         return "starting" if self.manager.booted_at is not None else "first_check"
@@ -2432,6 +2445,10 @@ class HomeChannel:
             names = [defs[k].registration()["name"] for k in group if k in defs]
             if names:
                 result[runner_key] = names
+        # 0.7: "Home Assistant online" is the home's own liveness: WatchFor's
+        # rules for it are fixed words (never a check's name), so its
+        # incidents (the home went silent) show on that watch too.
+        result[PRESET_ALIVE] = list(HOME_ALIVE_RULES)
         return result
 
 

@@ -471,6 +471,8 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "delete_maintenance_window": AsyncMock(return_value=None),
         "list_diagnostics": AsyncMock(return_value={}),
         "run_diagnostic": AsyncMock(return_value={"success": False}),
+        # 0.7: the organization's homes (none other: nothing is another home's).
+        "list_homes": AsyncMock(return_value=[]),
         # Homes: this install's home exists (one mode, 0.7.0).
         "create_home": AsyncMock(side_effect=lambda *a, **k: make_home()),
         "get_home": AsyncMock(side_effect=lambda *a, **k: make_home()),

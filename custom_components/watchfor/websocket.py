@@ -35,6 +35,7 @@ from .extras import TIP_IDS, upcoming_maintenance
 from .history import async_get_history, async_watch_incidents
 from .host_sensor import host_sensor_ids
 from .latest import async_get_latest
+from .other_homes import other_homes_line
 from .silenced import silenced_payload
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 
@@ -325,6 +326,10 @@ def build_entry_payload(
                 "title": describe.incident_title(lang, incident),
                 "monitor_id": incident.monitor_id,
                 "monitor_name": incident.monitor_name,
+                # 0.7: the alert rule's name. In home mode the rules carry the
+                # checks' names, so the card finds a watch's incidents (and
+                # whether someone acknowledged them) on the home's monitor.
+                "rule_name": incident.rule_name,
                 "severity": incident.severity,
                 "acknowledged": incident.status == "acknowledged",
                 "started_at": incident.started_at.isoformat()
@@ -346,10 +351,15 @@ def build_entry_payload(
         # offers to reconnect).
         "home_blocked": runtime.heartbeats.home.blocked,
         "access": runtime.access,
+        # 0.7: other homes in the organization with a problem (their checks
+        # are never shown here): how many, and the Homes page. None: none.
+        "other_homes": other_homes_line(data, client),
         # 0.7: the machine Home Assistant runs on (the Host tile and dialog).
         "host": {
             **runtime.heartbeats.host.card(),
             "sensors": host_sensor_ids(hass, runtime.organization_id),
+            # One of the home's checks in WatchFor (Home health counts it).
+            "check": runtime.heartbeats.home.host_reported(),
         },
         # 0.5.0: Zigbee2MQTT's Availability is off and a sensor here would
         # miss it (the card's calm tip); None when there's nothing to offer.
@@ -413,6 +423,7 @@ _HIDDEN: Final[dict[str, Any]] = {
     "monitors_total": 0,
     "monitors_truncated": False,
     "expiry_pending": 0,
+    "other_homes": None,
 }
 _HIDDEN_LISTS: Final = ("expiring", "monitors", "incidents", "hosts")
 

@@ -264,7 +264,7 @@ export class WatchforHostDialog extends LitElement {
       ${admin || view.host.hardware_page
         ? html`<footer>
             ${admin && this._onLimits ? html`<button class="btn outline" @click=${this._limits}>${hs.changeLimits}</button>` : nothing}
-            ${view.host.hardware_page ? html`<button class="btn outline" @click=${this._hardware}>${hs.openInHa}${icon(ICONS.open, "icon sm")}</button>` : nothing}
+            ${view.host.hardware_page ? html`<button class="btn outline" @click=${this._hardware}>${icon(ICONS.ha)}${hs.openInHa}</button>` : nothing}
           </footer>`
         : nothing}
     </div>`;
@@ -410,11 +410,6 @@ export class WatchforHostDialog extends LitElement {
         gap: 8px;
         padding: 12px 24px 20px;
         border-top: 1px solid var(--wf-divider);
-      }
-      footer .icon.sm {
-        width: 16px;
-        height: 16px;
-        margin-inline-start: 6px;
       }
       @media (max-width: 480px) {
         dialog {

@@ -1,7 +1,7 @@
 /* Pure view-model logic: normalising, classifying, filtering, sorting, summarising. No DOM. */
 
 import { notWatched } from "./access";
-import { formatPercent } from "./format";
+import { formatPercent, toMillis } from "./format";
 import { goneStrings } from "./gone-i18n";
 import type { Strings } from "./i18n";
 import type {
@@ -12,6 +12,7 @@ import type {
   StatusPayload,
   WfEntry,
   WfHost,
+  WfIncident,
   WfMonitor,
   WfWatch,
 } from "./types";
@@ -113,6 +114,33 @@ export interface WatchItem extends ItemBase {
   kind: "watches";
   w: WfWatch;
   watchState: "ok" | "failing" | "unknown";
+  /**
+   * 0.7: its open incident on the home's monitor (matched by rule name: WatchFor names a check's rule after the
+   * check). Items built by hand may leave it out.
+   */
+  incident?: OpenIncident | null;
+  /** 0.7: the ids of its open incidents on the home's monitor. */
+  incidentIds?: (string | number)[];
+}
+
+/** The names a watch's rules carry in WatchFor (its checks, and "<check>: sensors gone"). */
+export function watchRuleNames(checkNames: readonly unknown[] | null | undefined): Set<string> {
+  const names = (checkNames ?? []).filter((n): n is string => typeof n === "string" && !!n);
+  return new Set(names.flatMap((n) => [n, `${n}: sensors gone`]));
+}
+
+/** A home's open incidents on its own monitor (none when the home has no monitor yet). */
+export function homeIncidents(entry: WfEntry): WfIncident[] {
+  const home = entry.home?.monitor_id;
+  return home ? (entry.incidents ?? []).filter((x) => !!x && x.monitor_id === home) : [];
+}
+
+/** Of a watch's incidents, the one its row acts on: the newest nobody acknowledged, else the newest. */
+function pickIncident(list: WfIncident[]): OpenIncident | null {
+  if (!list.length) return null;
+  const newest = (a: WfIncident, b: WfIncident) => (toMillis(b.started_at ?? null) ?? 0) - (toMillis(a.started_at ?? null) ?? 0);
+  const x = [...list].sort((a, b) => Number(!!a.acknowledged) - Number(!!b.acknowledged) || newest(a, b))[0]!;
+  return { id: x.id, title: x.title ?? null, started_at: x.started_at ?? null, acknowledged: !!x.acknowledged, severity: x.severity ?? null, url: x.url ?? null };
 }
 
 /**
@@ -120,7 +148,9 @@ export interface WatchItem extends ItemBase {
  * the home monitor's, listed in its Details by the names of its checks.
  */
 export function itemIncident(i: Item): OpenIncident | null {
-  return i.kind === "monitors" ? (i.m.open_incident ?? null) : null;
+  if (i.kind === "monitors") return i.m.open_incident ?? null;
+  if (i.kind === "watches") return i.incident ?? null;
+  return null;
 }
 export type Item = MonitorItem | HostItem | WatchItem;
 
@@ -188,12 +218,21 @@ export function hostItem(entryId: string, h: WfHost): HostItem {
   };
 }
 
-export function watchItem(entryId: string, w: WfWatch): WatchItem {
+export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident[] = []): WatchItem {
   const watchState = normalizeWatchState(w.state);
-  // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch set to critical);
-  // low batteries, a door left open or backups are warnings → amber. Older integrations send no severity: red.
-  const critical = w.severity === undefined || w.severity === null || w.severity === "critical";
+  // 0.7: its incidents are the home monitor's whose rule carries one of its checks' names.
+  const names = watchRuleNames(w.check_names);
+  const own = names.size ? home.filter((x) => !!x.rule_name && names.has(x.rule_name)) : [];
+  const incident = pickIncident(own);
+  // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch set to critical,
+  // a critical incident nobody acknowledged); low batteries, a door left open or backups are warnings → amber.
+  // Older integrations send no severity: red.
+  const critical =
+    w.severity === undefined || w.severity === null || w.severity === "critical" || (!!incident && !incident.acknowledged && incident.severity === "critical");
   let severity: Severity = watchState === "failing" ? (critical ? "problem" : "warning") : watchState === "ok" ? "ok" : "neutral";
+  // OK at home but its WatchFor incident still open → needs attention (acknowledge/resolve; the integration polls
+  // WatchFor again shortly after a watch turns OK, so this is brief when WatchFor closes it).
+  if (severity !== "problem" && incident) severity = "warning";
   // 0.5.0: a sensor gone from Home Assistant always needs someone to decide (also with "notification only").
   if ((severity === "ok" || severity === "neutral") && (w.sensors_gone?.length ?? 0) > 0) severity = "warning";
   return {
@@ -209,6 +248,8 @@ export function watchItem(entryId: string, w: WfWatch): WatchItem {
     url: null,
     w,
     watchState,
+    incident,
+    incidentIds: own.map((x) => x.id),
   };
 }
 
@@ -230,9 +271,12 @@ export function collectItems(payload: StatusPayload | undefined, opts: FilterOpt
     if (!entry || typeof entry !== "object") continue;
     if (opts.entryId && entry.entry_id !== opts.entryId) continue;
     const monitors = Array.isArray(entry.monitors) ? entry.monitors : [];
+    // 0.7: the home's own monitor is Home Assistant online and its checks: Home health, never a monitor tile
+    // (WatchFor's Monitors list leaves homes out too).
+    const homeMonitor = entry.home?.monitor_id || null;
     if (opts.show.includes("monitors")) {
       for (const m of monitors) {
-        if (!m || !m.id) continue;
+        if (!m || !m.id || m.id === homeMonitor) continue;
         if (tags.length) {
           const mt = Array.isArray(m.tags) ? m.tags.map((x) => String(x).toLowerCase()) : [];
           if (!tags.some((t) => mt.includes(t))) continue;
@@ -245,7 +289,8 @@ export function collectItems(payload: StatusPayload | undefined, opts: FilterOpt
       for (const h of entry.hosts) if (h && h.id) out.push(hostItem(entry.entry_id, h));
     }
     if (opts.show.includes("watches") && Array.isArray(entry.watches)) {
-      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w));
+      const home = homeIncidents(entry);
+      for (const w of entry.watches) if (w && w.id) out.push(watchItem(entry.entry_id, w, home));
     }
   }
   return out;
@@ -433,7 +478,8 @@ export function issueText(i: Item, t: Strings, numberLocale?: string, language?:
     if (i.status === "degraded") return t.issueDegraded(i.name);
     return i.name;
   }
-  return i.watchState === "failing" ? t.issueFailing(i.name) : i.name;
+  if (i.watchState === "failing") return t.issueFailing(i.name);
+  return itemIncident(i) ? t.issueIncident(i.name) : i.name;
 }
 
 export function summarize(

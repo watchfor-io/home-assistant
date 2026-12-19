@@ -169,7 +169,7 @@ export function demoEntries(scenario) {
       ],
     });
     const incidents = [
-      { id: 4890, monitor_id: "home", monitor_name: "Maple Street", title: "Devices offline", acknowledged: false, severity: "warning", started_at: iso(t - 18 * MIN), reason: "Offline devices (2): Samsung Q77AA 75 TV unavailable, Kitchen plug unavailable" },
+      { id: 4890, monitor_id: "home", monitor_name: "Maple Street", title: "Devices offline", rule_name: "Devices offline", acknowledged: false, severity: "warning", started_at: iso(t - 18 * MIN), reason: "Offline devices (2): Samsung Q77AA 75 TV unavailable, Kitchen plug unavailable" },
     ];
     return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: 1, incidents, monitors, hosts, watches, home }];
   }
@@ -202,12 +202,15 @@ export function demoEntries(scenario) {
     g.open_incident = { ...g.open_incident, severity: "warning" };
     watches[4].severity = "warning";
     const incidents = [
-      { id: 4823, monitor_id: "home", monitor_name: "Maple Street", title: "Garage battery", acknowledged: false, severity: "warning", started_at: iso(t - 9 * MIN), reason: "Garage door sensor battery at 12 % (alert below 20 %)" },
+      { id: 4823, monitor_id: "home", monitor_name: "Maple Street", title: "Garage battery", rule_name: "Garage battery", acknowledged: false, severity: "warning", started_at: iso(t - 9 * MIN), reason: "Garage door sensor battery at 12 % (alert below 20 %)" },
     ];
     return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: 1, incidents, monitors, hosts, watches, home }];
   }
   const open = monitors.filter((m) => m.open_incident).length;
-  return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: open, monitors, hosts, watches, home }];
+  // 0.7: the home's open incidents, with their rule's name (the check's): its watch shows them.
+  const hm = monitors.find((m) => m.id === "home")?.open_incident;
+  const incidents = hm ? [{ id: hm.id, monitor_id: "home", monitor_name: "Maple Street", title: hm.title, rule_name: hm.title, acknowledged: !!hm.acknowledged, severity: hm.severity ?? "warning", started_at: hm.started_at, reason: null }] : [];
+  return [{ entry_id: "entry_demo", organization: ORG, updated_at: iso(t - 35_000), open_incidents: open, incidents, monitors, hosts, watches, home }];
 }
 
 const WORDS = ["Store", "Checkout", "Search", "Login", "Images", "Catalog", "Payments", "Status", "Docs", "Mail", "VPN", "Edge"];
@@ -350,7 +353,7 @@ export function ownerEntries(variant = "") {
   watches[0].alert_after_s = 300;
   for (const w of watches.slice(1)) Object.assign(w, { last_ping_at: iso(t - 4 * MIN), ping_every_s: 600, alert_after_s: null });
   let incidents = [
-    { id: 5101, title: "Devices offline", monitor_id: "home", monitor_name: "Maple Street", severity: "warning", acknowledged: true, started_at: iso(t - 7 * MIN), reason: null, url: "https://watchfor.io/dashboard/organization/incidents/5101" },
+    { id: 5101, title: "Devices offline", rule_name: "Devices offline", monitor_id: "home", monitor_name: "Maple Street", severity: "warning", acknowledged: true, started_at: iso(t - 7 * MIN), reason: null, url: "https://watchfor.io/dashboard/organization/incidents/5101" },
   ];
   // 0.6.0+: the home in WatchFor (its monitor holds the incidents of its checks).
   sysFields = { home: { state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "home", last_report_at: iso(t - 40_000), over_limit: [], check_limit: 64 } };
@@ -454,6 +457,68 @@ export function ownerEntries(variant = "") {
         ? { ...w, state: "unknown", reason: "Can't report right now (1): a sensor", problems: 0, items: [], pending: "sensors_unavailable" }
         : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
+  }
+  if (variant.startsWith("homeinc")) {
+    // 0.7, home mode: the watches' incidents are the home monitor's, one rule per check named after it.
+    // homeinc: Device health's incident acknowledged; -open: nobody has; -nomatch: a rule no watch has (unchanged).
+    const DEV = ["Devices offline", "Batteries low", "Batteries critical"];
+    const rule = variant === "homeinc-nomatch" ? "Garage door left open" : DEV[0];
+    const acked = variant === "homeinc" || variant === "homeinc-others";
+    const inc = { id: 5101, title: rule, rule_name: rule, monitor_id: "mon-home", monitor_name: "Linden Cottage", severity: "warning", acknowledged: acked, started_at: iso(t - 7 * MIN), reason: null, url: "https://watchfor.io/dashboard/organization/incidents/5101" };
+    incidents = [inc];
+    // No monitor per watch: the home's own (Home Assistant online and every check) is one, never a tile.
+    mlist = [
+      // (one mode's demo home monitor "home" is replaced by this one).
+      ...mlist.filter((m) => m.id !== "hb-devices" && m.id !== "home"),
+      mon({ id: "mon-home", name: "Linden Cottage", type: "heartbeat", target: "/p/home", status: "degraded", response_time_ms: null, uptime_pct_30d: 99.4, tags: ["home-assistant"],
+        open_incident: { id: inc.id, title: inc.title, started_at: inc.started_at, acknowledged: acked, severity: "warning" } }),
+    ];
+    watchList = watches.map((w) => ({
+      ...w,
+      monitor_id: null,
+      ...(w.id === "alive" ? {} : { check_names: w.id === "device_health" ? DEV : [w.name] }),
+      ...(w.id === "device_health" ? { severity: "warning" } : {}),
+    }));
+    sysFields = { ...sysFields, home: { mode: "home", state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "mon-home" } };
+    // -others: two other homes in the organization have a problem (the integration leaves their checks out).
+    if (variant === "homeinc-others") sysFields.other_homes = { problems: 2, url: "https://watchfor.io/dashboard/organization/homes" };
+  }
+  if (variant.startsWith("cantcheck")) {
+    // 0.7 (seen on a real home): watches whose sensors have been unavailable for a while: they can't check.
+    // cantcheck: two Safety watches (one still holding "OK") and the freezer; -start: Home Assistant just started
+    // (nothing listed yet); -blip: unavailable 2 min; -one: only the freezer; -problem: and a real problem.
+    incidents = [];
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
+    exp = [];
+    const ago = (min) => iso(t - min * 60_000);
+    const blip = variant === "cantcheck-blip";
+    const start = variant === "cantcheck-start";
+    // -old: since yesterday (the time comes with its date, as the owner saw it after midnight).
+    const old = variant === "cantcheck-old";
+    // [id, name, minutes, watches that check it (the leak sensor: two)].
+    const listed = (rows) => (start ? [] : rows.map(([id, name, min, uses = 1]) => ({ entity_id: id, name, since: ago(blip ? 2 : old ? min + 26 * 60 : min), watches: uses })));
+    const unavailable = { state: "unknown", reason: "Can't report right now (1): a sensor", problems: 0, items: [], pending: "sensors_unavailable" };
+    watchList = [...watches, W("freezer", "Freezer too warm", "custom")].map((w) => {
+      const base = { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [], safety: ["water", "smoke", "door"].includes(w.id) };
+      if (w.id === "device_health" && variant === "cantcheck-problem") return { ...w, safety: false };
+      if (variant === "cantcheck-one" && w.id !== "freezer") return base;
+      if (w.id === "water") return { ...base, ...unavailable, cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
+      // Still holding what WatchFor was told last ("OK"): it can't check all the same.
+      if (w.id === "door") return { ...base, reason: "Can't report right now (2): Front door, Back door", cant_check: listed([["binary_sensor.front_door_contact", "Front door", 7], ["binary_sensor.back_door_contact", "Back door", 8]]) };
+      if (w.id === "freezer") return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]) };
+      return base;
+    });
+    // Sensors ignored earlier: one until it reports again, one for good (Ignored & paused, each with its way back).
+    sysFields = {
+      ...sysFields,
+      silenced: {
+        rows: [
+          { group: "muted", kind: "sensor", key: "sns:binary_sensor.attic_smoke", name: "Attic smoke sensor", action: "unsnooze_sensor", id: "binary_sensor.attic_smoke", until: "until_online", since: ago(90), stale: false },
+          { group: "ignored", kind: "sensor", key: "exs:sensor.old_fridge_temperature", name: "Old fridge temperature", action: "unignore_sensor", id: "sensor.old_fridge_temperature", since: ago(3 * 1440), stale: false },
+        ],
+        reminder: null,
+      },
+    };
   }
   if (variant === "allclear-many") {
     const more = ["Freezer temperature", "Fridge door", "Garage door", "Basement humidity", "Front door lock", "Washing machine", "Attic smoke", "Boiler pressure", "Solar inverter", "Aquarium heater"];
@@ -734,6 +799,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // "Ignore" in the harness: the reload drops the lines (Undo puts them back); the last one
   // gone, Home Assistant reports OK and WatchFor closes the incident a moment later.
   let ignoredLines = [];
+  // 0.7: watches whose unavailable sensors were ignored, and how they were (for Undo).
+  const ignoredWatches = new Map();
   // 0.6.5: a failing integration ignored (for good, until it's back, for 24 h): it leaves every watch.
   const applyEntryIgnore = (changes) => {
     const id = changes.exclude_config_entry ?? changes.snooze_config_entry;
@@ -860,6 +927,25 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
           entries = JSON.parse(JSON.stringify(entries));
           setTimeout(() => listeners.forEach((l) => l()), 300);
           return new Promise((res) => setTimeout(() => res({ changed: ["host_resources"], undo: { restore_if: { host_resources: { expect: {}, value: null } } }, skipped: [] }), 200));
+        }
+        const sensorKey = msg.changes ? ["snooze_sensor", "ignore_sensor", "unsnooze_sensor", "unignore_sensor"].find((k) => k in msg.changes) : undefined;
+        if (msg.type === "watchfor/settings/set" && sensorKey) {
+          // 0.7: a watch's sensors ignored while they can't report (the entry reloads; the watch has nothing to check).
+          const ids = [msg.changes[sensorKey]].flat();
+          const back = sensorKey.startsWith("un");
+          for (const w of entries.flatMap((e) => e.watches ?? [])) {
+            if (back && ignoredWatches.has(w.id) && ignoredWatches.get(w.id).ids.some((id) => ids.includes(id))) {
+              Object.assign(w, ignoredWatches.get(w.id).was);
+              ignoredWatches.delete(w.id);
+            } else if (!back && (w.cant_check ?? []).some((x) => ids.includes(x.entity_id))) {
+              ignoredWatches.set(w.id, { ids, was: { state: w.state, reason: w.reason, pending: w.pending, cant_check: w.cant_check } });
+              Object.assign(w, { state: "unknown", reason: "Nothing to check", pending: "nothing_to_check", cant_check: [] });
+            }
+          }
+          entries = JSON.parse(JSON.stringify(entries));
+          setTimeout(() => listeners.forEach((l) => l()), 600);
+          const undo = back ? { [sensorKey.slice(2)]: ids } : { [`un${sensorKey}`]: ids };
+          return new Promise((res) => setTimeout(() => res({ changed: [sensorKey.includes("snooze") ? "snoozed_sensors" : "ignored_sensors"], undo, skipped: [] }), 150));
         }
         if (msg.type === "watchfor/settings/set") {
           // The list's own lines (0.4.5): each has its way back.
@@ -1065,8 +1151,12 @@ const HOST_SENSORS = {
 };
 
 /** ok: all within limits; disk: 92 % full (a problem); cpu: 96 % for 6 min (past it, not long enough);
- *  none: no source (no tile); off: switched off; denied: Home Assistant can't read them; container: psutil. */
-export function hostFor(kind) {
+ *  none: no source (no tile); off: switched off; denied: Home Assistant can't read them; container: psutil.
+ *  Any of them with "-local" (disk-local): not one of the home's checks in WatchFor. */
+export function hostFor(hostKind) {
+  // "-local": WatchFor doesn't take it as a check (an older server): the card's own information only.
+  const local = hostKind.endsWith("-local");
+  const kind = hostKind.replace(/-local$/, "");
   const t = now();
   const disk = kind === "disk";
   const cpu = kind === "cpu" ? 96.2 : 12.4;
@@ -1092,8 +1182,10 @@ export function hostFor(kind) {
       sampled_at: iso(t - 40_000),
     },
     sensors: { ...HOST_SENSORS },
+    // One of the home's checks in WatchFor (Home health counts it); never while off.
+    check: !local && kind !== "off",
   };
-  if (kind === "none") return { source: null, unavailable: "no_source", enabled: true, status: null, installation: "Home Assistant Core", hardware_page: null, limits: base.limits, verdicts: {}, over_since: {}, reading: null, sensors: {} };
+  if (kind === "none") return { source: null, unavailable: "no_source", enabled: true, status: null, installation: "Home Assistant Core", hardware_page: null, limits: base.limits, verdicts: {}, over_since: {}, reading: null, sensors: {}, check: false };
   if (kind === "denied") return { ...base, unavailable: "permission", verdicts: {}, reading: null };
   // Container or Core: psutil, no Hardware page to open.
   if (kind === "container") return { ...base, source: "psutil", installation: "Home Assistant Container", hardware_page: null };

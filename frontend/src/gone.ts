@@ -7,7 +7,9 @@
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { goneStrings, type GoneStrings } from "./gone-i18n";
-import { navigate, toast } from "./ha";
+import { languageOf, navigate, toast } from "./ha";
+import { cantCheckStrings } from "./cant-check-i18n";
+import { clockTime } from "./format";
 import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
 import type { HomeAssistant, WfCandidate, WfGoneSensor, WfWatch } from "./types";
@@ -16,7 +18,7 @@ type Action = "replace" | "remove" | "wait";
 
 /** Whether a watch has anything for this element to show. */
 export function hasGoneFacts(w: WfWatch): boolean {
-  return !!(w.sensors_gone?.length || w.waiting || w.sensors_off?.length || w.cant_report?.length);
+  return !!(w.sensors_gone?.length || w.waiting || w.sensors_off?.length || w.cant_report?.length || w.cant_check?.length);
 }
 
 /** "Kitchen leak isn't running…" lines: one per integration that keeps sensors from reporting. */
@@ -106,7 +108,8 @@ export class WatchforGone extends LitElement {
    */
   async pickFirst(): Promise<boolean> {
     const w = this.watch;
-    const first = w?.waiting_for?.[0]?.entity_id ?? w?.sensors_gone?.[0]?.entity_id;
+    // 0.7: or the first sensor of a watch that can't check (its sensors unavailable).
+    const first = w?.waiting_for?.[0]?.entity_id ?? w?.sensors_gone?.[0]?.entity_id ?? w?.cant_check?.[0]?.entity_id;
     if (!first || !this._admin) return false;
     if (this._picking !== first) void this._pick(first);
     await this.updateComplete;
@@ -210,6 +213,18 @@ export class WatchforGone extends LitElement {
         </div></div>`,
       )}
       ${lines.map((l) => html`<div class="box tone-warning">${icon(ICONS.devices)}<div class="note">${l}</div></div>`)}
+      ${(w.cant_check ?? []).map((x) => {
+        // 0.7: a sensor that can't report while the watch can't check: since when, and another sensor in its place.
+        const time = clockTime(x.since ?? null, this.hass?.locale) ?? "";
+        return html`<div class="box tone-${w.safety ? "warning" : "neutral"}">${icon("mdi:access-point-network-off")}<div class="grow">
+          <div class="note">${cantCheckStrings(languageOf(this.hass)).sensorSince(x.name, time)}</div>
+          ${this._admin
+            ? html`<div class="acts"><button class="btn outline sm" ?disabled=${!!this._busy} aria-expanded=${this._picking === x.entity_id ? "true" : "false"}
+                @click=${() => (this._picking === x.entity_id ? (this._picking = "") : this._pick(x.entity_id))}>${g.replace}</button></div>
+                ${this._picking === x.entity_id ? this._picker(x.entity_id, x.name) : nothing}`
+            : nothing}
+        </div></div>`;
+      })}
       ${gone.length && !this.compact
         ? html`<a class="note hint" href=${repairsPath(w)} @click=${(ev: Event) => {
             ev.preventDefault();

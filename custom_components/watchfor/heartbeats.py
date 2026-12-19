@@ -58,6 +58,8 @@ from .api import (
     WatchForError,
     WatchForNotFoundError,
 )
+from .cant_check import cant_check_facts, configure_ignored, sensor_uses
+from .catch_up import IncidentCatchUp
 from .const import (
     ALL_PRESETS,
     CONF_ABANDON_DISMISSED,
@@ -289,6 +291,8 @@ class HeartbeatManager:
         self.booted_at = None if hass.state is CoreState.running else dt_util.utcnow()
         # Sensors that left Home Assistant (0.5.0).
         self.gone = GoneSensors(self)
+        # 0.7: a watch turned OK: read WatchFor again soon (its incident closes).
+        self.catch_up = IncidentCatchUp(hass, self._refresh_watchfor)
         # A planned outage (a Zigbee2MQTT restart started from here): until
         # then a new problem isn't reported (the last report stands).
         self.quiet_until: datetime | None = None
@@ -326,6 +330,8 @@ class HeartbeatManager:
                 # Starting: integrations bring their entities late.
                 custom.missing_after += self.restart_grace
             self.gone.configure(custom)
+            # 0.7: sensors ignored while they can't report.
+            configure_ignored(custom, options, self)
             return custom
         if key == PRESET_BACKUPS:
             return BackupEvaluator(self.hass, key, name, options)
@@ -599,6 +605,7 @@ class HeartbeatManager:
         self.safety.stop()
         self.gone.async_stop()
         self.z2m.async_stop()
+        self.catch_up.stop()
         if self._hold_release is not None:
             self._hold_release()
             self._hold_release = None
@@ -779,9 +786,13 @@ class HeartbeatManager:
         changed = runner.result != result or (
             runner.result is not None and runner.result.note != result.note
         )
+        was_ok = runner.shown_ok
         runner.result = result
         if result.ok is not None:
             runner.held_ok = result.ok
+        if was_ok is False and runner.shown_ok is True:
+            # 0.7: WatchFor closes its incident on the report: catch up soon.
+            self.catch_up.watch_ok()
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
             self._sync_stuck(evaluator, now)
@@ -799,6 +810,13 @@ class HeartbeatManager:
             self.gone.home_result(runner, evaluator, result)
         # One report for the whole home: the channel sends it.
         self.home.observe(runner)
+
+    async def _refresh_watchfor(self) -> None:
+        """Read WatchFor again (its incidents), if the entry still runs."""
+        runtime = getattr(self.entry, "runtime_data", None)
+        coordinator = getattr(runtime, "coordinator", None)
+        if coordinator is not None and not self._stopping:
+            await coordinator.async_request_refresh()
 
     def enabled_specs(self) -> dict[str, WatchSpec | None]:
         """Enabled watches by key (None for built-in ones)."""
@@ -1124,6 +1142,8 @@ class HeartbeatManager:
         # The names its checks have in WatchFor (and so its rules), to pick a
         # watch's incidents from the home monitor's (0.6.5).
         names = self.home.check_names() if self.home.active else {}
+        # 0.7: how many watches check each sensor (Ignore is for all of them).
+        uses = sensor_uses(self.runners.values())
         for runner in self.runners.values():
             reason = runner.result.reason if runner.result else None
             if runner.result is not None and runner.result.note:
@@ -1155,6 +1175,9 @@ class HeartbeatManager:
                     **self._scope_facts(runner),
                     **self._backup_facts(runner),
                     **self.gone.facts(runner),
+                    # 0.7: every sensor it checks can't report (and since
+                    # when); whether it is a Safety watch.
+                    **cant_check_facts(self.hass, runner, uses=uses),
                 }
             )
         return result
