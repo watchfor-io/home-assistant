@@ -6,6 +6,26 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ## 0.7.1 — unreleased
 
+### Added
+
+- **Server charts:** click a server for its last 24 hours (or 7 days) of CPU, memory, disk and more, with peaks and times; fetched only when you open it.
+- **Batteries: every battery device in one list.** Device health's tile
+  says "42 batteries · see all", and searching "batteries" (or a battery
+  device's name) opens it too. Lowest first, each with its area, level (or
+  Low/OK for a "battery low" sensor), when it last changed and its state:
+  Low, Critical, Offline (with its last known level), Ignored until replaced
+  or Not checked. Filter (All, Low, Offline, Ignored), search, Ignore or
+  Stop ignoring where it applies, and the device's page one click away
+  (Back returns to the panel). Local only: nothing new leaves the house.
+- **Edit a watch of your own in the dashboard.** "Edit this watch" opens
+  its settings right there: name, sensors, condition, how long, how urgent
+  and what happens when its sensors leave Home Assistant. A state is picked
+  in Home Assistant's own words ("Wet", "Open"), with "Other value…" for
+  anything else; a number shows its unit. The same checks as Configure ›
+  Add a watch; saving keeps the watch's history and any open alert in
+  WatchFor. Anyone can see a watch's settings there; administrators change
+  them.
+
 ### Changed
 
 - **Faster check after a restart.** After Home Assistant restarts, Device
@@ -23,24 +43,6 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   during the wait keeps it. The restart's maintenance window in WatchFor now
   ends as soon as the home's first alive ping gets through, if that is
   before the usual 90 seconds.
-
-### Added
-
-- **Server charts:** click a server for its last 24 hours (or 7 days) of CPU, memory, disk and more, with peaks and times; fetched only when you open it.
-
-### Added
-
-- **Batteries: every battery device in one list.** Device health's tile
-  says "42 batteries · see all", and searching "batteries" (or a battery
-  device's name) opens it too. Lowest first, each with its area, level (or
-  Low/OK for a "battery low" sensor), when it last changed and its state:
-  Low, Critical, Offline (with its last known level), Ignored until replaced
-  or Not checked. Filter (All, Low, Offline, Ignored), search, Ignore or
-  Stop ignoring where it applies, and the device's page one click away
-  (Back returns to the panel). Local only: nothing new leaves the house.
-
-### Changed
-
 - **A held alarm's words follow Home Assistant's language.** "Wet when last
   seen" is worded when it is shown, so a language switch never leaves an
   old-language word behind (also in what WatchFor is told). Smoke, CO and
@@ -50,17 +52,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   names its certificate, the certificate monitor is a line under that row
   ("Its certificate monitor: … — SSL 9 d", one click to its dialog), and the
   Monitors filter counts it once, like the tile and Needs attention.
-
 - **The headline's dot and words never disagree.** A certificate or domain
   expiring within 30 days made the dot amber while the headline said "All
   good"; it now says what is coming up ("1 thing coming up: shop.example —
   certificate expires in 21 days"). "All good" comes only with a green dot.
-
-### Fixed
-
-- A temperature sensor reporting "nan" or "inf" no longer releases a held
-  alarm, and never raises a new one: it is no reading, like "unknown".
-
 - **Wide screens:** Needs attention and Home health share the row 5 : 7
   from about 1600 px, the time of a row stays next to its text, and Home
   health's tiles use the space.
@@ -71,29 +66,19 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   of the tiles above. Needs attention is amber, no longer red, when it lists
   only warnings; the Servers tile turns amber for a server over a limit and
   says so.
-
-### Fixed
-
-- **Recent incidents on a phone:** in a watch's or a monitor's details, an
-  incident's title wraps at words instead of breaking letter by letter
-  ("S y s t e m"); when and how long go under it.
-
 - **Saving the options no longer flashes your entities.** WatchFor's
   sensors, binary sensors, events and switches keep their state while the
   integration reloads: no "unavailable" or "unknown" lines in the logbook,
   and automations don't see a change that didn't happen. Changing only the
   polling interval doesn't reload at all.
 
-### Added
+### Fixed
 
-- **Edit a watch of your own in the dashboard.** "Edit this watch" opens
-  its settings right there: name, sensors, condition, how long, how urgent
-  and what happens when its sensors leave Home Assistant. A state is picked
-  in Home Assistant's own words ("Wet", "Open"), with "Other value…" for
-  anything else; a number shows its unit. The same checks as Configure ›
-  Add a watch; saving keeps the watch's history and any open alert in
-  WatchFor. Anyone can see a watch's settings there; administrators change
-  them.
+- A temperature sensor reporting "nan" or "inf" no longer releases a held
+  alarm, and never raises a new one: it is no reading, like "unknown".
+- **Recent incidents on a phone:** in a watch's or a monitor's details, an
+  incident's title wraps at words instead of breaking letter by letter
+  ("S y s t e m"); when and how long go under it.
 
 ## 0.7.0 — unreleased
 
