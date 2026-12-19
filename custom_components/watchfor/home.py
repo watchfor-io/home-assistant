@@ -2983,22 +2983,31 @@ class HomeChannel:
             ),
         }
 
-    def check_for_rule(self, rule_name: str | None) -> tuple[str, str] | None:
-        """The check a home incident's rule is named after: (key, local name).
+    def check_for_rule(
+        self, rule_name: str | None, check_key: str | None = None
+    ) -> tuple[str, str] | None:
+        """The check a home incident's rule judges: (key, local name).
 
-        WatchFor names its rules after the checks as registered ("<name>",
-        "<name>: sensors gone"). The name said here is Home Assistant's own
-        (the watch's, in its language; a preset's words), as text: never
-        WatchFor's.
+        By the check's key when the rule says it (0.7.2 QA: a rule's name is
+        in the language of the day it was made, so a rename or a language
+        switch lost the match); else by WatchFor's rule names after the
+        checks as registered ("<name>", "<name>: sensors gone"). The name said
+        here is Home Assistant's own (the watch's, in its language; a
+        preset's words), as text: never WatchFor's.
         """
-        if not rule_name:
+        if not rule_name and not check_key:
             return None
         runners = {
             check: runner for runner, check in key_map(self.entry.options).items()
         }
         for key, check in self._defs().items():
-            name = check.registration()["name"]
-            if rule_name not in (name, f"{name}{GONE_RULE_SUFFIX}"):
+            if check_key is not None:
+                if key != check_key:
+                    continue
+            elif rule_name not in (
+                (name := check.registration()["name"]),
+                f"{name}{GONE_RULE_SUFFIX}",
+            ):
                 continue
             runner = self.manager.runners.get(runners.get(key, ""))
             # The watch's own name (never "Watch 3" of private mode); Device

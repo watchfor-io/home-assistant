@@ -81,6 +81,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - An incident's "(since 22:16)" now uses your profile's time format on the
   dashboard ("since 10:16 PM" with a 12-hour clock). Only the display
   changes: what WatchFor stores stays the same.
+- A watch's Recent incidents no longer says "No incidents in the last 30
+  days" beside an open one after you rename the watch or switch Home
+  Assistant's language. Its incidents are matched by the check they belong
+  to, not by their name; so are the WatchFor incident events your
+  automations get.
 
 ## 0.7.1 — unreleased
 

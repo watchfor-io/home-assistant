@@ -1174,7 +1174,11 @@ def incident_event_data(
         runtime is not None
         and incident.monitor_id
         and incident.monitor_id == own_home_monitor(entry.data)
-        and (found := runtime.heartbeats.home.check_for_rule(incident.rule_name))
+        and (
+            found := runtime.heartbeats.home.check_for_rule(
+                incident.rule_name, incident.check_key
+            )
+        )
     ):
         data["check_key"], data["check"] = found
     return data

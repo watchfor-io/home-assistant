@@ -195,17 +195,21 @@ async def async_watch_incidents(
     """A home watch's own incidents, warnings too (0.6.6).
 
     Read from the home monitor's incident list (one read a minute, shared by
-    every watch of the entry) and kept to the rules named after the watch's
-    checks: WatchFor's incidents carry the rule's name, not the check's key.
+    every watch of the entry) and kept to the watch's checks: by the check's
+    key its rule judges (0.7.2 QA: a rule's name is in the language of the
+    day it was made, so after a rename or a language switch the dialog said
+    "No incidents" beside an open one); by the rule's name only for a rule
+    that doesn't say its key.
     """
     runtime = entry.runtime_data
     home = runtime.heartbeats.home
     names = home.check_names().get(watch) if home.active else None
+    keys = set(home.check_keys().get(watch) or ()) if home.active else set()
     # The home's page on this entry's server, never a link from elsewhere.
     all_url = with_query(home.url, tab="incidents")
     if not home.active or not home.monitor_id:
         return {"watch": watch, "supported": False, "incidents": [], "total": 0}
-    if not names:
+    if not names and not keys:
         return {
             "watch": watch,
             "supported": True,
@@ -249,10 +253,14 @@ async def async_watch_incidents(
                 "all_url": all_url,
             }
         cache[entry.entry_id] = (now_mono + TITLES_TTL, listed)
-    wanted = watch_rule_names(names)
+    wanted = watch_rule_names(names or [])
     lang = describe.language(hass)
     mine = sorted(
-        (i for i in listed if i.rule_name in wanted),
+        (
+            i
+            for i in listed
+            if (i.check_key in keys if i.check_key else i.rule_name in wanted)
+        ),
         key=lambda i: i.started_at or datetime.min.replace(tzinfo=UTC),
         reverse=True,
     )

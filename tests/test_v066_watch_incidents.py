@@ -232,3 +232,81 @@ async def test_not_a_home(
     msg = {"type": "watchfor/watch/incidents", "watch": "system_health"}
     answer = (await _ws(client, msg))["result"]
     assert (answer["supported"], answer["incidents"]) == (False, [])
+
+
+def _keyed(incident_id: int, rule: str, metric: str, *, started: str) -> Incident:
+    """A home rule that says the check it judges (its metric), named in some language."""
+    return Incident.from_api(
+        {
+            "id": incident_id,
+            "status": "firing",
+            "severity": "warning",
+            "message": rule,
+            "monitor": {"id": HOME_MONITOR, "name": "Home"},
+            "rule": {"name": rule, "severity": "warning", "metric": metric},
+            "started_at": started,
+        }
+    )
+
+
+async def test_a_watch_finds_its_incidents_by_key_after_a_rename(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """0.7.2 QA: a rule named in another language (or before a rename) is still the watch's.
+
+    Backups' rule was made while Home Assistant spoke Lithuanian
+    ("Atsarginės kopijos"); in English the dialog said "No incidents in the
+    last 30 days" beside the open one. A rule says its check's key: that
+    decides, never a name another check happens to share.
+    """
+    await _setup(hass)
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = [
+        _keyed(
+            7001,
+            "Atsarginės kopijos",
+            "metrics['home.check.backups.problem']",
+            started="2026-12-19T22:16:00Z",
+        ),
+        # Named "Backups" (a rule of another check, by its key): not Backups'.
+        _keyed(
+            7002,
+            "Backups",
+            "metrics['home.check.system_health.problem']",
+            started="2026-12-19T21:00:00Z",
+        ),
+        _keyed(
+            7003,
+            "Atsarginės kopijos: jutikliai dingo",
+            "home.check.backups.gone",
+            started="2026-12-18T08:00:00Z",
+        ),
+    ]
+    client = await hass_ws_client(hass)
+    backups = (
+        await _ws(client, {"type": "watchfor/watch/incidents", "watch": "backups"})
+    )["result"]
+    assert [i["id"] for i in backups["incidents"]] == [7001, 7003]
+    health = (
+        await _ws(
+            client, {"type": "watchfor/watch/incidents", "watch": "system_health"}
+        )
+    )["result"]
+    assert [i["id"] for i in health["incidents"]] == [7002]
+
+    # An incident event names the check by its key too (the blueprints'
+    # "<home>: <check>"), in Home Assistant's words of today.
+    home = hass.config_entries.async_entries("watchfor")[0].runtime_data.heartbeats.home
+    assert home.check_for_rule("Atsarginės kopijos", "backups") == (
+        "backups",
+        "Backups",
+    )
+    assert home.check_for_rule("Backups", "system_health") == (
+        "system_health",
+        "System health",
+    )
+    assert home.check_for_rule("Backups", "no_such_check") is None
+    assert home.check_for_rule(None, None) is None
