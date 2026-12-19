@@ -4,6 +4,8 @@
  * every language says everything (the type requires it).
  */
 
+import { gluedOnce } from "./nbsp";
+
 export interface ServerStrings {
   /** The charts' heading for the range shown. */
   last24h: string;
@@ -294,8 +296,10 @@ const ptBR: ServerStrings = {
 export const SERVER_LANGS: Record<string, ServerStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
 /** The texts in `language` (its base language, else English). */
+
+const glued = gluedOnce<ServerStrings>();
 export function serverStrings(language: string | undefined): ServerStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(SERVER_LANGS).find((k) => k.toLowerCase() === code);
-  return SERVER_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(SERVER_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }

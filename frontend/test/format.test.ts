@@ -91,7 +91,8 @@ describe("numbers", () => {
     expect(formatPercent(undefined)).toBeNull();
     // QA batch 8: a share that rounds to 0 but isn't says so; a real 0 stays.
     expect(formatPercent(0.3, "en", "en")).toBe("< 1%");
-    expect(formatPercent(0.3, "lt", "lt")).toBe("< 1\u00a0%");
+    // QA batch 9: "< 1 %" never wraps, its sign joined to its number too.
+    expect(formatPercent(0.3, "lt", "lt")).toBe("<\u00a01\u00a0%");
     expect(formatPercent(0, "en", "en")).toBe("0%");
   });
   it("maps HA number formats", () => {

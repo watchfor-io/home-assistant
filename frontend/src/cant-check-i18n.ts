@@ -4,6 +4,7 @@
  */
 
 import { plural } from "./plural";
+import { gluedOnce } from "./nbsp";
 
 export interface CantCheckStrings {
   /** The headline for one watch: "Water leak can't check". */
@@ -246,8 +247,10 @@ const ptBR: CantCheckStrings = {
 export const CANT_CHECK_LANGS: Record<string, CantCheckStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
 /** The texts in `language` (its base language, else English). */
+
+const glued = gluedOnce<CantCheckStrings>();
 export function cantCheckStrings(language: string | undefined): CantCheckStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(CANT_CHECK_LANGS).find((k) => k.toLowerCase() === code);
-  return CANT_CHECK_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(CANT_CHECK_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }

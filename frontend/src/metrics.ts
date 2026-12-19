@@ -2,6 +2,7 @@
 
 import type { LatestMetric } from "./data";
 import { formatPercent, formatResponseTime, nf, relativeTime } from "./format";
+import { nb } from "./nbsp";
 import type { Strings } from "./i18n";
 
 export interface MetricView {
@@ -27,18 +28,18 @@ function fixed(v: number, min: number, max: number, numLoc: string | undefined):
 
 function ms(v: number, lang: string, numLoc?: string): string {
   // NTP offsets and the like are fractions of a millisecond and may be negative.
-  if (Math.abs(v) < 10 && !Number.isInteger(v)) return `${fixed(v, 2, 2, numLoc)} ms`;
-  const s = formatResponseTime(Math.abs(v), lang) ?? `${Math.round(Math.abs(v))} ms`;
+  if (Math.abs(v) < 10 && !Number.isInteger(v)) return nb(fixed(v, 2, 2, numLoc), "ms");
+  const s = formatResponseTime(Math.abs(v), lang) ?? nb(Math.round(Math.abs(v)), "ms");
   return v < 0 ? `−${s}` : s;
 }
 
 function bytes(v: number, numLoc?: string): string {
-  if (v < 1024) return `${Math.round(v)} B`;
+  if (v < 1024) return nb(Math.round(v), "B");
   if (v < 1024 * 1024) {
     const d = v < 10 * 1024 ? 1 : 0;
-    return `${fixed(v / 1024, d, d, numLoc)} KB`;
+    return nb(fixed(v / 1024, d, d, numLoc), "KB");
   }
-  return `${fixed(v / 1024 / 1024, 1, 1, numLoc)} MB`;
+  return nb(fixed(v / 1024 / 1024, 1, 1, numLoc), "MB");
 }
 
 export function formatMetric(m: LatestMetric, t: Strings, now: number, lang: string, numLoc?: string): MetricView {

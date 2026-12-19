@@ -7,6 +7,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { plural } from "./plural";
 import { okMark } from "./status-words";
 import type { WfBattery, WfEntry } from "./types";
+import { gluedOnce, NBSP } from "./nbsp";
 
 // 0.7.1 QA: "no_reading" (online, its level not a number: "nan"), never "Offline". Its filter shows only when some
 // battery has it (batteryFilters).
@@ -276,10 +277,12 @@ const LANGS: Record<string, BatteryStrings> = {
 
 export const BATTERY_LANGS = Object.keys(LANGS);
 
+
+const glued = gluedOnce<BatteryStrings>();
 export function batteryStrings(language: string | undefined): BatteryStrings {
   const code = String(language ?? "en");
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code.toLowerCase());
-  return LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }
 
 const STATUSES = new Set<BatteryStatus>(["ok", "low", "critical", "offline", "no_reading", "snoozed", "not_checked"]);
@@ -433,7 +436,7 @@ export function batteryLevel(r: WfBattery, s: BatteryStrings, numLocale?: string
   const tone = r.status === "critical" ? "error" : r.status === "low" ? "warning" : r.status === "ok" ? "success" : "neutral";
   if (typeof r.level === "number" && Number.isFinite(r.level)) {
     const pct = Math.max(0, Math.min(100, r.level));
-    return { text: `${new Intl.NumberFormat(numLocale ?? "en").format(Math.round(r.level))} %`, pct, tone };
+    return { text: `${new Intl.NumberFormat(numLocale ?? "en").format(Math.round(r.level))}${NBSP}%`, pct, tone };
   }
   if (r.binary && typeof r.low === "boolean") return { text: r.low ? s.binaryLow : s.binaryOk, pct: r.low ? 10 : 100, tone };
   return { text: s.noLevel, pct: null, tone };

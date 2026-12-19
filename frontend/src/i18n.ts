@@ -8,6 +8,7 @@ import { pl } from "./lang/pl";
 import { pt } from "./lang/pt";
 import { ptBR } from "./lang/pt-BR";
 import { plural } from "./plural";
+import { gluedOnce } from "./nbsp";
 
 /** Home Assistant language codes the card has strings for ("pt" is Portugal, "pt-BR" Brazil). */
 export type Lang = "en" | "lt" | "de" | "nl" | "fr" | "pl" | "es" | "pt" | "pt-BR";
@@ -1583,6 +1584,9 @@ export function pickLang(language: string | undefined): Lang {
   return Object.prototype.hasOwnProperty.call(DICTS, base) ? (base as Lang) : "en";
 }
 
+const glued = gluedOnce<Strings>();
+
+/** The card's strings in `language`, every count and "just now" in them joined to its unit (nbsp.ts). */
 export function strings(language: string | undefined): Strings {
-  return DICTS[pickLang(language)];
+  return glued(DICTS[pickLang(language)]);
 }

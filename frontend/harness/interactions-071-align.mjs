@@ -9,8 +9,11 @@
 // - a group of chips, labels or buttons never leaves one alone on its last line (it fits, or wraps as whole rows);
 // - a chip is one line, a link's parts ("2 batteries ·" | "see all") whole, a count never a bare 0;
 // - an incident's text keeps 260 px beside its chip and buttons, else they go under it, from the text's left edge
-//   with equal gaps; a chip never sticks out of its panel; nothing overlaps.
-// ALIGN_SHOTS=/path saves a screenshot of every view (light, EN) there; ALIGN_ONLY=view,view narrows the views;
+//   with equal gaps; a chip never sticks out of its panel; nothing overlaps;
+// - a number keeps its unit (QA batch 9): at 390 in English, Lithuanian and German, light and dark, "1 problem",
+//   "Updated 1 min ago", "39 min" and "just now" are joined by a no-break space, on one line ("units").
+// ALIGN_SHOTS=/path saves a screenshot of every view (light, EN) there; ALIGN_ONLY=view,view narrows the views
+// (ALIGN_ONLY=units: only the number-and-unit checks);
 // ALIGN_QUICK=1440,390 runs English, light, at those widths only.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -371,7 +374,88 @@ for (const r of runs) {
   await pg.close();
 }
 
+// ---------------------------------------------------------------- a number keeps its unit (QA batch 9, real HA)
+// "just / now", "1 / min ago", "1 / problem", "39 / Min.": at 390 in English, Lithuanian and German, the hero's
+// headline count, its "Updated 1 min ago" (?qa9=1) or "Updated just now", and a monitor down 39 min are joined
+// by a no-break space and sit on one line.
+const JUST = { en: ["just", "now"], lt: ["ką", "tik"], de: ["gerade", "eben"] };
+// Every number in `el` (through shadow roots) with what follows it, the joint's characters, and whether both ends
+// share a line; and the "just now" phrase the same way.
+const joints = (loc, just) =>
+  loc.evaluate((root, just) => {
+    const out = [];
+    const nodes = [];
+    const walk = (n) => {
+      if (n.nodeType === 3) nodes.push(n);
+      for (const k of n.childNodes ?? []) walk(k);
+      if (n.shadowRoot) walk(n.shadowRoot);
+    };
+    walk(root);
+    const top = (node, i) => {
+      const r = document.createRange();
+      r.setStart(node, i);
+      r.setEnd(node, i + 1);
+      const rect = [...r.getClientRects()].find((x) => x.width > 0);
+      return rect ? Math.round(rect.top + rect.height / 2) : null;
+    };
+    const near = (a, b) => a !== null && b !== null && Math.abs(a - b) < 4;
+    const phrase = new RegExp(`(${just[0]})(\\s+)(${just[1]})`, "giu");
+    for (const node of nodes) {
+      const text = node.data;
+      const el = node.parentElement;
+      if (!el || !el.getClientRects().length) continue;
+      for (const m of text.matchAll(/(\d)(\s+)(?=[\p{L}%°])/gu)) {
+        const a = m.index;
+        const b = m.index + 1 + m[2].length;
+        out.push({ kind: "number", text: text.trim().slice(0, 60), at: text.slice(a, b + 4), joint: [...m[2]].map((c) => c.codePointAt(0).toString(16)).join(","), oneLine: near(top(node, a), top(node, b)) });
+      }
+      for (const m of text.matchAll(phrase)) {
+        const b = m.index + m[1].length + m[2].length;
+        out.push({ kind: "just", text: text.trim().slice(0, 60), at: m[0], joint: [...m[2]].map((c) => c.codePointAt(0).toString(16)).join(","), oneLine: near(top(node, m.index), top(node, b)) });
+      }
+    }
+    return out;
+  }, just);
+const bad = (list) => list.filter((j) => j.joint !== "a0" || !j.oneLine).map((j) => `"${j.at}" in "${j.text}" (joint U+${j.joint}${j.oneLine ? "" : ", split over two lines"})`);
+
+if (!ONLY.length || ONLY.includes("units")) {
+  for (const lang of ["en", "lt", "de"]) {
+    for (const theme of ["light", "dark"]) {
+      const label = `units ${lang} ${theme} 390`;
+      const at = async (q) => {
+        const pg = await browser.newPage({ viewport: { width: 390, height: 1000 } });
+        pg.on("pageerror", (e) => check(`no page errors (${label} ${q})`, false, e.message));
+        await pg.goto(`${base}?view=v2&push=0&scenario=owner&lang=${lang}&theme=${theme}${q}`);
+        await pg.waitForFunction(() => window.__wf?.ready === true);
+        await pg.waitForTimeout(600);
+        return pg;
+      };
+      // "1 problem" (the headline's count), "Updated 1 min ago", "Down · 39 min".
+      let pg = await at("&qa9=1");
+      const head = (await joints(card(pg, 0).locator(".headline").first(), JUST[lang])).filter((j) => j.kind === "number");
+      // Its leading count (the words after it may quote a sensor's own text).
+      const lead = head.filter((j) => /^\d/.test(j.text)).slice(0, 1);
+      check(`${label}: the headline's count is joined to its word ("1 problem")`, lead.length === 1 && lead[0].at.startsWith("1") && !bad(lead).length, bad(lead).join("; ") || JSON.stringify(head.slice(0, 2)));
+      const upd = (await joints(card(pg, 0).locator(".hero .meta").first(), JUST[lang])).filter((j) => j.kind === "number" && j.at.startsWith("1"));
+      check(`${label}: "Updated 1 min ago" keeps "1 min" together`, upd.length > 0 && !bad(upd).length, bad(upd).join("; ") || "not found");
+      const tiles = (await joints(card(pg, 3), JUST[lang])).filter((j) => j.kind === "number" && j.at.startsWith("39"));
+      check(`${label}: a monitor down 39 min keeps "39 min" together`, tiles.length > 0 && !bad(tiles).length, bad(tiles).join("; ") || `${tiles.length} found`);
+      // Every joint the card made on the dashboard holds (a name the user typed keeps its own spaces, and may wrap).
+      const all = [];
+      for (let n = 0; n < 4; n++) all.push(...(await joints(card(pg, n), JUST[lang])));
+      const split = all.filter((j) => j.joint === "a0" && !j.oneLine).map((j) => `"${j.at}" in "${j.text}"`);
+      check(`${label}: no number on the dashboard ends a line with its unit on the next`, !split.length, split.slice(0, 4).join("; "));
+      await pg.close();
+      // "just now", whole.
+      pg = await at("");
+      const just = (await joints(card(pg, 0).locator(".hero .meta").first(), JUST[lang])).filter((j) => j.kind === "just");
+      check(`${label}: "Updated ${JUST[lang].join(" ")}" keeps "${JUST[lang].join(" ")}" together`, just.length > 0 && !bad(just).length, bad(just).join("; ") || "not found");
+      await pg.close();
+    }
+  }
+}
+
 await browser.close();
 server.close();
-console.log(failed ? `${failed} alignment check(s) failed` : "straight and tidy: tiles, baselines, columns, digits, one font, no ragged chips, no overlaps");
+console.log(failed ? `${failed} alignment check(s) failed` : "straight and tidy: tiles, baselines, columns, digits, one font, no ragged chips, no overlaps, numbers with their units");
 process.exitCode = failed ? 1 : 0;

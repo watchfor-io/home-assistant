@@ -7,6 +7,7 @@
 
 import { html, nothing, type TemplateResult } from "lit";
 import { icon, ICONS } from "./icons";
+import { gluedOnce } from "./nbsp";
 import type { WatchItem } from "./model";
 import type { WfEntry } from "./types";
 
@@ -32,10 +33,12 @@ const LANGS: Record<string, AlertsOffStrings> = {
 
 export const ALERTS_OFF_LANGS = Object.keys(LANGS);
 
+const glued = gluedOnce<AlertsOffStrings>();
+
 export function alertsOffStrings(language: string | undefined): AlertsOffStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code);
-  return LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }
 
 /** The note shows only on a problem (failing) of a watch WatchFor won't alert on; never when it is fine. */

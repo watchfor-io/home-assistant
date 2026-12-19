@@ -1290,6 +1290,12 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
     // QA: ?certonly=1, the Shop's own certificate isn't close to expiry (only the certificate monitor is).
     if (qs.get("certonly") === "1") for (const m of e.monitors ?? []) if (m.id === "shop") m.ssl_days_left = 120;
+    // QA batch 9: ?qa9=1, texts that split from their unit on real HA: the hero "Updated 1 min ago", a monitor's
+    // incident open 39 min ("Down · 39 min"; "39 Min." in German). Without it the hero says "Updated just now".
+    if (qs.get("qa9") === "1") {
+      e.updated_at = new Date(Date.now() - 65_000).toISOString();
+      for (const m of e.monitors ?? []) if (m.open_incident) m.open_incident = { ...m.open_incident, started_at: new Date(Date.now() - 39 * 60_000 - 20_000).toISOString() };
+    }
     // 0.7.1, a section's header in each state: ?servers=hot|down|paused, ?monitors=paused (every monitor), ?hold=all
     // (every watch held after a start, nothing judged yet).
     const servers = qs.get("servers");

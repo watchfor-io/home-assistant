@@ -4,6 +4,8 @@
  * back to English instead of failing the build.
  */
 
+import { glueDict } from "./nbsp";
+
 export interface HostStrings {
   /** The tile's title. */
   tile: string;
@@ -494,11 +496,19 @@ const ptBR: Partial<HostStrings> = {
 const LANGS: Record<string, Partial<HostStrings>> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
 /** The texts in `language` (base language, then English, key by key). */
+
+/** Each language's texts over English's, every count in them joined to its unit (nbsp.ts), made once. */
+const glued = new Map<object, HostStrings>();
 export function hostStrings(language: string | undefined): HostStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code);
-  const base = LANGS[exact ?? code.split("-")[0] ?? "en"] ?? {};
-  return { ...en, ...base };
+  const base = LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  let g = glued.get(base);
+  if (!g) {
+    g = glueDict({ ...en, ...base });
+    glued.set(base, g);
+  }
+  return g;
 }
 
 /** Every language's texts, for the tests (same keys as English). */

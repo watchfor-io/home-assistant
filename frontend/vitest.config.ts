@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     environment: "node",
+    // A no-break space joins a number to its unit in the card's texts; the tests compare words (see the file).
+    setupFiles: ["test/setup-words.ts"],
   },
 });

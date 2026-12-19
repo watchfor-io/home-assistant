@@ -10,6 +10,7 @@
 import { statusWords } from "./status-words";
 import { css, html, type TemplateResult } from "lit";
 import { formatPercent, nf } from "./format";
+import { NBSP, nb } from "./nbsp";
 import type { HostStrings } from "./host-i18n";
 import { icon, ICONS } from "./icons";
 import type { HomeAssistant, WfEntry, WfHaHost } from "./types";
@@ -125,8 +126,8 @@ export function gbText(bytes: number | null | undefined, numLoc?: string): strin
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
   const v = bytes / GIB;
   // QA batch 8: never "0 GB" for something that is there: under a tenth says so.
-  if (v > 0 && v < 0.05) return `< ${nf(numLoc, 1, 1).format(0.1)} GB`;
-  return `${nf(numLoc, 0, v < 100 ? 1 : 0).format(v)} GB`;
+  if (v > 0 && v < 0.05) return `<${NBSP}${nb(nf(numLoc, 1, 1).format(0.1), "GB")}`;
+  return nb(nf(numLoc, 0, v < 100 ? 1 : 0).format(v), "GB");
 }
 
 /** QA batch 8: the database's size, "under 1 GB" in words below a gigabyte (its limit is set in whole GB). */
@@ -140,12 +141,12 @@ export function pctText(v: number | null | undefined, numLoc?: string, lang?: st
   return formatPercent(v ?? null, numLoc, lang) ?? statusWords(lang).noReport;
 }
 
-/** "15 min", "1 h", "1 h 30 min" ("" for at once). */
+/** "15 min", "1 h", "1 h 30 min" ("" for at once): one value, never wrapped inside. */
 export function holdText(seconds: number): string {
   if (seconds <= 0) return "";
   const m = Math.round(seconds / 60);
-  if (m < 60) return `${Math.max(m, 1)} min`;
-  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+  if (m < 60) return nb(Math.max(m, 1), "min");
+  return m % 60 ? `${nb(Math.floor(m / 60), "h")}${NBSP}${nb(m % 60, "min")}` : nb(m / 60, "h");
 }
 
 /** What is wrong, in a few words: "Disk 92% full", "CPU at 95% · Disk 92% full". */

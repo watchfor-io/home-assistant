@@ -4,6 +4,8 @@
  * ones Configure › Add a watch uses.
  */
 
+import { gluedOnce } from "./nbsp";
+
 export type EditorCondition = "unavailable" | "below" | "above" | "state_is" | "state_not" | "stale" | "attribute_is" | "happens_by";
 export type EditorTrigger = "automation" | "state" | "event";
 export type EditorStaleBasis = "last_reported" | "last_updated" | "last_changed";
@@ -872,8 +874,10 @@ const ptBR: EditorStrings = {
 export const EDITOR_LANGS: Record<string, EditorStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
 /** The texts in `language` (exact, then the base language, then English). */
+
+const glued = gluedOnce<EditorStrings>();
 export function editorStrings(language: string | undefined): EditorStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(EDITOR_LANGS).find((k) => k.toLowerCase() === code);
-  return EDITOR_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  return glued(EDITOR_LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en);
 }

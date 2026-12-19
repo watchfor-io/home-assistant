@@ -7,6 +7,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { safeUrl } from "./ha";
 import { icon } from "./icons";
+import { glue } from "./nbsp";
 import { plural } from "./plural";
 import type { WfEntry } from "./types";
 
@@ -30,7 +31,7 @@ export const OTHER_HOMES_LANGS = Object.keys(LINES);
 export function otherHomesText(language: string | undefined, n: number): string {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(LINES).find((k) => k.toLowerCase() === code);
-  return (LINES[exact ?? code.split("-")[0] ?? "en"] ?? LINES.en!)(n);
+  return glue((LINES[exact ?? code.split("-")[0] ?? "en"] ?? LINES.en!)(n));
 }
 
 /** The organizations' other homes with a problem (summed), and where to see them; null when none. */

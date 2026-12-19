@@ -10,6 +10,7 @@ import { icon, ICONS } from "./icons";
 import { needsAttention, pendingLabel, type Item, type WatchItem } from "./model";
 import type { HomeHealth } from "./overview";
 import { plural } from "./plural";
+import { gluedOnce } from "./nbsp";
 
 export interface StatusWords {
   allOk: string;
@@ -87,10 +88,12 @@ const LANGS: Record<string, StatusWords> = {
 
 export const STATUS_WORD_LANGS = Object.keys(LANGS);
 
+
+const glued = gluedOnce<StatusWords>();
 export function statusWords(language: string | undefined): StatusWords {
   const code = String(language ?? "en");
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code.toLowerCase());
-  return LANGS[exact ?? code.split("-")[0] ?? "en"] ?? LANGS.en!;
+  return glued(LANGS[exact ?? code.split("-")[0] ?? "en"] ?? LANGS.en!);
 }
 
 /** The check mark beside a good state's word (green, decorative: the word says it). */

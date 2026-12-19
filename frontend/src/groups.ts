@@ -1,6 +1,7 @@
 /* Pure helpers for the v2 dashboard: monitor families, watch icons + details, expiries, "since" labels. */
 
 import { toMillis } from "./format";
+import { NBSP } from "./nbsp";
 import type { Strings } from "./i18n";
 import type { StatusPayload, WfMonitor, WfWatch, WfWatchItem } from "./types";
 
@@ -243,7 +244,7 @@ export function parseReason(reason: string, now: number): WatchDetails | null {
         sinceMs = parseLocalTime(u[2]!, now);
       } else if (b && kind === "battery") {
         name = b[1]!;
-        value = `${b[2]} %`;
+        value = `${b[2]}${NBSP}%`;
       } else if (bl) {
         name = bl[1]!;
       }

@@ -4,6 +4,7 @@
  */
 
 import { plural } from "./plural";
+import { glueDict } from "./nbsp";
 
 export interface GoneStrings {
   notInHa: string;
@@ -1554,9 +1555,17 @@ const ptBR: GoneStrings = {
 const LANGS: Record<string, Partial<GoneStrings>> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };
 
 /** The texts in `language` (base language, then English, key by key). */
+
+/** Each language's texts over English's, every count in them joined to its unit (nbsp.ts), made once. */
+const glued = new Map<object, GoneStrings>();
 export function goneStrings(language: string | undefined): GoneStrings {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code);
-  const base = LANGS[exact ?? code.split("-")[0] ?? "en"] ?? {};
-  return { ...en, ...base };
+  const base = LANGS[exact ?? code.split("-")[0] ?? "en"] ?? en;
+  let g = glued.get(base);
+  if (!g) {
+    g = glueDict({ ...en, ...base });
+    glued.set(base, g);
+  }
+  return g;
 }

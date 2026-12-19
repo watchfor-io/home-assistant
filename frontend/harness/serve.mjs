@@ -4,6 +4,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname, join, normalize, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+// The suites read texts with a no-break space as a plain one (see the file).
+import "./plain-text.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // The built card lives in the integration folder, outside the harness root.

@@ -138,6 +138,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - The Zigbee2MQTT tip updates at once after Turn on, Restart now or Not now,
   and when Zigbee2MQTT's own state changes, instead of after the next poll.
 - Batteries: no empty action column for users who aren't administrators.
+- **A number stays with its unit:** "1 min ago", "39 min", "1 problem" and
+  "just now" never break across two lines on a narrow screen, in every
+  language.
 - **Device health no longer leaves out Zigbee2MQTT devices** after Home
   Assistant started while Zigbee2MQTT or its broker was away: it said "1
   device online, no low batteries" while 5 devices couldn't report. It now

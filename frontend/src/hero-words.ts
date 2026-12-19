@@ -5,6 +5,7 @@
  */
 
 import { plural } from "./plural";
+import { gluedOnce } from "./nbsp";
 
 export interface HeroWords {
   /** An acknowledged incident: someone is on it. */
@@ -118,10 +119,12 @@ const LANGS: Record<string, HeroWords> = {
 
 export const HERO_WORD_LANGS = Object.keys(LANGS);
 
+
+const glued = gluedOnce<HeroWords>();
 export function heroWords(language: string | undefined): HeroWords {
   const code = (language ?? "en").toLowerCase();
   const exact = Object.keys(LANGS).find((k) => k.toLowerCase() === code);
-  return LANGS[exact ?? code.split("-")[0] ?? "en"] ?? LANGS.en!;
+  return glued(LANGS[exact ?? code.split("-")[0] ?? "en"] ?? LANGS.en!);
 }
 
 /** A monitor's host ("shop.maplestreet.studio" from "https://shop.maplestreet.studio/x" or "…:443"), lower-case. */

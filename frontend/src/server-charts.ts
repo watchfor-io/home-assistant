@@ -15,6 +15,7 @@
 
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { capitalize, clockTime, formatPercent, nf, numberLocale, percentSuffix, toMillis } from "./format";
+import { NBSP, nb } from "./nbsp";
 import { sinceLabel } from "./groups";
 import { languageOf } from "./ha";
 import { DAY_MS, LINE_H, LINE_W, lineSvg, metricCard, metricCardStyles, NO_LINE, type LinePoint } from "./host-chart";
@@ -283,24 +284,24 @@ export function rateText(bps: number, numLoc?: string): string {
     v /= 1000;
     u++;
   }
-  return `${nf(numLoc, 0, u > 0 && v < 100 ? 1 : 0).format(v)} ${units[u]}`;
+  return nb(nf(numLoc, 0, u > 0 && v < 100 ? 1 : 0).format(v), units[u]!);
 }
 
 /** "640 MB", "1.2 GB" (counted in 1024s and called MB/GB, as Home Assistant does). */
 export function sizeText(bytes: number, numLoc?: string): string {
   const mb = Math.max(0, bytes) / 1024 ** 2;
   // QA batch 8: never "0 MB" for something that is there.
-  if (mb > 0 && mb < 0.05) return `< ${nf(numLoc, 1, 1).format(0.1)} MB`;
-  if (mb < 1024) return `${nf(numLoc, 0, mb < 10 ? 1 : 0).format(mb)} MB`;
+  if (mb > 0 && mb < 0.05) return `<${NBSP}${nb(nf(numLoc, 1, 1).format(0.1), "MB")}`;
+  if (mb < 1024) return nb(nf(numLoc, 0, mb < 10 ? 1 : 0).format(mb), "MB");
   const gb = mb / 1024;
-  return `${nf(numLoc, 0, gb < 100 ? 1 : 0).format(gb)} GB`;
+  return nb(nf(numLoc, 0, gb < 100 ? 1 : 0).format(gb), "GB");
 }
 
 /** A small share with its tenth ("0.8%", "4.2%"), whole from 10 ("12%"): I/O wait. */
 export function finePct(v: number, numLoc?: string, lang?: string): string {
   const x = Math.max(0, Math.min(100, v));
   // QA batch 8: never "0%" for a share that is there but under a tenth.
-  if (x > 0 && x < 0.05) return `< ${nf(numLoc, 1, 1).format(0.1)}${percentSuffix(lang ?? numLoc)}`;
+  if (x > 0 && x < 0.05) return `<${NBSP}${nf(numLoc, 1, 1).format(0.1)}${percentSuffix(lang ?? numLoc)}`;
   return `${nf(numLoc, 0, x < 10 ? 1 : 0).format(x)}${percentSuffix(lang ?? numLoc)}`;
 }
 
