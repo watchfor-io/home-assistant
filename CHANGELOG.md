@@ -79,8 +79,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   state shown". It appears on Device health and on held watches, in your
   language.
 - An incident's "(since 22:16)" now uses your profile's time format on the
-  dashboard ("since 10:16 PM" with a 12-hour clock). Only the display
-  changes: what WatchFor stores stays the same.
+  dashboard ("since 10:16 PM" with a 12-hour clock), and so does a watch's
+  own reason in its dialog (the Zigbee coordinator's "is the Zigbee radio
+  plugged in? (since 10:18 PM)"). Only the display changes: what WatchFor
+  stores stays the same.
 - A watch's Recent incidents no longer says "No incidents in the last 30
   days" beside an open one after you rename the watch or switch Home
   Assistant's language. Its incidents are matched by the check they belong

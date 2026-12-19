@@ -263,6 +263,17 @@ for (const lang of ["en", "lt", "de"]) {
   check("12-hour profile: 'since 10:16 PM'", /^Garage bridge offline \(since 10:16\sPM\)$/u.test(twelve), twelve);
   await pg.close();
 }
+// QA (0.7.2): the Zigbee dialog's grey advice line says its time in the profile's format too, as the line above it.
+{
+  const pg = await open("zigbee=not_loaded");
+  await pg.evaluate(() => window.__hassChanged({ locale: { language: "en", number_format: "language", time_format: "12" } }));
+  await pg.waitForTimeout(500);
+  await card(pg, 2).locator('button.wtile[data-watch="zigbee"]').first().click();
+  await pg.waitForTimeout(500);
+  const note = await text(pg.locator("watchfor-detail dialog[open] .note.advice").first());
+  check("12-hour profile: the Zigbee dialog's advice line in 12 hours ('since … AM/PM'), never the integration's 24-hour time", /^ZHA isn't running — is the Zigbee radio plugged in\? \(since \d{1,2}:\d\d\s[AP]M\)$/u.test(note), note);
+  await pg.close();
+}
 {
   const pg = await open("zh072=1&lang=lt");
   const row = card(pg, 2).locator(".att-row", { hasText: /Prietaisų būklė|Device health/ }).first();

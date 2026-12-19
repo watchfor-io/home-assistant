@@ -1178,7 +1178,8 @@ export class WatchforDetail extends LitElement {
       // 0.6.6: "What's wrong" only when something is; an OK watch says what it checks.
       const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
       // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
-      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(w.reason, watchNames(w))}</div>${scope}</div>` : scope;
+      // 0.7.2 QA: its "(since 01:18)" in the profile's time format, as an incident's (display only).
+      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(w.reason, this.hass?.locale), watchNames(w))}</div>${scope}</div>` : scope;
     }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
@@ -1189,11 +1190,12 @@ export class WatchforDetail extends LitElement {
     const held = glueText(heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale), heldWordFor(this.hass, lang)), watchNames(w));
     const heldWords = held ? held.charAt(0).toLowerCase() + held.slice(1) : null;
     // The integration's advice for a Zigbee coordinator ("is the Zigbee radio plugged in?", "Settings › Repairs"): its
-    // reason, one muted line, only when it says more than the words above.
+    // reason, one muted line, only when it says more than the words above. 0.7.2 QA: its "(since 01:18)" in the
+    // profile's time format, as beside it ("since 1:18 AM").
     const advice = coordinatorAdvice(w);
     return html`<div>
       <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t, { now, lang, time: (ms) => clockTime(ms, this.hass?.locale, now) })}</h3>
-      ${advice ? html`<div class="note advice">${glueText(advice, watchNames(w))}</div>` : nothing}
+      ${advice ? html`<div class="note advice">${glueText(profileTimes(advice, this.hass?.locale), watchNames(w))}</div>` : nothing}
       <ul class="items">
         ${withGhosts(d.items, ghosts, lineKey).map((x, index) => {
           if (isGhost(x)) return ghostRow(x);
