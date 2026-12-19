@@ -954,6 +954,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const blocked = qs.get("homeblocked") === "1";
   // ?homeremoved=1: the home was removed in WatchFor (Repairs offers to add it again).
   const removed = qs.get("homeremoved") === "1";
+  // 0.7.1: WatchFor servers with their charts.
+  if (qs.get("servers") === "1") for (const e of entries) e.hosts = serverHosts();
   const words = BACKEND_WORDS[language] ?? BACKEND_WORDS.en;
   for (const e of entries) {
     // The names as the integration sends them in Home Assistant's language (a renamed watch keeps its own).
@@ -1312,6 +1314,11 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         state.userData = { ...userData };
         return Promise.resolve(null);
       }
+      // 0.7.1: a server's charts, read when its dialog opens.
+      if (msg.type === "watchfor/host/metrics") {
+        state.hostMetrics = [...(state.hostMetrics ?? []), msg];
+        return serverMetricsCall(msg, new URLSearchParams(location.search));
+      }
       if (msg.type === "watchfor/latest") {
         state.latest = (state.latest ?? 0) + 1;
         const m = entries.flatMap((e) => e.monitors).find((x) => x.id === msg.monitor_id);
@@ -1482,4 +1489,86 @@ export function hostStats(ids, kind) {
     out[id] = rows;
   }
   return out;
+}
+
+// 0.7.1: WatchFor servers with their charts (?servers=1): a bursty CPU (edge-eu-1, a 40-minute gap after an agent
+// restart), a disk near full (home-nas), an offline box (its last values), an older agent that doesn't send memory
+// (pi-garage, 0.6.1), and one whose first read fails (staging-2: "Try again" reads it). ?serversdenied=1: every read
+// is refused ("Administrators only" set while the panel was open).
+const DASH_HOSTS = "https://watchfor.io/dashboard/organization/hosts/";
+export function serverHosts(t = now()) {
+  const H = (id, name, status, cpu, mem, disk, seenMin, extra = {}) => ({
+    id, name, status, cpu_pct: cpu, mem_pct: mem, disk_pct: disk, last_seen_at: iso(t - seenMin * 60_000),
+    entity_id: `binary_sensor.watchfor_${id.replace(/-/g, "_")}_online`, device_id: `dev-${id}`, triggers: ["offline", "online"], dashboard_url: `${DASH_HOSTS}${id}`, ...extra,
+  });
+  return [
+    H("edge-1", "edge-eu-1", "online", 11, 27, 33, 0.5),
+    H("nas", "home-nas", "online", 4, 41, 94, 0.4),
+    H("backup", "backup-box", "offline", null, null, null, 187),
+    H("pi", "pi-garage", "online", 23, null, 58, 0.7),
+    H("staging", "staging-2", "online", 6, 35, 47, 0.6),
+  ];
+}
+const SERVER_AGENT = { "edge-1": "0.9.2", nas: "0.9.2", backup: "0.9.0", pi: "0.6.1", staging: "0.9.2" };
+const serverReads = new Map();
+export function serverMetrics(hostId, range, t = now()) {
+  const step = range === "7d" ? 1800 : 300;
+  const span = range === "7d" ? 7 * 86_400 : 86_400;
+  const to = Math.floor(t / 1000);
+  const first = Math.ceil((to - span) / step) * step;
+  const r = rng(hash(`${hostId}|${range}`));
+  // backup-box went offline 3 h 7 min ago: nothing after.
+  const end = hostId === "backup" ? to - 187 * 60 : to;
+  const rows = { cpu: [], iowait: [], load: [], mem: [], swap: [], rx: [], tx: [], root: [], media: [], boot: [] };
+  let i = 0;
+  for (let at = first; at < end; at += step, i++) {
+    const age = (to - at) / 3600; // hours ago
+    // edge-eu-1: an agent restart 6 h ago left 40 minutes without data.
+    if (hostId === "edge-1" && range === "24h" && age > 5.5 && age < 6.2) continue;
+    const burst = hostId === "edge-1" ? (Math.abs(age - 3.1) < 0.09 ? 86 : Math.abs(age - 11.4) < 0.13 ? 53 : Math.abs(age - 19.8) < 0.06 ? 67 : 0) : 0;
+    const base = { "edge-1": 9, nas: 3, backup: 18, pi: 21, staging: 5 }[hostId] ?? 10;
+    const cpu = Math.min(99.4, base + r() * 5 + burst + (range === "7d" && hostId === "edge-1" && i % 97 === 40 ? 70 : 0));
+    rows.cpu.push([at, +cpu.toFixed(2)]);
+    rows.iowait.push([at, +(0.4 + r() * 1.2 + (burst ? burst / 10 : 0)).toFixed(2)]);
+    rows.load.push([at, +(0.15 + r() * 0.35 + burst / 26).toFixed(2)]);
+    rows.mem.push([at, +({ "edge-1": 26, nas: 40, backup: 55, pi: 0, staging: 34 }[hostId] + r() * 2.5).toFixed(2)]);
+    rows.swap.push([at, hostId === "nas" ? 125_829_120 : 0]);
+    rows.rx.push([at, Math.round(180_000 + r() * 90_000 + burst * 140_000)]);
+    rows.tx.push([at, Math.round(40_000 + r() * 30_000 + burst * 9_000)]);
+    const climb = (span - (to - at)) / span;
+    rows.root.push([at, +({ "edge-1": 33, nas: 91.2 + climb * 3.3, backup: 48, pi: 58, staging: 47 }[hostId] + r() * 0.15).toFixed(2)]);
+    rows.media.push([at, +(61 + r() * 0.2).toFixed(2)]);
+    rows.boot.push([at, 22.4]);
+  }
+  const old = hostId === "pi";
+  const disks = [{ mount: "/", points: rows.root }];
+  if (hostId === "nas") disks.unshift({ mount: "/boot", points: rows.boot }, { mount: "/srv/media", points: rows.media });
+  return {
+    host_id: hostId,
+    range,
+    step_s: step,
+    from: iso((to - span) * 1000),
+    to: iso(to * 1000),
+    agent_version: SERVER_AGENT[hostId] ?? null,
+    url: `${DASH_HOSTS}${hostId}`,
+    series: {
+      cpu: rows.cpu,
+      iowait: old ? null : rows.iowait,
+      load: old || hostId === "backup" ? null : rows.load,
+      mem: old ? null : rows.mem,
+      swap: old ? null : rows.swap,
+      net_rx: old || hostId === "backup" ? null : rows.rx,
+      net_tx: old || hostId === "backup" ? null : rows.tx,
+      disks,
+    },
+  };
+}
+export function serverMetricsCall(msg, qs) {
+  if (qs.get("serversdenied") === "1") return Promise.reject({ code: "unauthorized", message: "Only Home Assistant administrators can see this organization's WatchFor monitors, hosts and incidents here." });
+  const key = `${msg.host_id}|${msg.range ?? "24h"}`;
+  const n = (serverReads.get(key) ?? 0) + 1;
+  serverReads.set(key, n);
+  if (msg.host_id === "staging" && n === 1) return new Promise((res) => setTimeout(() => res({ host_id: msg.host_id, range: msg.range ?? "24h", error: "unavailable" }), 120));
+  if (!SERVER_AGENT[msg.host_id]) return Promise.reject({ code: "not_found", message: "Unknown host" });
+  return new Promise((res) => setTimeout(() => res(serverMetrics(msg.host_id, msg.range ?? "24h")), 180));
 }

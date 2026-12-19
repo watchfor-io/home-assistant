@@ -24,6 +24,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   ends as soon as the home's first alive ping gets through, if that is
   before the usual 90 seconds.
 
+### Added
+
+- **Server charts:** click a server for its last 24 hours (or 7 days) of CPU, memory, disk and more, with peaks and times; fetched only when you open it.
+
 ## 0.7.0 — unreleased
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on

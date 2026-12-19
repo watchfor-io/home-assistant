@@ -9,7 +9,7 @@ library later without changes.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 import json
@@ -35,11 +35,13 @@ from .exceptions import (
     WatchForValidationError,
 )
 from .models import (
+    HOST_METRIC_RE,
     ExpiryInfo,
     Home,
     HomeAlertRoute,
     HomeTestResult,
     Host,
+    HostMetrics,
     Incident,
     JsonDict,
     KeyIdentity,
@@ -67,6 +69,13 @@ MAX_RESPONSE_BYTES: Final = 5 * 1024 * 1024
 # The Prometheus export grows with every monitor (~12 lines each) and is
 # parsed line by line: a larger cap, still a cap.
 MAX_METRICS_BYTES: Final = 16 * 1024 * 1024
+# A host's metric series (``GET /hosts/{id}/metrics``): per-core and
+# per-interface rows of a large machine for 7 days stay well under this.
+MAX_HOST_METRICS_BYTES: Final = 4 * 1024 * 1024
+# The ranges WatchFor buckets a host's series for, and the most metric names
+# one request may ask for (the server refuses more).
+HOST_METRICS_RANGES: Final = ("1h", "6h", "24h", "7d", "30d")
+HOST_METRICS_MAX_NAMES: Final = 28
 # An error answer is only ever shown cut to 300 characters.
 MAX_ERROR_BODY_BYTES: Final = 64 * 1024
 READ_CHUNK: Final = 64 * 1024
@@ -594,6 +603,35 @@ class WatchForClient:
             Host.from_api(row)
             async for row in self._paginate("/hosts", {}, max_items=max_items)
         ]
+
+    @staticmethod
+    def host_path(host_id: str, *rest: str) -> str:
+        """``/hosts/{id}`` (and what follows it), the id escaped."""
+        return "/".join(("/hosts", quote(host_id, safe=""), *rest))
+
+    async def get_host_metrics(
+        self, host_id: str, range_key: str, metrics: Sequence[str]
+    ) -> HostMetrics:
+        """Bucketed series of one host (``GET /hosts/{id}/metrics``).
+
+        ``range_key`` is one of 1h, 6h, 24h, 7d, 30d; ``metrics`` the agent's
+        metric names (1–28). Anything else is refused before it is sent.
+        """
+        if range_key not in HOST_METRICS_RANGES:
+            raise WatchForValidationError(f"Unknown range {range_key[:20]!r}")
+        names = list(dict.fromkeys(metrics))
+        if not names or len(names) > HOST_METRICS_MAX_NAMES:
+            raise WatchForValidationError("Between 1 and 28 metric names")
+        if not all(HOST_METRIC_RE.fullmatch(name) for name in names):
+            raise WatchForValidationError("Not a metric name")
+        return HostMetrics.from_api(
+            await self.request(
+                "GET",
+                self.host_path(host_id, "metrics"),
+                params={"metrics": ",".join(names), "range": range_key},
+                max_bytes=MAX_HOST_METRICS_BYTES,
+            )
+        )
 
     # --------------------------------------------------------------- incidents
 

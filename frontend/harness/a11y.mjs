@@ -48,7 +48,14 @@ const V070ONE = {
   v2sysrows: "&scenario=owner&variant=allok&sysrows=1",
   v2moretip: "&scenario=owner&variant=allok&overlimit=5",
 };
-Object.assign(V065, V070, V070ONE);
+// 0.7.1: a WatchFor server's charts (a tooltip shown from the keyboard), offline, a failed read, "Administrators only".
+const V071 = {
+  v2serverdialog: "&scenario=owner&variant=allok&servers=1",
+  v2serveroffline: "&scenario=owner&variant=allok&servers=1",
+  v2servererror: "&scenario=owner&variant=allok&servers=1",
+  v2serverdenied: "&scenario=owner&variant=allok&servers=1&serversdenied=1",
+};
+Object.assign(V065, V070, V070ONE, V071);
 for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -159,6 +166,16 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
     if (view === "v2moretip") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.more-names").click();
       await page.waitForTimeout(200);
+    }
+    if (V071[view]) {
+      const name = { v2serveroffline: "backup-box", v2servererror: "staging-2" }[view] ?? "edge-eu-1";
+      await page.locator("watchfor-panel-card").filter({ has: page.locator("ul.hlist") }).first().locator("button.hrow", { hasText: name }).click();
+      await page.waitForTimeout(600);
+      if (view === "v2serverdialog") {
+        await page.locator("watchfor-server-charts .plot").first().focus();
+        await page.keyboard.press("ArrowLeft");
+        await page.waitForTimeout(150);
+      }
     }
     if (view === "tileslocked") {
       await page.locator("watchfor-monitor-card").nth(1).locator(".incident .access-note").focus();

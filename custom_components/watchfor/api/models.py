@@ -423,6 +423,89 @@ class Host:
         )
 
 
+# ``GET /hosts/{id}/metrics`` (0.7.1): what one answer may carry once read.
+# WatchFor buckets a 24-hour range to 288 points and 7 days to 336; per-core
+# CPU and per-interface rows of a large machine are the bulk of the rest.
+HOST_SERIES_MAX: Final = 256
+HOST_POINTS_MAX: Final = 2000
+HOST_LABELS_MAX: Final = 8
+HOST_LABEL_TEXT_MAX: Final = 120
+HOST_METRIC_RE: Final = re.compile(r"[a-z][a-z0-9_.]{0,79}")
+
+
+def _number(value: object) -> float | None:
+    """A finite number (never a bool, NaN or infinity)."""
+    number = _opt_float(value)
+    return number if number is not None and math.isfinite(number) else None
+
+
+@dataclass(frozen=True, slots=True)
+class HostSeries:
+    """One metric (one label set: a mount, an interface) over time."""
+
+    metric: str
+    labels: Mapping[str, str]
+    # (unix seconds, value), oldest first.
+    points: tuple[tuple[float, float], ...]
+
+    @classmethod
+    def from_api(cls, raw: object) -> HostSeries | None:
+        """Build from one ``series`` row; None for a row that isn't one."""
+        data = _dict(raw)
+        metric = data.get("metric")
+        if not isinstance(metric, str) or not HOST_METRIC_RE.fullmatch(metric):
+            return None
+        labels = {
+            key[:HOST_LABEL_TEXT_MAX]: value[:HOST_LABEL_TEXT_MAX]
+            for key, value in list(_dict(data.get("labels")).items())[:HOST_LABELS_MAX]
+            if isinstance(key, str) and isinstance(value, str)
+        }
+        raw_points = data.get("points")
+        points: list[tuple[float, float]] = []
+        for point in raw_points if isinstance(raw_points, list) else ():
+            if not isinstance(point, list) or len(point) != 2:
+                continue
+            at, value = _number(point[0]), _number(point[1])
+            if at is not None and value is not None and at > 0:
+                points.append((at, value))
+            if len(points) >= HOST_POINTS_MAX:
+                break
+        points.sort(key=lambda p: p[0])
+        return cls(metric=metric, labels=labels, points=tuple(points))
+
+
+@dataclass(frozen=True, slots=True)
+class HostMetrics:
+    """Result of ``GET /hosts/{id}/metrics``: bucketed series of one host."""
+
+    host_id: str
+    range: str
+    step_seconds: int
+    start: datetime | None
+    end: datetime | None
+    series: tuple[HostSeries, ...]
+
+    @classmethod
+    def from_api(cls, raw: object) -> HostMetrics:
+        """Build from the API payload (at most HOST_SERIES_MAX series)."""
+        data = _dict(raw)
+        rows = data.get("series")
+        series: list[HostSeries] = []
+        for row in rows if isinstance(rows, list) else ():
+            if (one := HostSeries.from_api(row)) is not None:
+                series.append(one)
+            if len(series) >= HOST_SERIES_MAX:
+                break
+        return cls(
+            host_id=_str(data.get("host_id")),
+            range=_str(data.get("range")),
+            step_seconds=max(_int(data.get("step_seconds")), 0),
+            start=parse_datetime(data.get("from")),
+            end=parse_datetime(data.get("to")),
+            series=tuple(series),
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class Incident:
     """One incident (``GET /incidents`` row or a single incident)."""

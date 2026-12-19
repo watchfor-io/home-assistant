@@ -89,6 +89,8 @@ export class WatchforDetail extends LitElement {
   declare _pins: string[];
   hass: HomeAssistant | undefined;
   private _confirming = "";
+  /** 0.7.1: a new number each time it opens (a server's charts are read again then, never in the poll). */
+  private _opened = 0;
 
   constructor() {
     super();
@@ -133,6 +135,7 @@ export class WatchforDetail extends LitElement {
     this.hass = hass;
     this._access = accessOf({ access: opts.access ?? null });
     this._autoOpen = false;
+    this._opened++;
     this._item = item;
     this._openIncidents = incidents;
     this._h24 = null;
@@ -893,7 +896,9 @@ export class WatchforDetail extends LitElement {
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
-        ${i.kind === "hosts" ? this._hostBars(i, numLoc, lang) : nothing}
+        ${i.kind === "hosts"
+          ? html`<watchfor-server-charts .hass=${hass} .item=${i} .session=${this._opened}>${this._hostBars(i, numLoc, lang)}</watchfor-server-charts>`
+          : nothing}
         ${i.kind === "monitors" && hasResponseTime(i.m) ? this._spark() : nothing}
         ${i.kind === "monitors" ? this._uptime(numLoc, lang) : nothing}
         ${i.kind !== "hosts" ? this._incidents(lang) : nothing}
