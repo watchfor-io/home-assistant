@@ -3,8 +3,8 @@
 // wider columns, a full-width view). At 1440 / 1920 / 2560 / 3440:
 // - Needs attention | Home health share the row 3 : 2 below a 1560 px card, 5 : 7 from it;
 // - a Needs attention row's time and buttons, and a Coming up / Recently row's time, stay inside a ~900 px line;
-// - from a 1560 px card the words don't stretch: a short row's time sits right after them (≤ 24 px), a long one
-//   wraps whole with its time on the row (EN/LT/DE); below it, as before (the time at the row's end);
+// - from a 1560 px card the times form one column (QA batch 10, the owner's straight columns: one right edge), a long
+//   row wraps whole with its time on the row (EN/LT/DE); below it, as before (the time at the row's end);
 // - Home health's tiles take more columns on a wider screen (and never get narrower than at 1440);
 // - Monitors spans the whole width;
 // - nothing sticks out, nothing is cut off, in English, Lithuanian and German, light and dark.
@@ -53,7 +53,7 @@ const measure = (pg) =>
       const s = row.querySelector(".xs");
       if (!t || !s || !s.getBoundingClientRect().width) continue;
       const sr = s.getBoundingClientRect();
-      rows.push({ kind: "xrow", text: t.textContent.trim(), gap: Math.round(sr.left - textEnd(t)), end: Math.round(sr.right - left), lines: lines(t), inside: sr.top >= row.getBoundingClientRect().top - 1 && sr.bottom <= row.getBoundingClientRect().bottom + 1 });
+      rows.push({ kind: "xrow", text: t.textContent.trim(), gap: Math.round(sr.left - textEnd(t)), end: Math.round(sr.right - left), timeRight: Math.round(sr.right - left), lines: lines(t), inside: sr.top >= row.getBoundingClientRect().top - 1 && sr.bottom <= row.getBoundingClientRect().bottom + 1 });
     }
     for (const row of att?.querySelectorAll("li.att-row") ?? []) {
       const t = row.querySelector(".att-text");
@@ -67,6 +67,7 @@ const measure = (pg) =>
         text: row.querySelector(".att-name")?.textContent.trim() ?? "",
         gap: sr?.width ? Math.round(sr.left - Math.max(textEnd(row.querySelector(".att-name")), textEnd(row.querySelector(".att-sum")))) : null,
         end: Math.round(Math.max(sr?.right ?? 0, a?.getBoundingClientRect().right ?? 0) - left),
+        timeRight: sr?.width ? Math.round(sr.right - left) : null,
         lines: lines(row.querySelector(".att-name"), row.querySelector(".att-sum")),
         inside: !sr?.width || (sr.top >= main.getBoundingClientRect().top - 1 && sr.bottom <= main.getBoundingClientRect().bottom + 1),
       });
@@ -121,9 +122,11 @@ for (const wide of [false, true]) {
         const gaps = rows.filter((r) => r.gap !== null);
         check(`${label}: a row's time sits after its words, within the line (text → time < ${LINE} px)`, gaps.every((r) => r.gap >= 0 && r.gap < LINE), gaps.map((r) => r.gap).join("/"));
         check(`${label}: the tips end inside the line too`, m.tips.every((x) => x <= LINE + 1), m.tips.join("/"));
-        // A short row (its words on one line): from 1560 px its time right after them; below, at the row's end.
+        // QA batch 10 (owner: straight columns): from 1560 px the times form one column, every one ending at the same x
+        // (±1 px), whatever the length of the words; below, at the row's end as before.
         const short = gaps.filter((r) => r.lines === 1);
-        if (m.card >= 1560) check(`${label}: a short row's time sits right after its words (≤ 24 px)`, short.length > 0 && short.every((r) => r.gap <= 24), short.map((r) => `${r.text.slice(0, 24)}: ${r.gap}`).join("; "));
+        const rights = gaps.map((r) => r.timeRight).filter((x) => x !== null);
+        if (m.card >= 1560) check(`${label}: the times form one column (one right edge, ±1 px)`, rights.length > 0 && Math.max(...rights) - Math.min(...rights) <= 1, gaps.map((r) => `${r.text.slice(0, 24)}: ${r.timeRight}`).join("; "));
         else check(`${label}: below 1560 px as before: the time at the row's end`, short.length > 0 && short.some((r) => r.gap > 24), short.map((r) => r.gap).join("/"));
       }
       if (variant === "allclear-many") {
@@ -152,7 +155,8 @@ for (const lang of ["en", "lt", "de"]) {
       long.length > 0 && long.every((r) => r.lines > 1 && r.inside && r.end <= LINE + 8 + 1 && (r.gap === null || (r.gap >= 0 && r.gap < 120))),
       long.map((r) => `gap ${r.gap}, end ${r.end}`).join("; "),
     );
-    check(`2560 ${variant} ${lang}: …the short ones keep their time next to their words`, short.every((r) => r.gap <= 24), short.map((r) => r.gap).join("/"));
+    const rights = m.rows.filter((r) => r.kind === (variant === "unack" ? "att" : "xrow") && r.timeRight !== null && r.timeRight !== undefined).map((r) => r.timeRight);
+    check(`2560 ${variant} ${lang}: …the short ones' times in the long one's column (±1 px)`, short.length > 0 && Math.max(...rights) - Math.min(...rights) <= 1, rights.join("/"));
     await pg.close();
   }
 }
@@ -231,5 +235,5 @@ for (const variant of ["allclear", "unack", "allclear-many&bignums=1&longnames=1
 
 await browser.close();
 server.close();
-console.log(failed ? `${failed} wide-screen check(s) failed` : "wide screens: 5 : 7 from 1560 px, times next to their words within the line, more Home health columns, nothing cut off");
+console.log(failed ? `${failed} wide-screen check(s) failed` : "wide screens: 5 : 7 from 1560 px, times in one column within the line, more Home health columns, nothing cut off");
 process.exitCode = failed ? 1 : 0;

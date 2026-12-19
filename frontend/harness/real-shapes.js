@@ -81,7 +81,6 @@ const CUSTOM_ICONS = [
 ];
 const TRIGGERS = realPreset.alive.triggers;
 const MONITOR_TRIGGERS = REAL.monitors.find((m) => m.category !== "ssl")?.triggers ?? ["went_down", "recovered", "incident_opened", "incident_acknowledged", "incident_resolved"];
-const CERT_TRIGGERS = REAL.monitors.find((m) => m.category === "ssl")?.triggers ?? MONITOR_TRIGGERS;
 const HOST_TRIGGERS = REAL.hosts[0]?.triggers ?? ["went_offline", "came_online", "disk_above"];
 // "No host to read" as host.py sends it (the limits are the integration's defaults, as in the capture).
 const NO_HOST = {
@@ -152,6 +151,15 @@ function watchShape(w, customs) {
   return w;
 }
 
+const INCIDENT_TRIGGERS = MONITOR_TRIGGERS.filter((x) => x.startsWith("incident_"));
+/** device_trigger.available_triggers: a monitor offers its certificate / domain trigger when it has those days. */
+function monitorTriggers(m) {
+  const out = ["went_down", "recovered"];
+  if (typeof m.ssl_days_left === "number") out.push("certificate_expires");
+  if (typeof m.domain_days_left === "number") out.push("domain_expires");
+  return [...out, ...INCIDENT_TRIGGERS];
+}
+
 function monitorShape(m) {
   return fill(m, {
     category: m.type ?? "http",
@@ -161,7 +169,7 @@ function monitorShape(m) {
     ssl_expires_at: null,
     domain_expires_at: null,
     domain_days_left: null,
-    triggers: m.type === "ssl" ? CERT_TRIGGERS : MONITOR_TRIGGERS,
+    triggers: monitorTriggers(m),
   });
 }
 

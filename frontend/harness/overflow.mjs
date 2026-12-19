@@ -404,7 +404,7 @@ if (run("units"))
     for (const theme of ["light", "dark"]) {
       for (const width of (process.env.QA_WIDTHS || "390").split(",").map(Number)) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });
-        await page.goto(`${base}?view=v2&scenario=owner&qa10=1&lang=${lang}&theme=${theme}&push=0`);
+        await page.goto(`${base}?view=v2&scenario=owner&variant=allok&qa10=1&lang=${lang}&theme=${theme}&push=0`);
         await page.waitForFunction(() => window.__wf?.ready === true);
         await page.waitForTimeout(500);
         const res = await page.evaluate((sels) => {
