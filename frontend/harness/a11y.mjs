@@ -84,7 +84,14 @@ const V071H = {
   v2qa8: "&scenario=owner&qa8=1",
   v2batteriesro: "&scenario=owner&admin=0",
 };
-Object.assign(V065, V070, V070ONE, V071, V071E, V071H);
+// 0.7.2: System health's error spikes and stopped apps (its dialog, Needs attention's list with an Ignore menu open,
+// Ignored & paused with one of each).
+const V072 = {
+  v2sys072: "&scenario=owner&variant=allok&sys072=1",
+  v2sys072menu: "&scenario=owner&variant=allok&sys072=1",
+  v2sys072review: "&scenario=owner&variant=allok&sys072=1",
+};
+Object.assign(V065, V070, V070ONE, V071, V071E, V071H, V072);
 for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -231,6 +238,18 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
         await ed.getByRole("button", { name: "Save" }).click();
         await page.waitForTimeout(400);
       }
+    }
+    if (view === "v2sys072") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
+      await page.waitForTimeout(600);
+    }
+    if (view === "v2sys072menu") {
+      await page.locator("watchfor-panel-card").nth(2).locator(".dev-list li.said").first().locator("watchfor-ignore button.ign").click();
+      await page.waitForTimeout(300);
+    }
+    if (view === "v2sys072review") {
+      await page.locator("watchfor-panel-card .pf-sil").getByRole("button", { name: "Review" }).click();
+      await page.waitForTimeout(400);
     }
     if (view === "v2moretip") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.more-names").click();

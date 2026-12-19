@@ -4,6 +4,28 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.2 — unreleased
+
+### Added
+
+- **System health tells you when an integration suddenly logs far more
+  errors than usual**: "Tuya logged 312 errors in the last hour (usually
+  about 4) — check its logs". Home Assistant counts error lines per
+  integration (never their text) and learns what is usual for each over a
+  week; it says nothing during the first 3 days. It counts once an hour has
+  at least 20 errors and 5 times the usual, two hours in a row, and clears
+  after a calm hour. Ignore it for good, or until it calms down. In private
+  mode WatchFor only hears that the error log is spiking, never which
+  integration.
+- **System health tells you when an app (an add-on, on Home Assistant OS or
+  Supervised) that should start at boot has been stopped for 10 minutes**:
+  "The Mosquitto broker app is stopped (it should start at boot) — start it
+  in Settings › Apps", with Open app on the card. Never while a backup or an
+  update runs, or while Home Assistant starts. Ignore it for good, or until
+  it runs again. WatchFor hears an app's name only when it comes from the
+  official or community catalogue ("an app" otherwise); in private mode only
+  how many.
+
 ## 0.7.1 — unreleased
 
 ### Added

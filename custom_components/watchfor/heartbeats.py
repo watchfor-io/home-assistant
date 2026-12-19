@@ -17,6 +17,7 @@ import asyncio
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 import hashlib
 import time
 from typing import TYPE_CHECKING, Any, Final
@@ -52,6 +53,7 @@ from homeassistant.util import dt as dt_util
 
 from . import describe
 from .abandoned import async_sync_issues, async_sync_stuck_issues, suggestions
+from .addons import CONF_SNOOZED_ADDONS, AddonWatch
 from .api import (
     HomeAlerting,
     MaintenanceWindow,
@@ -94,6 +96,7 @@ from .const import (
     TAG_HOME_ASSISTANT,
 )
 from .discovery import watch_name
+from .errorlog import CONF_SNOOZED_ERROR_LOGS, ErrorLog
 from .gone import GoneSensors
 from .home import (
     PRIVATE_HOME_NAME,
@@ -346,6 +349,11 @@ class HeartbeatManager:
         self.host = HostMonitor(hass, entry, self.home.host_changed)
         # Unexpected restarts (0.7): System health counts them.
         self.restarts = RestartTracker(hass, entry.entry_id)
+        # 0.7.2, System health: error-log spikes and apps that should run.
+        self.errors = ErrorLog(hass, entry.entry_id, entry.options)
+        self.errors.on_released = partial(self._release, CONF_SNOOZED_ERROR_LOGS)
+        self.addons = AddonWatch(hass, entry.options)
+        self.addons.on_released = partial(self._release, CONF_SNOOZED_ADDONS)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -400,6 +408,7 @@ class HeartbeatManager:
             # only while device health watches it (0.6.5).
             system.covers_entry = self._device_health_covers
             system.recent_restarts = self.restarts.recent
+            system.sources = [self.errors.news, self.addons.news]
             return system
         if key == PRESET_ZIGBEE:
             zigbee = ZigbeeEvaluator(self.hass, key, name, options)
@@ -448,6 +457,10 @@ class HeartbeatManager:
         # 0.7.1: a reload (options saved) starts from the last verdicts, so
         # the watches' entities never read "unknown" meanwhile.
         carried = take_carry(self.hass, DATA_RESULTS_CARRY, self.entry.entry_id) or {}
+        if (self.entry.options.get(CONF_PRESETS) or {}).get(PRESET_SYSTEM_HEALTH):
+            # 0.7.2: counted and learned only while System health is on.
+            await self.errors.async_start()
+            self.addons.start()
         for key, spec in self._enabled_keys().items():
             evaluator = self._evaluator(key, spec)
             if evaluator is not None:
@@ -698,6 +711,8 @@ class HeartbeatManager:
             self._unsubs.pop()()
         self.home.stop()
         self.host.stop()
+        self.errors.stop()
+        self.addons.stop()
         self.safety.stop()
         self.gone.async_stop()
         self.z2m.async_stop()
@@ -937,6 +952,18 @@ class HeartbeatManager:
         """Change options that nothing running uses: no hold, no reload."""
         self._options_at_start = dict(options)
         self.hass.config_entries.async_update_entry(self.entry, options=options)
+
+    @callback
+    def _release(self, field: str, ended: list[str]) -> None:
+        """Snoozes that ended by themselves (0.7.2: calmed down, runs again)."""
+        options = dict(self.entry.options)
+        left = [x for x in options.get(field) or [] if x not in ended]
+        if left:
+            options[field] = left
+        else:
+            options.pop(field, None)
+        if options != dict(self.entry.options):
+            self.update_options_quietly(options)
 
     # ---------------------------------------------------------------- restarts
 

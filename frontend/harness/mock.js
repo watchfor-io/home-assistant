@@ -1342,6 +1342,109 @@ export const BACKEND_WORDS = {
     "sysReason": "O Home Assistant parou de salvar o histórico – reinicie-o para retomar (histórico, registro e Energia ficam com falhas enquanto isso). O Home Assistant reiniciou inesperadamente 2 vezes nas últimas 24 horas – verifique a alimentação ou o armazenamento"
   }
 };
+// 0.7.2: System health's error spikes and stopped apps, as the integration words them (describe.py, Home Assistant's
+// language): generated from the Python texts, so the card is checked against the real words.
+export const SYS072_WORDS = {
+  "en": {
+    "spikeState": "312 errors in the last hour",
+    "spikeHint": "Usually about 4 — check its logs",
+    "setupName": "Integration setup",
+    "setupState": "40 errors in the last hour",
+    "setupHint": "Usually none — check its logs",
+    "appStopped": "Stopped",
+    "appError": "Stopped with an error",
+    "appHint": "It should start at boot — start it in Settings › Apps",
+    "reason": "Tuya logged 312 errors in the last hour (usually about 4) — check its logs. Integration setup logged 40 errors in the last hour (usually none) — check its logs. The Mosquitto broker app is stopped (it should start at boot) — start it in Settings › Apps. An app is stopped (it should start at boot) — start it in Settings › Apps"
+  },
+  "lt": {
+    "spikeState": "312 klaidų per paskutinę valandą",
+    "spikeHint": "Paprastai apie 4 – patikrinkite žurnalą",
+    "setupName": "Integracijų paleidimas",
+    "setupState": "40 klaidų per paskutinę valandą",
+    "setupHint": "Paprastai nė vienos – patikrinkite žurnalą",
+    "appStopped": "Sustabdyta",
+    "appError": "Sustojo dėl klaidos",
+    "appHint": "Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės",
+    "reason": "Tuya per paskutinę valandą užregistravo 312 klaidų (paprastai apie 4) – patikrinkite žurnalą. Integracijų paleidimas per paskutinę valandą užregistravo 40 klaidų (paprastai nė vienos) – patikrinkite žurnalą. Programėlė „Mosquitto broker“ sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės. Viena programėlė sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės"
+  },
+  "de": {
+    "spikeState": "312 Fehler in der letzten Stunde",
+    "spikeHint": "Sonst etwa 4 – prüfe die Protokolle",
+    "setupName": "Einrichtung von Integrationen",
+    "setupState": "40 Fehler in der letzten Stunde",
+    "setupHint": "Sonst keine – prüfe die Protokolle",
+    "appStopped": "Gestoppt",
+    "appError": "Mit Fehler gestoppt",
+    "appHint": "Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps",
+    "reason": "Tuya hat in der letzten Stunde 312 Fehler protokolliert (sonst etwa 4) – prüfe die Protokolle. Einrichtung von Integrationen hat in der letzten Stunde 40 Fehler protokolliert (sonst keine) – prüfe die Protokolle. Die App Mosquitto broker ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps. Eine App ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps"
+  },
+  "nl": {
+    "spikeState": "312 fouten in het afgelopen uur",
+    "spikeHint": "Normaal ongeveer 4 – bekijk de logboeken",
+    "setupName": "Integraties instellen",
+    "setupState": "40 fouten in het afgelopen uur",
+    "setupHint": "Normaal geen – bekijk de logboeken",
+    "appStopped": "Gestopt",
+    "appError": "Gestopt met een fout",
+    "appHint": "Hoort bij het opstarten te starten – start hem via Instellingen › Apps",
+    "reason": "Tuya registreerde het afgelopen uur 312 fouten (normaal ongeveer 4) – bekijk de logboeken. Integraties instellen registreerde het afgelopen uur 40 fouten (normaal geen) – bekijk de logboeken. De app Mosquitto broker is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps. Een app is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps"
+  },
+  "fr": {
+    "spikeState": "312 erreurs dans la dernière heure",
+    "spikeHint": "Habituellement environ 4 – consultez ses journaux",
+    "setupName": "Configuration des intégrations",
+    "setupState": "40 erreurs dans la dernière heure",
+    "setupHint": "Habituellement aucune – consultez ses journaux",
+    "appStopped": "Arrêtée",
+    "appError": "Arrêtée sur une erreur",
+    "appHint": "Elle devrait démarrer avec le système – démarrez-la dans Paramètres › Applications",
+    "reason": "Tuya a enregistré 312 erreurs au cours de la dernière heure (habituellement environ 4) – consultez ses journaux. Configuration des intégrations a enregistré 40 erreurs au cours de la dernière heure (habituellement aucune) – consultez ses journaux. L’application Mosquitto broker est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications. Une application est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications"
+  },
+  "pl": {
+    "spikeState": "312 błędów w ostatniej godzinie",
+    "spikeHint": "Zwykle około 4 – sprawdź logi",
+    "setupName": "Konfiguracja integracji",
+    "setupState": "40 błędów w ostatniej godzinie",
+    "setupHint": "Zwykle żadnych – sprawdź logi",
+    "appStopped": "Zatrzymana",
+    "appError": "Zatrzymana z błędem",
+    "appHint": "Powinna uruchamiać się przy starcie systemu – uruchom ją w Ustawienia › Aplikacje",
+    "reason": "Tuya: 312 błędów w ostatniej godzinie (zwykle około 4) – sprawdź logi. Konfiguracja integracji: 40 błędów w ostatniej godzinie (zwykle żadnych) – sprawdź logi. Aplikacja Mosquitto broker jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje. Jedna z aplikacji jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje"
+  },
+  "es": {
+    "spikeState": "312 errores en la última hora",
+    "spikeHint": "Normalmente unos 4: revisa sus registros",
+    "setupName": "Configuración de integraciones",
+    "setupState": "40 errores en la última hora",
+    "setupHint": "Normalmente ninguno: revisa sus registros",
+    "appStopped": "Detenida",
+    "appError": "Detenida por un error",
+    "appHint": "Debería iniciarse con el sistema: iníciala en Configuración › Aplicaciones",
+    "reason": "Tuya registró 312 errores en la última hora (normalmente unos 4): revisa sus registros. Configuración de integraciones registró 40 errores en la última hora (normalmente ninguno): revisa sus registros. La aplicación Mosquitto broker está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones. Una aplicación está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones"
+  },
+  "pt": {
+    "spikeState": "312 erros na última hora",
+    "spikeHint": "Normalmente cerca de 4 – verifique os registos",
+    "setupName": "Configuração de integrações",
+    "setupState": "40 erros na última hora",
+    "setupHint": "Normalmente nenhum – verifique os registos",
+    "appStopped": "Parado",
+    "appError": "Parado com um erro",
+    "appHint": "Devia iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    "reason": "Tuya registou 312 erros na última hora (normalmente cerca de 4) – verifique os registos. Configuração de integrações registou 40 erros na última hora (normalmente nenhum) – verifique os registos. O aplicativo Mosquitto broker está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos. Um aplicativo está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos"
+  },
+  "pt-BR": {
+    "spikeState": "312 erros na última hora",
+    "spikeHint": "Normalmente cerca de 4 – verifique os logs",
+    "setupName": "Configuração de integrações",
+    "setupState": "40 erros na última hora",
+    "setupHint": "Normalmente nenhum – verifique os logs",
+    "appStopped": "Parado",
+    "appError": "Parado com um erro",
+    "appHint": "Deveria iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    "reason": "Tuya registrou 312 erros na última hora (normalmente cerca de 4) – verifique os logs. Configuração de integrações registrou 40 erros na última hora (normalmente nenhum) – verifique os logs. O aplicativo Mosquitto broker está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos. Um aplicativo está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos"
+  }
+};
 // Watch ids of the scenarios → their built-in or suggested kind.
 const WATCH_KIND = { alive: "alive", backups: "backups", "w-backups": "backups", device_health: "device_health", "w-devices": "device_health", system_health: "system_health", "w-system": "system_health", zigbee: "zigbee", water: "water", smoke: "smoke", door: "door", appliance: "appliance" };
 
@@ -1499,6 +1602,34 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         });
       }
     }
+    // 0.7.2: ?sys072=1 (two error spikes, two stopped apps; Ignored & paused has one of each), ?sys072=long (long
+    // names), ?sys072=one (one error spike only).
+    const sys072 = qs.get("sys072");
+    if (sys072) {
+      const sys = (e.watches ?? []).find((w) => w.id === "system_health");
+      const w72 = SYS072_WORDS[language] ?? SYS072_WORDS.en;
+      const long = sys072 === "long";
+      if (sys) {
+        const at = Date.now();
+        const items = [
+          { kind: "error_spike", ok: false, name: long ? "Local Tuya (custom, two gateways in the garage and the attic)" : "Tuya", state: w72.spikeState, value: 312, detail: w72.spikeHint, icon: "mdi:text-box-remove-outline", integration: "tuya", key: "tuya", since: new Date(at - 2 * 3_600_000).toISOString() },
+          { kind: "error_spike", ok: false, name: w72.setupName, state: w72.setupState, value: 40, detail: w72.setupHint, icon: "mdi:text-box-remove-outline", key: "setup", since: new Date(at - 3 * 3_600_000).toISOString() },
+          { kind: "addon_stopped", ok: false, name: long ? "Mosquitto broker (MQTT for the Zigbee2MQTT bridge and the solar inverter)" : "Mosquitto broker", state: w72.appStopped, detail: w72.appHint, icon: "mdi:puzzle-remove-outline", key: "core_mosquitto", since: new Date(at - 25 * 60_000).toISOString() },
+          { kind: "addon_stopped", ok: false, name: "Grandma's location tracker", state: w72.appError, detail: w72.appHint, icon: "mdi:puzzle-remove-outline", key: "local_grandma_tracker", since: new Date(at - 40 * 60_000).toISOString() },
+        ];
+        const shown = sys072 === "one" ? items.slice(0, 1) : items;
+        Object.assign(sys, { state: "failing", severity: "warning", reason: w72.reason, problems: shown.length, items: shown });
+      }
+      const D = 86_400_000;
+      e.silenced = {
+        rows: [
+          ...(e.silenced?.rows ?? []),
+          { group: "muted", kind: "errors", key: "snr:zha", name: "Zigbee Home Automation", action: "unsnooze_error_log", id: "zha", until: "until_calm", since: new Date(Date.now() - 3_600_000).toISOString(), stale: false },
+          { group: "ignored", kind: "addon", key: "exa:local_frigate", name: "Frigate (beta, local build)", action: "unignore_addon", id: "local_frigate", since: new Date(Date.now() - 4 * D).toISOString(), by: "Anna", stale: false },
+        ],
+        reminder: e.silenced?.reminder ?? null,
+      };
+    }
     if (qs.get("bignums") === "1") {
       const dh = (e.watches ?? []).find((w) => w.id === "device_health");
       if (dh) {
@@ -1586,6 +1717,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   let ignoredLines = [];
   // 0.7: watches whose unavailable sensors were ignored, and how they were (for Undo).
   const ignoredWatches = new Map();
+  // 0.7.2: System health rows ignored here (key → row), for Undo.
+  const sysIgnored = new Map();
   // 0.6.5: a failing integration ignored (for good, until it's back, for 24 h): it leaves every watch.
   const applyEntryIgnore = (changes) => {
     const id = changes.exclude_config_entry ?? changes.snooze_config_entry;
@@ -1770,6 +1903,29 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
           entries = JSON.parse(JSON.stringify(entries));
           setTimeout(() => listeners.forEach((l) => l()), 300);
           return new Promise((res) => setTimeout(() => res({ changed: ["host_resources"], undo: { restore_if: { host_resources: { expect: {}, value: null } } }, skipped: [] }), 200));
+        }
+        // 0.7.2: an error spike (until it calms down, for good) or a stopped app (until it runs, for good), and Undo.
+        const sysKey = msg.changes ? ["snooze_error_log", "ignore_error_log", "snooze_addon", "ignore_addon", "unsnooze_error_log", "unignore_error_log", "unsnooze_addon", "unignore_addon"].find((k) => k in msg.changes) : undefined;
+        if (msg.type === "watchfor/settings/set" && sysKey) {
+          const key = msg.changes[sysKey];
+          const back = sysKey.startsWith("un");
+          for (const w of entries.flatMap((e) => e.watches ?? [])) {
+            if (w.id !== "system_health" || !Array.isArray(w.items)) continue;
+            if (back && sysIgnored.has(key)) w.items = [...w.items, sysIgnored.get(key)];
+            else if (!back) {
+              const item = w.items.find((x) => x.key === key);
+              if (item) sysIgnored.set(key, item);
+              w.items = w.items.filter((x) => x.key !== key);
+            }
+            w.problems = w.items.length;
+            w.state = w.items.length ? "failing" : "ok";
+            if (!w.items.length) w.reason = "Everything up to date";
+          }
+          if (back) sysIgnored.delete(key);
+          entries = JSON.parse(JSON.stringify(entries));
+          setTimeout(() => listeners.forEach((l) => l()), 600);
+          const undo = back ? { [sysKey.slice(2)]: key } : { [`un${sysKey}`]: key };
+          return new Promise((res) => setTimeout(() => res({ changed: [sysKey], undo, skipped: [] }), 150));
         }
         const sensorKey = msg.changes ? ["snooze_sensor", "ignore_sensor", "unsnooze_sensor", "unignore_sensor"].find((k) => k in msg.changes) : undefined;
         if (msg.type === "watchfor/settings/set" && sensorKey) {
@@ -1957,7 +2113,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "blueprint/list") {
         return Promise.resolve(
           new URLSearchParams(location.search).get("blueprints") === "1"
-            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.7.1/blueprints/automation/watchfor/flash_lights.yaml" } } }
+            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.7.2/blueprints/automation/watchfor/flash_lights.yaml" } } }
             : {},
         );
       }

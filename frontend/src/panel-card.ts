@@ -95,6 +95,7 @@ import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
 import { heroWords, incidentHead, otherIncidents, unnamedCritical, withoutRepeatedCertificates, withoutRepeatedNoun } from "./hero-words";
 import { homeWatch, homeWatchStrings, renderWaitingRow } from "./home-watch";
 import { otherHomesStyles, renderOtherHomes } from "./other-homes";
+import { ERRORS_ICON, isSystemKind, systemStrings } from "./system-i18n";
 import { CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, cantTone, renderCantCheckRow } from "./cant-check";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
@@ -1723,16 +1724,27 @@ export class WatchforPanelCard extends LitElement {
         ? ICONS.battery
         : r.kind === "watch"
           ? ICONS.pending
-          : r.kind === "integration"
+          : r.kind === "integration" || r.kind === "addon"
             ? ICONS.puzzle
             : r.kind === "sensor"
               ? CANT_CHECK_ICON
-              : ICONS.devices;
+              : r.kind === "errors"
+                ? ERRORS_ICON
+                : ICONS.devices;
     let side = ago ? g.since(ago) : "";
     // 0.6.5: an integration muted until it works again, or until a time.
-    if ((r.kind === "integration" || r.kind === "sensor") && r.until) {
-      // 0.7: a sensor muted until it reports again ("until_online"), like an integration until it loads.
-      const until = r.until === "until_loaded" || r.until === "until_online" ? g.untilBack : g.untilTime(absoluteTime(r.until, this._hass?.locale) ?? r.until);
+    if ((r.kind === "integration" || r.kind === "sensor" || r.kind === "errors" || r.kind === "addon") && r.until) {
+      // 0.7: a sensor muted until it reports again ("until_online"), like an integration until it loads; 0.7.2: an
+      // error log until it calms down, an app until it runs again.
+      const sys = systemStrings(this._lang);
+      const until =
+        r.until === "until_loaded" || r.until === "until_online"
+          ? g.untilBack
+          : r.until === "until_calm"
+            ? sys.untilCalm
+            : r.until === "until_running"
+              ? sys.untilRunning
+              : g.untilTime(absoluteTime(r.until, this._hass?.locale) ?? r.until);
       side = [until, side].filter(Boolean).join(" · ");
     }
     if (r.kind === "media") side = [g.notCountedMedia, side].filter(Boolean).join(" · ");
@@ -2783,6 +2795,23 @@ export class WatchforPanelCard extends LitElement {
       if (x.entryId) {
         return html`<li class="ent"><watchfor-entry-row .hass=${this._hass} .entryId=${i.entryId} .watchKey=${i.key} .item=${x} .index=${index}
           .ctx=${ctx ?? undefined} .t=${t} .g=${goneStrings(this._lang)} .now=${this._now} .lang=${this._lang} .h12=${this._h12}></watchfor-entry-row></li>`;
+      }
+      // 0.7.2: an error spike or a stopped app: what and what to do under its name, Open app (admins), Ignore.
+      if (x.state && isSystemKind(x.kind)) {
+        const app = this._admin && x.kind === "addon_stopped" && x.key ? `/config/app/${encodeURIComponent(x.key)}/info` : null;
+        const open = systemStrings(this._lang).openApp;
+        return html`<li class="said">
+          ${icon(x.icon ?? ICONS.warning)}
+          <span class="dn">${this._name(x.name, this._vis?.q)}<span class="dsub">${[x.state, x.note].filter(Boolean).join(" · ")}</span></span>
+          ${app
+            ? html`<a class="icon-btn" href=${app} title=${open} aria-label=${`${open}: ${x.name}`}
+                @click=${(ev: Event) => {
+                  ev.preventDefault();
+                  navigate(app);
+                }}>${icon(ICONS.puzzle)}</a>`
+            : html`<span></span>`}
+          ${ctx ? html`<watchfor-ignore .hass=${this._hass} .entryId=${i.entryId} .watchKey=${i.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>` : nothing}
+        </li>`;
       }
       const kind = mediaKind(x.hint);
       const when = sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12);
