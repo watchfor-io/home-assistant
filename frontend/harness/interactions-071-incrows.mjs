@@ -137,6 +137,45 @@ for (const variant of ["sysint", "sysint-long"]) {
   }
 }
 
+// ---------------------------------------------------------------- QA P3-8: each of Device health's incidents, its own check
+// Device health with two open incidents, "Low batteries" and "Devices offline" (the real payload's shape: mock.js
+// dh-checks). Both rows said the watch's combined "1 device offline · 1 low battery". Each says its own check's problems
+// now, in the user's language; a check OK again while its incident is still open says so (dh-checks-ok).
+const OWN = {
+  en: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "OK again — closing the incident", dh: "Device health" },
+  lt: { off: "Coffee plug: be ryšio", low: "Hallway motion: 15 %", closing: "Vėl gerai — incidentas uždaromas", dh: "Prietaisų būklė" },
+  de: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "Wieder OK — der Vorfall wird geschlossen", dh: "Gerätezustand" },
+};
+const plain = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+for (const [lang, want] of Object.entries(OWN)) {
+  for (const width of [1440, 390]) {
+    for (const variant of ["dh-checks", "dh-checks-ok"]) {
+      const pg = await browser.newPage({ viewport: { width, height: 1000 } });
+      pg.on("pageerror", (e) => check(`no page errors (${variant} ${lang})`, false, e.message));
+      await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}&lang=${lang}&theme=light`);
+      await pg.waitForFunction(() => window.__wf?.ready === true);
+      await pg.waitForTimeout(600);
+      const why = async (rule) => {
+        const row = card(pg, 1).locator(".inc-row").filter({ has: pg.locator(".inc-title", { hasText: rule }) });
+        return (await row.count()) === 1 ? plain(await row.locator(".inc-why").first().textContent()) : "(no row)";
+      };
+      const off = await why("Devices offline");
+      const low = await why("Low batteries");
+      const att = card(pg, 2).locator(".att-row").filter({ has: pg.locator(".att-name", { hasText: want.dh }) });
+      const combined = (await att.count()) ? plain(await att.locator(".att-sum").first().textContent()) : "";
+      const label = `Open incidents ${variant} ${lang} ${width}`;
+      check(`${label}: Devices offline names its own device`, off === want.off, off);
+      check(
+        `${label}: Low batteries ${variant === "dh-checks" ? "names its own battery" : "says it is OK again (its incident still open)"}`,
+        low === (variant === "dh-checks" ? want.low : want.closing),
+        low,
+      );
+      check(`${label}: neither row says the watch's combined line`, !!combined && off !== combined && low !== combined, combined);
+      await pg.close();
+    }
+  }
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} incident row check(s) failed` : "incident rows: titles wrap at words, times under them on a phone; System health's dialog: nothing cut off");

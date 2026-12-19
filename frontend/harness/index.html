@@ -203,6 +203,13 @@
       .sections-view.wide {
         max-width: none !important;
       }
+      /* ?sidebar=0: the sidebar hidden ("always hidden" in Home Assistant). */
+      body.ha-chrome.no-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      body.ha-chrome.no-sidebar .ha-sidebar {
+        display: none;
+      }
       @media (max-width: 870px) {
         body.ha-chrome {
           grid-template-columns: minmax(0, 1fr);

@@ -63,6 +63,8 @@ function grid(children, cls = "") {
 // HA-like chrome (sidebar + toolbar with view tabs) so v2 screenshots show real proportions.
 function haChrome(active, tabs) {
   document.body.classList.add("ha-chrome");
+  // ?sidebar=0: Home Assistant's sidebar "always hidden" (the view gets the window's whole width).
+  if (q.get("sidebar") === "0") document.body.classList.add("no-sidebar");
   const side = document.createElement("nav");
   side.className = "ha-sidebar";
   side.setAttribute("aria-hidden", "true");

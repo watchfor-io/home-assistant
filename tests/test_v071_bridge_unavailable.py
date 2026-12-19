@@ -48,6 +48,8 @@ async def test_bridge_that_cant_speak_one_rule(
     hass.states.async_set(lamp_entity, "on")
     attributes = {"restored": True} if restored else {}
     hass.states.async_set(BRIDGE_ENTITY, bridge, attributes)
+    # The only battery is behind the bridge (fine, or nothing to read).
+    hass.states.async_set(z2m.battery, "80")
     if restored:
         for entity_id in (*z2m.devices.values(), z2m.battery):
             hass.states.async_set(entity_id, "unavailable", attributes)
@@ -56,20 +58,29 @@ async def test_bridge_that_cant_speak_one_rule(
     )
     await evaluator.async_start(MagicMock())
 
-    # The grace is as before: the note waits 2 minutes (the card's Zigbee
-    # watch reads grey "Checking … — offline, waiting 2 min" meanwhile).
-    assert evaluator.evaluate(NOW + timedelta(minutes=1)).reason == (
-        "1 device online, no low batteries"
-    )
-    result = evaluator.evaluate(NOW + timedelta(hours=1))
+    # 0.7.1 QA batch 10: no battery left to check, so no verdict "fine":
+    # held and said at once, also inside the grace (never "no low
+    # batteries" beside batteries nobody can read).
     note = "While Zigbee2MQTT Bridge is offline, devices not checked: 2"
-    assert (result.ok, result.reason) == (
-        True,
-        f"1 device online, no low batteries. {note}",
-    )
+    # The card: "Checking" within the bridge's grace, "Not checked" after it.
+    for later, pending in (
+        (timedelta(minutes=1), "zigbee_waiting"),
+        (timedelta(hours=1), "zigbee_away"),
+    ):
+        result = evaluator.evaluate(NOW + later)
+        assert (result.ok, result.reason, result.pending) == (
+            None,
+            f"1 device online. {note}",
+            pending,
+        )
     # What the card's Device health and the report read beside the reason.
     assert evaluator.split.notes == (note,)
+    assert evaluator.split.not_checked == (note,)
     assert evaluator.split.devices == 1
+    assert (evaluator.split.devices_held, evaluator.split.batteries_held) == (
+        False,
+        True,
+    )
     hass.config.language = "lt"
     assert evaluator.evaluate(NOW + timedelta(hours=1)).reason.endswith(
         "Kol Zigbee2MQTT Bridge neveikia, netikrinami prietaisai: 2"

@@ -28,6 +28,8 @@ export interface IncidentRow {
   /** 0.7: on the home's own monitor (its name, e.g. "Home"), and its rule's name: "Home · Water leak". */
   home?: string | null;
   rule?: string | null;
+  /** QA 0.7.1 (P3-8): the key of the home's check it is about ("batteries_low"), as WatchFor sends it. */
+  checkKey?: string | null;
   /** The watch (its rule's name, on the home's monitor) or monitor the incident belongs to (null when it isn't on the dashboard). */
   source: Item | null;
 }
@@ -183,7 +185,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
         url: x.url ?? null,
         reason: x.reason ?? null,
         monitorName: x.monitor_name ?? null,
-        ...(onHome ? { home: x.monitor_name ?? null, rule: x.rule_name ?? null } : {}),
+        ...(onHome ? { home: x.monitor_name ?? null, rule: x.rule_name ?? null, checkKey: x.check_key ?? null } : {}),
         source,
       });
     }

@@ -455,6 +455,11 @@ PENDING_NOT_IN_HA: Final = "not_in_ha"
 # 0.7.1 QA, the card only: OK to WatchFor, but bad and counting towards an
 # alert (WatchResult.grace): grey "Checking … — offline, waiting 2 min".
 PENDING_GRACE: Final = "grace"
+# 0.7.1 QA batch 10, the card only: what Device health judges is all behind a
+# Zigbee coordinator away for longer than its grace: grey "Not checked", never
+# "Checking" (that is ``zigbee_waiting``: its grace, or the start). WatchFor is
+# told "zigbee_waiting" (README §2.7 has no other code for it).
+PENDING_ZIGBEE_AWAY: Final = "zigbee_away"
 # 0.7.1 QA: a battery online whose level isn't a number ("nan"): the
 # Batteries view's own status ("No reading"), never "Offline".
 BATTERY_NO_READING: Final = "no_reading"
@@ -1053,6 +1058,16 @@ class DeviceSplit:
     # None: no count): an undecided check says so, never "3 devices online".
     starting: bool = False
     back: tuple[int, int] | None = None
+    # 0.7.1 QA batch 10: everything a check would judge is behind a Zigbee
+    # coordinator that can't speak for it (a Zigbee2MQTT bridge away): "not
+    # checked", held (unknown to WatchFor, which keeps its incident as it is),
+    # never a "fine" that closes one, unless a problem it keeps says so (a
+    # battery low at its last reading, a device offline before).
+    devices_held: bool = False
+    batteries_held: bool = False
+    # What says so, at once: "While Zigbee2MQTT Bridge is offline, devices
+    # not checked: 5" (``notes`` waits out the coordinator's grace).
+    not_checked: tuple[str, ...] = ()
 
 
 class DeviceHealthEvaluator(Evaluator):
@@ -1159,6 +1174,12 @@ class DeviceHealthEvaluator(Evaluator):
         self._online_before: set[str] | None = None
         self._missing: set[str] = set()
         self._offline_before: dict[str, datetime] = {}
+        # 0.7.1 QA batch 10 (this run): the last verdicts, held for what a
+        # coordinator that can't speak hides. Offline devices: device id →
+        # (offline since, name, row); batteries: entity id → (the problem's
+        # words or None, level, row).
+        self._held_offline: dict[str, tuple[datetime, str, ReportItem | None]] = {}
+        self._battery_verdicts: dict[str, tuple[str | None, str, ReportItem]] = {}
         # Since when each integration has been failing to start (this run).
         self._failing_since: dict[str, datetime] = {}
         # 0.6.5: an integration that can't reach its device is counted here
@@ -1992,6 +2013,11 @@ class DeviceHealthEvaluator(Evaluator):
                     since = min(since, kept)
                 elif booted is not None and device_id in missing:
                     since = min(since, booted)
+                if (away := self._held_offline.get(device_id)) is not None:
+                    # 0.7.1 QA batch 10: offline before its coordinator went
+                    # away and still offline now it's back: the same problem
+                    # at once, never "offline, waiting" (a closed incident).
+                    since = min(since, away[0])
                 offline_now[device_id] = since
             if hint and self.ignore_media and device_id not in self.media_counted:
                 # Probably switched off: not counted, but still listed (quietly).
@@ -2156,6 +2182,32 @@ class DeviceHealthEvaluator(Evaluator):
             unavailable = [u for u in unavailable if u[2] not in grouped]
         self.abandoned = {info.domain: info for info, _ in abandoned}
 
+        def behind(device_id: str) -> bool:
+            return any(device_id in group for _, group in skipped.values())
+
+        # 0.7.1 QA batch 10: a device offline before its coordinator went
+        # away stays offline (its last verdict) until it can say otherwise:
+        # the bridge going away never "fixes" it, nor reopens it when back.
+        held_offline = {
+            device_id: kept
+            for device_id, kept in self._held_offline.items()
+            if behind(device_id) and device_id not in self.snoozed_devices
+        }
+        for device_id, (since, name, row) in held_offline.items():
+            unavailable.append((since, name, device_id))
+            if row is not None:
+                items.append(row)
+        unavailable.sort()
+        self._held_offline = {
+            device_id: held_offline.get(device_id)
+            or (
+                since,
+                name,
+                items[item_of[device_id]] if device_id in item_of else None,
+            )
+            for since, name, device_id in unavailable
+        }
+
         # Every low battery (the 0.5 reason), and the split for the report:
         # low ones with a level, low binary ones, critical ones.
         low: list[str] = []
@@ -2167,7 +2219,30 @@ class DeviceHealthEvaluator(Evaluator):
         remembered = False
         batteries_waiting = False
         batteries_stuck = False
+        # 0.7.1 QA batch 10: batteries behind a coordinator that can't speak
+        # for them, and how many of those have a verdict (held).
+        hidden = 0
+        hidden_judged = 0
+        verdicts: dict[str, tuple[str | None, str, ReportItem]] = {}
         for entity_id, (device_id, entry_id) in self._batteries.items():
+            hid = behind(device_id)
+            hidden += hid
+            if (
+                hid
+                and entity_id not in self.snoozed_batteries
+                and (last := self._battery_verdicts.get(entity_id)) is not None
+            ):
+                # Its last verdict stands while nothing can read it: a low
+                # battery stays the same problem (never closed by the bridge
+                # going away, never a new incident when it's back).
+                text, grade, row = verdicts[entity_id] = last
+                if text is not None:
+                    low.append(text)
+                    (critical if grade == LEVEL_CRITICAL else low_binary).append(text)
+                items.append(row)
+                batteries += 1
+                hidden_judged += 1
+                continue
             state = hass.states.get(entity_id)
             last_known = False
             if state is None or _no_battery_level(entity_id, state.state):
@@ -2185,7 +2260,9 @@ class DeviceHealthEvaluator(Evaluator):
                     entity_id, str(known[0]), state.attributes if state else {}
                 )
                 last_known = True
-            if not self._usable(entry_id, state):
+            # Behind a coordinator that can't speak: a placeholder restored at
+            # a start too, read at its last known level as any other.
+            if not hid and not self._usable(entry_id, state):
                 if self._starting(entry_id, now):
                     # Its integration still loading after a start.
                     batteries_waiting = True
@@ -2204,8 +2281,6 @@ class DeviceHealthEvaluator(Evaluator):
                     entity_id, str(known[0]), state.attributes if state else {}
                 )
                 last_known = True
-            if any(device_id in group for _, group in skipped.values()):
-                continue
             name = device_name(device_id, describe.entity_name(hass, entity_id))
             if entity_id in self.snoozed_batteries:
                 # "Until the battery is replaced": well above the threshold
@@ -2248,6 +2323,8 @@ class DeviceHealthEvaluator(Evaluator):
                         safety=safety,
                     )
                 )
+                verdicts[entity_id] = (low[-1] if is_low else None, grade, items[-1])
+                hidden_judged += hid
                 continue
             # A finite level by now: one that isn't a number ("nan", "error")
             # took the no-reading path above (its last known level, or none).
@@ -2256,11 +2333,16 @@ class DeviceHealthEvaluator(Evaluator):
             at = dt_util.parse_datetime(known[1]) if known else None
             # A live level is confirmed now (refreshed twice a day, so a
             # steady battery stays remembered).
-            if not last_known and (
-                known is None
-                or at is None
-                or round(known[0]) != round(value)
-                or now - at > BATTERY_MEMORY_REFRESH
+            # Never from behind a coordinator that can't speak (a stale value).
+            if (
+                not last_known
+                and not hid
+                and (
+                    known is None
+                    or at is None
+                    or round(known[0]) != round(value)
+                    or now - at > BATTERY_MEMORY_REFRESH
+                )
             ):
                 levels[entity_id] = [value, now.isoformat()]
                 remembered = True
@@ -2292,6 +2374,9 @@ class DeviceHealthEvaluator(Evaluator):
                     safety=safety,
                 )
             )
+            verdicts[entity_id] = (low[-1] if is_low else None, grade, items[-1])
+            hidden_judged += hid
+        self._battery_verdicts = verdicts
 
         # Forget batteries no longer watched, and levels too old to use.
         for entity_id in list(levels):
@@ -2307,23 +2392,21 @@ class DeviceHealthEvaluator(Evaluator):
             self.memory.save()
         parts: list[str] = []
         notes: list[str] = []
+        not_checked: list[str] = []
         problems = len(unavailable) + len(low) + stuck_count
         parts.extend(stuck_parts)
         for coordinator_name, (since, group) in sorted(skipped.items()):
+            note = describe.text(
+                self.lang, "devices_skipped", name=coordinator_name, count=len(group)
+            )
+            not_checked.append(note)
             if self.coordinator_watched or now - since < self.unavailable_for:
                 waiting = True
                 # Its devices are skipped at once; the note waits like the
                 # Zigbee watch does (MQTT reconnecting at startup is no news).
                 if now - since < COORDINATOR_GRACE:
                     continue
-                notes.append(
-                    describe.text(
-                        self.lang,
-                        "devices_skipped",
-                        name=coordinator_name,
-                        count=len(group),
-                    )
-                )
+                notes.append(note)
             else:
                 problems += 1
                 parts.append(
@@ -2407,6 +2490,11 @@ class DeviceHealthEvaluator(Evaluator):
             batteries_hold=(batteries_waiting and starting) or batteries_stuck,
             starting=starting,
             back=self.back if starting else None,
+            # 0.7.1 QA batch 10: nothing checkable left, only what a
+            # coordinator that can't speak hides: not checked, held.
+            devices_held=bool(skipped) and not per_device,
+            batteries_held=bool(hidden) and batteries == hidden_judged,
+            not_checked=tuple(not_checked),
         )
         if parts:
             return WatchResult(False, ". ".join(parts + notes), problems, tuple(items))
@@ -2439,18 +2527,34 @@ class DeviceHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
-        # Never "0 devices online": nothing counted (yet) says no number.
+        held = self.split.devices_held or self.split.batteries_held
+        # Never "0 devices online": nothing counted (yet) says no number (nor
+        # "no low batteries" while they aren't checked).
         counted = (
             [
                 describe.text(
                     self.lang,
-                    "devices_ok",
+                    "devices_online" if held else "devices_ok",
                     devices=describe.plural(self.lang, "device", len(per_device)),
                 )
             ]
             if per_device
             else []
         )
+        if held:
+            # 0.7.1 QA batch 10: what is left to judge is all behind a Zigbee
+            # coordinator that can't speak for it (its bridge away): not
+            # checked, said at once and held, never "OK · Nothing to check"
+            # (WatchFor would close an open incident, and open a new one when
+            # the bridge is back). Past the grace (its note is said): "Not
+            # checked" on the card, "Checking" within it.
+            return WatchResult(
+                None,
+                ". ".join([*counted, *not_checked]),
+                0,
+                tuple(items),
+                pending=PENDING_ZIGBEE_AWAY if notes else PENDING_ZIGBEE,
+            )
         reason = ". ".join([*counted, *notes]) or describe.text(
             self.lang, "nothing_to_check"
         )

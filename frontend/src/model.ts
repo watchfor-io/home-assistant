@@ -4,6 +4,7 @@ import { notWatched } from "./access";
 import { formatPercent, toMillis } from "./format";
 import { type GoneStrings, goneStrings } from "./gone-i18n";
 import { isAliveWatch } from "./groups";
+import { checkingWord } from "./pending";
 import type { Strings } from "./i18n";
 import type {
   OpenIncident,
@@ -569,8 +570,12 @@ export function summarize(
   const waiting: string[] = [];
   const unwatched: string[] = [];
   let checking = 0;
+  const checked: WfWatch[] = [];
   for (const i of items) {
-    if (i.kind === "watches" && opts.checking?.(i)) checking++;
+    if (i.kind === "watches" && opts.checking?.(i)) {
+      checking++;
+      checked.push(i.w);
+    }
     const why = notJudged(i);
     // Waiting for a sensor and not checked yet are named below.
     counts[i.severity]++;
@@ -623,8 +628,9 @@ export function summarize(
     } else if (checking) {
       // QA 0.7.1 (one rule during the start hold): a watch still checking (Home Assistant starting, its sensors not
       // back yet, its first check): grey "Checking", never a green "All good", as the panel's hero and Home health.
+      // QA batch 10: "Not checked" when all of it waits on a Zigbee bridge away past its grace.
       tone = "neutral";
-      headline = t.watchState.unknown ?? t.allGood;
+      headline = checkingWord(checked, t, goneStrings(language)) || t.allGood;
     } else if (counts.ok === 0) {
       tone = counts.paused === total ? "paused" : "neutral";
       headline = onlyMonitors ? t.monitorsN(kinds.monitors) : t.allGood;

@@ -139,6 +139,7 @@ from .watches import (
     CONDITION_STATE_IS,
     PENDING_GONE,
     PENDING_NOT_IN_HA,
+    PENDING_ZIGBEE,
     CustomEvaluator,
     DeviceHealthEvaluator,
     DeviceSplit,
@@ -876,6 +877,11 @@ class _Carry:
 
 # The entries' carried state between unload and setup (a reload).
 DATA_CARRY: Final = f"{DOMAIN}_home_carry"
+# 0.7.1 QA batch 10: each entry's PUT /checks, one at a time across reloads
+# (entry id → lock).
+DATA_CHECKS_LOCK: Final = f"{DOMAIN}_checks_lock"
+# A list that keeps changing while it goes: sent at most this often in a row.
+CHECKS_PUT_ROUNDS: Final = 3
 
 
 @dataclass(slots=True)
@@ -1737,36 +1743,67 @@ class HomeChannel:
         await self._async_put_checks()
 
     async def _async_put_checks(self, *, force: bool = False) -> bool:
-        defs = [
-            d.with_pause()
-            for d in check_defs(self.hass, self.entry.options, self._extra_defs())
-        ]
-        signature = hashlib.sha256(
-            json.dumps(defs, sort_keys=True).encode()
-        ).hexdigest()[:16]
-        if signature == self.data.get("checks_sig") and not force:
-            self._checks_retry_at = None
-            return True
-        try:
-            await self.manager.client.put_home_checks(self.home_id, defs)
-        except WatchForNotFoundError:
-            await self._async_gone_if_token_gone()
-            self._checks_later()
-            return False
-        except WatchForRateLimitError as err:
-            self._checks_later(err.retry_after)
-            return False
-        except WatchForError as err:
-            LOGGER.debug("Could not update the home's checks: %s", err.status)
-            self._checks_later()
-            return False
-        self._checks_backoff = 0.0
-        self._checks_retry_at = None
-        self._set_data(
-            checks_sig=signature,
-            registered=self._registered_with(str(d["key"]) for d in defs),
+        """PUT the list when it changed (or ``force``): True once WatchFor has it.
+
+        0.7.1 QA batch 10 (check names left in German after a fast lt → de →
+        en switch: three overlapping reloads and a 429): one PUT at a time per
+        entry, across reloads, in a task of its own that an unload never cuts
+        off mid-way (a PUT cut off may still land, after the new run's). The
+        list is read when its turn comes, and again once it went: still the
+        current one, or the current one goes too. The signature is stored
+        only after a PUT went through; a 429 or any failure keeps the old
+        one, and the next try sends the list as it is then (never the
+        client's own retry of an older one).
+        """
+        task = self.hass.async_create_background_task(
+            self._async_put_checks_in_turn(force=force), "watchfor home checks list"
         )
-        return True
+        return await asyncio.shield(task)
+
+    async def _async_put_checks_in_turn(self, *, force: bool) -> bool:
+        locks: dict[str, asyncio.Lock] = self.hass.data.setdefault(DATA_CHECKS_LOCK, {})
+        async with locks.setdefault(self.entry.entry_id, asyncio.Lock()):
+            for _ in range(CHECKS_PUT_ROUNDS):
+                if self._stopped:
+                    # Unloaded meanwhile: the new run sends its own list.
+                    return False
+                defs = [
+                    d.with_pause()
+                    for d in check_defs(
+                        self.hass, self.entry.options, self._extra_defs()
+                    )
+                ]
+                signature = hashlib.sha256(
+                    json.dumps(defs, sort_keys=True).encode()
+                ).hexdigest()[:16]
+                if signature == self.data.get("checks_sig") and not force:
+                    self._checks_retry_at = None
+                    return True
+                try:
+                    await self.manager.client.put_home_checks(
+                        self.home_id, defs, retries=0
+                    )
+                except WatchForNotFoundError:
+                    await self._async_gone_if_token_gone()
+                    self._checks_later()
+                    return False
+                except WatchForRateLimitError as err:
+                    self._checks_later(err.retry_after)
+                    return False
+                except WatchForError as err:
+                    LOGGER.debug("Could not update the home's checks: %s", err.status)
+                    self._checks_later()
+                    return False
+                self._checks_backoff = 0.0
+                self._checks_retry_at = None
+                self._set_data(
+                    checks_sig=signature,
+                    registered=self._registered_with(str(d["key"]) for d in defs),
+                )
+                force = False
+            # Changed again each time it went: the rest from the next try.
+            self._checks_later()
+            return False
 
     def _registered_with(self, keys: Iterable[str]) -> list[str]:
         """Every key this home ever registered (a preset key is never reused)."""
@@ -2024,13 +2061,19 @@ class HomeChannel:
             result.pending if result is not None else ""
         ) or self._not_judged_yet()
 
-        def status(problems: bool, hold: bool = False) -> str:
+        def status(problems: bool, hold: bool = False, held: bool = False) -> str:
             # Not reported since the start (integration still loading, no
             # state yet): unknown, never a false "fine" that closes an
-            # incident only to reopen it a minute later.
+            # incident only to reopen it a minute later. 0.7.1 QA batch 10:
+            # the same while all it judges is behind a Zigbee coordinator that
+            # can't speak for it (``held``).
             if problems:
                 return STATUS_PROBLEM
-            return STATUS_UNKNOWN if undecided or hold else STATUS_OK
+            return STATUS_UNKNOWN if undecided or hold or held else STATUS_OK
+
+        def pending_of(hold: bool, held: bool) -> str:
+            # Why: the start's (or the watch's own), else the coordinator's.
+            return PENDING_ZIGBEE if held and not undecided and not hold else pending
 
         def held(problems: bool, hold: bool) -> bool:
             # 0.7.1 QA: undecided by the start's hold: its words say so, as the
@@ -2051,8 +2094,8 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem, split.devices_hold),
-                    pending=pending,
+                    status=status(problem, split.devices_hold, split.devices_held),
+                    pending=pending_of(split.devices_hold, split.devices_held),
                     severity="warning" if problem else "",
                     summary=". ".join(
                         [*split.offline, *split.notes]
@@ -2062,6 +2105,10 @@ class HomeChannel:
                             *split.notes,
                         ]
                         if held(problem, split.devices_hold)
+                        # "While Zigbee2MQTT Bridge is offline, devices not
+                        # checked: 5", never "Nothing to check".
+                        else list(split.not_checked)
+                        if split.devices_held
                         else [
                             # Never "0 devices online" (nothing counted yet).
                             *(
@@ -2100,6 +2147,8 @@ class HomeChannel:
                 summary = describe.join_problems(lang, list(split.low))
             elif held(problem, split.batteries_hold):
                 summary = describe.text(lang, "checking_restart")
+            elif split.batteries_held:
+                summary = ". ".join(split.not_checked)
             elif split.batteries:
                 summary = describe.text(lang, "batteries_ok", count=split.batteries)
             else:
@@ -2110,8 +2159,8 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem, split.batteries_hold),
-                    pending=pending,
+                    status=status(problem, split.batteries_hold, split.batteries_held),
+                    pending=pending_of(split.batteries_hold, split.batteries_held),
                     severity="warning" if problem else "",
                     summary=summary,
                     counts=(
@@ -2133,13 +2182,15 @@ class HomeChannel:
                     group=d.group,
                     name=d.name,
                     origin=d.origin,
-                    status=status(problem, split.batteries_hold),
-                    pending=pending,
+                    status=status(problem, split.batteries_hold, split.batteries_held),
+                    pending=pending_of(split.batteries_hold, split.batteries_held),
                     severity="critical" if problem else "",
                     summary=describe.join_problems(lang, list(split.critical))
                     if problem
                     else describe.text(lang, "checking_restart")
                     if held(problem, split.batteries_hold)
+                    else ". ".join(split.not_checked)
+                    if split.batteries_held
                     else describe.text(lang, "batteries_none_critical"),
                     counts=(
                         len(split.critical),

@@ -1,5 +1,6 @@
 // Nothing sticks out of its tile: every tile, light/dark, 390/768/1440/2560, every card language (LANGS=en,de to narrow).
 // 0.7 batch 2: and nothing is cut off (no ellipsis, no clamp) where a tile or a Home health line says something.
+// QA batch 10: OVERFLOW_ONLY=tiles,cut,rows,words,search,editor,units runs only those blocks.
 import { chromium } from "@playwright/test";
 import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
@@ -8,15 +9,25 @@ const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 const TILES = [".wtile", ".mtile", ".kpi", ".att-row", ".inc-row", ".hrow", ".crow", ".hh-note"];
+// QA P3-7: EXTRA_Q="&sidebar=0" adds to every dashboard's address in the first two parts (Home Assistant's sidebar
+// hidden); WIDTHS / CUT_WIDTHS (e.g. 1440,1460,1600) replace their widths.
+const EXTRA_Q = process.env.EXTRA_Q || "";
+const widthsOf = (env, dflt) => (env ? env.split(",").map(Number) : dflt);
 let failed = 0;
+const ONLY = (process.env.OVERFLOW_ONLY || "").split(",").filter(Boolean);
+const run = (block) => !ONLY.length || ONLY.includes(block);
 // 0.7: "&overlimit=5" (watches over the home's check limit, a line in Home health) next to the variants.
 // QA batch 8: "&qa8=1" (a new SSL monitor: "No report yet" in its tile and its Certificates & domains row).
-for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5", "&qa8=1"].filter((v) => !process.env.VARIANTS || process.env.VARIANTS.split(",").includes(v))) {
+// QA 0.7.1 (real HA): Backups in its own words, with Device health ("2 need attention" naming both) and alone with its
+// incident (the tile's "Backups — last backup 3 d ago"). Batch 10: the Zigbee coordinator's longest words ("…: no status
+// from Zigbee2MQTT since …") with its incident and one more on a monitor not shown ("1 other open incident").
+// QA batch 10: "&qa10=1" (an SSL monitor down with no data: "1 down · …" in the Certificates header, "Down" on its row).
+if (run("tiles")) for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5", "&qa8=1", "&backup=not_set_up", "&variant=allok&backup=too_old&backupinc=1", "&variant=allok&zigbee=unavailable&zigbeeinc=1&foreigninc=1", "&variant=allok&backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=2", "&variant=allok&zigbee=no_entity&zigbeeinc=1", "&qa10=1"].filter((v) => !process.env.VARIANTS || process.env.VARIANTS.split(",").includes(v))) {
   for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
     for (const theme of ["light", "dark"]) {
-      for (const width of [390, 768, 1440, 2560]) {
+      for (const width of widthsOf(process.env.WIDTHS, [390, 768, 1440, 2560])) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });
-        await page.goto(`${base}?view=v2&scenario=owner${variant.startsWith("&") ? variant : variant ? `&variant=${variant}` : ""}&lang=${lang}&theme=${theme}&push=0`);
+        await page.goto(`${base}?view=v2&scenario=owner${variant.startsWith("&") ? variant : variant ? `&variant=${variant}` : ""}&lang=${lang}&theme=${theme}&push=0${EXTRA_Q}`);
         await page.waitForFunction(() => window.__wf?.ready === true);
         await page.waitForTimeout(500);
         const bad = await page.evaluate((sels) => {
@@ -66,11 +77,11 @@ for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5", "&qa8
 // 0.7 QA: monitor tiles' and server / certificate rows' names and lines too.
 const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".kpi .hl", ".kpi .hv", ".att-sum", ".hh-note .hh-title", ".hh-note .hh-sub", ".mtile .mt-name", ".mtile .mt-meta", ".hrow .h-name", ".hrow .h-sub", ".crow .c-name", ".crow .c-sub", ".chip.inc .ct", ".chip.inc"];
 let cut = 0;
-for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied", "&qa8=1"].filter((v) => !process.env.VARIANTS || process.env.VARIANTS.split(",").includes(v))) {
+if (run("cut")) for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied", "&qa8=1", "&backup=not_set_up", "&variant=allok&backup=too_old&backupinc=1", "&variant=allok&zigbee=unavailable&zigbeeinc=1&foreigninc=1", "&variant=allok&backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=2", "&variant=allok&zigbee=no_entity&zigbeeinc=1", "&qa10=1"].filter((v) => !process.env.VARIANTS || process.env.VARIANTS.split(",").includes(v))) {
   for (const lang of (process.env.CUT_LANGS || "en,lt,de").split(",")) {
-    for (const width of [1440, 1280, 768, 390]) {
+    for (const width of widthsOf(process.env.CUT_WIDTHS, [1440, 1280, 768, 390])) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });
-      await page.goto(`${base}?view=v2&scenario=owner${variant}&lang=${lang}&theme=light&push=0`);
+      await page.goto(`${base}?view=v2&scenario=owner${variant}&lang=${lang}&theme=light&push=0${EXTRA_Q}`);
       await page.waitForFunction(() => window.__wf?.ready === true);
       await page.waitForTimeout(400);
       const found = await page.evaluate((sels) => {
@@ -126,7 +137,7 @@ failed += cut;
 
 // QA: a Needs attention row keeps its "since" and, without an incident's buttons, its › on the row (1280/768/390).
 let rowsBad = 0;
-for (const width of [1280, 768, 390]) {
+if (run("rows")) for (const width of [1280, 768, 390]) {
   for (const lang of ["en", "de"]) {
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
     await page.goto(`${base}?view=v2&scenario=owner&variant=unack&lang=${lang}&theme=light&push=0`);
@@ -161,7 +172,7 @@ failed += rowsBad;
 
 // QA: a chip or a button never breaks inside a word ("Acknowledge / d"): every word sits on one line box.
 let wordsBad = 0;
-for (const width of [1280, 768, 390]) {
+if (run("words")) for (const width of [1280, 768, 390]) {
   for (const lang of ["en", "pl", "nl", "de", "pt-BR"]) {
     for (const variant of ["homeinc-open", "homeinc", "unack"]) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });
@@ -218,7 +229,7 @@ const LONG = {
   pt: "Procurar monitores, servidores, monitorizações, dispositivos…",
   "pt-BR": "Pesquisar monitores, servidores, verificações, dispositivos…",
 };
-for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
+if (run("search")) for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
   for (const width of [1440, 1280, 768, 390]) {
     for (const [where, url] of [
       ["panel", `view=v2&scenario=owner`],
@@ -303,7 +314,7 @@ const editorFit = () => {
   return { out, seen };
 };
 const WATER = { en: statusId("water"), lt: statusId("water"), de: statusId("water") };
-for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
+if (run("editor")) for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
   for (const width of [1440, 1280, 768, 390]) {
     for (const who of ["admin", "readonly", "list"]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -381,6 +392,57 @@ for (const lang of (process.env.EDITOR_LANGS || "en,lt,de").split(",")) {
   }
 }
 failed += editorBad;
+
+// QA batch 10 (stage, 390 px): a reading in text the integration or WatchFor sends keeps its unit on the line. The
+// Freezer watch's reason "Freezer thermometer: -5 °C" (a plain space, as sent) wrapped as "-5 / °C" in Home health's
+// tile (.k-sub) and the watch's tile (.ws). Here (&qa10=1, EN/LT/DE, light/dark, 390 px; QA_WIDTHS to add more):
+// the space is a no-break one when it is drawn, and "-5 °C" sits on one line box in .k-sub, .ws and the incident row.
+let unitsBad = 0;
+const READ_AT = [".kpi .k-sub", ".wtile .ws", ".inc-row .inc-why"];
+if (run("units"))
+  for (const lang of (process.env.UNITS_LANGS || "en,lt,de").split(",")) {
+    for (const theme of ["light", "dark"]) {
+      for (const width of (process.env.QA_WIDTHS || "390").split(",").map(Number)) {
+        const page = await browser.newPage({ viewport: { width, height: 1000 } });
+        await page.goto(`${base}?view=v2&scenario=owner&qa10=1&lang=${lang}&theme=${theme}&push=0`);
+        await page.waitForFunction(() => window.__wf?.ready === true);
+        await page.waitForTimeout(500);
+        const res = await page.evaluate((sels) => {
+          const seen = {};
+          const bad = [];
+          for (const card of document.querySelectorAll("watchfor-panel-card")) {
+            for (const sel of sels) {
+              for (const el of card.shadowRoot?.querySelectorAll(sel) ?? []) {
+                if (!el.getBoundingClientRect().width) continue;
+                const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+                  const at = n.data.search(/-5\s°C/u);
+                  if (at < 0) continue;
+                  seen[sel] = (seen[sel] ?? 0) + 1;
+                  if (n.data[at + 2] !== "\u00a0") bad.push(`${sel}: a plain space in "${n.data.slice(Math.max(0, at - 12), at + 5)}"`);
+                  const r = document.createRange();
+                  r.setStart(n, at);
+                  r.setEnd(n, at + 5);
+                  const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+                  if (tops.size > 1) bad.push(`${sel}: "-5 °C" on ${tops.size} lines`);
+                }
+              }
+            }
+          }
+          return { seen, bad };
+        }, READ_AT);
+        const label = `units ${lang}/${theme}/${width}`;
+        // Never vacuous: the reading is in Home health's tile and in the watch's tile.
+        const missing = [".kpi .k-sub", ".wtile .ws"].filter((sel) => !res.seen[sel]);
+        if (missing.length || res.bad.length) {
+          unitsBad++;
+          console.log(`FAIL  ${label}: ${[...res.bad, ...missing.map((m) => `${m}: "-5 °C" not found`)].slice(0, 5).join("; ")}`);
+        } else console.log(`PASS  ${label} (${Object.entries(res.seen).map(([k, v]) => `${k} ×${v}`).join(", ")})`);
+        await page.close();
+      }
+    }
+  }
+failed += unitsBad;
 
 await browser.close();
 server.close();

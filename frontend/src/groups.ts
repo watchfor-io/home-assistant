@@ -1,6 +1,7 @@
 /* Pure helpers for the v2 dashboard: monitor families, watch icons + details, expiries, "since" labels. */
 
-import { toMillis } from "./format";
+import { relativeTime, toMillis } from "./format";
+import { cantCheckStrings } from "./cant-check-i18n";
 import { NBSP } from "./nbsp";
 import type { Strings } from "./i18n";
 import type { StatusPayload, WfMonitor, WfWatch, WfWatchItem } from "./types";
@@ -103,6 +104,7 @@ export type DetailKind =
   | "recorder"
   | "restarts"
   | "backup"
+  | "coordinator"
   | "entity"
   | "stale"
   | "problem";
@@ -131,7 +133,7 @@ export interface DetailItem {
   deviceIds?: string[];
   /**
    * 0.7: a System health row without a config entry (the recorder, unexpected restarts, a reboot required): its state
-   * in words, one more line about what to do, and its own icon.
+   * in words, one more line about what to do, and its own icon. QA 0.7.1: Backups' state code (backupWords).
    */
   state?: string | null;
   note?: string | null;
@@ -162,12 +164,123 @@ export function withSeverity(d: WatchDetails | null, critical: boolean): WatchDe
   return d ? { ...d, critical } : d;
 }
 
-/** Counts that only say "problem" (a watch of your own, Backups): the severity-aware words then. */
-const PLAIN_KINDS: ReadonlySet<DetailKind> = new Set<DetailKind>(["backup", "entity", "stale", "problem"]);
+/** Counts that only say "problem" (a watch of your own, Backups, the Zigbee coordinator): the severity-aware words then. */
+const PLAIN_KINDS: ReadonlySet<DetailKind> = new Set<DetailKind>(["backup", "coordinator", "entity", "stale", "problem"]);
 
-function countWord(d: WatchDetails, k: DetailKind, t: Strings): string {
+/**
+ * What the words from a state code may say beyond the code: `now` for a time ago ("last backup 3 d ago"), `time` (a
+ * clock time in the user's format) for since when ("Zigbee2MQTT Bridge offline since 18:59"). Without `time` the
+ * same words without it: the Home health tile's short form.
+ */
+export interface DetailWordsCtx {
+  now?: number | undefined;
+  lang?: string | undefined;
+  time?: ((value: number) => string | null) | undefined;
+}
+
+function countWord(d: WatchDetails, k: DetailKind, t: Strings, c: DetailWordsCtx): string {
   const n = d.counts[k] ?? 0;
+  // Backups and the Zigbee coordinator say what is wrong, from their items' state codes; an older integration (no
+  // code) as before.
+  const said = k === "backup" ? backupWords(d, t, c.now) : k === "coordinator" ? coordinatorWords(d, t, c) : null;
+  if (said) return said;
   return d.critical === false && PLAIN_KINDS.has(k) ? t.needAttention(n) : t.detailCount(k, n);
+}
+
+/** The state codes of the Zigbee coordinator's items (zigbee.py coordinator_status), each with words of its own. */
+export const COORDINATOR_CODES = ["offline", "unavailable", "mqtt_not_loaded", "no_entity", "not_loaded", "repair"] as const;
+
+/** A code's words, mid-sentence, without the time (describe.py zigbee_<code>, the status part, the integration as written). */
+function coordinatorSaid(code: string | null | undefined, name: string, t: Strings): string | null {
+  switch (code) {
+    case "offline":
+      return t.coordinatorOffline(name);
+    case "unavailable":
+      return t.coordinatorUnavailable(name);
+    case "mqtt_not_loaded":
+      return t.coordinatorMqttNotLoaded(name);
+    case "no_entity":
+      return t.coordinatorNoEntity(name);
+    case "not_loaded":
+      return t.coordinatorNotLoaded(name);
+    case "repair":
+      return t.coordinatorRepair(name);
+    default:
+      return null;
+  }
+}
+
+/**
+ * QA 0.7.1 batch 10 (stage): the Zigbee coordinator in words from its items' state codes (zigbee.py), each coordinator
+ * by its name, with since when it is down where its row says (every code but repair: watches.py keeps the time it went
+ * down): "Zigbee2MQTT Bridge offline since 18:59", "Zigbee2MQTT Bridge: no status from Zigbee2MQTT since 18:59",
+ * "Zigbee2MQTT Bridge: MQTT integration not running since 18:59", "Zigbee2MQTT Bridge: Connection state sensor missing
+ * or disabled since 18:59", "ZHA not running since 18:59", "ZHA reports a problem". It said "Zigbee coordinator — 1
+ * needs attention". The time always comes last, so the Home health tile's words (without it) are the start of these.
+ * Null when one has no code (an older integration) or one this card doesn't know: the count then, as before.
+ */
+export function coordinatorWords(d: WatchDetails, t: Strings, c: DetailWordsCtx = {}): string | null {
+  const items = d.items.filter((x) => x.kind === "coordinator");
+  if (!items.length || items.length !== (d.counts.coordinator ?? 0)) return null;
+  const cs = cantCheckStrings(c.lang);
+  const words: string[] = [];
+  for (const x of items) {
+    const said = coordinatorSaid(x.state, x.name, t);
+    if (!said) return null;
+    const at = c.time && x.sinceMs !== null ? c.time(x.sinceMs) : null;
+    // "since 18:59" stays together on a line (as a held alarm's "offline since 03:57 PM").
+    words.push(at ? `${said} ${cs.since(at).replace(/ /g, NBSP).replace(new RegExp(`,${NBSP}`, "g"), ", ")}` : said);
+  }
+  return words.join(" · ");
+}
+
+/**
+ * The codes whose reason from the integration says more than the card's words: what to check or where to look
+ * (describe.py zigbee_unavailable "— check that Zigbee2MQTT and the MQTT broker are running", zigbee_not_loaded "— is
+ * the Zigbee radio plugged in?", zigbee_repair "(Settings › Repairs)"). The others' reasons only say the status again.
+ */
+const COORDINATOR_ADVICE = new Set<string>(["unavailable", "not_loaded", "repair"]);
+
+/**
+ * QA 0.7.1 batch 10: the card says the coordinator's status in its own words; the integration's advice (bc8abe5) is
+ * then shown nowhere. Its reason, as the integration wrote it, for the dialog's one muted line under "What's wrong";
+ * null when a coordinator's reason only says its status again (offline, the MQTT integration not running, the sensor
+ * gone) or the watch has no coordinator row.
+ */
+export function coordinatorAdvice(w: Pick<WfWatch, "reason" | "items">): string | null {
+  // card_items sends only the rows that are down (a coordinator row is never "quiet").
+  const rows = (w.items ?? []).filter((x) => x.kind === "coordinator");
+  if (!rows.some((x) => COORDINATOR_ADVICE.has(x.state ?? ""))) return null;
+  return w.reason?.trim() || null;
+}
+
+/** The state codes Backups' item carries (watches.py, BackupWatch.evaluate). */
+export const BACKUP_CODES = ["not_set_up", "never", "failed", "too_old"] as const;
+
+/**
+ * QA 0.7.1 (real HA): Backups in words, mid-sentence, from its item's state code (watches.py): "automatic backups not
+ * set up", "no backup yet", "last backup failed", "last backup 3 d ago" (from its last success, as the card says a
+ * time ago). It said only "1 needs attention" in the hero, on the Home health tile, in Needs attention and on its own
+ * tile: the reason was lost. Null without a code (an older integration) or a code it doesn't know: the count then.
+ */
+export function backupWords(d: WatchDetails, t: Strings, now?: number): string | null {
+  const items = d.items.filter((x) => x.kind === "backup");
+  if (items.length !== 1 || (d.counts.backup ?? 0) !== 1) return null;
+  const x = items[0]!;
+  switch (x.state) {
+    case "not_set_up":
+      return t.backupNotSetUp;
+    case "never":
+      return t.backupNever;
+    case "failed":
+      return t.backupFailed;
+    case "too_old": {
+      const ago = now === undefined ? null : relativeTime(x.sinceMs, now, t);
+      return ago ? t.lastBackup(ago) : null;
+    }
+    default:
+      return null;
+  }
 }
 
 function kindOf(raw: string | null | undefined): DetailKind {
@@ -181,6 +294,8 @@ function kindOf(raw: string | null | undefined): DetailKind {
   if (k === "recorder") return "recorder";
   if (k === "restarts") return "restarts";
   if (k === "backup") return "backup";
+  // QA 0.7.1 batch 10: the Zigbee coordinator's own rows (a bridge offline), words from their state codes.
+  if (k === "coordinator") return "coordinator";
   if (k === "stale") return "stale";
   if (k === "entity") return "entity";
   return "problem";
@@ -284,7 +399,8 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
       .map((x) => {
         // An integration 0.7 batch 2 sent for the recorder (no config entry) is the recorder's own row.
         const kind = !x.entry_id && x.kind === "integration" && x.integration === "recorder" ? "recorder" : kindOf(x.kind);
-        const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;
+        // QA batch 10: the reading keeps its unit ("-5 °C" never wraps); display only.
+        const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? `${NBSP}${x.unit}` : ""}`;
         const item: DetailItem = {
           kind,
           name: x.name,
@@ -303,6 +419,8 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
           item.state = x.state;
           item.note = x.detail ?? null;
         }
+        // QA 0.7.1: Backups' and the Zigbee coordinator's state codes, their words (backupWords, coordinatorWords).
+        if ((kind === "backup" || kind === "coordinator") && x.state) item.state = x.state;
         if (x.icon) item.icon = x.icon;
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
@@ -349,14 +467,17 @@ export function ownWatchReason(w: Pick<WfWatch, "kind" | "state" | "reason">): s
   return w.reason?.trim() || null;
 }
 
-/** "23 devices offline · 3 low batteries". */
-export function detailSummary(d: WatchDetails, t: Strings): string {
+/**
+ * "23 devices offline · 3 low batteries". `c` for the words from a state code that say a time ago ("last backup 3 d
+ * ago") or since when ("Zigbee2MQTT Bridge offline since 18:59"; without `c.time`, "Zigbee2MQTT Bridge offline").
+ */
+export function detailSummary(d: WatchDetails, t: Strings, c: DetailWordsCtx = {}): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => countWord(d, k, t))
+    .map((k) => countWord(d, k, t, c))
     .join(" · ");
 }
 
-const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "backup", "stale", "entity", "problem"];
+const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "coordinator", "backup", "stale", "entity", "problem"];
 
 /**
  * "23 offline · 3 low batteries": the same, short enough for a tile's line (0.7: "23 devices offline · 3 l…" was cut
@@ -364,7 +485,7 @@ const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "i
  */
 export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n: number) => string): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : countWord(d, k, t)))
+    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : countWord(d, k, t, {})))
     .join(" · ");
 }
 

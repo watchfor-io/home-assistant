@@ -323,6 +323,250 @@ for (const lang of ["en", "lt", "de"]) {
   await pg.close();
 }
 
+// QA 0.7.1 (real HA, e2e shot 070): Backups said only "1 needs attention" everywhere; the integration knew why (its
+// item's state code, watches.py). Each code in its own words, the same in the hero, on the Home health tile, in its
+// Needs attention row, its incident's row and its own tile (a capital at a line's start). ?backup=<code> is the real
+// payload's Backups (fixtures/real/status_after.json) with that code; &backupinc=1 its open incident.
+const BACKUP_WORDS = {
+  en: { not_set_up: "automatic backups not set up", never: "no backup yet", failed: "last backup failed", too_old: "last backup 3 d ago" },
+  lt: { not_set_up: "automatinės atsarginės kopijos neįjungtos", never: "dar nėra nė vienos kopijos", failed: "paskutinė kopija nepavyko", too_old: "paskutinė kopija prieš 3 d." },
+  de: { not_set_up: "automatische Backups nicht eingerichtet", never: "noch kein Backup", failed: "letztes Backup fehlgeschlagen", too_old: "letztes Backup vor 3 Tagen" },
+};
+const COUNT_ONLY = /needs? attention|Reikia dėmesio|zu beachten/i;
+const backupSurfaces = (pg) =>
+  pg.evaluate(() => {
+    const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+    const tile = all('.wtile[data-watch="backups"]')[0];
+    const name = txt(tile?.querySelector(".wn"));
+    const kpi = [...roots[0].querySelectorAll(".kpi")][1];
+    const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+    return {
+      name,
+      hero: txt(roots[0].querySelector(".headline")),
+      kpiValue: txt(kpi?.querySelector(".k-value")),
+      kpiSub: txt(kpi?.querySelector(".k-sub")),
+      row: txt(li?.querySelector(".att-sum")),
+      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+      tile: txt(tile?.querySelector(".ws")),
+    };
+  });
+for (const lang of ["en", "lt", "de"]) {
+  for (const [code, words] of Object.entries(BACKUP_WORDS[lang])) {
+    const pg = await open(`view=v2&scenario=owner&variant=allok&backup=${code}&backupinc=1&lang=${lang}`);
+    const got = await backupSurfaces(pg);
+    const upper = words.charAt(0).toLocaleUpperCase(lang) + words.slice(1);
+    const line = `${got.name} — ${words}`;
+    check(`backup/${lang}/${code}: the hero says why ('${line}')`, !!got.name && got.hero.includes(line), got.hero);
+    check(`backup/${lang}/${code}: …the Home health tile the same words`, got.kpiSub === line, `${got.kpiValue} | ${got.kpiSub}`);
+    check(`backup/${lang}/${code}: …its Needs attention row`, got.row === upper, got.row);
+    check(`backup/${lang}/${code}: …its incident's row`, got.why.length === 1 && got.why[0] === upper, JSON.stringify(got.why));
+    check(`backup/${lang}/${code}: …its own tile`, got.tile === upper, got.tile);
+    check(`backup/${lang}/${code}: …never only a count ("1 needs attention")`, ![got.hero, got.kpiSub, got.row, ...got.why, got.tile].some((x) => COUNT_ONLY.test(x.replace(/^[^:]*: /, ""))), JSON.stringify(got));
+    await pg.close();
+  }
+}
+// The Home health tile under "2 need attention" named only the first ("Backups — 1 needs attention", on two lines):
+// now both, by name ("Device health · Backups"), each name whole on its line, at 1440 px.
+for (const [lang, two] of [
+  ["en", "2 need attention"],
+  ["lt", "Reikia dėmesio (2)"],
+  ["de", "2 zu beachten"],
+]) {
+  const pg = await open(`view=v2&scenario=owner&backup=not_set_up&lang=${lang}`);
+  const got = await pg.evaluate(() => {
+    const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const kpi = [...roots[0].querySelectorAll(".kpi")][1];
+    const sub = kpi?.querySelector(".k-sub");
+    const lh = sub ? parseFloat(getComputedStyle(sub).lineHeight) : 0;
+    const failing = roots.flatMap((r) => [...r.querySelectorAll(".wtile")]).filter((x) => /tone-(warning|error)/.test(x.className)).map((x) => txt(x.querySelector(".wn")));
+    return {
+      value: txt(kpi?.querySelector(".k-value")),
+      sub: txt(sub),
+      failing,
+      // Each part on one line (never "Device / health"), the line inside the tile (never cut).
+      parts: [...(sub?.querySelectorAll(".k-part") ?? [])].map((p) => ({ text: txt(p), lines: Math.round(p.getBoundingClientRect().height / lh) })),
+      fits: !!sub && sub.scrollWidth <= sub.clientWidth + 1 && kpi.scrollWidth <= kpi.clientWidth + 1,
+    };
+  });
+  const names = got.sub.split(" · ");
+  check(`tile-two/${lang}: '${two}' names both ('${got.sub}')`, got.value === two && names.length === 2 && names.every((n) => got.failing.includes(n)) && new Set(names).size === 2, JSON.stringify(got));
+  check(`tile-two/${lang}: …short: their names, no phrase or count`, !/ — /.test(got.sub) && !COUNT_ONLY.test(got.sub), got.sub);
+  check(`tile-two/${lang}: …each name whole on its line, nothing cut`, got.parts.length === 2 && got.parts.every((p) => p.lines === 1) && got.fits, JSON.stringify(got.parts));
+  await pg.close();
+}
+
+// QA 0.7.1 batch 10 (stage): the Zigbee coordinator said "1 needs attention". Its problem row's state code (zigbee.py)
+// in words, with since when, the same in the hero, its Needs attention row, its incident's row and its own tile; the
+// Home health tile the same words without the time. ?zigbee=<code> is the real watch with the row card_items sends.
+// Every code zigbee.py puts on a problem row: the MQTT integration not running, the bridge's sensor gone, ZHA not
+// running, ZHA's repair (no time kept) too, never "1 needs attention".
+const ZIGBEE_WORDS = {
+  en: {
+    offline: "Zigbee2MQTT Bridge offline",
+    unavailable: "Zigbee2MQTT Bridge: no status from Zigbee2MQTT",
+    mqtt_not_loaded: "Zigbee2MQTT Bridge: MQTT integration not running",
+    no_entity: "Zigbee2MQTT Bridge: Connection state sensor missing or disabled",
+    not_loaded: "ZHA not running",
+    repair: "ZHA reports a problem",
+    since: "since",
+  },
+  lt: {
+    offline: "Zigbee2MQTT Bridge be ryšio",
+    unavailable: "Zigbee2MQTT Bridge: Zigbee2MQTT nepraneša būsenos",
+    mqtt_not_loaded: "Zigbee2MQTT Bridge: neveikia MQTT integracija",
+    no_entity: "Zigbee2MQTT Bridge: jutiklis „Connection state“ pašalintas ar išjungtas",
+    not_loaded: "ZHA neveikia",
+    repair: "ZHA praneša apie problemą",
+    since: "nuo",
+  },
+  de: {
+    offline: "Zigbee2MQTT Bridge offline",
+    unavailable: "Zigbee2MQTT Bridge: kein Status von Zigbee2MQTT",
+    mqtt_not_loaded: "Zigbee2MQTT Bridge: MQTT-Integration nicht aktiv",
+    no_entity: "Zigbee2MQTT Bridge: Sensor „Connection state“ fehlend oder deaktiviert",
+    not_loaded: "ZHA nicht aktiv",
+    repair: "ZHA meldet ein Problem",
+    since: "seit",
+  },
+};
+const zigbeeSurfaces = (pg) =>
+  pg.evaluate(() => {
+    const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+    const tile = all('.wtile[data-watch="zigbee"]')[0];
+    const name = txt(tile?.querySelector(".wn"));
+    const kpi = [...roots[0].querySelectorAll(".kpi")][1];
+    const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+    return {
+      name,
+      hero: txt(roots[0].querySelector(".headline")),
+      kpiSub: txt(kpi?.querySelector(".k-sub")),
+      row: txt(li?.querySelector(".att-sum")),
+      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+      tile: txt(tile?.querySelector(".ws")),
+    };
+  });
+for (const lang of ["en", "lt", "de"]) {
+  for (const code of ["offline", "unavailable", "mqtt_not_loaded", "no_entity", "not_loaded", "repair"]) {
+    const pg = await open(`view=v2&scenario=owner&variant=allok&zigbee=${code}&zigbeeinc=1&lang=${lang}`);
+    const got = await zigbeeSurfaces(pg);
+    const words = ZIGBEE_WORDS[lang][code];
+    // A repair keeps no time (zigbee.py): its words alone.
+    const timed = code !== "repair";
+    const long = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${timed ? ` ${ZIGBEE_WORDS[lang].since} \\d{1,2}:\\d{2}` : "$"}`);
+    const after = got.hero.split(`${got.name} — `)[1]?.replace(/ \([^)]*\)$/, "") ?? "";
+    check(`zigbee/${lang}/${code}: the hero says why${timed ? ", with since when" : ""} ('${words}${timed ? ` ${ZIGBEE_WORDS[lang].since} …` : ""}')`, !!got.name && long.test(after), got.hero);
+    check(`zigbee/${lang}/${code}: …its Needs attention row, its incident's row and its own tile: the hero's words`, got.row === after && got.why.length === 1 && got.why[0] === after && got.tile === after, JSON.stringify(got));
+    check(`zigbee/${lang}/${code}: …the Home health tile the same words without the time`, got.kpiSub === `${got.name} — ${words}`, got.kpiSub);
+    check(`zigbee/${lang}/${code}: …never only a count`, ![after, got.kpiSub, got.row, got.tile].some((x) => COUNT_ONLY.test(x)), JSON.stringify(got));
+    await pg.close();
+  }
+}
+// QA 0.7.1 batch 10: the card says the coordinator's status in its own words; the integration's advice (bc8abe5:
+// "Settings › Repairs", "is the Zigbee radio plugged in?") stays: one muted line under "What's wrong" in its dialog,
+// the reason as the integration wrote it, only when it says more than the words above.
+const ADVICE = {
+  en: { repair: "ZHA reports a problem (Settings › Repairs)", whats: "What's wrong" },
+  lt: { repair: "ZHA praneša apie problemą (Nustatymai › Remontai)", whats: "Kas negerai" },
+};
+for (const [lang, want] of Object.entries(ADVICE)) {
+  for (const code of ["repair", "mqtt_not_loaded"]) {
+    const pg = await open(`view=v2&scenario=owner&variant=allok&zigbee=${code}&lang=${lang}`);
+    await pg.locator('.wtile[data-watch="zigbee"]').first().click();
+    await pg.waitForTimeout(500);
+    const got = await pg.locator("watchfor-detail dialog[open]").first().evaluate((dlg) => {
+      const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const h3 = [...dlg.querySelectorAll("h3")].find((h) => /·/.test(h.textContent ?? ""));
+      const note = dlg.querySelector(".note.advice");
+      const box = (el) => el?.getBoundingClientRect();
+      const rows = dlg.querySelector("ul.items");
+      return {
+        h3: txt(h3),
+        note: note ? txt(note) : null,
+        next: note ? note.previousElementSibling === h3 && note.nextElementSibling === rows : false,
+        left: note ? [Math.round(box(note).left), Math.round(box(h3).left), Math.round(box(rows).left)] : [],
+        muted: note ? getComputedStyle(note).color === getComputedStyle(h3).color && getComputedStyle(note).fontSize === getComputedStyle(h3).fontSize : false,
+        fits: note ? note.scrollWidth <= note.clientWidth && box(note).right <= box(dlg).right : false,
+      };
+    });
+    if (code === "repair") {
+      check(`advice/${lang}/repair: one muted line under '${want.whats}': the integration's reason ('${want.repair}')`, got.note === want.repair && got.next && got.muted && got.h3.startsWith(want.whats), JSON.stringify(got));
+      check(`advice/${lang}/repair: …on the heading's line and the rows', wrapping inside the dialog`, got.left.length === 3 && new Set(got.left).size === 1 && got.fits, JSON.stringify(got));
+    } else {
+      check(`advice/${lang}/mqtt_not_loaded: no line (its reason only says the status again)`, got.note === null && got.h3.startsWith(want.whats), JSON.stringify(got));
+    }
+    await pg.close();
+  }
+}
+// QA 0.7.1 batch 10 (stage): the hero said "1 open incidents, not acknowledged" (and "3 open incidents" beside three
+// items that each said "(incident open)"). It counts only those it doesn't name: "1 other open incident".
+for (const [lang, other] of [
+  ["en", "1 other open incident, not acknowledged"],
+  ["lt", "dar 1 atviras incidentas, neperimtas"],
+  ["de", "1 weiterer offener Vorfall, nicht quittiert"],
+]) {
+  const subline = async (q) => {
+    const pg = await open(`view=v2&scenario=owner&variant=allok&${q}&lang=${lang}`);
+    const top = pg.locator("watchfor-panel-card").first();
+    const sub = ((await top.locator(".subline").count()) ? ((await top.locator(".subline").textContent()) ?? "") : "").replace(/\s+/g, " ").trim();
+    const head = ((await top.locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
+    await pg.close();
+    return `${head} | ${sub}`;
+  };
+  // Two named with their incidents, one more (a warning) on a monitor the dashboard doesn't show.
+  const two = await subline("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=warning");
+  check(`incidents/${lang}: several named, one more not: '${other}'`, two.endsWith(` · ${other}`), two);
+  // One named with its incident, one more not.
+  const one = await subline("backup=never&backupinc=1&foreigninc=warning");
+  check(`incidents/${lang}: one named, one more not: '${other}'`, one.endsWith(other), one);
+  // Every incident named in the hero: no count after them (it said "2 open incidents").
+  const none = await subline("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1");
+  check(`incidents/${lang}: every one named: no count of open incidents`, !/\b\d+ (other )?open incidents?\b|atvir\S* incident|offene Vorfälle|offener Vorfall/.test(none.split(" | ")[1] ?? ""), none);
+}
+
+// QA 0.7.1 batch 10 (owner rule: the dot and the words never contradict). A critical incident nobody is on, on a monitor
+// this dashboard doesn't show, turned the dot red while the words named only warnings ("Problem: 2 need attention").
+// The hero leads with it as a critical item named ("1 problem: <title> — <why> (incident open)"); the warnings after it
+// ("Also needs attention"), never counted again as "1 other open incident".
+const LEAD = {
+  en: { head: "1 problem: Payments API: Down — HTTP 503 from 3 locations (incident open)", also: "Also needs attention: ", other: "1 other open incident, not acknowledged", said: "Problem" },
+  lt: { head: "1 problema: Payments API: Down — HTTP 503 from 3 locations (incidentas atviras)", also: "Taip pat reikia dėmesio: ", other: "dar 1 atviras incidentas, neperimtas", said: "Problema" },
+  de: { head: "1 Problem: Payments API: Down – HTTP 503 from 3 locations (Vorfall offen)", also: "Ebenfalls zu beachten: ", other: "1 weiterer offener Vorfall, nicht quittiert", said: "Problem" },
+};
+for (const [lang, want] of Object.entries(LEAD)) {
+  const hero = async (q) => {
+    const pg = await open(`view=v2&scenario=owner&${q.includes("variant=") ? "" : "variant=allok&"}${q}&lang=${lang}`);
+    const top = pg.locator("watchfor-panel-card").first();
+    const flat = (s) => (s ?? "").replace(/\s+/g, " ").trim();
+    const said = flat(await top.locator(".headline .visually-hidden").textContent()).replace(/:$/, "");
+    const head = flat(await top.locator(".headline").textContent()).slice(said.length + 1).trim();
+    const sub = (await top.locator(".subline").count()) ? flat(await top.locator(".subline").textContent()) : "";
+    const dot = (await top.locator(".pulse").first().getAttribute("class")) ?? "";
+    const block = (await top.locator(".headline-block").getAttribute("class")) ?? "";
+    await pg.close();
+    return { said, head, sub, red: /\bs-problem\b/.test(dot) && /\btone-error\b/.test(block), dot: `${dot} | ${block}` };
+  };
+  const one = await hero("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=1");
+  check(`lead/${lang}: warnings + a critical incident not shown: the dot red`, one.red, one.dot);
+  check(`lead/${lang}: …and the headline starts with '${want.head.split(":")[0]}' ('${want.head}')`, one.head === want.head && one.head.startsWith(want.head.split(":")[0]), `${one.said}: ${one.head}`);
+  check(`lead/${lang}: …the dot's word says it too ('${want.said}')`, one.said === want.said, one.said);
+  check(`lead/${lang}: …the warnings after it ('${want.also}…'), every one with its incident's state`, one.sub.startsWith(want.also) && one.sub.split(" · ").length >= 2, one.sub);
+  check(`lead/${lang}: …never counted again ('other open incident')`, !one.sub.includes(want.other) && !/\b\d+ (other )?open incidents?\b|atvir\S* incident|offene Vorfälle|offener Vorfall/.test(one.sub), one.sub);
+  // Two critical ones not shown: the newest leads, the older counted.
+  const two = await hero("backup=failed&backupinc=1&foreigninc=2");
+  check(`lead/${lang}: two critical not shown: the newest leads, the older counted ('${want.other}')`, two.red && two.head === want.head && two.sub.endsWith(` · ${want.other}`), `${two.dot} | ${two.head} | ${two.sub}`);
+  // Acknowledged: someone is on it, the dot isn't red because of it; the warnings lead, it is counted after them.
+  const acked = await hero("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=acked");
+  check(`lead/${lang}: acknowledged: amber, the warnings lead, never '1 problem'`, !acked.red && /\bs-warning\b/.test(acked.dot) && !acked.head.startsWith(want.head.split(":")[0]), `${acked.dot} | ${acked.head} | ${acked.sub}`);
+  // A shown critical item leads as before, the incident not shown counted after it.
+  const shown = await hero("variant=severity-one-leak&foreigninc=1");
+  check(`lead/${lang}: a shown critical item still leads ('Water')`, shown.red && shown.head.startsWith(want.head.split(":")[0]) && !shown.head.includes("Payments API"), `${shown.head} | ${shown.sub}`);
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

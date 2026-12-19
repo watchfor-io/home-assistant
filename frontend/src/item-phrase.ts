@@ -18,12 +18,14 @@ import { hostProblemShort, hostProblemText, type HostView } from "./host";
 import type { HostStrings } from "./host-i18n";
 import type { Strings } from "./i18n";
 import { closingWords, hostReason, type Item, type MonitorItem, type WatchItem } from "./model";
+import { glueText } from "./nbsp";
 import { graceLine, startingRowLine } from "./pending";
-import type { HassLocale } from "./types";
+import type { HassLocale, WfWatch } from "./types";
 import { notSeenYet } from "./watch-names";
 
 /** Which words an item has, in this order for a watch (the first that applies). */
-export type PhraseKind = "cant" | "closing" | "held" | "grace" | "starting" | "own" | "counts" | "gone" | "said" | "server" | "monitor" | "host" | "none";
+// "check": one of Device health's checks on its own incident's row (check-phrase.ts, QA P3-8).
+export type PhraseKind = "cant" | "closing" | "held" | "grace" | "starting" | "own" | "counts" | "gone" | "said" | "server" | "monitor" | "host" | "check" | "none";
 
 export interface ItemPhrase {
   kind: PhraseKind;
@@ -108,10 +110,16 @@ function watchPhrase(i: WatchItem, c: PhraseCtx): ItemPhrase {
   // line, each sensor by its name first ("iPhone battery: low"), so never re-cased.
   const own = ownWatchReason(w);
   if (own) return asWritten("own", own);
-  // A preset counts ("23 devices offline · 3 low batteries").
+  // A preset counts ("23 devices offline · 3 low batteries"), or says what its state code means ("last backup failed",
+  // "Zigbee2MQTT Bridge offline since 18:59"; the Home health tile without the time).
   const d = c.details?.get(i.key) ?? null;
-  const counts = d ? detailSummary(d, c.t) : "";
-  if (counts) return same("counts", counts);
+  const counts = d ? detailSummary(d, c.t, { now: c.now, lang: c.lang, time: (ms) => c.time(ms) }) : "";
+  if (counts) {
+    const short = detailSummary(d!, c.t, { now: c.now, lang: c.lang });
+    // It starts with a coordinator's name ("Zigbee2MQTT Bridge offline"): as written, never re-cased.
+    const named = d!.items.length > 0 && d!.items.every((x) => x.kind === "coordinator") && counts.startsWith(d!.items[0]!.name);
+    return named ? { kind: "counts", long: counts, short, named: true } : { kind: "counts", long: counts, short };
+  }
   const gone = w.sensors_gone?.length ?? 0;
   if (gone) return same("gone", g.goneSummary(gone));
   // What the card can word itself in the user's language before the integration's sentence (its own, as written: it
@@ -128,9 +136,34 @@ function monitorPhrase(i: MonitorItem, t: Strings): string {
   return [i.severity === "warning" && i.status === "up" && ssl ? null : (t.status[i.status] ?? i.status), ssl].filter(Boolean).join(" · ");
 }
 
+/** The names a watch's words may hold (its own, its sensors', its devices'): glueText() leaves them as written. */
+export function watchNames(w: WfWatch): string[] {
+  const named = (list: readonly { name?: string | null }[] | null | undefined) => (list ?? []).map((x) => x.name ?? "");
+  return [
+    w.name,
+    w.grace_name ?? "",
+    ...(w.pending_sensors ?? []),
+    ...named(w.items),
+    ...named(w.alarm_offline),
+    ...named(w.sensors_off),
+    ...named(w.cant_report),
+    ...named(w.waiting_for),
+    ...named(w.cant_check),
+    ...named(w.batteries),
+  ].filter(Boolean);
+}
+
+/**
+ * QA batch 10: a watch's words may quote the integration's reading ("Freezer thermometer: -5 °C"): each reading keeps
+ * its unit on the line ("-5 / °C" wrapped at 390 px), its names as written. Display only.
+ */
+function glued(p: ItemPhrase, names: readonly string[]): ItemPhrase {
+  return { ...p, long: glueText(p.long, names), short: glueText(p.short, names) };
+}
+
 /** What is wrong with an item, in a few words, long and short. */
 export function itemPhrase(i: Item, c: PhraseCtx): ItemPhrase {
-  if (i.kind === "watches") return watchPhrase(i, c);
+  if (i.kind === "watches") return glued(watchPhrase(i, c), watchNames(i.w));
   // QA 0.7.1: a server as its own row says it ("CPU 97%"), never "Online" for one listed for its CPU.
   if (i.kind === "hosts") return same("server", hostReason(i, c.t, c.numLoc, c.lang));
   return same("monitor", monitorPhrase(i, c.t));

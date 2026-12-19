@@ -55,6 +55,27 @@ describe("the harness mock against the websocket contract", () => {
     expect(fits("watchfor/status", await status(hass), `status(owner/${variant})`)).toEqual([]);
   });
 
+  // QA batch 10: the QA scenes on the page's address (?qa8=1, ?qa9=down, ?acked=1, ?qa10=1: the stage's monitors, an
+  // SSL monitor down with no expiry yet, the Freezer's reading) speak the real shapes too.
+  it.each(["qa8=1", "qa9=1", "qa9=down", "qa10=1", "acked=1"])("owner, ?%s: watchfor/status fits", async (query) => {
+    const g = globalThis as Record<string, unknown>;
+    const was = g.location;
+    g.location = new URL(`http://harness.test/?${query}`);
+    try {
+      const { hass } = createHass({ scenario: "owner", pushMs: 0 });
+      const got = await status(hass);
+      expect(fits("watchfor/status", got, `status(owner?${query})`)).toEqual([]);
+      if (query === "qa10=1") {
+        const monitors = (got as unknown as { entries: { monitors: { name: string; type: string; status: string; ssl_days_left: number | null; open_incident: unknown }[] }[] }).entries[0]?.monitors ?? [];
+        const down = monitors.find((m) => m.name === "qa071 cert down");
+        expect(down && { type: down.type, status: down.status, days: down.ssl_days_left, open: !!down.open_incident }).toEqual({ type: "ssl", status: "down", days: null, open: true });
+        expect(got.entries[0]?.watches.some((w) => (w as { reason?: string }).reason === "Freezer thermometer: -5 °C")).toBe(true);
+      }
+    } finally {
+      g.location = was;
+    }
+  });
+
   it("ids: a watch of your own is watch_<12 hex>, as the integration sends it; a preset is its key", async () => {
     for (const scenario of SCENARIOS) {
       const { hass } = createHass({ scenario, pushMs: 0 });
@@ -107,6 +128,54 @@ describe("the mock's answers (owner) against the contract", () => {
       { type: "watchfor/settings/get" },
     ];
     for (const msg of calls) expect(fits(msg.type, await hass.callWS(msg), msg.type), JSON.stringify(msg)).toEqual([]);
+  });
+
+  it.each(["not_set_up", "never", "failed", "too_old"])("?backup=%s: Backups failing as the integration sends it, its item's state code", async (code) => {
+    const g = globalThis as Record<string, unknown>;
+    const was = g.location;
+    g.location = new URL(`http://harness.test/?backup=${code}`);
+    try {
+      const { hass } = createHass({ scenario: "owner", pushMs: 0, variant: "allok" });
+      const s = await status(hass);
+      expect(fits("watchfor/status", s, `status(backup=${code})`)).toEqual([]);
+      const w = s.entries[0]?.watches.find((x) => x.id === "backups") as unknown as { state: string; severity: string; items: { kind: string; state?: string; since?: string }[] };
+      expect(w.state).toBe("failing");
+      expect(w.severity).toBe("warning");
+      expect(w.items).toHaveLength(1);
+      expect(w.items[0]).toMatchObject({ kind: "backup", state: code });
+      // watches.py: the last success on the item when there was one (failed, too old).
+      expect(!!w.items[0]?.since).toBe(code === "failed" || code === "too_old");
+    } finally {
+      g.location = was;
+    }
+  });
+
+  it.each(["offline", "unavailable", "mqtt_not_loaded", "no_entity", "not_loaded", "repair"])("?zigbee=%s&zigbeeinc=1&foreigninc=1: the coordinator's problem row with its state code, fits", async (code) => {
+    const g = globalThis as Record<string, unknown>;
+    const was = g.location;
+    g.location = new URL(`http://harness.test/?zigbee=${code}&zigbeeinc=1&foreigninc=1`);
+    try {
+      const { hass } = createHass({ scenario: "owner", pushMs: 0, variant: "allok" });
+      const s = await status(hass);
+      expect(fits("watchfor/status", s, `status(zigbee=${code})`)).toEqual([]);
+      const w = s.entries[0]?.watches.find((x) => x.id === "zigbee") as unknown as { state: string; severity: string; items: { kind: string; state?: string; since?: string }[] };
+      expect(w.state).toBe("failing");
+      expect(w.severity).toBe("warning");
+      expect(w.items).toEqual([expect.objectContaining({ kind: "coordinator", state: code })]);
+      // zigbee.py: ZHA's codes are its config entry ("ZHA", no entity); a repair keeps no time; a bridge without its
+      // Connection state sensor has no entity.
+      const zha = code === "not_loaded" || code === "repair";
+      const it0 = w.items[0] as unknown as { name: string; since?: string; entity_id?: string; integration?: string };
+      expect(it0.name).toBe(zha ? "ZHA" : "Zigbee2MQTT Bridge");
+      expect(it0.integration).toBe(zha ? "zha" : "mqtt");
+      expect(typeof it0.since).toBe(code === "repair" ? "undefined" : "string");
+      expect(typeof it0.entity_id).toBe(zha || code === "no_entity" ? "undefined" : "string");
+      const incidents = (s.entries[0] as unknown as { incidents: { check_key: string | null; monitor_id: string }[] }).incidents;
+      expect(incidents.some((r) => r.check_key === "zigbee")).toBe(true);
+      expect(incidents.some((r) => r.monitor_id === "not-shown")).toBe(true);
+    } finally {
+      g.location = was;
+    }
   });
 
   it("Ignore's Undo is the real inverse change (never a token), and it puts the line back", async () => {

@@ -845,12 +845,23 @@ class WatchForClient:
             "DELETE", f"/homes/{quote(home_id, safe='')}", expect_json=False
         )
 
-    async def put_home_checks(self, home_id: str, checks: list[dict[str, Any]]) -> None:
-        """Tell WatchFor the complete list of checks (``PUT /homes/{id}/checks``)."""
+    async def put_home_checks(
+        self,
+        home_id: str,
+        checks: list[dict[str, Any]],
+        *,
+        retries: int | None = None,
+    ) -> None:
+        """Tell WatchFor the complete list of checks (``PUT /homes/{id}/checks``).
+
+        ``retries``: as ``request`` (0: one attempt, the caller tries again
+        with the list as it is then).
+        """
         await self.request(
             "PUT",
             f"/homes/{quote(home_id, safe='')}/checks",
             json_body={"checks": checks},
+            retries=retries,
         )
 
     async def home_test_alert(

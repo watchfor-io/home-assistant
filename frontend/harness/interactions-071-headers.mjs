@@ -2,6 +2,7 @@
 // red anything critical or down, amber a look needed, green all OK, grey nothing to judge (and 0.7's calm "can't check"
 // of a watch that isn't Safety). Read as painted (the computed colour, light and dark), in the hero tiles' colours and
 // contrast: a header with a tile above it (Home health, Monitors, Servers, Open incidents) is exactly that tile's icon.
+// HEADERS_ONLY=cases,lowbattery,twoamber,cues,words,alertsoff,certs runs only those blocks (QA batch 10).
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
 import { statusId } from "./real-shapes.js";
@@ -10,6 +11,8 @@ const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
 let failed = 0;
+const ONLY = (process.env.HEADERS_ONLY || "").split(",").filter(Boolean);
+const run = (block) => !ONLY.length || ONLY.includes(block);
 const check = (name, ok, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? ` — ${extra}` : ""}`);
   if (!ok) failed++;
@@ -58,7 +61,13 @@ const CASES = [
   // QA 0.7.1: one severity per problem: Device health's incident nobody acknowledged is a warning, so Home health and
   // Needs attention are amber like Open incidents (red before: the mock's watch carries no severity, as before 0.3.1).
   ["Device health, its warning incident nobody acknowledged", "variant=unack", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning", Monitors: "warning", "Certificates & domains": "warning" }],
-  ["acknowledged: someone's on it", "", { "Open incidents": "work", "Home health": "error" }],
+  // QA batch 10: the owner scene's problem is Device health (devices offline, low batteries), a warning in WatchFor (its
+  // incident is "warning"; the integration sends the watch's severity from WatchFor: devices offline warning, low
+  // batteries info, the worst of them). Acknowledged, it stays amber: someone's on it (blue) is the incidents' colour,
+  // never a calmer Home health. (It read red while the mock's watch carried no severity, before the real shapes.)
+  ["acknowledged: someone's on it", "", { "Open incidents": "work", "Home health": "warning" }],
+  // …and a critical one acknowledged stays red: the leak (Safety, critical in WatchFor) with someone on it.
+  ["acknowledged, a critical leak: still red", "variant=severity-one-leak&acked=1", { "Open incidents": "work", "Home health": "error" }],
   // QA 0.7.1 (real shapes): red needs a critical problem; a watch of your own WatchFor alerts on as critical.
   ["critical (a watch of your own WatchFor alerts on as critical)", "variant=cantcheck-problem", { "Needs attention": "error", "Home health": "error" }],
   ["a server over a limit", "variant=allok&servers=hot", { "Needs attention": "warning", Servers: "warning", Monitors: "success" }],
@@ -76,9 +85,11 @@ const CASES = [
   // QA 0.7.1 (real HA): one severity per problem, WatchFor's: the Freezer's stored "Critical" never turns it red.
   ["the Freezer stored as Critical, WatchFor's incident a warning", "variant=severity-one", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning" }],
   ["…and a Safety watch failing (critical)", "variant=severity-one-leak", { "Open incidents": "error", "Needs attention": "error", "Home health": "error" }],
+  // QA batch 10 (stage): an SSL monitor with no expiry yet, down with an open incident: Certificates & domains is red.
+  ["an SSL monitor down, no expiry yet", "qa10=1", { "Certificates & domains": "error", Monitors: "error" }],
 ];
 
-for (const theme of ["light", "dark"]) {
+if (run("cases")) for (const theme of ["light", "dark"]) {
   for (const [label, q, want] of CASES) {
     const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     pg.on("pageerror", (e) => check(`no page errors (${q})`, false, e.message));
@@ -110,7 +121,7 @@ for (const theme of ["light", "dark"]) {
 // QA r8 (real HA): the only open incident is a low battery, severity "info". The hero's dot and its words never
 // disagree: an amber dot ("Needs attention", never "Problem"), Open incidents and Home health in the same amber, the
 // incident's row and its pulse amber. Light and dark, English and Lithuanian.
-for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
+if (run("lowbattery")) for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
   const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   pg.on("pageerror", (e) => check(`no page errors (low battery, ${lang})`, false, e.message));
   await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=homeinc-lowbattery&theme=${theme}&lang=${lang}`);
@@ -148,7 +159,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
 
 // QA r5 (real HA, 1920 wide): 'Low batteries' (info) and 'System health' (warning) both open: both rows amber (never one
 // red beside one amber), the hero's dot amber for "2 need attention".
-{
+if (run("twoamber")) {
   const pg = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   pg.on("pageerror", (e) => check("no page errors (low battery + system health)", false, e.message));
   await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=homeinc-lowbattery-sys`);
@@ -173,7 +184,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
 
 // The colour is never the only cue: each state is said in the section too (Needs attention's badge and rows, the
 // tiles' words), and Ignored & paused keeps its icon's tooltip.
-{
+if (run("cues")) {
   const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=warn`);
   await pg.waitForFunction(() => window.__wf?.ready === true);
@@ -195,7 +206,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
 // QA 0.7.1 (real HA): "1 problem: Door or window left open — 1 problem (incident open)": a watch of your own (as the
 // integration sends it, with WatchFor's incident on its check) names what its sensor says. And "Also needs attention:
 // qa-ha071-host — Online" for a server listed for its CPU: each entry with its reason, as its own row says it.
-{
+if (run("words")) {
   const hero = (pg) =>
     pg.evaluate(() => {
       const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
@@ -356,7 +367,7 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
 // so where it shows its problem: its Needs attention row, its Home health tile and its details dialog, neutral, with
 // "Turn on in WatchFor" (the home's Alerting page) for administrators only. English and Lithuanian; no note on a watch
 // that is fine.
-for (const [lang, admin] of [
+if (run("alertsoff")) for (const [lang, admin] of [
   ["en", true],
   ["lt", true],
   ["en", false],
@@ -417,6 +428,70 @@ for (const [lang, admin] of [
   );
   await pg.close();
 }
+
+// QA batch 10 (stage): "✓ 1 certificate · none expires within 30 days" while a second SSL monitor, no expiry yet, was
+// down with an open incident. As the stage sent it (&qa10=1, the monitors in the real payload's shape): the header
+// leads with "1 down", red, no check mark; that monitor's row says Down in red; the dated one still reads. &qa8=1: one
+// SSL monitor with no expiry yet and up: "No report yet", grey, no check mark (as batch 8). EN light, LT dark; 1440, 390.
+const CERTS = {
+  en: { down: /^1 down · 1 certificate · none expires within 30 days$/, noReport: /^No report yet$/, badge: "Down", days: "65 days left" },
+  lt: { down: /^1 neveikia · 1 sertifikatas · per 30 d\. niekas nesibaigia$/, noReport: /^Dar nėra duomenų$/, badge: "Neveikia", days: "liko 65 d." },
+};
+if (run("certs"))
+  for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
+    for (const width of [1440, 390]) {
+      for (const scene of ["qa10", "qa8"]) {
+        const pg = await browser.newPage({ viewport: { width, height: 1000 } });
+        pg.on("pageerror", (e) => check(`no page errors (certs ${scene} ${lang})`, false, e.message));
+        await pg.goto(`${base}?view=v2&push=0&scenario=owner&${scene}=1&theme=${theme}&lang=${lang}`);
+        await pg.waitForFunction(() => window.__wf?.ready === true);
+        await pg.waitForTimeout(600);
+        const got = await pg.evaluate(() => {
+          const flat = (el) => (el?.textContent ?? "").replace(/[\s\u00a0\u202f]+/g, " ").trim();
+          for (const card of document.querySelectorAll("watchfor-panel-card")) {
+            const root = card.shadowRoot;
+            const sum = root?.querySelector(".c-summary");
+            if (!sum) continue;
+            const section = sum.closest("section");
+            const rows = [...section.querySelectorAll(".crow")].map((r) => ({
+              name: flat(r.querySelector(".c-name")),
+              badge: flat(r.querySelector(".badge")),
+              tone: r.querySelector(".badge")?.className.match(/tone-(\w+)/)?.[1] ?? "",
+              icon: r.querySelector(".c-icon")?.className.match(/tone-(\w+)/)?.[1] ?? "",
+            }));
+            return {
+              text: flat(sum),
+              tone: sum.className.match(/tone-(\w+)/)?.[1] ?? "",
+              mark: !!sum.querySelector(".okmark"),
+              head: section.querySelector(".ph")?.className.match(/tone-(\w+)/)?.[1] ?? "",
+              rows,
+            };
+          }
+          return null;
+        });
+        const want = CERTS[lang];
+        const at = `${theme} ${lang} ${width} ${scene}`;
+        if (!got) {
+          check(`certs ${at}: the Certificates & domains section is shown`, false);
+          await pg.close();
+          continue;
+        }
+        if (scene === "qa10") {
+          check(`certs ${at}: the header leads with the one down`, want.down.test(got.text), got.text);
+          check(`certs ${at}: …red, no check mark, the section's icon red`, got.tone === "error" && !got.mark && got.head === "error", `${got.tone} mark=${got.mark} head=${got.head}`);
+          const down = got.rows.find((r) => r.name === "qa071 cert down");
+          check(`certs ${at}: its row says ${want.badge} in red`, !!down && down.badge === want.badge && down.tone === "error" && down.icon === "error", JSON.stringify(down));
+          const dated = got.rows.find((r) => r.name === "qa071 cert");
+          check(`certs ${at}: the dated one still reads (${want.days})`, !!dated && dated.badge === want.days && dated.tone === "success", JSON.stringify(dated));
+        } else {
+          check(`certs ${at}: no data and up: the grey words, no check mark`, want.noReport.test(got.text) && got.tone === "neutral" && !got.mark, `${got.text} ${got.tone} mark=${got.mark}`);
+          const row = got.rows.find((r) => r.name === "qa071 cert");
+          check(`certs ${at}: its row says it in grey`, !!row && want.noReport.test(row.badge) && row.tone === "neutral", JSON.stringify(row));
+        }
+        await pg.close();
+      }
+    }
+  }
 
 await browser.close();
 server.close();

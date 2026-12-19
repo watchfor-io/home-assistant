@@ -201,6 +201,138 @@ export function realEntries(entries) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Backups failing, as the integration sends it (QA 0.7.1) */
+
+// The integration's reasons (describe.py backup_*), in Home Assistant's language; the card words the code itself.
+const BACKUP_REASONS = {
+  en: { not_set_up: "Automatic backups are not set up in Home Assistant", never: "No successful automatic backup yet", failed: "Automatic backup failed", too_old: (time) => `No successful automatic backup since ${time}` },
+  lt: { not_set_up: "Home Assistant automatinės atsarginės kopijos neįjungtos", never: "Dar nėra nė vienos sėkmingos automatinės kopijos", failed: "Automatinė atsarginė kopija nepavyko", too_old: (time) => `Nėra sėkmingos automatinės kopijos nuo ${time}` },
+  de: { not_set_up: "Automatische Backups sind in Home Assistant nicht eingerichtet", never: "Noch kein erfolgreiches automatisches Backup", failed: "Automatisches Backup fehlgeschlagen", too_old: (time) => `Kein erfolgreiches automatisches Backup seit ${time}` },
+};
+/** The state codes BackupWatch.evaluate (watches.py) gives its item. */
+export const BACKUP_CODES = ["not_set_up", "never", "failed", "too_old"];
+
+/**
+ * Backups failing with `code` ("not_set_up", "never", "failed", "too_old"): the real watch (status_after.json, where it
+ * is not set up) with its one item's state code, and its last success as watches.py sends it (`since` on the item for
+ * "failed" and "too_old", `last_success_at` on the watch). Only fields the real payload has.
+ */
+export function realBackupWatch(code, lang = "en", now = Date.now()) {
+  const real = structuredClone(realPreset.backups);
+  const words = BACKUP_REASONS[lang] ?? BACKUP_REASONS.en;
+  // Too old: the last success 3 days ago (the default limit is a day or more); failed: the run after a success 2 days ago.
+  const success = code === "too_old" ? new Date(now - 3 * 86_400_000 - 2 * 3_600_000) : code === "failed" ? new Date(now - 2 * 86_400_000) : null;
+  const stamp = success ? success.toISOString() : null;
+  // describe.format_time: "YYYY-MM-DD HH:MM" in local time for another day.
+  const p2 = (n) => String(n).padStart(2, "0");
+  const time = success ? `${success.getFullYear()}-${p2(success.getMonth() + 1)}-${p2(success.getDate())} ${p2(success.getHours())}:${p2(success.getMinutes())}` : "";
+  const reason = typeof words[code] === "function" ? words[code](time) : (words[code] ?? real.reason);
+  const [item] = real.items;
+  // What a failing Backups carries (the scenario keeps its own ids, entity and device).
+  return {
+    state: "failing",
+    severity: real.severity,
+    reason,
+    problems: 1,
+    items: [{ ...item, state: code, ...(stamp ? { since: stamp } : {}) }],
+    last_success_at: stamp,
+    check_keys: real.check_keys,
+    missing: real.missing,
+    icon: real.icon,
+    icon_hint: real.icon_hint,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* The Zigbee coordinator failing, as the integration sends it (QA 0.7.1 batch 10) */
+
+// The integration's reasons (describe.py zigbee_<code>), in Home Assistant's language. `s`: the time it went down
+// (describe.format_time); the ZHA ones name "ZHA" as written, repair has none.
+const ZIGBEE_REASONS = {
+  en: {
+    offline: (n, s) => `${n} offline (since ${s})`,
+    unavailable: (n, s) => `${n}: no status from Zigbee2MQTT (since ${s}) — check that Zigbee2MQTT and the MQTT broker are running`,
+    mqtt_not_loaded: (n) => `${n}: the MQTT integration isn't running`,
+    no_entity: (n) => `${n}: its Connection state sensor is missing or disabled`,
+    not_loaded: (n, s) => `ZHA isn't running — is the Zigbee radio plugged in? (since ${s})`,
+    repair: () => "ZHA reports a problem (Settings › Repairs)",
+  },
+  lt: {
+    offline: (n, s) => `${n} – nėra ryšio (nuo ${s})`,
+    unavailable: (n, s) => `${n}: Zigbee2MQTT nepraneša būsenos (nuo ${s}) – patikrinkite, ar veikia Zigbee2MQTT ir MQTT brokeris`,
+    mqtt_not_loaded: (n) => `${n}: neveikia MQTT integracija`,
+    no_entity: (n) => `${n}: nėra jutiklio „Connection state“ (pašalintas ar išjungtas)`,
+    not_loaded: (n, s) => `ZHA neveikia – ar prijungtas Zigbee radijas? (nuo ${s})`,
+    repair: () => "ZHA praneša apie problemą (Nustatymai › Remontai)",
+  },
+  de: {
+    offline: (n, s) => `${n} offline (seit ${s})`,
+    unavailable: (n, s) => `${n}: kein Status von Zigbee2MQTT (seit ${s}) – prüfe, ob Zigbee2MQTT und der MQTT-Broker laufen`,
+    mqtt_not_loaded: (n) => `${n}: Die MQTT-Integration läuft nicht`,
+    no_entity: (n) => `${n}: Der Sensor „Connection state“ fehlt oder ist deaktiviert`,
+    not_loaded: (n, s) => `ZHA läuft nicht – ist der Zigbee-Adapter eingesteckt? (seit ${s})`,
+    repair: () => "ZHA meldet ein Problem (Einstellungen › Reparaturen)",
+  },
+};
+/** Every state code zigbee.py puts on a problem row (coordinator_status, less "online" and "starting"). */
+export const ZIGBEE_CODES = ["offline", "unavailable", "mqtt_not_loaded", "no_entity", "not_loaded", "repair"];
+// ZHA's codes (its config entry: named "ZHA", integration "zha", no entity); a repair keeps no time (no grace).
+const ZHA_CODES = new Set(["not_loaded", "repair"]);
+
+/** The coordinator a code is about: a ZHA entry is named "ZHA" (zigbee.py async_find_coordinators). */
+export function zigbeeName(code) {
+  return ZHA_CODES.has(code) ? "ZHA" : "Zigbee2MQTT Bridge";
+}
+
+/**
+ * A down coordinator's problem row as report.card_items sends it (ZigbeeWatch's item: kind, name, code, since; empty
+ * fields dropped): a bridge's Connection state entity when it has one (not with no_entity), none for ZHA; since when it
+ * is down for every code but repair.
+ */
+export function zigbeeRow(code, since, name = zigbeeName(code)) {
+  const zha = ZHA_CODES.has(code);
+  return {
+    kind: "coordinator",
+    ok: false,
+    name,
+    ...(since && code !== "repair" ? { since } : {}),
+    state: code,
+    ...(zha || code === "no_entity" ? {} : { entity_id: "binary_sensor.zigbee2mqtt_bridge_connection_state" }),
+    icon: "mdi:zigbee",
+    integration: zha ? "zha" : "mqtt",
+  };
+}
+
+/** The integration's reason for it (describe.py zigbee_<code>, "since" at describe.format_time: HH:MM today). */
+export function zigbeeReason(code, lang, since, name = zigbeeName(code)) {
+  const words = ZIGBEE_REASONS[lang] ?? ZIGBEE_REASONS.en;
+  const at = since ? new Date(since) : null;
+  const p2 = (n) => String(n).padStart(2, "0");
+  return (words[code] ?? words.offline)(name, at ? `${p2(at.getHours())}:${p2(at.getMinutes())}` : "");
+}
+
+/**
+ * The Zigbee coordinator failing with `code`: the real watch (status.json, where it is online) with its one problem
+ * row as ZigbeeWatch makes it and report.card_items sends it (zigbeeRow). No failing coordinator was captured: the
+ * row's fields are the ones card_items writes, nothing more.
+ */
+export function realZigbeeWatch(code, lang = "en", now = Date.now()) {
+  const real = structuredClone(realPreset.zigbee);
+  const since = new Date(now - 47 * 60_000);
+  return {
+    state: "failing",
+    severity: real.severity,
+    reason: zigbeeReason(code, lang, since),
+    problems: 1,
+    items: [zigbeeRow(code, since.toISOString())],
+    check_keys: real.check_keys,
+    missing: real.missing,
+    icon: real.icon,
+    icon_hint: real.icon_hint,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Ignore's Undo, as settings.py's _undo makes it */
 
 const INVERSE = {

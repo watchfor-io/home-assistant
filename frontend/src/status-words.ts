@@ -136,6 +136,27 @@ export function homeAttention(attention: readonly Item[], hostOver: boolean): Ho
 }
 
 /**
+ * QA 0.7.1 (real HA): what the Home health tile's line names under its word, short. One watch: it with its phrase
+ * (`named`: "Backups — automatic backups not set up"). Two or more the word counts ("2 need attention", "2 problems"):
+ * each by its name ("Backups · Device health"), the first three then "+2 more"; the hero and Needs attention say what
+ * each one is. It named only the first ("Backups — 1 needs attention") under "2 need attention". A critical one leads
+ * and the rest are counted after it ("1 needs attention"), as before.
+ */
+export function healthTileLead(
+  att: HomeAttention & { items: readonly WatchItem[] },
+  named: (i: WatchItem) => string,
+  t: Pick<Strings, "andMore" | "needAttention">,
+): { lead: string | null; rest: string | null } {
+  const critical = att.items.filter((i) => i.severity === "problem");
+  // What the tile's word counts: the critical ones, else every one.
+  const counted = critical.length ? critical : att.items;
+  const names = counted.map((i) => i.name);
+  const lead =
+    counted.length === 1 ? named(counted[0]!) : counted.length ? [...names.slice(0, 3), ...(names.length > 3 ? [t.andMore(names.length - 3)] : [])].join(" · ") : null;
+  return { lead, rest: att.critical && att.count > att.critical ? t.needAttention(att.count - att.critical) : null };
+}
+
+/**
  * 0.7.1 (owner): the Home health tile's word, the hero's: "1 problem" when something critical, "2 need attention" when
  * something needs a look (a watch, the host over a limit, also a local one); "All OK" only when nothing does; else the
  * count ("5 of 8 OK": not judged yet, can't check).

@@ -1,7 +1,8 @@
 // Mock Home Assistant runtime for the harness: ha-card, a fake `hass` with a fake websocket, demo data.
 // Demo names are invented (no real customers).
 // QA 0.7.1: what it sends is shaped by the real payloads (real-shapes.js, fixtures/real): the real ids, every field.
-import { REAL_CHOICES, keyOf, realEntries, statusId, undoFor } from "./real-shapes.js";
+import { REAL_CHOICES, keyOf, realBackupWatch, realEntries, realZigbeeWatch, statusId, undoFor, zigbeeReason, zigbeeRow } from "./real-shapes.js";
+import realStatus from "./fixtures/real/status.json" with { type: "json" };
 
 /* ------------------------------------------------------------------ */
 /* ha-card stand-in (same styles as HA's ha-card) */
@@ -453,7 +454,12 @@ export function ownerEntries(variant = "") {
   }
   // QA batch 8 (real HA, "Homes QA"): monitors named after their state ("qa071 down", "qa071 up", both down), one
   // paused, and an SSL monitor just added (WatchFor sends 0 ms and 100 %, no expiry yet).
-  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("qa8") === "1") {
+  // QA batch 10 (stage, 390 px): ?qa10=1, the same scene as the stage showed it: "qa071 cert" read (65 days left) and a
+  // second SSL monitor with no expiry yet, down with an open incident (the Certificates header said "✓ 1 certificate");
+  // the Freezer watch failing on its reading as the integration sends it, a plain space before the unit
+  // ("Freezer thermometer: -5 °C", which wrapped as "-5 / °C"), its incident open.
+  const qa10 = typeof location !== "undefined" && new URLSearchParams(location.search).get("qa10") === "1";
+  if (typeof location !== "undefined" && (new URLSearchParams(location.search).get("qa8") === "1" || qa10)) {
     const DASH = "https://watchfor.io/dashboard/organization/incidents/";
     const down = (id, name, target, inc) =>
       mon({ id, name, type: "http", target, status: "down", response_time_ms: null, uptime_pct_30d: 97.4, tags: ["ha-demo"], open_incident: { id: inc, title: `${name}: Availability Check`, started_at: iso(t - 2 * MIN), acknowledged: false, severity: "critical" } });
@@ -463,6 +469,39 @@ export function ownerEntries(variant = "") {
       mon({ id: "qa-paused", name: "qa071 paused", type: "http", target: "https://status.example.net", status: "paused", response_time_ms: null, uptime_pct_30d: null, tags: ["ha-demo"] }),
       mon({ id: "qa-cert", name: "qa071 cert", type: "ssl", target: "status.example.net:443", status: "up", response_time_ms: 0, uptime_pct_30d: 100, tags: ["ha-demo"] }),
     ];
+    if (qa10) {
+      Object.assign(qa[3], { response_time_ms: 74, ssl_days_left: 65, ssl_expires_at: iso(t + 65 * 86_400_000 + 5 * 3_600_000) });
+      qa.push(
+        mon({
+          id: "qa-cert-down",
+          name: "qa071 cert down",
+          type: "ssl",
+          target: "nothing-here.example.invalid:443",
+          status: "down",
+          response_time_ms: null,
+          uptime_pct_30d: 96.1,
+          tags: ["ha-demo"],
+          open_incident: { id: 8104, title: "qa071 cert down: SSL Check", started_at: iso(t - 6 * MIN), acknowledged: false, severity: "critical" },
+        }),
+      );
+      const reading = "Freezer thermometer: -5 °C";
+      // The rest calm (as on the stage): the Freezer leads Home health's tile.
+      watchList = [
+        ...watchList.filter((w) => w.id !== "freezer").map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] })),
+        W("freezer", "Freezer too warm", "custom", {
+          state: "failing",
+          severity: "warning",
+          reason: reading,
+          problems: 1,
+          items: [{ kind: "entity", ok: false, name: "Freezer thermometer", since: iso(t - 14 * MIN), value: -5, unit: "°C", entity_id: "sensor.freezer_temperature" }],
+          check_keys: ["freezer"],
+        }),
+      ];
+      incidents = [
+        ...incidents,
+        { id: 7110, monitor_id: "home", monitor_name: "Maple Street", title: "Freezer too warm", rule_name: "Freezer too warm", check_key: "freezer", acknowledged: false, severity: "warning", started_at: iso(t - 12 * MIN), reason: reading, url: "https://watchfor.io/dashboard/organization/incidents/7110" },
+      ];
+    }
     for (const m of qa) m.device_id = `dev-${m.id}`;
     mlist = [...mlist.filter((m) => m.type === "home" || m.type === "heartbeat"), ...qa];
     exp = [];
@@ -603,6 +642,53 @@ export function ownerEntries(variant = "") {
         : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
   }
+  if (variant === "dh-checks" || variant === "dh-checks-ok") {
+    // QA 0.7.1 (P3-8, the marketing shots): Device health with two open incidents, "Low batteries" and "Devices
+    // offline", each on its own check (check_key), nobody on them. Shaped as the captured payload
+    // (fixtures/real/status.json): its battery item and battery list, its check keys; a device offline as card_items
+    // sends one. Both rows said "1 device offline · 1 low battery". -ok: the battery is fine again, its incident still open.
+    const ok = variant === "dh-checks-ok";
+    const real = realStatus.result.entries[0].watches.find((w) => w.id === "device_health");
+    const bat = structuredClone(real.items[0]);
+    const plug = { kind: "offline", ok: false, name: "Coffee plug", since: iso(t - 26 * MIN), entity_id: "switch.coffee_plug", device_id: "feed0000000000000000000000000020", icon: "mdi:power-plug-off", integration: "mqtt" };
+    const items = ok ? [plug] : [plug, bat];
+    const inc = (id, key, rule, reason, min) => ({
+      id,
+      monitor_id: "home",
+      monitor_name: "Maple Street",
+      title: `Maple Street: ${rule}`,
+      rule_name: rule,
+      check_key: key,
+      acknowledged: false,
+      severity: "warning",
+      started_at: iso(t - min * MIN),
+      reason,
+      url: `https://watchfor.io/dashboard/organization/incidents/${id}`,
+    });
+    incidents = [inc(7101, "batteries_low", "Low batteries", `${bat.name}: ${bat.value} %`, 9), inc(7102, "devices_offline", "Devices offline", "Coffee plug: offline", 11)];
+    mlist = mlist.map((m) => ({
+      ...m,
+      status: m.status === "paused" ? "paused" : "up",
+      open_incident: m.id === "home" ? { id: 7101, title: "Maple Street: Low batteries", started_at: iso(t - 9 * MIN), acknowledged: false, severity: "warning" } : null,
+      ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left,
+      domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 41) : m.domain_days_left,
+    }));
+    exp = [];
+    watchList = watches.map((w) =>
+      w.id === "device_health"
+        ? {
+            ...w,
+            state: "failing",
+            reason: ["Coffee plug: offline", ...(ok ? [] : [`${bat.name}: ${bat.value} %`])].join(" · "),
+            problems: items.length,
+            items,
+            check_names: real.check_names,
+            check_keys: real.check_keys,
+            batteries: structuredClone(real.batteries).map((b) => (ok && b.entity_id === bat.entity_id ? { ...b, level: 64, status: "ok" } : b)),
+          }
+        : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant.startsWith("door-open")) {
     // QA 0.7.1 (real HA): the door left open. The watch as the integration sends it (taken from a real watchfor/status:
     // failing, its sensor by name with its reading, an "entity" item), WatchFor's incident on the home's check, nobody
@@ -668,7 +754,8 @@ export function ownerEntries(variant = "") {
             }
           : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
       ),
-      W("zigbee", "Zigbee coordinator", "preset", { state: "failing", severity: "warning", reason: "Zigbee2MQTT Bridge offline (since 13:01)", problems: 1, items: [], check_keys: ["zigbee"] }),
+      // As the integration sends it (QA 0.7.1 batch 10): its problem row with the state code and since when.
+      W("zigbee", "Zigbee coordinator", "preset", { state: "failing", severity: "warning", reason: zigbeeReason("offline", "en", t - 32 * MIN), problems: 1, items: [zigbeeRow("offline", iso(t - 32 * MIN))], check_keys: ["zigbee"] }),
     ];
   }
   if (variant.startsWith("severity-one")) {
@@ -715,7 +802,7 @@ export function ownerEntries(variant = "") {
     const lt = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "lt";
     const until = iso(t + 1 * MIN);
     const bridge = over
-      ? { state: "failing", severity: "warning", reason: "Zigbee2MQTT Bridge offline (since 13:01)", problems: 1 }
+      ? { state: "failing", severity: "warning", reason: zigbeeReason("offline", "en", t - 3 * MIN), problems: 1, items: [zigbeeRow("offline", iso(t - 3 * MIN))] }
       : { state: "unknown", reason: "Zigbee2MQTT Bridge offline — waiting 2 min before alerting", pending: "grace", pending_until: until, grace_until: until, grace_name: "Zigbee2MQTT Bridge", grace_what: lt ? "nėra ryšio" : "offline" };
     watchList = [
       ...watches.map((w) => ({ ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [], ...(w.id === "device_health" ? { batteries: [] } : {}) })),
@@ -1332,6 +1419,50 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         });
       }
     }
+    // QA 0.7.1 (real HA): ?backup=not_set_up|never|failed|too_old, Backups failing as the integration sends it (the
+    // real payload's watch, its item's state code; watches.py), a warning as every built-in check.
+    // &backupinc=1: its open incident on the home's monitor (as Home health's checks have theirs).
+    const backupCode = qs.get("backup");
+    if (backupCode) {
+      const bw = (e.watches ?? []).find((w) => w.id === "backups");
+      if (bw) Object.assign(bw, realBackupWatch(backupCode, language));
+      const homeMon = (e.monitors ?? []).find((m) => m.type === "home");
+      if (bw && homeMon && qs.get("backupinc") === "1") {
+        e.incidents = [
+          ...(e.incidents ?? []),
+          { id: 5133, title: "Backups", rule_name: "Backups", check_key: "backups", monitor_id: homeMon.id, monitor_name: homeMon.name, severity: "warning", acknowledged: false, started_at: new Date(Date.now() - 20 * 60_000).toISOString(), reason: bw.reason, url: "https://watchfor.io/dashboard/organization/incidents/5133" },
+        ];
+      }
+    }
+    // QA 0.7.1 batch 10: ?zigbee=offline|unavailable, the Zigbee coordinator failing as the integration sends it (its
+    // problem row with the state code, zigbee.py), a warning; &zigbeeinc=1 its open incident. ?foreigninc: one more
+    // open incident on a monitor this dashboard doesn't show (the hero names nothing of it).
+    const zigbeeCode = qs.get("zigbee");
+    if (zigbeeCode) {
+      const homeMon = (e.monitors ?? []).find((m) => m.type === "home");
+      const fields = realZigbeeWatch(zigbeeCode, language);
+      const zw = (e.watches ?? []).find((w) => w.id === "zigbee");
+      if (zw) Object.assign(zw, fields);
+      else e.watches = [...(e.watches ?? []), { id: "zigbee", name: words.zigbee ?? "Zigbee coordinator", kind: "preset", check_names: [words.zigbee ?? "Zigbee coordinator"], ...fields, entity_id: "binary_sensor.watchfor_zigbee", device_id: "dev-org", last_ping_at: new Date(Date.now() - 4 * 60_000).toISOString(), ping_every_s: 600, alert_after_s: null }];
+      if (homeMon && qs.get("zigbeeinc") === "1") {
+        e.incidents = [
+          ...(e.incidents ?? []),
+          { id: 5132, title: "Zigbee coordinator", rule_name: "Zigbee coordinator", check_key: "zigbee", monitor_id: homeMon.id, monitor_name: homeMon.name, severity: "warning", acknowledged: false, started_at: new Date(Date.now() - 45 * 60_000).toISOString(), reason: fields.reason, url: "https://watchfor.io/dashboard/organization/incidents/5132" },
+        ];
+      }
+    }
+    // ?foreigninc=1 (critical, nobody on it: the dot red), =warning (amber), =acked (critical, acknowledged), =2 (two
+    // critical, nobody on them: the newest leads, the older one counted).
+    const foreign = qs.get("foreigninc");
+    if (foreign === "1" || foreign === "2" || foreign === "warning" || foreign === "acked") {
+      e.incidents = [
+        ...(e.incidents ?? []),
+        { id: 5303, title: "Payments API: Down", monitor_id: "not-shown", monitor_name: "Payments API", rule_name: "Down", check_key: null, severity: foreign === "warning" ? "warning" : "critical", acknowledged: foreign === "acked", started_at: new Date(Date.now() - 12 * 60_000).toISOString(), reason: "HTTP 503 from 3 locations", url: "https://watchfor.io/dashboard/organization/incidents/5303" },
+        ...(foreign === "2"
+          ? [{ id: 5304, title: "Checkout API: Down", monitor_id: "not-shown-2", monitor_name: "Checkout API", rule_name: "Down", check_key: null, severity: "critical", acknowledged: false, started_at: new Date(Date.now() - 40 * 60_000).toISOString(), reason: "Timeout from 2 locations", url: "https://watchfor.io/dashboard/organization/incidents/5304" }]
+          : []),
+      ];
+    }
     if (qs.get("sysrows") === "1") {
       const sys = (e.watches ?? []).find((w) => w.id === "system_health");
       if (sys) {
@@ -1373,7 +1504,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     if (qs.get("certonly") === "1") for (const m of e.monitors ?? []) if (m.id === "shop") m.ssl_days_left = 120;
     // QA batch 9, texts that split from their unit on real HA: ?qa9=1, the hero "Updated 1 min ago" (without it,
     // "Updated just now"); ?qa9=down, also the Booking calendar down for 39 min ("Down · 39 min" on its tile, "39 Min."
-    // in German), its incident open (a second problem, so the headline's "1 problem" is checked with qa9=1).
+    // in German), its incident open (one more problem: the headline's count is checked with qa9=1).
     const qa9 = qs.get("qa9");
     if (qa9 === "1" || qa9 === "down") e.updated_at = new Date(Date.now() - 65_000).toISOString();
     if (qa9 === "down") {
@@ -1382,9 +1513,14 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (m) {
         const inc = { id: 9390, title: `${m.name}: Availability Check`, started_at: started, acknowledged: false, severity: "critical" };
         Object.assign(m, { status: "down", response_time_ms: null, open_incident: inc });
-        e.incidents = [...(e.incidents ?? []), { ...inc, monitor_id: m.id, monitor_name: m.name, rule_name: "Availability Check", url: "https://watchfor.io/dashboard/organization/incidents/9390" }];
+        e.incidents = [...(e.incidents ?? []), { ...inc, monitor_id: m.id, monitor_name: m.name, rule_name: "Availability Check", reason: "Down", url: "https://watchfor.io/dashboard/organization/incidents/9390" }];
         e.open_incidents = (e.open_incidents ?? 0) + 1;
       }
+    }
+    // QA batch 10: ?acked=1, every open incident acknowledged (someone's on it), its severity as it was.
+    if (qs.get("acked") === "1") {
+      for (const x of e.incidents ?? []) x.acknowledged = true;
+      for (const m of e.monitors ?? []) if (m.open_incident) m.open_incident.acknowledged = true;
     }
     // 0.7.1, a section's header in each state: ?servers=hot|down|paused, ?monitors=paused (every monitor), ?hold=all
     // (every watch held after a start, nothing judged yet).

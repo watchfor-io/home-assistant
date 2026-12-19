@@ -100,3 +100,54 @@ export function gluedOnce<T extends object>(): (dict: T) => T {
     return g;
   };
 }
+
+/*
+ * QA batch 10 (real HA, 390 px): text the integration or WatchFor sends ("Freezer thermometer: -5 °C", a watch's
+ * reason, an item's reading, an incident's reason) wrapped as "-5 / °C". glueText() joins a reading to its unit
+ * there, at render time only: the text the card sends anywhere stays plain (plain()), and nothing glued is stored.
+ *
+ * Narrower than glue(): only a number (signed, decimal, comma decimal: "-5", "−5", "3.3", "1,5") followed by a unit
+ * from this list or "%" — never a number and any word, so a name keeps its spaces ("Room 101 Sensor"). Never inside a
+ * URL, never inside the names given.
+ */
+const UNITS = [
+  "°C", "°F", "°", "%", "‰",
+  "ppm", "ppb", "µg/m³", "μg/m³", "mg/m³", "m³/h", "m³", "L/min", "mL", "ml",
+  "dBm", "dB", "lx", "lm", "UV",
+  "MWh", "kWh", "Wh", "kVAh", "kVA", "VA", "MW", "kW", "W", "kV", "mV", "V", "mA", "Ah", "mAh",
+  "GHz", "MHz", "kHz", "Hz", "rpm",
+  "hPa", "kPa", "Pa", "mbar", "bar", "psi", "inHg", "mmHg",
+  "km/h", "m/s", "mph", "mm/h", "mm", "cm", "km",
+  "kg",
+  "TiB", "GiB", "MiB", "KiB", "TB", "GB", "MB", "kB", "KB",
+  "Gbit/s", "Mbit/s", "kbit/s", "Gbps", "Mbps", "kbps", "GB/s", "MB/s", "kB/s", "B/s",
+  "ms", "µs", "μs", "min", "h", "d", "s",
+];
+const escape = (u: string) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+// Longest first, so "kWh" is never read as "kW"; a unit ends where a word or a number would go on ("5 sensors" is
+// not "5 s"). The number starts a token: not after a letter, a digit, or a URL's or a decimal's punctuation.
+const READING = new RegExp(
+  String.raw`(?<![\p{L}\p{N}_/:=#?&.,@])([-−+]?\d+(?:[.,]\d+)*)( +)(?=(?:${[...UNITS].sort((a, b) => b.length - a.length).map(escape).join("|")})(?![\p{L}\p{N}]))`,
+  "gu",
+);
+const URL_LIKE = /\b[a-z][a-z0-9+.-]*:\/\/\S+|\bwww\.\S+/giu;
+
+/**
+ * Text from Home Assistant or WatchFor, for display: each reading joined to its unit with a no-break space
+ * ("Freezer thermometer: -5 °C" → "-5 °C" never wraps). `names` (a sensor's, a device's) are left exactly as they are.
+ */
+export function glueText(text: string, names?: readonly (string | null | undefined)[]): string;
+export function glueText(text: string | null | undefined, names?: readonly (string | null | undefined)[]): string | null;
+export function glueText(text: string | null | undefined, names: readonly (string | null | undefined)[] = []): string | null {
+  if (text === null || text === undefined) return null;
+  if (!/\d +\S/.test(text)) return text;
+  const keep: [number, number][] = [];
+  for (const m of text.matchAll(URL_LIKE)) keep.push([m.index, m.index + m[0].length]);
+  for (const n of names) {
+    if (!n || !/\d/.test(n)) continue;
+    for (let i = text.indexOf(n); i >= 0; i = text.indexOf(n, i + 1)) keep.push([i, i + n.length]);
+  }
+  return text.replace(READING, (m: string, num: string, sp: string, at: number) =>
+    keep.some(([s, e]) => at < e && at + m.length > s) ? m : num + NBSP.repeat(sp.length),
+  );
+}

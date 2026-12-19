@@ -128,6 +128,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   its width (it was squeezed to a word a line). "2 batteries · see all"
   breaks between its parts, and a Batteries filter with nothing in it shows
   no count.
+- **Times in one column:** on a wide screen every "since" time in Needs
+  attention, Coming up, Recently and the open incidents ends at the same
+  place. Home health uses as many tile columns as keep "2 batteries · see
+  all" on one line, with its rows filled as evenly as they fit (8 tiles:
+  4 + 4).
 - **Saving the options no longer flashes your entities.** WatchFor's
   sensors, binary sensors, events and switches keep their state while the
   integration reloads: no "unavailable" or "unknown" lines in the logbook,
@@ -150,9 +155,20 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   device online, no low batteries" while 5 devices couldn't report. It now
   says "While Zigbee2MQTT Bridge is offline, devices not checked: 5", as
   for a bridge that is off.
+- **A Zigbee bridge going away no longer closes your incidents.** When the
+  Zigbee2MQTT bridge went unavailable, Device health said "OK · Nothing to
+  check" at once, WatchFor closed the Low batteries incident, and a new one
+  opened when the bridge came back. Now a battery or a device behind the
+  bridge keeps what it showed last while the bridge is away (a low battery
+  stays low, an offline device stays offline), on the card and in what
+  WatchFor is told. With nothing else left to check, Device health is grey,
+  "While Zigbee2MQTT Bridge is offline, devices not checked: 5", never OK:
+  "Checking" for the bridge's first 2 minutes, "Not checked" after them.
+  Your other devices are checked as before.
 - **An open WatchFor dialog stays open** when an entity is renamed or added
   anywhere in Home Assistant. The WatchFor dashboard is rebuilt only when
-  its layout changes (a section appears or goes) or your language does.
+  its layout changes (a section appears or goes) or your language does, and
+  a new section waits until a WatchFor dialog you have open is closed.
 - A watch's name over 80 characters is refused with "That's too long",
   in the dashboard and in Configure alike, instead of being cut. A longer
   name a watch already has stays as it is, and its other settings still save.
@@ -181,6 +197,35 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   WatchFor's incident is still open says "OK again — closing the incident"
   ("Back online — …" for the Zigbee coordinator and Home Assistant online)
   instead of its OK words beside an amber dot.
+- **Each Device health incident says its own check.** With "Low batteries"
+  and "Devices offline" open together, both rows said "1 device offline · 1
+  low battery". Each row now names its own problems ("Coffee plug: offline",
+  "Hallway motion: 15 %"), or says "OK again — closing the incident" when
+  that check is fine again while its incident is still open.
+- **Backups and the Zigbee coordinator say why:** "automatic backups not
+  set up", "last backup failed" or "last backup 3 d ago", and "Zigbee2MQTT
+  Bridge offline since 18:59", no longer "1 needs attention". The
+  integration's advice ("is the Zigbee radio plugged in?") stays in the
+  details.
+- **The headline counts only the incidents it doesn't name:** "1 other open
+  incident", with each language's plural. A critical incident on a monitor
+  the dashboard doesn't show now leads the headline, so a red dot always
+  comes with its words.
+- **Home health's tile names everything it counts** ("2 need attention:
+  Backups · Device health"), not only the first.
+- **Readings from Home Assistant keep their unit too:** "Freezer
+  thermometer: -5 °C" no longer breaks between "-5" and "°C". This is on
+  screen only; nothing changes in Home Assistant or WatchFor.
+- **Certificates & domains never shows ✓ while one is down.** An SSL or
+  domain monitor that is down leads its header ("1 down · …"), and one with
+  no reading yet is counted in grey.
+- **Device health's colour follows what fails:** one low battery takes its
+  own check's urgency, no longer the worst of the three checks. "Alerts off
+  in WatchFor" follows the failing checks too.
+- **A name keeps its case:** "iPhone battery: low", "eBike lock: open". Only
+  the card's own words start with a capital.
+- Assist knows whether alerts are off in WatchFor for each watch, beside how
+  urgent it is.
 - **A battery that reads "nan" or "inf"** is "No reading" in the Batteries
   view (its last known level, its own filter), never "Offline". Device health
   no longer stops working on such a level: it uses the battery's last known
@@ -209,6 +254,13 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   the dialogs and the entity names).
 - **A low battery's incident is called Info,** no longer "Warning", in
   Recent incidents (in your language, amber as before).
+- Device names in Home Assistant follow a monitor or server renamed in
+  WatchFor within 5 minutes (unless you renamed the device in Home
+  Assistant).
+- Check names in WatchFor follow a quick change of Home Assistant's
+  language. Switched twice within seconds, WatchFor could keep the names in
+  the language in between for good; the last language now always goes out
+  last, and when WatchFor is busy the names are sent again a little later.
 - **Assist calls a watch what the card calls it** in every language
   (Lithuanian "patikros", German "Wächter", Dutch "bewakingen", Portuguese
   "monitorizações", Brazilian Portuguese "verificações").

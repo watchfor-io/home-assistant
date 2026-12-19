@@ -4,8 +4,65 @@
  * days"). Kept apart from i18n.ts (like cant-check-i18n.ts): a language missing a text falls back to English.
  */
 
+import { toMillis } from "./format";
+import type { Strings } from "./i18n";
+import { isCritical } from "./model";
 import { plural } from "./plural";
 import { gluedOnce } from "./nbsp";
+
+/** An open incident as the hero reads it (overview.ts IncidentRow). */
+export interface HeroIncident {
+  key?: string;
+  title?: string | null;
+  reason?: string | null;
+  acknowledged: boolean;
+  severity?: string | null;
+  startedAt?: string | number | null;
+  source: { key: string } | null;
+}
+
+/**
+ * QA 0.7.1 batch 10 (stage): the open incidents the hero doesn't name, counted after what it names ("1 other open
+ * incident, not acknowledged"). Each item it names says its own incident's state ("(incident open)"), so those are
+ * never counted again: it said "3 open incidents, not acknowledged" beside three items that each said theirs, and "1
+ * open incidents" for one. `named`: the keys of the items the hero names with their state; `leading`: the keys of
+ * incidents the hero leads with (unnamedCritical). Null when none are left.
+ */
+export function otherIncidents(
+  incidents: readonly HeroIncident[],
+  named: Iterable<string>,
+  t: Pick<Strings, "headIncidentsOther">,
+  leading: Iterable<string> = [],
+): string | null {
+  const keys = new Set(named);
+  const led = new Set(leading);
+  const rest = incidents.filter((r) => !(r.key !== undefined && led.has(r.key)) && (!r.source || !keys.has(r.source.key)));
+  return rest.length ? t.headIncidentsOther(rest.length, rest.filter((r) => r.acknowledged).length) : null;
+}
+
+/**
+ * QA 0.7.1 batch 10 (owner rule: the dot and the words never contradict). An open critical incident nobody is on turns
+ * the dot red. When it is on nothing the hero names (a monitor this dashboard doesn't show), the hero said "2 need
+ * attention" under a red dot. With nothing critical named, the hero leads with it: the newest one nobody is on. Null
+ * when there is none (the dot isn't red because of an incident the hero doesn't name).
+ */
+export function unnamedCritical<T extends HeroIncident>(incidents: readonly T[], named: Iterable<string>): T | null {
+  const keys = new Set(named);
+  const started = (r: T) => toMillis(r.startedAt ?? null) ?? 0;
+  return (
+    incidents
+      .filter((r) => !r.acknowledged && isCritical(r.severity) && (!r.source || !keys.has(r.source.key)))
+      .sort((a, b) => started(b) - started(a))[0] ?? null
+  );
+}
+
+/**
+ * The hero's headline for that incident, in the pattern of a critical item it names: "1 problem: Payments API: Down —
+ * HTTP 503 from 3 locations (incident open)"; "(someone's on it)" when acknowledged.
+ */
+export function incidentHead(r: HeroIncident, t: Pick<Strings, "headOne">, hw: Pick<HeroWords, "onIt" | "notOnIt">): string {
+  return `${t.headOne(r.title?.trim() || "", r.reason?.trim() || "")} (${r.acknowledged ? hw.onIt : hw.notOnIt})`;
+}
 
 export interface HeroWords {
   /** An acknowledged incident: someone is on it. */

@@ -10,10 +10,20 @@
 // - a chip is one line, a link's parts ("2 batteries ·" | "see all") whole, a count never a bare 0;
 // - an incident's text keeps 260 px beside its chip and buttons, else they go under it, from the text's left edge
 //   with equal gaps; a chip never sticks out of its panel; nothing overlaps;
-// - a number keeps its unit (QA batch 9): at 390 in English, Lithuanian and German, light and dark, "1 problem",
-//   "Updated 1 min ago", "39 min" and "just now" are joined by a no-break space, on one line ("units").
+// - a number keeps its unit (QA batch 9): at 390 in English, Lithuanian and German, light and dark, the headline's
+//   count ("2 need attention"), "Updated 1 min ago", "39 min" and "just now" are joined by a no-break space, on one
+//   line ("units");
+// - times in one column (QA batch 10): at 1440 / 1560 / 1920 / 2560 / 3440 in English, Lithuanian and German (and the
+//   4-column cap off), every "since" time in Needs attention that sits beside its words ends at the same x (±1 px),
+//   as do the times of "Coming up" / "Recently" and of the open incidents beside their words; at 390 the times go
+//   under the words and nothing sticks out ("times");
+// - Home health's tiles (QA P3-7): at 1440 / 1460 / 1600 with Home Assistant's sidebar hidden (and 1440 / 1920 with
+//   it), in English, Lithuanian and German, "11 batteries · see all" on one line, the tiles of a row as tall (±1 px),
+//   the rows even (8 → 4 + 4 where 4 fit, never 3 + 3 + 2 then; 7 → 4 + 3; 6 → 3 + 3), no tile wider than its column
+//   ("grid").
 // ALIGN_SHOTS=/path saves a screenshot of every view (light, EN) there; ALIGN_ONLY=view,view narrows the views
-// (ALIGN_ONLY=units: only the number-and-unit checks);
+// (ALIGN_ONLY=units: only the number-and-unit checks; ALIGN_ONLY=times: only the time columns; ALIGN_ONLY=grid: only
+// Home health's tile rows);
 // ALIGN_QUICK=1440,390 runs English, light, at those widths only.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -432,12 +442,29 @@ if (!ONLY.length || ONLY.includes("units")) {
         await pg.waitForTimeout(600);
         return pg;
       };
-      // "1 problem" (the headline's count), "Updated 1 min ago".
+      // The headline's count ("2 need attention"), "Updated 1 min ago".
       let pg = await at("&qa9=1");
       const head = (await joints(card(pg, 0).locator(".headline").first(), JUST[lang])).filter((j) => j.kind === "number");
-      // Its leading count (the words after it may quote a sensor's own text).
-      const lead = head.filter((j) => /^\d/.test(j.text)).slice(0, 1);
-      check(`${label}: the headline's count is joined to its word ("1 problem")`, lead.length === 1 && /^1\D/.test(lead[0].at) && !bad(lead).length, bad(lead).join("; ") || (lead.length ? lead[0].at : JSON.stringify(head.slice(0, 2))));
+      // QA batch 10: its first number, whatever the word after it ("1 problem", "2 need attention", "2 zu beachten";
+      // the words after it may quote a sensor's own text). Lithuanian says the count last ("Reikia dėmesio: 2"):
+      // nothing follows it to join, but the count is there.
+      const first = await card(pg, 0)
+        .locator(".headline")
+        .first()
+        .evaluate((el) => {
+          const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const m = n.data.match(/(\d+)(\s*)(.?)/u);
+            if (m) return { num: m[1], word: m[2].length > 0 && /[\p{L}%°]/u.test(m[3]), text: n.data.trim().slice(0, 60) };
+          }
+          return null;
+        });
+      const lead = first?.word ? head.slice(0, 1) : [];
+      check(
+        `${label}: the headline's count is joined to its word (its first number)`,
+        !!first && (!first.word || (lead.length === 1 && lead[0].at.startsWith(first.num) && !bad(lead).length)),
+        bad(lead).join("; ") || (first ? (first.word ? (lead[0]?.at ?? "no joint") : `"${first.text}": the count ends its phrase`) : "no number in the headline"),
+      );
       const upd = (await joints(card(pg, 0).locator(".hero .meta").first(), JUST[lang])).filter((j) => j.kind === "number" && /^1\D/.test(j.at));
       check(`${label}: "Updated 1 min ago" keeps "1 min" together`, upd.length > 0 && !bad(upd).length, bad(upd).join("; ") || (upd.length ? upd.map((j) => j.at).join(", ") : "not found"));
       // Every joint the card made on the dashboard holds (a name the user typed keeps its own spaces, and may wrap).
@@ -464,7 +491,213 @@ if (!ONLY.length || ONLY.includes("units")) {
   }
 }
 
+// ---------------------------------------------------------------- times in one column (QA batch 10, real HA at 2560)
+// The owner's shot (DE, dark, 2560): Needs attention's "seit 19:02" right after each row's words, a ragged column.
+// Every time that sits beside its words ends at one x: Needs attention's rows (an arrow to fold or not, buttons beside
+// or under), "Coming up" / "Recently", and the open incidents (acknowledged or not). Where it goes under the words,
+// as before.
+const timeRows = (loc) =>
+  loc.evaluate((root) => {
+    const all = [];
+    const walk = (n) => {
+      if (n.nodeType === 1) all.push(n);
+      for (const k of n.children ?? []) walk(k);
+      if (n.shadowRoot) walk(n.shadowRoot);
+    };
+    walk(root);
+    const shown = (e) => !!e && e.getClientRects().length > 0;
+    const r = (e) => e.getBoundingClientRect();
+    const out = { att: [], x: [], inc: [], under: 0 };
+    // Beside: the time starts right of its words and overlaps their lines; under: below them.
+    const place = (time, words) => (r(time).left >= r(words).right - 1 && r(time).top < r(words).bottom - 2 ? "beside" : "under");
+    for (const row of all.filter((e) => e.matches?.(".att > .att-row"))) {
+      const s = row.querySelector(":scope > .att-main .since");
+      const w = row.querySelector(":scope > .att-main .att-text");
+      if (!shown(s) || !shown(w)) continue;
+      const name = (w.querySelector(".att-name")?.textContent ?? "").trim().slice(0, 24);
+      if (place(s, w) === "beside") out.att.push({ name, right: Math.round(r(s).right * 2) / 2 });
+      else out.under++;
+    }
+    for (const list of all.filter((e) => e.matches?.(".xlist"))) {
+      const rows = [...list.querySelectorAll(".xrow")].filter(shown).map((x) => ({ name: (x.querySelector(".xt")?.textContent ?? "").trim().slice(0, 24), s: x.querySelector(".xs"), w: x.querySelector(".xt") }));
+      out.x.push(rows.filter((x) => shown(x.s) && place(x.s, x.w) === "beside").map((x) => ({ name: x.name, right: Math.round(r(x.s).right * 2) / 2 })));
+    }
+    for (const row of all.filter((e) => e.matches?.(".incs > .inc-row"))) {
+      const s = row.querySelector(".inc-side > .since");
+      const w = row.querySelector(".inc-text");
+      if (!shown(s) || !shown(w)) continue;
+      const name = (row.querySelector(".inc-title")?.textContent ?? "").trim().slice(0, 24);
+      if (place(s, w) === "beside") out.inc.push({ name, right: Math.round(r(s).right * 2) / 2 });
+    }
+    return out;
+  });
+const oneEdge = (list) => !list.length || Math.max(...list.map((t) => t.right)) - Math.min(...list.map((t) => t.right)) <= 1;
+const edges = (list) => list.map((t) => `${t.name} ${t.right}`).join(" | ");
+
+if (!ONLY.length || ONLY.includes("times")) {
+  // The dashboard (a host, a server down, an incident on a watch with its fold), two incidents on one monitor (one
+  // acknowledged), and all clear ("Coming up", "Recently"); with Home Assistant's 4-column cap and without it (a
+  // Needs attention panel over 960 px: an incident's buttons beside its words).
+  const SCENES = [
+    ["dashboard", "variant=unack&servers=1&host=disk"],
+    ["two incidents", "variant=twoinc"],
+    ["all clear", "variant=allclear"],
+    ["dashboard, no cap", "variant=unack&servers=1&host=disk&wide=1"],
+    ["two incidents, no cap", "variant=twoinc&wide=1"],
+  ];
+  for (const lang of ["en", "lt", "de"]) {
+    for (const width of [1440, 1560, 1920, 2560, 3440]) {
+      for (const [scene, q] of SCENES) {
+        const pg = await browser.newPage({ viewport: { width, height: 1400 } });
+        pg.on("pageerror", (e) => check(`no page errors (times ${lang}/${width} ${scene})`, false, e.message));
+        await pg.goto(`${base}?view=v2&push=0&scenario=owner&lang=${lang}&${q}`);
+        await pg.waitForFunction(() => window.__wf?.ready === true);
+        await pg.waitForTimeout(400);
+        const t = { att: [], x: [], inc: [], under: 0 };
+        for (let n = 0; n < 4; n++) {
+          const one = await timeRows(card(pg, n));
+          t.att.push(...one.att);
+          t.x.push(...one.x);
+          t.inc.push(...one.inc);
+          t.under += one.under;
+        }
+        const label = `times ${lang}/${width} ${scene}`;
+        if (scene !== "all clear") {
+          check(`${label}: Needs attention's times beside their words end at one x (±1 px)`, t.att.length >= 1 && !t.under && oneEdge(t.att), edges(t.att) + (t.under ? ` (${t.under} under its words)` : ""));
+        }
+        if (scene === "all clear") {
+          const lists = t.x.filter((l) => l.length);
+          check(`${label}: "Coming up" / "Recently" times end at one x in each list (±1 px)`, lists.length >= 1 && lists.every(oneEdge), lists.map(edges).join(" || "));
+        }
+        if (t.inc.length > 1) check(`${label}: the open incidents' times beside their words end at one x (±1 px)`, oneEdge(t.inc), edges(t.inc));
+        await pg.close();
+      }
+    }
+  }
+  // 390: the times under the words, as before, and nothing sticks out of its row or the screen.
+  for (const lang of ["en", "lt", "de"]) {
+    for (const [scene, q] of [["dashboard", "variant=unack&servers=1&host=disk"], ["two incidents", "variant=twoinc"], ["all clear", "variant=allclear"]]) {
+      const pg = await browser.newPage({ viewport: { width: 390, height: 1400 } });
+      await pg.goto(`${base}?view=v2&push=0&scenario=owner&lang=${lang}&${q}`);
+      await pg.waitForFunction(() => window.__wf?.ready === true);
+      await pg.waitForTimeout(400);
+      const label = `times ${lang}/390 ${scene}`;
+      let beside = 0;
+      const out = [];
+      for (let n = 0; n < 4; n++) {
+        beside += (await timeRows(card(pg, n))).att.length;
+        out.push(
+          ...(await card(pg, n).evaluate((root) => {
+            const bad = [];
+            const all = [];
+            const walk = (e) => {
+              if (e.nodeType === 1) all.push(e);
+              for (const k of e.children ?? []) walk(k);
+              if (e.shadowRoot) walk(e.shadowRoot);
+            };
+            walk(root);
+            const vw = document.documentElement.clientWidth;
+            for (const row of all.filter((e) => e.matches?.(".att-row, .inc-row, .xrow"))) {
+              const rr = row.getBoundingClientRect();
+              for (const e of row.querySelectorAll("*")) {
+                const er = e.getBoundingClientRect();
+                if (!e.getClientRects().length || er.width === 0) continue;
+                if (er.right > Math.min(rr.right, vw) + 1 || er.left < Math.max(rr.left, 0) - 1)
+                  bad.push(`${e.className || e.tagName} "${(e.textContent ?? "").trim().slice(0, 20)}" [${Math.round(er.left)}–${Math.round(er.right)}] in [${Math.round(rr.left)}–${Math.round(rr.right)}]`);
+              }
+            }
+            return bad;
+          })),
+        );
+      }
+      const wide = await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(`${label}: Needs attention's times under their words, as before`, beside === 0, `${beside} beside`);
+      check(`${label}: nothing sticks out of a row or the screen`, !out.length && wide <= 0, out.slice(0, 4).join("; ") || (wide > 0 ? `the page scrolls ${wide} px sideways` : ""));
+      await pg.close();
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Home health's rows (QA P3-7, real HA at 1460)
+// The shot (1460 px, the sidebar hidden): 3 columns, 8 tiles 3 + 3 + 2, "2 batteries · see all" on two lines, Device
+// health a tall tile. Its columns now hold that line whole, as many as fit, the rows even.
+if (!ONLY.length || ONLY.includes("grid")) {
+  const SCENES = [
+    ["the sidebar hidden", "&sidebar=0", [1440, 1460, 1600]],
+    ["with the sidebar", "", [1440, 1920]],
+  ];
+  for (const lang of ["en", "lt", "de"]) {
+    for (const [scene, q, widths] of SCENES) {
+      for (const width of widths) {
+        for (const [what, v] of [["owner", ""], ["many", "&variant=allclear-many&bignums=1&longnames=1&servers=1&host=ok"]]) {
+          const pg = await browser.newPage({ viewport: { width, height: 1200 } });
+          pg.on("pageerror", (e) => check(`no page errors (grid ${lang}/${width} ${scene} ${what})`, false, e.message));
+          await pg.goto(`${base}?view=v2&push=0&scenario=owner&lang=${lang}${v}${q}`);
+          await pg.waitForFunction(() => window.__wf?.ready === true);
+          await pg.waitForTimeout(500);
+          const g = await card(pg, 2).evaluate((el) => {
+            const grid = el.shadowRoot?.querySelector(".wgrid");
+            if (!grid) return null;
+            const r = (e) => e.getBoundingClientRect();
+            const cells = [...grid.children].filter((c) => c.getClientRects().length);
+            const rows = [];
+            for (const c of cells) {
+              const box = r(c);
+              const row = rows.find((x) => Math.abs(x.top - box.top) < 2);
+              if (row) row.cells.push(box);
+              else rows.push({ top: box.top, cells: [box] });
+            }
+            const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean);
+            const colW = parseFloat(cols[0]);
+            const link = grid.querySelector(".wlink");
+            const parts = link ? [...link.querySelectorAll(".part")].map((p) => Math.round(r(p).top)) : [];
+            // A tile left over takes the whole last row (never one alone under full rows).
+            const lastRow = rows[rows.length - 1];
+            const lastWhole = rows.length > 1 && rows[rows.length - 2].cells.length > 1 && lastRow.cells.length === 1 && Math.abs(lastRow.cells[0].width - r(grid).width) <= 1;
+            const wide = [...grid.querySelectorAll(".wtile, .wlink")].filter((t) => r(t).width > colW + 1 && !(lastWhole && t.closest("li") === cells[cells.length - 1])).length;
+            return {
+              counts: rows.map((x) => x.cells.length),
+              heights: rows.map((x) => x.cells.map((b) => Math.round(b.height * 2) / 2)),
+              cols: cols.length,
+              colW: Math.round(colW),
+              link: link ? link.textContent.trim().replace(/\s+/g, " ") : null,
+              linkLines: new Set(parts).size,
+              lastWhole,
+              wide,
+            };
+          });
+          const label = `grid ${lang}/${width} ${scene} (${what})`;
+          if (!g) {
+            check(`${label}: Home health is there`, false);
+            await pg.close();
+            continue;
+          }
+          const desc = `${g.counts.join(" + ")} in ${g.cols} columns of ${g.colW} px; link ${JSON.stringify(g.link)} on ${g.linkLines} line(s)`;
+          if (g.link) check(`${label}: "${g.link}" on one line`, g.linkLines === 1, desc);
+          check(
+            `${label}: the tiles of each row as tall (±1 px)`,
+            g.heights.every((h) => Math.max(...h) - Math.min(...h) <= 1),
+            g.heights.map((h) => h.join("/")).join(" | "),
+          );
+          const n = g.counts.reduce((a, c) => a + c, 0);
+          // As many columns as hold the link, no more than its rows need: never a row short by more than one; one tile
+          // left over (no column count avoids it) takes the whole last row.
+          const full = g.lastWhole && g.counts.length > 1 ? g.counts.slice(0, -1) : g.counts;
+          const even = full.every((c, i) => i === 0 || c <= full[i - 1]) && Math.max(...full) - Math.min(...full) <= 1;
+          const most = Math.max(...full);
+          const balanced = g.lastWhole ? full.every((c) => c === most) && n % most === 1 : g.counts.length === Math.ceil(n / most) && most === Math.ceil(n / g.counts.length);
+          check(`${label}: the rows even (${desc}${g.lastWhole ? ", the last tile across" : ""})`, even && balanced, desc);
+          // QA's case: 8 tiles at 1440 / 1460 / 1600 with the sidebar hidden, in English: 4 + 4.
+          if (lang === "en" && q && what === "owner" && n === 8) check(`${label}: 8 tiles in 4 + 4`, g.counts.join("+") === "4+4", desc);
+          check(`${label}: no tile wider than its column`, g.wide === 0, `${g.wide} wider`);
+          await pg.close();
+        }
+      }
+    }
+  }
+}
+
 await browser.close();
 server.close();
-console.log(failed ? `${failed} alignment check(s) failed` : "straight and tidy: tiles, baselines, columns, digits, one font, no ragged chips, no overlaps, numbers with their units");
+console.log(failed ? `${failed} alignment check(s) failed` : "straight and tidy: tiles, baselines, columns, digits, one font, no ragged chips, no overlaps, numbers with their units, times in one column, even rows of Home health tiles");
 process.exitCode = failed ? 1 : 0;

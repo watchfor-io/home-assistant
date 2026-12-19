@@ -17,6 +17,8 @@ import {
   toMillis,
 } from "./format";
 import { heldLine } from "./cant-check";
+import { watchNames } from "./item-phrase";
+import { glueText } from "./nbsp";
 import { okMark } from "./status-words";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { ensureHaForm, fire, hassSignature, languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
@@ -603,7 +605,8 @@ export class WatchforStatusCard extends LitElement {
       // since 07:07" (the reason says the same about the sensor: not twice).
       const held = this._held(i, false);
       if (held) return html`<span class="lead">${held}</span>`;
-      return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${i.w.reason}` : nothing}`;
+      // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
+      return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${glueText(i.w.reason, watchNames(i.w))}` : nothing}`;
     }
     const kind = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     return html`${i.severity === "ok" ? html`${okMark()}${this._statusLabel(i)} · ${kind}` : html`<span class="lead">${this._statusLabel(i)}</span> · ${kind}`}`;
@@ -611,7 +614,7 @@ export class WatchforStatusCard extends LitElement {
 
   /** A held alarm in words ("Wet when last seen · offline since 07:07"), mid-sentence in lower case; null otherwise. */
   private _held(i: WatchItem, lower: boolean): string | null {
-    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang));
+    const line = glueText(heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now), heldWordFor(this._hass, this._lang)), watchNames(i.w));
     return line && lower ? line.charAt(0).toLowerCase() + line.slice(1) : line;
   }
 

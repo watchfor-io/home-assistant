@@ -557,10 +557,9 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._maybe_read_alerting(now, force=self._home_event(data.events))
         self._update_scope_issue(in_scope_total, truncated)
         own = self.own_monitor_ids
-        self._remove_stale_devices(
-            {key: value for key, value in data.monitors.items() if key not in own},
-            hosts,
-        )
+        shown = {key: value for key, value in data.monitors.items() if key not in own}
+        self._remove_stale_devices(shown, hosts)
+        self._sync_device_names(shown, hosts)
         return data
 
     def _home_event(self, events: Iterable[IncidentEvent]) -> bool:
@@ -985,6 +984,31 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 registry.async_remove_device(device.id)
         self.known_monitor_ids -= stale_monitors
         self.known_host_ids -= stale_hosts
+
+    @callback
+    def _sync_device_names(
+        self, monitors: Mapping[str, Monitor], hosts: Mapping[str, Host]
+    ) -> None:
+        """A monitor or host renamed in WatchFor: its device follows (0.7.1 QA).
+
+        At the next poll, no reload. Never a name the person gave it in Home
+        Assistant; its entities' names follow the device's, their ids stay.
+        """
+        registry = dr.async_get(self.hass)
+        for identifier, name in (
+            *((f"monitor_{m.id}", m.name) for m in monitors.values()),
+            *((f"host_{h.id}", h.name) for h in hosts.values()),
+        ):
+            device = registry.async_get_device_by_identifier(
+                (DOMAIN, identifier), self.config_entry.entry_id
+            )
+            if (
+                device is not None
+                and name
+                and not device.name_by_user
+                and device.name != name
+            ):
+                registry.async_update_device(device.id, name=name)
 
 
 def monitor_expiry(

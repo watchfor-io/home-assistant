@@ -5,13 +5,15 @@ import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
 import { pendingSentence, watchStateWord } from "./pending";
 import { alarmOffline, cantCheck, heldLine } from "./cant-check";
+import { watchNames } from "./item-phrase";
+import { glueText } from "./nbsp";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
-import { detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
+import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -586,6 +588,13 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
       }
+      /* The integration's advice (or a watch's reason) under "What's wrong": on the heading's line and the rows',
+         wrapping as text does. */
+      .note.advice,
+      .note.reason {
+        margin: 0 0 6px;
+        overflow-wrap: anywhere;
+      }
       .note.blip {
         display: flex;
         align-items: center;
@@ -1113,7 +1122,7 @@ export class WatchforDetail extends LitElement {
     const quietRows = quiet.map((x) => {
       // 0.7: an info line (Supervisor: "Reboot required to apply settings"): said, never counted.
       if (x.kind === "repair") {
-        return html`<li class="line quiet">${icon(x.icon ?? ICONS.ha)}<span class="n">${x.name}</span><span class="s">${[x.state, t.notCounted].filter(Boolean).join(" · ")}</span></li>`;
+        return html`<li class="line quiet">${icon(x.icon ?? ICONS.ha)}<span class="n">${x.name}</span><span class="s">${[glueText(x.state, [x.name]), t.notCounted].filter(Boolean).join(" · ")}</span></li>`;
       }
       const kind = mediaKind(x.hint) ?? "tv";
       return html`<li class="line quiet" title=${sinceLabel(x.sinceMs, now, t, lang) ?? ""}>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.probablyOff(kind)} · ${t.notCounted}</span></li>`;
@@ -1135,14 +1144,15 @@ export class WatchforDetail extends LitElement {
       if (gone.length || facts !== nothing) return html`<div>${goneBlock(false)}${facts}${scope}</div>`;
       // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
       if (item?.kind === "watches" && item.watchState === "unknown") {
-        const why = pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now, lang);
+        const why = glueText(pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now, lang), watchNames(w));
         // 0.7: not watched from outside (no home) is no "pending": a cloud, not a clock.
         const whyIcon = w.pending === "no_home" ? ICONS.cloudOff : ICONS.pending;
         return why ? html`<div><div class="note pend" role="note">${icon(whyIcon, "icon sm")}<span>${why}</span></div>${scope}</div>` : scope;
       }
       // 0.6.6: "What's wrong" only when something is; an OK watch says what it checks.
       const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
-      return w.reason ? html`<div><h3>${heading}</h3><div class="note">${w.reason}</div>${scope}</div>` : scope;
+      // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
+      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(w.reason, watchNames(w))}</div>${scope}</div>` : scope;
     }
     const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
@@ -1150,10 +1160,14 @@ export class WatchforDetail extends LitElement {
     // Only device health can leave a device out (the exclusions are its settings).
     const ctx = ignoreContext(w, admin);
     // QA (safety): a held alarm says what the sensor last read, never just "1 offline".
-    const held = heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale), heldWordFor(this.hass, lang));
+    const held = glueText(heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale), heldWordFor(this.hass, lang)), watchNames(w));
     const heldWords = held ? held.charAt(0).toLowerCase() + held.slice(1) : null;
+    // The integration's advice for a Zigbee coordinator ("is the Zigbee radio plugged in?", "Settings › Repairs"): its
+    // reason, one muted line, only when it says more than the words above.
+    const advice = coordinatorAdvice(w);
     return html`<div>
-      <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t)}</h3>
+      <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t, { now, lang, time: (ms) => clockTime(ms, this.hass?.locale, now) })}</h3>
+      ${advice ? html`<div class="note advice">${glueText(advice, watchNames(w))}</div>` : nothing}
       <ul class="items">
         ${withGhosts(d.items, ghosts, lineKey).map((x, index) => {
           if (isGhost(x)) return ghostRow(x);
@@ -1178,7 +1192,7 @@ export class WatchforDetail extends LitElement {
             return html`<li class="line said" title=${when ?? ""}>
               ${icon(x.icon ?? kindIcon(x.kind))}
               <span class="n">${x.name}</span>
-              <span class="s">${x.state}</span>
+              <span class="s">${glueText(x.state, [x.name])}</span>
               ${x.note ? html`<span class="d">${x.note}</span>` : nothing}
             </li>`;
           }
@@ -1190,7 +1204,7 @@ export class WatchforDetail extends LitElement {
                   moreInfo(this, x.entityId!);
                 }}>${x.name}</button>`
               : html`<span class="n">${x.name}</span>`}
-            <span class="s" title=${kind && when ? when : ""}>${x.missing ? t.notInHa : (x.value ?? (kind ? t.probablyOff(kind) : when) ?? "")}</span>
+            <span class="s" title=${kind && when ? when : ""}>${x.missing ? t.notInHa : (glueText(x.value, [x.name]) ?? (kind ? t.probablyOff(kind) : when) ?? "")}</span>
             ${admin && x.deviceId
               ? html`<a class="icon-btn" href=${`/config/devices/device/${encodeURIComponent(x.deviceId)}`} title=${t.openDevice} aria-label=${`${t.openDevice}: ${x.name}`}
                   @click=${(ev: Event) => {
@@ -1306,7 +1320,7 @@ export class WatchforDetail extends LitElement {
       ${rows.length
         ? html`<ul class="items">${rows.map((x) => {
             // Its own check's incident carries the watch's name: what happened leads.
-            const title = x.reason && (!x.title || x.title === name || x.rule_name === name) ? x.reason : x.title || x.reason || t.incident;
+            const title = glueText(x.reason && (!x.title || x.title === name || x.rule_name === name) ? x.reason : x.title || x.reason || t.incident);
             return this._incRow(x, title, null, !x.resolved_at);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
@@ -1321,7 +1335,7 @@ export class WatchforDetail extends LitElement {
     if (!h) return nothing;
     const list = (h.recent_incidents ?? []).slice(0, 5);
     if (list.length) {
-      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, x.reason ?? null))}</ul></div>`;
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(x.reason)))}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length

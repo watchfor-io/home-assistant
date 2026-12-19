@@ -31,12 +31,37 @@ export const PENDING_CODES = [
   // 0.7.1 QA (card only, WatchFor is told OK): bad, but not alerting yet by design: grey, "Checking … — offline,
   // waiting 2 min", never "OK" (one rule with the start's hold).
   "grace",
+  // 0.7.1 QA batch 10 (card only, WatchFor is told "zigbee_waiting"): all Device health judges is behind a Zigbee
+  // bridge away past its grace: grey "Not checked", never "OK" nor "Checking" (within the grace: "zigbee_waiting").
+  "zigbee_away",
 ] as const;
 
 type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors" | "grace_until" | "grace_name" | "grace_what">;
 
 /** Not judged and not about to be: these never end on their own, so they never read "checking". */
 const SETTLED: ReadonlySet<string> = new Set(["schedule", "nothing_to_check", "sensors_gone", "waiting_for_sensor", "no_home", "waiting_for_slot"]);
+
+/**
+ * 0.7.1 QA batch 10: not checked while a Zigbee bridge is away (past its grace). Not settled: Home health, the hero and
+ * Needs attention stay grey as while checking (a settled watch lets them turn green, "All good", the bug QA saw), but
+ * their word is "Not checked" (``checkingWord``), never "Checking"; it ends when the bridge is back.
+ */
+const NOT_CHECKED: ReadonlySet<string> = new Set(["zigbee_away"]);
+
+/** 0.7.1 QA batch 10: a watch not checked right now (its devices' Zigbee bridge is away). */
+export function notChecked(w: Pick<WfWatch, "pending" | "waiting">): boolean {
+  return !w.waiting && NOT_CHECKED.has(w.pending ?? "");
+}
+
+/**
+ * 0.7.1 QA batch 10: the one word for what Home health is still checking (the hero's dot, Needs attention, the status
+ * card): "Not checked" when every watch of it is (``notChecked``) and nothing else is checked (``other``: the host's
+ * first reading), else "Checking".
+ */
+export function checkingWord(ws: readonly Pick<WfWatch, "pending" | "waiting">[], t: Strings, g: GoneStrings, other = false): string {
+  const checking = t.watchState.unknown ?? g.pendShort.starting ?? "";
+  return !other && ws.length > 0 && ws.every(notChecked) ? (g.pendShort.zigbee_away ?? checking) : checking;
+}
 
 /**
  * QA 0.7.1 (one rule during the start hold): a watch Home health is still checking. While one is, the hero, the Home
