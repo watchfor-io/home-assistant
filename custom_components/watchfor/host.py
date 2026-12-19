@@ -348,6 +348,7 @@ class HostMonitor:
         self._cpu_times: Any = None
         self._next_source_try = 0.0
         self._started = False
+        self._source_checked = False
         # Unloaded (perhaps while still starting): nothing more.
         self._stopped = False
 
@@ -370,9 +371,19 @@ class HostMonitor:
 
     # ------------------------------------------------------------ lifecycle
 
+    async def async_find_source(self) -> None:
+        """Find the source now (before the home's checks are compared).
+
+        QA final: the check list at a load had no host check until the first
+        reading, so WatchFor heard it "removed" and "added" at every reload.
+        """
+        if not self._source_checked:
+            await self._async_find_source()
+            self._source_checked = True
+
     async def async_start(self) -> None:
         """Find the source, read once, then every minute."""
-        await self._async_find_source()
+        await self.async_find_source()
         self.installation = await self._async_installation()
         if self._stopped:
             return

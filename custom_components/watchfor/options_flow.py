@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final, override
 import uuid
 
 from homeassistant.components.application_credentials import (
@@ -333,6 +333,10 @@ def coordinator_label(coordinator: ZigbeeCoordinator) -> str:
     return coordinator.name
 
 
+# Options applied in place by the options flow: never a reload.
+IN_PLACE_OPTIONS: Final = frozenset({CONF_POLL_INTERVAL})
+
+
 class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
     """Options flow."""
 
@@ -343,6 +347,26 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         # Fixing gone sensors (0.5.0): what is left to go through, and the fixes.
         self.queue: list[tuple[str, str]] = []
         self.fixes: list[Fix] = []
+
+    @override
+    def async_create_entry(
+        self, *, data: Mapping[str, Any], **kwargs: Any
+    ) -> ConfigFlowResult:
+        """Save; reload only when something running uses what changed.
+
+        QA final: the polling interval is applied in place (no reload: no
+        "unavailable" flap in the logbook, nothing sent to WatchFor).
+        """
+        before = self.config_entry.options
+        changed = {k for k in {*data, *before} if data.get(k) != before.get(k)}
+        if changed and changed <= IN_PLACE_OPTIONS:
+            self.automatic_reload = False
+            runtime = getattr(self.config_entry, "runtime_data", None)
+            if runtime is not None and CONF_POLL_INTERVAL in changed:
+                runtime.coordinator.set_poll_interval(
+                    int(data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))
+                )
+        return super().async_create_entry(data=data, **kwargs)
 
     @property
     def entry_id(self) -> str:  # type: ignore[override]

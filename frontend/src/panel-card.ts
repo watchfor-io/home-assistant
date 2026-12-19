@@ -17,6 +17,7 @@ import { strings, type Strings } from "./i18n";
 import { GROUP_ICONS, icon, ICONS, logomark, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import {
   baseFor,
+  certOf,
   computeKpis,
   homeHealth,
   hostCheckOf,
@@ -26,6 +27,7 @@ import {
   panelInFilter,
   stillFailing,
   pulseState,
+  repeatedKeys,
   visibleFor,
   type Base,
   type IncidentRow,
@@ -58,10 +60,10 @@ import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKi
 import { entryTarget } from "./entry-row";
 import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemShort, hostProblemSub, hostProblemText, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
-import { heroWords, hostOf, withoutRepeatedCertificates, withoutRepeatedNoun, type CertItem } from "./hero-words";
+import { heroWords, withoutRepeatedCertificates, withoutRepeatedNoun } from "./hero-words";
 import { homeWatch, homeWatchStrings, renderWaitingRow } from "./home-watch";
 import { otherHomesStyles, renderOtherHomes } from "./other-homes";
-import { alarmOffline, CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, cantTone, renderCantCheckRow } from "./cant-check";
+import { CANT_CHECK_ICON, heldLine, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, cantTone, renderCantCheckRow } from "./cant-check";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
@@ -781,7 +783,7 @@ export class WatchforPanelCard extends LitElement {
     if (!calm && !critical && cant.some((i) => i.w.safety)) {
       const others = withoutRepeatedCertificates(
         b.items.filter((i) => needsAttention(i) && !cant.includes(i as WatchItem)),
-        (i) => this._certOf(i),
+        (i) => certOf(b, i),
       ).map((i) => this._phrase(b, i));
       const host = this._host(b);
       if (hostNeedsAttention(host) && host) others.push(hostStrings(this._lang).title);
@@ -812,7 +814,7 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const attention = withoutRepeatedCertificates(
       b.items.filter((i) => i.severity === "problem" || i.severity === "warning"),
-      (i) => this._certOf(i),
+      (i) => certOf(b, i),
     )
       .sort((a, c) => this._attOrder(b, a, c));
     const problems = attention.filter((i) => i.severity === "problem");
@@ -902,12 +904,6 @@ export class WatchforPanelCard extends LitElement {
     return oldest ?? started ?? Number.POSITIVE_INFINITY;
   }
 
-  /** A monitor's certificate as part of what needs attention (null: not that). */
-  private _certOf(i: Item): CertItem | null {
-    if (i.kind !== "monitors" || !i.sslWarn || typeof i.m.ssl_days_left !== "number") return null;
-    return { key: i.key, dedicated: monitorGroup(i.m.type) === "certs", host: hostOf(i.m.target) || null, days: i.m.ssl_days_left };
-  }
-
   /** An item with its reason and its incident's state: "Device health — 23 devices offline (someone's on it)". */
   private _phrase(b: Base, i: Item): string {
     const hw = heroWords(this._lang);
@@ -923,12 +919,21 @@ export class WatchforPanelCard extends LitElement {
   private _what(i: Item): string {
     const t = this._t;
     if (i.kind === "watches") {
+      const held = this._held(i);
+      if (held) return held;
       const d = this._base?.details.get(i.key);
       return d ? detailSummary(d, t) : (i.w.reason ?? "");
     }
     if (i.kind === "hosts") return t.hostStatus[i.status] ?? i.status;
     const ssl = i.sslWarn && typeof i.m.ssl_days_left === "number" ? t.sslDays(i.m.ssl_days_left) : null;
     return [i.severity === "warning" && i.status === "up" ? null : (t.status[i.status] ?? i.status), ssl].filter(Boolean).join(" · ");
+  }
+
+  /** QA (safety): a held alarm mid-sentence: "wet when last seen · offline since 07:07" (null when not held). */
+  private _held(i: Item): string | null {
+    if (i.kind !== "watches") return null;
+    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now));
+    return line ? line.charAt(0).toLowerCase() + line.slice(1) : null;
   }
 
   /** The animated status dot (WatchFor's sonar): one element, two pseudo-element rings, CSS only. */
@@ -1341,10 +1346,13 @@ export class WatchforPanelCard extends LitElement {
 
   private _attention(b: Base): TemplateResult {
     const t = this._t;
+    // QA: one certificate, one row: a certificate monitor whose certificate the site's row already names folds into it
+    // (as the hero says it). It stays in Monitors (Certificates) with its dialog and its link to WatchFor.
+    const repeated = repeatedKeys(b);
     const rows = b.items
       // A line just ignored keeps its row for the Undo, even once the watch is OK.
       // A watch that can't check is on its own line (its "sensors gone" incident in Open incidents), never a row.
-      .filter((i) => (needsAttention(i) || !!itemIncident(i) || ownGhosts(i.key).length > 0) && this._visible(i) && !(i.kind === "watches" && cantCheck(i.w, this._now)))
+      .filter((i) => (needsAttention(i) || !!itemIncident(i) || ownGhosts(i.key).length > 0) && this._visible(i) && !(i.kind === "watches" && cantCheck(i.w, this._now)) && !repeated.has(i.key))
       .sort((a, c) => this._attOrder(b, a, c));
     // Rows kept only for an Undo don't count: nothing there needs attention any more.
     const settled = (i: Item) => !needsAttention(i) && !itemIncident(i);
@@ -1387,7 +1395,8 @@ export class WatchforPanelCard extends LitElement {
     const cantFirst = cant.length > 0 && cantTone(cant) === "warning";
     const hw = homeWatch(b.entries);
     const slotRow = renderWaitingRow(hw, homeWatchStrings(this._lang));
-    const count = rows.filter((i) => !settled(i)).length + (hostRow ? 1 : 0) + (cant.length ? 1 : 0) + (hw.state === "waiting" ? 1 : 0);
+    // QA: the badge counts what the hero and Home health count: each thing (every watch that can't check), not lines.
+    const count = rows.filter((i) => !settled(i)).length + (hostRow ? 1 : 0) + cant.length + (hw.state === "waiting" ? 1 : 0);
     if (!panelInFilter("attention", this._vs.filter)) return html``;
     // Under a tile filter or a search the panel shows only what matched — or steps aside.
     if (!rows.length && !hostRow && !cantRow && (this._vs.filter || this._vis?.active)) return html``;
@@ -1791,11 +1800,11 @@ export class WatchforPanelCard extends LitElement {
     if (i.kind === "watches") {
       path = WATCH_ICONS[watchIconKey(i.w)];
       const goneCount = i.w.sensors_gone?.length ?? 0;
-      summary = d
+      summary = this._held(i) ?? (d
         ? detailSummary(d, t)
         : goneCount
           ? goneStrings(this._lang).goneSummary(goneCount)
-          : (i.w.reason ?? watchStateWord(i.w, i.watchState, t, goneStrings(this._lang)));
+          : (i.w.reason ?? watchStateWord(i.w, i.watchState, t, goneStrings(this._lang))));
       sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
     } else if (i.kind === "hosts") {
       path = ICONS.server;
@@ -1895,12 +1904,10 @@ export class WatchforPanelCard extends LitElement {
                   ? detailSummaryShort(d, t, goneStrings(this._lang).offlineShort)
                   : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang), i.severity)
                 : watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
-            // 0.7: its alarm stands while the sensor that raised it can't report: "Failing · sensor offline since 14:02".
-            const heldOffline = i.watchState === "failing" ? alarmOffline(i.w) : null;
-            if (heldOffline) {
-              const time = clockTime(heldOffline.since, this._hass?.locale, this._now);
-              state = [state, `${cs.offline(heldOffline.count)}${time ? ` ${keepTogether(cs.since(time))}` : ""}`].join(" · ");
-            }
+            // 0.7 QA (safety): its alarm stands while the sensor that raised it can't report: "Wet when last seen · offline
+            // since 07:07", never "1 offline" (a detected leak must not read like an offline sensor).
+            const held = heldLine(i.w, cs, (iso) => clockTime(iso, this._hass?.locale, this._now));
+            if (held) state = held;
             // 0.6.5: held after a start: "Checking after restart, from 19:42" (never a bare "Unknown").
             if (i.watchState === "unknown" && i.w.pending === "starting") {
               const time = clockTime(i.w.pending_until ?? null, this._hass?.locale, this._now);

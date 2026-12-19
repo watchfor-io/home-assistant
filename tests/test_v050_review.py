@@ -227,13 +227,18 @@ async def test_registry_snapshot_names_and_device_name(hass: HomeAssistant) -> N
     )
 
 
-async def test_a_real_problem_becomes_a_gone_one_when_its_sensor_goes(
+async def test_a_real_problem_stands_when_its_sensor_goes(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A leak is reported; then the sensor is removed: "sensors gone" instead."""
+    """A leak is reported; then the sensor is removed: the leak stands (0.7).
+
+    Contract v3.2: "sensors gone" resolves the alarm in WatchFor, so a sensor
+    whose last reading was the leak keeps it until a real dry reading or
+    until it is taken out of the watch (0.5.0 said "sensors gone" here).
+    """
     leak = zha_leak(hass)
     hass.states.async_set(leak, "on", {"friendly_name": "Leak"})
     await start(hass, watch(leak))
@@ -244,7 +249,8 @@ async def test_a_real_problem_becomes_a_gone_one_when_its_sensor_goes(
     hass.states.async_remove(leak)
     await tick(hass, freezer, 20)
     check = sent(mock_send_ping)[-1]
-    assert (check["status"], check["cause"]) == ("problem", "sensors_gone")
+    assert (check["status"], check.get("cause", "")) == ("problem", "")
+    assert check["summary"].startswith("Leak: on when last seen · offline since")
 
 
 async def test_a_real_problem_beside_a_gone_sensor(

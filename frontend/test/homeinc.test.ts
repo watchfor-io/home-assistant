@@ -227,10 +227,72 @@ describe("an alarm that stands while its sensor can't report (0.7, contract v3.2
       { entity_id: "binary_sensor.a", name: "A", since: "2026-12-19T03:05:00Z" },
       { entity_id: "binary_sensor.b", name: "B", since: "2026-12-19T03:01:00Z" },
     ] } as unknown as WfWatch;
-    expect(alarmOffline(w)).toEqual({ count: 2, since: "2026-12-19T03:01:00.000Z" });
+    expect(alarmOffline(w)).toEqual({ count: 2, since: "2026-12-19T03:01:00.000Z", last: null });
     expect(alarmOffline({ ...w, alarm_offline: null })).toBeNull();
-    expect(alarmOffline({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] })).toEqual({ count: 1, since: null });
+    expect(alarmOffline({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] })).toEqual({ count: 1, since: null, last: null });
     // Never "can't check": the alarm stands.
     expect(cantCheck(w, Date.parse("2026-12-19T04:00:00Z"))).toBe(false);
+  });
+});
+
+describe("one certificate counts once everywhere (QA: hero = badge = tiles)", () => {
+  const certEntry = (certIncident = false, certDown = false): WfEntry => ({
+    entry_id: "e",
+    monitors: [
+      { id: "shop", name: "Shop", status: "up", type: "http", target: "https://shop.maplestreet.studio", ssl_days_left: 9 },
+      {
+        id: "cert",
+        name: "shop.maplestreet.studio certificate",
+        status: certDown ? "down" : "up",
+        type: "ssl",
+        target: "shop.maplestreet.studio:443",
+        ssl_days_left: 9,
+        ...(certIncident ? { open_incident: { id: 41, acknowledged: false, severity: "warning" } } : {}),
+      },
+      { id: "api", name: "api certificate", status: "up", type: "ssl", target: "api.maplestreet.studio", ssl_days_left: 9 },
+      { id: "web", name: "Website", status: "up", type: "http" },
+    ],
+    incidents: [],
+    watches: [],
+  });
+
+  it("folds the certificate monitor into the site that names it; the Monitors tile counts it once", async () => {
+    const { repeatedKeys } = await import("../src/overview");
+    const b = baseFor(payload(certEntry()), { tags: [] }, t, "en", "en")!;
+    const repeated = repeatedKeys(b);
+    expect([...repeated].map((k) => k.split(":").pop())).toEqual(["cert"]);
+    // Shop, and the api certificate nobody else names: two things, as the hero and Needs attention say.
+    expect(computeKpis(b).monitors.warn).toBe(2);
+  });
+
+  it("never folds one with its own incident, or one that is down: it keeps its row and its count", async () => {
+    const { repeatedKeys } = await import("../src/overview");
+    for (const b of [baseFor(payload(certEntry(true)), { tags: [] }, t, "en", "en")!, baseFor(payload(certEntry(false, true)), { tags: [] }, t, "en", "en")!]) {
+      expect(repeatedKeys(b).size).toBe(0);
+    }
+    expect(computeKpis(baseFor(payload(certEntry(true)), { tags: [] }, t, "en", "en")!).monitors.warn).toBe(3);
+  });
+});
+
+describe("a held alarm in its own words (QA safety)", () => {
+  it("'Wet when last seen · offline since 07:07', in 9 languages; never for a watch that isn't failing", async () => {
+    const { heldLine } = await import("../src/cant-check");
+    const { cantCheckStrings } = await import("../src/cant-check-i18n");
+    const w = { id: "water", name: "Water leak", kind: "custom", state: "failing", alarm_offline: [
+      { entity_id: "binary_sensor.a", name: "A", since: "2026-12-19T07:07:00Z", last: "wet" },
+    ] } as unknown as WfWatch;
+    const time = () => "07:07";
+    expect(heldLine(w, cantCheckStrings("en"), time)?.replace(/\u00a0/g, " ")).toBe("Wet when last seen · offline since 07:07");
+    expect(heldLine({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A", since: "2026-12-19T07:07:00Z", last: null }] }, cantCheckStrings("en"), time)?.replace(/\u00a0/g, " ")).toBe("Alarm when last seen · offline since 07:07");
+    const two = { ...w, alarm_offline: [...(w.alarm_offline ?? []), { entity_id: "binary_sensor.b", name: "B", since: "2026-12-19T07:09:00Z", last: "wet" }] };
+    expect(heldLine(two, cantCheckStrings("en"), time)?.replace(/\u00a0/g, " ")).toBe("Wet when last seen · 2 offline since 07:07");
+    expect(heldLine({ ...w, alarm_offline: [{ entity_id: "binary_sensor.a", name: "A" }] }, cantCheckStrings("en"), time)).toBe("Alarm when last seen · offline");
+    expect(heldLine({ ...w, state: "ok" }, cantCheckStrings("en"), time)).toBeNull();
+    for (const lang of ["en", "lt", "de", "nl", "fr", "pl", "es", "pt", "pt-BR"]) {
+      const line = heldLine(w, cantCheckStrings(lang), time) ?? "";
+      expect(line, lang).toMatch(/07:07$/);
+      expect(line.toLowerCase(), lang).toContain("wet");
+    }
+    expect(heldLine(w, cantCheckStrings("de"), time)?.replace(/\u00a0/g, " ")).toBe("Zuletzt: wet · offline seit 07:07");
   });
 });

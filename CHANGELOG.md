@@ -130,7 +130,9 @@ itself.
   reading was the alarm keeps it: a leak sensor that reported wet and then
   went offline is still a leak ("Bathroom leak sensor: wet — offline since
   14:02"), so its alarm stays open in WatchFor, also across a restart, until
-  the sensor reports dry again.
+  the sensor reports dry again. "Unknown" (a Zigbee2MQTT or MQTT sensor after
+  a restart) and a sensor removed and re-added by its integration keep the
+  alarm too; taking the sensor out of the watch closes it.
 - **One home per dashboard.** In an organization with several homes, each
   Home Assistant shows its own home and the organization's other monitors:
   other homes' problems no longer appear as yours (headline, incidents,

@@ -40,11 +40,23 @@ export function cantCheck(w: WfWatch, now: number): boolean {
  * 0.7: a failing watch whose alarm stands while the sensor that raised it can't report: how many, and since when (the
  * earliest), or null.
  */
-export function alarmOffline(w: WfWatch): { count: number; since: string | null } | null {
+export function alarmOffline(w: WfWatch): { count: number; since: string | null; last: string | null } | null {
   const rows = (w.alarm_offline ?? []).filter((r) => !!r && typeof r.entity_id === "string");
   if (!rows.length) return null;
   const times = rows.map((r) => (r.since ? Date.parse(r.since) : NaN)).filter((x) => Number.isFinite(x));
-  return { count: rows.length, since: times.length ? new Date(Math.min(...times)).toISOString() : null };
+  const last = rows.map((r) => (typeof r.last === "string" && r.last.trim() ? r.last.trim() : null)).find((x) => x !== null) ?? null;
+  return { count: rows.length, since: times.length ? new Date(Math.min(...times)).toISOString() : null, last };
+}
+
+/**
+ * QA (safety): a failing watch whose alarm stands while its sensor can't report, in words: "Wet when last seen ·
+ * offline since 07:07" (never just "1 offline": a detected leak must not read like an offline sensor). Null otherwise.
+ */
+export function heldLine(w: WfWatch, cs: CantCheckStrings, time: (iso: string) => string | null): string | null {
+  const h = w.state === "failing" ? alarmOffline(w) : null;
+  if (!h) return null;
+  const at = h.since ? time(h.since) : null;
+  return `${cs.heldLast(h.last)} · ${cs.heldOffline(h.count)}${at ? ` ${keepTogether(cs.since(at))}` : ""}`;
 }
 
 /** "since 23:56" stays together when a line wraps; with a date it may break after the date's comma only. */

@@ -307,6 +307,11 @@ class GoneSensors:
         for old, new in renames.items():
             if old in self.memory.snapshots:
                 self.memory.snapshots[new] = self.memory.snapshots[old]
+            # 0.7: a held alarm follows its sensor (an integration re-adding
+            # it under a new id never closes a leak).
+            for held in self.memory.alarm.values():
+                if old in held:
+                    held[new] = held.pop(old)
         self.memory.save()
         async_save(
             self.hass, self.entry, options, done, who="renamed in Home Assistant"

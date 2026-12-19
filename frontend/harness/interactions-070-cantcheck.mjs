@@ -44,7 +44,8 @@ const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
   check("…'Water leak, Door or window left open +1 can't check' (Safety first, then the longest out)", (await text(row.locator(".att-name"))) === "Water leak, Door or window left open +1 can't check", await text(row.locator(".att-name")));
   check("…'their sensors are unavailable'", (await text(row.locator(".att-sum"))) === "their sensors are unavailable");
   check("…amber (Safety watches among them)", ((await row.getAttribute("class")) ?? "").includes("tone-warning"));
-  check("…counted once in the badge", (await text(card(pg, 2).locator(".att-panel .count"))) === "1");
+  // QA: the badge counts what the hero and Home health count (3 can't check), not lines.
+  check("…the badge counts the watches (3), as Home health and the hero", (await text(card(pg, 2).locator(".att-panel .count"))) === "3", await text(card(pg, 2).locator(".att-panel .count")));
   check("…the panel header is calm too (amber, not red)", ((await card(pg, 2).locator(".att-panel .ph").getAttribute("class")) ?? "").includes("tone-warning"));
   const items = row.locator(".cant-list li");
   check("…three watches below, in the same order", (await items.count()) === 3 && (await text(items.first().locator("button.link"))) === "Water leak" && (await text(items.nth(1).locator("button.link"))) === "Door or window left open" && (await text(items.nth(2).locator("button.link"))) === "Freezer too warm");

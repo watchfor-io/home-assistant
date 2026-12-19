@@ -509,11 +509,22 @@ export function ownerEntries(variant = "") {
       // -warn (stage QA): a warning beside them (the Zigbee coordinator, amber): the Safety ones still lead.
       if (w.id === "device_health" && variant === "cantcheck-warn") return { ...w, safety: false, severity: "warning" };
       if (variant === "cantcheck-one" && w.id !== "freezer") return base;
-      // -held (0.7, contract v3.2): the leak sensor reported wet, then went silent: the alarm stands (failing, critical,
-      // "… — offline since …" as context), never "can't check" (the integration sends no cant_check for it).
+      // -held (0.7, contract v3.2): the leak sensor reported wet, then went silent: the alarm stands (failing, critical),
+      // never "can't check" (no cant_check for it). As the integration sends it: its item is the offline sensor (which
+      // alone reads "1 offline"), alarm_offline says what it read last ("wet").
       if (w.id === "water" && variant === "cantcheck-held") {
         const at = new Date(t - 9 * 60_000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-        return { ...base, state: "failing", severity: "critical", reason: `Bathroom leak sensor: wet — offline since ${at}`, problems: 1, check_keys: ["water"], cant_check: [], alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9) }] };
+        return {
+          ...base,
+          state: "failing",
+          severity: "critical",
+          reason: `Bathroom leak sensor: wet when last seen · offline since ${at}`,
+          problems: 1,
+          items: [{ kind: "offline", name: "Bathroom leak sensor", since: ago(9), device_id: "dev-bath-leak" }],
+          check_keys: ["water"],
+          cant_check: [],
+          alarm_offline: [{ entity_id: "binary_sensor.bathroom_leak_water_leak", name: "Bathroom leak sensor", since: ago(9), last: "wet" }],
+        };
       }
       if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
       // Still holding what WatchFor was told last ("OK"): it can't check all the same.

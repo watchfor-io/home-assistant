@@ -68,6 +68,7 @@ from .const import (
     CONF_EXTRA_TAGS,
     CONF_NAMES_PRIVATE,
     CONF_OUTSIDE_MONITORS,
+    CONF_POLL_INTERVAL,
     CONF_PRESETS,
     CONF_RESTART_GRACE_MINUTES,
     CONF_SIDEBAR_DASHBOARD,
@@ -240,6 +241,8 @@ class Runner:
 # Snoozes are cleared by device health itself, which has dropped them already.
 NO_RELOAD_OPTIONS: Final = frozenset(
     {
+        # Applied in place by the options flow (QA final: never a reload).
+        CONF_POLL_INTERVAL,
         CONF_ABANDON_DISMISSED,
         CONF_SIDEBAR_DASHBOARD,
         CONF_SNOOZED_DEVICES,
@@ -364,6 +367,8 @@ class HeartbeatManager:
             zigbee = ZigbeeEvaluator(self.hass, key, name, options)
             # Since when a coordinator has been down, across restarts.
             zigbee.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
+            # …and never later than the problem WatchFor already has (QA final).
+            zigbee.problem_since = lambda: self.home.problem_since(key)
             return zigbee
         return None
 
@@ -451,6 +456,9 @@ class HeartbeatManager:
         except HomeAssistantError as err:
             # MQTT loaded but not set up (yet): the tip waits; WatchFor runs.
             LOGGER.debug("Zigbee2MQTT tip not started: %s", err)
+        # The host's source first: the home's check list is complete from the
+        # start (never "host resources removed" at a reload).
+        await self.host.async_find_source()
         await self.home.async_start()
         self.safety.start()
         self._notify()

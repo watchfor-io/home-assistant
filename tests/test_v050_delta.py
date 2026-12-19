@@ -269,8 +269,8 @@ async def test_area_watch_all_deleted_is_never_ok(
 ) -> None:
     """Probe L: the area's only leak sensor (leaking) is deleted.
 
-    The home's report says "sensors gone" (never "Nothing to check" or OK)
-    and Repairs says the area is empty. Removing it makes the watch wait; a
+    The home's report keeps the leak (0.7: never "sensors gone", never
+    "Nothing to check" or OK) and Repairs says the area is empty. Removing it makes the watch wait; a
     sensor in the area again ends that by itself.
     """
     area_id, leak, device_id = await _bathroom(hass)
@@ -286,8 +286,11 @@ async def test_area_watch_all_deleted_is_never_ok(
     assert not any("Nothing to check" in s for s in summaries)
     assert "ok" not in {check["status"] for check in checks}
     assert checks[-1]["status"] == "problem"
-    assert checks[-1]["cause"] == "sensors_gone"
-    assert "Bathroom: no sensors left for this watch." in checks[-1]["summary"]
+    # 0.7 (contract v3.2): its last reading was the leak, so the alarm stands
+    # (never "sensors gone": WatchFor would resolve the leak); it says gone.
+    assert checks[-1].get("cause", "") == ""
+    assert checks[-1]["summary"].startswith("Leak: on when last seen · offline since")
+    assert "No longer in Home Assistant (1): Leak" in checks[-1]["summary"]
     assert payload(entry)["state"] == "failing"
     assert payload(entry)["missing"] == [leak]
     issue = _issue(hass, entry, "watch_missing")

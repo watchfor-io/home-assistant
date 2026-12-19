@@ -134,24 +134,31 @@ for (const [q, why] of [
   }
 }
 
-// 0.7 (contract v3.2): a leak sensor that reported wet, then went silent: the alarm stands, "offline since" as context.
+// 0.7 (contract v3.2): a leak sensor that reported wet, then went silent: the alarm stands, in its own words
+// (QA safety: "Wet when last seen · offline since 07:07", never "1 offline" as if it were just an offline sensor).
 {
+  const HELD = /wet when last seen · offline since \d{1,2}:\d{2}/i;
   const pg = await open("variant=cantcheck-held");
   const tile = card(pg, 2).locator('button.wtile[data-watch="water"]');
   const tileText = await text(tile);
-  check("held alarm: the Water leak tile is the alarm (red): 'Failing · sensor offline since …' — never 'Can't check'", ((await tile.getAttribute("class")) ?? "").includes("tone-error") && /Failing · sensor offline since \d{1,2}:\d{2}/.test(tileText) && !/can't check/i.test(tileText), `${await tile.getAttribute("class")} | ${tileText}`);
+  check("held alarm: the Water leak tile is the alarm (red): 'Wet when last seen · offline since …' — never '1 offline' or 'Can't check'", ((await tile.getAttribute("class")) ?? "").includes("tone-error") && /Wet when last seen · offline since \d{1,2}:\d{2}/.test(tileText) && !/1 offline|can't check/i.test(tileText), `${await tile.getAttribute("class")} | ${tileText}`);
   const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
   const rowText = await text(row);
-  check("…Needs attention lists it as the alarm with its incident", ((await row.getAttribute("class")) ?? "").includes("tone-error") && /wet — offline since/.test(rowText) && /Incident open/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
-  const h = await head(pg);
-  check("…the hero names it as a problem", /problem/i.test(h) && /Water leak/.test(`${h} ${await sub(pg)}`), `${h} | ${await sub(pg)}`);
+  check("…Needs attention: the alarm in the same words, with its incident", ((await row.getAttribute("class")) ?? "").includes("tone-error") && HELD.test(rowText) && /Incident open/.test(rowText) && !/1 device offline/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
+  const h = `${await head(pg)} | ${await sub(pg)}`;
+  check("…the hero: 'Water leak — wet when last seen · offline since …'", /Water leak — wet when last seen · offline since/.test(h) && !/device offline/.test(h), h);
   const cantRows = await card(pg, 2).locator("li.cant-row").allTextContents();
   check("…and it is not on the can't-check line", cantRows.every((r) => !/Water leak|Bathroom leak/.test(r)), cantRows.join(" | "));
   await tile.click();
   await pg.waitForTimeout(400);
   const dlg = await text(card(pg, 2).locator("watchfor-detail dialog"));
-  check("…its dialog: 'Failing · sensor offline', the reason says since when", /Status\s*Failing · sensor offline/.test(dlg) && /wet — offline since/.test(dlg) && !/Can't check/.test(dlg), dlg.slice(0, 200));
+  check("…its dialog: 'Failing · sensor offline', 'What's wrong · wet when last seen · offline since …'", /Status\s*Failing · sensor offline/.test(dlg) && /What's wrong · wet when last seen · offline since/.test(dlg) && !/Can't check/.test(dlg), dlg.slice(0, 220));
   await pg.close();
+  // The same words in Lithuanian (the reading as Home Assistant said it).
+  const lt = await open("variant=cantcheck-held&lang=lt");
+  const ltTile = await text(card(lt, 2).locator('button.wtile[data-watch="water"]'));
+  check("…lt: 'Paskutinį kartą: wet · be ryšio nuo …'", /Paskutinį kartą: wet · be ryšio nuo \d{1,2}:\d{2}/.test(ltTile), ltTile);
+  await lt.close();
 }
 
 // ---------------------------------------------------------------- the hero: each item with its reason and state
@@ -268,6 +275,65 @@ for (const [q, why] of [
   await pg.waitForTimeout(1100);
   const c = await counts(pg);
   check("ignored for good: both count one fewer (2 can't check)", c.heroCant === 2 && c.tileCant === 2, JSON.stringify(c));
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- QA: hero = badge = tiles (one certificate counts once)
+{
+  // How many things each says: the hero (its number, "Also needs attention: …" items, can't check), the Needs
+  // attention badge, and the tiles (Home health's problems, can't check and host; the Monitors tile's down and
+  // "need attention").
+  const things = async (pg) => {
+    const h = await head(pg);
+    const sl = await sub(pg);
+    const lead = /^(\d+) (?:problems?|needs? attention)\b/.exec(h);
+    const plus = /\+(\d+) can't check/.exec(h);
+    const heroCant = plus ? Number(plus[1]) + 1 : /can't check$/.test(h) ? 1 : Number(/(\d+) can't check/.exec(sl)?.[1] ?? 0);
+    const single = !lead && !/can't check/.test(h) && !/^All (good|clear)/.test(h) && h.length > 0 ? 1 : 0;
+    const also = (/Also needs attention: (.*)$/.exec(sl)?.[1] ?? "").split(" — ").length - 1;
+    const hero = (lead ? Number(lead[1]) : single) + also + heroCant;
+    const badge = Number((await text(card(pg, 2).locator(".att-panel .ph .count, .att-panel .count").first()).catch(() => "0")) || 0);
+    const hv = await text(kpi(pg, "Home health").locator(".k-value"));
+    const hsub = await text(kpi(pg, "Home health").locator(".k-sub"));
+    const monitors = kpi(pg, "Monitors");
+    const mv = (await monitors.count()) ? await text(monitors.locator(".k-value")) : "";
+    const ms = (await monitors.count()) ? await text(monitors.locator(".k-sub")) : "";
+    const tiles =
+      Number(/^(\d+) problems?$/.exec(hv)?.[1] ?? 0) +
+      Number(/(\d+) can't check/.exec(hsub)?.[1] ?? 0) +
+      (/Host: /.test(hsub) ? 1 : 0) +
+      Number(/^(\d+) down$/.exec(mv)?.[1] ?? 0) +
+      Number(/(\d+) needs? attention/.exec(ms)?.[1] ?? 0);
+    return { hero, badge, tiles, h, sl, hv, hsub, mv, ms };
+  };
+  const scenarios = [
+    ["variant=homeinc", 2], // hero-several: Device health, Shop (its certificate once)
+    ["variant=homeinc-open", 2],
+    ["variant=unack", 2],
+    ["variant=&certonly=1", 2], // the certificate monitor alone: its own row, counted
+    ["variant=cantcheck", 3],
+    ["variant=cantcheck-problem", 4],
+    ["variant=cantcheck-warn", 4],
+    ["variant=allok&host=disk", 1],
+  ];
+  for (const [q, n] of scenarios) {
+    const pg = await open(q);
+    const c = await things(pg);
+    check(`${q}: hero, badge and tiles all count ${n}`, c.hero === n && c.badge === n && c.tiles === n, JSON.stringify(c));
+    await pg.close();
+  }
+  // Folded, never lost: the certificate monitor is one row with its site, and still has its dialog under Monitors.
+  const pg = await open("variant=homeinc");
+  const rows = await card(pg, 2).locator(".att-panel li.att-row .att-name").allTextContents();
+  check("hero-several: Needs attention lists Shop once, the certificate folded into it", rows.filter((r) => /Shop|shop\.maplestreet\.studio/.test(r)).length === 1 && rows.some((r) => r.trim() === "Shop"), rows.join(" | "));
+  const certTile = pg.locator("watchfor-panel-card").locator("button.mtile", { hasText: "shop.maplestreet.studio certificate" }).first();
+  check("…the certificate monitor is still in Monitors", (await certTile.count()) === 1);
+  if (await certTile.count()) {
+    await certTile.click();
+    await pg.waitForTimeout(500);
+    const dlg = await text(pg.locator("watchfor-panel-card").locator("watchfor-detail dialog[open]").first()).catch(() => "");
+    check("…and opens its own dialog (details, Open in WatchFor)", /shop\.maplestreet\.studio certificate/.test(dlg) && /Open in WatchFor/.test(dlg), dlg.slice(0, 160));
+  }
   await pg.close();
 }
 

@@ -165,6 +165,9 @@ def cant_check_facts(
             "entity_id": entity_id,
             "name": evaluator.name_of(entity_id),
             "since": since[entity_id].isoformat(),
+            # Its reading when last seen ("wet"): the card says "Wet when last
+            # seen · offline since …", never just "offline".
+            "last": evaluator.last_word(entity_id) or None,
         }
         for entity_id in evaluator.held
         if entity_id in since

@@ -718,6 +718,12 @@ class _Carry:
     latest: dict[str, Check]
     sent_fp: dict[str, tuple[Any, ...]]
     sent_status: dict[str, str]
+    # QA final: a reload inside the start's hold keeps the hold (its start
+    # and its end: a shorter grace never ends it early) and each check's
+    # track (a problem before the start stays one).
+    booted_at: datetime | None = None
+    hold_until: datetime | None = None
+    tracks: dict[str, _Track] = field(default_factory=dict)
 
 
 # The entries' carried state between unload and setup (a reload).
@@ -800,6 +806,12 @@ class HomeChannel:
         )
         self.boot = self._carried.boot if self._carried else secrets.token_urlsafe(16)
         self.seq = self._carried.seq if self._carried else 0
+        # The start's hold goes on through a reload (set up while it lasted).
+        self._hold_floor: datetime | None = None
+        if self._carried is not None and self._carried.hold_until is not None:
+            self._hold_floor = self._carried.hold_until
+            if manager.booted_at is None:
+                manager.booted_at = self._carried.booted_at
         self._store: Store[dict[str, Any]] = Store(
             self.hass, STORE_VERSION, f"{DOMAIN}.home_{self.entry.entry_id}"
         )
@@ -907,6 +919,11 @@ class HomeChannel:
             for key, value in (stored.get(name) or {}).items():
                 if when := dt_util.parse_datetime(str(value)):
                     target[str(key)] = when
+        if self._carried is not None:
+            # The tracks as they were (the store may not have them yet).
+            for key, track in self._carried.tracks.items():
+                if key in keys:
+                    self._tracks[key] = track
         if (carried := self._carried) is not None and carried.private == self.private:
             # A reload: the last verdicts (and what WatchFor was told) carry
             # over for the checks still there, so the load's first report
@@ -930,6 +947,9 @@ class HomeChannel:
         self.host_changed()
         self._sync_legacy()
         if (until := self._start_until(dt_util.utcnow())) is not None:
+            # The hold's end as set now: options changed later (a shorter
+            # grace) never end it early, also through a reload.
+            self._hold_floor = until
             # When the start's hold ends, the checks it held say their
             # verdict at once (never "starting" until their watch runs again).
             self._unsubs.append(
@@ -1060,6 +1080,9 @@ class HomeChannel:
             latest=dict(self._latest),
             sent_fp=dict(self._sent_fp),
             sent_status=dict(self._sent_status),
+            booted_at=self.manager.booted_at,
+            hold_until=self._start_until(dt_util.utcnow()),
+            tracks={k: replace(t) for k, t in self._tracks.items()},
         )
 
     def _save(self) -> None:
@@ -2060,6 +2083,8 @@ class HomeChannel:
         return (
             check.status,
             check.cause,
+            # How urgent WatchFor should treat it: a change goes at once.
+            check.severity,
             check.summary,
             check.name,
             check.group,
@@ -2088,6 +2113,9 @@ class HomeChannel:
         if booted is None:
             return None
         until: datetime = booted + self.manager.restart_grace
+        if self._hold_floor is not None and self._hold_floor > until:
+            # Set before a reload that shortened the grace: never earlier.
+            until = self._hold_floor
         return until if now < until else None
 
     def _held_at_start(self, check: Check, now: datetime) -> Check:
@@ -2671,6 +2699,14 @@ class HomeChannel:
                 else check.name
             )
             return key, clean_text(local, CHECK_NAME_SPOKEN_MAX) or key
+        return None
+
+    def problem_since(self, runner_key: str) -> datetime | None:
+        """Since when WatchFor has been told of this watch's problem (kept)."""
+        for key in self.check_keys().get(runner_key, []):
+            track = self._tracks.get(key)
+            if track is not None and track.status == STATUS_PROBLEM:
+                return track.problem_since
         return None
 
     def held_until(self, runner_key: str, now: datetime) -> datetime | None:

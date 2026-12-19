@@ -4,13 +4,13 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
 import { pendingSentence, watchStateWord } from "./pending";
-import { alarmOffline, cantCheck } from "./cant-check";
+import { alarmOffline, cantCheck, heldLine } from "./cant-check";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
-import { absoluteTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
+import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
 import { detailSummary, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
@@ -1055,8 +1055,11 @@ export class WatchforDetail extends LitElement {
     const admin = !!this.hass?.user?.is_admin;
     // Only device health can leave a device out (the exclusions are its settings).
     const ctx = ignoreContext(w, admin);
+    // QA (safety): a held alarm says what the sensor last read, never just "1 offline".
+    const held = heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale));
+    const heldWords = held ? held.charAt(0).toLowerCase() + held.slice(1) : null;
     return html`<div>
-      <h3>${t.whatsWrong} · ${detailSummary(d, t)}</h3>
+      <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t)}</h3>
       <ul class="items">
         ${withGhosts(d.items, ghosts, lineKey).map((x, index) => {
           if (isGhost(x)) return ghostRow(x);

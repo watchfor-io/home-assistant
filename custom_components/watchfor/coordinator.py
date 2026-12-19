@@ -238,6 +238,13 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
         self.config_entry.async_on_unload(async_call_later(self.hass, seconds, release))
 
+    @callback
+    def set_poll_interval(self, seconds: int) -> None:
+        """A new polling interval, in place (no reload: nothing else changes)."""
+        self._base_interval = timedelta(seconds=seconds)
+        if not self._failures:
+            self.update_interval = self._base_interval
+
     @property
     def own_monitor_ids(self) -> set[str]:
         """The home's own monitor and this install's old per-watch monitors.

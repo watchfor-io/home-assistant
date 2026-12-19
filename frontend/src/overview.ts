@@ -1,7 +1,8 @@
 /* Shared derived data for the dashboard panels: computed once per data push and reused by every panel. */
 
 import { notWatched } from "./access";
-import { collectExpiries, isAliveWatch, watchDetails, type Expiry, type WatchDetails } from "./groups";
+import { collectExpiries, isAliveWatch, monitorGroup, watchDetails, type Expiry, type WatchDetails } from "./groups";
+import { hostOf, withoutRepeatedCertificates, type CertItem } from "./hero-words";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
 import { collectItems, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
@@ -379,6 +380,27 @@ export interface Kpis {
   expiring: Expiry | null;
 }
 
+/**
+ * A monitor's certificate as part of what needs attention (null: not that). A dedicated certificate monitor with its
+ * own incident, or down, is never folded into another: it keeps its own row and its own count.
+ */
+export function certOf(base: Pick<Base, "incidents">, i: Item): CertItem | null {
+  if (i.kind !== "monitors" || !i.sslWarn || typeof i.m.ssl_days_left !== "number") return null;
+  const dedicated = monitorGroup(i.m.type) === "certs";
+  if (dedicated && (i.severity !== "warning" || !!itemIncidents(base, i))) return null;
+  return { key: i.key, dedicated, host: hostOf(i.m.target) || null, days: i.m.ssl_days_left };
+}
+
+/**
+ * QA: one certificate counts once everywhere (hero, Needs attention and its badge, the Monitors tile): the keys of the
+ * certificate monitors whose certificate another monitor already names ("Shop — certificate expires in 9 days").
+ */
+export function repeatedKeys(base: Pick<Base, "items" | "incidents">): Set<string> {
+  const attention = base.items.filter((i) => i.severity === "problem" || i.severity === "warning");
+  const kept = new Set(withoutRepeatedCertificates(attention, (i) => certOf(base, i)));
+  return new Set(attention.filter((i) => !kept.has(i)).map((i) => i.key));
+}
+
 export function computeKpis(base: Base): Kpis {
   const k: Kpis = {
     ha: { state: "none", item: null },
@@ -388,6 +410,7 @@ export function computeKpis(base: Base): Kpis {
     incidents: { open: base.summary.incidents, acked: base.summary.acked },
     expiring: base.expiries.find((e) => isExpiringSoon(e.days)) ?? null,
   };
+  const repeated = repeatedKeys(base);
   for (const i of base.items) {
     if (i.kind === "watches") {
       if (isAliveWatch(i.w)) {
@@ -396,7 +419,8 @@ export function computeKpis(base: Base): Kpis {
     } else if (i.kind === "monitors") {
       k.monitors.total++;
       if (i.severity === "problem") k.monitors.down++;
-      else if (i.severity === "warning") k.monitors.warn++;
+      // Its certificate is the site's: counted once, with the site (as the hero and Needs attention say it).
+      else if (i.severity === "warning") k.monitors.warn += repeated.has(i.key) ? 0 : 1;
       else if (i.severity === "paused") k.monitors.paused++;
       else if (i.severity === "ok") k.monitors.up++;
       else k.monitors.pending.push(i.name);

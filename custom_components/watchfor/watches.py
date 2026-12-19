@@ -2511,6 +2511,8 @@ class ZigbeeEvaluator(Evaluator):
         self._seen_running: set[str] = set()
         self._down_since: dict[str, datetime] = {}
         self._state_unsub: CALLBACK_TYPE | None = None
+        # Since when the home has told WatchFor of this problem (QA final).
+        self.problem_since: Callable[[], datetime | None] = lambda: None
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2619,7 +2621,12 @@ class ZigbeeEvaluator(Evaluator):
             # Since when it has been down, also across a restart (its state
             # changed at the start, it didn't come back).
             if coordinator.key not in self._down_since:
-                self._down_since[coordinator.key] = status.since or now
+                # The home's own record of the problem (kept through a restart
+                # and the start's hold) when older: never "since <restart>".
+                first = status.since or now
+                if (kept := self.problem_since()) is not None and kept < first:
+                    first = kept
+                self._down_since[coordinator.key] = first
                 self._remember_down()
             since = self._down_since[coordinator.key]
             if now - since < COORDINATOR_GRACE:
@@ -2993,7 +3000,8 @@ class CustomEvaluator(Evaluator):
         # what it said). While such a sensor can't report, the alarm stands: a
         # leak sensor that reported wet, then went silent, is still a leak,
         # never "sensors gone". The manager keeps it across restarts.
-        self.alarm: dict[str, tuple[datetime, str]] = {}
+        # (since, what it said, its reading in a word: "wet", "12 °C").
+        self.alarm: dict[str, tuple[datetime, str, str]] = {}
         # Unavailable, not for long enough yet to count (for the card).
         self.quiet: list[str] = []
         # 0.7: can't report, its last reading the alarm (the alarm stands).
@@ -3265,14 +3273,7 @@ class CustomEvaluator(Evaluator):
                     # 14:02"); WatchFor keeps the alarm open, never "sensors gone".
                     held.append(entity_id)
                     items.append(
-                        describe.text(
-                            lang,
-                            "item_alarm_offline",
-                            item=self.alarm[entity_id][1] or names[entity_id],
-                            since=describe.text(
-                                lang, "since", time=describe.format_time(since, now)
-                            ),
-                        )
+                        self._held_text(entity_id, names[entity_id], since, now)
                     )
                     report.append(self._offline_item(entity_id, state, since))
                     continue
@@ -3291,6 +3292,21 @@ class CustomEvaluator(Evaluator):
                         ),
                     )
                 )
+                report.append(self._offline_item(entity_id, state, since))
+                continue
+            if (
+                item is None
+                and entity_id in self.alarm
+                and (state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE))
+            ):
+                # "unknown" is no reading (a Zigbee2MQTT or MQTT sensor after a
+                # restart, until it reports again): the alarm stands, as while
+                # it can't report. Only a real reading lets it go.
+                since = self.unavailable_since.setdefault(
+                    entity_id, state.last_changed if state is not None else now
+                )
+                held.append(entity_id)
+                items.append(self._held_text(entity_id, names[entity_id], since, now))
                 report.append(self._offline_item(entity_id, state, since))
                 continue
             if item is None:
@@ -3316,11 +3332,20 @@ class CustomEvaluator(Evaluator):
                 )
                 continue
             items.append(item)
-            self.alarm[entity_id] = (since, item)
+            self.alarm[entity_id] = (since, item, self._last_reading(entity_id, state))
             report.append(
                 self._report_item(
                     entity_id, state, ok=False, since=since, name=names[entity_id]
                 )
+            )
+        for entity_id in sorted(absent & set(self.alarm)):
+            # Gone from Home Assistant with its alarm on (deleted, or its
+            # integration dropping and re-adding it): the alarm stands until a
+            # real reading, or until the sensor is taken out of the watch.
+            since = self.unavailable_since.setdefault(entity_id, now)
+            held.append(entity_id)
+            items.append(
+                self._held_text(entity_id, self.name_of(entity_id), since, now)
             )
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
@@ -3352,6 +3377,7 @@ class CustomEvaluator(Evaluator):
             and not self.pending
             and not self.disabled
             and not quiet
+            and not held
         ):
             # Every sensor it names is gone: nothing is protected here.
             reason = self.gone_reason(lang, every=True)
@@ -3374,7 +3400,7 @@ class CustomEvaluator(Evaluator):
                 gone_only=True,
                 severity=self.gone_all_mode,
             )
-        if not checked:
+        if not checked and not held:
             if quiet and not self.pending:
                 # Only sensors that can't report, not for long yet: undecided
                 # (what WatchFor was told last stands, also on the card).
@@ -3615,6 +3641,48 @@ class CustomEvaluator(Evaluator):
             return []
         wait = max(GONE_GRACE, timedelta(minutes=self.spec.for_minutes))
         return sorted(e for e in absent if now - self.gone_since[e] >= wait)
+
+    def _held_text(
+        self, entity_id: str, name: str, since: datetime, now: datetime
+    ) -> str:
+        """A held alarm: "Bathroom leak sensor: wet when last seen · offline since 14:02".
+
+        Its last reading in its own words (wet, open, 12 °C), never just
+        "offline": a leak that went silent still reads as a leak.
+        """
+        last = self.alarm[entity_id][2]
+        return describe.text(
+            self.lang,
+            "item_alarm_last" if last else "item_alarm_held",
+            name=name,
+            last=last,
+            since=describe.text(
+                self.lang, "since", time=describe.format_time(since, now)
+            ),
+        )
+
+    def last_word(self, entity_id: str) -> str:
+        """A held alarm's reading in a word ("wet"), for the card; "" when private or not held."""
+        held = self.alarm.get(entity_id)
+        return held[2] if held else ""
+
+    def _last_reading(self, entity_id: str, state: State | None) -> str:
+        """What a sensor in alarm reads, in a word or two ("wet", "12 °C"); "" when private."""
+        spec = self.spec
+        if (
+            state is None
+            or is_sensitive(self.hass, entity_id)
+            or spec.attribute.casefold() in LOCATION_ATTRIBUTES
+        ):
+            return ""
+        if spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
+            unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            return f"{state.state} {unit}" if unit else state.state
+        if spec.condition == CONDITION_ATTRIBUTE_IS:
+            return str(state.attributes.get(spec.attribute, ""))
+        if spec.condition in (CONDITION_STATE_IS, CONDITION_STATE_NOT):
+            return describe.lower_state(describe.state_label(self.hass, state))
+        return ""
 
     def _offline_item(
         self, entity_id: str, state: State | None, since: datetime

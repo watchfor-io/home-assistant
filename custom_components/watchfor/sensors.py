@@ -482,7 +482,9 @@ class SensorMemory:
     integration covered (a deleted one stays gone, not silently dropped).
     ``unavailable``: watch key → entity id → since when it can't report.
     ``alarm``: watch key → entity id → its last real reading, when that was
-    the alarm (0.7): ``{"since": ISO, "text": "Bathroom leak sensor: wet"}``.
+    the alarm (0.7): ``{"since": ISO, "text": "Bathroom leak sensor: wet",
+    "last": "wet"}`` (``last``: the reading in a word or two, for "wet when
+    last seen"; empty for a private sensor).
     While the sensor can't report the alarm stands, also after a restart.
     """
 
@@ -540,7 +542,11 @@ class SensorMemory:
         if isinstance(alarm, dict):
             self.alarm = {
                 str(k): {
-                    str(e): {"since": str(a["since"]), "text": str(a.get("text") or "")}
+                    str(e): {
+                        "since": str(a["since"]),
+                        "text": str(a.get("text") or ""),
+                        "last": str(a.get("last") or ""),
+                    }
                     for e, a in v.items()
                     if isinstance(a, dict) and a.get("since")
                 }
@@ -639,19 +645,22 @@ class SensorMemory:
         if changed:
             self.save()
 
-    def alarm_facts(self, key: str) -> dict[str, tuple[datetime, str]]:
-        """A watch's sensors whose last real reading was the alarm: since when, and what it said."""
-        out: dict[str, tuple[datetime, str]] = {}
+    def alarm_facts(self, key: str) -> dict[str, tuple[datetime, str, str]]:
+        """A watch's sensors whose last real reading was the alarm: since when, what it said, its word."""
+        out: dict[str, tuple[datetime, str, str]] = {}
         for entity_id, raw in (self.alarm.get(key) or {}).items():
             if (when := dt_util.parse_datetime(raw.get("since", ""))) is not None:
-                out[entity_id] = (when, raw.get("text", ""))
+                out[entity_id] = (when, raw.get("text", ""), raw.get("last", ""))
         return out
 
     @callback
-    def set_alarm(self, key: str, alarm: Mapping[str, tuple[datetime, str]]) -> None:
+    def set_alarm(
+        self, key: str, alarm: Mapping[str, tuple[datetime, str, str]]
+    ) -> None:
         """Store a watch's held alarms (only when they changed)."""
         raw = {
-            e: {"since": t.isoformat(), "text": text} for e, (t, text) in alarm.items()
+            e: {"since": t.isoformat(), "text": text, "last": last}
+            for e, (t, text, last) in alarm.items()
         }
         if raw == (self.alarm.get(key) or {}):
             return
