@@ -128,10 +128,10 @@ for (const lang of ["en", "lt", "de"]) {
     backups: "Atsarginės kopijos",
     device_health: "Prietaisų būklė",
     system_health: "Sistemos būklė",
-    water: "Vandens nuotėkis",
-    smoke: "Dūmų, dujų ar CO aliarmas",
-    door: "Paliktos atviros durys ar langas",
-    appliance: "Prietaisas praneša apie gedimą",
+    watch_water: "Vandens nuotėkis",
+    watch_smoke: "Dūmų, dujų ar CO aliarmas",
+    watch_door: "Paliktos atviros durys ar langas",
+    watch_appliance: "Prietaisas praneša apie gedimą",
   };
   const EN = ["Backups", "Device health", "System health", "Water leak", "Smoke, gas or CO alarm", "Door or window left open", "Appliance reports a problem", "Zigbee coordinator", "Freezer too warm"];
   for (const renamed of [false, true]) {
@@ -139,7 +139,7 @@ for (const lang of ["en", "lt", "de"]) {
     const pg = await open(`view=v2&scenario=owner&variant=allok&host=ok&lang=lt${renamed ? "&renamed=1" : ""}`);
     const hh = pg.locator("watchfor-panel-card").nth(2);
     const tiles = Object.fromEntries(await hh.locator("button.wtile[data-watch]").evaluateAll((els) => els.map((e) => [e.dataset.watch, e.querySelector(".wn")?.textContent.trim()])));
-    const want = { ...LT, ...(renamed ? { smoke: "Upstairs smoke alarm" } : {}) };
+    const want = { ...LT, ...(renamed ? { watch_smoke: "Upstairs smoke alarm" } : {}) };
     const wrong = Object.entries(want).filter(([id, name]) => tiles[id] !== name);
     check(`${tag}: every preset tile in Lithuanian${renamed ? ", the renamed one as typed" : ""}`, !wrong.length && Object.keys(tiles).length === Object.keys(want).length, JSON.stringify(tiles));
     check(`${tag}: …beside the host tile's own Lithuanian name`, ((await hh.locator("button.host-wtile .wn").textContent()) ?? "").trim() === "Home Assistant kompiuteris");
