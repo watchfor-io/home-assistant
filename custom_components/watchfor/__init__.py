@@ -262,8 +262,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
     )
     _async_enable_new_defaults(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    await heartbeats.async_start()
+    # Registered first: a start that fails half-way stops what it started
+    # (the error counter on the root logger, listeners, timers) as the
+    # failed setup unloads; never left behind for the next setup.
     entry.async_on_unload(heartbeats.async_stop)
+    await heartbeats.async_start()
 
     @callback
     def status_changed() -> None:

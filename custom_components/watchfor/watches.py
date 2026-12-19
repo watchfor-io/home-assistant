@@ -1115,6 +1115,11 @@ class DeviceHealthEvaluator(Evaluator):
         # it?"); never in a report (the name is the user's own).
         self.long_offline: list[dict[str, Any]] = []
 
+    @property
+    def failing_since(self) -> dict[str, datetime]:
+        """Since when each integration has been failing (a quiet reload carries it)."""
+        return self._failing_since
+
     def covers_entry(self, entry_id: str) -> bool:
         """Whether this watches devices of a config entry (0.6.5).
 
@@ -2440,6 +2445,11 @@ class SystemHealthEvaluator(Evaluator):
         self._not_recording_since: datetime | None = None
         # 0.7.2: error-log spikes and stopped add-ons (the manager's).
         self.sources: list[HealthSource] = []
+
+    @property
+    def failing_since(self) -> dict[str, datetime]:
+        """Since when each integration has been failing (a quiet reload carries it)."""
+        return self._failing_since
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:

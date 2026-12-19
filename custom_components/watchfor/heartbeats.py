@@ -242,6 +242,21 @@ class Runner:
         return result.ok
 
 
+@dataclass(frozen=True, slots=True)
+class HealthCarry:
+    """System and device health's clocks over a quiet reload (0.7.2).
+
+    An Ignore or any settings change reloads the entry: what was reported
+    stays, since the same time (WatchFor never resolves and reopens it), and
+    a failing integration's wait goes on, in both watches.
+    """
+
+    stopped_since: dict[str, datetime]
+    reported: frozenset[str]
+    failing_since: dict[str, datetime]
+    device_failing_since: dict[str, datetime]
+
+
 # Options whose change doesn't reload the entry (nothing that runs uses them).
 # Snoozes are cleared by device health itself, which has dropped them already.
 NO_RELOAD_OPTIONS: Final = frozenset(
@@ -256,6 +271,8 @@ NO_RELOAD_OPTIONS: Final = frozenset(
 )
 # The watches' last verdicts per entry, carried over a reload (0.7.1).
 DATA_RESULTS_CARRY: Final = f"{DOMAIN}_results_carry"
+# System and device health's clocks per entry, over a quiet reload (0.7.2).
+DATA_HEALTH_CARRY: Final = f"{DOMAIN}_health_carry"
 # After an options change, how long reports wait for the reload at most.
 HOLD_MAX_SECONDS: Final = 30
 
@@ -331,6 +348,9 @@ class HeartbeatManager:
         self.errors.on_released = partial(self._release, CONF_SNOOZED_ERROR_LOGS)
         self.addons = AddonWatch(hass, entry.options)
         self.addons.on_released = partial(self._release, CONF_SNOOZED_ADDONS)
+        self.addons.background = self._background
+        # A quiet reload's System and device health clocks (taken at the start).
+        self._health_carry: HealthCarry | None = None
 
     # ------------------------------------------------------------ lifecycle
 
@@ -376,6 +396,8 @@ class HeartbeatManager:
             # The start's hold (0.7.1: also through a reload inside it).
             health.booted_at = None if released else self.booted_at
             health.released = released
+            if self._health_carry is not None:
+                health.failing_since.update(self._health_carry.device_failing_since)
             return health
         if key == PRESET_SYSTEM_HEALTH:
             system = SystemHealthEvaluator(self.hass, key, name, options)
@@ -386,6 +408,8 @@ class HeartbeatManager:
             system.covers_entry = self._device_health_covers
             system.recent_restarts = self.restarts.recent
             system.sources = [self.errors.news, self.addons.news]
+            if self._health_carry is not None:
+                system.failing_since.update(self._health_carry.failing_since)
             return system
         if key == PRESET_ZIGBEE:
             zigbee = ZigbeeEvaluator(self.hass, key, name, options)
@@ -436,6 +460,14 @@ class HeartbeatManager:
         carried = self.hass.data.get(DATA_RESULTS_CARRY, {}).pop(
             self.entry.entry_id, {}
         )
+        # 0.7.2: and from System and device health's clocks (a quiet reload
+        # only).
+        self._health_carry = self.hass.data.get(DATA_HEALTH_CARRY, {}).pop(
+            self.entry.entry_id, None
+        )
+        if self._health_carry is not None:
+            self.addons.stopped_since = dict(self._health_carry.stopped_since)
+            self.addons.reported = set(self._health_carry.reported)
         if (self.entry.options.get(CONF_PRESETS) or {}).get(PRESET_SYSTEM_HEALTH):
             # 0.7.2: counted and learned only while System health is on.
             await self.errors.async_start()
@@ -677,6 +709,21 @@ class HeartbeatManager:
                 for key, runner in self.runners.items()
                 if runner.result is not None
             }
+            system = self.runners.get(PRESET_SYSTEM_HEALTH)
+            device = self._device_health()
+            self.hass.data.setdefault(DATA_HEALTH_CARRY, {})[self.entry.entry_id] = (
+                HealthCarry(
+                    stopped_since=dict(self.addons.stopped_since),
+                    reported=frozenset(self.addons.reported),
+                    failing_since=dict(system.evaluator.failing_since)
+                    if system is not None
+                    and isinstance(system.evaluator, SystemHealthEvaluator)
+                    else {},
+                    device_failing_since=dict(device.failing_since)
+                    if device is not None
+                    else {},
+                )
+            )
         while self._unsubs:
             self._unsubs.pop()()
         self.home.stop()

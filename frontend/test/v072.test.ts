@@ -13,7 +13,7 @@ const spike: WfWatchItem = {
   name: "Tuya",
   state: "312 errors in the last hour",
   value: 312,
-  detail: "Usually about 4 — check its logs",
+  detail: "Usually about 4 — check its logs, or choose Ignore if this is its new normal",
   icon: ERRORS_ICON,
   integration: "tuya",
   key: "tuya",
@@ -34,7 +34,7 @@ describe("0.7.2: System health's error spikes and stopped apps", () => {
     const d = watchDetails(system([spike, { ...spike, name: "Integration setup", key: "setup", integration: null }, app]), now)!;
     expect(d.counts).toEqual({ error_spike: 2, addon_stopped: 1 });
     const [first, , third] = d.items;
-    expect(first).toMatchObject({ kind: "error_spike", name: "Tuya", state: "312 errors in the last hour", note: "Usually about 4 — check its logs", key: "tuya", num: 312, icon: ERRORS_ICON });
+    expect(first).toMatchObject({ kind: "error_spike", name: "Tuya", state: "312 errors in the last hour", note: "Usually about 4 — check its logs, or choose Ignore if this is its new normal", key: "tuya", num: 312, icon: ERRORS_ICON });
     expect(third).toMatchObject({ kind: "addon_stopped", state: "Stopped with an error", key: "local_grandma_tracker" });
     // Their own words, never "3 problems".
     expect(detailSummary(d, strings("en"))).toBe("2 error spikes · 1 app stopped");
