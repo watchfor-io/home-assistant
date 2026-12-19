@@ -254,7 +254,8 @@ export function hostMatches(view: HostView, words: readonly string[], hs: HostSt
 
 /**
  * The Host tile's bars, and the top row with six tiles: one row on a wide screen, 2 × 3 below ~1280 px, 3 × 2 on
- * a phone (never 5 + 1). Seven (with an expiring certificate): 4 + 3.
+ * a phone (never 5 + 1). Seven (with an expiring certificate): 4 + 3; in a narrow panel 3 + 3 + 1 and on a phone
+ * 2 + 2 + 2 + 1, the last a whole row.
  */
 export const hostStyles = css`
   .host-tile .hbars {
@@ -304,6 +305,15 @@ export const hostStyles = css`
   @container (max-width: 1040px) {
     .kpis.n6 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  /* 0.7.1: seven in a narrow panel: 3 + 3 and the last a whole row (four columns were too narrow for their words). */
+  @container (max-width: 760px) {
+    .kpis.n7 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .kpis.n7 > :last-child {
+      grid-column: 1 / -1;
     }
   }
   @container (max-width: 540px) {

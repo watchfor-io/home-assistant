@@ -660,11 +660,7 @@ export class WatchforWatchEditor extends LitElement {
         font: inherit;
         font-size: var(--wf-fs-m);
       }
-      select {
-        width: auto;
-        max-width: 100%;
-        justify-self: start;
-      }
+      /* 0.7.1 (owner: straight): every select as wide as the name and the search (one right edge). */
       input.narrow {
         width: 110px;
       }
@@ -721,16 +717,20 @@ export class WatchforWatchEditor extends LitElement {
         background: color-mix(in srgb, var(--wf-error) 10%, transparent);
         font-size: var(--wf-fs-s);
       }
+      /* 0.7.1 (owner: never a ragged wrap): the watched sensors one a row, the name on the left and × on the right
+         (never one chip left alone under the others). */
       .chips {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 6px;
         margin: 0 0 4px;
         padding: 0;
         list-style: none;
       }
       .chips .chip {
-        max-width: 100%;
+        display: flex;
+        justify-content: space-between;
+        border-radius: 8px;
         padding: 2px 4px 2px 10px;
         font-size: var(--wf-fs-s);
         line-height: 20px;

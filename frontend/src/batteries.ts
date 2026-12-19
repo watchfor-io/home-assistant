@@ -456,7 +456,9 @@ export function renderBatteryTable(o: BatteryTableOpts): TemplateResult {
               ${r.area ? html`<span class="b-area">${r.area}</span>` : nothing}
             </span>
             <span role="cell" class="b-level tone-${level.tone}">
-              ${level.pct !== null ? html`<span class="b-bar" aria-hidden="true"><span style="width:${level.pct}%"></span></span>` : nothing}
+              ${level.pct !== null
+                ? html`<span class="b-bar" aria-hidden="true"><span style="width:${level.pct}%"></span></span>`
+                : html`<span class="b-bar none" aria-hidden="true"></span>`}
               <span class="b-v">${level.text}</span>
             </span>
             <span role="cell" class="b-changed">${changed ?? ""}</span>
@@ -487,6 +489,21 @@ export const batteryStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  /* 0.7.1 (owner: never a ragged wrap): on a phone the four filters in two whole rows of equal width (one left alone
+     under three in Lithuanian and German before); wider, all four fit on one line in every language. */
+  @container (max-width: 520px) {
+    .bat-filter {
+      flex-basis: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .bat-filter button {
+      justify-content: center;
+    }
+    .bat-filter > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
   }
   .bat-filter button {
     display: inline-flex;
@@ -530,10 +547,11 @@ export const batteryStyles = css`
     padding: 0 16px 16px;
     overflow: auto;
   }
-  /* One set of columns for every row (subgrid): a row with Ignore never shifts the others. */
+  /* One set of columns for every row (subgrid): a row with Ignore never shifts the others. 0.7.1 (owner: numbers on
+     the right): the level is two columns, its bar and its value (right-aligned); the state as wide as its longest. */
   .btable {
     display: grid;
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.3fr) auto;
+    grid-template-columns: minmax(0, 2.4fr) 48px auto minmax(0, 1.1fr) max-content auto;
     column-gap: 12px;
     overflow: hidden;
     border: 1px solid var(--wf-divider);
@@ -550,6 +568,28 @@ export const batteryStyles = css`
     grid-template-columns: subgrid;
     align-items: center;
     padding: 8px 12px;
+  }
+  /* 0.7.1 (owner: one baseline): a row's texts on the name's baseline; its button (32 px) level with that line (the
+     name's 20 px line centred in the button's height). */
+  .brow {
+    align-items: baseline;
+    padding-top: 2px;
+  }
+  .b-n {
+    padding-top: 6px;
+  }
+  .b-name {
+    line-height: 20px;
+  }
+  .b-act {
+    align-self: start;
+  }
+  /* A button of words ("Stop ignoring") on the baseline itself. */
+  .b-act:has(> .btn) {
+    align-self: baseline;
+  }
+  .b-head > :nth-child(2) {
+    grid-column: span 2;
   }
   .b-head {
     font-size: var(--wf-fs-xs);
@@ -586,11 +626,19 @@ export const batteryStyles = css`
     overflow-wrap: break-word;
   }
   .b-level {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: baseline;
     min-width: 0;
     font-size: var(--wf-fs-s);
+  }
+  .b-v {
+    justify-self: end;
+    white-space: nowrap;
+  }
+  .b-bar.none {
+    visibility: hidden;
   }
   .b-bar {
     flex: 0 0 48px;
@@ -604,9 +652,9 @@ export const batteryStyles = css`
     height: 100%;
     background: var(--tone, var(--wf-neutral));
   }
+  /* 0.7.1 (owner: a chip is one line): its column is as wide as the longest. */
   .b-state .chip {
-    white-space: normal;
-    max-width: 100%;
+    white-space: nowrap;
   }
   .b-act {
     display: flex;
@@ -626,24 +674,35 @@ export const batteryStyles = css`
     }
     .brow {
       row-gap: 4px;
+      padding-top: 8px;
     }
     .b-n {
-      grid-column: 1;
+      padding-top: 0;
+    }
+    /* 0.7.1: the name has the row's width (a long state no longer squeezes it); the level with its state, when it
+       changed with its button. */
+    .b-n {
+      grid-column: 1 / -1;
     }
     .b-level {
       grid-column: 1;
+      grid-row: 2;
+      grid-template-columns: 48px minmax(4.5em, max-content);
+      column-gap: 8px;
     }
     .b-changed {
       grid-column: 1;
+      grid-row: 3;
     }
     .b-state {
       grid-column: 2;
-      grid-row: 1;
+      grid-row: 2;
       justify-self: end;
     }
     .b-act {
       grid-column: 2;
-      grid-row: 2 / span 2;
+      grid-row: 3;
+      align-self: center;
     }
     .bat-controls {
       padding: 12px 16px 8px;

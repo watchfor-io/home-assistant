@@ -22,6 +22,7 @@ import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsS
 import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
+import { TidyRow, tidyRowStyles } from "./tidy-row";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
@@ -118,6 +119,14 @@ export class WatchforDetail extends LitElement {
     super.disconnectedCallback();
     this._unGhosts?.();
     this._unGhosts = null;
+    this._footer.detach();
+  }
+
+  /** 0.7.1: the footer's buttons on one line, or in whole rows (never one alone). */
+  private _footer = new TidyRow();
+
+  protected override updated(): void {
+    this._footer.attach(this.renderRoot.querySelector<HTMLElement>("footer"));
   }
 
   private get t(): Strings {
@@ -311,6 +320,7 @@ export class WatchforDetail extends LitElement {
 
   static override styles = [
     baseStyles,
+    tidyRowStyles,
     css`
       dialog {
         width: min(640px, calc(100vw - 24px));
@@ -527,9 +537,14 @@ export class WatchforDetail extends LitElement {
       /* 0.7.1: an incident's title wraps at words, never letter by letter ("S y s t e m" at 390 px): it keeps about
          10em beside its times, else the times move to a line of their own (on a phone: under the title). */
       .items li.inc {
-        align-items: flex-start;
+        align-items: baseline;
         flex-wrap: wrap;
         row-gap: 2px;
+      }
+      /* 0.7.1 (owner: one baseline): the title and its times on one baseline; the icons from the top. */
+      .items li.inc > .sev,
+      .items li.inc > .icon-btn {
+        align-self: flex-start;
       }
       .items li.inc .n {
         flex: 1 1 10em;
@@ -661,7 +676,18 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-m);
       }
       .incident .grow {
+        flex-grow: 999;
         min-width: 160px;
+      }
+      /* 0.7.1 (owner: never a ragged wrap): its state and buttons are one group at the right; on a narrow dialog the
+         group wraps whole, as a row of its own (never "Resolve" alone under the title). */
+      .incident .inc-acts {
+        flex: 1 1 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
       }
       footer {
         display: flex;
@@ -903,7 +929,7 @@ export class WatchforDetail extends LitElement {
           (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
             ${icon(ICONS.incident)}
             <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now, t.durUnits)}</span>` : nothing}</span>
-            ${x.acknowledged
+            <span class="inc-acts">${x.acknowledged
               ? html`<span class="chip tone-work">${icon(ICONS.check)}${t.acknowledged}</span>`
               : writes
                 ? html`<button class="btn" title=${t.ackHint} ?disabled=${!!this._busy} aria-label=${`${t.acknowledge}: ${x.title}`}
@@ -912,7 +938,7 @@ export class WatchforDetail extends LitElement {
             ${writes
               ? html`<button class="btn text" title=${t.resolveHint} ?disabled=${!!this._busy} aria-label=${`${t.resolve}: ${x.title}`}
                   @click=${() => this._resolve(x.id, x.title, i)}>${this._busy === `res:${x.id}` ? t.resolving : t.resolve}</button>`
-              : nothing}
+              : nothing}</span>
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}

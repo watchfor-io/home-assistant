@@ -14,6 +14,7 @@ import { hostStrings, type HostStrings } from "./host-i18n";
 import { strings } from "./i18n";
 import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
+import { TidyRow, tidyRowStyles } from "./tidy-row";
 import type { HomeAssistant, WfEntry } from "./types";
 
 // 0.7.1: the lines' parts are shared with a WatchFor server's charts (host-chart.ts).
@@ -35,6 +36,18 @@ export class WatchforHostDialog extends LitElement {
     super();
     this._view = null;
     this._stats = null;
+  }
+
+  /** 0.7.1: the footer's buttons on one line, or in whole rows (never one alone). */
+  private _footer = new TidyRow();
+
+  protected override updated(): void {
+    this._footer.attach(this.renderRoot.querySelector<HTMLElement>("footer"));
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._footer.detach();
   }
 
   get isOpen(): boolean {
@@ -226,6 +239,7 @@ export class WatchforHostDialog extends LitElement {
   static override styles = [
     baseStyles,
     metricCardStyles,
+    tidyRowStyles,
     css`
       dialog {
         width: min(600px, calc(100vw - 24px));
@@ -296,9 +310,11 @@ export class WatchforHostDialog extends LitElement {
       .db.over {
         color: color-mix(in srgb, var(--wf-warning) 80%, var(--wf-text));
       }
+      /* 0.7.1 (owner: one style): on the right, as the other dialogs' buttons. */
       footer {
         display: flex;
         flex-wrap: wrap;
+        justify-content: flex-end;
         gap: 8px;
         padding: 12px 24px 20px;
         border-top: 1px solid var(--wf-divider);

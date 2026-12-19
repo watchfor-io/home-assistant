@@ -161,6 +161,15 @@ if (typeof window !== "undefined") {
 }
 const focusFromTab = (): boolean => performance.now() - lastTabAt < 600;
 
+/**
+ * 0.7.1 (owner: never a mid-label wrap): "2 batteries · see all" breaks between its parts, never inside one
+ * ("2 baterijos · rodyti / visas"); a part longer than the line still wraps (never cut).
+ */
+function wholeParts(text: string): TemplateResult {
+  const parts = text.split(" · ");
+  return html`${parts.map((p, n) => html`${n ? " " : ""}<span class="part">${p}${n < parts.length - 1 ? " ·" : ""}</span>`)}`;
+}
+
 export class WatchforPanelCard extends LitElement {
   static override properties = {
     _config: { state: true },
@@ -781,7 +790,7 @@ export class WatchforPanelCard extends LitElement {
     return html`<div class="ph tone-${tone}">
       <span class="ph-icon">${icon(path)}</span>
       <h2>${this._config?.title || title}${src ? html`<span class="ph-src">${src}</span>` : nothing}</h2>
-      ${extra ?? nothing}
+      ${extra && extra !== nothing ? html`<span class="ph-x">${extra}</span>` : nothing}
     </div>`;
   }
 
@@ -1461,7 +1470,7 @@ export class WatchforPanelCard extends LitElement {
                   ? html`<button class="btn text sm" title=${t.resolveHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, r.id, r.entryId, r.title, r.source)} aria-label=${`${t.resolve}: ${r.title}`}>${this._busy === `res:${r.id}` ? t.resolving : t.resolve}</button>`
                   : nothing}
                 ${r.source ? html`<button class="icon-btn" @click=${() => this._detail(r.source!)} title=${t.details} aria-label=${`${t.details}: ${r.title}`}>${icon(ICONS.chevronRight)}</button>` : nothing}
-                ${url ? html`<a class="btn outline sm" href=${url} target="_blank" rel="noopener noreferrer">${icon(ICONS.open)}${t.openInWatchfor}</a>` : nothing}
+                ${url ? html`<a class="btn outline sm go-wf" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor}>${icon(ICONS.open)}<span class="lbl">${t.openInWatchfor}</span></a>` : nothing}
               </span>
             </li>`;
           })}</ul>`
@@ -2089,7 +2098,7 @@ export class WatchforPanelCard extends LitElement {
               <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot ? "pend" : ""}" title=${state}>${tone === "success" ? okMark() : nothing}${state}</span></span>
               ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true, inc.critical)}</span>` : nothing}
             </button>${batteries
-              ? html`<button class="wlink tone-${tone}" data-batteries @click=${() => this._batOpen()}>${batteryStrings(this._lang).seeAll(batteries)}</button>`
+              ? html`<button class="wlink tone-${tone}" data-batteries @click=${() => this._batOpen()}>${wholeParts(batteryStrings(this._lang).seeAll(batteries))}</button>`
               : nothing}</li>`;
           })}${hostTile && !watches.some((i) => this._wRank(i) > hostRank) ? hostTile : nothing}</ul>`
         : nothing}
@@ -2443,8 +2452,8 @@ export class WatchforPanelCard extends LitElement {
         <div class="bat-controls">
           <div class="bat-filter" role="group" aria-label=${s.filterLabel}>
             ${BATTERY_FILTERS.map(
-              // 0.7.1: a filter with nothing in it shows no "0" (a bare zero reads like a problem).
-              (f) => html`<button aria-pressed=${this._batFilter === f ? "true" : "false"} @click=${() => (this._batFilter = f)}>${s.filter[f]}${f === "all" || counts[f] ? html` <span class="n">${counts[f]}</span>` : nothing}</button>`,
+              // 0.7.1 (owner: words, never a bare 0): a filter with nothing in it shows no count.
+              (f) => html`<button aria-pressed=${this._batFilter === f ? "true" : "false"} @click=${() => (this._batFilter = f)}>${s.filter[f]}${counts[f] ? html` <span class="n">${counts[f]}</span>` : nothing}</button>`,
             )}
           </div>
           <input class="bat-search" type="search" aria-label=${s.searchPlaceholder} placeholder=${s.searchPlaceholder} .value=${this._batQuery}
@@ -2710,22 +2719,26 @@ export class WatchforPanelCard extends LitElement {
       ${visible.length
         ? html`<ul class="hlist">${visible.map((i) => {
             const seen = relativeTime(i.h.last_seen_at, this._now, t);
+            // 0.7.1 (owner: columns straight): CPU, RAM and Disk keep their places in every row (a missing reading
+            // leaves its place empty); a server with no readings at all shows none.
+            const bars = (
+              [
+                ["cpu", t.cpu, i.h.cpu_pct],
+                ["ram", t.ram, i.h.mem_pct],
+                ["disk", t.disk, i.h.disk_pct],
+              ] as const
+            ).map(([key, k, v]) => ({ key, k, v: typeof v === "number" ? Math.min(100, Math.max(0, v)) : null }));
             return html`<li class="go-row"><button class="hrow tone-${severityTone(i.severity)}" @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(i.severity === "ok" ? ICONS.server : severityIcon(i.severity, i.status))}</span>
               <span class="h-text"><span class="h-name">${this._name(i.name, this._vis?.q)}</span>
                 <span class="h-sub">${i.severity === "ok" ? okMark() : nothing}${t.hostStatus[i.status] ?? i.status}${seen ? ` · ${t.lastSeen(seen)}` : ""}</span></span>
-              <span class="h-bars">${(
-                [
-                  [t.cpu, i.h.cpu_pct],
-                  [t.ram, i.h.mem_pct],
-                  [t.disk, i.h.disk_pct],
-                ] as const
-              )
-                .filter(([, v]) => typeof v === "number")
-                .map(([k, v]) => {
-                  const pct = Math.min(100, Math.max(0, v as number));
-                  return html`<span class="hb ${pct >= 95 ? "err" : pct >= RESOURCE_WARN_PCT ? "warn" : ""}"><span class="hb-l">${k} <b>${formatPercent(pct, this._numLoc, this._lang)}</b></span><span class="hb-t"><span style="width:${pct}%"></span></span></span>`;
-                })}</span>
+              ${bars.some((x) => x.v !== null)
+                ? html`<span class="h-bars">${bars.map(({ key, k, v }) =>
+                    v === null
+                      ? html`<span class="hb none" data-k=${key} aria-hidden="true"></span>`
+                      : html`<span class="hb ${v >= 95 ? "err" : v >= RESOURCE_WARN_PCT ? "warn" : ""}" data-k=${key}><span class="hb-l">${k} <b>${formatPercent(v, this._numLoc, this._lang)}</b></span><span class="hb-t"><span style="width:${v}%"></span></span></span>`,
+                  )}</span>`
+                : nothing}
             </button>${this._goLink(i)}</li>`;
           })}</ul>`
         : nothing}

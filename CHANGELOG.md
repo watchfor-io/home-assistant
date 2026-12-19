@@ -84,6 +84,18 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   of the tiles above. Needs attention is amber, no longer red, when it lists
   only warnings; the Servers tile turns amber for a server over a limit and
   says so.
+- **Straight and tidy everywhere:** tiles in a row share their height and
+  the places of their name and state; texts in a row share one line; tables
+  keep their columns (a server without a RAM reading leaves its place
+  empty), with numbers on the right in figures of one width. A group of
+  buttons or labels that doesn't fit wraps as whole rows, never one left
+  alone: a dialog's buttons go in rows of equal width, a header's count and
+  buttons move under the title together, and on a phone an incident's state
+  sits on its own line above its buttons. In a panel narrower than about
+  960 px an open incident's chip and buttons go under its text, which keeps
+  its width (it was squeezed to a word a line). "2 batteries · see all"
+  breaks between its parts, and a Batteries filter with nothing in it shows
+  no count.
 - **Saving the options no longer flashes your entities.** WatchFor's
   sensors, binary sensors, events and switches keep their state while the
   integration reloads: no "unavailable" or "unknown" lines in the logbook,
