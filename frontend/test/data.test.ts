@@ -292,7 +292,7 @@ describe("dashboard strategy (v2)", () => {
           { id: "ping", name: "Router", status: "up", type: "icmp" },
         ],
         hosts: [{ id: "h", name: "NAS", status: "up" }],
-        watches: [{ id: "w", name: "Online", state: "ok", monitor_id: "hb" }],
+        watches: [{ id: "w", name: "Online", state: "ok" }],
         ...extra,
       },
     ],

@@ -92,12 +92,8 @@ export const pt: Strings = {
   keepWatching: "Continuar a monitorizar",
   stoppedWatching: (name) => `O WatchFor deixou de monitorizar ${name} e está a recarregar`,
   keptWatching: "OK — não voltará a ser sugerido",
-  resolvedStill: "Incidente resolvido · o Home Assistant continua a reportar este problema — se persistir, o WatchFor abre um novo incidente.",
-  resolvedStillShort: "Incidente resolvido · o Home Assistant continua a reportar este problema",
-  stopCheckingBattery: (name) => `Deixar de verificar a bateria de ${name}`,
-  stopCheckingDevice: (name) => `Deixar de verificar ${name}`,
-  changeBatteryWatch: "Alterar a verificação de baterias",
-  changeDeviceHealth: "Definições da Saúde dos dispositivos",
+  resolvedStill: "Incidente resolvido · a verificação continua a falhar — se persistir, o WatchFor abre um novo incidente.",
+  resolvedStillShort: "Incidente resolvido · a verificação continua a falhar",
   stoppedChecking: (name) => `O WatchFor deixou de verificar ${name} e está a recarregar`,
   stoppedCheckingBattery: (name) => `O WatchFor deixou de verificar a bateria de ${name} e está a recarregar`,
   ignore: "Ignorar",
@@ -345,19 +341,6 @@ export const pt: Strings = {
   openNamedInWatchfor: (name) => `Abrir ${name} no WatchFor`,
   watchPreset: "Monitorização do Home Assistant",
   watchCustom: "A sua monitorização",
-  sgTitle: "Grupos de sensores: avaliados pelo WatchFor",
-  sgJudged: "Avaliada pelo WatchFor",
-  sgActive: (n, minutes) =>
-    `O Home Assistant envia os valores de ${n} ${plural("pt", n, { one: "sensor", other: "sensores" })} a cada ${minutes} min; os grupos de sensores do WatchFor decidem quando alertar.`,
-  sgIdle: {
-    no_sensors: "O WatchFor ativou os grupos de sensores para esta monitorização, mas ela não tem nenhum sensor que o Home Assistant possa enviar. O Home Assistant continua a avaliá-la.",
-    refused: "O WatchFor recusou os valores por agora. O Home Assistant avalia esta monitorização até à próxima tentativa.",
-    waiting: "A aguardar que o WatchFor confirme os grupos de sensores. Até lá, o Home Assistant avalia esta monitorização.",
-  },
-  sgSensors: (n) => `${n} ${plural("pt", n, { one: "sensor enviado", other: "sensores enviados" })}`,
-  sgOnlineOnly: "apenas online/offline",
-  sgRules: "Regras no WatchFor",
-  sgNotEligible: (entities) => `Não elegível para os grupos de sensores do WatchFor: contém ${entities} (não pode ser enviado). O Home Assistant continua a avaliar esta monitorização.`,
   notSetUpTitle: "O WatchFor ainda não está ligado",
   notSetUpBody:
     "Adicione a integração WatchFor para ver aqui os seus monitores: Configuração › Dispositivos & serviços › Adicionar integração › WatchFor.",
@@ -381,7 +364,6 @@ export const pt: Strings = {
   tipFlash: "Faça as luzes piscar quando um site for abaixo",
   tipAnnounce: "Anuncie na coluna quando um monitor for abaixo",
   tipBattery: "Receba um aviso antes de uma pilha ficar sem carga",
-  tipSensorGroups: "Deixe o WatchFor avaliar os seus sensores (grupos de sensores)",
   tipBatteryAction: "Escolher pilhas",
   tipDismiss: "Não mostrar mais esta dica",
   lastCheckFailed: "A última verificação falhou, sem confirmação a partir de outras localizações: sem incidente",
@@ -422,6 +404,10 @@ export const pt: Strings = {
         return n1(n, "correção pendente", "correções pendentes");
       case "integration":
         return n1(n, "integração com falha", "integrações com falha");
+      case "recorder":
+        return "O registador deixou de guardar o histórico";
+      case "restarts":
+        return `${n1(n, "reinício inesperado", "reinícios inesperados")} nas últimas 24 horas`;
       default:
         return n1(n, "problema", "problemas");
     }
@@ -435,6 +421,7 @@ export const pt: Strings = {
   kpiHaDown: "Inacessível",
   kpiHaNone: "Não monitorizado",
   kpiHaSub: "monitorizado do exterior",
+  kpiHaRemoved: "esta casa foi removida do WatchFor",
   kpiHealth: "Saúde da casa",
   kpiHealthOk: (ok, total) => `${ok} de ${total} OK`,
   kpiMonitors: "Monitores",
@@ -537,10 +524,6 @@ export const pt: Strings = {
   kpiHealthSub: (total) => `${n1(total, "monitorização", "monitorizações")} · tudo OK`,
   kpiHaPing: (rel) => `verificado do exterior · último sinal ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "assumido" : "por assumir"}`,
-  kpiIncidentRecovering: (name) => `${name} · a recuperar`,
-  recovering: "A recuperar",
-  recoveringNote: "A recuperar — último resultado OK, o WatchFor está a fechar o incidente",
-  headRecovering: (name) => `${name}: a recuperar — último resultado OK, o WatchFor está a fechar o incidente`,
   kpiIncidentsMany: (open, acked) => (acked === open ? (open === 1 ? "assumido" : "todos assumidos") : acked ? `${open - acked} por assumir` : "nenhum assumido"),
   incidentsTitle: "Incidentes abertos",
   incidentOpen: "Incidente aberto",

@@ -28,7 +28,7 @@ from custom_components.watchfor.const import (
     SNOOZE_UNTIL_ONLINE,
 )
 from custom_components.watchfor.home import _plain
-from custom_components.watchfor.report import build_report, card_items
+from custom_components.watchfor.report import card_items
 from custom_components.watchfor.watches import (
     ENTRY_UNREACHABLE,
     KIND_INTEGRATION,
@@ -128,17 +128,9 @@ async def test_a_leftover_is_a_gentle_nudge_never_a_problem(
         }
     ]
     # The name and Home Assistant's reason stay here: nothing in the report.
-    report = build_report(
-        source_name="Home",
-        version="0.6.5",
-        ok=result.ok,
-        summary=result.reason,
-        items=result.items,
-    )
     plain = repr([_plain(i) for i in result.items])
     cards = repr(card_items(result.items))
     for secret in (TITLE, "192.168", "Garage"):
-        assert secret not in report
         assert secret not in plain
         assert secret not in cards
         assert secret not in result.reason

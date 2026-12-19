@@ -9,10 +9,11 @@ minutes. Steady state is about two requests a minute.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, override
+import re
+from typing import TYPE_CHECKING, Any, Final, override
 from urllib.parse import urlsplit, urlunsplit
 
 from homeassistant.config_entries import ConfigEntry
@@ -44,9 +45,9 @@ from .api import (
     WatchForServerError,
 )
 from .const import (
-    CONF_HEARTBEATS,
     CONF_MONITOR_SCOPE,
     CONF_MONITOR_TAGS,
+    CONF_OUTSIDE_MONITORS,
     CONF_POLL_INTERVAL,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
@@ -70,7 +71,20 @@ from .const import (
     SCOPE_TAGS,
     SIGNAL_PLAN_UPDATED,
     TAG_HOME_ASSISTANT,
+    legacy_monitor_ids,
     markdown_text,
+)
+from .other_homes import (
+    HOMES_REFUSED_RETRY,
+    MONITOR_TYPE_HOME,
+    OtherHomes,
+    is_other_home,
+    other_homes_from,
+    own_home_monitor,
+    refused,
+    sensors_gone,
+    with_home_monitors,
+    without_incidents,
 )
 from .report import CAUSE_SENSORS_GONE
 
@@ -105,6 +119,14 @@ def has_certificate(monitor: Monitor) -> bool:
 def has_domain_expiry(monitor: Monitor) -> bool:
     """Return True for domain-registration (RDAP) monitors."""
     return monitor.type in DOMAIN_TYPES
+
+
+# The tag every Home Assistant install puts on the monitors it made ("ha-"
+# and 8 hex of its instance id's sha256).
+INSTANCE_TAG_RE: Final = re.compile(r"ha-[0-9a-f]{8}")
+# A home's open incidents read at every poll (per status, all of them).
+HOME_INCIDENTS_READ: Final = 1000
+OPEN_STATUSES: Final = ("firing", "acknowledged")
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +165,10 @@ class WatchForData:
     monitors_truncated: bool = False
     updated_at: datetime = field(default_factory=dt_util.utcnow, compare=False)
     events: tuple[IncidentEvent, ...] = field(default=(), compare=False)
+    # 0.7: the organization's other homes (None: not known), and their open
+    # incidents, left out of everything above (``summary`` counts included).
+    other_homes: OtherHomes | None = None
+    other_incidents: tuple[Incident, ...] = ()
 
 
 class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
@@ -174,19 +200,6 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self.last_resolved: dict[str, Incident] = {}
         # Told about every incident that resolves (the dashboard remembers it).
         self.on_resolved: Callable[[Incident], None] | None = None
-        # 0.5.0: a monitor whose open incident is only about sensors gone from
-        # Home Assistant at warning severity (set by the heartbeat manager).
-        # Its incident fires no event: no speaker or light reacts to it.
-        self.quiet_monitor: Callable[[str], bool] | None = None
-        # Any incident only about gone sensors (also critical): its events say
-        # cause "sensors_gone", which the blueprints skip.
-        self.gone_monitor: Callable[[str], bool] | None = None
-        self.gone_incidents: set[int] = set()
-        # Told when WatchFor resolves an incident (the heartbeat manager).
-        self.on_incident_resolved: Callable[[Incident], None] | None = None
-        self.quiet_incidents: set[int] = set()
-        # (incident id, event type) of the last poll's events kept quiet.
-        self.quiet_events: set[tuple[int, str]] = set()
         self._base_interval = timedelta(seconds=interval)
         self._want_metrics = want_metrics
         self._want_maintenance = want_maintenance
@@ -198,9 +211,18 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._metrics_failures = 0
         self._last_maintenance: datetime | None = None
         self._fingerprint: tuple[int, ...] | None = None
+        # 0.7: GET /homes answered 403/404: not asked again before then.
+        self._homes_refused_until: datetime | None = None
         self._failures = 0
         self.known_monitor_ids: set[str] = set()
         self.known_host_ids: set[str] = set()
+        # 0.7: the monitors per watch Home Assistant installs made (0.1–0.6)
+        # as last read, and their open incidents (never shown).
+        self.legacy: tuple[Monitor, ...] = ()
+        self.legacy_incidents: tuple[Incident, ...] = ()
+        # The homes list was read at the last full read (else other homes'
+        # monitors are looked up when an incident's monitor isn't known).
+        self._homes_read = False
         self.devices_held = False
         self._expiry_cache: dict[str, tuple[datetime, ExpiryInfo]] = {}
 
@@ -216,19 +238,62 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
         self.config_entry.async_on_unload(async_call_later(self.hass, seconds, release))
 
+    @callback
+    def set_poll_interval(self, seconds: int) -> None:
+        """A new polling interval, in place (no reload: nothing else changes)."""
+        self._base_interval = timedelta(seconds=seconds)
+        if not self._failures:
+            self.update_interval = self._base_interval
+
     @property
     def own_monitor_ids(self) -> set[str]:
-        """Heartbeat monitors this Home Assistant created (its watches).
+        """The home's own monitor and this install's old per-watch monitors.
 
-        They already appear as watch sensors on the organization device, so
-        they don't get a monitor device of their own.
+        The home's watches already appear as sensors on the organization
+        device, so it doesn't get a monitor device of its own. The monitors
+        per watch from 0.5/0.6 (until WatchFor removes them, or for good
+        where Homes isn't available) are never a device, an entity, a
+        Monitors tile, a count or an event.
         """
-        refs = self.config_entry.data.get(CONF_HEARTBEATS) or {}
-        return {
-            str(ref["monitor_id"])
-            for ref in refs.values()
-            if isinstance(ref, Mapping) and ref.get("monitor_id")
-        }
+        home = own_home_monitor(self.config_entry.data)
+        return self.legacy_ids | {home} if home else self.legacy_ids
+
+    @property
+    def legacy_ids(self) -> set[str]:
+        """Ids of this install's old per-watch monitors: as read, and 0.6's refs.
+
+        The refs (kept for a downgrade) name them even when monitors aren't
+        read (hidden, or scoped by tag) and after WatchFor deleted one whose
+        incident is still open. Never the home's own monitor.
+        """
+        return {m.id for m in self.legacy} | self._legacy_refs()
+
+    def _legacy_refs(self) -> set[str]:
+        return set(legacy_monitor_ids(self.config_entry.data))
+
+    def is_legacy(self, monitor: Monitor) -> bool:
+        """A monitor per watch some Home Assistant made, or 0.6's refs name.
+
+        A heartbeat tagged with an install's ``ha-<8 hex>``: this install's
+        old monitors per watch and every other install's belong to a Home
+        Assistant. They never become a device, entity, switch, tile, count,
+        incident or event here, so nobody pauses another install's monitors
+        from this one. Outside checks (an install's HTTPS and certificate
+        checks) are plain monitors. A heartbeat the person tagged
+        ``home-assistant`` themselves (no ``ha-`` tag) stays theirs. Never
+        the home's own monitor (a 0.6 home waiting for a slot keeps its
+        tagged "online" heartbeat as the home's) nor this entry's own outside
+        checks.
+        """
+        data = self.config_entry.data
+        if monitor.id == own_home_monitor(data) or monitor.id in (
+            data.get(CONF_OUTSIDE_MONITORS) or ()
+        ):
+            return False
+        return monitor.id in self._legacy_refs() or (
+            monitor.type == "heartbeat"
+            and any(INSTANCE_TAG_RE.fullmatch(tag) for tag in monitor.tags)
+        )
 
     @callback
     def seed_known_devices(self) -> None:
@@ -285,6 +350,8 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
     async def _async_update_data(self) -> WatchForData:
         try:
             data = await self._fetch()
+            # This install's old per-watch monitors count nowhere (0.7).
+            data.summary = without_monitors(data.summary, self.legacy)
         except WatchForAuthenticationError as err:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
@@ -343,62 +410,257 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self._fingerprint = fingerprint
 
         if not need_full and previous is not None:
+            # WatchFor's summary leaves a home's incidents out (the
+            # fingerprint never changes for them): the home's are read at
+            # every poll.
+            incidents = await self._with_home_incidents(previous.incidents)
             data = WatchForData(
-                summary=summary,
+                summary=self._open_counts(
+                    summary, previous.other_incidents, incidents, now
+                ),
                 monitors=previous.monitors,
                 problem_monitors=previous.problem_monitors,
                 hosts=previous.hosts,
-                incidents=previous.incidents,
+                incidents=incidents,
                 metrics=previous.metrics,
                 expiry=previous.expiry,
                 expiry_pending=previous.expiry_pending,
                 maintenance=previous.maintenance,
                 monitors_in_scope_total=previous.monitors_in_scope_total,
                 monitors_truncated=previous.monitors_truncated,
+                other_homes=previous.other_homes,
+                other_incidents=previous.other_incidents,
             )
             await self._maybe_refresh_extras(data, now, force=False)
             await self._maybe_refresh_expiry(data, now)
+            if incidents is not previous.incidents:
+                data.events = tuple(_diff_incidents(previous.incidents, incidents))
+                self._fire_events(data.events)
             return data
 
         self._last_full = now
         monitors, problems, in_scope_total, truncated = await self._fetch_monitors(
             summary
         )
+        monitors, problems, in_scope_total = self._without_legacy(
+            monitors, problems, in_scope_total
+        )
         hosts: dict[str, Host] = {}
         if self.show_hosts and summary.hosts_total > 0:
             host_list = await self.client.list_hosts(max_items=MAX_HOST_DEVICES)
             hosts = {host.id: host for host in host_list}
 
-        incidents: dict[int, Incident] = {}
-        if summary.open_incidents > 0:
-            for status in ("firing", "acknowledged"):
-                for incident in await self.client.list_incidents(
-                    status=status, max_items=1000
-                ):
-                    incidents[incident.id] = incident
+        # Always read: the summary never counts a home's incidents (a home's
+        # Water leak would never show, nor be acknowledged from here).
+        incidents = {}
+        for status in OPEN_STATUSES:
+            for incident in await self.client.list_incidents(
+                status=status, max_items=1000
+            ):
+                incidents[incident.id] = incident
+        legacy_ids = self.legacy_ids
+        self.legacy_incidents = tuple(
+            i for i in incidents.values() if i.monitor_id in legacy_ids
+        )
+        incidents = {
+            k: i for k, i in incidents.items() if i.monitor_id not in legacy_ids
+        }
 
+        # 0.7: another home's monitors and incidents are not this one's: the
+        # homes list, and any "home" monitor the server lists that isn't ours.
+        home_monitor = own_home_monitor(self.config_entry.data)
+        listed = (*monitors.values(), *problems.values())
+        others = with_home_monitors(
+            await self._read_other_homes(previous, now), listed, home_monitor
+        )
+        known = {home_monitor, *(m.id for m in listed)}
+        if others is not None:
+            known |= others.monitor_ids
+        if not self._homes_read and any(
+            i.monitor_id not in known for i in incidents.values()
+        ):
+            # The homes list not read and an incident's monitor not listed (a
+            # tag scope, hidden monitors): the organization's home monitors.
+            others = with_home_monitors(
+                others, await self._home_monitors(), home_monitor
+            )
+
+        def theirs(item: Monitor | Incident) -> bool:
+            return is_other_home(item, others, home_monitor)
+
+        dropped = tuple(i for i in incidents.values() if theirs(i))
+        own_incidents = {k: i for k, i in incidents.items() if not theirs(i)}
         data = WatchForData(
-            summary=summary,
-            monitors=monitors,
-            problem_monitors=problems,
+            summary=self._open_counts(summary, dropped, own_incidents, now),
+            monitors={k: m for k, m in monitors.items() if not theirs(m)},
+            problem_monitors={k: m for k, m in problems.items() if not theirs(m)},
             hosts=hosts,
-            incidents=incidents,
+            incidents=own_incidents,
             metrics=previous.metrics if previous else {},
             maintenance=previous.maintenance if previous else (),
             monitors_in_scope_total=in_scope_total,
             monitors_truncated=truncated,
+            other_homes=others,
+            other_incidents=dropped,
         )
         await self._maybe_refresh_extras(data, now, force=previous is None)
         await self._maybe_refresh_expiry(data, now)
         if previous is not None:
-            data.events = tuple(_diff_incidents(previous.incidents, incidents))
+            # Never news about another home: not when it shows up as one (the
+            # homes list read again) nor when it stops being one (not readable).
+            was_theirs = {i.id for i in previous.other_incidents}
+
+            def mine(listed: Mapping[int, Incident]) -> dict[int, Incident]:
+                return {
+                    k: i
+                    for k, i in listed.items()
+                    if not theirs(i) and k not in was_theirs
+                }
+
+            data.events = tuple(
+                _diff_incidents(mine(previous.incidents), mine(data.incidents))
+            )
             self._fire_events(data.events)
         self._update_scope_issue(in_scope_total, truncated)
         own = self.own_monitor_ids
         self._remove_stale_devices(
-            {key: value for key, value in monitors.items() if key not in own}, hosts
+            {key: value for key, value in data.monitors.items() if key not in own},
+            hosts,
         )
         return data
+
+    async def _home_monitors(self) -> list[Monitor]:
+        """Every "home" monitor of the organization (none when not readable)."""
+        try:
+            return await self.client.list_monitors(
+                monitor_type=MONITOR_TYPE_HOME, max_items=MAX_MONITOR_DEVICES
+            )
+        except WatchForAuthenticationError:
+            raise
+        except WatchForError as err:
+            LOGGER.debug("Home monitors not read: %s", err)
+            return []
+
+    async def async_read_home_incidents(self) -> dict[int, Incident]:
+        """Read the home's open incidents now (one opened since the last poll)."""
+        return await self._with_home_incidents({})
+
+    async def _with_home_incidents(
+        self, incidents: dict[int, Incident]
+    ) -> dict[int, Incident]:
+        """The open incidents with the home's read again (two requests).
+
+        The home monitor's firing and acknowledged incidents, each listed in
+        full (never the newest of any status, which an old open incident
+        falls out of): one that is in neither list is closed. The same dict
+        when there is no home or they can't be read now.
+        """
+        home_monitor = own_home_monitor(self.config_entry.data)
+        if not home_monitor:
+            return incidents
+        listed: list[Incident] = []
+        try:
+            for status in OPEN_STATUSES:
+                listed += await self.client.list_incidents(
+                    monitor_id=home_monitor,
+                    status=status,
+                    max_items=HOME_INCIDENTS_READ,
+                )
+        except WatchForAuthenticationError:
+            raise
+        except WatchForError as err:
+            LOGGER.debug("Home incidents not read, keeping the last: %s", err)
+            return incidents
+        fresh = {
+            i.id: i
+            for i in listed
+            if i.monitor_id == home_monitor and i.status in OPEN_STATUSES
+        }
+        kept = {k: i for k, i in incidents.items() if i.monitor_id != home_monitor}
+        merged = {**kept, **fresh}
+        return incidents if merged == incidents else merged
+
+    def _open_counts(
+        self,
+        summary: Summary,
+        dropped: Iterable[Incident],
+        incidents: Mapping[int, Incident],
+        now: datetime,
+    ) -> Summary:
+        """Open-incident counts: the summary's, or the listed ones when higher.
+
+        The summary leaves out other homes' incidents (taken off here) and
+        this install's old monitors' (also off), and never counts a home's
+        own: what is listed, this home's included, is never counted below.
+        """
+        summary = without_incidents(
+            without_incidents(summary, dropped, now), self.legacy_incidents, now
+        )
+        firing = [i for i in incidents.values() if i.status == "firing"]
+        acknowledged = sum(1 for i in incidents.values() if i.status == "acknowledged")
+        recent = sum(
+            1
+            for i in incidents.values()
+            if i.started_at is not None and now - i.started_at < timedelta(hours=24)
+        )
+        return replace(
+            summary,
+            incidents_firing=max(summary.incidents_firing, len(firing)),
+            incidents_firing_critical=max(
+                summary.incidents_firing_critical,
+                sum(1 for i in firing if i.severity == "critical"),
+            ),
+            incidents_firing_warning=max(
+                summary.incidents_firing_warning,
+                sum(1 for i in firing if i.severity == "warning"),
+            ),
+            incidents_acknowledged=max(summary.incidents_acknowledged, acknowledged),
+            incidents_started_24h=max(summary.incidents_started_24h, recent),
+        )
+
+    def _without_legacy(
+        self, monitors: dict[str, Monitor], problems: dict[str, Monitor], total: int
+    ) -> tuple[dict[str, Monitor], dict[str, Monitor], int]:
+        """Leave out this install's old per-watch monitors (remembered)."""
+        self.legacy = tuple(
+            m for m in {**problems, **monitors}.values() if self.is_legacy(m)
+        )
+        if not self.legacy:
+            return monitors, problems, total
+        listed = sum(1 for m in self.legacy if m.id in monitors)
+        return (
+            {k: m for k, m in monitors.items() if not self.is_legacy(m)},
+            {k: m for k, m in problems.items() if not self.is_legacy(m)},
+            max(0, total - listed),
+        )
+
+    async def _read_other_homes(
+        self, previous: WatchForData | None, now: datetime
+    ) -> OtherHomes | None:
+        """The organization's other homes; the last known when not readable now.
+
+        A key that may not list homes (403) or a server without the list
+        (404) is asked again an hour later. Meanwhile the homes known stay
+        other homes (their checks never become this one's), without a count
+        of their problems that can't be kept current.
+        """
+        known = previous.other_homes if previous else None
+        self._homes_read = False
+        if self._homes_refused_until is not None and now < self._homes_refused_until:
+            return refused(known)
+        try:
+            homes = await self.client.list_homes()
+        except WatchForForbiddenError, WatchForNotFoundError:
+            self._homes_refused_until = now + HOMES_REFUSED_RETRY
+            return refused(known)
+        except WatchForAuthenticationError:
+            raise
+        except WatchForError as err:
+            LOGGER.debug("Homes not read, keeping the last known: %s", err)
+            return known
+        self._homes_refused_until = None
+        self._homes_read = True
+        return other_homes_from(homes, self.config_entry.data)
 
     async def _fetch_monitors(
         self, summary: Summary
@@ -535,46 +797,15 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
 
     @callback
     def _fire_events(self, events: tuple[IncidentEvent, ...]) -> None:
-        self.quiet_events = set()
         for event in events:
             incident = event.incident
-            if (
-                event.event_type == EVENT_TYPE_OPENED
-                and incident.monitor_id
-                and self.quiet_monitor is not None
-                and self.quiet_monitor(incident.monitor_id)
-            ):
-                self.quiet_incidents.add(incident.id)
-            if (
-                event.event_type == EVENT_TYPE_OPENED
-                and incident.monitor_id
-                and self.gone_monitor is not None
-                and self.gone_monitor(incident.monitor_id)
-            ):
-                self.gone_incidents.add(incident.id)
-            quiet = incident.id in self.quiet_incidents
-            gone = incident.id in self.gone_incidents
             if event.event_type == EVENT_TYPE_RESOLVED:
-                self.quiet_incidents.discard(incident.id)
-                self.gone_incidents.discard(incident.id)
-                if self.on_incident_resolved is not None:
-                    self.on_incident_resolved(incident)
                 if incident.monitor_id:
                     # For the status entity's last_incident_* (memory only).
                     self.last_resolved[incident.monitor_id] = incident
                 if self.on_resolved is not None:
                     self.on_resolved(incident)
-            if quiet:
-                self.quiet_events.add((incident.id, event.event_type))
-                LOGGER.debug(
-                    "Incident %s (%s) is about removed sensors: no event",
-                    incident.id,
-                    event.event_type,
-                )
-                continue
             data = incident_event_data(self.hass, self.config_entry, self.client, event)
-            if gone:
-                data["cause"] = CAUSE_SENSORS_GONE
             self.hass.bus.async_fire(EVENT_INCIDENT, data)
             LOGGER.debug("Incident %s: %s", incident.id, event.event_type)
 
@@ -765,6 +996,14 @@ def _diff_incidents(
     return events
 
 
+def _home_rule_label(entry: ConfigEntry[Any], incident: Incident) -> str | None:
+    """The incident's check as this home names it (None: not one of its checks)."""
+    heartbeats = getattr(getattr(entry, "runtime_data", None), "heartbeats", None)
+    home = getattr(heartbeats, "home", None)
+    label: str | None = home.rule_label(incident) if home is not None else None
+    return label
+
+
 def incident_event_data(
     hass: HomeAssistant,
     entry: ConfigEntry[Any],
@@ -773,7 +1012,7 @@ def incident_event_data(
 ) -> dict[str, Any]:
     """Return the bus event payload for an incident change."""
     incident = event.incident
-    return {
+    data: dict[str, Any] = {
         "config_entry_id": entry.entry_id,
         "organization_id": client.organization_id or entry.unique_id,
         "type": event.event_type,
@@ -784,7 +1023,10 @@ def incident_event_data(
         # 0.6.7: never the free-text message (WatchFor sends ``rule: null``
         # when the rule is gone): "<monitor>: Incident" then.
         "title": describe.incident_title(
-            describe.language(hass), replace(incident, message="")
+            describe.language(hass),
+            replace(incident, message=""),
+            # 0.7 QA: a home check as named here now, in Home Assistant's language.
+            rule=_home_rule_label(entry, incident),
         ),
         "message": incident.message,
         "detected": incident.reason or incident.detected,
@@ -793,3 +1035,39 @@ def incident_event_data(
         "started_at": incident.started_at.isoformat() if incident.started_at else None,
         "url": client.dashboard_url(f"/incidents/{incident.id}"),
     }
+    # 0.7: sensors gone from Home Assistant (this home's "<check>: sensors
+    # gone" rule): the blueprints never flash or announce a to-do.
+    if sensors_gone(incident, own_home_monitor(entry.data)):
+        data["cause"] = CAUSE_SENSORS_GONE
+    # 0.7: one of this home's checks: which one, by Home Assistant's own name
+    # for it (the blueprints say "<home>: <check>", never the whole home).
+    runtime = getattr(entry, "runtime_data", None)
+    if (
+        runtime is not None
+        and incident.monitor_id
+        and incident.monitor_id == own_home_monitor(entry.data)
+        and (found := runtime.heartbeats.home.check_for_rule(incident.rule_name))
+    ):
+        data["check_key"], data["check"] = found
+    return data
+
+
+def without_monitors(summary: Summary, monitors: Iterable[Monitor]) -> Summary:
+    """The summary's monitor counts without these (0.7: this install's old ones)."""
+    gone = list(monitors)
+    if not gone:
+        return summary
+
+    def less(count: int, status: str | None = None) -> int:
+        left = sum(1 for m in gone if status is None or m.status == status)
+        return max(0, count - left)
+
+    return replace(
+        summary,
+        monitors_total=less(summary.monitors_total),
+        monitors_up=less(summary.monitors_up, "up"),
+        monitors_degraded=less(summary.monitors_degraded, "degraded"),
+        monitors_down=less(summary.monitors_down, "down"),
+        monitors_paused=less(summary.monitors_paused, "paused"),
+        monitors_unknown=less(summary.monitors_unknown, "unknown"),
+    )

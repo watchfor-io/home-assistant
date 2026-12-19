@@ -240,7 +240,9 @@ async def test_add_a_watch_from_the_dashboard(
     assert [f["key"] for f in catalog["found"]] == ["leak"]
     assert catalog["found"][0]["count"] == 1
     assert [b["key"] for b in catalog["builtin"]] == ["backups", "system_health"]
-    assert catalog["plan_full"] is False
+    # A home needs no monitor per watch: no "plan full" any more (0.7).
+    assert "plan_full" not in catalog
+    assert catalog["can_write"] is True
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
         answer = await _ws(
             client, {"type": "watchfor/watches/add", "suggestion": "leak"}
@@ -261,23 +263,26 @@ async def test_add_a_watch_from_the_dashboard(
         for bad in ({"preset": "system_health"}, {"suggestion": "leak"}, {}):
             answer = await _ws(client, {"type": "watchfor/watches/add", **bad})
             assert answer["error"]["code"] == "not_found"
-        # A full plan (a home needs no monitor), and a read-only key.
+        # A full plan doesn't matter (a home needs no monitor per watch).
         entry.runtime_data.coordinator.plan = make_plan(max_monitors=5)
-        answer = await _ws(
-            client, {"type": "watchfor/watches/add", "preset": "backups"}
-        )
-        assert answer["error"]["code"] == "plan_full"
-        home = entry.runtime_data.heartbeats.home
-        home.active = True
+        # "Read + this home only" may add watches: they are the home's.
+        runtime = entry.runtime_data
+        runtime.can_write = False
+        runtime.home_only = True
         catalog = (await _ws(client, {"type": "watchfor/watches/catalog"}))["result"]
-        assert catalog["plan_full"] is False
-        home.active = False
-        entry.runtime_data.can_write = False
+        assert catalog["can_write"] is True
         answer = await _ws(
             client, {"type": "watchfor/watches/add", "preset": "backups"}
         )
+        assert answer["result"]["added"] == "Backups"
+        assert reload.call_count == 3
+        # A read-only connection may not (it has no home).
+        runtime.home_only = False
+        catalog = (await _ws(client, {"type": "watchfor/watches/catalog"}))["result"]
+        assert catalog["can_write"] is False
+        answer = await _ws(client, {"type": "watchfor/watches/add", "preset": "zigbee"})
         assert answer["error"]["code"] == "read_only"
-        entry.runtime_data.can_write = True
+        runtime.can_write = True
     # Not loaded.
     for kind in ("catalog", "add"):
         answer = await _ws(

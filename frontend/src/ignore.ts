@@ -32,7 +32,7 @@ export interface IgnoreContext {
 }
 
 export interface IgnoreChoice {
-  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery" | "entry_back" | "entry_24h" | "entry_good";
+  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery" | "entry_back" | "entry_24h" | "entry_good" | "sensor_back" | "sensor_24h" | "sensor_good";
   label: string;
   /** A second line ("applies to all batteries"). */
   sub?: string;
@@ -84,9 +84,24 @@ export function entryChoices(x: DetailItem, g: GoneStrings): IgnoreChoice[] {
   ];
 }
 
+/**
+ * A watch that can't check (0.7): its sensors aren't counted while they can't report, until they report again, for
+ * 24 hours, or for good (the failing integration's menu, for sensors). Undone from Ignored & paused or the Undo.
+ */
+export function sensorChoices(x: DetailItem, g: GoneStrings): IgnoreChoice[] {
+  const ids = x.sensorIds ?? [];
+  if (!ids.length) return [];
+  return [
+    { id: "sensor_back", label: g.ignoreUntilBack, sub: g.ignoreUntilBackSub, changes: { snooze_sensor: ids }, done: x.ignoredTexts?.back ?? g.ghostUntilBack(x.name) },
+    { id: "sensor_24h", label: g.ignoreFor24h, changes: { snooze_sensor: ids, snooze_hours: 24 }, done: x.ignoredTexts?.day ?? g.ghostFor24h(x.name) },
+    { id: "sensor_good", label: g.ignoreForGood, sub: g.ignoreForGoodSub, changes: { ignore_sensor: ids }, done: x.ignoredTexts?.good ?? g.ghostForGood(x.name) },
+  ];
+}
+
 /** The menu for one line, in the order people want them; empty when there is nothing to offer. */
 export function ignoreChoices(x: DetailItem, ctx: IgnoreContext, t: Strings, g?: GoneStrings): IgnoreChoice[] {
   if (x.entryId) return ctx.admin && g ? entryChoices(x, g) : [];
+  if (x.sensorIds) return ctx.admin && g ? sensorChoices(x, g) : [];
   if (!ctx.admin || !ctx.health || x.members) return [];
   if (x.kind === "battery") {
     if (!x.entityId) return [];
@@ -274,6 +289,7 @@ export class WatchforIgnore extends LitElement {
     ctx: { attribute: false },
     t: { attribute: false },
     g: { attribute: false },
+    caption: { attribute: false },
     _busy: { state: true },
     open: { type: Boolean, reflect: true },
   };
@@ -286,6 +302,8 @@ export class WatchforIgnore extends LitElement {
   declare t: Strings | undefined;
   /** 0.6.5: the words for a failing integration's choices. */
   declare g: GoneStrings | undefined;
+  /** 0.7: a line at the top of the menu (and its name): "Ignore this sensor in all watches (2)". */
+  declare caption: string;
   declare _busy: boolean;
   declare open: boolean;
 
@@ -293,6 +311,7 @@ export class WatchforIgnore extends LitElement {
     super();
     this.entryId = null;
     this.watchKey = "";
+    this.caption = "";
     this.index = 0;
     this._busy = false;
     this.open = false;
@@ -362,7 +381,8 @@ export class WatchforIgnore extends LitElement {
         aria-haspopup="menu" aria-expanded=${this.open ? "true" : "false"} @click=${this._toggle}>
         ${icon(ICONS.hide)}<span class="lbl">${t.ignore}</span>
       </button>
-      <div class="menu" popover="auto" role="menu" aria-label=${`${t.ignore}${t.colon}${this.item.name}`} @toggle=${this._toggled} @keydown=${this._keys}>
+      <div class="menu" popover="auto" role="menu" aria-label=${`${this.caption || t.ignore}${t.colon}${this.item.name}`} @toggle=${this._toggled} @keydown=${this._keys}>
+        ${this.caption ? html`<div class="mcap" aria-hidden="true">${this.caption}</div>` : nothing}
         ${choices.map(
           (c) => html`<button type="button" role="menuitem" class="mi" data-choice=${c.id} @click=${() => void this._choose(c)}>
             <span class="mt">${c.label}</span>${c.sub ? html`<span class="ms">${c.sub}</span>` : nothing}
@@ -428,6 +448,11 @@ export class WatchforIgnore extends LitElement {
         background: var(--card-background-color, var(--primary-background-color, #fff));
         color: var(--wf-text);
         box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+      }
+      .mcap {
+        padding: 6px 12px 4px;
+        font-size: var(--wf-fs-s);
+        color: var(--wf-text2);
       }
       .mi {
         display: flex;

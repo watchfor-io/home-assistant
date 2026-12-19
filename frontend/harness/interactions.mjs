@@ -25,14 +25,14 @@ async function open(view, extra = "") {
 }
 const firstCard = "watchfor-status-card >> nth=0";
 
-// 1) Acknowledge on the watch row (folded heartbeat incident) — admin
+// 1) Acknowledge on the home's row (0.7, one mode: a check's incident is the home monitor's) — admin
 {
   const page = await open("overview");
   const card = page.locator(firstCard);
   const headline = await card.locator(".headline").textContent();
   check("summary headline", /1 problem · 2 incidents open \(1 acknowledged\)/.test(headline ?? ""), headline ?? "");
   const btn = card.getByRole("button", { name: /Acknowledge: Garage battery/ });
-  check("acknowledge button on the watch row", (await btn.count()) === 1);
+  check("acknowledge button on the home's row", (await btn.count()) === 1);
   await btn.click();
   await page.waitForTimeout(900);
   const services = await page.evaluate(() => [...window.__wf.hassCache.values()][0].state.services);
@@ -60,6 +60,15 @@ const firstCard = "watchfor-status-card >> nth=0";
   const page = await open("states");
   const n = await page.locator("watchfor-status-card >> nth=-1").getByRole("button", { name: /^Acknowledge/ }).count();
   check("no acknowledge for non-admins", n === 0);
+  await page.close();
+}
+
+// 4b) 0.7: a connection limited to this home (or read-only): no Acknowledge, and one line says why
+for (const [access, why] of [["home_only", "The WatchFor connection can change only this home."], ["read", "The WatchFor connection is read-only."]]) {
+  const page = await open("overview", `&access=${access}`);
+  const card = page.locator(firstCard);
+  check(`${access}: no Acknowledge on the status card`, (await card.getByRole("button", { name: /^Acknowledge/ }).count()) === 0);
+  check(`${access}: one line says why`, (await card.locator(".access-note").count()) === 1 && ((await card.locator(".access-note").textContent()) ?? "").trim() === why, (await card.locator(".access-note").textContent()) ?? "");
   await page.close();
 }
 
@@ -98,6 +107,23 @@ const firstCard = "watchfor-status-card >> nth=0";
   const bars = await tile.locator("rect.day").count();
   check("30 uptime bars drawn", bars === 30, String(bars));
   await page.close();
+}
+
+// 7) 0.7: a monitor tile with an open incident and a limited connection: no Acknowledge, a lock says why
+{
+  const page = await open("tiles", "&access=home_only");
+  const booking = page.locator("watchfor-monitor-card >> nth=1");
+  check("limited tile: no Acknowledge", (await booking.getByRole("button", { name: /Acknowledge/ }).count()) === 0);
+  const lock = booking.locator(".incident .access-note");
+  check("limited tile: the lock says why", (await lock.getAttribute("title")) === "The WatchFor connection can change only this home.");
+  check("…a keyboard reaches it, read out as its words", (await lock.getAttribute("tabindex")) === "0" && (await lock.getAttribute("role")) === "img" && (await lock.getAttribute("aria-label")) === "The WatchFor connection can change only this home.");
+  await page.keyboard.press("Tab");
+  await lock.focus();
+  check("…with a ring when focused from the keyboard", await lock.evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).boxShadow !== "none"));
+  const full = await open("tiles");
+  check("full access tile: Acknowledge as before", (await full.locator("watchfor-monitor-card >> nth=1").getByRole("button", { name: /Acknowledge/ }).count()) === 1);
+  await page.close();
+  await full.close();
 }
 
 await browser.close();

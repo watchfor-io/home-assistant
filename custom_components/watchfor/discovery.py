@@ -222,6 +222,27 @@ def kind_label(lang: str, kind: str) -> str:
     return _label(lang, kind)
 
 
+# 0.7: a suggestion's name, as stored when its watch was made (in the
+# language of then), in every language → its kind.
+_DEFAULT_NAMES: Final = {
+    name: kind
+    for labels in _LABELS.values()
+    for kind, name in labels.items()
+    if not kind.startswith("found_")
+}
+
+
+def watch_name(hass: HomeAssistant, name: str) -> str:
+    """A watch's name as shown in Home Assistant (0.7).
+
+    A watch made from a suggestion keeps its name in the language of the
+    day it was made; shown in Home Assistant's language now. A name the
+    person typed stays as written (and WatchFor always gets the stored one).
+    """
+    kind = _DEFAULT_NAMES.get(name.strip())
+    return kind_label(describe.language(hass), kind) if kind else name
+
+
 def _search_text(
     hass: HomeAssistant, entry: er.RegistryEntry, areas: ar.AreaRegistry
 ) -> str:

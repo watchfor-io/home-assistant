@@ -44,6 +44,7 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.target import (
     TargetStateChangedData,
@@ -109,6 +110,7 @@ from .report import (
     KIND_INTEGRATION,
     KIND_REMOVED,
     KIND_REPAIR,
+    KIND_RESTARTS,
     KIND_STALE,
     KIND_STATE,
     KIND_THRESHOLD,
@@ -170,7 +172,7 @@ SKIP_PLATFORMS: Final = frozenset(
 # What a watch remembers across restarts (Home Assistant's storage).
 MEMORY_VERSION: Final = 1
 MEMORY_SAVE_DELAY: Final = 60
-MEMORY_WATCHES: Final = ("device_health", "system_health")
+MEMORY_WATCHES: Final = ("device_health", "system_health", "zigbee")
 # A battery's last known level stands in for a sensor that hasn't reported
 # since the restart, for this long.
 BATTERY_MEMORY_MAX: Final = timedelta(days=7)
@@ -394,6 +396,10 @@ class WatchResult:
     silent: bool = False
     # Waiting for a sensor: quiet, its monitor paused in WatchFor.
     waiting: bool = False
+    # 0.7 QA: failing only because every sensor it checks can't report (past
+    # the grace): WatchFor's "sensors gone" rule, never the watch's alarm;
+    # the card shows "can't check".
+    cant_only: bool = False
     # For the card only (never in WatchFor's summary, never a change worth a
     # report): sensors that can't report right now, not for long yet.
     note: str = field(default="", compare=False)
@@ -416,7 +422,13 @@ PENDING_NOTHING: Final = "nothing_to_check"
 PENDING_SCHEDULE: Final = "schedule"
 PENDING_ZIGBEE: Final = "zigbee_waiting"
 PENDING_GONE: Final = "sensors_gone"
+# 0.7, the card only (never in a report): "Home Assistant online" without a
+# home in WatchFor, so nothing watches it from outside.
+PENDING_NO_HOME: Final = "no_home"
+# 0.7 QA: the same while the home waits for a slot (WatchFor quiet).
+PENDING_WAITING_SLOT: Final = "waiting_for_slot"
 PENDING_REASONS: Final = (
+    PENDING_WAITING_SLOT,
     PENDING_STARTING,
     PENDING_FIRST_CHECK,
     PENDING_WAITING_SENSOR,
@@ -1696,7 +1708,19 @@ class DeviceHealthEvaluator(Evaluator):
             # integration behind, a removed device its entry, and only the
             # owner can retire them.
             stuck_parts.append(
+                # 0.7: Z-Wave JS that lost its server or stick reads like the
+                # Zigbee coordinator does (an outage, never a move).
                 describe.text(
+                    self.lang,
+                    "zwave_stuck",
+                    integration=failed.name,
+                    since=describe.text(
+                        self.lang, "since", time=describe.format_time(failed.since, now)
+                    ),
+                    count=count,
+                )
+                if failed.domain == ZWAVE_DOMAIN
+                else describe.text(
                     self.lang,
                     "entry_stuck",
                     integration=failed.name,
@@ -2008,12 +2032,22 @@ class DeviceHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
-        reason = describe.text(
-            self.lang,
-            "devices_ok",
-            devices=describe.plural(self.lang, "device", len(per_device)),
+        # Never "0 devices online": nothing counted (yet) says no number.
+        counted = (
+            [
+                describe.text(
+                    self.lang,
+                    "devices_ok",
+                    devices=describe.plural(self.lang, "device", len(per_device)),
+                )
+            ]
+            if per_device
+            else []
         )
-        return WatchResult(True, ". ".join([reason, *notes]), 0, tuple(items))
+        reason = ". ".join([*counted, *notes]) or describe.text(
+            self.lang, "nothing_to_check"
+        )
+        return WatchResult(True, reason, 0, tuple(items))
 
 
 # A repair counts once it has been open this long (reloads raise and clear
@@ -2033,6 +2067,37 @@ def _covers_nothing(_: str) -> bool:
 # "Restart required" (the Marketplace after an update, HACS, others) asks for
 # a restart; nothing is broken.
 RESTART_REQUIRED: Final = "restart_required"
+# 0.7: the Supervisor's "reboot required" (settings that need a reboot): told
+# as a line that doesn't count, as Home Assistant's own restart notice.
+REBOOT_REQUIRED: Final = "issue_system_reboot_required"
+# 0.7: the recorder stopped saving history: a problem once it lasts this long.
+NOT_RECORDING_AFTER: Final = timedelta(minutes=10)
+# 0.7: unexpected restarts this many within 24 hours are a warning.
+RESTARTS_WARN_AT: Final = 2
+ZWAVE_DOMAIN: Final = "zwave_js"
+
+
+def on_sd_card(hass: HomeAssistant) -> bool:
+    """Home Assistant OS on a Raspberry Pi: its storage is an SD card (mostly).
+
+    Container, Core, or a board that isn't a Pi: "storage".
+    """
+    if not is_hassio(hass):
+        return False
+    try:
+        from homeassistant.components.hassio import (  # noqa: PLC0415
+            get_os_info,
+        )
+
+        board = str((get_os_info(hass) or {}).get("board") or "")
+    except Exception:  # noqa: BLE001 - the Supervisor not ready, or no such field
+        return False
+    return board.startswith("rpi")
+
+
+def _no_restarts(_: datetime) -> list[datetime]:
+    """Nobody keeps count (a preview, a test): no unexpected restarts."""
+    return []
 
 
 def _restart_notice(issue: ir.IssueEntry) -> bool:
@@ -2086,6 +2151,10 @@ class SystemHealthEvaluator(Evaluator):
         # device health's only then; otherwise it counts here, as it did
         # before 0.6.5 (never nowhere).
         self.covers_entry: Callable[[str], bool] = _covers_nothing
+        # 0.7: the unexpected restarts of the last 24 hours (the manager's
+        # RestartTracker) and since when the recorder hasn't been recording.
+        self.recent_restarts: Callable[[datetime], list[datetime]] = _no_restarts
+        self._not_recording_since: datetime | None = None
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2227,6 +2296,21 @@ class SystemHealthEvaluator(Evaluator):
                 continue
             if issue.domain == DOMAIN or _restart_notice(issue):
                 continue
+            if issue.domain == "hassio" and issue.translation_key == REBOOT_REQUIRED:
+                # Listed, never counted (like Home Assistant's own notice).
+                items.append(
+                    ReportItem(
+                        kind=KIND_REPAIR,
+                        ok=True,
+                        name=integration_name(self.hass, "hassio"),
+                        id=issue.issue_id,
+                        state=describe.text(self.lang, "reboot_required"),
+                        icon="mdi:restart",
+                        integration="hassio",
+                        quiet=True,
+                    )
+                )
+                continue
             if starting:
                 # Also one from before the restart (its "created" is old).
                 held = True
@@ -2316,6 +2400,38 @@ class SystemHealthEvaluator(Evaluator):
                     items=describe.join_items(self.lang, sorted(failing)),
                 )
             )
+        if (recorder := self._recorder(now, starting)) is not None:
+            problems += 1
+            parts.append(describe.text(self.lang, "recorder_stopped"))
+            items.append(recorder)
+        restarts = self.recent_restarts(now)
+        if len(restarts) >= RESTARTS_WARN_AT:
+            if starting:
+                held = True
+            else:
+                problems += 1
+                # "SD card" only where it is one (HA OS on a Raspberry Pi).
+                sd = "_sd" if on_sd_card(self.hass) else ""
+                parts.append(
+                    describe.plural(
+                        self.lang, f"restarts_unexpected{sd}", len(restarts)
+                    )
+                )
+                items.append(
+                    ReportItem(
+                        kind=KIND_RESTARTS,
+                        ok=False,
+                        name="Home Assistant",
+                        state=describe.plural(
+                            self.lang, "restarts_item", len(restarts)
+                        ),
+                        since=min(restarts),
+                        # The card counts them ("2 unexpected restarts today").
+                        value=len(restarts),
+                        icon="mdi:restart-alert",
+                        detail=describe.text(self.lang, f"restarts_hint{sd}"),
+                    )
+                )
         if parts:
             return WatchResult(False, ". ".join(parts), problems, tuple(items))
         if held:
@@ -2333,7 +2449,46 @@ class SystemHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
-        return WatchResult(True, describe.text(self.lang, "system_ok"))
+        return WatchResult(
+            True, describe.text(self.lang, "system_ok"), items=tuple(items)
+        )
+
+    def _recorder(self, now: datetime, starting: bool) -> ReportItem | None:
+        """The recorder stopped saving history for 10 minutes (0.7).
+
+        Not while Home Assistant starts or the database is migrated (it
+        doesn't record then on purpose), nor without a recorder at all.
+        """
+        recording = True
+        if "recorder" in self.hass.config.components and not starting:
+            try:
+                from homeassistant.components.recorder import (  # noqa: PLC0415
+                    get_instance,
+                )
+                from homeassistant.components.recorder.util import (  # noqa: PLC0415
+                    async_migration_in_progress,
+                )
+
+                recording = async_migration_in_progress(self.hass) or bool(
+                    get_instance(self.hass).recording
+                )
+            except Exception:  # noqa: BLE001 - recorder not set up (yet)
+                recording = True
+        if recording:
+            self._not_recording_since = None
+            return None
+        since = self._not_recording_since = self._not_recording_since or now
+        if now - since < NOT_RECORDING_AFTER:
+            return None
+        return ReportItem(
+            kind=KIND_INTEGRATION,
+            ok=False,
+            name=integration_name(self.hass, "recorder"),
+            state=describe.text(self.lang, "recorder_not_recording"),
+            since=since,
+            icon="mdi:database-off",
+            integration="recorder",
+        )
 
 
 class ZigbeeEvaluator(Evaluator):
@@ -2356,6 +2511,25 @@ class ZigbeeEvaluator(Evaluator):
         self._seen_running: set[str] = set()
         self._down_since: dict[str, datetime] = {}
         self._state_unsub: CALLBACK_TYPE | None = None
+        # Since when the home has told WatchFor of this problem (QA final).
+        self.problem_since: Callable[[], datetime | None] = lambda: None
+
+    @override
+    def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Since when each coordinator has been down (0.7 QA: kept across restarts)."""
+        down = data.get("down_since")
+        self._down_since = {
+            str(key): when
+            for key, raw in (down.items() if isinstance(down, dict) else ())
+            if (when := dt_util.parse_datetime(str(raw))) is not None
+        }
+        return {"down_since": {k: v.isoformat() for k, v in self._down_since.items()}}
+
+    def _remember_down(self) -> None:
+        stored = {k: v.isoformat() for k, v in self._down_since.items()}
+        if self.memory.data.get("down_since") != stored:
+            self.memory.data["down_since"] = stored
+            self.memory.save()
 
     @override
     async def _async_subscribe(self) -> None:
@@ -2432,7 +2606,8 @@ class ZigbeeEvaluator(Evaluator):
             if status.online is None:
                 continue
             if status.online:
-                self._down_since.pop(coordinator.key, None)
+                if self._down_since.pop(coordinator.key, None) is not None:
+                    self._remember_down()
                 running.append(coordinator.name)
                 item(True, status.detail)
                 continue
@@ -2443,7 +2618,17 @@ class ZigbeeEvaluator(Evaluator):
                 )
                 item(False, status.detail)
                 continue
-            since = self._down_since.setdefault(coordinator.key, status.since or now)
+            # Since when it has been down, also across a restart (its state
+            # changed at the start, it didn't come back).
+            if coordinator.key not in self._down_since:
+                # The home's own record of the problem (kept through a restart
+                # and the start's hold) when older: never "since <restart>".
+                first = status.since or now
+                if (kept := self.problem_since()) is not None and kept < first:
+                    first = kept
+                self._down_since[coordinator.key] = first
+                self._remember_down()
+            since = self._down_since[coordinator.key]
             if now - since < COORDINATOR_GRACE:
                 running.append(coordinator.name)
                 item(True, status.detail, since)
@@ -2788,6 +2973,10 @@ class CustomEvaluator(Evaluator):
         # grace while Home Assistant starts; the manager adds it). A reload
         # adds nothing: the gone clock below survives it.
         self.missing_after = dt_util.utcnow()
+        # 0.7: when this evaluator began (setup, a reload): a sensor already
+        # unavailable before then (its clock kept across restarts) counts at
+        # once, the start's grace never hides it.
+        self.started = self.missing_after
         # When each named entity was first seen gone (the manager keeps it
         # across reloads and restarts in the entry's sensor memory).
         self.gone_since: dict[str, datetime] = {}
@@ -2807,8 +2996,22 @@ class CustomEvaluator(Evaluator):
         # Sensors without any state (their integration turned off): since when.
         # The manager keeps it across reloads.
         self.unavailable_since: dict[str, datetime] = {}
+        # 0.7: sensors whose last real reading was the alarm (since when, and
+        # what it said). While such a sensor can't report, the alarm stands: a
+        # leak sensor that reported wet, then went silent, is still a leak,
+        # never "sensors gone". The manager keeps it across restarts.
+        # (since, what it said, its reading in a word: "wet", "12 °C").
+        self.alarm: dict[str, tuple[datetime, str, str]] = {}
         # Unavailable, not for long enough yet to count (for the card).
         self.quiet: list[str] = []
+        # 0.7: can't report, its last reading the alarm (the alarm stands).
+        self.held: list[str] = []
+        # 0.7: sensors ignored while they can't report: for good, and until
+        # they report again (None) or until a time; the manager is told when
+        # a snooze ends (cant_check.py).
+        self.ignored_sensors: set[str] = set()
+        self.snoozed_sensors: dict[str, datetime | None] = {}
+        self.on_released: Callable[[list[str]], None] | None = None
         # What the area, floor, device, label or integration covered (the
         # manager keeps it). Sensors turned off with their integration stay
         # (they can't report); once it covers nothing else, the deleted ones
@@ -2816,11 +3019,6 @@ class CustomEvaluator(Evaluator):
         self.covered: set[str] = set()
         self.covered_gone: set[str] = set()
         self.covered_off: set[str] = set()
-        # Sensor groups: told about every state change of a watched entity
-        # (the values sender decides whether it is worth a delta).
-        self.on_entity_change: (
-            Callable[[str, State | None, State | None], None] | None
-        ) = None
         if spec.is_schedule:
             self.sends_keepalive = False
             self.tick_interval = None
@@ -2911,7 +3109,6 @@ class CustomEvaluator(Evaluator):
                 event.data.get("new_state"), event.data.get("old_state")
             )
             return
-        self._entity_changed(event)
         self._changed()
 
     @callback
@@ -2920,17 +3117,7 @@ class CustomEvaluator(Evaluator):
         if self.spec.is_schedule:
             self._maybe_occurrence(event.data["new_state"], event.data["old_state"])
             return
-        self._entity_changed(event)
         self._changed()
-
-    @callback
-    def _entity_changed(self, event: Event[Any]) -> None:
-        if self.on_entity_change is not None:
-            self.on_entity_change(
-                event.data["entity_id"],
-                event.data.get("new_state"),
-                event.data.get("old_state"),
-            )
 
     @callback
     def _maybe_occurrence(self, new: State | None, old: State | None) -> None:
@@ -3021,6 +3208,7 @@ class CustomEvaluator(Evaluator):
                 [],
             )
             self.quiet = []
+            self.held = []
             self.covered_gone, self.covered_off = set(), set()
             return WatchResult(
                 None,
@@ -3034,15 +3222,31 @@ class CustomEvaluator(Evaluator):
         self.missing = self._count_missing(absent, now)
         self.pending = sorted(absent - set(self.missing))
         self.disabled = sorted(e for e, s in status.items() if s == DISABLED)
-        checked = {e for e, s in status.items() if s in (PRESENT, STATUS_UNAVAILABLE)}
+        ignored = self._ignored_now(status, now)
+        checked = {
+            e
+            for e, s in status.items()
+            if s == PRESENT or (s == STATUS_UNAVAILABLE and e not in ignored)
+        }
         # "Bathroom leak sensor: wet": the sensor by its device's name.
         names = sensor_names(self.hass, checked, self.name_of)
         items: list[str] = []
         report: list[ReportItem] = []
         current: set[str] = set()
         cant: list[str] = []
+        # 0.7: what those say, apart from the watch's own problems: a sensor
+        # that can't report never reads as the alarm it watches for.
+        cant_items: list[str] = []
         # Unavailable, not long enough yet to count as "can't report".
         quiet: list[str] = []
+        # 0.7: can't report, its last reading the alarm: the alarm stands.
+        held: list[str] = []
+        # Ignored, turned off or no longer named: its held alarm goes with it.
+        # One not seen yet (a restart, its integration still loading) keeps it.
+        for entity_id in set(self.alarm) - set(status):
+            del self.alarm[entity_id]
+        for entity_id in set(self.alarm) & (set(ignored) | set(self.disabled)):
+            del self.alarm[entity_id]
         for entity_id in sorted(checked):
             state = self.hass.states.get(entity_id)
             item = self._check(entity_id, state, now, names[entity_id])
@@ -3063,12 +3267,22 @@ class CustomEvaluator(Evaluator):
                     self.unavailable_since[entity_id] = since
                 else:
                     since = self.unavailable_since.setdefault(entity_id, now)
+                if entity_id in self.alarm:
+                    # Its last reading was the alarm: that stands, at once and
+                    # for as long as it can't report ("…: wet — offline since
+                    # 14:02"); WatchFor keeps the alarm open, never "sensors gone".
+                    held.append(entity_id)
+                    items.append(
+                        self._held_text(entity_id, names[entity_id], since, now)
+                    )
+                    report.append(self._offline_item(entity_id, state, since))
+                    continue
                 if not self._cant_report_counts(since, now):
                     # Can't report yet, not long enough to count: not "OK".
                     quiet.append(entity_id)
                     continue
                 cant.append(entity_id)
-                items.append(
+                cant_items.append(
                     describe.text(
                         lang,
                         "item_cant_report",
@@ -3078,49 +3292,66 @@ class CustomEvaluator(Evaluator):
                         ),
                     )
                 )
-                report.append(
-                    private_item(
-                        kind=KIND_DEVICE, ok=False, name=self.name_of(entity_id)
-                    )
-                    if is_sensitive(self.hass, entity_id)
-                    else entity_item(
-                        self.hass,
-                        entity_id,
-                        kind=KIND_DEVICE,
-                        ok=False,
-                        name=self.name_of(entity_id),
-                        ha_state=state,
-                        state=STATE_UNAVAILABLE,
-                        since=since,
-                    )
+                report.append(self._offline_item(entity_id, state, since))
+                continue
+            if item is None and entity_id in self.alarm and self._no_reading(state):
+                # "unknown" is no reading (a Zigbee2MQTT or MQTT sensor after a
+                # restart, until it reports again): the alarm stands, as while
+                # it can't report. Only a real reading lets it go.
+                since = self.unavailable_since.setdefault(
+                    entity_id, state.last_changed if state is not None else now
                 )
+                held.append(entity_id)
+                items.append(self._held_text(entity_id, names[entity_id], since, now))
+                report.append(self._offline_item(entity_id, state, since))
                 continue
             if item is None:
                 self._since.pop(entity_id, None)
                 self.unavailable_since.pop(entity_id, None)
+                # A real reading that is fine: no alarm to hold any more.
+                self.alarm.pop(entity_id, None)
                 report.append(
                     self._report_item(entity_id, state, ok=True, name=names[entity_id])
                 )
                 continue
             current.add(entity_id)
-            since = self._since.setdefault(entity_id, _since_default(spec, state, now))
+            # Back from offline still in alarm: the same alarm, from when it
+            # began (never OK again for "for N minutes", then a new alarm).
+            held_since = self.alarm[entity_id][0] if entity_id in self.alarm else None
+            since = self._since.setdefault(
+                entity_id, held_since or _since_default(spec, state, now)
+            )
             if now - since < timedelta(minutes=spec.for_minutes):
+                self.alarm.pop(entity_id, None)
                 report.append(
                     self._report_item(entity_id, state, ok=True, name=names[entity_id])
                 )
                 continue
             items.append(item)
+            self.alarm[entity_id] = (since, item, self._last_reading(entity_id, state))
             report.append(
                 self._report_item(
                     entity_id, state, ok=False, since=since, name=names[entity_id]
                 )
             )
+        for entity_id in sorted(absent & set(self.alarm)):
+            # Gone from Home Assistant with its alarm on (deleted, or its
+            # integration dropping and re-adding it): the alarm stands until a
+            # real reading, or until the sensor is taken out of the watch.
+            since = self.unavailable_since.setdefault(entity_id, now)
+            held.append(entity_id)
+            items.append(
+                self._held_text(entity_id, self.name_of(entity_id), since, now)
+            )
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
-        for entity_id in set(self.unavailable_since) - set(cant) - set(quiet):
+        for entity_id in (
+            set(self.unavailable_since) - set(cant) - set(quiet) - set(held)
+        ):
             del self.unavailable_since[entity_id]
-        self.cant_report = cant
+        self.cant_report = cant + held
         self.quiet = quiet
+        self.held = held
         checked -= set(quiet)
         removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
         notes = self._notes(lang, cant)
@@ -3142,6 +3373,7 @@ class CustomEvaluator(Evaluator):
             and not self.pending
             and not self.disabled
             and not quiet
+            and not held
         ):
             # Every sensor it names is gone: nothing is protected here.
             reason = self.gone_reason(lang, every=True)
@@ -3164,7 +3396,7 @@ class CustomEvaluator(Evaluator):
                 gone_only=True,
                 severity=self.gone_all_mode,
             )
-        if not checked:
+        if not checked and not held:
             if quiet and not self.pending:
                 # Only sensors that can't report, not for long yet: undecided
                 # (what WatchFor was told last stands, also on the card).
@@ -3198,9 +3430,32 @@ class CustomEvaluator(Evaluator):
                 pending=PENDING_NOTHING,
             )
         gone = "some" if self.missing else ""
+        offline = (
+            describe.text(
+                lang,
+                "sensors_offline",
+                items=describe.join_items(lang, [self.name_of(e) for e in cant]),
+            )
+            if cant
+            else ""
+        )
+        if not items and cant and not checked - set(cant):
+            # 0.7: every sensor left can't report: it protects nothing. WatchFor
+            # hears it as "sensors gone" (its gone rule and severity, never the
+            # alarm's), "Bathroom leak sensor offline"; the card: can't check.
+            return WatchResult(
+                False,
+                ". ".join(filter(None, (offline, *notes))),
+                len(cant),
+                tuple(report) + removed,
+                gone=gone,
+                note=note,
+                pending=PENDING_UNAVAILABLE,
+                cant_only=True,
+            )
         if items:
             # "Bathroom leak sensor: wet · Kitchen leak sensor: wet · +2 more".
-            reason = describe.join_problems(lang, items)
+            reason = describe.join_problems(lang, items + cant_items)
             return WatchResult(
                 False,
                 ". ".join(filter(None, (reason, *notes))),
@@ -3220,25 +3475,59 @@ class CustomEvaluator(Evaluator):
                 severity=GONE_WARNING,
                 note=note,
             )
-        reason = describe.text(lang, "ok_entities", count=len(checked))
+        # The others still check (a sensor that can't report is said apart).
+        reason = describe.text(lang, "ok_entities", count=len(checked - set(cant)))
         return WatchResult(
             True,
-            ". ".join(filter(None, (reason, *notes))),
+            ". ".join(filter(None, (reason, offline, *notes))),
             0,
             tuple(report) + removed,
             gone=gone,
             note=note,
         )
 
-    def _cant_report_counts(self, since: datetime, now: datetime) -> bool:
-        """Unavailable long enough on end, outside a start or planned outage."""
+    def _ignored_now(self, status: Mapping[str, str], now: datetime) -> set[str]:
+        """Sensors ignored while they can't report (0.7).
+
+        A snooze ends when its sensor reports again or its time is up; the
+        manager is told, so it leaves the options too.
+        """
+        released = [
+            entity_id
+            for entity_id, until in self.snoozed_sensors.items()
+            if (now >= until if until is not None else status.get(entity_id) == PRESENT)
+        ]
+        for entity_id in released:
+            del self.snoozed_sensors[entity_id]
+        if released and self.on_released is not None:
+            self.on_released(released)
+        return self.ignored_sensors | set(self.snoozed_sensors)
+
+    def counting(self, now: datetime) -> bool:
+        """Outside a start or a planned outage: a sensor that can't report counts."""
         if self.hass.state is not CoreState.running or now < self.missing_after:
             return False
-        if self.quiet_until is not None and now < self.quiet_until:
-            return False
+        return self.quiet_until is None or now >= self.quiet_until
+
+    def _cant_report_counts(self, since: datetime, now: datetime) -> bool:
+        """Unavailable long enough on end, outside a start or planned outage.
+
+        A sensor unavailable since before this start (its clock is kept
+        across restarts) counts at once: the start never hides it.
+        """
         # Never longer than 15 minutes, whatever the watch's "for": a leak
         # sensor that can't report protects nothing.
-        return now - since >= UNAVAILABLE_GRACE
+        if now - since < UNAVAILABLE_GRACE:
+            return False
+        if self.counting(now):
+            return True
+        # Only the start's hold is cut short (never a planned outage, never
+        # Home Assistant stopping): unavailable since before this start.
+        return (
+            self.hass.state is CoreState.running
+            and (self.quiet_until is None or now >= self.quiet_until)
+            and since < self.started
+        )
 
     def _notes(self, lang: str, cant: list[str]) -> list[str]:
         """The side notes of a result: gone, turned off, can't report, an integration down."""
@@ -3348,6 +3637,82 @@ class CustomEvaluator(Evaluator):
             return []
         wait = max(GONE_GRACE, timedelta(minutes=self.spec.for_minutes))
         return sorted(e for e in absent if now - self.gone_since[e] >= wait)
+
+    def _held_text(
+        self, entity_id: str, name: str, since: datetime, now: datetime
+    ) -> str:
+        """A held alarm: "Bathroom leak sensor: wet when last seen · offline since 14:02".
+
+        Its last reading in its own words (wet, open, 12 °C), never just
+        "offline": a leak that went silent still reads as a leak.
+        """
+        last = self.alarm[entity_id][2]
+        return describe.text(
+            self.lang,
+            "item_alarm_last" if last else "item_alarm_held",
+            name=name,
+            last=last,
+            since=describe.text(
+                self.lang, "since", time=describe.format_time(since, now)
+            ),
+        )
+
+    def _no_reading(self, state: State | None) -> bool:
+        """No real reading: none, "unknown", or (a threshold watch) not a number.
+
+        Only a real reading lets a held alarm go: a freezer whose sensor says
+        "error" is no warmer or colder than before.
+        """
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return True
+        if self.spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
+            try:
+                float(state.state)
+            except ValueError:
+                return True
+        return False
+
+    def last_word(self, entity_id: str) -> str:
+        """A held alarm's reading in a word ("wet"), for the card; "" when private or not held."""
+        held = self.alarm.get(entity_id)
+        return held[2] if held else ""
+
+    def _last_reading(self, entity_id: str, state: State | None) -> str:
+        """What a sensor in alarm reads, in a word or two ("wet", "12 °C"); "" when private."""
+        spec = self.spec
+        if (
+            state is None
+            or is_sensitive(self.hass, entity_id)
+            or spec.attribute.casefold() in LOCATION_ATTRIBUTES
+        ):
+            return ""
+        if spec.condition in (CONDITION_ABOVE, CONDITION_BELOW):
+            unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            return f"{state.state} {unit}" if unit else state.state
+        if spec.condition == CONDITION_ATTRIBUTE_IS:
+            return str(state.attributes.get(spec.attribute, ""))
+        if spec.condition in (CONDITION_STATE_IS, CONDITION_STATE_NOT):
+            return describe.lower_state(describe.state_label(self.hass, state))
+        return ""
+
+    def _offline_item(
+        self, entity_id: str, state: State | None, since: datetime
+    ) -> ReportItem:
+        """A sensor that can't report, as WatchFor's report lists it."""
+        if is_sensitive(self.hass, entity_id):
+            return private_item(
+                kind=KIND_DEVICE, ok=False, name=self.name_of(entity_id)
+            )
+        return entity_item(
+            self.hass,
+            entity_id,
+            kind=KIND_DEVICE,
+            ok=False,
+            name=self.name_of(entity_id),
+            ha_state=state,
+            state=STATE_UNAVAILABLE,
+            since=since,
+        )
 
     def _report_item(
         self,

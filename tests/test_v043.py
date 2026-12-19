@@ -17,7 +17,6 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.watchfor.const import DOMAIN
-from custom_components.watchfor.values import build_item
 from custom_components.watchfor.watches import (
     MISSING_GRACE,
     CustomEvaluator,
@@ -31,8 +30,6 @@ from .conftest import (
     make_config_entry,
     setup_entry,
 )
-
-SALT = "0123456789abcdef0123456789abcdef"
 
 
 def _leak_sensor(hass: HomeAssistant, **entity: Any) -> tuple[MockConfigEntry, str]:
@@ -56,68 +53,6 @@ def _leak_sensor(hass: HomeAssistant, **entity: Any) -> tuple[MockConfigEntry, s
         .entity_id
     )
     return z2m, entity_id
-
-
-async def test_unavailable_leak_sensor_keeps_its_class(hass: HomeAssistant) -> None:
-    """Unavailable: class from the registry, values scope, the person's name."""
-    _, entity_id = _leak_sensor(hass, original_device_class="moisture")
-    hass.states.async_set(entity_id, "unavailable", {})
-    item = build_item(hass, entity_id, SALT)
-    assert item is not None
-    assert (item.device_class, item.scope, item.available) == (
-        "moisture",
-        "full",
-        False,
-    )
-    assert item.safety
-    # No state and no names in the registry: the device's name.
-    assert item.name == "Water leak detector 1"
-
-
-async def test_restored_state_keeps_its_class(hass: HomeAssistant) -> None:
-    """A restored placeholder (integration not started): class and name stay."""
-    _, entity_id = _leak_sensor(hass)
-    hass.states.async_set(
-        entity_id,
-        "unavailable",
-        {
-            "restored": True,
-            "device_class": "moisture",
-            "friendly_name": "Bathroom leak",
-        },
-    )
-    item = build_item(hass, entity_id, SALT)
-    assert item is not None
-    assert (item.device_class, item.name, item.scope) == (
-        "moisture",
-        "Bathroom leak",
-        "full",
-    )
-
-
-async def test_entity_gone_from_home_assistant(hass: HomeAssistant) -> None:
-    """No registry entry, no state: what a removed entry's settings kept, else as before."""
-    gone = build_item(hass, "binary_sensor.water_leak_old", SALT)
-    assert gone is not None
-    assert (gone.device_class, gone.name, gone.scope) == (
-        None,
-        "binary_sensor.water_leak_old",
-        "availability",
-    )
-    assert gone.key_from_entity_id
-    registry = er.async_get(hass)
-    _, entity_id = _leak_sensor(hass)
-    registry.async_update_entity(
-        entity_id, device_class="moisture", name="Kitchen leak"
-    )
-    registry.async_remove(entity_id)
-    removed = build_item(hass, entity_id, SALT)
-    assert removed is not None
-    assert (removed.device_class, removed.name, removed.scope) == (
-        "moisture",
-        "Kitchen leak",
-        "full",
-    )
 
 
 def _spec(*entity_ids: str) -> WatchSpec:
@@ -265,7 +200,7 @@ async def test_repairs_issue_and_card(
     runner = manager.runners[WATCH_KEY]
     issue_id = f"watch_missing_{entry.entry_id}_{WATCH_KEY}"
     freezer.tick(MISSING_GRACE + timedelta(seconds=1))
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
     assert issue is not None
     assert issue.is_fixable
@@ -281,7 +216,7 @@ async def test_repairs_issue_and_card(
     assert [g["name"] for g in payload["sensors_gone"]] == ["Gone leak"]
     assert payload["state"] == "failing"
     # Unchanged: not raised again.
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
 
     # The entity is back: the issue goes.
     hass.states.async_set("binary_sensor.gone_leak", "off")
@@ -293,19 +228,19 @@ async def test_repairs_issue_and_card(
     hass.states.async_remove("binary_sensor.gone_leak")
     manager = entry.runtime_data.heartbeats
     runner = manager.runners[WATCH_KEY]
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     freezer.tick(MISSING_GRACE + timedelta(seconds=1))
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
     hass.states.async_set("binary_sensor.gone_leak", "off")
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
     # A removed watch's issue goes at start; all go with the entry.
     hass.states.async_remove("binary_sensor.gone_leak")
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     freezer.tick(MISSING_GRACE + timedelta(seconds=1))
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     stale = f"watch_missing_{entry.entry_id}_watch_old"
     ir.async_create_issue(
         hass,

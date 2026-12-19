@@ -20,7 +20,7 @@ import {
   watchItem,
   type FilterOptions,
 } from "../src/model";
-import type { StatusPayload, WfMonitor } from "../src/types";
+import type { StatusPayload, WfMonitor, WfWatch } from "../src/types";
 
 const en = strings("en");
 const lt = strings("lt");
@@ -54,7 +54,7 @@ function payload(): StatusPayload {
           { id: "web", name: "Web server", status: "up", cpu_pct: 18 },
         ],
         watches: [
-          { id: "w1", name: "Garage battery", kind: "custom", state: "failing", reason: "12 %", monitor_id: "not-in-payload" },
+          { id: "w1", name: "Garage battery", kind: "custom", state: "failing", reason: "12 %" },
           { id: "w2", name: "Backups", kind: "preset", state: "ok" },
         ],
       },
@@ -100,11 +100,12 @@ describe("classification", () => {
     expect(hostItem("e", { id: "h", name: "x", status: "offline", cpu_pct: 99 }).severity).toBe("problem");
     expect(hostItem("e", { id: "h", name: "x", status: "up", cpu_pct: 40 }).severity).toBe("ok");
   });
-  it("watch links to its monitor for taps", () => {
-    const mons = new Map([["mm", m({ id: "mm", entity_id: "binary_sensor.x", dashboard_url: "https://x" })]]);
-    const w = watchItem("e", { id: "w", name: "W", state: "failing", monitor_id: "mm" }, mons);
+  it("a watch taps to its own binary sensor; it has no monitor or incident of its own (0.7, one mode)", () => {
+    const w = watchItem("e", { id: "w", name: "W", state: "failing", entity_id: "binary_sensor.watchfor_w" });
     expect(w.severity).toBe("problem");
-    expect(w.entityId).toBe("binary_sensor.x");
+    expect(w.entityId).toBe("binary_sensor.watchfor_w");
+    expect(w.url).toBeNull();
+    expect(itemIncident(w)).toBeNull();
   });
 });
 
@@ -139,35 +140,32 @@ describe("collect + filter", () => {
   });
 });
 
-describe("watch ↔ heartbeat monitor folding", () => {
+describe("one mode (0.7): a watch and a heartbeat monitor are two things", () => {
   const p: StatusPayload = {
     entries: [
       {
         entry_id: "e",
         monitors: [
           m({ id: "web", name: "Website" }),
-          m({ id: "hb", name: "HA demo · Backups", type: "heartbeat", status: "degraded", open_incident: { id: 5, title: "Run failed" } }),
+          m({ id: "home", name: "Maple Street", type: "home", status: "up", open_incident: { id: 5, title: "Backups" } }),
         ],
-        watches: [{ id: "w", name: "Backups", state: "failing", monitor_id: "hb" }],
+        watches: [{ id: "w", name: "Backups", state: "failing" }],
       },
     ],
   };
-  it("hides the heartbeat monitor and carries its incident on the watch", () => {
+  it("lists every monitor (the home's too, with its incidents) beside the watches", () => {
     const items = collectItems(p, ALL);
-    expect(items.map((i) => i.name)).toEqual(["Website", "Backups"]);
+    expect(items.map((i) => i.name)).toEqual(["Website", "Maple Street", "Backups"]);
     const w = items.find((i) => i.kind === "watches");
-    expect(w && itemIncident(w)?.id).toBe(5);
+    expect(w && itemIncident(w)).toBeNull();
     const s = summarize(items, p, { tagsOrTypesFiltered: false }, en);
     expect(s.headline).toBe("1 problem · 1 incident open");
-    expect(applyStatusFilter(items, "incidents").map((i) => i.name)).toEqual(["Backups"]);
+    expect(applyStatusFilter(items, "incidents").map((i) => i.name)).toEqual(["Maple Street"]);
   });
-  it("keeps the monitor when watches are not shown", () => {
-    expect(collectItems(p, { ...ALL, show: ["monitors"] }).map((i) => i.name)).toEqual(["Website", "HA demo · Backups"]);
-  });
-  it("a recovered watch with an open incident still needs attention", () => {
+  it("an OK watch is OK: no incident of its own keeps it amber", () => {
     const q = structuredClone(p);
     q.entries[0]!.watches![0]!.state = "ok";
-    expect(collectItems(q, ALL).find((i) => i.kind === "watches")?.severity).toBe("warning");
+    expect(collectItems(q, ALL).find((i) => i.kind === "watches")?.severity).toBe("ok");
   });
   it("heartbeats have no response time", () => {
     expect(hasResponseTime(m({ id: "x", type: "heartbeat" }))).toBe(false);
@@ -232,15 +230,13 @@ describe("sections (folding + paging)", () => {
     expect(s.remainingKind).toBe("attention");
   });
   it("0.6.4: a folded watch waiting for a sensor isn't 'waiting for first check'", () => {
-    const none = new Map();
     const items = [
-      watchItem("e", { id: "a", name: "Smoke alarm", state: "unknown", waiting: true } as never, none),
-      watchItem("e", { id: "b", name: "Door open", state: "unknown", paused_in_watchfor: true } as never, none),
-      watchItem("e", { id: "c", name: "New one", state: "unknown" } as never, none),
-      watchItem("e", { id: "d", name: "Water", state: "ok" } as never, none),
+      watchItem("e", { id: "a", name: "Smoke alarm", state: "unknown", waiting: true } as never),
+      watchItem("e", { id: "c", name: "New one", state: "unknown" } as never),
+      watchItem("e", { id: "d", name: "Water", state: "ok" } as never),
     ];
     const s = buildSection("watches", items, 0, ui, "problems_first");
-    expect(s.folded).toEqual({ ok: 1, paused: 1, neutral: 1, waiting: ["Smoke alarm"], total: 4 });
+    expect(s.folded).toEqual({ ok: 1, paused: 0, neutral: 1, waiting: ["Smoke alarm"], unwatched: [], total: 3 });
   });
   it("max_rows 0 always folds", () => {
     const s = buildSection("monitors", many(3), 0, ui, "problems_first");
@@ -308,6 +304,45 @@ describe("summary", () => {
     const items = collectItems(p, ALL);
     expect(summarize(items, p, { tagsOrTypesFiltered: false }, en).headline).toBe("2 problems · 4 incidents open (1 acknowledged)");
     expect(summarize(items, p, { tagsOrTypesFiltered: true }, en).headline).toBe("2 problems · 2 incidents open (1 acknowledged)");
+  });
+  it("one thing needing attention: the headline is the thing itself (QA)", () => {
+    const p: StatusPayload = { entries: [{ entry_id: "e", monitors: [m({ id: "a", name: "Shop API", status: "degraded" }), m({ id: "b" })] }] };
+    const s = summarize(collectItems(p, ALL), p, { tagsOrTypesFiltered: false }, en);
+    expect(s.tone).toBe("warning");
+    expect(s.headline).toBe("Shop API degraded");
+    expect(s.issues).toEqual([]);
+  });
+  it("an alarm held while its sensor can't report says what it read (QA safety), never 'failing'", async () => {
+    const { heldLine } = await import("../src/cant-check");
+    const { cantCheckStrings } = await import("../src/cant-check-i18n");
+    const p: StatusPayload = {
+      entries: [
+        {
+          entry_id: "e",
+          watches: [
+            {
+              id: "water",
+              name: "Water leak",
+              kind: "custom",
+              state: "failing",
+              severity: "critical",
+              alarm_offline: [{ entity_id: "binary_sensor.a", name: "Bathroom leak sensor", since: "2026-12-19T07:07:00Z", last: "wet" }],
+            },
+          ],
+        },
+      ],
+    };
+    const items = collectItems(p, ALL);
+    const lower = (x: string | null) => (x ? x.charAt(0).toLowerCase() + x.slice(1) : null);
+    const held = (i: { w: WfWatch }) => lower(heldLine(i.w, cantCheckStrings("en"), () => "07:07"));
+    const s = summarize(items, p, { tagsOrTypesFiltered: false, held }, en);
+    expect(s.issues.map((x) => x.replace(/\u00a0/g, " "))).toEqual(["Water leak: wet when last seen · offline since 07:07"]);
+    // Without the wording (an older caller): as before.
+    expect(summarize(items, p, { tagsOrTypesFiltered: false }, en).issues).toEqual(["Water leak failing"]);
+    // German, the card's own colon and words.
+    const de = strings("de");
+    const heldDe = (i: { w: WfWatch }) => lower(heldLine(i.w, cantCheckStrings("de"), () => "07:07"));
+    expect(summarize(items, p, { tagsOrTypesFiltered: false, held: heldDe }, de).issues[0]?.replace(/\u00a0/g, " ")).toBe(`Water leak${de.colon}zuletzt: wet · offline seit 07:07`);
   });
   it("lists at most three issues", () => {
     const p: StatusPayload = { entries: [{ entry_id: "e", monitors: Array.from({ length: 5 }, (_, i) => m({ id: `${i}`, name: `S${i}`, status: "down" })) }] };
@@ -479,17 +514,11 @@ describe("Automate… (device automations from the detail dialog)", () => {
 describe("a failing watch is red only when WatchFor treats it as critical", () => {
   it("colours by severity", async () => {
     const { watchItem } = await import("../src/model");
-    const none = new Map();
-    const w = (severity: string | undefined, extra: Record<string, unknown> = {}) => watchItem("e", { id: "x", name: "X", state: "failing", severity, monitor_id: "hb", ...extra } as never, none);
+    const w = (severity: string | undefined) => watchItem("e", { id: "x", name: "X", state: "failing", severity } as never);
     expect(w("warning").severity).toBe("warning");
     expect(w("critical").severity).toBe("problem");
     // Older integrations send no severity: red, as before.
     expect(w(undefined).severity).toBe("problem");
-    // Its WatchFor monitor is down, or an unacknowledged critical incident: red anyway.
-    const down = new Map([["hb", { id: "hb", name: "hb", status: "down" }]]);
-    expect(watchItem("e", { id: "x", name: "X", state: "failing", severity: "warning", monitor_id: "hb" } as never, down as never).severity).toBe("problem");
-    const crit = new Map([["hb", { id: "hb", name: "hb", status: "degraded", open_incident: { id: 1, acknowledged: false, severity: "critical" } }]]);
-    expect(watchItem("e", { id: "x", name: "X", state: "failing", severity: "warning", monitor_id: "hb" } as never, crit as never).severity).toBe("problem");
-    expect(watchItem("e", { id: "x", name: "X", state: "ok", severity: "warning" } as never, none).severity).toBe("ok");
+    expect(watchItem("e", { id: "x", name: "X", state: "ok", severity: "warning" } as never).severity).toBe("ok");
   });
 });

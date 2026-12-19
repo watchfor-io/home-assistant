@@ -1237,6 +1237,244 @@ S["issues"]["screenshot_refused"] = {
         "WatchFor davė Home Assistant {monitor} ekrano nuotraukos nuorodą, kuri nėra WatchFor saugykloje ({host}), todėl Home Assistant jos neatvėrė ir toliau rodo paskutinę nuotrauką. Šis pranešimas dings, kai įsikels nauja ekrano nuotrauka."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "Procesorius"},
+        "host_memory": {"name": "Atmintis"},
+        "host_disk": {"name": "Diskas"},
+        "host_disk_free": {"name": "Laisva vieta diske"},
+        "host_database": {"name": "Duomenų bazės dydis"},
+    }
+)
+
+# 0.7.0: one mode. Home Assistant connects to WatchFor only as a home: no
+# monitor per watch, no claim, nothing deleted or re-created per watch.
+S["config"]["step"]["api_key"]["description"] = (
+    "Sukurkite raktą WatchFor: [Settings → API keys]({keys_url}). {scopes}\n\nNeturite WatchFor paskyros? [Susikurkite nemokamą]({signup_url})."
+)
+S["config"]["step"]["access"] = {
+    "title": "Ką Home Assistant gali keisti WatchFor?",
+    "description": "Tai galėsite pakeisti vėliau per Konfigūruoti (prisijungsite iš naujo).",
+    "menu_options": {
+        "access_write": "Skaityti + rašyti (rekomenduojama)",
+        "access_home_only": "Skaityti + tik šie namai",
+        "access_read": "Tik skaityti",
+    },
+    "menu_option_descriptions": {
+        "access_write": "Šie namai, jūsų monitoriai, incidentai ir priežiūra: incidentus perimkite ir monitorius pristabdykite iš Home Assistant.",
+        "access_home_only": "Mažiausiai teisių: Home Assistant keičia tik šiuos namus. Incidentus perimkite ir monitorius pristabdykite WatchFor.",
+        "access_read": "Jūsų monitoriai Home Assistant, bet be namų WatchFor: iš išorės šių namų niekas nestebi.",
+    },
+}
+S["config"]["error"].pop("plan_limit")
+for _key in ("created", "created_partial", "created_waiting"):
+    S["config"]["create_entry"].pop(_key)
+S["config"]["create_entry"]["created_no_home"] = (
+    "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama, todėl WatchFor kol kas nestebi šių namų iš išorės. Jūsų patikros tikrinamos Home Assistant, o pastaba Nustatymai › Taisymai praneš, kai tai pasikeis; Home Assistant kartą per dieną paklausia WatchFor.\n\nDar sukurta:\n{created}\n\n[Atverti WatchFor]({dashboard_url}). [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
+)
+S["config"]["create_entry"]["created_read_only"] = (
+    "Jūsų WatchFor monitoriai dabar yra Home Assistant. Su tik skaitymo ryšiu WatchFor šių namų iš išorės nestebi.\n\n[Atverti WatchFor]({dashboard_url}). [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**."
+)
+S["config"]["step"]["reauth_confirm"]["description"] = (
+    "Baigėsi organizacijos {organization} prisijungimo prie WatchFor galiojimas. Prisijunkite iš naujo, kad monitoriai Home Assistant būtų atnaujinami. (Home Assistant tuo metu ir toliau siuntė ataskaitas WatchFor.)"
+)
+S["options"]["step"]["watch_confirm"]["description"] = (
+    "**{preview}**\n\nŠiuo metu tikrinama: {count}. Išsaugojus ji bus įtraukta į šių namų patikras WatchFor."
+)
+S["options"]["step"]["watch_confirm_private"]["description"] = (
+    "**{preview}**\n\nŠiuo metu tikrinama: {count}. Išsaugojus ji bus įtraukta į šių namų patikras WatchFor.\n\n🔒 Ši patikra apima asmenį, telefoną ar vietos jutiklį. WatchFor sužino tik tai, kad taisyklė suveikė, – niekada, kur kas nors yra."
+)
+S["options"]["step"]["presets"]["data"].pop("remove_mode")
+S["options"]["step"]["presets"]["data_description"].pop("remove_mode")
+for _key in ("silence_minutes",):
+    S["options"]["step"]["advanced"]["data"].pop(_key)
+    S["options"]["step"]["advanced"]["data_description"].pop(_key)
+S["options"]["step"]["advanced"]["data_description"]["extra_tags"] = (
+    "Pridedama prie patikrų iš išorės, kurias sukuria šis Home Assistant, pvz., kelių namų grupavimui."
+)
+S["options"]["step"]["advanced"]["data_description"]["remove_mode"] = (
+    "Kas nutinka šiems namams ir patikroms iš išorės WatchFor."
+)
+S["options"]["step"]["gone"]["description"] = (
+    "Jutiklis gali dingti iš Home Assistant: pašalinus prietaisą, pakeitus integraciją (ZHA → Zigbee2MQTT), pervadinus subjektą. Pervadintą jutiklį patikra seka savaime; kitais atvejais pasirinkite čia.\n\nNamų ataskaita nurodo dingusius jutiklius, kol pakeisite jutiklį, pašalinsite jį iš patikros arba leisite patikrai laukti jutiklio (tada WatchFor ji pristabdoma, istorija išsaugoma). Pasirinkus „Tik Home Assistant pranešimas“, patikra iš karto laukia jutiklio, o skiltyje „Taisymai“ jūsų paklausiama, ką daryti.\n\n{home_note}"
+)
+S["options"]["step"]["init"]["menu_options"]["access"] = "Prieiga"
+S["options"]["step"]["init"]["menu_option_descriptions"]["access"] = (
+    "Ką Home Assistant gali keisti WatchFor: skaityti + rašyti, tik šie namai arba tik skaityti."
+)
+S["options"]["step"]["access"] = {
+    "title": "Prieiga",
+    "description": "Dabar: **{current}**. Norėdami pakeisti, prisijunkite prie WatchFor iš naujo ir pasirinkite prieigą ten. Pateikite, kad pradėtumėte.",
+}
+S["options"]["abort"]["reauth_started"] = (
+    "Home Assistant prašo vėl prisijungti prie WatchFor: atverkite pranešimą Nustatymuose."
+)
+S["options"]["error"].pop("plan_limit")
+S["options"]["error"].pop("forbidden")
+S["options"]["error"].pop("cannot_connect")
+S["selector"]["watch_action"]["options"] = {
+    "edit": "Keisti",
+    "fix_sensors": "Sutvarkyti dingusius jutiklius",
+    "remove": "Pašalinti",
+}
+S["selector"]["remove_mode"]["options"] = {
+    "delete": "Ištrinti namus ir jų sukurtas patikras",
+    "pause": "Pristabdyti namus (išsaugoti istoriją)",
+    "keep": "Palikti veikiančius",
+}
+for _key in (
+    "plan_limit",
+    "heartbeat_failed",
+    "heartbeat_missing",
+    "home_claim_blocked",
+):
+    S["issues"].pop(_key)
+_waiting = S["issues"]["watch_waiting"]["fix_flow"]["step"]["init"]
+_waiting["description"] = (
+    "Visi patikros „{watch}“ jutikliai dingo iš Home Assistant, todėl ji laukia jutiklio: niekas netikrinama, WatchFor ji pristabdyta, istorija išsaugota."
+)
+_waiting["menu_options"] = {
+    "pick": "Pasirinkti jutiklį…",
+    "keep_waiting": "Toliau laukti (be priminimų)",
+    "remove": "Pašalinti patikrą",
+}
+_waiting["menu_option_descriptions"]["pick"] = (
+    "Nuo šiol patikra tikrins jį; WatchFor ji vėl veiks."
+)
+S["issues"]["new_sensor"]["fix_flow"]["step"]["init"]["description"] = (
+    "`{entity_id}` atrodo kaip tas pats prietaisas, kurio laukia patikra. Naudoti jį? Patikra pradės jį tikrinti, o WatchFor ji vėl veiks."
+)
+S["issues"]["sensor_back"]["fix_flow"]["step"]["init"]["description"] = (
+    "`{entity_id}` yra būtent tas jutiklis, kurio laukia patikra, ir jis vėl yra Home Assistant. Vėl jį tikrinti? Patikra pradės jį tikrinti, o WatchFor ji vėl veiks."
+)
+S["issues"]["home_waiting_for_slot"] = {
+    "title": "Jūsų WatchFor namai laukia laisvos vietos",
+    "description": "Organizacijos {organization} WatchFor plane nėra laisvos vietos namams, todėl WatchFor kol kas šių namų nestebi. Atlaisvinkite vietą arba pakeiskite planą; namai pradės veikti patys.",
+}
+S["issues"]["home_unmerged"] = {
+    "title": "Šie namai pašalinti iš WatchFor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Vėl pridėti šiuos namus prie WatchFor?",
+                "description": "{organization} namai pašalinti iš WatchFor, todėl jų iš išorės niekas nestebi. Pateikite, kad pridėtumėte juos vėl, arba ignoruokite, kad liktų nepridėti.",
+            }
+        },
+        "abort": {"failed": "Nepavyko: {error}"},
+    },
+}
+S["issues"]["home_too_many_checks"] = {
+    "title": "Patikros, nesiunčiamos WatchFor: {count}",
+    "description": "WatchFor namai turi daugiausia {limit} patikrų. Šios patikros viršija ribą ir nesiunčiamos WatchFor, todėl jų iš išorės niekas nestebi: {watches}.\n\nPašalinkite arba sujunkite patikras per Konfigūruoti, kad jos būtų siunčiamos.",
+}
+S["issues"]["homes_unavailable"] = {
+    "title": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama",
+    "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama, todėl WatchFor šių namų iš išorės nestebi. Jūsų patikros vis tiek tikrinamos Home Assistant, o jūsų monitoriai veikia toliau.\n\nKol ji taps prieinama, naudokite WatchFor for Home Assistant 0.6.x. Home Assistant kartą per dieną vėl paklausia WatchFor; ši pastaba dings, kai namai bus sukurti.",
+}
+
+# 0.7.0: sensor groups are gone (they needed a monitor per watch). Sensor
+# values no longer go to WatchFor; Home Assistant judges those watches and
+# reports problems in the home's report.
+S["options"]["step"]["init"]["menu_options"].pop("sensor_groups")
+S["options"]["step"]["init"]["menu_option_descriptions"].pop("sensor_groups")
+S["options"]["step"].pop("sensor_groups")
+S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
+S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
+
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama",
+    "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama, todėl WatchFor apie šias patikras jūsų neįspės. Kol ji taps prieinama, likite su 0.6.x – 0.7.0 sustabdo senus monitorius kiekvienai patikrai, ir jie imtų įspėti.\n\nJūsų patikros vis tiek tikrinamos Home Assistant, o jūsų monitoriai veikia toliau. Home Assistant kartą per dieną vėl paklausia WatchFor; ši pastaba dings, kai namai bus sukurti.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama, todėl WatchFor apie šias patikras jūsų neįspės. Kol ji taps prieinama, likite su 0.6.x – 0.7.0 sustabdo senus monitorius kiekvienai patikrai, ir jie imtų įspėti. Kai tai pasikeis, pasakys pastaba skiltyje Nustatymai › Taisymai.\n\nDar sukurta:\n{created}\n\n[Atidaryti WatchFor]({dashboard_url}). [Kas iškeliauja iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
+)
+S["issues"]["home_blocked"] = {
+    "title": "Šis WatchFor ryšys negali pridėti šių namų",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Prisijungti prie WatchFor iš naujo?",
+                "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nTaip būna, kai prisijungęs narys nėra savininkas ar administratorius, kai raktas tik skaitymui arba kai rakto „tik šie namai“ sukurtas kitam Home Assistant. Patvirtinkite ir prisijunkite iš naujo (arba įklijuokite naują raktą) kaip savininkas ar administratorius. Home Assistant taip pat kartą per dieną paklausia dar kartą.",
+            }
+        },
+        "abort": {"failed": "Nepavyko: {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor atsisakė pridėti šiuos namus: šis prisijungimas ar raktas negali pridėti namų (narys, kuris nėra savininkas ar administratorius, raktas tik skaitymui arba „tik šie namai“ raktas, sukurtas kitam Home Assistant). Prisijunkite kaip savininkas ar administratorius arba naudokite naują raktą."
+)
+
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "Funkcija WatchFor Homes dar neprieinama",
+    "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali.\n\nSąranką galite baigti dabar: Home Assistant kartą per dieną paklausia WatchFor ir prideda šiuos namus, kai funkcija Homes taps prieinama.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor negali pridėti šių namų",
+    "description": "WatchFor atsisakė pridėti šiuos namus: {reason}\n\nTaip būna, kai prisijungęs narys nėra savininkas ar administratorius, kai raktas tik skaitymui arba kai „tik šie namai“ raktas sukurtas kitam Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Baigti be namų (Nustatymai › Taisymai pasiūlys prisijungti iš naujo)",
+        "refused_back": "Grįžti ir prisijungti kaip savininkas ar administratorius",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus",
+    "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nPrisijunkite iš naujo kaip organizacijos savininkas ar administratorius arba įklijuokite skaitymo ir rašymo raktą. Tuo metu jūsų patikros Home Assistant veikia toliau.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Home Assistant kartą per dieną paklausia WatchFor ir prideda šiuos namus, kai funkcija Homes taps prieinama; tuo metu tai primena pastaba skiltyje Nustatymai › Taisymai."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Šių namų WatchFor nėra: WatchFor atsisakė juos pridėti ({reason}). Jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Skiltyje Nustatymai › Taisymai galėsite prisijungti iš naujo kaip savininkas ar administratorius; Home Assistant taip pat kartą per dieną paklausia dar kartą."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama",
+    "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali.\n\nHome Assistant kartą per dieną vėl paklausia WatchFor; ši pastaba dings, kai namai bus sukurti.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus: atidarykite [WatchFor skiltyje Nustatymai › Įrenginiai ir paslaugos]({url}) ir ten užbaikite prisijungimą. Ši pastaba dings, kai namai bus pridėti."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "Organizacijos {organization} namai pašalinti iš WatchFor, todėl jų niekas nestebi iš išorės. Patvirtinkite, kad pridėtumėte juos iš naujo. Jei norite jų nepridėti, uždarykite šį langą ir skiltyje Nustatymai › Taisymai šios pastabos ⋮ meniu pasirinkite **Ignoruoti**."
+)
+
+# QA final: Reconnect never starts Home Assistant's re-authentication (its
+# own "Authentication expired" note): a key is pasted in the fix flow; a
+# sign-in is changed with the entry's Reconfigure.
+_flow = S["issues"]["home_blocked"]["fix_flow"]
+_first = _flow["step"]["init"]["description"].split("\n\n", 1)[0]
+_flow["step"]["init"] = {
+    "title": S["config"]["step"]["reauth_home"]["title"],
+    "description": _first
+    + "\n\n"
+    + "Įklijuokite organizacijos savininko ar administratoriaus skaitymo ir rašymo API raktą. Tada Home Assistant iškart vėl paklaus WatchFor.",
+    "data": {"api_key": S["config"]["step"]["api_key"]["data"]["api_key"]},
+}
+_flow["error"] = {
+    "invalid_auth": S["config"]["error"]["invalid_auth"],
+    "cannot_connect": S["config"]["error"]["cannot_connect"],
+    "wrong_organization": S["config"]["abort"]["wrong_organization"],
+    "read_only": "Šis raktas skirtas tik skaitymui. Sukurkite skaitymo ir rašymo raktą kaip savininkas ar administratorius.",
+}
+_flow["abort"].pop("reconnect_started")
+_flow["abort"]["reconnect_reconfigure"] = (
+    "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus: atidarykite [WatchFor skiltyje Nustatymai › Įrenginiai ir paslaugos]({url}), pasirinkite ⋮ › **Perkonfigūruoti** ir prisijunkite kaip organizacijos savininkas ar administratorius."
+)
+S["config"]["step"].pop("reauth_home")
 
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():

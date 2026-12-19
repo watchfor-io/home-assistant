@@ -221,9 +221,7 @@ export const statusCardStyles = css`
     letter-spacing: -0.012em;
     line-height: 1.2;
     color: var(--ha-card-header-color, var(--wf-text));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .brand .logomark {
     width: 20px;
@@ -280,6 +278,20 @@ export const statusCardStyles = css`
   .stale .icon {
     width: 16px;
     height: 16px;
+  }
+  /* 0.7: a limited connection says once why Acknowledge is missing. */
+  .access-note {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 8px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+  }
+  .access-note .icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
   }
   .sections {
     padding: 4px 0 8px;
@@ -382,17 +394,13 @@ export const statusCardStyles = css`
     font-size: var(--wf-fs-m);
     font-weight: var(--wf-fw-medium);
     color: var(--wf-text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     line-height: 1.35;
   }
   .secondary {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     line-height: 1.4;
   }
   .secondary .lead {
@@ -500,9 +508,7 @@ export const statusCardStyles = css`
   .incident .itext {
     flex: 1;
     min-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .incident .since {
     color: var(--wf-text2);

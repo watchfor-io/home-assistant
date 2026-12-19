@@ -1,14 +1,15 @@
 /*
  * Sensors a watch names that left Home Assistant (integration 0.5.0): what happened, in plain words, and the same three
  * fixes everywhere — Replace… (the best match first, one click), Remove from this watch, Wait for a sensor. Also a watch
- * that waits for a sensor, one paused in WatchFor, sensors turned off and sensors that can't report.
+ * that waits for a sensor, sensors turned off and sensors that can't report.
  * Administrators get the buttons; everyone gets the explanation.
  */
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { goneStrings, type GoneStrings } from "./gone-i18n";
-import { confirmIn } from "./confirm";
-import { navigate, toast } from "./ha";
+import { languageOf, navigate, toast } from "./ha";
+import { cantCheckStrings } from "./cant-check-i18n";
+import { clockTime } from "./format";
 import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
 import type { HomeAssistant, WfCandidate, WfGoneSensor, WfWatch } from "./types";
@@ -17,7 +18,7 @@ type Action = "replace" | "remove" | "wait";
 
 /** Whether a watch has anything for this element to show. */
 export function hasGoneFacts(w: WfWatch): boolean {
-  return !!(w.sensors_gone?.length || w.waiting || w.paused_in_watchfor || w.sensors_off?.length || w.cant_report?.length);
+  return !!(w.sensors_gone?.length || w.waiting || w.sensors_off?.length || w.cant_report?.length || w.cant_check?.length);
 }
 
 /** "Kitchen leak isn't running…" lines: one per integration that keeps sensors from reporting. */
@@ -107,7 +108,8 @@ export class WatchforGone extends LitElement {
    */
   async pickFirst(): Promise<boolean> {
     const w = this.watch;
-    const first = w?.waiting_for?.[0]?.entity_id ?? w?.sensors_gone?.[0]?.entity_id;
+    // 0.7: or the first sensor of a watch that can't check (its sensors unavailable).
+    const first = w?.waiting_for?.[0]?.entity_id ?? w?.sensors_gone?.[0]?.entity_id ?? w?.cant_check?.[0]?.entity_id;
     if (!first || !this._admin) return false;
     if (this._picking !== first) void this._pick(first);
     await this.updateComplete;
@@ -115,24 +117,6 @@ export class WatchforGone extends LitElement {
     box?.scrollIntoView({ block: "nearest" });
     box?.querySelector<HTMLElement>("button")?.focus();
     return !!box;
-  }
-
-  /** Resume a watch's monitor someone paused in WatchFor (0.6.5: the same as in Ignored & paused). */
-  private async _resume(): Promise<void> {
-    const w = this.watch;
-    if (!this.hass || !w?.monitor_id || this._busy) return;
-    const g = this._g;
-    const ok = await confirmIn(this.renderRoot, { title: g.resumeTitle(w.name), body: g.resumeBody, confirm: g.resume, cancel: g.cancel });
-    if (!ok) return;
-    this._busy = "resume";
-    try {
-      await this.hass.callService("watchfor", "resume_monitor", { monitor_id: w.monitor_id, ...(this.entryId ? { config_entry_id: this.entryId } : {}) });
-      toast(this, g.saved);
-    } catch (err) {
-      toast(this, `${g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
-    } finally {
-      this._busy = "";
-    }
   }
 
   private async _pick(entityId: string, all = false): Promise<void> {
@@ -207,12 +191,6 @@ export class WatchforGone extends LitElement {
     const waitingFor = w.waiting_for ?? [];
     const lines = cantReportLines(w, g);
     return html`<div class="gone ${this.compact ? "compact" : ""}">
-      ${w.paused_in_watchfor
-        ? html`<div class="box tone-neutral">${icon(ICONS.paused)}<div class="grow"><div class="bt">${g.pausedTitle}</div><div class="note">${g.pausedBody}</div>
-            ${this._admin && w.monitor_id
-              ? html`<div class="acts"><button class="btn outline sm" ?disabled=${!!this._busy} @click=${() => void this._resume()}>${g.resume}</button></div>`
-              : nothing}</div></div>`
-        : nothing}
       ${w.waiting
         ? html`<div class="box tone-neutral">${icon(ICONS.pending)}<div class="grow">
             <div class="bt">${g.waitingTitle}</div>
@@ -235,6 +213,18 @@ export class WatchforGone extends LitElement {
         </div></div>`,
       )}
       ${lines.map((l) => html`<div class="box tone-warning">${icon(ICONS.devices)}<div class="note">${l}</div></div>`)}
+      ${(w.cant_check ?? []).map((x) => {
+        // 0.7: a sensor that can't report while the watch can't check: since when, and another sensor in its place.
+        const time = clockTime(x.since ?? null, this.hass?.locale) ?? "";
+        return html`<div class="box tone-${w.safety ? "warning" : "neutral"}">${icon("mdi:access-point-network-off")}<div class="grow">
+          <div class="note">${cantCheckStrings(languageOf(this.hass)).sensorSince(x.name, time)}</div>
+          ${this._admin
+            ? html`<div class="acts"><button class="btn outline sm" ?disabled=${!!this._busy} aria-expanded=${this._picking === x.entity_id ? "true" : "false"}
+                @click=${() => (this._picking === x.entity_id ? (this._picking = "") : this._pick(x.entity_id))}>${g.replace}</button></div>
+                ${this._picking === x.entity_id ? this._picker(x.entity_id, x.name) : nothing}`
+            : nothing}
+        </div></div>`;
+      })}
       ${gone.length && !this.compact
         ? html`<a class="note hint" href=${repairsPath(w)} @click=${(ev: Event) => {
             ev.preventDefault();

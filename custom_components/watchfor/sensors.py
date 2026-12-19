@@ -478,27 +478,28 @@ class SensorMemory:
     ``snapshots``: entity id → snapshot (kept while any watch names it).
     ``gone``: watch key → entity id → when it was first seen gone (ISO).
     ``notified``: "watch key|entity id" pairs already told in a notification.
-    ``rules``: watch key → the severity its "Run Failed" rule was set to for
-    gone sensors (cleared once it is back at the watch's own severity).
-    ``open``: watch keys whose open WatchFor incident is only about gone
-    sensors (it is closed before any real problem is reported).
     ``covered``: watch key → the entities its area, device, label or
     integration covered (a deleted one stays gone, not silently dropped).
     ``unavailable``: watch key → entity id → since when it can't report.
+    ``alarm``: watch key → entity id → its last real reading, when that was
+    the alarm (0.7): ``{"since": ISO, "text": "Bathroom leak sensor: wet",
+    "last": "wet"}`` (``last``: the reading in a word or two, for "wet when
+    last seen"; empty for a private sensor).
+    While the sensor can't report the alarm stands, also after a restart.
     """
 
     def __init__(self, hass: HomeAssistant, entry_id: str | None) -> None:
         """Without an entry id it lives in memory only (tests, previews)."""
+        self._hass = hass
         self._store: Store[dict[str, Any]] | None = (
             Store(hass, STORE_VERSION, store_key(entry_id)) if entry_id else None
         )
         self.snapshots: dict[str, dict[str, Any]] = {}
         self.gone: dict[str, dict[str, str]] = {}
         self.notified: set[str] = set()
-        self.rules: dict[str, str] = {}
-        self.open: set[str] = set()
         self.covered: dict[str, list[str]] = {}
         self.unavailable: dict[str, dict[str, str]] = {}
+        self.alarm: dict[str, dict[str, dict[str, str]]] = {}
         self.loaded = False
 
     async def async_load(self) -> None:
@@ -524,12 +525,6 @@ class SensorMemory:
         notified = data.get("notified")
         if isinstance(notified, list):
             self.notified = {str(x) for x in notified}
-        rules = data.get("rules")
-        if isinstance(rules, dict):
-            self.rules = {str(k): str(v) for k, v in rules.items()}
-        opened = data.get("open")
-        if isinstance(opened, list):
-            self.open = {str(x) for x in opened}
         covered = data.get("covered")
         if isinstance(covered, dict):
             self.covered = {
@@ -544,16 +539,30 @@ class SensorMemory:
                 for k, v in unavailable.items()
                 if isinstance(v, dict)
             }
+        alarm = data.get("alarm")
+        if isinstance(alarm, dict):
+            self.alarm = {
+                str(k): {
+                    str(e): {
+                        "since": str(a["since"]),
+                        "text": str(a.get("text") or ""),
+                        "last": str(a.get("last") or ""),
+                    }
+                    for e, a in v.items()
+                    if isinstance(a, dict) and a.get("since")
+                }
+                for k, v in alarm.items()
+                if isinstance(v, dict)
+            }
 
     def _data(self) -> dict[str, Any]:
         return {
             "snapshots": self.snapshots,
             "gone": self.gone,
             "notified": sorted(self.notified),
-            "rules": self.rules,
-            "open": sorted(self.open),
             "covered": self.covered,
             "unavailable": self.unavailable,
+            "alarm": self.alarm,
         }
 
     @callback
@@ -561,6 +570,14 @@ class SensorMemory:
         """Save a little later (changes are batched)."""
         if self._store is not None:
             self._store.async_delay_save(self._data, STORE_SAVE_DELAY)
+
+    @callback
+    def save_now(self) -> None:
+        """Write at once (a held alarm begins or ends)."""
+        if self._store is not None:
+            self._hass.async_create_task(
+                self._store.async_save(self._data()), "watchfor: save held alarms"
+            )
 
     async def async_remove(self) -> None:
         """Delete what was saved (the entry is removed); nothing is written later."""
@@ -637,6 +654,37 @@ class SensorMemory:
         if changed:
             self.save()
 
+    def alarm_facts(self, key: str) -> dict[str, tuple[datetime, str, str]]:
+        """A watch's sensors whose last real reading was the alarm: since when, what it said, its word."""
+        out: dict[str, tuple[datetime, str, str]] = {}
+        for entity_id, raw in (self.alarm.get(key) or {}).items():
+            if (when := dt_util.parse_datetime(raw.get("since", ""))) is not None:
+                out[entity_id] = (when, raw.get("text", ""), raw.get("last", ""))
+        return out
+
+    @callback
+    def set_alarm(
+        self, key: str, alarm: Mapping[str, tuple[datetime, str, str]]
+    ) -> None:
+        """Store a watch's held alarms (only when they changed)."""
+        raw = {
+            e: {"since": t.isoformat(), "text": text, "last": last}
+            for e, (t, text, last) in alarm.items()
+        }
+        before = self.alarm.get(key) or {}
+        if raw == before:
+            return
+        if raw:
+            self.alarm[key] = raw
+        else:
+            self.alarm.pop(key, None)
+        # A hold that begins or ends is written at once: a crash right after
+        # a leak is seen must not lose it. Anything else waits for the batch.
+        if set(raw) != set(before):
+            self.save_now()
+        else:
+            self.save()
+
     @callback
     def drop_covered(self, pairs: Iterable[tuple[str, str]]) -> bool:
         """Stop expecting these (watch key, entity id) of an empty area or device."""
@@ -657,30 +705,17 @@ class SensorMemory:
         """Drop what no watch names any more."""
         entities = set(keep_entities)
         watches = set(keep_watches)
-        before = (
-            len(self.snapshots),
-            len(self.gone),
-            len(self.notified),
-            len(self.rules),
-        )
+        before = (len(self.snapshots), len(self.gone), len(self.notified))
         # In place: evaluators hold these very dicts.
         for key in set(self.snapshots) - entities:
             del self.snapshots[key]
         for key in set(self.gone) - watches:
             del self.gone[key]
         self.notified = {n for n in self.notified if n.partition("|")[0] in watches}
-        for key in set(self.rules) - watches:
-            del self.rules[key]
-        self.open &= watches
-        for store in (self.covered, self.unavailable):
+        for store in (self.covered, self.unavailable, self.alarm):
             for key in set(store) - watches:
                 del store[key]
-        if before != (
-            len(self.snapshots),
-            len(self.gone),
-            len(self.notified),
-            len(self.rules),
-        ):
+        if before != (len(self.snapshots), len(self.gone), len(self.notified)):
             self.save()
 
 

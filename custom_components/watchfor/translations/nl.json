@@ -20,7 +20,7 @@
       },
       "api_key": {
         "title": "Plak je API-sleutel",
-        "description": "Maak een sleutel aan in WatchFor: [Settings → API keys]({keys_url}). Kies de scope **Read + write**, zodat Home Assistant zijn heartbeat-monitors kan aanmaken en incidenten kan bevestigen.\n\nGeen WatchFor-account? [Maak er gratis een aan]({signup_url}).",
+        "description": "Maak een sleutel aan in WatchFor: [Settings → API keys]({keys_url}). {scopes}\n\nGeen WatchFor-account? [Maak er gratis een aan]({signup_url}).",
         "data": {
           "api_key": "API-sleutel"
         },
@@ -105,7 +105,7 @@
       },
       "reauth_confirm": {
         "title": "Opnieuw aanmelden bij WatchFor",
-        "description": "De WatchFor-aanmelding voor {organization} is verlopen. Meld je opnieuw aan om de monitors in Home Assistant actueel te houden. (Home Assistant is intussen gewoon heartbeats naar WatchFor blijven sturen.)"
+        "description": "De WatchFor-aanmelding voor {organization} is verlopen. Meld je opnieuw aan om de monitors in Home Assistant actueel te houden. (Home Assistant is intussen gewoon aan WatchFor blijven rapporteren.)"
       },
       "watched": {
         "title": "Bijna klaar",
@@ -143,6 +143,32 @@
           "share_names": "Meldingen noemen de sensor, ruimte en batterijstand: ‘Lekkage keuken: nat’.",
           "private_names": "Alleen problemen en aantallen verlaten je huis. Je eigen bewakingen heten ‘Watch 1’, ‘Watch 2’ …"
         }
+      },
+      "access": {
+        "title": "Wat mag Home Assistant in WatchFor wijzigen?",
+        "description": "Je kunt dit later wijzigen via Configureren (je meldt je dan opnieuw aan).",
+        "menu_options": {
+          "access_write": "Lezen + schrijven (aanbevolen)",
+          "access_home_only": "Lezen + alleen dit huis",
+          "access_read": "Alleen lezen"
+        },
+        "menu_option_descriptions": {
+          "access_write": "Dit huis, je monitors, incidenten en onderhoud: bevestigen en pauzeren vanuit Home Assistant.",
+          "access_home_only": "Minste toegang: Home Assistant wijzigt alleen dit huis. Incidenten bevestig je en monitors pauzeer je in WatchFor.",
+          "access_read": "Je monitors in Home Assistant, maar geen huis in WatchFor: niets bewaakt dit huis van buitenaf."
+        }
+      },
+      "homes_unavailable": {
+        "title": "WatchFor Homes is nog niet beschikbaar",
+        "description": "WatchFor Homes is nog niet beschikbaar voor {organization} – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.\n\nJe kunt de installatie nu afronden: Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is."
+      },
+      "home_refused": {
+        "title": "WatchFor kan dit huis niet toevoegen",
+        "description": "WatchFor weigerde dit huis toe te voegen: {reason}\n\nDat gebeurt bij de aanmelding van een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” die voor een andere Home Assistant is gemaakt.",
+        "menu_options": {
+          "refused_finish": "Afronden zonder huis (Instellingen › Reparaties biedt aan opnieuw te verbinden)",
+          "refused_back": "Terug en verbinden als eigenaar of beheerder"
+        }
       }
     },
     "progress": {
@@ -153,7 +179,6 @@
       "invalid_server": "Gebruik een https://-adres (gewoon http alleen voor een server op deze computer).",
       "invalid_auth": "Die sleutel werkt niet. Controleer of je de hele sleutel hebt gekopieerd en of hij niet is ingetrokken.",
       "cannot_connect": "Kan WatchFor niet bereiken. Controleer de internetverbinding van Home Assistant en probeer het opnieuw.",
-      "plan_limit": "Daarvoor zijn {needed} monitors nodig, maar je abonnement heeft er nog {free_slots} vrij. Vink een paar items uit of upgrade je abonnement.",
       "unknown": "Er ging iets onverwachts mis. Probeer het opnieuw.",
       "homes_busy": "WatchFor is nu even druk (te veel verzoeken). Wacht een moment en druk opnieuw op Verzenden: er is niets dubbel ingesteld."
     },
@@ -177,13 +202,13 @@
       "oauth_implementation_unavailable": "Aanmelden met WatchFor is nu niet beschikbaar. Gebruik in plaats daarvan een API-sleutel."
     },
     "create_entry": {
-      "created": "WatchFor bewaakt nu je huis. Aangemaakt in WatchFor:\n{created}\n\nMeldingen gaan naar dezelfde plek als je WatchFor-notificaties (standaard e-mail). In het [WatchFor-dashboard]({dashboard_url}) kun je Slack, Telegram, Discord, ntfy of een ander kanaaltype toevoegen (16 typen in totaal). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_partial": "WatchFor bewaakt nu je huis. Aangemaakt in WatchFor:\n{created}\n\nNiet aangemaakt:\n{failed}\n\nMeldingen gaan naar dezelfde plek als je WatchFor-notificaties (standaard e-mail). In het [WatchFor-dashboard]({dashboard_url}) kun je Slack, Telegram, Discord, ntfy of een ander kanaaltype toevoegen (16 typen in totaal). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
       "default": "WatchFor is verbonden.",
       "created_home_more": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nOok aangemaakt:\n{created}\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
       "created_home": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_waiting": "Alle huizen van je abonnement zijn in gebruik, dus voorlopig heeft elke bewaking zoals vroeger een eigen WatchFor-monitor:\n{created}\n\nZodra er een huis vrij is (verwijder er een in WatchFor › Huizen of kies een groter abonnement), worden ze vanzelf één huis. Tot die tijd staat er een melding onder Instellingen › Reparaties. [Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_home_paused": "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat ([huis openen]({home_url})). Tot dan herinnert Instellingen › Reparaties je eraan.\n\n[Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken."
+      "created_home_paused": "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat ([huis openen]({home_url})). Tot dan herinnert Instellingen › Reparaties je eraan.\n\n[Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_no_home": "WatchFor Homes is nog niet beschikbaar voor je organisatie – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is; intussen zegt een melding onder Instellingen › Reparaties dat.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_read_only": "Je WatchFor-monitors staan nu in Home Assistant. Met een alleen-lezen-verbinding bewaakt WatchFor dit huis niet van buitenaf.\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_home_blocked": "Dit huis staat niet in WatchFor: WatchFor weigerde het toe te voegen ({reason}). Je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Onder Instellingen › Reparaties kun je opnieuw verbinden als eigenaar of beheerder; Home Assistant vraagt het ook één keer per dag opnieuw.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
     }
   },
   "options": {
@@ -193,24 +218,24 @@
         "menu_options": {
           "add_watch": "Bewaking toevoegen",
           "manage_watches": "Bewakingen wijzigen of verwijderen",
-          "sensor_groups": "Sensorgroepen: WatchFor beoordeelt",
           "presets": "Ingebouwde bewakingen (online, back-ups, apparaten, systeem, Zigbee)",
           "devices": "Apparaatstatus en Zigbee",
           "monitors": "Monitors in Home Assistant",
           "ai": "AI-assistenten verbinden",
           "advanced": "Geavanceerde instellingen",
-          "gone": "Als sensoren verdwijnen"
+          "gone": "Als sensoren verdwijnen",
+          "access": "Toegang"
         },
         "menu_option_descriptions": {
           "add_watch": "Van buitenaf een melding als er thuis iets mis is — een lek, een deur die openstaat, een te warme vriezer.",
           "manage_watches": "De regel van een bewaking wijzigen of de bewaking verwijderen.",
-          "sensor_groups": "Bewakingen die WatchFor beoordeelt aan de hand van je sensorwaarden, en welke sensoren Home Assistant verstuurt.",
           "presets": "De kant-en-klare bewakingen aan- of uitzetten.",
           "devices": "Welke integraties Apparaatstatus bewaakt, welke restanten genegeerd worden, Zigbee-coördinatoren.",
           "monitors": "Welke WatchFor-monitors hier apparaten worden, en het dashboard in de zijbalk.",
           "ai": "Vraag een AI-assistent ‘Wat ligt er plat?’ of laat hem incidenten bevestigen.",
           "advanced": "Tijden, drempels, genegeerde apparaten en wat er gebeurt bij verwijderen.",
-          "gone": "Wat een bewaking doet als een sensor wordt verwijderd, hernoemd of opnieuw gekoppeld."
+          "gone": "Wat een bewaking doet als een sensor wordt verwijderd, hernoemd of opnieuw gekoppeld.",
+          "access": "Wat Home Assistant in WatchFor mag wijzigen: lezen + schrijven, alleen dit huis of alleen lezen."
         }
       },
       "add_watch": {
@@ -290,15 +315,11 @@
       },
       "watch_confirm": {
         "title": "Klopt dit?",
-        "description": "**{preview}**\n\nDeze bewaking omvat op dit moment {count}. Bij opslaan wordt één WatchFor-monitor aangemaakt."
+        "description": "**{preview}**\n\nDeze bewaking omvat op dit moment {count}. Bij opslaan komt ze bij de controles van dit huis in WatchFor."
       },
       "watch_confirm_private": {
         "title": "Klopt dit?",
-        "description": "**{preview}**\n\nDeze bewaking omvat op dit moment {count}. Bij opslaan wordt één WatchFor-monitor aangemaakt.\n\n🔒 Deze bewaking omvat een persoon, een telefoon of een locatiesensor. WatchFor hoort alleen dat aan de regel is voldaan — nooit waar iemand is."
-      },
-      "sensor_groups": {
-        "title": "Sensorgroepen: WatchFor beoordeelt",
-        "description": "WatchFor beoordeelt deze bewakingen met de sensorgroepen die in WatchFor zijn ingesteld (waterlek, rook, batterijen, offline apparaten …). Home Assistant verstuurt de waarden van de genoemde sensoren — om de paar minuten, en wijzigingen bij lekkage, rook, gas en CO meteen — en beoordeelt deze bewakingen niet meer zelf. Elke naam opent de regels van die bewaking in WatchFor.\n\n{watches}\n\nPer sensor verstuurd: naam, entiteit-ID (tenzij uitgezet bij Geavanceerde instellingen), ruimte, type, waarde of status, eenheid en wanneer die veranderde. Bewegings-, bezettings- en aanwezigheidssensoren en andere sensoren zonder zinvolle waarde: alleen of ze online zijn. Nooit verstuurd: attributen, personen, telefoons, plaatsen. [Wat je huis verlaat]({privacy_url})"
+        "description": "**{preview}**\n\nDeze bewaking omvat op dit moment {count}. Bij opslaan komt ze bij de controles van dit huis in WatchFor.\n\n🔒 Deze bewaking omvat een persoon, een telefoon of een locatiesensor. WatchFor hoort alleen dat aan de regel is voldaan — nooit waar iemand is."
       },
       "manage_watches": {
         "title": "Bewaking wijzigen of verwijderen",
@@ -314,16 +335,14 @@
           "backups": "Back-ups",
           "device_health": "Apparaatstatus",
           "system_health": "Systeemstatus",
-          "zigbee": "Zigbee-coördinator",
-          "remove_mode": "Als je er een uitzet"
+          "zigbee": "Zigbee-coördinator"
         },
         "data_description": {
           "alive": "Waarschuwt je binnen enkele minuten van buitenaf als Home Assistant, de stroom of het internet uitvalt. Een geplande herstart geeft nooit een melding.",
           "backups": "Waarschuwt als een automatische back-up mislukt of er 3 dagen lang geen enkele is gelukt. Vereist automatische back-ups (Instellingen › Systeem › Back-ups).",
           "device_health": "Waarschuwt als apparaten wegvallen of een batterij bijna leeg is (grenzen onder Geavanceerde instellingen).",
           "system_health": "Waarschuwt als updates 2 weken wachten, er reparaties openstaan of een integratie niet laadt.",
-          "zigbee": "Eén melding als de Zigbee2MQTT-bridge of ZHA 2 minuten stilvalt; Apparaatstatus somt dan niet elk Zigbee-apparaat op.",
-          "remove_mode": "Wat er gebeurt met de WatchFor-monitor van een bewaking die je uitzet."
+          "zigbee": "Eén melding als de Zigbee2MQTT-bridge of ZHA 2 minuten stilvalt; Apparaatstatus somt dan niet elk Zigbee-apparaat op."
         }
       },
       "devices": {
@@ -398,9 +417,7 @@
           "assist_actions": "Assist mag wijzigingen aanbrengen",
           "voice_acknowledge": "Spraak mag incidenten bevestigen",
           "report_ok_items": "Gezonde sensoren opnemen in rapporten",
-          "send_entity_ids": "Entiteit-ID's meesturen met de sensorwaarden",
           "poll_interval": "WatchFor controleren elke",
-          "silence_minutes": "Waarschuwen als Home Assistant stil is gedurende",
           "restart_grace_minutes": "Een geplande herstart mag duren tot",
           "unavailable_minutes": "Een apparaat telt als weg na",
           "include_unknown": "Ook ‘onbekend’ tellen als weg",
@@ -419,9 +436,7 @@
           "assist_actions": "Laat een AI-assistent incidenten bevestigen, onderhoud starten en bewakingen instellen als een beheerder van Home Assistant daarom vraagt. Hij vraagt het eerst, maar tekst uit WatchFor kan hem misleiden, dus zet dit alleen aan als je het nodig hebt. Uit: hij kan WatchFor alleen lezen.",
           "voice_acknowledge": "Spraakassistenten weten niet wie er praat, dus standaard kunnen ze WatchFor alleen lezen. Zet dit aan om ze ook incidenten te laten bevestigen — verder niets.",
           "report_ok_items": "Elk rapport aan WatchFor noemt de bewaakte sensoren met een probleem; staat dit aan, dan ook de sensoren die in orde zijn (naam, ruimte, status), tot 10 KB. Uit: alleen problemen en aantallen.",
-          "send_entity_ids": "Alleen voor bewakingen die WatchFor beoordeelt (sensorgroepen): de rapporten bevatten de entiteit-ID van elke sensor (bijv. binary_sensor.kitchen_leak), handig voor support. Uit: alleen een sleutel die niet te herleiden is (namen worden nog steeds verstuurd).",
           "poll_interval": "Hoe vaak Home Assistant WatchFor om nieuws vraagt (elke 60 s ≈ 1–2 verzoeken per minuut).",
-          "silence_minutes": "De bewaking ‘Home Assistant online’ waarschuwt als WatchFor zo lang niets hoort. Met deze instellingen en je abonnement waarschuwt WatchFor na ongeveer {alive_detect} min zonder contact.",
           "restart_grace_minutes": "Een geplande herstart opent een onderhoudsvenster van deze duur, zodat er geen melding komt.",
           "unavailable_minutes": "Apparaatstatus telt een apparaat als weg als het zo lang niet beschikbaar blijft.",
           "include_unknown": "Sommige integraties tonen ‘onbekend’ in plaats van ‘niet beschikbaar’ als een apparaat weg is.",
@@ -430,8 +445,8 @@
           "exclude_devices": "Tellen nooit mee voor Apparaatstatus — bijvoorbeeld een apparaat dat je bewust hebt losgekoppeld.",
           "update_days": "Systeemstatus waarschuwt als een update langer wacht.",
           "backup_max_age_hours": "De bewaking ‘Back-ups’ waarschuwt als de laatste geslaagde automatische back-up ouder is.",
-          "extra_tags": "Worden toegevoegd aan elke WatchFor-monitor die deze Home Assistant aanmaakt, bijvoorbeeld om meerdere huizen te groeperen.",
-          "remove_mode": "Wat er gebeurt met de WatchFor-monitors die deze Home Assistant heeft aangemaakt.",
+          "extra_tags": "Worden toegevoegd aan de controles van buitenaf die deze Home Assistant aanmaakt, bijvoorbeeld om meerdere huizen te groeperen.",
+          "remove_mode": "Wat er met dit huis en de controles van buitenaf in WatchFor gebeurt.",
           "battery_critical": "Een batterij op of onder deze waarde is kritiek: WatchFor meldt het meteen. Mag niet hoger zijn dan de grens voor bijna lege batterijen.",
           "battery_critical_safety": "Hetzelfde voor batterijen van lek-, rook-, gas- en deursensoren die een veiligheidsbewaking dekt: die waarschuwen eerder.",
           "private_mode": "Rapporten bevatten alleen problemen en aantallen: geen namen van sensoren, apparaten of ruimtes, geen entiteit-ID’s, geen batterijpercentages, en je eigen bewakingen heten ‘Watch 1’, ‘Watch 2’ … Een melding zegt dan ‘Waterlek · 1 sensor reports a problem’, en welke het is zie je in Home Assistant."
@@ -440,7 +455,7 @@
       },
       "gone": {
         "title": "Als sensoren verdwijnen",
-        "description": "Een sensor kan uit Home Assistant verdwijnen: een apparaat verwijderd, een integratie vervangen (ZHA → Zigbee2MQTT), een entiteit hernoemd. Een hernoemde sensor wordt vanzelf gevolgd; voor de andere gevallen kies je hier.\n\nEen incident werkt als een taak: het blijft open tot je de sensor vervangt, uit de bewaking verwijdert of de bewaking op een sensor laat wachten. Het incident in WatchFor oplossen telt als ‘Wachten op een sensor’: de bewaking wacht dan stil, met haar WatchFor-monitor gepauzeerd. Met ‘Alleen een melding in Home Assistant’ wacht de bewaking meteen op een sensor, en Reparaties vraagt je wat je wilt doen.\n\n{home_note}",
+        "description": "Een sensor kan uit Home Assistant verdwijnen: een apparaat verwijderd, een integratie vervangen (ZHA → Zigbee2MQTT), een entiteit hernoemd. Een hernoemde sensor wordt vanzelf gevolgd; voor de andere gevallen kies je hier.\n\nHet rapport van het huis noemt de verdwenen sensoren tot je de sensor vervangt, uit de bewaking verwijdert of de bewaking op een sensor laat wachten (haar controle is dan in WatchFor gepauzeerd, de geschiedenis blijft bewaard). Met ‘Alleen een melding in Home Assistant’ wacht de bewaking meteen op een sensor, en Reparaties vraagt je wat je wilt doen.\n\n{home_note}",
         "data": {
           "gone_all": "Alle sensoren van een bewaking zijn weg",
           "gone_some": "Sommige sensoren van een bewaking zijn weg",
@@ -476,14 +491,15 @@
         "data": {
           "replacement": "Nieuwe sensor"
         }
+      },
+      "access": {
+        "title": "Toegang",
+        "description": "Nu: **{current}**. Om dit te wijzigen meld je je opnieuw aan bij WatchFor en kies je daar de toegang. Verstuur om te beginnen."
       }
     },
     "error": {
       "attribute_private": "Locatie-attributen (breedtegraad, adres, …) kunnen niet worden bewaakt — die zouden je huis verlaten.",
       "target_required": "Kies minstens één entiteit, apparaat, ruimte, verdieping, label of integratie.",
-      "plan_limit": "Je WatchFor-abonnement heeft geen vrije monitor meer. Verwijder een bewaking of upgrade je abonnement.",
-      "forbidden": "WatchFor weigerde: deze sleutel of dit account kan geen monitors aanmaken (schrijfrechten nodig).",
-      "cannot_connect": "Kan WatchFor niet bereiken. Probeer het opnieuw.",
       "critical_above_low": "Een kritieke grens mag niet hoger zijn dan de grens voor bijna lege batterijen.",
       "safety_below_critical": "De grens voor veiligheidssensoren mag niet lager zijn dan de kritieke grens."
     },
@@ -493,7 +509,8 @@
       "mcp_failed": "Kon de aanmelding niet voorbereiden: {error}",
       "not_loaded": "WatchFor draait nu niet (controleer de verbinding), dus bewakingen kunnen niet worden gewijzigd.",
       "nothing_gone": "Niets te herstellen: de sensoren zijn terug, of de bewaking is gewijzigd.",
-      "failed": "Kon de bewaking niet wijzigen: {error}"
+      "failed": "Kon de bewaking niet wijzigen: {error}",
+      "reauth_started": "Home Assistant vraagt je om je opnieuw aan te melden bij WatchFor: open de melding in Instellingen."
     }
   },
   "selector": {
@@ -553,16 +570,14 @@
     "watch_action": {
       "options": {
         "edit": "Wijzigen",
-        "remove_delete": "Verwijderen en ook de WatchFor-monitor ervan verwijderen",
-        "remove_pause": "Verwijderen en de WatchFor-monitor pauzeren (geschiedenis blijft)",
-        "remove_keep": "Verwijderen, WatchFor-monitor behouden",
-        "fix_sensors": "Ontbrekende sensoren herstellen"
+        "fix_sensors": "Ontbrekende sensoren herstellen",
+        "remove": "Verwijderen"
       }
     },
     "remove_mode": {
       "options": {
-        "delete": "De aangemaakte monitors verwijderen",
-        "pause": "Ze pauzeren (geschiedenis blijft)",
+        "delete": "Het huis en de aangemaakte controles verwijderen",
+        "pause": "Het huis pauzeren (geschiedenis blijft)",
         "keep": "Ze laten draaien"
       }
     },
@@ -780,6 +795,21 @@
       },
       "last_seen": {
         "name": "Laatst gezien"
+      },
+      "host_cpu": {
+        "name": "CPU"
+      },
+      "host_memory": {
+        "name": "Geheugen"
+      },
+      "host_disk": {
+        "name": "Schijf"
+      },
+      "host_disk_free": {
+        "name": "Vrije schijfruimte"
+      },
+      "host_database": {
+        "name": "Databasegrootte"
       }
     },
     "switch": {
@@ -937,40 +967,9 @@
       "title": "{limit} van {total} WatchFor-monitors getoond",
       "description": "{organization} heeft {total} monitors; Home Assistant toont de eerste {limit} om licht te blijven. Kies er minder via WatchFor → Configureer → Monitors in Home Assistant (bijvoorbeeld alleen monitors met de tag home-assistant)."
     },
-    "plan_limit": {
-      "title": "WatchFor-abonnement is vol",
-      "description": "WatchFor kon geen monitor aanmaken voor {organization}: {error}\n\nVerwijder een bewaking via ‘Configureer’ of upgrade het WatchFor-abonnement; Home Assistant probeert het opnieuw na de volgende herstart of na herladen."
-    },
     "watch_entities_missing": {
       "title": "‘{watch}’ bewaakt entiteiten die niet meer bestaan",
       "description": "De bewaking ‘{watch}’ noemt {count} entiteiten die Home Assistant niet meer heeft: {entities}. Ze zijn verwijderd of hernoemd, dus niets controleert ze. De bewaking beoordeelt de overgebleven entiteiten; is er geen meer over, dan meldt ze een probleem aan WatchFor.\n\nOpen *Instellingen › Apparaten & diensten › WatchFor › Configureren › Bewakingen wijzigen of verwijderen* en kies de entiteiten opnieuw."
-    },
-    "heartbeat_failed": {
-      "title": "WatchFor-monitor kon niet worden aangemaakt",
-      "description": "Het aanmaken van een monitor voor {organization} is mislukt: {error}\n\nHerlaad de integratie om het opnieuw te proberen."
-    },
-    "heartbeat_missing": {
-      "title": "WatchFor-monitor voor ‘{watch}’ is verwijderd",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Opnieuw aanmaken?",
-            "description": "De WatchFor-monitor achter ‘{watch}’ bestaat niet meer, dus deze bewaking kan niet waarschuwen. Een nieuwe aanmaken?"
-          },
-          "init": {
-            "title": "De WatchFor-monitor van ‘{watch}’ is verwijderd",
-            "description": "De WatchFor-monitor achter ‘{watch}’ bestaat niet meer, dus deze bewaking kan niet waarschuwen.",
-            "menu_options": {
-              "confirm": "De monitor opnieuw aanmaken",
-              "remove_watch": "De bewaking verwijderen"
-            }
-          }
-        },
-        "abort": {
-          "failed": "Kon hem niet aanmaken: {error}",
-          "reports_through_home": "Niets te doen: ‘{watch}’ meldt nu via het huis in WatchFor, de oude monitor is niet meer nodig."
-        }
-      }
     },
     "entry_down": {
       "title": "{name} start niet: {devices} zonder verbinding",
@@ -1098,15 +1097,14 @@
         "step": {
           "init": {
             "title": "{watch} wacht op een sensor",
-            "description": "Alle sensoren van ‘{watch}’ zijn uit Home Assistant verdwenen, dus de bewaking wacht op een sensor: er wordt niets gecontroleerd, haar WatchFor-monitor is gepauzeerd en de geschiedenis blijft bewaard.",
+            "description": "Alle sensoren van ‘{watch}’ zijn uit Home Assistant verdwenen, dus de bewaking wacht op een sensor: er wordt niets gecontroleerd, haar controle is in WatchFor gepauzeerd en de geschiedenis blijft bewaard.",
             "menu_options": {
               "pick": "Kies een sensor…",
               "keep_waiting": "Blijven wachten (geen herinneringen meer)",
-              "remove_delete": "Verwijderen en ook de WatchFor-monitor ervan verwijderen",
-              "remove_pause": "Verwijderen en de WatchFor-monitor pauzeren (geschiedenis blijft)"
+              "remove": "Bewaking verwijderen"
             },
             "menu_option_descriptions": {
-              "pick": "De bewaking controleert hem vanaf nu; haar WatchFor-monitor wordt hervat.",
+              "pick": "De bewaking controleert hem vanaf nu; haar controle in WatchFor gaat door.",
               "keep_waiting": "Voor als je later een nieuwe sensor koppelt."
             }
           },
@@ -1173,7 +1171,7 @@
         "step": {
           "init": {
             "title": "De nieuwe sensor gebruiken?",
-            "description": "`{entity_id}` lijkt hetzelfde apparaat waar de bewaking op wacht. Gebruiken? De bewaking gaat het dan controleren en haar WatchFor-monitor wordt hervat."
+            "description": "`{entity_id}` lijkt hetzelfde apparaat waar de bewaking op wacht. Gebruiken? De bewaking gaat het dan controleren en haar controle in WatchFor gaat door."
           }
         },
         "abort": {
@@ -1188,7 +1186,7 @@
         "step": {
           "init": {
             "title": "{old} weer controleren?",
-            "description": "`{entity_id}` is precies de sensor waar de bewaking op wacht, terug in Home Assistant. Weer controleren? De bewaking gaat hem dan controleren en haar WatchFor-monitor wordt hervat."
+            "description": "`{entity_id}` is precies de sensor waar de bewaking op wacht, terug in Home Assistant. Weer controleren? De bewaking gaat hem dan controleren en haar controle in WatchFor gaat door."
           }
         },
         "abort": {
@@ -1271,19 +1269,15 @@
     },
     "home_waiting_for_slot": {
       "title": "Je WatchFor-huis wacht op een vrije plek",
-      "description": "Het WatchFor-abonnement van {organization} heeft geen vrije plek voor een huis, dus WatchFor bewaakt dit huis nog niet als één huis. Bewakingen die al een eigen WatchFor-monitor hadden, houden die tot dan. Maak een plek vrij of kies een ander abonnement; Home Assistant schakelt vanzelf over."
-    },
-    "home_claim_blocked": {
-      "title": "WatchFor kon de bewakingen van dit huis nog niet samenvoegen",
-      "description": "{reason}\n\nWatchFor heeft niets veranderd: elke bewaking houdt een eigen WatchFor-monitor en meldt zoals voorheen. Bekijk je huizen in WatchFor ({url}); Home Assistant probeert het om de paar uur opnieuw."
+      "description": "Het WatchFor-abonnement van {organization} heeft geen vrije plek voor een huis, dus WatchFor bewaakt dit huis nog niet. Maak een plek vrij of kies een groter abonnement; het huis start vanzelf."
     },
     "home_unmerged": {
-      "title": "Dit huis is in WatchFor geen geheel meer",
+      "title": "Dit huis is uit WatchFor verwijderd",
       "fix_flow": {
         "step": {
           "init": {
-            "title": "De bewakingen weer samenvoegen tot één huis?",
-            "description": "Het huis van {organization} staat niet meer in WatchFor: het is weer opgesplitst in monitors per bewaking, of verwijderd. Opgesplitst meldt elke bewaking weer aan een eigen WatchFor-monitor. Verwijderd bewaakt niets dit huis van buitenaf tot je de bewakingen weer groepeert. Verzend om er weer één huis van te maken, of negeer dit om alles te laten zoals het is."
+            "title": "Dit huis weer aan WatchFor toevoegen?",
+            "description": "Het huis van {organization} is uit WatchFor verwijderd, dus niemand bewaakt het van buitenaf. Bevestig om het opnieuw toe te voegen. Wil je het weglaten, sluit dit dan en kies **Negeren** in het ⋮-menu van deze melding onder Instellingen › Reparaties."
           }
         },
         "abort": {
@@ -1296,8 +1290,8 @@
       "description": "Het huis van {organization} is gepauzeerd in WatchFor, dus er gaan geen meldingen voor uit, ook niet als Home Assistant offline gaat. Home Assistant blijft rapporteren. Hervat het in WatchFor ([huis openen]({url})); geschiedenis en instellingen blijven bewaard."
     },
     "home_too_many_checks": {
-      "title": "Meer dan 64 controles voor één huis",
-      "description": "Een WatchFor-huis meldt hoogstens {limit} controles, en dit huis heeft er {count}. De eerste {limit} gaan in het rapport van het huis; de andere {left} houden hun eigen WatchFor-monitor als ze die hadden, en worden anders niet van buitenaf bewaakt. Verwijder een paar bewakingen via Configureren om alles in het huis te krijgen."
+      "title": "Bewakingen die niet naar WatchFor gaan: {count}",
+      "description": "Een WatchFor-huis heeft hoogstens {limit} controles. Deze bewakingen vallen buiten de limiet en gaan niet naar WatchFor, dus niets bewaakt ze van buitenaf: {watches}.\n\nVerwijder of combineer bewakingen via Configureren om ze te versturen."
     },
     "new_safety_sensor": {
       "title": "Nieuwe sensor {sensor}: bewaken in ‘{watch}’?",
@@ -1325,6 +1319,38 @@
     "screenshot_refused": {
       "title": "Een schermafbeelding van WatchFor is niet geladen",
       "description": "WatchFor gaf Home Assistant een link naar een schermafbeelding van {monitor} die niet op WatchFors eigen opslag staat ({host}), dus Home Assistant heeft die niet geopend en toont de laatste schermafbeelding. Deze melding verdwijnt zodra er een schermafbeelding laadt."
+    },
+    "homes_unavailable": {
+      "title": "WatchFor Homes is nog niet beschikbaar voor je organisatie",
+      "description": "WatchFor Homes is nog niet beschikbaar voor {organization}, dus WatchFor waarschuwt je niet over deze controles. Blijf tot dan op 0.6.x – 0.7.0 stopt de oude monitors per controle, en die zouden een melding geven.\n\nJe controles worden nog steeds in Home Assistant gedaan en je monitors blijven werken. Home Assistant vraagt het WatchFor één keer per dag opnieuw; deze melding verdwijnt zodra het huis is ingesteld."
+    },
+    "home_blocked": {
+      "title": "Deze WatchFor-koppeling kan dit huis niet toevoegen",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen",
+            "description": "WatchFor weigerde het huis van {organization} toe te voegen: {reason}\n\nPlak een API-sleutel met lees- en schrijfrechten van een eigenaar of beheerder van de organisatie. Home Assistant vraagt het WatchFor dan meteen opnieuw.",
+            "data": {
+              "api_key": "API-sleutel"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Dat lukte niet: {error}",
+          "reconnect_reconfigure": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}), kies ⋮ › **Opnieuw configureren** en meld je aan als eigenaar of beheerder van de organisatie."
+        },
+        "error": {
+          "invalid_auth": "Die sleutel werkt niet. Controleer of je de hele sleutel hebt gekopieerd en of hij niet is ingetrokken.",
+          "cannot_connect": "Kan WatchFor niet bereiken. Controleer de internetverbinding van Home Assistant en probeer het opnieuw.",
+          "wrong_organization": "Die sleutel of dat account hoort bij een andere WatchFor-organisatie. Gebruik er een van de organisatie die je oorspronkelijk hebt verbonden.",
+          "read_only": "Deze sleutel kan alleen lezen. Maak als eigenaar of beheerder een sleutel met lees- en schrijfrechten."
+        }
+      }
+    },
+    "homes_unavailable_new": {
+      "title": "WatchFor Homes is nog niet beschikbaar voor je organisatie",
+      "description": "WatchFor Homes is nog niet beschikbaar voor {organization} – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.\n\nHome Assistant vraagt het WatchFor één keer per dag opnieuw; deze melding verdwijnt zodra het huis is ingesteld."
     }
   },
   "services": {

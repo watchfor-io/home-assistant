@@ -28,6 +28,7 @@ from .const import (
     LOGGER,
     NEW_SENSOR_AUTO,
 )
+from .discovery import watch_name
 from .home import watch_group
 from .home_report import GROUP_SAFETY
 from .watches import SKIP_PLATFORMS, WatchSpec, covers_more, explicit_entities
@@ -168,7 +169,7 @@ class SafetySensors:
         for raw in self.entry.options.get(CONF_WATCHES) or []:
             spec = WatchSpec.from_dict(raw)
             if (kind := watch_family(self.hass, spec)) is not None:
-                watches.setdefault(kind, (spec.key, spec.name))
+                watches.setdefault(kind, (spec.key, watch_name(self.hass, spec.name)))
         found: list[tuple[str, str, str]] = []
         for entity_id in sorted(entity_ids):
             entry = registry.async_get(entity_id)

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator
 from datetime import timedelta
-import json
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -31,7 +30,8 @@ from custom_components.watchfor.abandoned import (
     suggestions,
 )
 from custom_components.watchfor.const import DOMAIN
-from custom_components.watchfor.report import build_report, card_items
+from custom_components.watchfor.home import _rows
+from custom_components.watchfor.report import card_items
 from custom_components.watchfor.watches import DeviceHealthEvaluator
 
 from .conftest import NOW, MockClient, entry_options, make_config_entry, setup_entry
@@ -112,20 +112,9 @@ async def test_detected_and_grouped(
     assert result.reason.startswith("mqtt device 0: offline")
     assert "zha: 23 devices offline (since" in result.reason
     assert result.problems == 2
-    report = json.loads(
-        build_report(
-            source_name="Home",
-            version="0.2.2",
-            ok=False,
-            summary="x",
-            items=result.items,
-        )
-    )
-    assert [i["name"] for i in report["items"] if not i["ok"]] == [
-        "mqtt device 0",
-        "zha",
-    ]
-    assert report["counts"]["problem"] == 2
+    # What the home's report gets: one row for ZHA, not its 23 members.
+    rows = _rows(result)
+    assert [i.name for i in rows if not i.ok] == ["mqtt device 0", "zha"]
     card = card_items(result.items)
     assert len([c for c in card if c.get("group") == "zha"]) == 23
     assert next(c for c in card if c["kind"] == "integration")["value"] == 23
@@ -172,7 +161,7 @@ async def home(
     # Offline for 7 hours: long enough to suggest (a short outage never is).
     freezer.move_to(NOW + timedelta(hours=7))
     entry = await setup_entry(hass, make_config_entry(options=entry_options()))
-    await entry.runtime_data.heartbeats._evaluate_and_ping(
+    await entry.runtime_data.heartbeats._evaluate(
         entry.runtime_data.heartbeats.runners["device_health"]
     )
     return entry
@@ -257,7 +246,7 @@ async def test_fix_flow_keep_watching_is_remembered(
     assert home.options["abandoned_dismissed"] == ["zha"]
     assert "keep watching zha" in caplog.text
     heartbeats = home.runtime_data.heartbeats
-    await heartbeats._evaluate_and_ping(heartbeats.runners["device_health"])
+    await heartbeats._evaluate(heartbeats.runners["device_health"])
     assert (
         issue_registry.async_get_issue(DOMAIN, issue_id(home.entry_id, "zha")) is None
     )
@@ -328,7 +317,7 @@ async def test_an_outage_is_not_called_abandoned(
         hass, make_config_entry(options=entry_options(unavailable_minutes=minutes))
     )
     heartbeats = entry.runtime_data.heartbeats
-    await heartbeats._evaluate_and_ping(heartbeats.runners["device_health"])
+    await heartbeats._evaluate(heartbeats.runners["device_health"])
     reason = heartbeats.runners["device_health"].result.reason or ""
     assert "esphome: 6 devices offline" in reason
     assert (
@@ -339,7 +328,7 @@ async def test_an_outage_is_not_called_abandoned(
     assert health["abandoned"] == []
     # Six hours later it is suggested.
     freezer.move_to(NOW + timedelta(hours=6, minutes=1))
-    await heartbeats._evaluate_and_ping(heartbeats.runners["device_health"])
+    await heartbeats._evaluate(heartbeats.runners["device_health"])
     assert (
         issue_registry.async_get_issue(DOMAIN, issue_id(entry.entry_id, "esphome"))
         is not None

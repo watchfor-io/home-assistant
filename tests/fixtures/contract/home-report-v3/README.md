@@ -10,7 +10,12 @@ level-only batteries, Home Assistant's behaviour per home state (§9), claim set
 the "checks not reporting" safety net, URL patterns and the 409 reasons of POST /homes (§5, §7, §8).
 v3.1 review rounds: the stored private setting is Home Assistant's, set only by POST /homes (§2.4, §7), fixed vocabularies
 for private items, a report within 60 s of every start (§3.1), 413 for an over-cap body on a home
-token (§9).
+token (§9). One mode (owner decision 2026-12-18): Home Assistant connects only as a home — `claim` is
+accepted and ignored, `claim-preview` and Unmerge are gone, POST /homes never answers `claim_blocked` (§7).
+v3.2 (2026-12-18, Home Assistant integration 0.7): the optional `host` block — CPU, memory,
+disk and database size of the machine Home Assistant runs on — and the `host_resources` check (§2.5–§2.6),
+why an unknown check is unknown (`pending`, §2.7), and the `features` list on every Home answer that tells
+Home Assistant which of these the server accepts (§7.1).
 
 **Rule: a contract change goes through this folder first.** Change the TypeScript reference, regenerate
 the golden files (§11), review the diff here, merge it in www, then copy the folder into the other repos.
@@ -20,7 +25,7 @@ No repo edits its copy alone: every copy is pinned by `../MANIFEST.sha256`.
 
 | Path | What |
 |---|---|
-| `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (42 cases, §12). 12 and 13 are trim outputs. |
+| `bodies/NN-name.json\|.txt` | Ping bodies exactly as a receiver gets them (50 cases, §12). 12 and 13 are trim outputs. |
 | `expected/NN-name.json` | Everything derived from that body (generated, §1). |
 | `trim/NN-name.input.json` / `.output.json` | A builder's untrimmed report and the reference trim of it (§3.1). |
 | `sequences/inputs/NN.json` / `sequences/expected/NN.json` | 17 sequences of ordered steps — `{received_ms, body}`, `{received_ms, home_checks_removed: [...]}` or `{received_ms, home_reset}` — and what the judge does at each (§5). |
@@ -28,6 +33,7 @@ No repo edits its copy alone: every copy is pinned by `../MANIFEST.sha256`.
 | `defaults.json` | Every constant: limits, patterns, Cf ranges, rows, urgency → rule, budgets, headers, Valkey keys (§8). |
 | `battery-levels.json` | Home Assistant's battery level table with the default thresholds (§8). |
 | `quiet-windows.json` | Quiet-window cases incl. midnight and DST (§8). |
+| `host-cases.json` | The `host` block, its `limits` and `host_unavailable`: 49 cases, each a whole body, what receivers keep (`host` or `null`, `host_unavailable` or `""`) and its sender issues (§2.5). |
 | `wire/` | Valid and invalid examples of the ingest answers, NATS payloads and REST bodies (§6, §7, §9). |
 
 Every body in `bodies/` is received at `received_at_ms = 1797274205000` (2026-12-14T18:50:05Z).
@@ -40,6 +46,7 @@ Every body in `bodies/` is received at `received_at_ms = 1797274205000` (2026-12
   p0:         { structured, line },                                   existing readers (../README.md §1)
   ingest:     { kind },                                               §9   (ingest)
   normalised: <HomeReportV3>,                                         §2   (www, alerting, writer)
+  host:       <HomeReportV3Host> | null,                              §2.5 (writer, www; alerting ignores it)
   judge:      { judged, metrics, checks[], verdict, replays[] },      §4   (alerting; empty judge state)
   rules:      [ { key, group, board_group, row, problem, gone } ],    §8   (www rule sync, defaults)
   writer:     { slim_header } }                                       §6   (writer)
@@ -116,6 +123,8 @@ Checked in this order; the first failure gives `valid: false`, that `error` and 
 | `counts` | `{problem, ok}`: each an integer 0–1,000,000 as sent, else counted from the kept items |
 | `last_problem` | object with `at` and `cleared_at` date-times (both valid, `at ≤ cleared_at` after normalising), `at_raw_s` (unix seconds of `at` exactly as sent: no skew shift, no cap), `cause` (`sensors_gone`, never on a battery group, else `""`) and `summary` text ≤ 200 (else `""`); otherwise `null` |
 | `items` | an array (else `[]`); the first 50 raw entries are read (body 30); invalid ones dropped and counted in `invalid_items`; kept items ordered not-OK first, then OK, each in the sender's order |
+| `pending` | v3.2 (§2.7): only when `status` is `unknown`, one of `defaults.json` `pending.reasons`, else `""` |
+| `pending_until` | v3.2: only with `pending: starting`; a date-time shifted by the skew and within the window but **not capped at receive** (it is usually ahead), else `null` |
 | `truncated` | `true` when sent as `true`, or when more than 50 items were sent |
 
 ### 2.3 Item
@@ -142,7 +151,7 @@ choice** (asked in its setup and options; owner decision) and is set **only by P
 (Home Assistant re-sends it when the user changes the option, §7) — there is no PATCH for it. **A report
 never changes it**: `source.private: true` makes that one report private (a report can raise the mode for
 itself), and `false` or no flag never lowers the stored setting. Every reader that knows the stored setting passes it as `parseHomeReportV3(…, {private})`: www
-always; alerting and the writer through their read-only DSN (`SELECT (monitor_id, private) ON home`, §5).
+always; alerting and the writer through their read-only DSN (`SELECT (monitor_id, private, silence_seconds) ON home`, §5).
 A reader without it relies on the report flag. Residual risk: a sender that leaves private mode without
 telling WatchFor, read by a reader without the stored setting, sends names that this reader keeps; the
 sender is the one that promised privacy (bodies 37, 39, 41 and 42 are the leaky-sender cases).
@@ -171,6 +180,115 @@ Receivers enforce it whatever the sender sent:
 - **The writer** never stores a v3-looking body raw (§6).
 
 A UI shows `<registered check name> · <summary>` ("Water leak · 1 sensor reports a problem").
+
+### 2.5 Host resources (`host`, v3.2; `parseHomeHostV3`)
+
+Home Assistant integration 0.7+ may add one top-level `host` object: the machine Home Assistant runs on,
+read from the **Supervisor API** (Home Assistant OS, Supervised) or **psutil** (Container, Core). Home
+Assistant judges the readings against its own limits (defaults: disk ≥ 90 % or < 2 GB free; memory ≥ 90 %
+for 15 min; CPU ≥ 90 % for 15 min; an optional database size) and reports the verdict as the
+**`host_resources`** check (§2.6). WatchFor never judges the numbers: it stores them for the home page's
+24-hour lines and the API.
+
+| Field | Type | Unit | Sender rule (schema.json `$defs/host` + §3) | Receivers |
+|---|---|---|---|---|
+| `cpu_pct` | number | % of all cores | 0–100; at most one decimal, an integral value as an integer | rounded to one decimal (half up) |
+| `mem_pct` | number | % | as `cpu_pct` | as `cpu_pct` |
+| `disk_pct` | number | % of Home Assistant's data disk | as `cpu_pct` | as `cpu_pct` |
+| `disk_free_bytes` | integer | bytes | 0 – 2^53 − 1, ≤ `disk_total_bytes` | integer rule (§2) |
+| `disk_total_bytes` | integer | bytes | 1 – 2^53 − 1 | integer rule |
+| `mem_used_bytes` | integer | bytes | 0 – 2^53 − 1, ≤ `mem_total_bytes` | integer rule |
+| `mem_total_bytes` | integer | bytes | 1 – 2^53 − 1 | integer rule |
+| `db_bytes` | integer, **optional** | bytes | 0 – 2^53 − 1; left out when unknown | invalid → `null`, the rest kept |
+| `source` | `"supervisor"` \| `"psutil"` | — | where the numbers came from | exact match |
+| `sampled_at` | date-time | — | when Home Assistant read them: within 600 s before `sent_at`, never after it | date-time rule (§2: skew shift, window, cap at receive) |
+| `limits` | object, **optional** | — | the limits Home Assistant judges against (below) | invalid → `null`, the readings kept |
+
+`host.limits` (schema.json `$defs/host_limits`): shown next to the readings ("Alert at ≥ 90 % for 15 min"),
+never used by WatchFor to judge.
+
+| Field | Type | Unit | Sender rule | Receivers |
+|---|---|---|---|---|
+| `cpu_pct` | number | % | a problem at or above this; 0–100, at most one decimal | rounded to one decimal |
+| `cpu_for_s` | integer | seconds | … held this long; 0 (at once) – 86,400 | integer rule |
+| `mem_pct` | number | % | as `cpu_pct` | as `cpu_pct` |
+| `mem_for_s` | integer | seconds | as `cpu_for_s` | as `cpu_for_s` |
+| `disk_pct` | number | % | a problem at or above this disk use | as `cpu_pct` |
+| `disk_free_min_bytes` | integer | bytes | … or with less than this free; 0 = off; 0 – 2^53 − 1 | integer rule |
+| `db_max_bytes` | integer, **optional** | bytes | a problem above this database size; left out = off; 1 – 2^53 − 1 | invalid → `null`, the rest kept |
+
+Unknown fields inside `limits` are ignored; any required field invalid → `limits: null`.
+
+**`host_unavailable`** (top level, optional, `"no_source"` \| `"permission"` \| `"error"`): why a report
+carries no readings — neither the Supervisor nor psutil exists on this install, Home Assistant was refused
+access, or reading failed this time. An **exclusive alternative** to `host`: receivers read it only from a
+valid v3 report with **no `host` member** (`expected.host_unavailable`, `parseHomeHostUnavailableV3`; `""`
+otherwise); a sender that sends both has sender issue `host_with_unavailable` and the readings win. Private
+mode keeps it (a fixed vocabulary).
+
+- **Receivers keep the block whole or not at all**: any required field invalid, free above total, used above
+  total, or a sample more than **900 s** before the receive time (after the skew shift) → `host: null`. Only
+  an invalid `db_bytes` is dropped alone. Unknown fields inside `host` are ignored. Byte counts are never
+  re-checked against the percentages (the Supervisor counts reserved blocks and caches its own way).
+- **Not a v3 report** (any §2.1 envelope error) → `null`; the block never changes how checks are read,
+  judged or trimmed by a receiver, and a report without it (every report before integration 0.7) is read as
+  before.
+- **Private mode keeps it whole** (§2.4, §10): numbers about the machine, no names, ids or personal data.
+- **Size**: at most ~480 bytes with `limits` (~330 without) of the 9,800-byte budget; the ingest's
+  10,240-byte cap and its 413 are unchanged. A sender that must trim drops `host` (or `host_unavailable`)
+  after the check names and before any summary (§3.1).
+- Where it sits: anywhere in the object; Home Assistant writes it (or `host_unavailable`) after `interval`,
+  before `checks`.
+- Readers: the writer stores one `home_host_samples` row per valid report that carries a valid `host` or a
+  `host_unavailable` (§6); www reads those rows for the home page and `GET /v1/homes/{id}` `host`. Alerting
+  ignores both.
+
+### 2.6 The `host_resources` check
+
+A preset (`defaults.json` `presets`, `private_mode.preset_keys`) in group **`system`** named "Home Assistant
+host resources" (registered through POST /homes and `PUT /checks` like every check). Its rules, incident,
+routing (the System row), quiet hours, digest and sensors-gone handling are those of every check (§4, §8).
+
+- `status`: `problem` while a resource is over its limit; `ok` otherwise; `unknown` while Home Assistant
+  can't read its source this time (a Supervisor restart: no metrics, so its rules keep their state);
+  `paused` when the user switched host resources off in Home Assistant without removing the check. An
+  install with neither source sends `host_unavailable: "no_source"` and does not register the check;
+  WatchFor shows "Not available on this install" with the how-to for that reason.
+- `items`: one per resource Home Assistant judges, `kind` one of `defaults.json` `host.item_kinds`
+  (`host_cpu`, `host_memory`, `host_disk`, `host_database` — also in `private_mode.item_kinds`), `ok: false`
+  when over its limit, problems first; standard mode names them "CPU", "Memory", "Disk", "Database" (Home
+  Assistant's language; a nameless one is still sender issue `item_unnamed`). **Receivers name a host item by
+  its kind** (`defaults.json` `host.item_names`; on any check, by the item's `kind`) when it has neither a name
+  nor an id, and always in private mode — system words,
+  not personal data — so a private home's notification says "Disk", never "Item 1" (bodies 45, 50). WatchFor
+  colours the matching bar by `kind`.
+- `summary` (standard mode) in Home Assistant's words ("Disk 92 % full · 2.4 GB free"); in private mode
+  receivers rebuild a problem's summary from the failing kinds (`host.problem_words`, joined with " · ":
+  "Memory over its limit", "Memory over its limit · Disk nearly full" — in `host.item_kinds` order;
+  `homeHostProblemLine`), any other
+  status as every private check (§2.4). `severity: warning` as the hint; no `cause` (a source that goes away
+  is `unknown`, never `sensors_gone`).
+
+### 2.7 Why a check is unknown (`pending`, v3.2)
+
+Home Assistant 0.7+ says why a check is `unknown`, so WatchFor can show words instead of "No report yet".
+Fixed words only — no names — so private mode keeps them. Display only: an `unknown` check has no metrics
+whatever its reason (§4), so its rules keep their state.
+
+| `pending` | Meaning (WatchFor's words, short · long) |
+|---|---|
+| `starting` | Home Assistant just started; with `pending_until`, when it judges the check · "Checking — Home Assistant just started, judged from 19:42" |
+| `first_check` | the check was just added and hasn't run yet · "Waiting for the first check" |
+| `waiting_for_sensor` | a sensor it needs isn't there yet · "Waiting for a sensor" |
+| `not_seen_yet` | its sensors haven't reported since Home Assistant started · "Sensors not seen yet" |
+| `sensors_unavailable` | its sensors are unavailable in Home Assistant · "Sensors unavailable" |
+| `nothing_to_check` | it watches nothing right now (no sensors match) · "Nothing to check" |
+| `sensors_gone` | its sensors left Home Assistant, not yet judged a problem · "Sensors gone" |
+| `schedule` | a scheduled check that isn't due yet · "Waiting for its schedule" |
+| `zigbee_waiting` | the Zigbee coordinator isn't ready yet · "Waiting for the Zigbee coordinator" |
+
+`pending_until` goes only with `starting` (UTC or with an offset; shown in the viewer's time format). Sent only
+while the server's Home answers list `check_pending` (§7.1); an older server would ignore both fields anyway.
 
 ## 3. Sender contract (Home Assistant 0.6.0)
 
@@ -206,6 +324,12 @@ top-level fields include `seq` and `boot` (§5).
 | `battery_missing` | every item of a battery check carries `battery` |
 | `battery_ok_mismatch` | `ok` is `true` exactly when `battery.level` is `ok` |
 | `battery_wrong_check` | `batteries_critical` lists only `critical` batteries; `batteries_low` lists `low` and `ok` ones |
+| `host_inconsistent` | `host`: `disk_free_bytes` ≤ `disk_total_bytes` and `mem_used_bytes` ≤ `mem_total_bytes` |
+| `host_stale` | `host.sampled_at` within 600 s before `sent_at` (`defaults.json` `host.sender_max_age_seconds`), never after it |
+| `pending_without_unknown` | `pending` only with `status: unknown` |
+| `pending_until_without_starting` | `pending_until` only with `pending: starting` |
+| `host_with_unavailable` | `host_unavailable` only without `host` |
+| `host_number_form` | `host` numbers in their minimal form: a percentage with at most one decimal and an integral one as an integer (`12`, never `12.0`; Python `round(x, 1)`, then `int` when whole), byte counts and `limits.*_for_s` as integers (never `3.1e10` or `8000000000.0`) |
 
 **Invariant** (tested over the fixtures and every ajv-accepted document of the ~13,800-document mutation
 corpus): a conforming body normalises with `valid: true`, no check and no item dropped.
@@ -234,7 +358,9 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
   (problems first, then `safety, devices_offline, batteries_critical, batteries_low, system, watches`),
   keep 64 (`checks_truncated`), 50 items each (`truncated`); then, while over 9,800 bytes, each step
   re-measured: **OK items** (the last OK item of the check with the most, ties → the later check) →
-  **not-OK items** (same) → **names** (last check first) → **`summary` / `since` / `fix_url`** → `counts` /
+  **not-OK items** (same) → **names** (last check first) → **`host` / `host_unavailable`** (v3.2, `trim/05`;
+  `trim/06` keeps it)
+  → **`summary` / `since` / `fix_url`** → `counts` / `pending_until` /
   `origin` / `severity` / `last_problem.summary` / an empty `items` → `last_problem` → only for
   pathological reports (`trim/04`) the last checks, with `checks_truncated`. A check that lost items gets
   `truncated: true`; a key the trimmer adds goes at the end of its object. Size = UTF-8 bytes of
@@ -267,11 +393,18 @@ Python: use `re.fullmatch` (Python's `$` also matches before a final newline) an
 |---|---|---|---|
 | `ok` | — | 0 | 0 |
 | `problem` | `""` | 1 | 0 |
-| `problem` | `sensors_gone` | **absent** | 1 |
+| `problem` | `sensors_gone` | **0** | 1 |
 | `paused`, `unknown` | — | absent | absent |
 
-  So problem → gone keeps the problem incident open, and OK → gone raises no problem alert
-  (`sequences/05`). `home.checks.problem_count` = checks with `status: problem` (either cause).
+  A gone check is **not a problem for the alarm rule** (v3.2, 2026-12-19): `sensors_gone` says its sensors
+  can't report — not a reading — so problem → gone resolves the problem incident and opens the gone one
+  (the gone rule's own severity), OK → gone raises no problem alert, and OK again resolves the gone one
+  (`sequences/05`). This closes the alarm incidents Home Assistant 0.6.x opened on sensors that couldn't
+  report (it sent that as a plain problem, `cause: ""`) once 0.7 names the same state `sensors_gone`.
+  **Senders**: `sensors_gone` only when no failing item is a real reading; a check whose last reading
+  was a problem (a leak sensor that reported wet, then went silent) stays `problem` without a cause, so
+  its alarm stays open. `home.checks.problem_count` = checks with `status: problem` (either cause). A
+  quiet check (§5: missing from N reports) still sets only `gone = 1` (its problem rule keeps its state).
 - Verdict `results.response.home`: `{v: 1, mode, sent_at, checks_truncated, checks: {<key>: {s, cause, sev,
   name, group, sum, since, failing, more, fp, fix, quiet}}}` with every kept check (`quiet: false`; §5 adds quiet keys). `sent_at` = the report's, or
   `received_ms` when `null` (display only). `failing` (status `problem` only): the first 20 `ok: false`
@@ -331,10 +464,17 @@ clock is ever reset.
    own subject: the scheduler-only form of `alerting.state.reset` would reset every rule of the job.
    The ownership check reads www's tables through alerting's optional `alerting.homes.watchfor_dsn`, a
    **least-privilege, read-only** role: `SELECT (id, organization_id, scheduler_job_id) ON monitor` and
-   `SELECT (monitor_id, private) ON home` only — the second so alerting (and the writer, through its own
-   read-only DSN with the same grants) passes the home's stored private setting to the parser (§2.4).
-   Without that DSN, alerting **ignores** every checks-removed command (fail closed), removed keys age out
-   through the 8-day prune, and private mode rests on the report flag.
+   `SELECT (monitor_id, private, silence_seconds) ON home` only — the second so alerting (and the writer,
+   through its own read-only DSN with the same grants) passes the home's stored private setting to the
+   parser (§2.4), and so the safety net (step 7) reads each home's own `silence_seconds`: a gap longer than
+   the home's silence is a resumption, so alerting needs that home's value, not a default. The grant, as the
+   role's owner runs it:
+   `GRANT SELECT (id, organization_id, scheduler_job_id) ON monitor TO <role>;`
+   `GRANT SELECT (monitor_id, private, silence_seconds) ON home TO <role>;`
+   A role granted only `(monitor_id, private)` fails the safety net's read (`permission denied for table
+   home`), so the column goes into the grant before alerting reads it. Without that DSN, alerting
+   **ignores** every checks-removed command (fail closed), removed keys age out through the 8-day prune,
+   and private mode rests on the report flag.
 
 **NATS permissions**: `alerting.homes.checks.removed` and `alerting.homes.reset` (step 7) are published by
 the **www user only**, and each is **granted explicitly**: the www user's publish allow-list names both
@@ -388,35 +528,47 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
   rows. No divergence on restart (there is no writer state); a reader can differ from alerting only on
   same-second ties, which alerting judged in arrival order. `severity_hint` = `severity`, `problems` / `ok_count` = `counts`,
   `items_json` = the normalised items. Replay envelopes write no row.
+- `home_host_samples` (v3.2): one row per valid report whose `host` is not `null` (§2.5, `expected.host`) —
+  receive time, the readings, `source`, `sampled_at`, the limits (`limit_*`, all `NULL` without `limits`;
+  `limit_db_max_bytes` alone `NULL` without a database limit), `unavailable = ''` — **or** whose
+  `host_unavailable` is not `""` (`expected.host_unavailable`): `unavailable` = the reason, the readings 0,
+  `source` `''`, `sampled_at` = the receive time, limits `NULL`. Retention as `home_check_states`. www draws
+  the 24-hour lines from the reading rows (`unavailable = ''`; 30-minute buckets: average, peak and the
+  peak's time), takes the newest reading row as the current values and the newest row of all to know whether
+  Home Assistant says it can't read them now.
 
 ## 7. Claims, tenancy and commands (`rest.ts`, `nats.ts`; review P2.4–P2.5)
 
-- Every `claim.alive_monitor_id` and `claim.legacy_monitor_ids` value must be a monitor **in the caller's
-  organization**, of type `heartbeat`, tagged `ha-<instance_short>`, not retired and not linked to any home.
-  The first failing check is the reason: `not_found` (missing **or another organization's** — they read the
-  same), `not_heartbeat`, `wrong_instance`, `retired`, `linked_elsewhere`, `recipients` (§7.4: alerting
-  can't be reproduced exactly).
-  `linked_elsewhere` also covers a monitor that is another home's `monitor_id`.
-- `claim_result.status`: `linked` (retired + linked, legacy tokens answer 410; `blocked = []`), `deferred`
-  (waiting for a slot: nothing retired AND **the alive monitor is not converted** — it stays a `heartbeat`
-  with its job running; `linked = blocked = []`; the conversion runs with the rest in `grantHomeSlots`;
-  `ping_url` is the alive monitor's own, unchanged URL; Home Assistant stays in legacy mode until an answer
-  says `linked` or a legacy token answers 410), `blocked` (**no mutation at all**: no home, no monitor
-  change, no rule; POST /homes answers 409 `{error: {code: "conflict", reason: "claim_blocked"},
-  claim_result}`; `linked = not_carried = []`).
-- POST /homes repeated after a `linked` claim answers 200 with the home and the **stored** linked
-  `claim_result`; the claim never runs twice.
-- **Claim settings**: `claim.settings` `{silence_seconds?, gone_severity?, check_gone_severity?: {<key>:
-  severity}}` carries Home Assistant's local settings over **in the same POST**: `silence_seconds` and
-  `gone_severity` go on the `home` row at once when the claim is `linked` **or `deferred`** (never when
-  `blocked`); `check_gone_severity` becomes per-check overrides (`gone_severity`, also settable later in
-  PATCH `/alerting` `overrides`) when the check rules are made (at once when `linked`, at the slot grant
-  when `deferred`); `silence_seconds` below `alive_seconds + 60` is raised to it. **On a re-POST**: while
-  `deferred`, the newest POST's settings replace the stored ones (Home Assistant's current settings); once
-  `linked`, a re-POST's settings are ignored — they are WatchFor's (PATCH) — and the stored result is
-  answered.
-- **409 on POST /homes**, always `{error: {code: "conflict", message, reason}}`: `claim_blocked` (with
-  `claim_result`, nothing written), `idempotency_in_progress` (retry shortly), `idempotency_mismatch`
+- **One mode (2026-12-18).** Home Assistant connects only as a home. WatchFor no longer converts, links or
+  retires the per-watch heartbeat monitors an install made before 0.6.0: they stay ordinary heartbeat
+  monitors (pings accepted, alerts as before, listed under Monitors). `claim` in POST /homes is
+  **deprecated, accepted and ignored**: any JSON object passes (its content is never read — no 400 for a key
+  outside `checks`, a monitor named twice or a short `silence_seconds`), and the answer carries
+  `claim_result: {status: "linked", linked: [], resolved_quietly: 0, not_carried: [], blocked: []}` —
+  exactly that, every time — so Home Assistant 0.6.x leaves its legacy mode and reports through the home.
+  Without `claim`, `claim_result` is `null`. `POST /homes/claim-preview` and `POST /homes/{id}/unmerge` are
+  gone (no such routes). Home Assistant's next stable release sends no `claim`.
+- **Old monitors go with a new home** (option A, 2026-12-18). When POST /homes **creates** a home (201), the
+  install's old per-watch monitors in that organization — heartbeats tagged `home-assistant` **and**
+  `ha-<instance_short>`, neither retired nor a home's history holder nor a home's own monitor — are removed
+  (purged like any deleted monitor) when the home holds a slot. A new home **waiting for a slot** pauses them
+  instead (kept, no job, no alerts — never no monitoring, never a false "missed"): they are removed when it gets
+  its slot, and resumed if it is deleted while it still waits. The pause applies only to a home-only integration
+  (0.7.0+); a 0.6.x install keeps pinging its per-watch monitors while its home waits, so they keep running.
+  A 0.6.x re-POST for a home still waiting resumes the ones a 0.7.0+ re-POST paused (a **rollback**; logged
+  `home.legacy_monitors_resumed`, the answer says `legacy_paused: 0`); a later 0.7.0+ re-POST pauses them
+  again. A **re-POST** does the same for the install's
+  remaining old monitors only when `integration_version` is 0.7.0 or later (the home-only line; a prerelease such
+  as `0.7.0b1` counts; missing or unparsable reads as older): those may have been made after the home, as 0.6.x
+  falls back to them while its home waits. A 0.6.x re-POST never changes them (it may still ping them).
+  `legacy_removed` / `legacy_paused` in the answer say how many (always present; 0 when nothing was done — a
+  later re-POST finds none left). Home Assistant may tell the user ("7 old monitors removed").
+- A home connected **before** 2026-12-18 through the old claim keeps what that claim left: its monitor is
+  the converted "online" heartbeat (same id, token and history), its checks' `legacy_monitor_id` names the
+  retired heartbeat whose rows and incidents are the check's history before `claimed_at`, and
+  `home_check.continue_incident_ids` stays as written. Nothing writes these any more.
+- **409 on POST /homes**, always `{error: {code: "conflict", message, reason}}`: `idempotency_in_progress`
+  (retry shortly), `idempotency_mismatch`
   (that key was used with a different body; never retry with it), `instance_in_progress` (another POST
   for the same install is running; retry shortly), `checks_not_private` (a re-POST turns private mode on
   while a registered check fails `homePrivateCheckOk`; nothing changed — send `PUT /checks` first).
@@ -428,15 +580,25 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
   job with a fresh window, `state = waiting_first_report` (`waiting_for_slot` for a home that never had a
   slot). While paused the ingest answers 200 with `X-WatchFor-Home-State: paused` and publishes; the
   scheduler drops the pings.
+- **`Home.features`** (§7.1): `alert_route` = `POST /homes/{id}/alert-route` works — Home Assistant
+  shows its Email / Telegram / app buttons only then (before, it answered 501).
+- **`POST /alert-route`** (write scope; owners and admins for an OAuth member): the route joins the
+  home's own contact group (`Home · <name>`, made on the first click), which every **enabled** row of
+  the home alerts (and checks with their own groups), through channels of the home's own that serve
+  only that group — never the organization's default group or an organization channel, so the route
+  hears only this home; a switched-off row stays off. `email` → `ready` with the signed-in user's
+  verified account email (masked `to`; an API key has no email → 400) and the home's own email channel
+  (`Home · <name> email`); repeated, it changes nothing. `telegram` → `pending` with a single-use link
+  valid 15 minutes (at most 10 per organization per 10 minutes, then 429); the chat that sends
+  `/start <code>` to the bot becomes the home's own Telegram channel and the bot confirms. `app` →
+  `pending`; nothing changes on the server.
+- **`GET /alert-route`** lists who a Safety problem reaches (while the Safety row is on) **and** every
+  route of the home's own group, whatever the Safety row's state — so Home Assistant's Telegram poll
+  completes; labels masked, `nobody_told` when the list is empty.
 - **URLs Home Assistant shows** (`POST /alert-route`): `link` matches `HOME_TELEGRAM_LINK_RE`
   (`https://t.me/<bot>?start=<code>`); `play_url` matches `HOME_PLAY_URL_RE` (the Play page of
   `io.watchfor.android` only); `qr_url` is `<origin>/api/v1/homes/<id>/alert-route/app-qr.png`, served by
   www, and Home Assistant shows it only when `<origin>` is exactly the WatchFor origin it talks to.
-- `not_carried`: `{key, legacy_monitor_id, reason, detail}` — `reason` an enum (`custom_threshold`,
-  `extra_rule`, `status_page`, `maintenance_window`, `muted`, `other`), `detail` plain display text.
-- `POST /homes/claim-preview`: the POST /homes body as a dry run — read scope, no Idempotency-Key, the same
-  ownership checks, nothing written; answers `{claim_result, liveness: {before, after, override} | null,
-  checks: [{key, before, after, override}]}` (`liveness` = the "Home Assistant unreachable" row).
 - **Private mode, stored setting** (§2.4). `Home.private` is the home's stored setting: **Home
   Assistant's choice** (asked in its setup and options, off by default), set **only by POST /homes
   `private`**. No PATCH sets it — a WatchFor-side switch would leave Home Assistant in standard mode,
@@ -458,9 +620,11 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
 - REST names (`name`, check names) follow the report's text rule exactly: the cap counts code points **as
   sent** (before cleaning), the value is cleaned (§2) and stored cleaned, empty once cleaned is a 400;
   nothing re-caps the cleaned value. Request bodies are strict (unknown field = 400).
-- `DELETE /homes/{id}`: history holders are unlinked but keep `retired_at`, so the counting and listing
-  helpers exclude `retired_at IS NOT NULL` too.
-- `resolve-quiet` (`reason: moved_to_home | unmerged`) resolves an incident only when `incident.scheduler_id ∈
+- `DELETE /homes/{id}`: the history holders of a home connected through the old claim (retired monitors) are
+  deleted with it. The counting and listing helpers exclude `retired_at IS NOT NULL` and `parent_monitor_id IS
+  NOT NULL`, so a holder is never listed or counted while it exists.
+- `resolve-quiet` (`reason: moved_to_home | unmerged`; www no longer sends it — its senders were the claim
+  and Unmerge — the alert-manager still answers it) resolves an incident only when `incident.scheduler_id ∈
   scheduler_ids`, the www monitor with that `scheduler_job_id` has `organization_id` = the command's, the
   incident is open, and — `moved_to_home` — the monitor's `retired_at IS NOT NULL`, or — `unmerged` (Unmerge,
   sent before the home monitor turns back into a heartbeat) — the incident is a check incident
@@ -469,11 +633,34 @@ token" while a superseded boot sent within the last hour (`sequences/08`). Alert
   is that organization's); `severity` = the row's rule severity (`info` for a daily-digest row; a test is
   never held). A row with no check → 409 `row_has_no_checks`, nothing sent.
 
+### 7.1 `features`: what the server accepts (v3.2)
+
+Every Home answer (POST /homes, GET /homes, GET /homes/{id}, PATCH /homes/{id}, pause, resume) carries
+`features` (an array of `[a-z][a-z0-9_]{0,39}` words, at most 32; absent on a server before 2026-12-18):
+the additions beyond v3.1 this server supports (`defaults.json` `features`; rest.ts `HOME_FEATURES`).
+Home Assistant keeps the list from the newest Home answer it got (registration, every start, every option
+change) and sends a newer field only while its feature is listed:
+
+| Feature | Home Assistant may send or offer |
+|---|---|
+| `alert_route` | its Email / Telegram / app buttons (`POST /homes/{id}/alert-route`, §7) |
+| `check_pending` | `pending` / `pending_until` on unknown checks |
+| `homes_own` | a credential with the `homes:own` scope (read, plus only the home of the install that registered; /docs/api/home-assistant-scope): Home Assistant may ask for it when it connects. Listed on every Home answer, and Home answers exist only where Homes is on — exactly where the scope exists |
+| `host_resources` | the report's `host` block (with `limits`) or `host_unavailable`, and the `host_resources` check (registered with POST /homes or `PUT /checks`) |
+
+The list is sorted; a feature joins it in the release that makes it work.
+
+No list (a server older than v3.2) or a feature missing → leave the field out (a rolled-back server would drop
+it, and an older server's private-mode registration refuses the `host_resources` key). Unknown features are
+ignored. `GET /homes/{id}` also carries `host` (`HomeHost`: the newest readings of the last 24 hours with
+their `limits`, the check's `status` and the resources `over_limit`; `null` when none) and `host_unavailable`
+(the newest report's reason when it is newer than those readings; `null` otherwise).
+
 ## 8. Rules, defaults, quiet windows
 
 `defaults.json` holds the row defaults (plan §7.2), urgency → `{severity, delivery_mode}` and the test-alert
 severity, the gone rule per `gone_severity`, the rule condition (`>= 1`, threshold 1, no duration, system
-rule), the liveness rule, presets, battery thresholds, claim block reasons, limits, patterns and the ingest
+rule), the liveness rule, presets, battery thresholds, limits, patterns and the ingest
 budgets/headers/keys. `expected.rules` applies the default rows: problem rule
 `metrics['home.check.<key>.problem'] >= 1`, and for `safety`, `devices_offline`, `system`, `watches` a gone
 rule `metrics['home.check.<key>.gone'] >= 1` at `gone_severity` (default `warning`) with the row's quiet
@@ -534,7 +721,7 @@ that body (never re-sends it), logs keys and counts only, and trims the next rep
 
 **What Home Assistant does per home state** (`X-WatchFor-Home-State`): `active` and
 `waiting_first_report` — alive pings, change and refresh reports as usual. `paused` (paused in WatchFor)
-and `waiting_for_slot` (a home without a claim; with a deferred claim HA is in legacy mode, §7) — keep
+and `waiting_for_slot` — keep
 sending alive pings at `X-WatchFor-Alive-Seconds` and a refresh report every 600 s, send no change
 reports; on **any** change of the answered state out of `paused` or `waiting_for_slot` (to `active`,
 `waiting_first_report` or the other), send a refresh report at once. **In every state**, a report within
@@ -550,6 +737,9 @@ during setup; **private mode is off by default** (owner decision 2026-12-14).
 
 - **Both modes:** the full sha256 of Home Assistant's instance id (`source.instance`; WatchFor stores only
   the 8-hex short form in report history), `platform_version`, `time_zone`, `language`, the home's name;
+  with integration 0.7+ the host's numbers (`host`: CPU, memory and disk in % and bytes, the database size,
+  where they were read and when, the limits Home Assistant judges them against — or `host_unavailable`, why
+  there are none — no names, §2.5), the host check's item kinds named by fixed words ("Disk");
   per check its key, group, name (presets: fixed names like "Water leak"), status, `since`, `cause`,
   counts, `last_problem` timestamps; per item its `ok`, kind, state ("Wet", "Offline 30 min"), `since`,
   icon, device class and, for batteries, `battery.level` and `battery.safety` (whether a Safety check
@@ -593,7 +783,8 @@ Rules for every mirror's tests:
 - compare **whole** objects (`require.JSONEq` on the marshalled block), never a few fields;
 - decode with `json.Decoder.UseNumber()`; substitute `{job}` in `run_id`.
 
-alerting: `normalised`, `judge` and `sequences/`; writer: `normalised` + `writer`; alert-manager: `wire/nats.json`,
+alerting: `normalised`, `judge` and `sequences/` (it ignores `host`); writer: `normalised` + `writer` + `host`
+(every body and `host-cases.json`); alert-manager: `wire/nats.json`,
 verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/ingest-responses.json`,
 `defaults.json` `ingest`. Home Assistant: `schema.json` + §3 rules, `trim/`, `battery-levels.json`.
 
@@ -604,7 +795,7 @@ verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/in
 | 01 | minimal: required fields only |
 | 02 | the owner's home (8 checks), all OK, `refresh` |
 | 03 | a leak: Safety `change` with `priority: safety` |
-| 04 | sensors gone (`cause`), hints `warning` and `critical`: gone 1, problem absent |
+| 04 | sensors gone (`cause`), hints `warning` and `critical`: gone 1, problem 0 |
 | 05 | devices offline (+ Zigbee) |
 | 06 | device split with battery levels: 8 % leak → critical, 8 % remote → low, 4 % → critical, 25 % → ok |
 | 07 | a paused and an unknown check: no metrics |
@@ -636,3 +827,11 @@ verdicts and `quiet-windows.json`; ingest: `ingest.kind` of every body, `wire/in
 | 40 | a private home's body cut at 10,240 bytes (as on a plain heartbeat token): no line, stored as an invalid header |
 | 41 | private mode, item kinds and device classes outside the fixed vocabularies: dropped (`""`) next to kept ones |
 | 42 | private mode with `source` after `checks` and a summary naming someone: the parsed flag hides the P0 line |
+| 43 | host resources all OK (Supervisor, database size, limits with a database limit): `host` kept, one item per resource |
+| 44 | a limit crossed: disk 92 % full, `host_resources` problem (item `host_disk`), no `db_bytes`, limits without a database limit |
+| 45 | private mode keeps `host` (psutil, limits) and the `host_resources` check; items named by kind ("Memory"), summary "Memory over its limit" |
+| 46 | an invalid `host` (free above total, `12.0`): `host: null`, every check kept |
+| 47 | every `pending` reason on an unknown check, `starting` with `pending_until` (+02:00) |
+| 48 | private mode keeps the reasons; a reason on an OK check, an unknown word, a time without `starting`, a bad and a far time: dropped |
+| 49 | no readings: `host_unavailable: "permission"`, the host check unknown (`sensors_unavailable`) |
+| 50 | `host` and `host_unavailable` (a sender issue): the readings win; nameless host items named by kind ("Disk") |

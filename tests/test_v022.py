@@ -180,6 +180,24 @@ async def test_card_shows_the_scope(
     assert all("scope" not in w for w in watches if w["id"] != "device_health")
 
 
+def _extra_reports(entry: MockConfigEntry) -> Callable[[], int]:
+    """How many extra Device health reports went (the home report carries them).
+
+    Counted where "report soon" starts one: the minute's tick and the first
+    round evaluate on their own and are left out.
+    """
+    manager = entry.runtime_data.heartbeats
+    names: list[str] = []
+    background = manager._background
+
+    def recording(coro: Any, name: str) -> None:
+        names.append(name)
+        background(coro, name)
+
+    manager._background = recording  # type: ignore[method-assign]
+    return lambda: names.count("watchfor report device_health")
+
+
 async def test_reports_soon_after_registry_changes(
     hass: HomeAssistant,
     mock_client: MockClient,
@@ -208,12 +226,7 @@ async def test_reports_soon_after_registry_changes(
         async_fire_time_changed(hass)
         await hass.async_block_till_done(wait_background_tasks=True)
 
-    def health_pings() -> int:
-        return sum(
-            1
-            for call in mock_send_ping.await_args_list
-            if call.args[1].endswith("secret-token-device_health")
-        )
+    health_pings = _extra_reports(entry)
 
     await advance(30)
     before = health_pings()
@@ -315,19 +328,14 @@ async def test_a_stream_of_changes_never_starves_the_report(
     from .conftest import NOW  # noqa: PLC0415
 
     freezer.move_to(NOW)
-    await setup_entry(hass, make_config_entry(options=entry_options()))
+    entry = await setup_entry(hass, make_config_entry(options=entry_options()))
 
     async def advance(seconds: float) -> None:
         freezer.tick(seconds)
         async_fire_time_changed(hass)
         await hass.async_block_till_done(wait_background_tasks=True)
 
-    def health_pings() -> int:
-        return sum(
-            1
-            for call in mock_send_ping.await_args_list
-            if call.args[1].endswith("secret-token-device_health")
-        )
+    health_pings = _extra_reports(entry)
 
     await advance(30)
     before = health_pings()

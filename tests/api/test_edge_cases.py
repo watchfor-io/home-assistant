@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from custom_components.watchfor.api import Summary, send_ping
+from custom_components.watchfor.api import Summary, send_home_ping
 
 from .fake_http import FakeSession
 
@@ -16,9 +16,11 @@ async def test_send_ping_cancelled_is_not_wrapped() -> None:
     session = FakeSession()
     session.post("https://ingest.example/p/tok", exception=asyncio.CancelledError())
     with pytest.raises(asyncio.CancelledError):
-        await send_ping(
-            session, "https://ingest.example/p/tok", server="https://example"
-        )  # type: ignore[arg-type]
+        await send_home_ping(
+            session,  # type: ignore[arg-type]
+            "https://ingest.example/p/tok",
+            server="https://example",
+        )
 
 
 def test_summary_tolerates_odd_numbers() -> None:

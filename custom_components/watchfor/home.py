@@ -1,4 +1,4 @@
-"""One home, one channel (0.6.0): every watch in one report to one token.
+"""One home, one channel: every watch in one report to one token.
 
 WatchFor knows this Home Assistant as one *home* with one token. Home
 Assistant sends
@@ -12,14 +12,13 @@ Assistant sends
 WatchFor turns each check's verdict into its own alert rules and incidents
 ("Home · Water leak"). Home Assistant still decides WHAT is a problem.
 
-Installs from before 0.6.0 have a monitor per watch. On upgrade one
-``POST /homes`` *claims* them: the "Home Assistant online" monitor becomes
-the home (same token, history and incidents), the others are linked to
-their checks and retired. Until WatchFor says the home is active (or a
-retired monitor answers 410), the integration keeps feeding the monitors
-per watch exactly as 0.5 did ("legacy mode"), so a deferred or refused
-claim never leaves a watch looking silent. Organizations without homes
-(``/homes`` → 404) simply stay in legacy mode.
+One mode (0.7.0): every install, also one that had a monitor per watch
+before (0.5.x, 0.6.x), simply registers its home with ``POST /homes``.
+WatchFor removes that install's old per-watch monitors itself (or pauses
+them while the home waits for a slot); Home Assistant never deletes or
+pings them. An organization without homes (``POST /homes`` → 404 or 403)
+gets one calm note in Repairs, and Home Assistant asks again once a day:
+the watches are checked in Home Assistant only until then.
 """
 
 from __future__ import annotations
@@ -37,6 +36,7 @@ import time
 from typing import TYPE_CHECKING, Any, Final
 
 import aiohttp
+from homeassistant.components import persistent_notification
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, __version__ as ha_version
 from homeassistant.core import CALLBACK_TYPE, Event, HassJob, HomeAssistant, callback
 from homeassistant.helpers import (
@@ -69,18 +69,14 @@ from .api import (
 from .const import (
     ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
-    CONF_GONE_ALL,
-    CONF_HEARTBEATS,
     CONF_HOME,
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
     CONF_REPORT_OK_ITEMS,
     CONF_SERVER,
-    CONF_SILENCE_MINUTES,
     CONF_WATCHES,
-    DEFAULT_GONE_ALL,
-    DEFAULT_SILENCE_MINUTES,
     DOMAIN,
+    LEGACY_HEARTBEATS,
     LOGGER,
     PRESET_ALIVE,
     PRESET_BACKUPS,
@@ -90,6 +86,7 @@ from .const import (
     REPAIRS_URL,
     USER_AGENT,
     VERSION,
+    backoff,
     home_url,
     integration_url,
     markdown_text,
@@ -109,6 +106,7 @@ from .home_report import (
     MODE_REFRESH,
     ORIGIN_PRESET,
     ORIGIN_WATCH,
+    PENDING_STARTING,
     REFRESH_SECONDS,
     STATUS_OK,
     STATUS_PAUSED,
@@ -124,6 +122,8 @@ from .home_report import (
     iso_time,
     order_checks,
 )
+from .host import FEATURE_HOST, FEATURE_PENDING, HOST_CHECK_KEY
+from .other_homes import GONE_RULE_SUFFIX
 from .report import (
     KIND_BATTERY,
     KIND_COORDINATOR,
@@ -146,37 +146,29 @@ if TYPE_CHECKING:
 
     from .heartbeats import HeartbeatManager, Runner
 
-MODE_HOME: Final = "home"
-MODE_LEGACY: Final = "legacy"
 STATE_ACTIVE: Final = "active"
 STATE_WAITING_FOR_SLOT: Final = "waiting_for_slot"
 STATE_PAUSED: Final = "paused"
 # Paused in WatchFor, or waiting for a slot: alive pings and the 10-minute
 # refresh only, no change reports (fixtures README §9).
 QUIET_STATES: Final = (STATE_PAUSED, STATE_WAITING_FOR_SLOT)
-CLAIM_LINKED: Final = "linked"
-CLAIM_DEFERRED: Final = "deferred"
-CLAIM_BLOCKED: Final = "claim_blocked"
 CHECKS_NOT_PRIVATE: Final = "checks_not_private"
+# WatchFor's rules for the home itself (lib/homes/alert-settings.ts): its
+# liveness ("the home went silent") and the safety net when reports stop.
+HOME_ALIVE_RULES: Final = (
+    "Home Assistant unreachable",
+    "Home Assistant: checks not reporting",
+)
 STATE_WAITING_FIRST_REPORT: Final = "waiting_first_report"
-# The home states in which the monitors per watch are retired.
-SWITCH_STATES: Final = (STATE_ACTIVE, STATE_WAITING_FIRST_REPORT)
 # A report delivered while the home waits for its first one: WatchFor makes
 # it active right after, so the state shown is asked again this soon (not a
 # whole alive period later).
 STATE_REFRESH_SECONDS: Final = 5.0
-# Claim refusals: monitors WatchFor no longer has are left out and the claim
-# sent again; the others are explained in Repairs.
-DROPPABLE_REASONS: Final = frozenset({"not_found", "retired"})
-BLOCKED_REASONS: Final = (
-    "recipients",
-    "linked_elsewhere",
-    "wrong_instance",
-    "not_heartbeat",
-    "retired",
-    "not_found",
-)
-
+# A home waiting for its first report after it went (a grant, a resume): the
+# alive ping every 15 s for up to 3 minutes, so "active" shows within seconds
+# of WatchFor's minute sweep.
+FIRST_REPORT_PING_SECONDS: Final = 15.0
+FIRST_REPORT_FOLLOW_SECONDS: Final = 180.0
 # Sending (contract defaults.json "client_budget"). A watch already waits 3 s
 # after a change before it evaluates; the report then gathers what else
 # changed in the same moment.
@@ -193,20 +185,19 @@ RATE_LIMIT_SECONDS: Final = 60.0
 REFUSED_BACKOFF_MAX: Final = 600.0
 # Asking WatchFor about the home (it may have been removed or unmerged).
 VERIFY_SECONDS: Final = 1800.0
-# POST /homes again after "no homes here" (404/403) or a refusal.
+# POST /homes again after a refusal.
 REGISTER_RETRY: Final = timedelta(hours=6)
-# A deferred claim is asked about again this often.
-REGISTER_RETRY_SOON: Final = timedelta(minutes=30)
+# Homes not available for the organization (404/403): asked once a day.
+REGISTER_RETRY_UNAVAILABLE: Final = timedelta(days=1)
 # An outage, a lost answer, a request still in progress: again in a minute,
-# doubling up to 15 minutes; a 410 asks at once, at most once a minute.
+# doubling up to 15 minutes.
 RETRY_FAST_SECONDS: Final = 60.0
 RETRY_FAST_MAX_SECONDS: Final = 900.0
-FORCED_GAP_SECONDS: Final = 60.0
 CHECKS_RETRY_MAX_SECONDS: Final = 1800.0
+# A check's name as the blueprints say it (with fixed words around it).
+CHECK_NAME_SPOKEN_MAX: Final = 60
 # A forced look at the home (a report's 404) at most this often.
 VERIFY_FORCED_SECONDS: Final = 600.0
-# Mode switches (= entry reloads) allowed in an hour.
-SWITCH_LIMIT: Final = 3
 # The alive ping on a 404/410: again after a minute, doubling to 10 minutes.
 ALIVE_GONE_RETRY_SECONDS: Final = 60.0
 ALIVE_GONE_RETRY_MAX_SECONDS: Final = 600.0
@@ -214,13 +205,24 @@ STORE_VERSION: Final = 1
 STORE_SAVE_DELAY: Final = 10.0
 
 SIGNAL_HOME_STATE: Final = "watchfor_home_state_{}"
-# "When every sensor of a watch is gone" → the home's gone severity.
-# "Notification only" stays in Home Assistant: WatchFor doesn't alert.
-GONE_SEVERITIES: Final = {"critical": "critical", "warning": "warning", "notify": "off"}
 DATA_HOME_ALIVE: Final = f"{DOMAIN}_home_pingers"
 ISSUE_WAITING_FOR_SLOT: Final = "home_waiting_for_slot"
-ISSUE_BLOCKED: Final = "home_claim_blocked"
 ISSUE_UNMERGED: Final = "home_unmerged"
+# 0.7: POST /homes said 404/403: no homes for this organization yet.
+ISSUE_HOMES_UNAVAILABLE: Final = "homes_unavailable"
+# 0.7: POST /homes said 403: this connection can't add the home (a member, a
+# read-only scope, a "this home only" credential bound to another install).
+ISSUE_HOME_BLOCKED: Final = "home_blocked"
+# What the entry keeps while POST /homes is refused (gone once it works).
+REFUSAL_KEYS: Final = (
+    "unavailable",
+    "unavailable_at",
+    "blocked",
+    "blocked_at",
+    "blocked_reason",
+)
+# 0.7: what WatchFor did with this install's old per-watch monitors.
+NOTICE_LEGACY: Final = "watchfor_legacy_monitors_{}"
 ISSUE_TOO_MANY_CHECKS: Final = "home_too_many_checks"
 ISSUE_PAUSED: Final = "home_paused"
 # 0.6.7: a ping address outside the WatchFor server, so nothing was sent.
@@ -228,9 +230,9 @@ ISSUE_PING_REFUSED: Final = "ping_refused"
 PING_URL_REFUSED: Final = "ping_url_refused"
 DATA_PING_REFUSED: Final = f"{DOMAIN}_ping_refused"
 
-# The legacy "Device health" monitor carries over to "devices offline"
-# (low and critical batteries start fresh, plan §3.6).
-LEGACY_KEYS: Final = {
+# The built-in watches' check keys ("Device health" is three checks:
+# devices offline, low and critical batteries).
+PRESET_CHECK_KEYS: Final = {
     PRESET_BACKUPS: "backups",
     PRESET_SYSTEM_HEALTH: "system_health",
     PRESET_ZIGBEE: "zigbee",
@@ -342,54 +344,6 @@ def spec_family(hass: HomeAssistant, spec: WatchSpec) -> str:
     return next(iter(kinds)) if len(kinds) == 1 else ""
 
 
-def private_watch_name(hass: HomeAssistant, spec: WatchSpec, index: int) -> str:
-    """A watch's name in private mode: its kind ("Water leak") or "Watch 3".
-
-    Never anything the person typed: the kind's label is the integration's
-    own, the number its place in the list.
-    """
-    from .discovery import kind_label  # noqa: PLC0415
-
-    lang = describe.language(hass)
-    family = spec_family(hass, spec) if watch_group(hass, spec) == GROUP_SAFETY else ""
-    if family:
-        return kind_label(lang, family)
-    # The contract's own form, in every language (as in home mode).
-    return f"Watch {index}"
-
-
-# Private summaries: by the kind of sensor, else by the check's group.
-PRIVATE_FAMILY_TEXTS: Final = {
-    "leak": "private_leak",
-    "smoke": "private_smoke",
-    "doors": "private_doors",
-    "garage": "private_doors",
-}
-PRIVATE_GROUP_TEXTS: Final = {
-    GROUP_DEVICES_OFFLINE: "private_devices",
-    GROUP_BATTERIES_LOW: "private_low",
-    GROUP_BATTERIES_CRITICAL: "private_critical",
-}
-
-
-def private_check(check: Check, lang: str, family: str) -> Check:
-    """A monitor per watch in private mode: a generic summary, no items.
-
-    (A home's report has no summaries in private mode; WatchFor builds them.)
-    """
-    problems, ok = check.counts or (0, 0)
-    total = max(problems + ok, problems)
-    if check.cause == CAUSE_SENSORS_GONE:
-        summary = describe.text(lang, "private_gone", problems=problems)
-    else:
-        key = PRIVATE_FAMILY_TEXTS.get(family) or PRIVATE_GROUP_TEXTS.get(
-            check.group, "private_generic"
-        )
-        state = "problem" if check.status == STATUS_PROBLEM else "ok"
-        summary = describe.text(lang, f"{key}_{state}", problems=problems, total=total)
-    return replace(check, summary=summary, items=(), truncated=False)
-
-
 def home_key(spec: WatchSpec) -> str:
     """A watch's check key in the home: given once, else ``watch_<id>``."""
     return spec.check_key or spec.key
@@ -397,7 +351,7 @@ def home_key(spec: WatchSpec) -> str:
 
 def key_map(options: Mapping[str, Any]) -> dict[str, str]:
     """Runner key → check key (Device health → devices offline, watches)."""
-    keys: dict[str, str] = dict(LEGACY_KEYS)
+    keys: dict[str, str] = dict(PRESET_CHECK_KEYS)
     for raw in options.get(CONF_WATCHES) or []:
         spec = WatchSpec.from_dict(raw)
         keys[spec.key] = home_key(spec)
@@ -472,13 +426,25 @@ def release_stale_presets(hass: HomeAssistant, watches: list[dict[str, Any]]) ->
     return changed
 
 
-def check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[CheckDef]:
+def check_defs(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    extra: Sequence[CheckDef] = (),
+) -> list[CheckDef]:
     """Every check of the enabled watches (at most 64), in a stable order."""
-    return all_check_defs(hass, options)[:MAX_CHECKS]
+    return all_check_defs(hass, options, extra)[:MAX_CHECKS]
 
 
-def all_check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[CheckDef]:
-    """Every check of the enabled watches, however many (the first 64 report)."""
+def all_check_defs(
+    hass: HomeAssistant,
+    options: Mapping[str, Any],
+    extra: Sequence[CheckDef] = (),
+) -> list[CheckDef]:
+    """Every check of the enabled watches, however many (the first 64 report).
+
+    ``extra``: checks judged outside the watches (0.7: host resources), after
+    the person's watches.
+    """
     lang = describe.language(hass)
     presets = options.get(CONF_PRESETS) or {}
     defs: list[CheckDef] = []
@@ -509,7 +475,7 @@ def all_check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[Chec
             continue
         defs.append(
             CheckDef(
-                LEGACY_KEYS[key],
+                PRESET_CHECK_KEYS[key],
                 GROUP_DEVICES_OFFLINE if key == PRESET_ZIGBEE else GROUP_SYSTEM,
                 describe.text(lang, f"preset_{key}"),
                 ORIGIN_PRESET,
@@ -541,6 +507,9 @@ def all_check_defs(hass: HomeAssistant, options: Mapping[str, Any]) -> list[Chec
                 waiting_since=spec.waiting_since,
             )
         )
+    # Built-in extras (the host check) after the person's watches: over the
+    # 64-check limit, a watch is never the one left out for them.
+    defs += extra
     return defs
 
 
@@ -573,9 +542,9 @@ def registration_body(
     hass: HomeAssistant,
     instance: str,
     options: Mapping[str, Any],
-    claim: Mapping[str, Any] | None = None,
     *,
     private: bool | None = None,
+    extra: Sequence[CheckDef] = (),
 ) -> dict[str, Any]:
     """The body of ``POST /homes`` (strict on the server: known fields only)."""
     body: dict[str, Any] = {
@@ -586,10 +555,8 @@ def registration_body(
         "integration_version": VERSION,
         "time_zone": str(hass.config.time_zone),
         "language": hass.config.language or "en",
-        "checks": [d.registration() for d in check_defs(hass, options)],
+        "checks": [d.registration() for d in check_defs(hass, options, extra)],
     }
-    if claim:
-        body["claim"] = dict(claim)
     # Private mode is Home Assistant's choice and WatchFor's stored setting:
     # on every POST, never left out (a stale "on" from an earlier install
     # would refuse every new watch's name).
@@ -597,71 +564,17 @@ def registration_body(
     return body
 
 
-def claim_settings(options: Mapping[str, Any], keys: set[str]) -> dict[str, Any]:
-    """The local settings a claim carries over (they are WatchFor's after it).
-
-    The silence limit, how loud "sensors gone" is, and each watch's own
-    choice. "Home Assistant notification only" means no WatchFor alert.
-    """
-    silence = int(options.get(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES))
-    gone = str(options.get(CONF_GONE_ALL, DEFAULT_GONE_ALL))
-    settings: dict[str, Any] = {
-        "silence_seconds": min(max(silence * 60, 120), 86_400),
-        "gone_severity": GONE_SEVERITIES.get(gone, "warning"),
-    }
-    per_check = {
-        home_key(spec): GONE_SEVERITIES[spec.gone_action]
-        for spec in (
-            WatchSpec.from_dict(raw) for raw in options.get(CONF_WATCHES) or []
-        )
-        if spec.gone_action in GONE_SEVERITIES and home_key(spec) in keys
-    }
-    if per_check:
-        settings["check_gone_severity"] = per_check
-    return settings
+# 0.6.x's own: kept (0.7 ignores them) so a downgrade finds its home again.
+# Only "unmerged" goes once a home is there (0.6 would never ping it), and
+# "mode" says "home" (0.6 then reports through it at once).
+MODE_HOME_06: Final = "home"
 
 
-def legacy_claim(
-    data: Mapping[str, Any],
-    checks: Sequence[Mapping[str, Any]],
-    skip: set[str] | frozenset[str] = frozenset(),
-    keys: Mapping[str, str] = LEGACY_KEYS,
-) -> dict[str, Any] | None:
-    """The claim of the monitors this install made before 0.6.0 (None: none).
-
-    The "Home Assistant online" monitor becomes the home; each other monitor
-    is linked to the check of its watch (Device health → devices offline).
-    ``skip``: monitors left out (WatchFor no longer has them, or the home's
-    own monitor, kept as the online heartbeat of a fresh install).
-    """
-    heartbeats: Mapping[str, Any] = data.get(CONF_HEARTBEATS) or {}
-    wanted = {str(c["key"]) for c in checks}
-    linked: dict[str, str] = {}
-    alive = ""
-    for key, ref in heartbeats.items():
-        monitor_id = (
-            str(ref.get("monitor_id") or "") if isinstance(ref, Mapping) else ""
-        )
-        if not monitor_id or monitor_id in skip:
-            continue
-        if key == PRESET_ALIVE:
-            alive = monitor_id
-            continue
-        check_key = keys.get(key, key)
-        if check_key in wanted and monitor_id not in linked.values():
-            linked[check_key] = monitor_id
-    if not alive and not linked:
-        return None
-    claim: dict[str, Any] = {"legacy_monitor_ids": linked}
-    if alive and alive not in linked.values():
-        claim["alive_monitor_id"] = alive
-    return claim
-
-
-def home_data(home: Home, *, mode: str, previous: Mapping[str, Any]) -> dict[str, Any]:
+def home_data(home: Home, *, previous: Mapping[str, Any]) -> dict[str, Any]:
     """What the entry keeps about its home (never the ping URL in logs)."""
-    return {
-        **previous,
+    data = {
+        **{k: v for k, v in previous.items() if k != "unmerged"},
+        "mode": MODE_HOME_06,
         "id": home.id,
         "monitor_id": home.monitor_id,
         "ping_url": home.ping_url or str(previous.get("ping_url") or ""),
@@ -673,15 +586,24 @@ def home_data(home: Home, *, mode: str, previous: Mapping[str, Any]) -> dict[str
         ),
         "silence_seconds": home.silence_seconds,
         "dashboard_url": home.dashboard_url,
-        "claim": home.claim.status if home.claim else str(previous.get("claim") or ""),
-        "mode": mode,
     }
+    # v3.2: the newest answer's list (none from an older server: nothing new
+    # is sent).
+    data.pop("features", None)
+    if home.features is not None:
+        data["features"] = list(home.features)
+    return data
 
 
-def is_home_mode(entry: ConfigEntry[Any]) -> bool:
-    """One report for every watch (else a monitor per watch, as in 0.5)."""
+def _count(value: object) -> int:
+    """A stored count (0 for anything that isn't a positive whole number)."""
+    return value if isinstance(value, int) and value > 0 else 0
+
+
+def has_home(entry: ConfigEntry[Any]) -> bool:
+    """The entry has a home in WatchFor to report to."""
     data = entry.data.get(CONF_HOME) or {}
-    return bool(data.get("ping_url")) and data.get("mode") == MODE_HOME
+    return bool(data.get("ping_url")) and bool(data.get("id"))
 
 
 # Safety sensors by kind, for "What's watched" (the suggestion kinds).
@@ -787,6 +709,28 @@ def _rows(result: WatchResult) -> list[ReportItem]:
 
 
 @dataclass(slots=True)
+class _Carry:
+    """What a reload of the entry keeps (in this process only)."""
+
+    boot: str
+    seq: int
+    private: bool
+    latest: dict[str, Check]
+    sent_fp: dict[str, tuple[Any, ...]]
+    sent_status: dict[str, str]
+    # QA final: a reload inside the start's hold keeps the hold (its start
+    # and its end: a shorter grace never ends it early) and each check's
+    # track (a problem before the start stays one).
+    booted_at: datetime | None = None
+    hold_until: datetime | None = None
+    tracks: dict[str, _Track] = field(default_factory=dict)
+
+
+# The entries' carried state between unload and setup (a reload).
+DATA_CARRY: Final = f"{DOMAIN}_home_carry"
+
+
+@dataclass(slots=True)
 class _Track:
     """A check's history as far as the report needs it."""
 
@@ -852,12 +796,22 @@ class HomeChannel:
         self.manager = manager
         self.hass = manager.hass
         self.entry = manager.entry
-        self.active = is_home_mode(manager.entry)
         self.instance = ""
-        # A new id at every start or load, never stored (≥ 96 random bits):
-        # WatchFor drops late reports of the boots it saw replaced.
-        self.boot = secrets.token_urlsafe(16)
-        self.seq = 0
+        # A new id at every start, never stored (≥ 96 random bits): WatchFor
+        # drops late reports of the boots it saw replaced. A reload (options
+        # saved) goes on with the same boot and count, and the last verdicts:
+        # never a restart nor a burst of "unknown" for unchanged checks.
+        self._carried: _Carry | None = self.hass.data.get(DATA_CARRY, {}).pop(
+            self.entry.entry_id, None
+        )
+        self.boot = self._carried.boot if self._carried else secrets.token_urlsafe(16)
+        self.seq = self._carried.seq if self._carried else 0
+        # The start's hold goes on through a reload (set up while it lasted).
+        self._hold_floor: datetime | None = None
+        if self._carried is not None and self._carried.hold_until is not None:
+            self._hold_floor = self._carried.hold_until
+            if manager.booted_at is None:
+                manager.booted_at = self._carried.booted_at
         self._store: Store[dict[str, Any]] = Store(
             self.hass, STORE_VERSION, f"{DOMAIN}.home_{self.entry.entry_id}"
         )
@@ -892,18 +846,22 @@ class HomeChannel:
         self._next_forced_verify = 0.0
         self._register_after: datetime | None = None
         self._registering = False
-        self._forced_at: datetime | None = None
         self._fast_backoff = 0.0
         self._checks_backoff = 0.0
         self._checks_retry_at: float | None = None
-        self._switched = False
-        self._switch_retry: CALLBACK_TYPE | None = None
+        # The versions re-POST (an upgrade): again from the minute tick
+        # after a failure (1 min doubling to 15) until it got through.
+        self._facts_backoff = 0.0
+        self._facts_retry_at: float | None = None
         # For diagnostics and the card.
         self.reports_sent = 0
         self.coalesced = 0
         self.last_result: str | None = None
         self.last_report_at: datetime | None = None
         self.last_error: str | None = None
+        # 0.7: host resources are observed once the history is loaded.
+        self._host_ready = False
+        self._host_registered = False
 
     # ------------------------------------------------------------ lifecycle
 
@@ -927,8 +885,28 @@ class HomeChannel:
         """The home's page in WatchFor, on this entry's server only (0.6.7)."""
         return home_url(self.manager.client.server, self.data)
 
+    @property
+    def active(self) -> bool:
+        """Registered: there is a home in WatchFor to report to."""
+        return bool(self.home_id) and bool(self.data.get("ping_url"))
+
+    @property
+    def unavailable(self) -> bool:
+        """POST /homes said WatchFor has no homes for this organization yet."""
+        return bool(self.data.get("unavailable")) and not self.active
+
+    @property
+    def blocked(self) -> bool:
+        """POST /homes said this connection may not add the home (403)."""
+        return bool(self.data.get("blocked")) and not self.active
+
+    @property
+    def removed(self) -> bool:
+        """The home was removed in WatchFor (Repairs offers to add it again)."""
+        return bool(self.data.get("removed")) and not self.active
+
     async def async_start(self) -> None:
-        """Load the history; in home mode sync the checks and start reporting."""
+        """Load the history; with a home sync the checks and start reporting."""
         self.instance = await async_instance_hash(self.hass)
         self._persist_groups()
         keys = set(self._defs())
@@ -941,6 +919,21 @@ class HomeChannel:
             for key, value in (stored.get(name) or {}).items():
                 if when := dt_util.parse_datetime(str(value)):
                     target[str(key)] = when
+        if self._carried is not None:
+            # The tracks as they were (the store may not have them yet).
+            for key, track in self._carried.tracks.items():
+                if key in keys:
+                    self._tracks[key] = track
+        if (carried := self._carried) is not None and carried.private == self.private:
+            # A reload: the last verdicts (and what WatchFor was told) carry
+            # over for the checks still there, so the load's first report
+            # never turns them "unknown". Each watch updates them as it runs.
+            self._latest = {k: c for k, c in carried.latest.items() if k in keys}
+            self._sent_fp = {k: v for k, v in carried.sent_fp.items() if k in keys}
+            self._sent_status = {
+                k: v for k, v in carried.sent_status.items() if k in keys
+            }
+        self._carried = None
         self._unsubs.append(
             async_dispatcher_connect(
                 self.hass,
@@ -949,20 +942,55 @@ class HomeChannel:
             )
         )
         self._sync_limit_issue()
+        self._host_ready = True
+        self._host_registered = bool(self._extra_defs())
+        self.host_changed()
+        self._sync_legacy()
+        if (until := self._start_until(dt_util.utcnow())) is not None:
+            # The hold's end as set now: options changed later (a shorter
+            # grace) never end it early, also through a reload.
+            self._hold_floor = until
+            # When the start's hold ends, the checks it held say their
+            # verdict at once (never "starting" until their watch runs again).
+            self._unsubs.append(
+                async_call_later(
+                    self.hass,
+                    (until - dt_util.utcnow()).total_seconds() + 1,
+                    HassJob(
+                        self._hold_ended, "watchfor start hold", cancel_on_shutdown=True
+                    ),
+                )
+            )
         if self.active:
             self._sync_issues(str(self.data.get("state") or ""))
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
-            if self.data.get("sent_facts") != install_facts():
+            if (
+                self.manager.can_write
+                and self.data.get("sent_facts") != install_facts()
+            ):
                 # Updated (the integration or Home Assistant): WatchFor shows
-                # the versions it was last told, so they go again.
+                # the versions it was last told, so they go again (never from
+                # a read-only connection: WatchFor would refuse it).
                 self.manager.background(self._async_post_facts(), "watchfor home facts")
             # A report within 60 s of every load, in every state, even while
             # Home Assistant is still starting (checks not judged yet go as
             # unknown): WatchFor's "checks not reporting" counts from it.
             self.request_refresh()
             return
-        if self.data.get("unmerged"):
+        if self.removed:
+            # Removed in WatchFor: Repairs asks before it comes back (also
+            # after a restart).
+            self._removed_issue()
             return
+        refused = "blocked_at" if self.blocked else "unavailable_at"
+        tried = dt_util.parse_datetime(str(self.data.get(refused) or ""))
+        if (self.unavailable or self.blocked) and tried is not None:
+            # Asked once a day, restarts included; Repairs says so meanwhile.
+            self._register_after = tried + REGISTER_RETRY_UNAVAILABLE
+            if self.blocked:
+                self._blocked_issue()
+            else:
+                self._unavailable_issue()
         if self.manager.can_write:
             self.manager.background(self.async_register(), "watchfor home")
 
@@ -970,14 +998,35 @@ class HomeChannel:
         """The watch is one of the home's (at most 64) checks."""
         return key_map(self.entry.options).get(key, key) in self._defs()
 
+    def over_limit(self) -> list[str]:
+        """The watches beyond the home's 64 checks (never sent to WatchFor).
+
+        Their own names, as Home Assistant shows them (private mode only
+        changes what WatchFor gets). The built-in checks come first, so the
+        ones left over are always watches of the person's own.
+        """
+        defs = all_check_defs(self.hass, self.entry.options, self._extra_defs())
+        left = {d.key for d in defs[MAX_CHECKS:]}
+        if not left:
+            return []
+        return [
+            spec.name
+            for spec in (
+                WatchSpec.from_dict(raw)
+                for raw in self.entry.options.get(CONF_WATCHES) or []
+            )
+            if home_key(spec) in left
+        ]
+
     @callback
     def _sync_limit_issue(self) -> None:
-        """More than 64 checks: Repairs says which stay outside the home."""
+        """More than 64 checks: Repairs names the watches not sent to WatchFor."""
         issue_id = f"{ISSUE_TOO_MANY_CHECKS}_{self.entry.entry_id}"
-        count = len(all_check_defs(self.hass, self.entry.options))
-        if count <= MAX_CHECKS or not self.active:
+        left = self.over_limit() if self.active else []
+        if not left:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return
+        lang = describe.language(self.hass)
         ir.async_create_issue(
             self.hass,
             DOMAIN,
@@ -986,9 +1035,9 @@ class HomeChannel:
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_TOO_MANY_CHECKS,
             translation_placeholders={
-                "count": str(count),
+                "count": str(len(left)),
                 "limit": str(MAX_CHECKS),
-                "left": str(count - MAX_CHECKS),
+                "watches": markdown_text(describe.join_items(lang, left), 400),
             },
         )
 
@@ -1019,14 +1068,22 @@ class HomeChannel:
 
     @callback
     def stop(self) -> None:
-        """Send nothing more (entry unload)."""
+        """Send nothing more (entry unload); a reload goes on from here."""
         self._stopped = True
         self._cancel_timer()
-        if self._switch_retry is not None:
-            self._switch_retry()
-            self._switch_retry = None
         while self._unsubs:
             self._unsubs.pop()()
+        self.hass.data.setdefault(DATA_CARRY, {})[self.entry.entry_id] = _Carry(
+            boot=self.boot,
+            seq=self.seq,
+            private=self.private,
+            latest=dict(self._latest),
+            sent_fp=dict(self._sent_fp),
+            sent_status=dict(self._sent_status),
+            booted_at=self.manager.booted_at,
+            hold_until=self._start_until(dt_util.utcnow()),
+            tracks={k: replace(t) for k, t in self._tracks.items()},
+        )
 
     def _save(self) -> None:
         self._store.async_delay_save(self._stored, STORE_SAVE_DELAY)
@@ -1045,89 +1102,31 @@ class HomeChannel:
             self.entry, data={**self.entry.data, CONF_HOME: data}
         )
 
-    @callback
-    def _switch(self, mode: str, why: str) -> bool:
-        """Change mode: the entry reloads and starts over in the new one.
-
-        At most SWITCH_LIMIT switches to legacy mode an hour: a server that
-        keeps changing its answer never makes Home Assistant reload in a
-        loop. A refused one is tried again when the hour is over. A switch to
-        home mode is never refused: the monitors per watch are retired then,
-        so staying would leave nothing watched.
-        """
-        if self._switched:
-            # The reload is on its way; this load is done.
-            return False
-        now = dt_util.utcnow().timestamp()
-        recent = [t for t in self.data.get("switches") or [] if now - t < 3600]
-        if mode != MODE_HOME and len(recent) >= SWITCH_LIMIT:
-            LOGGER.warning(
-                "WatchFor home: %s, but the mode changed %d times this hour; "
-                "trying again in %d min",
-                why,
-                len(recent),
-                round((recent[-SWITCH_LIMIT] + 3600 - now) / 60),
-            )
-            if self._switch_retry is None:
-
-                @callback
-                def again(_: datetime) -> None:
-                    self._switch_retry = None
-                    if not self._stopped:
-                        self._switch(mode, why)
-
-                self._switch_retry = async_call_later(
-                    self.hass, recent[-SWITCH_LIMIT] + 3600 - now + 1, again
-                )
-            return False
-        LOGGER.info("WatchFor home: %s, %s mode from now on", why, mode)
-        self._switched = True
-        self._set_data(mode=mode, switches=[*recent, now])
-        if mode == MODE_HOME:
-            # The claim retired the monitors per watch: no "deleted" Repairs.
-            self.manager.clear_home_missing()
-        self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
-        return True
-
     # --------------------------------------------------------- registration
 
     def _idempotency_key(self, body: Mapping[str, Any], now: datetime) -> str:
         """One key per attempt (the client's own retries reuse it).
 
-        Asking again later (a deferred claim, a lost answer) is a new request
-        with a fresh answer, not the cached first one.
+        Asking again later (a lost answer) is a new request with a fresh
+        answer, not the cached first one.
         """
         raw = json.dumps(
-            [
-                self.entry.entry_id,
-                body.get("claim"),
-                body.get("instance_id"),
-                now.timestamp(),
-            ],
+            [self.entry.entry_id, body.get("instance_id"), now.timestamp()],
             sort_keys=True,
         )
         return hashlib.sha256(raw.encode()).hexdigest()[:32]
 
-    async def async_register(self, *, force: bool = False) -> None:
-        """``POST /homes`` with the claim of this install's monitors.
+    async def async_register(self) -> None:
+        """``POST /homes``: register this install's home (no claim, one mode).
 
-        Organizations without homes answer 404 (or 403 for a key that may
-        not): legacy mode, asked again in 6 hours. An outage, a lost answer
-        or a request still in progress is asked again within minutes.
-        ``force``: now, whatever the schedule (a legacy token said 410), at
-        most once a minute.
+        Organizations without homes answer 404 (or 403): one note in Repairs,
+        asked again once a day. An outage, a lost answer or a request still
+        in progress is asked again within minutes.
         """
         now = dt_util.utcnow()
-        if self._registering or self._stopped:
+        if self._registering or self._stopped or self.active:
             return
-        if force:
-            if (
-                self._forced_at is not None
-                and (now - self._forced_at).total_seconds() < FORCED_GAP_SECONDS
-            ):
-                return
-            self._forced_at = now
-        elif self._register_after is not None and now < self._register_after:
+        if self._register_after is not None and now < self._register_after:
             return
         self._registering = True
         try:
@@ -1143,21 +1142,10 @@ class HomeChannel:
         )
         self._register_after = now + timedelta(seconds=self._fast_backoff)
 
-    async def _async_register(
-        self, now: datetime, *, dropped_again: bool = False
-    ) -> None:
-        body = registration_body(self.hass, self.instance, self.entry.options)
-        claim = legacy_claim(
-            self.entry.data,
-            body["checks"],
-            skip={*(self.data.get("dropped") or []), self.monitor_id},
-            keys=key_map(self.entry.options),
+    async def _async_register(self, now: datetime) -> None:
+        body = registration_body(
+            self.hass, self.instance, self.entry.options, extra=self._extra_defs()
         )
-        if claim is not None:
-            claim["settings"] = claim_settings(
-                self.entry.options, {str(c["key"]) for c in body["checks"]}
-            )
-            body["claim"] = claim
         try:
             home = await self.manager.client.create_home(
                 body, idempotency_key=self._idempotency_key(body, now)
@@ -1168,29 +1156,30 @@ class HomeChannel:
                 seconds=max(err.retry_after or RETRY_FAST_SECONDS, 1.0)
             )
             return
-        except (WatchForNotFoundError, WatchForForbiddenError) as err:
-            LOGGER.debug("No homes in WatchFor yet (%s): a monitor per watch", err)
-            self._register_after = now + REGISTER_RETRY
+        except WatchForNotFoundError:
+            LOGGER.info(
+                "WatchFor Homes isn't available for %s yet; asking again in a day",
+                self.entry.title,
+            )
+            self._homes_unavailable(now)
+            return
+        except WatchForForbiddenError as err:
+            LOGGER.warning(
+                "WatchFor refused to add the home of %s (HTTP 403); "
+                "asking again in a day",
+                self.entry.title,
+            )
+            self._home_blocked(now, err)
             return
         except WatchForConflictError as err:
             if err.reason == CHECKS_NOT_PRIVATE and self.home_id:
                 # Private mode, a check WatchFor knows still names something:
                 # the private list first, then asked again soon.
                 await self._async_put_checks(force=True)
-                self._retry_soon(now)
-                return
-            if err.reason != CLAIM_BLOCKED:
+            else:
                 # Another 409 (the same request still in progress): soon.
                 LOGGER.debug("POST /homes not done yet (%s)", err.code)
-                self._retry_soon(now)
-                return
-            if self._drop_unclaimable(err.details) and not dropped_again:
-                # Monitors WatchFor no longer has: left out, asked again now.
-                await self._async_register(now, dropped_again=True)
-                return
-            LOGGER.info("WatchFor could not group the watches into one home yet")
-            self._blocked(err.details)
-            self._register_after = now + REGISTER_RETRY
+            self._retry_soon(now)
             return
         except WatchForError as err:
             LOGGER.debug("Could not register the home: %s", err)
@@ -1199,77 +1188,193 @@ class HomeChannel:
             else:
                 self._retry_soon(now)
             return
-        self._blocked(None)
         if not home.id or not home.ping_url:
             LOGGER.debug("WatchFor answered POST /homes without a home")
             self._retry_soon(now)
             return
-        self._fast_backoff = 0.0
-        status = home.claim.status if home.claim else ""
-        # Deferred: asked again in 30 minutes, until the answer says linked
-        # (or the home's alive ping says active, or a legacy token says 410).
-        self._register_after = now + (
-            REGISTER_RETRY_SOON if status == CLAIM_DEFERRED else REGISTER_RETRY
-        )
-        previous = {k: v for k, v in self.data.items() if k != "unmerged"}
-        self._set_data(**home_data(home, mode=MODE_LEGACY, previous=previous))
-        self._set_data(
-            registered=self._registered_with(str(c["key"]) for c in body["checks"]),
-            private_sent=self.private,
-            sent_facts=install_facts(),
-        )
-        self._sync_issues(home.state)
-        if claim is None or (status == CLAIM_LINKED and home.state in SWITCH_STATES):
-            # Nothing to keep fed, or the monitors per watch are retired now.
-            # The restart window a 0.5.x restart opened over them goes first:
-            # the home alerts at once. Not while Home Assistant stops: that
-            # window is the one opened just now (the next start switches).
-            if self.manager.stopping or self._stopped:
-                return
-            await self.manager.async_cleanup_restart_windows_for_home()
-            if self.manager.stopping or self._stopped:
-                return
-            self._switch(MODE_HOME, "home registered")
+        if self._stopped:
+            # Unloaded meanwhile: the next load registers (POST is idempotent).
             return
-        # Deferred (or linked, waiting for a slot): the home's own alive ping
-        # runs next to the legacy pings and tells the state.
-        from .heartbeats import async_ensure_alive_pinger  # noqa: PLC0415
-
-        async_ensure_alive_pinger(self.hass, self.entry)
+        self._fast_backoff = 0.0
+        self._register_after = None
+        for issue in (ISSUE_HOMES_UNAVAILABLE, ISSUE_HOME_BLOCKED):
+            ir.async_delete_issue(self.hass, DOMAIN, f"{issue}_{self.entry.entry_id}")
+        previous = {k: v for k, v in self.data.items() if k not in REFUSAL_KEYS}
+        # The home's data whole (never merged): what 0.6 kept and the
+        # refusal flags go.
+        self.hass.config_entries.async_update_entry(
+            self.entry,
+            data={
+                **self.entry.data,
+                CONF_HOME: {
+                    **home_data(home, previous=previous),
+                    "registered": self._registered_with(
+                        str(c["key"]) for c in body["checks"]
+                    ),
+                    "private_sent": self.private,
+                    "sent_facts": install_facts(),
+                },
+            },
+        )
+        LOGGER.info("WatchFor home registered for %s", self.entry.title)
+        self.legacy_heard(home)
+        self._sync_issues(home.state)
+        self._sync_limit_issue()
+        # The answer's features may let the host resources check in.
+        self.host_changed()
+        async_ensure_home_pinger(self.hass, self.entry)
+        # The paused flags of waiting watches go with the list (POST has none).
+        self.manager.background(self.async_sync_checks(), "watchfor home checks")
+        self.request_refresh()
+        self.manager.notify()
 
     @callback
-    def _drop_unclaimable(self, details: Mapping[str, Any]) -> bool:
-        """Leave out monitors WatchFor no longer has (True: some were new)."""
-        result = details.get("claim_result")
-        rows = result.get("blocked") if isinstance(result, Mapping) else None
-        gone = {
-            str(row.get("monitor_id"))
-            for row in (rows if isinstance(rows, list) else [])
-            if isinstance(row, Mapping)
-            and row.get("reason") in DROPPABLE_REASONS
-            and row.get("monitor_id")
-        }
-        known = set(self.data.get("dropped") or [])
-        if not gone - known:
-            return False
-        self._set_data(dropped=sorted(known | gone))
-        return True
+    def _homes_unavailable(self, now: datetime) -> None:
+        """No homes for this organization yet: one calm note, asked daily."""
+        self._register_after = now + REGISTER_RETRY_UNAVAILABLE
+        self._clear_refusal(ISSUE_HOME_BLOCKED)
+        self._set_data(unavailable=True, unavailable_at=now.isoformat())
+        self._unavailable_issue()
+        self.manager.notify()
 
-    async def _async_confirm_active(self) -> bool:
-        """``GET /homes/{id}``: active (or linked, first report due) → home mode."""
-        try:
-            home = await self.manager.client.get_home(self.home_id)
-        except WatchForNotFoundError:
-            await self._async_gone_if_token_gone()
-            return False
-        except WatchForError as err:
-            LOGGER.debug("Could not read the home: %s", err)
-            return False
-        self._set_data(state=home.state)
-        self._sync_issues(home.state)
-        if home.state in SWITCH_STATES:
-            return self._switch(MODE_HOME, "the home is active")
-        return False
+    @callback
+    def _home_blocked(self, now: datetime, err: WatchForError) -> None:
+        """POST /homes refused (403): Repairs offers to reconnect.
+
+        Asked again once a day (a role may change in WatchFor meanwhile).
+        """
+        self._register_after = now + REGISTER_RETRY_UNAVAILABLE
+        self._clear_refusal(ISSUE_HOMES_UNAVAILABLE)
+        self._set_data(
+            blocked=True,
+            blocked_at=now.isoformat(),
+            # WatchFor's own words, as text (Repairs shows them).
+            blocked_reason=clean_text(err.message, 300),
+        )
+        self._blocked_issue()
+        self.manager.notify()
+
+    @callback
+    def _clear_refusal(self, issue: str) -> None:
+        """The other refusal is over: its note and flags go."""
+        ir.async_delete_issue(self.hass, DOMAIN, f"{issue}_{self.entry.entry_id}")
+        keys = (
+            ("unavailable", "unavailable_at")
+            if issue == ISSUE_HOMES_UNAVAILABLE
+            else ("blocked", "blocked_at", "blocked_reason")
+        )
+        if any(k in self.data for k in keys):
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={
+                    **self.entry.data,
+                    CONF_HOME: {k: v for k, v in self.data.items() if k not in keys},
+                },
+            )
+
+    @callback
+    def _blocked_issue(self) -> None:
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{ISSUE_HOME_BLOCKED}_{self.entry.entry_id}",
+            is_fixable=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_HOME_BLOCKED,
+            translation_placeholders={
+                "organization": markdown_text(self.entry.title),
+                "reason": markdown_text(
+                    str(self.data.get("blocked_reason") or "HTTP 403"), 300
+                ),
+            },
+            data={"entry_id": self.entry.entry_id},
+        )
+
+    @callback
+    def _unavailable_issue(self) -> None:
+        # An install from 0.5/0.6 (its refs kept) is told to stay on 0.6.x;
+        # a new one only what it means.
+        upgraded = LEGACY_HEARTBEATS in self.entry.data
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{ISSUE_HOMES_UNAVAILABLE}_{self.entry.entry_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_HOMES_UNAVAILABLE
+            if upgraded
+            else f"{ISSUE_HOMES_UNAVAILABLE}_new",
+            translation_placeholders={"organization": markdown_text(self.entry.title)},
+        )
+
+    # ------------------------------------------ old per-watch monitors (0.7)
+
+    @callback
+    def legacy_heard(self, home: Home) -> None:
+        """A POST /homes answer: what WatchFor did with the old monitors.
+
+        Only a count above 0 is news (a later POST says 0): it is kept, and
+        told once.
+        """
+        if not home.legacy_removed and not home.legacy_paused:
+            return
+        told = dict(self.data.get("legacy_told") or {})
+        changes: dict[str, Any] = {}
+        if home.legacy_removed:
+            changes["legacy_removed"] = home.legacy_removed
+            told.pop("removed", None)
+        if home.legacy_paused:
+            changes["legacy_paused"] = home.legacy_paused
+            told.pop("paused", None)
+        self._set_data(**changes, legacy_told=told)
+        self._sync_legacy()
+
+    @callback
+    def _sync_legacy(self) -> None:
+        """One calm notification about the old monitors, never twice.
+
+        Paused while the home waits for a slot; once it has one WatchFor
+        removes them, and the same notification says they were replaced.
+        """
+        data = self.data
+        removed = _count(data.get("legacy_removed"))
+        paused = _count(data.get("legacy_paused"))
+        if not removed and not paused:
+            return
+        told = dict(data.get("legacy_told") or {})
+        before = dict(told)
+        changes: dict[str, Any] = {}
+        state = str(data.get("state") or "")
+        if (
+            paused
+            and self.active
+            and state in (STATE_ACTIVE, STATE_WAITING_FIRST_REPORT)
+        ):
+            # The home got its slot: WatchFor removed the paused monitors.
+            removed, paused = removed + paused, 0
+            changes.update(legacy_removed=removed, legacy_paused=0)
+            told.pop("removed", None)
+            told.pop("paused", None)
+        lang = describe.language(self.hass)
+        notification_id = NOTICE_LEGACY.format(self.entry.entry_id)
+        if paused and told.get("paused") != paused:
+            told["paused"] = paused
+            persistent_notification.async_create(
+                self.hass,
+                describe.plural(lang, "legacy_paused", paused),
+                title=describe.text(lang, "legacy_title"),
+                notification_id=notification_id,
+            )
+        if removed and told.get("removed") != removed:
+            told["removed"] = removed
+            persistent_notification.async_create(
+                self.hass,
+                describe.plural(lang, "legacy_removed", removed),
+                title=describe.text(lang, "legacy_title"),
+                notification_id=notification_id,
+            )
+        if changes or told != before:
+            self._set_data(**changes, legacy_told=told)
 
     @callback
     def _state_heard(self, state: str) -> None:
@@ -1282,32 +1387,13 @@ class HomeChannel:
             self._set_data(state=state)
             # Waiting again later (a resume): asked again after that report.
             self._state_asked = False
+            self._sync_legacy()
+            self.manager.notify()
         self._sync_issues(state)
-        if not self.active and state in SWITCH_STATES:
-            self.manager.background(self._async_confirm_active(), "watchfor home")
-        elif self.active and before in QUIET_STATES and state != before:
+        if self.active and before in QUIET_STATES and state != before:
             # Out of paused or waiting (to active, or the other one): the
             # whole home at once.
             self.request_refresh()
-
-    @callback
-    def legacy_retired(self) -> None:
-        """A monitor per watch answered 410: it was grouped into the home.
-
-        A known home: home mode. None known (a lost answer): ask WatchFor now
-        (POST /homes is idempotent per install and answers the claim). After
-        the home was removed in WatchFor the retired monitors keep saying
-        410: that is no news.
-        """
-        if self.data.get("unmerged") or self.active:
-            return
-        if self.home_id and self.data.get("ping_url"):
-            self._switch(MODE_HOME, "a watch's own monitor was retired (410)")
-            return
-        if self.manager.can_write:
-            self.manager.background(
-                self.async_register(force=True), "watchfor home after 410"
-            )
 
     async def _async_verify(self, *, force: bool = False) -> None:
         """Ask WatchFor whether the home still exists (unmerged, deleted).
@@ -1320,7 +1406,10 @@ class HomeChannel:
         ):
             return
         self._next_verify = now + VERIFY_SECONDS
-        self._next_forced_verify = now + VERIFY_FORCED_SECONDS
+        if force:
+            # Only a forced look holds the next forced one back: a home
+            # removed minutes after a regular look is told at its first 404.
+            self._next_forced_verify = now + VERIFY_FORCED_SECONDS
         try:
             home = await self.manager.client.get_home(self.home_id)
         except WatchForNotFoundError:
@@ -1331,6 +1420,9 @@ class HomeChannel:
             return
         if home.state != self.data.get("state"):
             self._set_data(state=home.state)
+            self._sync_legacy()
+            self.manager.notify()
+        self._heard(home)
         self._sync_issues(home.state)
 
     async def _async_gone_if_token_gone(self) -> None:
@@ -1338,8 +1430,8 @@ class HomeChannel:
 
         The token unknown (404/410) or answering like a plain heartbeat (no
         ``X-WatchFor-Home-State``): the home is gone. The token still a home:
-        homes are switched off in WatchFor for now; a claimed home keeps
-        working as it is.
+        homes are switched off in WatchFor for now; the home keeps working
+        as it is.
         """
         try:
             answer = await send_home_ping(
@@ -1360,55 +1452,73 @@ class HomeChannel:
 
     @callback
     def _home_gone(self) -> None:
-        """The home is gone from WatchFor (unmerged or deleted): legacy mode.
+        """The home is gone from WatchFor (removed there): nothing reports.
 
         Its id and token are forgotten (nothing pings it again); Repairs
-        offers to group the watches again. The retired monitors' 410s are no
-        news from now on.
+        asks whether to add the home again (it was removed on purpose,
+        maybe: never added back without asking).
         """
-        if self.data.get("unmerged") and not self.home_id:
+        if not self.home_id:
             return
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            f"{ISSUE_UNMERGED}_{self.entry.entry_id}",
-            is_fixable=True,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key=ISSUE_UNMERGED,
-            translation_placeholders={"organization": markdown_text(self.entry.title)},
-            data={"entry_id": self.entry.entry_id},
-        )
-        ir.async_delete_issue(
-            self.hass, DOMAIN, f"{ISSUE_WAITING_FOR_SLOT}_{self.entry.entry_id}"
-        )
-        was_active = self.active
+        self._removed_issue()
+        for name in (ISSUE_WAITING_FOR_SLOT, ISSUE_PAUSED, ISSUE_TOO_MANY_CHECKS):
+            ir.async_delete_issue(self.hass, DOMAIN, f"{name}_{self.entry.entry_id}")
         data = {
             k: v
             for k, v in self.data.items()
             if k not in ("id", "ping_url", "checks_sig", "state")
         }
-        # The home's monitor kept as the online heartbeat is gone with it: a
-        # monitor per watch gets a new one.
-        heartbeats = {
-            key: ref
-            for key, ref in (self.entry.data.get(CONF_HEARTBEATS) or {}).items()
-            if not (
-                isinstance(ref, Mapping)
-                and self.monitor_id
-                and ref.get("monitor_id") == self.monitor_id
-            )
-        }
+        extra: dict[str, Any] = {}
+        refs = self.entry.data.get(LEGACY_HEARTBEATS)
+        if isinstance(refs, Mapping):
+            # 0.6's ref to the home's monitor and token goes with it (after a
+            # downgrade 0.6.x would ping a dead token), as 0.6.x did.
+            gone = {self.monitor_id, str(self.data.get("ping_url") or "")} - {""}
+            extra[LEGACY_HEARTBEATS] = {
+                key: ref
+                for key, ref in refs.items()
+                if not (
+                    isinstance(ref, Mapping)
+                    and (ref.get("monitor_id") in gone or ref.get("ping_url") in gone)
+                )
+            }
         self.hass.config_entries.async_update_entry(
             self.entry,
             data={
                 **self.entry.data,
-                CONF_HEARTBEATS: heartbeats,
-                CONF_HOME: {**data, "unmerged": True, "mode": MODE_LEGACY},
+                **extra,
+                # 0.6.x reads the same as its own "gone" after a downgrade.
+                CONF_HOME: {
+                    **data,
+                    "removed": True,
+                    "unmerged": True,
+                    "mode": "legacy",
+                },
             },
         )
         async_stop_home_pinger(self.hass, self.entry.entry_id)
-        if was_active:
-            self._switch(MODE_LEGACY, "the home is no longer in WatchFor")
+        self._cancel_timer()
+        LOGGER.warning(
+            "The WatchFor home of %s was removed in WatchFor: nothing is "
+            "reported until it is added again (Repairs)",
+            self.entry.title,
+        )
+        self.manager.notify()
+
+    @callback
+    def _removed_issue(self) -> None:
+        """Repairs: "Add this home to WatchFor again?" (kept across restarts)."""
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{ISSUE_UNMERGED}_{self.entry.entry_id}",
+            is_fixable=True,
+            is_persistent=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_UNMERGED,
+            translation_placeholders={"organization": markdown_text(self.entry.title)},
+            data={"entry_id": self.entry.entry_id},
+        )
 
     @callback
     def _sync_issues(self, state: str) -> None:
@@ -1444,38 +1554,6 @@ class HomeChannel:
             learn_more_url="https://watchfor.io/pricing",
         )
 
-    @callback
-    def _blocked(self, details: Mapping[str, Any] | None) -> None:
-        """A claim WatchFor could not carry over: Repairs says why (per reason)."""
-        issue_id = f"{ISSUE_BLOCKED}_{self.entry.entry_id}"
-        if details is None:
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-            return
-        result = details.get("claim_result")
-        rows = result.get("blocked") if isinstance(result, Mapping) else None
-        reasons = [
-            str(row.get("reason"))
-            for row in (rows if isinstance(rows, list) else [])
-            if isinstance(row, Mapping)
-        ]
-        # The one that needs the person most comes first.
-        reason = next((r for r in BLOCKED_REASONS if r in reasons), "")
-        lang = describe.language(self.hass)
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            issue_id,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key=ISSUE_BLOCKED,
-            translation_placeholders={
-                "url": self.manager.client.dashboard_url("/homes"),
-                "reason": describe.text(
-                    lang, f"claim_blocked_{reason}" if reason else "claim_blocked"
-                ),
-            },
-        )
-
     async def async_sync_checks(self) -> None:
         """``PUT /homes/{id}/checks`` when the list changed since the last time.
 
@@ -1499,7 +1577,10 @@ class HomeChannel:
         await self._async_put_checks()
 
     async def _async_put_checks(self, *, force: bool = False) -> bool:
-        defs = [d.with_pause() for d in check_defs(self.hass, self.entry.options)]
+        defs = [
+            d.with_pause()
+            for d in check_defs(self.hass, self.entry.options, self._extra_defs())
+        ]
         signature = hashlib.sha256(
             json.dumps(defs, sort_keys=True).encode()
         ).hexdigest()[:16]
@@ -1536,18 +1617,42 @@ class HomeChannel:
 
         Idempotent per install; WatchFor keeps the home's name and, once a
         claim is linked, its own settings (it applies a claim's settings only
-        before that). A refusal is tried again at the next start.
+        before that). After an upgrade WatchFor learns from it what to do
+        with the old per-watch monitors, so a failure is tried again from the
+        minute tick, never only at the next start: a passing failure (no
+        answer, 5xx) after 1 minute, doubling to 15; a clear refusal (403,
+        404) once a day, like the registration; busy (429) when WatchFor says.
         """
         now = dt_util.utcnow()
-        body = registration_body(self.hass, self.instance, self.entry.options)
+        body = registration_body(
+            self.hass, self.instance, self.entry.options, extra=self._extra_defs()
+        )
         try:
-            await self.manager.client.create_home(
+            home = await self.manager.client.create_home(
                 body, idempotency_key=self._idempotency_key(body, now)
             )
+        except WatchForRateLimitError as err:
+            self._facts_retry_at = time.monotonic() + max(
+                err.retry_after or RETRY_FAST_SECONDS, 1.0
+            )
+            return
+        except (WatchForNotFoundError, WatchForForbiddenError) as err:
+            LOGGER.debug("Versions refused by WatchFor (HTTP %s)", err.status)
+            self._facts_retry_at = (
+                time.monotonic() + REGISTER_RETRY_UNAVAILABLE.total_seconds()
+            )
+            return
         except WatchForError as err:
             LOGGER.debug("Versions not sent to WatchFor: %s %s", err.status, err.reason)
+            self._facts_backoff = backoff(
+                self._facts_backoff, RETRY_FAST_SECONDS, RETRY_FAST_MAX_SECONDS
+            )
+            self._facts_retry_at = time.monotonic() + self._facts_backoff
             return
+        self._facts_backoff = 0.0
+        self._facts_retry_at = None
         self._set_data(sent_facts=install_facts())
+        self._heard(home)
 
     async def _async_post_private(self, private: bool, *, again: bool = True) -> bool:
         """POST /homes again with the new private setting (README §7).
@@ -1557,10 +1662,14 @@ class HomeChannel:
         """
         now = dt_util.utcnow()
         body = registration_body(
-            self.hass, self.instance, self.entry.options, private=private
+            self.hass,
+            self.instance,
+            self.entry.options,
+            private=private,
+            extra=self._extra_defs(),
         )
         try:
-            await self.manager.client.create_home(
+            home = await self.manager.client.create_home(
                 body, idempotency_key=self._idempotency_key(body, now)
             )
         except WatchForError as err:
@@ -1575,14 +1684,17 @@ class HomeChannel:
             self._checks_later()
             return False
         self._set_data(private_sent=private, sent_facts=install_facts())
+        self._heard(home)
         # A home already in WatchFor keeps its stored name; the alert titles
         # carry it, so it follows the mode too (best effort).
         try:
-            await self.manager.client.rename_home(
+            home = await self.manager.client.rename_home(
                 self.home_id, home_name(self.hass, self.entry.options)
             )
         except WatchForError as err:
             LOGGER.debug("Home name not changed: %s", err.status)
+        else:
+            self._heard(home)
         return True
 
     @callback
@@ -1620,7 +1732,10 @@ class HomeChannel:
         return devices
 
     def _defs(self) -> dict[str, CheckDef]:
-        return {d.key: d for d in check_defs(self.hass, self.entry.options)}
+        return {
+            d.key: d
+            for d in check_defs(self.hass, self.entry.options, self._extra_defs())
+        }
 
     def _include_ok(self) -> bool:
         return bool(self.entry.options.get(CONF_REPORT_OK_ITEMS, True))
@@ -1661,7 +1776,7 @@ class HomeChannel:
             return [self._schedule_check(base, evaluator.spec, now)]
         result = runner.result
         if result is None:
-            return [base]
+            return [replace(base, pending=self._not_judged_yet())]
         if result.waiting:
             return [replace(base, status=STATUS_PAUSED, summary=result.reason)]
         severity = ""
@@ -1678,20 +1793,33 @@ class HomeChannel:
         if result.silent:
             ok = True
         if ok is None:
-            return [replace(base, status=STATUS_UNKNOWN, summary=result.reason)]
+            return [
+                replace(
+                    base,
+                    status=STATUS_UNKNOWN,
+                    summary=result.reason,
+                    pending=result.pending,
+                    pending_until=result.until,
+                )
+            ]
         rows = _rows(result)
         items = [_plain(i) for i in rows if not i.ok or self._include_ok()]
-        gone = not ok and (result.gone_only or (result.silent and result.gone == "all"))
+        cant = not ok and result.cant_only
+        gone = not ok and (
+            result.gone_only or cant or (result.silent and result.gone == "all")
+        )
         return [
             replace(
                 base,
                 status=STATUS_OK if ok else STATUS_PROBLEM,
                 summary=result.reason,
                 cause=CAUSE_SENSORS_GONE if gone else "",
-                severity=(result.severity or severity)
+                severity="warning"
+                if cant
+                else (result.severity or severity)
                 if result.gone_only
                 else ("" if ok else severity),
-                fix_url=REPAIRS_URL if gone else "",
+                fix_url=REPAIRS_URL if gone and not cant else "",
                 counts=(
                     sum(1 for i in rows if not i.ok),
                     sum(1 for i in rows if i.ok),
@@ -1725,6 +1853,10 @@ class HomeChannel:
         low = [b for i, b in batteries if i.level != LEVEL_CRITICAL]
         critical = [b for i, b in batteries if i.level == LEVEL_CRITICAL]
         undecided = result is None or (split.hold and result.ok is not False)
+        # Why they are unknown (v3.2): the watch's own reason, else starting.
+        pending = (
+            result.pending if result is not None else ""
+        ) or self._not_judged_yet()
 
         def status(problems: bool, hold: bool = False) -> str:
             # Not reported since the start (integration still loading, no
@@ -1744,15 +1876,25 @@ class HomeChannel:
                     name=d.name,
                     origin=d.origin,
                     status=status(problem, split.devices_hold),
+                    pending=pending,
                     severity="warning" if problem else "",
                     summary=". ".join(
                         [*split.offline, *split.notes]
                         if problem
                         else [
-                            describe.text(
-                                lang,
-                                "devices_online",
-                                devices=describe.plural(lang, "device", split.devices),
+                            # Never "0 devices online" (nothing counted yet).
+                            *(
+                                [
+                                    describe.text(
+                                        lang,
+                                        "devices_online",
+                                        devices=describe.plural(
+                                            lang, "device", split.devices
+                                        ),
+                                    )
+                                ]
+                                if split.devices
+                                else []
                             ),
                             *split.notes,
                         ]
@@ -1786,6 +1928,7 @@ class HomeChannel:
                     name=d.name,
                     origin=d.origin,
                     status=status(problem, split.batteries_hold),
+                    pending=pending,
                     severity="warning" if problem else "",
                     summary=summary,
                     counts=(
@@ -1808,6 +1951,7 @@ class HomeChannel:
                     name=d.name,
                     origin=d.origin,
                     status=status(problem, split.batteries_hold),
+                    pending=pending,
                     severity="critical" if problem else "",
                     summary=describe.join_problems(lang, list(split.critical))
                     if problem
@@ -1939,6 +2083,8 @@ class HomeChannel:
         return (
             check.status,
             check.cause,
+            # How urgent WatchFor should treat it: a change goes at once.
+            check.severity,
             check.summary,
             check.name,
             check.group,
@@ -1946,15 +2092,73 @@ class HomeChannel:
         )
 
     @callback
+    def _hold_ended(self, _: datetime) -> None:
+        """The start's hold is over: every check is observed again, once."""
+        if self._stopped:
+            return
+        for runner in self.manager.runners.values():
+            self.observe(runner)
+        self.host_changed()
+
+    @callback
     def observe(self, runner: Runner) -> None:
         """A watch was evaluated: remember its verdicts; send a change soon."""
         now = dt_util.utcnow()
         for check in self.checks_of(runner, now):
-            tracked = self._track(check, now)
-            self._latest[check.key] = tracked
-            sent = self._sent_fp if self._sending_fp is None else self._sending_fp
-            if self._fingerprint(tracked) != sent.get(check.key):
-                self.request_change()
+            self.observe_check(check, now)
+
+    def _start_until(self, now: datetime) -> datetime | None:
+        """The end of the start's hold (set up while Home Assistant started)."""
+        booted = self.manager.booted_at
+        if booted is None:
+            return None
+        until: datetime = booted + self.manager.restart_grace
+        if self._hold_floor is not None and self._hold_floor > until:
+            # Set before a reload that shortened the grace: never earlier.
+            until = self._hold_floor
+        return until if now < until else None
+
+    def _held_at_start(self, check: Check, now: datetime) -> Check:
+        """Never a "recovered" WatchFor didn't see, while Home Assistant starts.
+
+        0.7 QA: for a few minutes after a start, entities are unavailable or
+        stale (a Zigbee bridge still down reads as fine within its grace). A
+        check whose last verdict sent was a problem stays "starting" until the
+        start's hold ends, so WatchFor never resolves (and reopens) it. Any
+        check still "starting" says until when.
+        """
+        until = self._start_until(now)
+        if until is None:
+            return check
+        if check.status == STATUS_UNKNOWN and check.pending == PENDING_STARTING:
+            return replace(check, pending_until=check.pending_until or until)
+        track = self._tracks.get(check.key)
+        if (
+            check.status == STATUS_OK
+            and track is not None
+            and track.status == STATUS_PROBLEM
+        ):
+            return replace(
+                check,
+                status=STATUS_UNKNOWN,
+                summary="",
+                pending=PENDING_STARTING,
+                pending_until=until,
+                counts=None,
+                items=(),
+            )
+        return check
+
+    @callback
+    def observe_check(self, check: Check, now: datetime | None = None) -> None:
+        """A verdict (a watch's, or one judged outside them): a change soon."""
+        now = now or dt_util.utcnow()
+        check = self._held_at_start(check, now)
+        tracked = self._track(check, now)
+        self._latest[check.key] = tracked
+        sent = self._sent_fp if self._sending_fp is None else self._sending_fp
+        if self._fingerprint(tracked) != sent.get(check.key):
+            self.request_change()
 
     def current_checks(self, now: datetime) -> list[Check]:
         """Every configured check as known now (unknown until evaluated)."""
@@ -1962,12 +2166,16 @@ class HomeChannel:
         for definition in self._defs().values():
             check = self._latest.get(definition.key)
             if check is None:
-                check = Check(
-                    key=definition.key,
-                    group=definition.group,
-                    name=definition.name,
-                    status=STATUS_PAUSED if definition.paused else STATUS_UNKNOWN,
-                    origin=definition.origin,
+                check = self._held_at_start(
+                    Check(
+                        key=definition.key,
+                        group=definition.group,
+                        name=definition.name,
+                        status=STATUS_PAUSED if definition.paused else STATUS_UNKNOWN,
+                        origin=definition.origin,
+                        pending="" if definition.paused else self._not_judged_yet(),
+                    ),
+                    now,
                 )
             elif check.last_problem is not None and (
                 (now - check.last_problem.cleared_at).total_seconds()
@@ -1988,7 +2196,7 @@ class HomeChannel:
         if self._stopped:
             return
         if not self.active:
-            if self.manager.can_write and not self.data.get("unmerged"):
+            if self.manager.can_write and not self.data.get("removed"):
                 self.manager.background(self.async_register(), "watchfor home")
             return
         for runner in self.manager.runners.values():
@@ -2003,6 +2211,12 @@ class HomeChannel:
         ):
             self._checks_retry_at = None
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
+        if (
+            self._facts_retry_at is not None
+            and time.monotonic() >= self._facts_retry_at
+        ):
+            self._facts_retry_at = None
+            self.manager.background(self._async_post_facts(), "watchfor home facts")
 
     # --------------------------------------------------------------- sending
 
@@ -2084,7 +2298,8 @@ class HomeChannel:
 
     @callback
     def _plan(self) -> None:
-        if self._stopped:
+        if self._stopped or not self.active:
+            # Nothing to report to (not registered, or removed in WatchFor).
             return
         now = time.monotonic()
         at = self._due(now)
@@ -2165,6 +2380,9 @@ class HomeChannel:
         (up to a few hundred ms for a huge home) run in the executor.
         """
         checks = self.current_checks(now)
+        if not self.feature(FEATURE_PENDING):
+            # An older server: no reasons (v3.2, README §7.1).
+            checks = [replace(c, pending="", pending_until=None) for c in checks]
         self.seq += 1
         body = await self.hass.async_add_executor_job(
             partial(
@@ -2177,6 +2395,7 @@ class HomeChannel:
                 priority=priority,
                 boot=self.boot,
                 seq=self.seq,
+                **self._host_fields(now),
             )
         )
         return body, checks
@@ -2290,10 +2509,11 @@ class HomeChannel:
                 pinger.heard(answer.alive_seconds, answer.home_state)
                 waiting = answer.home_state or self.data.get("state")
                 if waiting == STATE_WAITING_FIRST_REPORT and not self._state_asked:
-                    # The first report (after setup or a resume) is in: the
-                    # card and diagnostics show "active" seconds later.
+                    # The first report (after setup, a grant or a resume) is
+                    # in: WatchFor's minute sweep makes the home active, and
+                    # quick pings tell it here (and the card) within seconds.
                     self._state_asked = True
-                    pinger.soon(STATE_REFRESH_SECONDS)
+                    pinger.follow(STATE_REFRESH_SECONDS)
         finally:
             self._sending_fp = None
 
@@ -2305,17 +2525,112 @@ class HomeChannel:
         if self._change_at is None:
             self._change_at = now
 
+    # ------------------------------------------- 0.7: features, host resources
+
+    def feature(self, name: str) -> bool:
+        """WatchFor's newest Home answer lists ``name`` (README §7.1)."""
+        features = self.data.get("features")
+        return isinstance(features, list) and name in features
+
+    @callback
+    def _heard(self, home: Home) -> None:
+        """A Home answer: keep its features; the host check follows them.
+
+        Every POST /homes answer (registration, versions, private mode) may
+        also say what WatchFor did with this install's old monitors.
+        """
+        if not isinstance(home, Home):
+            # An answer without a body (a server that sent none).
+            return
+        self.legacy_heard(home)
+        features = list(home.features) if home.features is not None else None
+        if features == self.data.get("features"):
+            return
+        data = {k: v for k, v in self.data.items() if k != "features"}
+        if features is not None:
+            data["features"] = features
+        self.hass.config_entries.async_update_entry(
+            self.entry, data={**self.entry.data, CONF_HOME: data}
+        )
+        self.host_changed()
+
+    def _extra_defs(self) -> list[CheckDef]:
+        """The host resources check, while WatchFor takes it and a source exists.
+
+        Switched off in the options: still registered, paused (its history
+        and rules stay). No source on this install: not registered at all.
+        """
+        host = getattr(self.manager, "host", None)
+        if host is None or not host.available or not self.feature(FEATURE_HOST):
+            return []
+        lang = describe.language(self.hass)
+        return [
+            CheckDef(
+                HOST_CHECK_KEY,
+                GROUP_SYSTEM,
+                describe.text(lang, "host_check_name"),
+                ORIGIN_PRESET,
+                paused=not host.enabled,
+            )
+        ]
+
+    @callback
+    def host_changed(self) -> None:
+        """Host resources were read (or WatchFor's features changed)."""
+        if not self._host_ready or self._stopped:
+            return
+        registered = bool(self._extra_defs())
+        if registered != self._host_registered:
+            # It came or went (a source found, the feature listed): the list.
+            self._host_registered = registered
+            self._sync_limit_issue()
+            if self.active and self.home_id:
+                self.manager.background(
+                    self.async_sync_checks(), "watchfor home checks"
+                )
+        if not registered:
+            self._latest.pop(HOST_CHECK_KEY, None)
+            return
+        check = self.manager.host.check(describe.language(self.hass))
+        if check is not None and self.active:
+            self.observe_check(check)
+
+    def _host_fields(self, now: datetime) -> dict[str, Any]:
+        """``host`` (or ``host_unavailable``) for the report, as WatchFor allows."""
+        host = getattr(self.manager, "host", None)
+        if host is None or not self.feature(FEATURE_HOST) or not host.enabled:
+            return {}
+        if not host.available:
+            return {"host_unavailable": "no_source"}
+        reading = host.fresh_reading(now)
+        if reading is None:
+            return {"host_unavailable": host.unavailable} if host.unavailable else {}
+        return {"host": replace(reading, limits=host.limits)}
+
+    def host_reported(self) -> bool:
+        """WatchFor gets host resources as a check now (registered, not off)."""
+        host = getattr(self.manager, "host", None)
+        return bool(
+            self.active and host is not None and host.enabled and self._extra_defs()
+        )
+
+    def _not_judged_yet(self) -> str:
+        """Why a watch has no verdict yet: Home Assistant just started, else new."""
+        return "starting" if self.manager.booted_at is not None else "first_check"
+
     # ------------------------------------------------------------ inspection
 
     def diagnostics(self) -> dict[str, Any]:
         """For diagnostics (no token, no URL)."""
         pinger = async_get_home_pinger(self.hass, self.entry.entry_id)
         return {
-            "mode": MODE_HOME if self.active else MODE_LEGACY,
             "registered": bool(self.home_id),
             "state": self.data.get("state"),
-            "claim": self.data.get("claim"),
-            "unmerged": bool(self.data.get("unmerged")),
+            "unavailable": self.unavailable,
+            "blocked": self.blocked,
+            "removed": bool(self.data.get("removed")),
+            "legacy_removed": _count(self.data.get("legacy_removed")),
+            "legacy_paused": _count(self.data.get("legacy_paused")),
             "alive_seconds": pinger.period if pinger else None,
             "alive_last_error": pinger.last_error if pinger else None,
             "reports_sent": self.reports_sent,
@@ -2326,6 +2641,7 @@ class HomeChannel:
             if self.last_report_at
             else None,
             "checks": len(self._defs()),
+            "over_limit": len(self.over_limit()),
         }
 
     def facts(self) -> dict[str, Any] | None:
@@ -2333,7 +2649,6 @@ class HomeChannel:
         if not self.home_id:
             return None
         return {
-            "mode": MODE_HOME if self.active else MODE_LEGACY,
             "state": self.data.get("state"),
             "url": self.url,
             "last_report_at": self.last_report_at.isoformat()
@@ -2342,7 +2657,130 @@ class HomeChannel:
             # 0.6.5: a watch's recent incidents are the home monitor's, told
             # apart by rule name (WatchFor names a check's rule after it).
             "monitor_id": self.monitor_id or None,
+            # 0.7: watches beyond the 64 checks, never sent to WatchFor (their
+            # names, for one honest line in Home health).
+            "over_limit": self.over_limit(),
+            "check_limit": MAX_CHECKS,
+            # 0.7: waiting for a home slot: where to free one (the Homes page)
+            # or change the plan, on this entry's server (never from an answer).
+            **(
+                {
+                    "slots_url": self.manager.client.dashboard_url("/homes"),
+                    "plans_url": f"{self.manager.client.server}/pricing",
+                }
+                if self.data.get("state") == STATE_WAITING_FOR_SLOT
+                else {}
+            ),
         }
+
+    def check_for_rule(self, rule_name: str | None) -> tuple[str, str] | None:
+        """The check a home incident's rule is named after: (key, local name).
+
+        WatchFor names its rules after the checks as registered ("<name>",
+        "<name>: sensors gone"). The name said here is Home Assistant's own
+        (the watch's, in its language; a preset's words), as text: never
+        WatchFor's.
+        """
+        if not rule_name:
+            return None
+        runners = {
+            check: runner for runner, check in key_map(self.entry.options).items()
+        }
+        for key, check in self._defs().items():
+            name = check.registration()["name"]
+            if rule_name not in (name, f"{name}{GONE_RULE_SUFFIX}"):
+                continue
+            runner = self.manager.runners.get(runners.get(key, ""))
+            # The watch's own name (never "Watch 3" of private mode); Device
+            # health's three checks and the host check: their own words.
+            local = (
+                runner.name
+                if runner is not None and runner.key != PRESET_DEVICE_HEALTH
+                else check.name
+            )
+            return key, clean_text(local, CHECK_NAME_SPOKEN_MAX) or key
+        return None
+
+    def problem_since(self, runner_key: str) -> datetime | None:
+        """Since when WatchFor has been told of this watch's problem (kept)."""
+        for key in self.check_keys().get(runner_key, []):
+            track = self._tracks.get(key)
+            if track is not None and track.status == STATUS_PROBLEM:
+                return track.problem_since
+        return None
+
+    def held_until(self, runner_key: str, now: datetime) -> datetime | None:
+        """The start hold's end while it holds a check of this watch, else None.
+
+        What WatchFor is told (unknown, "starting") is what the card shows:
+        a watch that was a problem and reads fine during the hold is never
+        "OK" there either.
+        """
+        if (until := self._start_until(now)) is None:
+            return None
+        for key in self.check_keys().get(runner_key, []):
+            check = self._latest.get(key)
+            if (
+                check is not None
+                and check.status == STATUS_UNKNOWN
+                and check.pending == PENDING_STARTING
+                and check.pending_until == until
+            ):
+                return until
+        return None
+
+    def check_keys(self) -> dict[str, list[str]]:
+        """Runner key → its checks' keys (0.7 QA: an incident's rule says its key).
+
+        A rule's name is in the language of the day it was made; its key never
+        changes. "Home Assistant online" is the home itself: key ``alive``.
+        """
+        result: dict[str, list[str]] = {}
+        for runner_key, check_key in key_map(self.entry.options).items():
+            result[runner_key] = (
+                [GROUP_DEVICES_OFFLINE, GROUP_BATTERIES_LOW, GROUP_BATTERIES_CRITICAL]
+                if runner_key == PRESET_DEVICE_HEALTH
+                else [check_key]
+            )
+        result[PRESET_ALIVE] = [PRESET_ALIVE]
+        return result
+
+    def local_rule_name(self, key: str | None, kind: str | None) -> str | None:
+        """An incident's rule as Home Assistant says it now (None: not this home's check).
+
+        The check's name in Home Assistant's language (a watch's as shown),
+        "<check>: sensors gone" for its gone rule; the home's own rules keep
+        WatchFor's fixed words.
+        """
+        if not key or kind in ("liveness", "stale"):
+            return None
+        lang = describe.language(self.hass)
+        for runner_key, keys in self.check_keys().items():
+            if key not in keys:
+                continue
+            if runner_key == PRESET_DEVICE_HEALTH:
+                definition = self._defs().get(key)
+                name = definition.name if definition else None
+            else:
+                runner = self.manager.runners.get(runner_key)
+                name = runner.name if runner else None
+            if not name:
+                return None
+            return (
+                describe.text(lang, "rule_gone", name=name) if kind == "gone" else name
+            )
+        return None
+
+    def rule_label(self, incident: Any) -> str | None:
+        """For an incident's title: its check as named here, if it is this home's."""
+        if (
+            not self.monitor_id
+            or getattr(incident, "monitor_id", None) != self.monitor_id
+        ):
+            return None
+        return self.local_rule_name(
+            getattr(incident, "check_key", None), getattr(incident, "check_kind", None)
+        )
 
     def check_names(self) -> dict[str, list[str]]:
         """Runner key → the names its checks are registered with (0.6.5).
@@ -2363,6 +2801,10 @@ class HomeChannel:
             names = [defs[k].registration()["name"] for k in group if k in defs]
             if names:
                 result[runner_key] = names
+        # 0.7: "Home Assistant online" is the home's own liveness: WatchFor's
+        # rules for it are fixed words (never a check's name), so its
+        # incidents (the home went silent) show on that watch too.
+        result[PRESET_ALIVE] = list(HOME_ALIVE_RULES)
         return result
 
 
@@ -2392,6 +2834,8 @@ class HomeAlivePinger:
     missing: bool = False
     _stopped: bool = False
     _gone_backoff: float = 0.0
+    # Until when a home waiting for its first report is pinged quickly.
+    _follow_until: float = 0.0
     _timer: CALLBACK_TYPE | None = None
     _unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     _task: asyncio.Task[None] | None = None
@@ -2422,6 +2866,16 @@ class HomeAlivePinger:
     @callback
     def _on_stop(self, _: Event[Any]) -> None:
         self.stop()
+
+    @callback
+    def follow(self, wait: float) -> None:
+        """The first report is in: a ping within ``wait``, then quick ones.
+
+        Every 15 s while the home still waits for its first report (WatchFor
+        makes it active within a minute), for 3 minutes at most.
+        """
+        self._follow_until = time.monotonic() + FIRST_REPORT_FOLLOW_SECONDS
+        self.soon(wait)
 
     @callback
     def soon(self, wait: float) -> None:
@@ -2489,9 +2943,13 @@ class HomeAlivePinger:
             # Whatever happened, the next ping is planned (until stop()), at
             # the period as of this answer (X-WatchFor-Alive-Seconds).
             if not self._stopped:
-                self._schedule(
-                    wait if wait is not None else max(float(self.period), retry_after)
-                )
+                period = float(self.period)
+                if (
+                    self.state == STATE_WAITING_FIRST_REPORT
+                    and time.monotonic() < self._follow_until
+                ):
+                    period = min(period, FIRST_REPORT_PING_SECONDS)
+                self._schedule(wait if wait is not None else max(period, retry_after))
 
     async def _ping(self) -> None:
         assert self.session is not None
@@ -2541,8 +2999,6 @@ def async_ensure_home_pinger(hass: HomeAssistant, entry: ConfigEntry[Any]) -> No
     pingers: dict[str, HomeAlivePinger] = hass.data.setdefault(DATA_HOME_ALIVE, {})
     data = entry.data.get(CONF_HOME) or {}
     ping_url = str(data.get("ping_url") or "")
-    if data.get("unmerged"):
-        ping_url = ""
     current = pingers.get(entry.entry_id)
     if current is not None and current.ping_url == ping_url and not current.missing:
         return
@@ -2620,7 +3076,8 @@ def async_get_home_pinger(hass: HomeAssistant, entry_id: str) -> HomeAlivePinger
 
 
 async def async_remove_home_store(hass: HomeAssistant, entry_id: str) -> None:
-    """The per-check history of a removed entry goes with it."""
+    """The per-check history of a removed entry goes with it (and its carry)."""
+    hass.data.get(DATA_CARRY, {}).pop(entry_id, None)
     store: Store[dict[str, Any]] = Store(
         hass, STORE_VERSION, f"{DOMAIN}.home_{entry_id}"
     )

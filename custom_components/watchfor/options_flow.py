@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final, override
 import uuid
 
 from homeassistant.components.application_credentials import (
@@ -44,12 +44,12 @@ from homeassistant.helpers.selector import (
 import probatio
 
 from . import describe
-from .api import WatchForError, WatchForForbiddenError
-from .auth import OAuthUnavailableError, async_get_client_id
+from .auth import OAuthUnavailableError, async_get_client_id, async_offers_home_only
 from .const import (
-    ALIVE_PERIOD_SECONDS,
     ALL_PRESETS,
+    AUTH_OAUTH,
     CONF_ASSIST_ACTIONS,
+    CONF_AUTH_TYPE,
     CONF_BACKUP_MAX_AGE_HOURS,
     CONF_BATTERY_CRITICAL,
     CONF_BATTERY_CRITICAL_SAFETY,
@@ -63,7 +63,6 @@ from .const import (
     CONF_GONE_ALL,
     CONF_GONE_NEW_SENSOR,
     CONF_GONE_SOME,
-    CONF_HEARTBEATS,
     CONF_HOME,
     CONF_IGNORE_MEDIA,
     CONF_IGNORE_ORPHANED,
@@ -75,15 +74,12 @@ from .const import (
     CONF_POLL_INTERVAL,
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
-    CONF_REMOVED_MONITORS,
     CONF_REPORT_OK_ITEMS,
     CONF_RESTART_GRACE_MINUTES,
-    CONF_SEND_ENTITY_IDS,
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
     CONF_SIDEBAR_DASHBOARD,
-    CONF_SILENCE_MINUTES,
     CONF_UNAVAILABLE_MINUTES,
     CONF_UPDATE_DAYS,
     CONF_VOICE_ACKNOWLEDGE,
@@ -100,7 +96,6 @@ from .const import (
     DEFAULT_POLL_INTERVAL,
     DEFAULT_RESTART_GRACE_MINUTES,
     DEFAULT_SERVER,
-    DEFAULT_SILENCE_MINUTES,
     DEFAULT_UNAVAILABLE_MINUTES,
     DEFAULT_UPDATE_DAYS,
     DOMAIN,
@@ -110,7 +105,6 @@ from .const import (
     NEW_SENSOR_ASK,
     NEW_SENSOR_AUTO,
     PRESET_ZIGBEE,
-    PRIVACY_URL,
     SCOPE_ALL,
     SCOPE_NONE,
     SCOPE_TAGS,
@@ -118,18 +112,11 @@ from .const import (
     VISIBLE_ADMINS,
     VISIBLE_EVERYONE,
     home_url,
-    markdown_text,
     with_query,
 )
+from .discovery import watch_name
 from .fixes import Fix, apply_fixes, forget_fixed
-from .heartbeats import (
-    alive_detect_seconds,
-    async_create_heartbeat,
-    async_delete_entry_monitors,
-    async_update_heartbeat,
-    removed_monitor_names,
-)
-from .home import is_home_mode
+from .home import has_home
 from .repairs import SensorSteps
 from .watches import (
     CONDITION_ABOVE,
@@ -346,6 +333,10 @@ def coordinator_label(coordinator: ZigbeeCoordinator) -> str:
     return coordinator.name
 
 
+# Options applied in place by the options flow: never a reload.
+IN_PLACE_OPTIONS: Final = frozenset({CONF_POLL_INTERVAL})
+
+
 class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
     """Options flow."""
 
@@ -356,6 +347,26 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         # Fixing gone sensors (0.5.0): what is left to go through, and the fixes.
         self.queue: list[tuple[str, str]] = []
         self.fixes: list[Fix] = []
+
+    @override
+    def async_create_entry(
+        self, *, data: Mapping[str, Any], **kwargs: Any
+    ) -> ConfigFlowResult:
+        """Save; reload only when something running uses what changed.
+
+        QA final: the polling interval is applied in place (no reload: no
+        "unavailable" flap in the logbook, nothing sent to WatchFor).
+        """
+        before = self.config_entry.options
+        changed = {k for k in {*data, *before} if data.get(k) != before.get(k)}
+        if changed and changed <= IN_PLACE_OPTIONS:
+            self.automatic_reload = False
+            runtime = getattr(self.config_entry, "runtime_data", None)
+            if runtime is not None and CONF_POLL_INTERVAL in changed:
+                runtime.coordinator.set_poll_interval(
+                    int(data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))
+                )
+        return super().async_create_entry(data=data, **kwargs)
 
     @property
     def entry_id(self) -> str:  # type: ignore[override]
@@ -385,67 +396,31 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         menu = ["add_watch"]
         if self.config_entry.options.get(CONF_WATCHES):
             menu.append("manage_watches")
-        if self._sensor_groups():
-            menu.append("sensor_groups")
         menu += ["presets", "devices", "monitors", "gone", "ai", "advanced"]
+        if self.config_entry.data.get(
+            CONF_AUTH_TYPE
+        ) == AUTH_OAUTH and await async_offers_home_only(
+            self.hass, str(self.config_entry.data.get(CONF_SERVER) or DEFAULT_SERVER)
+        ):
+            # 0.7: what the sign-in may change in WatchFor (signed in again).
+            menu.append("access")
         return self.async_show_menu(step_id="init", menu_options=menu)
 
-    # -------------------------------------------------------- sensor groups
-
-    def _sensor_groups(self) -> list[tuple[str, dict[str, Any]]]:
-        """(watch name, facts) of every watch WatchFor has sensor groups on for."""
-        heartbeats = self.config_entry.runtime_data.heartbeats
-        found: list[tuple[str, dict[str, Any]]] = []
-        for runner in heartbeats.runners.values():
-            facts = heartbeats.sensor_groups_facts(runner)
-            if facts is not None:
-                found.append((runner.name, facts))
-        return found
-
-    async def async_step_sensor_groups(
+    async def async_step_access(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Which watches WatchFor judges, and which sensors they send."""
+        """Change the access: sign in to WatchFor again and pick it there."""
         if user_input is not None:
-            return await self.async_step_init()
+            self.config_entry.async_start_reauth(self.hass)
+            return self.async_abort(reason="reauth_started")
         lang = describe.language(self.hass)
-        lines: list[str] = []
-        for name, facts in self._sensor_groups():
-            head = f"**[{markdown_text(name)}]({facts['url']})**"
-            if facts["state"] == "not_eligible":
-                shown = [markdown_text(e) for e in facts["blockers"][:5]]
-                entities = ", ".join(shown)
-                more = len(facts["blockers"]) + facts["blockers_more"] - len(shown)
-                if more > 0:
-                    entities += f" {describe.text(lang, 'and_more', count=more)}"
-                text = describe.text(lang, "sg_not_eligible", entities=entities)
-                lines.append(f"{head} · {text}")
-                continue
-            if facts["state"] != "active":
-                lines.append(f"{head} · {describe.text(lang, f'sg_{facts["state"]}')}")
-                continue
-            names = [
-                markdown_text(sensor["name"])
-                + (
-                    f" ({describe.text(lang, 'online_only')})"
-                    if sensor["online_only"]
-                    else ""
-                )
-                for sensor in facts["sensors"][:SENSOR_GROUPS_LISTED]
-            ]
-            listed = ", ".join(names)
-            if (more := facts["count"] - len(names)) > 0:
-                listed += f" {describe.text(lang, 'and_more', count=more)}"
-            count = describe.plural(lang, "entity", facts["count"])
-            lines.append(f"{head} · {count}: {listed}")
+        access = self.config_entry.runtime_data.access
         return self.async_show_form(
-            step_id="sensor_groups",
+            step_id="access",
             data_schema=probatio.Schema({}),
             description_placeholders={
-                "watches": "\n\n".join(lines),
-                "privacy_url": PRIVACY_URL,
+                "current": describe.text(lang, f"access_{access}"),
             },
-            last_step=False,
         )
 
     # ---------------------------------------------------------- add a watch
@@ -707,7 +682,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
     async def async_step_watch_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show the plain-language rule; save creates the WatchFor monitor."""
+        """Show the plain-language rule; save adds it to the home's checks."""
         draft = dict(self._draft)
         draft.setdefault("id", self._editing or uuid.uuid4().hex[:12])
         if has_target(draft.get("target") or {}) or draft.get("integration"):
@@ -718,10 +693,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         spec = WatchSpec.from_dict(draft)
         ids = resolve_entities(self.hass, spec.target, spec.integration)
         preview = describe_rule(self.hass, spec, ids)
-        errors: dict[str, str] = {}
         if user_input is not None:
-            runtime = self.config_entry.runtime_data
-            heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
             watches = [
                 w
                 for w in self.config_entry.options.get(CONF_WATCHES) or []
@@ -730,48 +702,16 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             stored = {
                 k: v for k, v in draft.items() if k in WatchSpec.__dataclass_fields__
             }
-            old = heartbeats.get(spec.key)
-            if runtime.can_write:
-                try:
-                    if old:
-                        heartbeats[spec.key] = await async_update_heartbeat(
-                            self.hass,
-                            runtime.client,
-                            self.config_entry.options,
-                            key=spec.key,
-                            spec=spec,
-                            ref=old,
-                        )
-                    else:
-                        heartbeats[spec.key] = await async_create_heartbeat(
-                            self.hass,
-                            runtime.client,
-                            self.config_entry.options,
-                            key=spec.key,
-                            spec=spec,
-                        )
-                except WatchForForbiddenError as err:
-                    errors["base"] = "plan_limit" if err.is_plan_limit else "forbidden"
-                except WatchForError:
-                    errors["base"] = "cannot_connect"
-            if not errors:
-                if old and runtime.can_write:
-                    # Its rule is at the watch's own severity again.
-                    runtime.heartbeats.gone.forget_rule(spec.key)
-                self.hass.config_entries.async_update_entry(
-                    self.config_entry,
-                    data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats},
-                )
-                return self.async_create_entry(
-                    data={**self.config_entry.options, CONF_WATCHES: [*watches, stored]}
-                )
+            # The reload sends the home's new list of checks.
+            return self.async_create_entry(
+                data={**self.config_entry.options, CONF_WATCHES: [*watches, stored]}
+            )
         # Same step, two texts: the private one adds the 🔒 note.
         return self.async_show_form(
             step_id="watch_confirm_private"
             if watch_has_sensitive(self.hass, spec)
             else "watch_confirm",
             data_schema=probatio.Schema({}),
-            errors=errors,
             description_placeholders={
                 "preview": preview,
                 "count": describe.plural(
@@ -813,27 +753,8 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 self._editing = watch["id"]
                 self._draft = dict(watch)
                 return await self.async_step_add_watch()
-            runtime = self.config_entry.runtime_data
-            heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
-            key = WatchSpec.from_dict(watch).key
-            ref = heartbeats.pop(key, None)
-            if ref and action in ("remove_delete", "remove_pause"):
-                await async_delete_entry_monitors(
-                    runtime.client, {key: ref}, pause_only=action == "remove_pause"
-                )
-            self.hass.config_entries.async_update_entry(
-                self.config_entry,
-                data={
-                    **self.config_entry.data,
-                    CONF_HEARTBEATS: heartbeats,
-                    **self._removed_kept(
-                        key,
-                        ref,
-                        WatchSpec.from_dict(watch),
-                        action != "remove_delete",
-                    ),
-                },
-            )
+            # Removed: its check leaves the home's list (WatchFor keeps its
+            # history).
             return self.async_create_entry(
                 data={
                     **self.config_entry.options,
@@ -849,7 +770,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                             options=[
                                 SelectOptionDict(
                                     value=w["id"],
-                                    label=f"{w.get('name')} — {self._watch_label(w)}",
+                                    label=f"{watch_name(self.hass, str(w.get('name')))} — {self._watch_label(w)}",
                                 )
                                 for w in watches
                             ],
@@ -858,13 +779,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                     ),
                     probatio.Required("action", default="edit"): SelectSelector(
                         SelectSelectorConfig(
-                            options=[
-                                "edit",
-                                "fix_sensors",
-                                "remove_delete",
-                                "remove_pause",
-                                "remove_keep",
-                            ],
+                            options=["edit", "fix_sensors", "remove"],
                             translation_key="watch_action",
                             mode=SelectSelectorMode.LIST,
                         )
@@ -874,7 +789,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         )
 
     def _watch_label(self, watch: Mapping[str, Any]) -> str:
-        """The rule of a watch, or that WatchFor judges it (sensor groups).
+        """The rule of a watch.
 
         0.5.0: a watch that waits for a sensor, or names gone ones, says so.
         """
@@ -885,10 +800,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         evaluator = runner.evaluator if runner is not None else None
         if spec.waiting:
             return describe.text(lang, "waiting_for_sensor")
-        if runner is not None and runner.values is not None:
-            label = describe.text(lang, "judged_by_watchfor")
-        else:
-            label = describe_rule(self.hass, spec)
+        label = describe_rule(self.hass, spec)
         if isinstance(evaluator, CustomEvaluator) and evaluator.missing:
             label += " · ⚠ " + describe.text(
                 lang,
@@ -908,32 +820,9 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         """Turn the built-in watches on or off."""
         presets = dict(self.config_entry.options.get(CONF_PRESETS) or {})
         if user_input is not None:
-            runtime = self.config_entry.runtime_data
-            heartbeats = dict(self.config_entry.data.get(CONF_HEARTBEATS) or {})
-            mode = user_input.pop(CONF_REMOVE_MODE, "remove_delete")
-            kept: dict[str, Any] = {}
             for key in ALL_PRESETS:
-                if key not in user_input:
-                    continue
-                enabled = bool(user_input.get(key))
-                if presets.get(key) and not enabled and key in heartbeats:
-                    ref = heartbeats.pop(key)
-                    if mode != "remove_keep":
-                        await async_delete_entry_monitors(
-                            runtime.client,
-                            {key: ref},
-                            pause_only=mode == "remove_pause",
-                        )
-                    kept.update(
-                        self._removed_kept(
-                            key, ref, None, mode != "remove_delete", kept
-                        )
-                    )
-                presets[key] = enabled
-            self.hass.config_entries.async_update_entry(
-                self.config_entry,
-                data={**self.config_entry.data, CONF_HEARTBEATS: heartbeats, **kept},
-            )
+                if key in user_input:
+                    presets[key] = bool(user_input[key])
             return self.async_create_entry(
                 data={**self.config_entry.options, CONF_PRESETS: presets}
             )
@@ -948,14 +837,6 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             probatio.Required(key, default=bool(presets.get(key))): BooleanSelector()
             for key in shown
         }
-        fields[probatio.Required(CONF_REMOVE_MODE, default="remove_delete")] = (
-            SelectSelector(
-                SelectSelectorConfig(
-                    options=["remove_delete", "remove_pause", "remove_keep"],
-                    translation_key="watch_action",
-                )
-            )
-        )
         return self.async_show_form(
             step_id="presets", data_schema=probatio.Schema(fields)
         )
@@ -1221,35 +1102,9 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
 
     # ------------------------------------------------------------ advanced
 
-    def _removed_kept(
-        self,
-        key: str,
-        ref: Mapping[str, Any] | None,
-        spec: WatchSpec | None,
-        kept: bool,
-        pending: Mapping[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """A removed watch's monitor that stays (kept or paused): remembered.
-
-        Private mode renames it too ("Home · Watch 3"), and back. ``pending``:
-        what this same step remembered already.
-        """
-        monitor_id = str((ref or {}).get("monitor_id") or "")
-        if not kept or not monitor_id:
-            return {}
-        removed = dict(
-            (pending or {}).get(CONF_REMOVED_MONITORS)
-            or self.config_entry.data.get(CONF_REMOVED_MONITORS)
-            or {}
-        )
-        removed[monitor_id] = removed_monitor_names(
-            self.hass, self.config_entry.options, key, spec
-        )
-        return {CONF_REMOVED_MONITORS: removed}
-
     def _home_note(self, key: str) -> str:
         """Where a setting lives now (in a WatchFor home), else nothing."""
-        if not is_home_mode(self.config_entry):
+        if not has_home(self.config_entry):
             return ""
         # The home on this entry's own server (0.6.5: a custom server was sent
         # to watchfor.io); never a link WatchFor gave for another host (0.6.7).
@@ -1283,23 +1138,12 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 ]
                 return self.async_create_entry(data={**options, **user_input})
         o = options.get
-        home_mode = is_home_mode(self.config_entry)
         schema = probatio.Schema(
             {
                 probatio.Required(
                     CONF_POLL_INTERVAL,
                     default=o(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL),
                 ): _number(MIN_POLL_INTERVAL, 3600, 1, "s"),
-                **(
-                    {}
-                    if home_mode
-                    else {
-                        probatio.Required(
-                            CONF_SILENCE_MINUTES,
-                            default=o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES),
-                        ): _number(2, 120, 1, "min")
-                    }
-                ),
                 probatio.Required(
                     CONF_RESTART_GRACE_MINUTES,
                     default=o(
@@ -1349,9 +1193,6 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 probatio.Required(
                     CONF_REPORT_OK_ITEMS, default=o(CONF_REPORT_OK_ITEMS, True)
                 ): BooleanSelector(),
-                probatio.Required(
-                    CONF_SEND_ENTITY_IDS, default=o(CONF_SEND_ENTITY_IDS, True)
-                ): BooleanSelector(),
                 # 0.6.7: off until an administrator allows it.
                 probatio.Required(
                     CONF_ASSIST_ACTIONS, default=o(CONF_ASSIST_ACTIONS, False)
@@ -1369,20 +1210,11 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                 ),
             }
         )
-        # What the online watch's silence means with the plan's period now.
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        period = (
-            runtime.heartbeats.alive_period_now()
-            if runtime is not None
-            else ALIVE_PERIOD_SECONDS
-        )
-        silence = int(o(CONF_SILENCE_MINUTES, DEFAULT_SILENCE_MINUTES))
         return self.async_show_form(
             step_id="advanced",
             data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
             errors=errors,
             description_placeholders={
-                "alive_detect": str(round(alive_detect_seconds(silence, period) / 60)),
                 "home_note": self._home_note("home_note_advanced"),
             },
         )

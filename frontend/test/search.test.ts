@@ -14,11 +14,10 @@ const p: StatusPayload = {
         { id: "api", name: "Shop API", status: "down", type: "api", target: "https://api.example.com/health", response_time_ms: null, open_incident: { id: 1, title: "API down", acknowledged: true } },
         { id: "dns", name: "DNS", status: "up", type: "dns", target: "example.com", response_time_ms: 21 },
         { id: "game", name: "Minecraft", status: "paused", type: "game", target: "play.example.com" },
-        { id: "hb", name: "HA · Device health", status: "down", type: "heartbeat" },
       ],
       hosts: [{ id: "nas", name: "home-nas", status: "online", cpu_pct: 93 }],
       watches: [
-        { id: "device_health", name: "Device health", state: "failing", monitor_id: "hb", reason: "Offline devices (2): Garage LED strip unavailable (since 09:00), Porch light unavailable (since 09:01)" },
+        { id: "device_health", name: "Device health", state: "failing", reason: "Offline devices (2): Garage LED strip unavailable (since 09:00), Porch light unavailable (since 09:01)" },
       ],
     },
   ],

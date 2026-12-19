@@ -58,6 +58,8 @@
      "ok": 1
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "binary_sensor.leak_kitchen",
@@ -92,6 +94,8 @@
      "ok": 0
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "sensor.remote_battery",
@@ -143,12 +147,16 @@
      "ok": 0
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [],
     "truncated": false,
     "invalid_items": 0
    }
   ]
  },
+ "host": null,
+ "host_unavailable": "",
  "judge": {
   "judged": true,
   "metrics": {

@@ -1,4 +1,4 @@
-"""Tests for structured heartbeat reports (watchfor.report/v1) and card fields."""
+"""Tests for what a watch found, item by item: card fields and report items."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import json
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-from aiohttp import ClientSession
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
@@ -17,16 +16,12 @@ from homeassistant.helpers import (
 )
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
-from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant.typing import WebSocketGenerator
 
-from custom_components.watchfor.api import send_ping
 from custom_components.watchfor.history import recent_incidents
 from custom_components.watchfor.report import (
-    MAX_REPORT_BYTES,
     ReportItem,
     area_name,
-    build_report,
     card_items,
     entity_icon,
 )
@@ -34,9 +29,7 @@ from custom_components.watchfor.watches import CustomEvaluator, WatchSpec
 
 from .conftest import (
     NOW,
-    PING_BASE,
     MockClient,
-    entry_data,
     entry_options,
     make_config_entry,
     make_incident,
@@ -61,107 +54,40 @@ async def frozen(
     return freezer
 
 
-def _report(**kw: Any) -> dict[str, Any]:
-    body = build_report(source_name="Home", version="0.2.0", **kw)
-    assert len(body.encode()) <= kw.get("limit", MAX_REPORT_BYTES)
-    return dict(json.loads(body))
-
-
 # -------------------------------------------------------------- shape
 
 
-def test_shape_summary_first() -> None:
-    """Summary first; problems before OK items; compact JSON."""
+def test_item_as_dict() -> None:
+    """An item as the card reads it: empty fields left out, times in UTC."""
     since = datetime(2026, 12, 11, 18, 49, 30, 123, tzinfo=UTC)
-    body = build_report(
-        source_name="Home",
-        version="0.2.0",
+    item = ReportItem(
+        kind="device_offline",
         ok=False,
-        summary="Offline devices (1): Hall",
-        items=[
-            ReportItem(kind="low_battery", ok=True, name="Door", value=80, unit="%"),
-            ReportItem(
-                kind="device_offline",
-                ok=False,
-                name="Hall",
-                id="binary_sensor.hall",
-                state="unavailable",
-                since=since,
-                icon="mdi:motion-sensor",
-                device_id="dev1",
-            ),
-        ],
+        name="Hall",
+        id="binary_sensor.hall",
+        state="unavailable",
+        since=since,
+        icon="mdi:motion-sensor",
+        device_id="dev1",
     )
-    assert body.startswith('{"summary":"Offline devices (1): Hall","schema":')
-    assert " " not in body.replace("Offline devices (1): Hall", "")
-    report = json.loads(body)
-    assert report == {
-        "summary": "Offline devices (1): Hall",
-        "schema": "watchfor.report/v1",
-        "status": "problem",
-        "source": {"kind": "home-assistant", "name": "Home", "version": "0.2.0"},
-        "counts": {"problem": 1, "ok": 1},
-        "items": [
-            {
-                "id": "binary_sensor.hall",
-                "name": "Hall",
-                "kind": "device_offline",
-                "ok": False,
-                "state": "unavailable",
-                "since": "2026-12-11T18:49:30Z",
-                "icon": "mdi:motion-sensor",
-            },
-            {
-                "name": "Door",
-                "kind": "low_battery",
-                "ok": True,
-                "value": 80,
-                "unit": "%",
-            },
-        ],
-        "truncated": False,
+    assert item.as_dict() == {
+        "id": "binary_sensor.hall",
+        "name": "Hall",
+        "kind": "device_offline",
+        "ok": False,
+        "state": "unavailable",
+        "since": "2026-12-11T18:49:30Z",
+        "icon": "mdi:motion-sensor",
     }
-
-
-def test_problems_only_and_clipping() -> None:
-    """Healthy items left out on request; strings clipped to 200 chars."""
-    report = _report(
-        ok=True,
-        summary="All fine",
-        items=[
-            ReportItem(kind="state", ok=True, name="x" * 500),
-            ReportItem(kind="state", ok=True, name="y"),
-        ],
-        include_ok=False,
-    )
-    assert report["status"] == "ok"
-    assert report["items"] == []
-    assert report["counts"] == {"problem": 0, "ok": 2}
-    clipped = _report(
-        ok=True, summary="s", items=[ReportItem(kind="state", ok=True, name="x" * 500)]
-    )
-    assert clipped["items"][0]["name"] == "x" * 200
-
-
-def test_size_budget() -> None:
-    """Big homes: problems first, cut at the limit, marked truncated."""
-    items = [
-        ReportItem(kind="state", ok=True, name=f"Healthy sensor {n:04}", state="ok")
-        for n in range(400)
-    ] + [
-        ReportItem(kind="device_offline", ok=False, name=f"Gone {n:04}", state="x")
-        for n in range(150)
-    ]
-    report = _report(ok=False, summary="Lots", items=items)
-    assert report["truncated"] is True
-    assert report["counts"] == {"problem": 150, "ok": 400}
-    flags = [i["ok"] for i in report["items"]]
-    # Problems come first; whatever fits.
-    assert flags == sorted(flags)
-    assert 100 < len(flags) < 550
-    tiny = _report(ok=False, summary="Lots", items=items, limit=600)
-    assert tiny["truncated"] is True
-    assert all(not i["ok"] for i in tiny["items"])
+    assert ReportItem(
+        kind="low_battery", ok=True, name="Door", value=80, unit="%"
+    ).as_dict() == {
+        "name": "Door",
+        "kind": "low_battery",
+        "ok": True,
+        "value": 80,
+        "unit": "%",
+    }
 
 
 # -------------------------------------------------------------- icons
@@ -317,16 +243,26 @@ async def test_custom_watch_stale_state_and_attribute(hass: HomeAssistant) -> No
     state_is.stop()
 
 
-# ---------------------------------------------------------------- pings
+# ------------------------------------------------------- the home's report
 
 
-async def test_pings_carry_reports(
+def _check(mock_send_ping: AsyncMock, key: str) -> dict[str, Any]:
+    """The check ``key`` of the last home report sent."""
+    body = next(
+        call.args[2]
+        for call in reversed(mock_send_ping.await_args_list)
+        if call.args[2]
+    )
+    return next(c for c in json.loads(body)["checks"] if c["key"] == key)
+
+
+async def test_reports_carry_items(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
 ) -> None:
-    """Fail and success pings send JSON reports; healthy rows optional."""
+    """A watch's check lists its sensors; healthy rows are optional."""
     hass.states.async_set("binary_sensor.leak", "off", {"friendly_name": "Leak"})
     hass.states.async_set("binary_sensor.leak2", "off", {"friendly_name": "Leak 2"})
     watch = {
@@ -337,33 +273,29 @@ async def test_pings_carry_reports(
         "value": "on",
         "severity": "critical",
     }
-    ref = {"monitor_id": "hb_leak", "ping_url": f"{PING_BASE}leak", "name": "Leak"}
     entry = await setup_entry(
         hass,
-        make_config_entry(
-            data=entry_data(heartbeats={"watch_leak1": ref}),
-            options=entry_options(presets=NO_PRESETS, watches=[watch]),
-        ),
+        make_config_entry(options=entry_options(presets=NO_PRESETS, watches=[watch])),
     )
-    call = mock_send_ping.await_args_list[-1]
-    assert call.args[2] == "success"
-    assert call.kwargs["content_type"] == "application/json"
-    report = json.loads(call.args[3])
-    assert report["status"] == "ok"
-    assert report["source"]["name"] == hass.config.location_name
-    assert report["counts"] == {"problem": 0, "ok": 2}
 
-    mock_send_ping.reset_mock()
+    async def tick(seconds: float) -> None:
+        freezer.tick(timedelta(seconds=seconds))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    await tick(5)
+    check = _check(mock_send_ping, "watch_leak1")
+    assert check["status"] == "ok"
+    assert check["counts"] == {"problem": 0, "ok": 2}
+    assert len(check["items"]) == 2
+
     hass.states.async_set("binary_sensor.leak", "on", {"friendly_name": "Leak"})
-    freezer.tick(timedelta(seconds=15))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
-    call = mock_send_ping.await_args_list[-1]
-    assert call.args[2] == "fail"
-    report = json.loads(call.args[3])
-    assert report["status"] == "problem"
-    assert report["summary"] == "Leak: on"
-    assert [i["ok"] for i in report["items"]] == [False, True]
+    await tick(3)
+    await tick(5)
+    check = _check(mock_send_ping, "watch_leak1")
+    assert check["status"] == "problem"
+    assert check["summary"] == "Leak: on"
+    assert sorted(i["ok"] for i in check["items"]) == [False, True]
 
     # Healthy sensors off: problems and counts only.
     hass.config_entries.async_update_entry(
@@ -371,30 +303,10 @@ async def test_pings_carry_reports(
     )
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    report = json.loads(mock_send_ping.await_args_list[-1].args[3])
-    assert [i["name"] for i in report["items"]] == ["Leak"]
-    assert report["counts"] == {"problem": 1, "ok": 1}
-
-
-async def test_send_ping_content_type(aioclient_mock: AiohttpClientMocker) -> None:
-    """The JSON content type reaches the ingest endpoint."""
-    aioclient_mock.post("https://ingest.example/p/t/fail", status=200)
-    async with ClientSession() as session:
-        mock_session = aioclient_mock.create_session(
-            session._loop  # type: ignore[attr-defined]
-        )
-        await send_ping(
-            mock_session,
-            "https://ingest.example/p/t",
-            "fail",
-            '{"summary":"x"}',
-            server="https://example",
-            content_type="application/json",
-        )
-        await mock_session.close()
-    _, _, body, headers = aioclient_mock.mock_calls[0]
-    assert headers["Content-Type"] == "application/json"
-    assert body == b'{"summary":"x"}'
+    await tick(5)
+    check = _check(mock_send_ping, "watch_leak1")
+    assert [i["name"] for i in check["items"]] == ["Leak"]
+    assert check["counts"] == {"problem": 1, "ok": 1}
 
 
 # ------------------------------------------------------------- card fields

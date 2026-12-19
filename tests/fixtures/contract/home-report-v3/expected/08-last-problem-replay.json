@@ -62,6 +62,8 @@
      "cause": "",
      "summary": "Kitchen leak: wet for 80 s"
     },
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "binary_sensor.leak_kitchen",
@@ -122,6 +124,8 @@
      "ok": 2
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "binary_sensor.smoke_hall",
@@ -175,6 +179,8 @@
      "cause": "",
      "summary": "Porch light offline"
     },
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "device.hall_motion",
@@ -222,6 +228,8 @@
      "ok": 9
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "sensor.hall_motion_battery",
@@ -277,6 +285,8 @@
      "ok": 9
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [],
     "truncated": false,
     "invalid_items": 0
@@ -303,6 +313,8 @@
      "cause": "",
      "summary": "Backup was 3 days old"
     },
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "backup.automatic",
@@ -337,6 +349,8 @@
      "ok": 4
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [],
     "truncated": false,
     "invalid_items": 0
@@ -357,6 +371,8 @@
      "ok": 1
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "binary_sensor.freezer_door",
@@ -397,12 +413,16 @@
      "cause": "sensors_gone",
      "summary": "Garage door sensor was gone for 3 min"
     },
+    "pending": "",
+    "pending_until": null,
     "items": [],
     "truncated": false,
     "invalid_items": 0
    }
   ]
  },
+ "host": null,
+ "host_unavailable": "",
  "judge": {
   "judged": true,
   "metrics": {

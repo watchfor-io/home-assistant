@@ -49,7 +49,6 @@ describe("never a bare Unknown (0.6.5)", () => {
     expect(pendingShort(watch({ pending: "starting" }), g, t)).toBe("Checking");
     expect(pendingShort(watch({ pending: "first_check" }), g, t)).toBe("Waiting for first check");
     expect(pendingShort(watch({ waiting: true, pending: "waiting_for_sensor" }), g, t)).toBe("Waiting for a sensor");
-    expect(pendingShort(watch({ paused_in_watchfor: true }), g, t)).toBe(g.statePaused);
     expect(pendingShort(watch(), g, t)).toBe("Checking");
     expect(watchStateWord(watch({ state: "ok" }), "ok", t, g)).toBe("OK");
   });
@@ -63,7 +62,8 @@ describe("never a bare Unknown (0.6.5)", () => {
     expect(pendingSentence(w, "System health", g, locale, now)).toBe(
       "Home Assistant just started. System health is judged from 19:42, so a restart can't raise a false alarm.",
     );
-    expect(pendingTileNote(w, "System health", g, locale, now)).toBe("System health: checking after restart, from 19:42");
+    // QA: "checks again at 19:42" (never "from 19:42").
+    expect(pendingTileNote(w, "System health", g, locale, now)).toBe("System health: checks again at 19:42");
     expect(pendingSentence(watch({ pending: "starting" }), "System health", g, locale, now)).toBe(
       "Home Assistant is still starting. System health is judged 5 minutes after it has started.",
     );

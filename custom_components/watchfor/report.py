@@ -1,9 +1,4 @@
-"""Structured heartbeat reports (``watchfor.report/v1``).
-
-Every watch ping carries a small JSON report instead of plain text, so
-WatchFor can show which sensors are wrong (always) and which are fine
-(optional), with icons. ``summary`` comes first: until WatchFor parses the
-report it shows the raw body, and the first line then still reads well.
+"""What a watch found, item by item (the card's rows, the home's items).
 
 Privacy: items only describe entities the watch already covers. People,
 phones, zones and location sensors never get details (only their name and
@@ -12,10 +7,9 @@ whether the rule matched); attributes are never sent.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-import json
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, State
@@ -25,9 +19,6 @@ from homeassistant.helpers import (
     entity_registry as er,
 )
 
-REPORT_SCHEMA: Final = "watchfor.report/v1"
-# The ingest limit is 10 KB; stay a little below it.
-MAX_REPORT_BYTES: Final = 10_000
 MAX_FIELD: Final = 200
 
 KIND_DEVICE: Final = "device_offline"
@@ -44,6 +35,8 @@ KIND_INTEGRATION: Final = "integration_failed"
 KIND_COORDINATOR: Final = "coordinator"
 # 0.5.0: a sensor the watch names was removed from Home Assistant.
 KIND_REMOVED: Final = "sensor_removed"
+# 0.7: Home Assistant restarted without a clean stop (counts and times only).
+KIND_RESTARTS: Final = "restarts"
 # Why a report is a problem, for WatchFor (0.5.0): only gone sensors.
 CAUSE_SENSORS_GONE: Final = "sensors_gone"
 
@@ -280,6 +273,7 @@ CARD_KINDS: Final = {
     KIND_STALE: "stale",
     KIND_COORDINATOR: "coordinator",
     KIND_REMOVED: "removed",
+    KIND_RESTARTS: "restarts",
 }
 MAX_CARD_ITEMS: Final = 100
 
@@ -295,7 +289,10 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
         {
             key: value
             for key, value in {
-                "kind": CARD_KINDS.get(item.kind, "entity"),
+                # 0.7: the recorder is no integration that fails to load.
+                "kind": "recorder"
+                if item.kind == KIND_INTEGRATION and item.integration == "recorder"
+                else CARD_KINDS.get(item.kind, "entity"),
                 "ok": item.ok,
                 "name": item.name[:MAX_FIELD],
                 "since": item.as_dict().get("since"),
@@ -321,75 +318,3 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
         }
         for item in rows
     ]
-
-
-def _dumps(data: Any) -> str:
-    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-
-
-def build_report(
-    *,
-    source_name: str,
-    version: str,
-    ok: bool,
-    summary: str,
-    items: Iterable[ReportItem],
-    include_ok: bool = True,
-    limit: int = MAX_REPORT_BYTES,
-    instance: str | None = None,
-    values_capable: bool | None = None,
-    cause: str | None = None,
-    severity: str | None = None,
-    fix_url: str | None = None,
-) -> str:
-    """The JSON body of a ping, problems first and within the size budget.
-
-    ``instance`` (8 hex, the same hash as the ``ha-<hash>`` tag) and
-    ``values_capable`` (0.4.0+: this watch could send sensor values for
-    WatchFor's sensor groups) are told to WatchFor in ``source``; older
-    readers ignore them.
-
-    0.5.0: ``cause`` (``sensors_gone`` when the problem is only that sensors
-    left Home Assistant), the ``severity`` Home Assistant asks for that
-    problem and ``fix_url`` (where to fix it) go at the top; readers that
-    don't know them ignore them.
-    """
-    # Members of a group travel as their one summary row (the 10 KB budget).
-    # Not counted (quiet) rows are the card's; WatchFor gets what counts.
-    rows: Sequence[ReportItem] = [
-        item for item in items if item.group is None and not item.quiet
-    ]
-    problems = [item for item in rows if not item.ok]
-    fine = [item for item in rows if item.ok]
-    ordered = problems + (fine if include_ok else [])
-    report: dict[str, Any] = {
-        "summary": summary[: MAX_FIELD * 5],
-        "schema": REPORT_SCHEMA,
-        "status": "ok" if ok else "problem",
-        "source": {
-            "kind": "home-assistant",
-            "name": source_name[:MAX_FIELD],
-            "version": version,
-            **({"instance": instance} if instance else {}),
-            **({} if values_capable is None else {"values_capable": values_capable}),
-        },
-        "counts": {"problem": len(problems), "ok": len(fine)},
-        "items": [],
-        "truncated": False,
-        **({"cause": cause} if cause else {}),
-        **({"severity": severity} if severity else {}),
-        **({"fix_url": fix_url} if fix_url else {}),
-    }
-    # Worst case for the frame: truncated true and an empty items list.
-    used = len(_dumps({**report, "truncated": True}).encode())
-    kept: list[dict[str, Any]] = []
-    for item in ordered:
-        encoded = item.as_dict()
-        size = len(_dumps(encoded).encode()) + (1 if kept else 0)
-        if used + size > limit:
-            report["truncated"] = True
-            break
-        kept.append(encoded)
-        used += size
-    report["items"] = kept
-    return _dumps(report)

@@ -130,12 +130,8 @@ export const nl: Strings = {
   keepWatching: "Blijven bewaken",
   stoppedWatching: (name) => `${name} wordt niet meer bewaakt — WatchFor wordt herladen`,
   keptWatching: "OK — dit wordt niet meer voorgesteld",
-  resolvedStill: "Incident opgelost · Home Assistant meldt dit probleem nog steeds — WatchFor opent een nieuw incident als het aanhoudt.",
-  resolvedStillShort: "Incident opgelost · Home Assistant meldt dit probleem nog steeds",
-  stopCheckingBattery: (name) => `Batterij van ${name} niet meer controleren`,
-  stopCheckingDevice: (name) => `${name} niet meer controleren`,
-  changeBatteryWatch: "Batterijbewaking wijzigen",
-  changeDeviceHealth: "Instellingen voor Apparaatstatus",
+  resolvedStill: "Incident opgelost · de controle mislukt nog steeds — WatchFor opent een nieuw incident als het aanhoudt.",
+  resolvedStillShort: "Incident opgelost · de controle mislukt nog steeds",
   stoppedChecking: (name) => `${name} wordt niet meer gecontroleerd — WatchFor wordt herladen`,
   stoppedCheckingBattery: (name) => `Batterij van ${name} wordt niet meer gecontroleerd — WatchFor wordt herladen`,
   // Ignore menu (0.3.2): "Negeren" = HA core Repairs menu option (infinitive like every button here); tv/tv’s as
@@ -359,19 +355,6 @@ export const nl: Strings = {
   openNamedInWatchfor: (name) => `${name} openen in WatchFor`,
   watchPreset: "Home Assistant-bewaking",
   watchCustom: "Eigen bewaking",
-  sgTitle: "Sensorgroepen: WatchFor beoordeelt",
-  sgJudged: "Beoordeeld door WatchFor",
-  sgActive: (n, minutes) =>
-    `Home Assistant verstuurt elke ${minutes} min de waarden van ${n} ${plural("nl", n, { one: "sensor", other: "sensoren" })}; de sensorgroepen in WatchFor bepalen wanneer er een melding komt.`,
-  sgIdle: {
-    no_sensors: "WatchFor heeft sensorgroepen aangezet voor deze bewaking, maar er is geen sensor die Home Assistant kan versturen. Home Assistant blijft haar zelf beoordelen.",
-    refused: "WatchFor heeft de waarden voorlopig geweigerd. Tot de volgende poging beoordeelt Home Assistant deze bewaking.",
-    waiting: "Wacht tot WatchFor de sensorgroepen bevestigt. Tot dan beoordeelt Home Assistant deze bewaking.",
-  },
-  sgSensors: (n) => `${n} ${plural("nl", n, { one: "sensor", other: "sensoren" })} verstuurd`,
-  sgOnlineOnly: "alleen online/offline",
-  sgRules: "Regels in WatchFor",
-  sgNotEligible: (entities) => `Niet geschikt voor WatchFor-sensorgroepen: bevat ${entities} (kan niet worden verstuurd). Home Assistant blijft deze bewaking zelf beoordelen.`,
   notSetUpTitle: "WatchFor is nog niet verbonden",
   notSetUpBody:
     "Voeg de WatchFor-integratie toe om je monitors hier te zien: Instellingen › Apparaten en diensten › Integratie toevoegen › WatchFor.",
@@ -395,7 +378,6 @@ export const nl: Strings = {
   tipFlash: "Laat je lampen knipperen als een website platligt",
   tipAnnounce: "Laat je speaker het melden als een monitor uitvalt",
   tipBattery: "Krijg een waarschuwing voordat een batterij leeg is",
-  tipSensorGroups: "Laat WatchFor je sensoren beoordelen (sensorgroepen)",
   tipBatteryAction: "Batterijen kiezen",
   tipDismiss: "Deze tip niet meer tonen",
   lastCheckFailed: "Laatste controle mislukt, niet bevestigd vanaf andere locaties: geen incident",
@@ -437,6 +419,10 @@ export const nl: Strings = {
         return p("openstaande reparatie", "openstaande reparaties");
       case "integration":
         return p("integratie laadt niet", "integraties laden niet");
+      case "recorder":
+        return "Recorder slaat geen geschiedenis meer op";
+      case "restarts":
+        return `${p("onverwachte herstart", "onverwachte herstarts")} in de afgelopen 24 uur`;
       default:
         return p("probleem", "problemen");
     }
@@ -450,6 +436,7 @@ export const nl: Strings = {
   kpiHaDown: "Niet bereikbaar",
   kpiHaNone: "Niet bewaakt",
   kpiHaSub: "van buitenaf bewaakt",
+  kpiHaRemoved: "dit huis is uit WatchFor verwijderd",
   kpiHealth: "Thuisstatus",
   kpiHealthOk: (ok, total) => `${ok} van ${total} OK`,
   kpiMonitors: "Monitors",
@@ -545,12 +532,6 @@ export const nl: Strings = {
   kpiHealthSub: (total) => `${total} ${watches(total)} · alles OK`,
   kpiHaPing: (rel) => `van buitenaf bewaakt · laatste ping ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "bevestigd" : "niet bevestigd"}`,
-  // Recovering: HA reports OK again, WatchFor is closing the incident. Verb "melden" (= report), as in resolvedStill
-  // ("Home Assistant meldt …"); the noun "melding" stays reserved for alerts. "Herstelt" = chip style of "Rapporteert niet".
-  kpiIncidentRecovering: (name) => `${name} · herstelt`,
-  recovering: "Herstelt",
-  recoveringNote: "Herstelt — weer OK gemeld, WatchFor sluit het incident",
-  headRecovering: (name) => `${name}: herstelt — weer OK gemeld, WatchFor sluit het incident`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "alle bevestigd" : acked ? `${open - acked} niet bevestigd` : "geen enkele bevestigd"),
   incidentsTitle: "Open incidenten",
   incidentOpen: "Open incident",

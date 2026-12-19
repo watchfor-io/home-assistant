@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 import probatio
 
 from .abandoned import keep_watching, stop_watching, unkeep
+from .cant_check import SENSOR_CHANGES, apply_sensor_changes, sensor_undo
 from .const import (
     CONF_ABANDON_DISMISSED,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
@@ -60,6 +61,7 @@ from .const import (
 )
 from .coordinator import WatchForConfigEntry
 from .describe import entity_name
+from .host import CONF_HOST, HOST_CHANGES_SCHEMA, HOST_STORED_SCHEMA, apply_host_changes
 from .options_flow import (
     QUICK_ALL,
     QUICK_KEEP,
@@ -130,6 +132,10 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         probatio.Optional(CONF_UPDATE_DAYS): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=365)
         ),
+        # 0.7: the host's limits (and on/off), as the card's Settings › Host.
+        probatio.Optional(CONF_HOST): HOST_CHANGES_SCHEMA,
+        # 0.7: a watch's sensors ignored while they can't report.
+        **SENSOR_CHANGES,
         # Undo of "stop checking all <integration> devices".
         probatio.Optional("include_device_integration"): cv.string,
         probatio.Optional("include_battery_integration"): cv.string,
@@ -150,6 +156,10 @@ CHANGES_SCHEMA: Final = probatio.Schema(
                     probatio.Required("expect"): probatio.Any(None, _MINUTES),
                     probatio.Required("value"): probatio.Any(None, _MINUTES),
                 },
+                probatio.Optional(CONF_HOST): {
+                    probatio.Required("expect"): probatio.Any(None, HOST_STORED_SCHEMA),
+                    probatio.Required("value"): probatio.Any(None, HOST_STORED_SCHEMA),
+                },
             }
         ),
     }
@@ -160,6 +170,7 @@ UNDO_SCALARS: Final = (
     CONF_BATTERY_THRESHOLD,
     CONF_IGNORE_MEDIA,
     CONF_UNAVAILABLE_MINUTES,
+    CONF_HOST,
 )
 
 
@@ -301,6 +312,8 @@ def settings_payload(hass: HomeAssistant, entry: WatchForConfigEntry) -> dict[st
             "tags": list(options.get(CONF_MONITOR_TAGS) or [TAG_HOME_ASSISTANT]),
             "show_hosts": bool(options.get(CONF_SHOW_HOSTS, True)),
         },
+        # 0.7: the machine Home Assistant runs on (its limits, in % / min / GB).
+        "host": entry.runtime_data.heartbeats.host.settings(),
     }
 
 
@@ -395,6 +408,9 @@ def ws_settings_set(
         options[CONF_BATTERY_THRESHOLD] = changes[CONF_BATTERY_THRESHOLD]
     if CONF_UPDATE_DAYS in changes:
         options[CONF_UPDATE_DAYS] = changes[CONF_UPDATE_DAYS]
+    if CONF_HOST in changes:
+        options[CONF_HOST] = apply_host_changes(options, changes[CONF_HOST])
+    apply_sensor_changes(options, changes, dt_util.utcnow())
     for key in ("exclude_config_entry", "snooze_config_entry"):
         if key in changes and hass.config_entries.async_get_entry(changes[key]) is None:
             connection.send_error(msg["id"], "not_found", "Unknown integration")
@@ -554,7 +570,10 @@ def ws_settings_set(
     changed = sorted(
         k for k in {*options, *entry.options} if options.get(k) != entry.options.get(k)
     )
-    undo = _undo(entry.options, options, changes, ticked)
+    undo = {
+        **_undo(entry.options, options, changes, ticked),
+        **sensor_undo(entry.options, changes),
+    }
     if changed:
         LOGGER.info(
             "Options changed from the WatchFor dashboard by %s: %s",
@@ -574,6 +593,11 @@ def ws_settings_set(
         ):
             if key in changes and connection.user is not None:
                 memo.note_by(f"{prefix}:{changes[key]}", connection.user.name or "?")
+        # 0.7: sensors ignored while they can't report (one or several).
+        for key, prefix in (("snooze_sensor", "sns"), ("ignore_sensor", "exs")):
+            for entity_id in changes.get(key) or []:
+                if connection.user is not None:
+                    memo.note_by(f"{prefix}:{entity_id}", connection.user.name or "?")
         # Remembering "keep watching" changes nothing that runs: no reload,
         # but the dashboard's suggestion card must update now.
         if changed != [CONF_ABANDON_DISMISSED]:

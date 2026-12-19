@@ -93,7 +93,18 @@ export function isAliveWatch(w: Pick<WfWatch, "id" | "name" | "icon">): boolean 
 /* ------------------------------------------------------------------ */
 /* Watch details: structured `items` from the integration, or parsed from the human `reason`. */
 
-export type DetailKind = "offline" | "battery" | "update" | "repair" | "integration" | "backup" | "entity" | "stale" | "problem";
+export type DetailKind =
+  | "offline"
+  | "battery"
+  | "update"
+  | "repair"
+  | "integration"
+  | "recorder"
+  | "restarts"
+  | "backup"
+  | "entity"
+  | "stale"
+  | "problem";
 
 export interface DetailItem {
   kind: DetailKind;
@@ -117,6 +128,17 @@ export interface DetailItem {
   entryState?: string | null;
   detail?: string | null;
   deviceIds?: string[];
+  /**
+   * 0.7: a System health row without a config entry (the recorder, unexpected restarts, a reboot required): its state
+   * in words, one more line about what to do, and its own icon.
+   */
+  state?: string | null;
+  note?: string | null;
+  icon?: string | null;
+  /** 0.7, a watch that can't check: its sensors that can't report (Ignore offers to stop counting them). */
+  sensorIds?: string[];
+  /** 0.7 QA: what the line says after each Ignore choice (naming the sensor, not the watch). */
+  ignoredTexts?: { back: string; day: string; good: string };
 }
 
 export interface WatchDetails {
@@ -135,6 +157,9 @@ function kindOf(raw: string | null | undefined): DetailKind {
   if (k === "update" || k === "updates") return "update";
   if (k === "repair" || k === "repairs") return "repair";
   if (k === "integration" || k === "integrations") return "integration";
+  // 0.7: System health's own rows, each with its own words (never "1 integration failing" / "1 problem").
+  if (k === "recorder") return "recorder";
+  if (k === "restarts") return "restarts";
   if (k === "backup") return "backup";
   if (k === "stale") return "stale";
   if (k === "entity") return "entity";
@@ -215,7 +240,8 @@ export function quietItems(w: WfWatch): DetailItem[] {
   return (Array.isArray(w.items) ? w.items : [])
     .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !!x.quiet)
     .map((x) => ({
-      kind: "offline" as const,
+      // A TV or speaker left out, or (0.7) an info line such as "Reboot required to apply settings".
+      kind: x.kind === "repair" ? ("repair" as const) : ("offline" as const),
       name: x.name,
       sinceMs: toMillis(x.since ?? null),
       value: null,
@@ -223,6 +249,8 @@ export function quietItems(w: WfWatch): DetailItem[] {
       deviceId: x.device_id ?? null,
       integration: x.integration ?? null,
       hint: x.hint ?? null,
+      state: x.kind === "repair" ? (x.state ?? null) : null,
+      icon: x.icon ?? null,
     }));
 }
 
@@ -234,7 +262,8 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
       // 0.5.0: removed sensors have their own block (watchfor-gone) with the fixes.
       .filter((x): x is WfWatchItem => !!x && typeof x.name === "string" && !x.quiet && x.kind !== "removed")
       .map((x) => {
-        const kind = kindOf(x.kind);
+        // An integration 0.7 batch 2 sent for the recorder (no config entry) is the recorder's own row.
+        const kind = !x.entry_id && x.kind === "integration" && x.integration === "recorder" ? "recorder" : kindOf(x.kind);
         const value = x.value === null || x.value === undefined || x.value === "" ? null : `${x.value}${x.unit ? ` ${x.unit}` : ""}`;
         const item: DetailItem = {
           kind,
@@ -249,6 +278,12 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
           hint: x.hint ?? null,
         };
         if (x.state === "missing") item.missing = true;
+        // 0.7: System health's own rows (no config entry): the recorder not recording, unexpected restarts.
+        if (!x.entry_id && x.state && (kind === "integration" || kind === "recorder" || kind === "restarts")) {
+          item.state = x.state;
+          item.note = x.detail ?? null;
+        }
+        if (x.icon) item.icon = x.icon;
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
           // integration failing; the row still says what fails and offers its fixes.
@@ -270,6 +305,9 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
         item.kind = "offline";
         item.members = members;
         counts.offline = (counts.offline ?? 0) + members.length;
+      } else if (item.kind === "restarts") {
+        // How many restarts (the row's value), not how many rows: "2 unexpected restarts in the last 24 hours".
+        counts.restarts = (counts.restarts ?? 0) + (typeof item.num === "number" && item.num > 0 ? item.num : 1);
       } else counts[item.kind] = (counts[item.kind] ?? 0) + 1;
       items.push(item);
     }
@@ -283,10 +321,20 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
 
 /** "23 devices offline · 3 low batteries". */
 export function detailSummary(d: WatchDetails, t: Strings): string {
-  const order: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "backup", "stale", "entity", "problem"];
-  return order
-    .filter((k) => d.counts[k])
+  return DETAIL_ORDER.filter((k) => d.counts[k])
     .map((k) => t.detailCount(k, d.counts[k] ?? 0))
+    .join(" · ");
+}
+
+const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "backup", "stale", "entity", "problem"];
+
+/**
+ * "23 offline · 3 low batteries": the same, short enough for a tile's line (0.7: "23 devices offline · 3 l…" was cut
+ * off on the Device health tile). ``offlineShort`` says "23 offline" in the card's language.
+ */
+export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n: number) => string): string {
+  return DETAIL_ORDER.filter((k) => d.counts[k])
+    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : t.detailCount(k, d.counts[k] ?? 0)))
     .join(" · ");
 }
 
@@ -403,52 +451,4 @@ export function expiryTone(days: number): ExpiryTone {
   if (days <= 7) return "error";
   if (days <= 30) return "warning";
   return "success";
-}
-
-export type SensorGroupsState = "active" | "not_eligible" | "no_sensors" | "refused" | "waiting";
-const SENSOR_GROUP_STATES: readonly SensorGroupsState[] = ["active", "not_eligible", "no_sensors", "refused", "waiting"];
-
-export interface SensorGroupsView {
-  state: SensorGroupsState;
-  /** Sensors Home Assistant sends (or would send). */
-  count: number;
-  /** Minutes between full snapshots. */
-  minutes: number;
-  sensors: { entityId: string | null; name: string; onlineOnly: boolean }[];
-  /** Sensors beyond the listed ones. */
-  more: number;
-  /** Not eligible: what the watch also covers that can't be sent, and how many more. */
-  blockers: string[];
-  blockersMore: number;
-  url: string | null;
-}
-
-/** A watch's sensor groups (integration 0.4.0+), checked field by field; null when WatchFor has them off. */
-export function sensorGroupsView(w: WfWatch): SensorGroupsView | null {
-  const sg = w.sensor_groups;
-  if (!sg || typeof sg !== "object") return null;
-  const blockers = (Array.isArray(sg.blockers) ? sg.blockers : []).filter((b): b is string => typeof b === "string" && b !== "");
-  const blockersMore = typeof sg.blockers_more === "number" && sg.blockers_more > 0 ? Math.floor(sg.blockers_more) : 0;
-  const known = SENSOR_GROUP_STATES.find((s) => s === sg.state) ?? "waiting";
-  // "Not eligible" needs something to name; without it the watch just waits.
-  const state = known === "not_eligible" && !blockers.length ? "waiting" : known;
-  const sensors = (Array.isArray(sg.sensors) ? sg.sensors : [])
-    .filter((s) => !!s && typeof s.name === "string" && s.name.trim() !== "")
-    .map((s) => ({
-      entityId: typeof s.entity_id === "string" && s.entity_id.includes(".") ? s.entity_id : null,
-      name: String(s.name),
-      onlineOnly: s.online_only === true,
-    }));
-  const count = typeof sg.count === "number" && Number.isFinite(sg.count) && sg.count >= sensors.length ? Math.floor(sg.count) : sensors.length;
-  const interval = typeof sg.interval_s === "number" && Number.isFinite(sg.interval_s) && sg.interval_s > 0 ? sg.interval_s : 300;
-  return {
-    state,
-    count,
-    minutes: Math.max(1, Math.round(interval / 60)),
-    sensors,
-    more: count - sensors.length,
-    blockers,
-    blockersMore,
-    url: typeof sg.url === "string" && sg.url ? sg.url : null,
-  };
 }

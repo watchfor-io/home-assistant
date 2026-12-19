@@ -7,7 +7,7 @@ blueprint:
     certificate and domain. In your actions, `{{ expiring_text }}` lists what
     is expiring (one per line) and `{{ expiring_count }}` how many.
   domain: automation
-  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.6.7/blueprints/automation/watchfor/certificate_or_domain_expiring.yaml
+  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.7.0/blueprints/automation/watchfor/certificate_or_domain_expiring.yaml
   author: WatchFor
   homeassistant:
     min_version: "2026.12.0"

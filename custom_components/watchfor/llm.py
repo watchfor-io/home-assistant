@@ -21,6 +21,11 @@ Hardening (0.6.7):
   tags) and the problems the card shows, never the whole organization.
 * With "Administrators only", other users and voice get the home's health
   only (the watches and their states).
+* 0.7: the tools that change something act only on what this home shows:
+  its incidents (never another home's in the organization, never this
+  install's old per-watch monitors') and, for maintenance, the home's own
+  monitor, its outside checks and the monitors shown here. An incident id
+  that isn't one of them is answered, never passed on to WatchFor.
 """
 
 from __future__ import annotations
@@ -55,6 +60,7 @@ from .coordinator import WatchForConfigEntry, WatchForData, public_monitor
 from .discovery import async_discover
 from .entity import MONITOR_TYPE_NAMES
 from .heartbeats import PRESET_LABELS, monitor_name
+from .other_homes import own_home_monitor
 from .sanitize import NAME_MAX, TARGET_MAX, TEXT_MAX, tool_enum, tool_text
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 from .zigbee import async_find_coordinators
@@ -97,6 +103,15 @@ ACTIONS_OFF = (
     "Assist may not change WatchFor here. A Home Assistant administrator can "
     "allow it: Settings › Devices & services › WatchFor › Configure › Advanced "
     "settings › Assist may make changes."
+)
+NOT_THIS_HOME = (
+    "That incident is not one of the open incidents Home Assistant shows "
+    "(another home's incidents are acknowledged in WatchFor or in that home's "
+    "Home Assistant)."
+)
+NOTHING_TO_SILENCE = (
+    "Nothing was silenced: this home isn't in WatchFor yet and no WatchFor "
+    "monitors are shown in Home Assistant."
 )
 MAX_ASSIST_MAINTENANCE_MINUTES = 240
 LOOKUP_TTL = 120.0
@@ -151,6 +166,10 @@ def _may_change(
 
 def _actions_off() -> llm.ToolResult:
     return llm.ToolResult(data={"done": False, "error": ACTIONS_OFF}, error=True)
+
+
+# A name in a confirmation question (one short line).
+CONFIRM_NAME_MAX: Final = 80
 
 
 def _needs_confirmation(question: str) -> llm.ToolResult:
@@ -277,6 +296,25 @@ async def _scoped_monitors(
     return monitors
 
 
+def maintenance_ids(entry: WatchForConfigEntry) -> list[str]:
+    """What Assist's maintenance covers: this home, its outside checks, shown.
+
+    The home's own monitor and the outside checks this entry made (as a
+    planned restart's window), then the monitors shown in Home Assistant
+    (never another home's or this install's old per-watch monitors). A
+    "this home only" connection covers the home alone: WatchFor refuses any
+    other monitor.
+    """
+    runtime = entry.runtime_data
+    heartbeats = runtime.heartbeats
+    # The same monitors as a planned restart's window.
+    ids = list(heartbeats._own_monitors())
+    data = runtime.coordinator.data
+    if data is not None and not heartbeats.home_only:
+        ids += list(data.monitors)
+    return list(dict.fromkeys(ids))
+
+
 class StatusTool(llm.Tool):
     """What is down right now?"""
 
@@ -338,6 +376,11 @@ class StatusTool(llm.Tool):
                     "problem_monitors": problems,  # type: ignore[dict-item]
                     "open_incidents": incidents,  # type: ignore[dict-item]
                     "home_assistant_watches": watches,  # type: ignore[dict-item]
+                    # 0.7: other homes are not this one's (never listed here):
+                    # only how many have a problem.
+                    "other_homes_with_problems": data.other_homes.with_problems
+                    if data.other_homes
+                    else 0,
                     UNTRUSTED: {"organization": tool_text(runtime.organization_name)},
                 }
             )
@@ -437,16 +480,41 @@ class AcknowledgeTool(llm.Tool):
         if not entries:
             return _actions_off()
         wanted = tool_input.tool_args.get("incident_id")
-        candidates: list[tuple[WatchForConfigEntry, int]] = []
+        candidates: list[tuple[WatchForConfigEntry, Incident]] = []
+        acknowledged = False
         for entry in entries:
             data = entry.runtime_data.coordinator.data
+            # What the card shows: never another home's incident, nor one of
+            # this install's old per-watch monitors (0.7).
             for incident in data.incidents.values() if data else ():
-                if incident.status == "firing" and (
-                    wanted is None or incident.id == wanted
-                ):
-                    candidates.append((entry, incident.id))
-            if wanted is not None and not candidates:
-                candidates.append((entry, int(wanted)))
+                if wanted is not None and incident.id != wanted:
+                    continue
+                if incident.status == "firing":
+                    candidates.append((entry, incident))
+                else:
+                    acknowledged = True
+        if wanted is not None and not candidates and not acknowledged:
+            # Opened since the last poll: one fresh read of this home's own
+            # incidents (the same read as between polls) before refusing.
+            for entry in entries:
+                fresh = await entry.runtime_data.coordinator.async_read_home_incidents()
+                if (found := fresh.get(wanted)) is not None:
+                    if found.status == "firing":
+                        candidates.append((entry, found))
+                    else:
+                        acknowledged = True
+        if wanted is not None and not candidates:
+            if acknowledged:
+                return llm.ToolResult(
+                    data={
+                        "done": False,
+                        "note": f"Incident {wanted} is already acknowledged.",
+                    }
+                )
+            # Never passed on: it may be another home's (0.7).
+            return llm.ToolResult(
+                data={"done": False, "error": NOT_THIS_HOME}, error=True
+            )
         if not candidates:
             return llm.ToolResult(
                 data={"error": "There is no open incident."}, error=True
@@ -455,13 +523,28 @@ class AcknowledgeTool(llm.Tool):
             return llm.ToolResult(
                 data={
                     "error": "Several incidents are open; ask which one.",
-                    "incident_ids": [c[1] for c in candidates],
+                    "incident_ids": [c[1].id for c in candidates],
                 },
                 error=True,
             )
-        entry, incident_id = candidates[0]
+        entry, chosen = candidates[0]
+        incident_id = chosen.id
         if not tool_input.tool_args.get("confirmed"):
-            return _needs_confirmation(f"Acknowledge WatchFor incident {incident_id}?")
+            # Its name ("Test Home · Water leak"), as text; under "Administrators
+            # only" a voice without a person hears the number only.
+            name = (
+                tool_text(
+                    " · ".join(filter(None, (chosen.monitor_name, chosen.rule_name))),
+                    CONFIRM_NAME_MAX,
+                )
+                if monitors_visible(entry, user)
+                else None
+            )
+            return _needs_confirmation(
+                f"Acknowledge '{name}'?"
+                if name
+                else f"Acknowledge WatchFor incident {incident_id}?"
+            )
         try:
             incident = await entry.runtime_data.client.acknowledge_incident(incident_id)
         except WatchForError as err:
@@ -515,28 +598,33 @@ class MaintenanceTool(llm.Tool):
         minutes = max(
             5, min(int(tool_input.tool_args["minutes"]), MAX_ASSIST_MAINTENANCE_MINUTES)
         )
+        covered = [(e, ids) for e in entries if (ids := maintenance_ids(e))]
+        if not covered:
+            # Never "started" over nothing (0.7).
+            return llm.ToolResult(
+                data={"done": False, "error": NOTHING_TO_SILENCE}, error=True
+            )
         if not tool_input.tool_args.get("confirmed"):
             return _needs_confirmation(
                 f"Silence WatchFor alerts for {minutes} minutes?"
             )
         started: list[JsonObjectType] = []
-        for entry in entries:
-            data = entry.runtime_data.coordinator.data
-            ids = list(data.monitors) if data else []
+        for entry, ids in covered:
             try:
                 window = await entry.runtime_data.client.create_maintenance_window(
                     monitor_name(hass, "Maintenance", entry.options),
                     duration_minutes=minutes,
-                    monitor_ids=ids or None,
-                    monitor_tags=None if ids else ["home-assistant"],
+                    monitor_ids=ids,
                     description="Started from Home Assistant Assist",
                 )
             except WatchForError as err:
                 return _refused(err)
+            home = own_home_monitor(entry.data)
             started.append(
                 {
                     "minutes": minutes,
                     "monitors": len(ids),
+                    "home_covered": bool(home) and home in ids,
                     UNTRUSTED: {"window_id": tool_text(window.id, 40)},
                 }
             )
@@ -611,33 +699,23 @@ class StarterPackageTool(llm.Tool):
             }
             for key, s in suggestions.items()
         )
-        plan = entry.runtime_data.coordinator.plan
-        free = plan.monitors_left if plan else None
         if not tool_input.tool_args.get("confirmed"):
+            # One home, however many watches: no monitor per watch to count.
             result: JsonObjectType = {
                 "proposal": proposals,  # type: ignore[dict-item]
-                "monitors_needed": len(proposals),
-                "note": "Nothing was created. Ask the user to confirm.",
+                "note": "Nothing was set up. Ask the user to confirm.",
             }
             if monitors_visible(entry, await _user(hass, llm_context)):
-                result["free_monitor_slots"] = free
                 result[UNTRUSTED] = {"organization": tool_text(entry.title)}
             return llm.ToolResult(data=result)
         await _require_admin(hass, llm_context)
         if not _may_change(entry, voice=False):
             return _actions_off()
-        if not entry.runtime_data.can_write:
+        if not entry.runtime_data.can_change_home:
             return llm.ToolResult(
                 data={"error": "The WatchFor connection is read-only."}, error=True
             )
         wanted = set(tool_input.tool_args.get("keys") or [p["key"] for p in proposals])
-        if free is not None and len(wanted) > free:
-            return llm.ToolResult(
-                data={
-                    "error": f"Needs {len(wanted)} monitors but only {free} are free."
-                },
-                error=True,
-            )
         for key in ALL_PRESETS:
             if key in wanted:
                 presets[key] = True
@@ -650,7 +728,7 @@ class StarterPackageTool(llm.Tool):
         return llm.ToolResult(
             data={
                 "created": sorted(wanted),
-                "note": "WatchFor monitors are being created now; they appear in a few seconds.",
+                "note": "They join this home's checks in WatchFor in a few seconds.",
             }
         )
 

@@ -100,10 +100,6 @@ export interface Strings {
   keptWatching: string;
   resolvedStill: string;
   resolvedStillShort: string;
-  stopCheckingBattery(name: string): string;
-  stopCheckingDevice(name: string): string;
-  changeBatteryWatch: string;
-  changeDeviceHealth: string;
   stoppedChecking(name: string): string;
   /** Toast after "Stop checking" on a low-battery line: only the battery leaves Device health. */
   stoppedCheckingBattery(name: string): string;
@@ -214,15 +210,6 @@ export interface Strings {
   openNamedInWatchfor(name: string): string;
   watchPreset: string;
   watchCustom: string;
-  /** Sensor groups (0.4.0): WatchFor judges the values Home Assistant sends for this watch. */
-  sgTitle: string;
-  sgJudged: string;
-  sgActive(n: number, minutes: number): string;
-  sgIdle: Record<"no_sensors" | "refused" | "waiting", string>;
-  sgSensors(n: number): string;
-  sgOnlineOnly: string;
-  sgRules: string;
-  sgNotEligible(entities: string): string;
   notSetUpTitle: string;
   notSetUpBody: string;
   addIntegration: string;
@@ -245,7 +232,6 @@ export interface Strings {
   tipFlash: string;
   tipAnnounce: string;
   tipBattery: string;
-  tipSensorGroups: string;
   tipBatteryAction: string;
   tipDismiss: string;
   lastCheckFailed: string;
@@ -279,6 +265,8 @@ export interface Strings {
   kpiHaDown: string;
   kpiHaNone: string;
   kpiHaSub: string;
+  /** The Home Assistant tile's line when the home was removed in WatchFor (0.7). */
+  kpiHaRemoved: string;
   kpiHealth: string;
   kpiHealthOk(ok: number, total: number): string;
   kpiMonitors: string;
@@ -354,10 +342,6 @@ export interface Strings {
   kpiHealthSub(total: number): string;
   kpiHaPing(rel: string): string;
   kpiIncidentsSub(name: string, acked: boolean): string;
-  kpiIncidentRecovering(name: string): string;
-  recovering: string;
-  recoveringNote: string;
-  headRecovering(name: string): string;
   kpiIncidentsMany(open: number, acked: number): string;
   incidentsTitle: string;
   incidentOpen: string;
@@ -515,12 +499,8 @@ const en: Strings = {
   keepWatching: "Keep watching",
   stoppedWatching: (name) => `${name} is no longer watched — WatchFor reloads`,
   keptWatching: "OK — this won't be suggested again",
-  resolvedStill: "Incident resolved · Home Assistant still reports this problem — WatchFor opens a new incident if it continues.",
-  resolvedStillShort: "Incident resolved · Home Assistant still reports this problem",
-  stopCheckingBattery: (name) => `Stop checking ${name}'s battery`,
-  stopCheckingDevice: (name) => `Stop checking ${name}`,
-  changeBatteryWatch: "Change battery watch",
-  changeDeviceHealth: "Device health settings",
+  resolvedStill: "Incident resolved · the check still fails — WatchFor opens a new incident if it continues.",
+  resolvedStillShort: "Incident resolved · the check still fails",
   stoppedChecking: (name) => `${name} is no longer checked — WatchFor reloads`,
   stoppedCheckingBattery: (name) => `${name}'s battery is no longer checked — WatchFor reloads`,
   ignore: "Ignore",
@@ -734,19 +714,6 @@ const en: Strings = {
   openNamedInWatchfor: (name) => `Open ${name} in WatchFor`,
   watchPreset: "Home Assistant watch",
   watchCustom: "Your watch",
-  sgTitle: "Sensor groups: judged by WatchFor",
-  sgJudged: "Judged by WatchFor",
-  sgActive: (n, minutes) =>
-    `Home Assistant sends the values of ${n} ${plural("en", n, { one: "sensor", other: "sensors" })} every ${minutes} min; WatchFor's sensor groups decide when to alert.`,
-  sgIdle: {
-    no_sensors: "WatchFor has sensor groups on for this watch, but it has no sensor Home Assistant can send. Home Assistant keeps judging it.",
-    refused: "WatchFor refused the values for now. Home Assistant judges this watch until it tries again.",
-    waiting: "Waiting for WatchFor to confirm sensor groups. Home Assistant judges this watch until then.",
-  },
-  sgSensors: (n) => `${n} ${plural("en", n, { one: "sensor", other: "sensors" })} sent`,
-  sgOnlineOnly: "online/offline only",
-  sgRules: "Rules in WatchFor",
-  sgNotEligible: (entities) => `Not eligible for WatchFor sensor groups: contains ${entities}, which can't be sent. Home Assistant keeps judging this watch.`,
   notSetUpTitle: "WatchFor isn't connected yet",
   notSetUpBody:
     "Add the WatchFor integration to see your monitors here: Settings › Devices & services › Add integration › WatchFor.",
@@ -770,7 +737,6 @@ const en: Strings = {
   tipFlash: "Flash your lights when a website goes down",
   tipAnnounce: "Say it on your speaker when a monitor goes down",
   tipBattery: "Get warned before a battery runs flat",
-  tipSensorGroups: "Let WatchFor judge your sensors (sensor groups)",
   tipBatteryAction: "Choose batteries",
   tipDismiss: "Don't show this tip again",
   lastCheckFailed: "Last check failed, not confirmed from other locations: no incident",
@@ -812,6 +778,11 @@ const en: Strings = {
         return p("open repair", "open repairs");
       case "integration":
         return p("integration failing", "integrations failing");
+      // 0.7: System health's own rows: their own words, never "1 integration failing" or "1 problem".
+      case "recorder":
+        return "Recorder stopped saving history";
+      case "restarts":
+        return `${p("unexpected restart", "unexpected restarts")} in the last 24 hours`;
       default:
         return p("problem", "problems");
     }
@@ -825,6 +796,7 @@ const en: Strings = {
   kpiHaDown: "Not reachable",
   kpiHaNone: "Not watched",
   kpiHaSub: "watched from outside",
+  kpiHaRemoved: "this home was removed in WatchFor",
   kpiHealth: "Home health",
   kpiHealthOk: (ok, total) => `${ok} of ${total} OK`,
   kpiMonitors: "Monitors",
@@ -911,10 +883,6 @@ const en: Strings = {
   kpiHealthSub: (total) => `${total} ${plural("en", total, { one: "watch", other: "watches" })} · all OK`,
   kpiHaPing: (rel) => `checked from outside · last ping ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "acknowledged" : "not acknowledged"}`,
-  kpiIncidentRecovering: (name) => `${name} · recovering`,
-  recovering: "Recovering",
-  recoveringNote: "Recovering — last report OK, WatchFor is closing the incident",
-  headRecovering: (name) => `${name}: recovering — last report OK, WatchFor is closing the incident`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "all acknowledged" : acked ? `${open - acked} not acknowledged` : "none acknowledged"),
   incidentsTitle: "Open incidents",
   incidentOpen: "Incident open",
@@ -1122,12 +1090,8 @@ const lt: Strings = {
   keepWatching: "Toliau stebėti",
   stoppedWatching: (name) => `Integracija ${name} nebestebima – WatchFor persikrauna`,
   keptWatching: "Gerai – daugiau nesiūlysime",
-  resolvedStill: "Incidentas išspręstas · Home Assistant vis dar praneša apie šią problemą – jei tęsis, WatchFor atidarys naują incidentą.",
-  resolvedStillShort: "Incidentas išspręstas · Home Assistant vis dar praneša apie šią problemą",
-  stopCheckingBattery: (name) => `Nebetikrinti baterijos: ${name}`,
-  stopCheckingDevice: (name) => `Nebetikrinti: ${name}`,
-  changeBatteryWatch: "Keisti baterijų patikrą",
-  changeDeviceHealth: "Prietaisų būklės nustatymai",
+  resolvedStill: "Incidentas išspręstas · patikra vis dar nepavyksta – jei tęsis, WatchFor atidarys naują incidentą.",
+  resolvedStillShort: "Incidentas išspręstas · patikra vis dar nepavyksta",
   stoppedChecking: (name) => `${name}: nebetikrinama – WatchFor persikrauna`,
   stoppedCheckingBattery: (name) => `${name}: baterija nebetikrinama – WatchFor persikrauna`,
   ignore: "Ignoruoti",
@@ -1340,19 +1304,6 @@ const lt: Strings = {
   openNamedInWatchfor: (name) => `Atidaryti WatchFor: ${name}`,
   watchPreset: "Home Assistant patikra",
   watchCustom: "Jūsų patikra",
-  sgTitle: "Jutiklių grupės: vertina WatchFor",
-  sgJudged: "Vertina WatchFor",
-  sgActive: (n, minutes) =>
-    `Home Assistant kas ${minutes} min. siunčia ${n} ${plural("lt", n, { one: "jutiklio", few: "jutiklių", other: "jutiklių" })} reikšmes; kada įspėti, sprendžia WatchFor jutiklių grupės.`,
-  sgIdle: {
-    no_sensors: "WatchFor šiai patikrai įjungė jutiklių grupes, bet joje nėra jutiklių, kuriuos Home Assistant galėtų siųsti. Ją toliau vertina Home Assistant.",
-    refused: "WatchFor kol kas atmetė reikšmes. Kol bus bandoma iš naujo, šią patikrą vertina Home Assistant.",
-    waiting: "Laukiama, kol WatchFor patvirtins jutiklių grupes. Iki tol šią patikrą vertina Home Assistant.",
-  },
-  sgSensors: (n) => `Siunčiama jutiklių: ${n}`,
-  sgOnlineOnly: "tik ar prisijungęs",
-  sgRules: "Taisyklės WatchFor",
-  sgNotEligible: (entities) => `Netinka WatchFor jutiklių grupėms: joje yra ${entities}, kurių negalima siųsti. Šią patikrą toliau vertina Home Assistant.`,
   notSetUpTitle: "WatchFor dar neprijungtas",
   notSetUpBody:
     "Pridėkite WatchFor integraciją ir čia matysite savo monitorius: Nustatymai › Įrenginiai ir paslaugos › Pridėti integraciją › WatchFor.",
@@ -1376,7 +1327,6 @@ const lt: Strings = {
   tipFlash: "Sumirksėkite šviesomis, kai svetainė nustoja veikti",
   tipAnnounce: "Tegul garsiakalbis praneša, kai monitorius nustoja veikti",
   tipBattery: "Gaukite įspėjimą, kol baterija neišsikrovė",
-  tipSensorGroups: "Leiskite WatchFor vertinti jutiklius (jutiklių grupės)",
   tipBatteryAction: "Pasirinkti baterijas",
   tipDismiss: "Daugiau nerodyti šio patarimo",
   lastCheckFailed: "Paskutinė patikra nepavyko, kitos vietos to nepatvirtino: incidento nėra",
@@ -1418,6 +1368,10 @@ const lt: Strings = {
         return p("atviras remontas", "atviri remontai", "atvirų remontų");
       case "integration":
         return p("neveikianti integracija", "neveikiančios integracijos", "neveikiančių integracijų");
+      case "recorder":
+        return "Istorijos įrašymas sustojo";
+      case "restarts":
+        return `${p("netikėtas persikrovimas", "netikėti persikrovimai", "netikėtų persikrovimų")} per paskutines 24 valandas`;
       default:
         return p("problema", "problemos", "problemų");
     }
@@ -1431,7 +1385,8 @@ const lt: Strings = {
   kpiHaDown: "Nepasiekiamas",
   kpiHaNone: "Nestebimas",
   kpiHaSub: "stebima iš išorės",
-  kpiHealth: "Namų sveikata",
+  kpiHaRemoved: "šie namai pašalinti iš WatchFor",
+  kpiHealth: "Namų būklė",
   kpiHealthOk: (ok, total) => `${ok} iš ${total} gerai`,
   kpiMonitors: "Monitoriai",
   kpiUp: (n) => `${n} veikia`,
@@ -1444,7 +1399,7 @@ const lt: Strings = {
   kpiExpiringSub: (name) => `pirmiausia: ${name}`,
   daysShort: (n) => `${n} d.`,
   needsAttention: "Reikia dėmesio",
-  homeHealth: "Namų sveikata",
+  homeHealth: "Namų būklė",
   pinned: "Prisegti",
   showAll: (n) => `Rodyti visus (${n})`,
   showLess: "Rodyti mažiau",
@@ -1466,7 +1421,7 @@ const lt: Strings = {
   clearFilter: "Išvalyti filtrą",
   filterLabel: {
     ha: "Home Assistant prisijungęs",
-    health: "Namų sveikata",
+    health: "Namų būklė",
     monitors: "Monitoriai",
     hosts: "Serveriai",
     incidents: "Atviri incidentai",
@@ -1516,10 +1471,6 @@ const lt: Strings = {
   kpiHealthSub: (total) => `${total} ${plural("lt", total, { one: "patikra", few: "patikros", other: "patikrų" })} · viskas gerai`,
   kpiHaPing: (rel) => `tikrinama iš išorės · signalas ${rel}`,
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "perimta" : "neperimta"}`,
-  kpiIncidentRecovering: (name) => `${name} · atsistato`,
-  recovering: "Atsistato",
-  recoveringNote: "Atsistato – paskutinė ataskaita gera, WatchFor uždaro incidentą",
-  headRecovering: (name) => `${name}: atsistato – paskutinė ataskaita gera, WatchFor uždaro incidentą`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "visi perimti" : acked ? `neperimta: ${open - acked}` : "nė vienas neperimtas"),
   incidentsTitle: "Atviri incidentai",
   incidentOpen: "Atviras incidentas",
@@ -1597,7 +1548,7 @@ const lt: Strings = {
     "sections.hero": "Būsena, paieška ir pagrindiniai skaičiai",
     "sections.incidents": "Atviri incidentai",
     "sections.attention": "Reikia dėmesio",
-    "sections.watches": "Namų sveikata (patikros)",
+    "sections.watches": "Namų būklė (patikros)",
     "sections.monitors": "Monitoriai",
     "sections.hosts": "Serveriai",
     "sections.certificates": "Sertifikatai ir domenai",
@@ -1605,7 +1556,7 @@ const lt: Strings = {
     "part.hero": "Būsena, paieška ir pagrindiniai skaičiai",
     "part.incidents": "Atviri incidentai",
     "part.attention": "Reikia dėmesio",
-    "part.watches": "Namų sveikata (patikros)",
+    "part.watches": "Namų būklė (patikros)",
     "part.monitors": "Monitoriai (tinklelis pagal tipą)",
     "part.hosts": "Serveriai",
     "part.certificates": "Sertifikatai ir domenai",

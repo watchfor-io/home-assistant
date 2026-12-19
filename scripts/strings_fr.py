@@ -1228,6 +1228,244 @@ S["issues"]["screenshot_refused"] = {
         "WatchFor a donné à Home Assistant un lien de capture d'écran pour {monitor} qui n'est pas sur le stockage de WatchFor ({host}) : Home Assistant ne l'a donc pas ouvert et continue d'afficher la dernière capture. Cette note disparaît dès qu'une capture se charge."
     ),
 }
+# 0.7: the sensors of the machine Home Assistant runs on.
+S["entity"]["sensor"].update(
+    {
+        "host_cpu": {"name": "Processeur"},
+        "host_memory": {"name": "Mémoire"},
+        "host_disk": {"name": "Disque"},
+        "host_disk_free": {"name": "Espace disque libre"},
+        "host_database": {"name": "Taille de la base de données"},
+    }
+)
+
+# 0.7.0: one mode. Home Assistant connects to WatchFor only as a home: no
+# monitor per watch, no claim, nothing deleted or re-created per watch.
+S["config"]["step"]["api_key"]["description"] = (
+    "Créez une clé dans WatchFor : [Settings → API keys]({keys_url}). {scopes}\n\nPas de compte WatchFor ? [Créez-en un gratuitement]({signup_url})."
+)
+S["config"]["step"]["access"] = {
+    "title": "Que peut modifier Home Assistant dans WatchFor ?",
+    "description": "Vous pourrez le changer plus tard dans Configurer (en vous reconnectant).",
+    "menu_options": {
+        "access_write": "Lecture + écriture (recommandé)",
+        "access_home_only": "Lecture + cette maison seulement",
+        "access_read": "Lecture seule",
+    },
+    "menu_option_descriptions": {
+        "access_write": "Cette maison, vos moniteurs, les incidents et la maintenance : acquitter et mettre en pause depuis Home Assistant.",
+        "access_home_only": "Accès minimal : Home Assistant ne modifie que cette maison. Acquittez les incidents et mettez les moniteurs en pause dans WatchFor.",
+        "access_read": "Vos moniteurs dans Home Assistant, mais pas de maison dans WatchFor : rien ne surveille cette maison de l'extérieur.",
+    },
+}
+S["config"]["error"].pop("plan_limit")
+for _key in ("created", "created_partial", "created_waiting"):
+    S["config"]["create_entry"].pop(_key)
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes n'est pas encore disponible pour votre organisation : WatchFor ne surveille donc pas encore cette maison de l'extérieur. Vos surveillances sont vérifiées dans Home Assistant, et une note dans Paramètres › Réparations vous prévient quand cela change ; Home Assistant interroge WatchFor une fois par jour.\n\nÉgalement créé :\n{created}\n\n[Ouvrir WatchFor]({dashboard_url}). [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**."
+)
+S["config"]["create_entry"]["created_read_only"] = (
+    "Vos moniteurs WatchFor sont maintenant dans Home Assistant. Avec une connexion en lecture seule, WatchFor ne surveille pas cette maison de l'extérieur.\n\n[Ouvrir WatchFor]({dashboard_url}). [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, vous pouvez simplement cliquer sur **Ignorer et terminer**."
+)
+S["config"]["step"]["reauth_confirm"]["description"] = (
+    "La connexion WatchFor de {organization} a expiré. Reconnectez-vous pour que les moniteurs restent à jour dans Home Assistant. (Entre-temps, Home Assistant a continué de faire ses rapports à WatchFor.)"
+)
+S["options"]["step"]["watch_confirm"]["description"] = (
+    "**{preview}**\n\nCette surveillance couvre actuellement {count}. L'enregistrement l'ajoute aux vérifications de cette maison dans WatchFor."
+)
+S["options"]["step"]["watch_confirm_private"]["description"] = (
+    "**{preview}**\n\nCette surveillance couvre actuellement {count}. L'enregistrement l'ajoute aux vérifications de cette maison dans WatchFor.\n\n🔒 Cette surveillance inclut une personne, un téléphone ou un capteur de localisation. WatchFor apprend seulement que la condition est remplie — jamais où se trouve quelqu'un."
+)
+S["options"]["step"]["presets"]["data"].pop("remove_mode")
+S["options"]["step"]["presets"]["data_description"].pop("remove_mode")
+for _key in ("silence_minutes",):
+    S["options"]["step"]["advanced"]["data"].pop(_key)
+    S["options"]["step"]["advanced"]["data_description"].pop(_key)
+S["options"]["step"]["advanced"]["data_description"]["extra_tags"] = (
+    "Ajoutés aux vérifications depuis l'extérieur créées par ce Home Assistant, par exemple pour regrouper plusieurs maisons."
+)
+S["options"]["step"]["advanced"]["data_description"]["remove_mode"] = (
+    "Ce qu'il advient de cette maison et des vérifications depuis l'extérieur dans WatchFor."
+)
+S["options"]["step"]["gone"]["description"] = (
+    "Un capteur peut quitter Home Assistant : un appareil retiré, une intégration remplacée (ZHA → Zigbee2MQTT), une entité renommée. Un capteur renommé est suivi automatiquement ; pour les autres cas, choisissez ici.\n\nLe rapport de la maison indique les capteurs disparus jusqu'à ce que vous remplaciez le capteur, le retiriez de la surveillance ou laissiez la surveillance attendre un capteur (sa vérification est alors en pause dans WatchFor, son historique conservé). Avec « Notification Home Assistant uniquement », la surveillance attend un capteur tout de suite, et Réparations vous demande quoi faire.\n\n{home_note}"
+)
+S["options"]["step"]["init"]["menu_options"]["access"] = "Accès"
+S["options"]["step"]["init"]["menu_option_descriptions"]["access"] = (
+    "Ce que Home Assistant peut modifier dans WatchFor : lecture + écriture, cette maison seulement ou lecture seule."
+)
+S["options"]["step"]["access"] = {
+    "title": "Accès",
+    "description": "Actuellement : **{current}**. Pour le changer, reconnectez-vous à WatchFor et choisissez l'accès là-bas. Validez pour commencer.",
+}
+S["options"]["abort"]["reauth_started"] = (
+    "Home Assistant vous demande de vous reconnecter à WatchFor : ouvrez la notification dans Paramètres."
+)
+S["options"]["error"].pop("plan_limit")
+S["options"]["error"].pop("forbidden")
+S["options"]["error"].pop("cannot_connect")
+S["selector"]["watch_action"]["options"] = {
+    "edit": "Modifier",
+    "fix_sensors": "Corriger les capteurs manquants",
+    "remove": "Retirer",
+}
+S["selector"]["remove_mode"]["options"] = {
+    "delete": "Supprimer la maison et les vérifications créées",
+    "pause": "Mettre la maison en pause (historique conservé)",
+    "keep": "Les laisser actifs",
+}
+for _key in (
+    "plan_limit",
+    "heartbeat_failed",
+    "heartbeat_missing",
+    "home_claim_blocked",
+):
+    S["issues"].pop(_key)
+_waiting = S["issues"]["watch_waiting"]["fix_flow"]["step"]["init"]
+_waiting["description"] = (
+    "Tous les capteurs de la surveillance « {watch} » ont quitté Home Assistant : elle attend donc un capteur. Rien n'est vérifié, sa vérification est en pause dans WatchFor et son historique conservé."
+)
+_waiting["menu_options"] = {
+    "pick": "Choisir un capteur…",
+    "keep_waiting": "Continuer d'attendre (plus de rappels)",
+    "remove": "Retirer la surveillance",
+}
+_waiting["menu_option_descriptions"]["pick"] = (
+    "La surveillance le vérifie désormais ; sa vérification dans WatchFor continue."
+)
+S["issues"]["new_sensor"]["fix_flow"]["step"]["init"]["description"] = (
+    "`{entity_id}` semble être le même appareil que celui qu'attend la surveillance. L'utiliser ? La surveillance commence à le vérifier et sa vérification dans WatchFor continue."
+)
+S["issues"]["sensor_back"]["fix_flow"]["step"]["init"]["description"] = (
+    "`{entity_id}` est précisément le capteur qu'attend la surveillance, de retour dans Home Assistant. Le vérifier à nouveau ? La surveillance recommence à le vérifier et sa vérification dans WatchFor continue."
+)
+S["issues"]["home_waiting_for_slot"] = {
+    "title": "Votre maison WatchFor attend une place libre",
+    "description": "L'offre WatchFor de {organization} n'a pas de place de maison libre : WatchFor ne surveille donc pas encore cette maison. Libérez une place ou changez d'offre ; la maison démarre toute seule.",
+}
+S["issues"]["home_unmerged"] = {
+    "title": "Cette maison a été retirée de WatchFor",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Ajouter à nouveau cette maison à WatchFor ?",
+                "description": "La maison de {organization} a été retirée de WatchFor : rien ne la surveille donc de l'extérieur. Validez pour l'ajouter à nouveau, ou ignorez ceci pour la laisser de côté.",
+            }
+        },
+        "abort": {"failed": "Impossible : {error}"},
+    },
+}
+S["issues"]["home_too_many_checks"] = {
+    "title": "Surveillances non envoyées à WatchFor : {count}",
+    "description": "Une maison WatchFor a au plus {limit} vérifications. Ces surveillances dépassent la limite et ne sont pas envoyées à WatchFor, donc rien ne les surveille de l'extérieur : {watches}.\n\nRetirez ou regroupez des surveillances via Configurer pour les envoyer.",
+}
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes n'est pas encore disponible pour votre organisation",
+    "description": "WatchFor Homes n'est pas encore disponible pour {organization}, donc WatchFor ne surveille pas cette maison de l'extérieur. Vos surveillances sont toujours vérifiées dans Home Assistant, et vos moniteurs continuent de fonctionner.\n\nRestez sur WatchFor pour Home Assistant 0.6.x d'ici là. Home Assistant interroge à nouveau WatchFor une fois par jour ; cette note disparaît quand la maison est configurée.",
+}
+
+# 0.7.0: sensor groups are gone (they needed a monitor per watch). Sensor
+# values no longer go to WatchFor; Home Assistant judges those watches and
+# reports problems in the home's report.
+S["options"]["step"]["init"]["menu_options"].pop("sensor_groups")
+S["options"]["step"]["init"]["menu_option_descriptions"].pop("sensor_groups")
+S["options"]["step"].pop("sensor_groups")
+S["options"]["step"]["advanced"]["data"].pop("send_entity_ids")
+S["options"]["step"]["advanced"]["data_description"].pop("send_entity_ids")
+
+# 0.7.0: no homes for the organization (404) and a connection that can't add
+# the home (403) are told apart.
+S["issues"]["homes_unavailable"] = {
+    "title": "WatchFor Homes n’est pas encore disponible pour votre organisation",
+    "description": "WatchFor Homes n’est pas encore disponible pour {organization}, donc WatchFor ne vous alertera pas pour ces surveillances. Restez sur 0.6.x d’ici là – 0.7.0 arrête les anciens moniteurs par surveillance, et ils déclencheraient des alertes.\n\nVos surveillances sont toujours vérifiées dans Home Assistant et vos moniteurs continuent de fonctionner. Home Assistant redemande à WatchFor une fois par jour ; cette note disparaît dès que la maison est configurée.",
+}
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes n’est pas encore disponible pour votre organisation, donc WatchFor ne vous alertera pas pour ces surveillances. Restez sur 0.6.x d’ici là – 0.7.0 arrête les anciens moniteurs par surveillance, et ils déclencheraient des alertes. Une note dans Paramètres › Réparations vous dira quand cela change.\n\nÉgalement créé :\n{created}\n\n[Ouvrir WatchFor]({dashboard_url}). [Ce qui quitte votre maison]({privacy_url}).\n\nSi Home Assistant vous demande maintenant de nommer des appareils et de choisir des pièces, appuyez simplement sur **Ignorer et terminer**."
+)
+S["issues"]["home_blocked"] = {
+    "title": "Cette connexion WatchFor ne peut pas ajouter cette maison",
+    "fix_flow": {
+        "step": {
+            "init": {
+                "title": "Se reconnecter à WatchFor ?",
+                "description": "WatchFor a refusé d’ajouter la maison de {organization} : {reason}\n\nCela arrive avec la connexion d’un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison seulement » créée pour un autre Home Assistant. Validez pour vous reconnecter (ou coller une nouvelle clé) en tant que propriétaire ou administrateur. Home Assistant redemande aussi une fois par jour.",
+            }
+        },
+        "abort": {"failed": "Impossible : {error}"},
+    },
+}
+S["config"]["error"]["home_refused"] = (
+    "WatchFor a refusé d’ajouter cette maison : cette connexion ou cette clé ne peut pas ajouter de maison (un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison seulement » créée pour un autre Home Assistant). Connectez-vous en tant que propriétaire ou administrateur, ou utilisez une nouvelle clé."
+)
+
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "WatchFor Homes n’est pas encore disponible",
+    "description": "WatchFor Homes n’est pas encore disponible pour {organization} – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet.\n\nVous pouvez terminer la configuration maintenant : Home Assistant interroge WatchFor une fois par jour et ajoute cette maison dès que Homes est disponible.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor ne peut pas ajouter cette maison",
+    "description": "WatchFor a refusé d’ajouter cette maison : {reason}\n\nCela arrive avec la connexion d’un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison uniquement » créée pour un autre Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Terminer sans maison (Paramètres › Réparations propose de se reconnecter)",
+        "refused_back": "Revenir et se connecter en tant que propriétaire ou administrateur",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Reconnectez-vous pour que WatchFor ajoute cette maison",
+    "description": "WatchFor a refusé d’ajouter la maison de {organization} : {reason}\n\nReconnectez-vous en tant que propriétaire ou administrateur de l’organisation, ou collez une clé en lecture + écriture. Vos surveillances continuent de fonctionner dans Home Assistant entre-temps.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes n’est pas encore disponible pour votre organisation – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet. Home Assistant interroge WatchFor une fois par jour et ajoute cette maison dès que Homes est disponible ; une note dans Paramètres › Réparations le rappelle d’ici là."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Cette maison n’est pas dans WatchFor : WatchFor a refusé de l’ajouter ({reason}). Vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet. Paramètres › Réparations propose de vous reconnecter en tant que propriétaire ou administrateur ; Home Assistant redemande aussi une fois par jour."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "WatchFor Homes n’est pas encore disponible pour votre organisation",
+    "description": "WatchFor Homes n’est pas encore disponible pour {organization} – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet.\n\nHome Assistant redemande à WatchFor une fois par jour ; cette note disparaît dès que la maison est configurée.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Reconnectez-vous pour que WatchFor ajoute cette maison : ouvrez [WatchFor dans Paramètres › Appareils et services]({url}) et terminez la reconnexion là-bas. Cette note disparaît dès que la maison est ajoutée."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "La maison de {organization} a été retirée de WatchFor, donc plus rien ne la surveille de l’extérieur. Validez pour l’ajouter à nouveau. Pour la laisser de côté, fermez ceci et choisissez **Ignorer** dans le menu ⋮ de cette note, dans Paramètres › Réparations."
+)
+
+# QA final: Reconnect never starts Home Assistant's re-authentication (its
+# own "Authentication expired" note): a key is pasted in the fix flow; a
+# sign-in is changed with the entry's Reconfigure.
+_flow = S["issues"]["home_blocked"]["fix_flow"]
+_first = _flow["step"]["init"]["description"].split("\n\n", 1)[0]
+_flow["step"]["init"] = {
+    "title": S["config"]["step"]["reauth_home"]["title"],
+    "description": _first
+    + "\n\n"
+    + "Collez une clé API en lecture + écriture d’un propriétaire ou administrateur de l’organisation. Home Assistant redemande alors aussitôt à WatchFor.",
+    "data": {"api_key": S["config"]["step"]["api_key"]["data"]["api_key"]},
+}
+_flow["error"] = {
+    "invalid_auth": S["config"]["error"]["invalid_auth"],
+    "cannot_connect": S["config"]["error"]["cannot_connect"],
+    "wrong_organization": S["config"]["abort"]["wrong_organization"],
+    "read_only": "Cette clé ne peut que lire. Créez une clé en lecture + écriture en tant que propriétaire ou administrateur.",
+}
+_flow["abort"].pop("reconnect_started")
+_flow["abort"]["reconnect_reconfigure"] = (
+    "Reconnectez-vous pour que WatchFor ajoute cette maison : ouvrez [WatchFor dans Paramètres › Appareils et services]({url}), choisissez ⋮ › **Reconfigurer** et connectez-vous en tant que propriétaire ou administrateur de l’organisation."
+)
+S["config"]["step"].pop("reauth_home")
 
 if __name__ == "__main__":
     write_language("fr", S)

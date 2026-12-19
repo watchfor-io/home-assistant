@@ -60,9 +60,9 @@ leave your home.
   something is wrong. No Home Assistant token needed. See
   [What leaves your home](#what-leaves-your-home).
 
-Works on the Free WatchFor plan: a typical home uses about 6–8 of the Free
-plan's 15 monitors (each watch is one heartbeat monitor). Sign in with WatchFor
-(or create a free account), or use an API key.
+Works on the Free WatchFor plan: the whole home is one home in WatchFor,
+however many watches it has. Sign in with WatchFor (or create a free
+account), or use an API key.
 
 ## Contents
 
@@ -121,15 +121,20 @@ Home Assistant OS (Samba share, Terminal & SSH) and Container:
 *Settings › Devices & services › Add integration › WatchFor*:
 
 1. **Connect**: *Sign in with WatchFor (or create a free account)*
-   (recommended) or *Use an API key* (scope **Read + write** for the watches
-   and actions; a read-only key still shows your monitors).
+   (recommended) or *Use an API key* (scope **Read + write** for the home and
+   actions; a read-only key still shows your monitors).
+   - Where WatchFor offers it, you choose what Home Assistant may change:
+     **Read + write** (recommended), **Read + this home only** (least access:
+     this home and nothing else; acknowledge and pause in WatchFor) or
+     **Read only** (your monitors, no home). Change it later under
+     *Configure › Access*.
    - WatchFor's consent screen says **"Not verified by WatchFor"**. That is
      expected for an integration that isn't part of Home Assistant itself.
    - The first time, my.home-assistant.io may ask for your Home Assistant
      address (for example `http://homeassistant.local:8123`) so it can send
      you back.
-2. **What should WatchFor watch?** Home Assistant checks your plan's free
-   monitor slots and looks at your devices (locally). If Home Assistant has an
+2. **What should WatchFor watch?** Home Assistant checks your plan and looks
+   at your devices (locally). If Home Assistant has an
    internet address you can tick *Check if my Home Assistant is reachable from
    the internet*: only then is the address sent, once, to WatchFor's probes.
    If it answers, you are offered an HTTPS and certificate check from the probe
@@ -169,60 +174,34 @@ what happens on removal).
 
 | Watch | Alerts when | How |
 |---|---|---|
-| **This Home Assistant is online** | Home Assistant, its power or its internet stops for 5 min | a heartbeat every minute, sent from the stored ping URL from the first second of setup. WatchFor's monitor uses the plan's shortest heartbeat period (a minute on paid plans, 3 minutes on Free) with a grace that keeps the 5 minutes; *Configure › Advanced settings* shows after how long it alerts. It keeps going even when the WatchFor API is unreachable or the key/sign-in needs renewing (that shows up as a repair, never as a false "offline"). **Planned restarts never alert**: a 15-min maintenance window opens on shutdown and closes when it is back; if it doesn't come back, the alert still goes out |
+| **This Home Assistant is online** | Home Assistant, its power or its internet stops (after the silence set in WatchFor › Homes) | the home's "still here" ping on the period WatchFor sets, sent from the stored ping URL from the first second of setup. It keeps going even when the WatchFor API is unreachable or the key/sign-in needs renewing (that shows up as a repair, never as a false "offline"). **Planned restarts never alert**: a 15-min maintenance window opens on shutdown and closes when it is back; if it doesn't come back, the alert still goes out |
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
 | **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery is at or below 20 % | evaluated inside Home Assistant every minute. *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; TVs, speakers and consoles that are switched off don't count as offline (on by default; listed in the details as "not counted"; turn it off under *Device health and Zigbee* or in the dashboard's settings); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
-| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load | update entities, repairs, config entries. No false alarm after an update: "restart required" notices don't count, other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace |
+| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load, the recorder stops saving history (10 min), Home Assistant restarts unexpectedly twice in 24 hours | update entities, repairs, config entries, the recorder, a clean-stop flag. No false alarm after an update: "restart required" notices don't count (the Supervisor's "reboot required" is listed without counting), other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace. The Supervisor's own repairs (time sync, disk lifetime, an app that fails to start, a network storage mount) are already counted here |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
-**One home, one channel (0.6.0).** When WatchFor offers homes for your
-organization, the whole home reports as one: a short "still here" ping on the
+**One home, one channel.** The whole home reports as one: a short "still here" ping on the
 period WatchFor sets, and one report (`watchfor.report/v3`) with every
 watch's verdict a few seconds after a change and every 10 minutes. WatchFor
 gives each watch its own alert ("Home · Water leak") and one "Home Assistant
 unreachable" alert instead of a "missed" per watch. Device health becomes
 three alerts: devices offline, low batteries (≤ 20 %) and critical batteries
-(≤ 5 %, ≤ 10 % for leak, smoke and door sensors a Safety watch covers). An
-upgrade groups the monitors you already have, keeping their history; until
-WatchFor confirms the home, each watch keeps reporting as below. Setup asks
+(≤ 5 %, ≤ 10 % for leak, smoke and door sensors a Safety watch covers).
+
+**One mode (0.7.0).** Every install connects as a home, also one that had a
+WatchFor monitor per watch from 0.5.x or 0.6.x: WatchFor removes those old
+monitors itself when the home is set up (or pauses them while the home
+waits for a free slot), and a notification says so once. Where WatchFor
+Homes isn't available for your organization yet, Settings › Repairs says so
+and your watches are checked in Home Assistant only; Home Assistant asks
+again once a day. A home has at most 64 checks: watches over the limit
+aren't sent to WatchFor, and the dashboard's Home health and Repairs name
+them. Setup asks
 whether WatchFor may know your sensors' names: in **private mode** only
 verdicts and counts leave your home, and your own watches are called
 "Watch 1", "Watch 2" … ([PRIVACY.md](PRIVACY.md)).
-
-Before 0.6.0 (and while WatchFor has no homes for your organization), each
-watch is one WatchFor heartbeat monitor named `<your home> · <watch>`.
-Every ping carries a small structured report (`watchfor.report/v1`, JSON,
-≤ 10 KB): a plain-language summary first
-(`Front door: offline`), counts, and one
-row per watched sensor or device — problems first, then (optional) the ones
-that are fine — so WatchFor can show a table of what is wrong. When a watch
-breaks, WatchFor alerts you through your WatchFor notification channels.
-
-### Sensor groups: WatchFor judges your sensors (0.4.0, beta)
-
-A custom watch over sensors can let WatchFor judge it instead. When sensor
-groups are switched on in WatchFor for the watch's monitor (organizations
-with the beta), Home Assistant stops judging that watch and sends its
-sensors' values (`watchfor.report/v2`); WatchFor's groups (water leak, smoke,
-gas and CO, batteries, offline devices, temperature …) decide when to alert.
-Every other watch keeps working as described above.
-
-- Only a watch whose entities are **all** sensors or binary sensors
-  qualifies. A watch that also covers a lock, a switch, a climate, a person
-  or a place stays judged in Home Assistant and shows as *Not eligible for
-  WatchFor sensor groups*, with what keeps it out.
-- Sent: a full snapshot every 5 minutes (reports of at most 9,800 bytes) and
-  changes in between — leak, smoke, gas and CO within 2 seconds; doors,
-  windows and devices going offline or coming back within 30 seconds; numbers
-  wait for the snapshot. Per sensor: name, entity ID (*Configure › Advanced
-  settings › Send entity IDs with sensor values*, on by default), area, type,
-  value or state, unit and when it changed. Motion, occupancy, presence and
-  similar sensors only say whether they are online. People, phones, zones,
-  location sensors and attributes are never sent.
-- *Configure › Sensor groups: judged by WatchFor* and the watch's details in
-  the dashboard list the sensors sent and link to the rules in WatchFor.
 
 ### When sensors disappear (0.5.0)
 
@@ -269,13 +248,10 @@ WatchFor, doesn't count against uptime), critical incident, or a Home
 Assistant notification only; some gone → a notice (default) or a warning
 incident. A watch can override it (*Critical* for your only smoke detector).
 The incident is a to-do: open until you replace, remove or let the watch
-wait; resolving it in WatchFor counts as "wait for a sensor" (once WatchFor
-confirms it is resolved). With
-"notification only" the watch waits at once and Repairs asks. A gone sensor
-is never announced on a speaker or flashes the lights (the event carries
-`cause: sensors_gone`; the blueprints skip it), and a real problem never
-folds into a gone-sensors incident. The report to WatchFor carries `cause:
-sensors_gone`, the requested severity and the Repairs link.
+wait (a waiting watch's check is paused in the home, its history kept).
+With "notification only" the watch waits at once and Repairs asks. The
+home's report carries `cause: sensors_gone` for that check and the Repairs
+link.
 
 **Behaviour change:** any custom watch now reports a problem, at its own
 severity, when one of its sensors has been unavailable for 15 minutes or
@@ -284,10 +260,10 @@ a sensor you turned off yourself is left out.
 
 A monitor paused in WatchFor (by you, or by Home Assistant for a waiting
 watch) gets no reports at all until it is resumed. The dashboard's
-**Ignored & paused** card lists everything silenced — muted until back
-online, ignored for good, waiting for a sensor, paused — and *Needs
-attention* reminds you once when something has been silenced for 30 days
-(7 for a device still offline). With Zigbee2MQTT's *Availability* off, a
+**Ignored & paused** card lists everything you ignored or that waits —
+ignored until back online, for 24 hours or for good, waiting for a sensor,
+paused — and *Needs attention* reminds you once when something has been
+ignored for 30 days (7 for a device still offline). With Zigbee2MQTT's *Availability* off, a
 calm tip offers to turn it on (only when you click it; Zigbee2MQTT then needs
 a restart, which WatchFor treats as planned).
 
@@ -392,11 +368,11 @@ are).
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb if you turn that on (off by default). On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
-| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
-| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
-| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
-| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.6.7%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
+| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb if you turn that on (off by default). On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.0%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
+| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.0%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
+| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.0%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
+| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.0%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
+| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.0%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
 
 The Marketplace installs only the integration; import the blueprints with the
 buttons (they are also in [`blueprints/automation/watchfor/`](blueprints/automation/watchfor/)
@@ -653,8 +629,9 @@ disk or memory; the metrics already live in WatchFor.
   and domain expiry from monitor pages at most 3 a minute, each monitor every
   6 hours. Steady state **≈ 2 API requests a minute** (the WatchFor limit is
   60 per key). Backs off exponentially on errors and 429s.
-- **Heartbeats**: 1 ping a minute (online) + one per watch every 10 minutes and
-  on changes (debounced, at most one per 10 s per watch).
+- **Heartbeats**: the home's "still here" ping (once a minute, or the period
+  WatchFor sets) + one report for the whole home every 10 minutes and a few
+  seconds after a change (at least 5 s apart).
 - **Entities**: per monitor only slow-changing entities are enabled — status,
   incident event, monitoring switch, check now, certificate/domain expiry and
   (Pro) 30-day uptime at most once an hour; response time, last check and
@@ -691,13 +668,13 @@ recorder:
 Only what you pick leaves your home, and only as a short reason when something
 is wrong:
 
-- a heartbeat every minute (an empty request to your private ping URL), and a
-  short report per watch every 10 minutes and on changes: a summary line
-  (`Front door: offline`), counts and a
-  row per watched sensor/device (name, area, state or value, since, icon,
-  integration). Healthy rows are optional (*Configure › Advanced settings ›
-  Include healthy sensors in reports*); attributes are never sent;
-- the names of the watches and monitors it creates;
+- a heartbeat every minute (an empty request to your private ping URL), and
+  one report for the whole home every 10 minutes and on changes: per watch a
+  summary line (`Front door: offline`), counts and a row per watched
+  sensor/device (name, area, state, since, integration). Healthy rows are
+  optional (*Configure › Advanced settings › Include healthy sensors in
+  reports*); attributes are never sent;
+- the names of the watches and of the from-outside checks it creates;
 - your home's public address, **only if you tick** the reachability check.
 
 Never sent: your Home Assistant password or tokens, where people or phones are,
@@ -719,24 +696,19 @@ yourself by hand.
 
 - **"This flow is already being configured"**: a setup window was closed
   halfway. Restart Home Assistant and add the integration again.
-- Removed a watch or a WatchFor monitor? Its entities disappear on the next
-  reload; a device Home Assistant no longer shows can also be deleted by hand
+- Removed a watch? Its entities disappear on the next reload; a device Home Assistant no longer shows can also be deleted by hand
   (device page › ⋮ › Delete).
 - *Settings › Devices & services › WatchFor › ⋮ › Download diagnostics*:
   keys, tokens and ping URLs are redacted.
-- Repairs tell you when the WatchFor plan is full, a monitor was deleted in
-  WatchFor (re-create it, or remove the watch), a watch's sensors are gone
+- Repairs tell you when WatchFor Homes isn't available for your
+  organization yet, this connection can't add the home (Reconnect), the
+  home waits for a free slot or was removed in WatchFor, watches are over the 64-check limit, a watch's sensors are gone
   from Home Assistant (replace, remove or wait), or more monitors are
   selected than Home Assistant shows.
 - Debug log: `logger: logs: custom_components.watchfor: debug`.
 
 ## Known limitations
 
-- WatchFor's alert for a Home Assistant watch currently reads "Run Failed /
-  The job reported a failed run" (WatchFor builds that text from the metric).
-  The plain-language reason is in the incident's ping details (Pings tab), in
-  the WatchFor card and in Home Assistant's `watchfor_incident` event, whose
-  title says "Problem reported".
 - Runtime texts follow the system language, not each user's (see
   [Languages](#languages)).
 - The blueprints are in English only.
@@ -762,11 +734,6 @@ yourself by hand.
 - Per-monitor response time, uptime and certificate days need a WatchFor plan
   with the Prometheus export (Pro and above); on other plans these sensors stay
   empty and the card hides them.
-- Sensor groups: when Home Assistant can't reach the WatchFor API for 30
-  minutes (even while its pings still arrive), it stops sending values and
-  judges the watch itself again. If WatchFor already has a group incident open
-  for those sensors, a "Run Failed" incident for the same problem can open
-  next to it. Values resume after the next successful read.
 
 ## Measurements
 

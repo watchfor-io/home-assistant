@@ -18,12 +18,12 @@ from custom_components.watchfor.api import (
     HomeRecipient,
     HomeTestResult,
     WatchForError,
+    WatchForNotFoundError,
 )
-from custom_components.watchfor.const import CONF_HEARTBEATS, CONF_HOME
+from custom_components.watchfor.const import AUTH_OAUTH, CONF_AUTH_TYPE, CONF_HOME
 
-from .conftest import MockClient
+from .conftest import HOME_DASHBOARD, HOME_ID, MockClient, make_home
 from .test_config_flow import _api_key_to_package
-from .test_home import HOME_DASHBOARD, HOME_ID, make_home
 
 pytestmark = pytest.mark.usefixtures("auto_share_names")
 
@@ -49,12 +49,15 @@ def mock_setup_entry() -> Generator[AsyncMock]:
 
 @pytest.fixture
 def homes(mock_client: MockClient) -> MockClient:
-    """WatchFor offers homes: POST /homes answers a new home."""
-    mock_client.homes_available.return_value = True
+    """POST /homes answers a new home."""
     mock_client.create_home.side_effect = None
     # Made by this setup's POST (201).
     mock_client.create_home.return_value = make_home(
-        state="waiting_first_report", created_at=NEW, created=True
+        state="waiting_first_report",
+        created_at=NEW,
+        created=True,
+        # It sets up email, Telegram and the app from here (0.6.7).
+        features=("alert_route",),
     )
     mock_client.get_home_alert_route.side_effect = None
     mock_client.get_home_alert_route.return_value = HomeAlertRoute(
@@ -63,8 +66,12 @@ def homes(mock_client: MockClient) -> MockClient:
     return mock_client
 
 
-async def _watched(hass: HomeAssistant, **package: Any) -> Any:
+async def _watched(hass: HomeAssistant, *, oauth: bool = True, **package: Any) -> Any:
+    """To the "what's watched" menu (as a sign-in: email is offered)."""
     result = await _api_key_to_package(hass)
+    if oauth:
+        flow = hass.config_entries.flow._progress[result["flow_id"]]
+        flow._entry_data[CONF_AUTH_TYPE] = AUTH_OAUTH
     return await hass.config_entries.flow.async_configure(
         result["flow_id"], {**PACKAGE, **package}
     )
@@ -91,20 +98,15 @@ async def test_one_click_setup_shows_whats_watched(
     )
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "watched"
-    assert result["menu_options"] == [
-        "finish",
-        "email",
-        "test_alert",
-        "telegram",
-        "app",
-    ]
+    # An API key has no email of its own: never offered (WatchFor refuses it).
+    assert result["menu_options"] == ["finish", "test_alert", "telegram", "app"]
     placeholders = result["description_placeholders"]
     assert "- Safety: 1 leak sensor" in placeholders["watched"]
     assert "- Devices:" in placeholders["watched"]
     assert "backups, updates and repairs" in placeholders["watched"]
     assert placeholders["recipient"] == "Alerts go to o\\*\\*\\*\\@gmail.com."
     assert placeholders["result"] == ""
-    homes.create_heartbeat.assert_not_awaited()
+    homes.create_monitor.assert_not_awaited()
     body = homes.create_home.await_args.args[0]
     assert "claim" not in body
     assert {c["key"] for c in body["checks"]} >= {"devices_offline", "backups"}
@@ -113,17 +115,14 @@ async def test_one_click_setup_shows_whats_watched(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["description"] == "created_home"
     assert result["description_placeholders"]["home_url"] == HOME_DASHBOARD
-    # No monitor per watch; the home's own monitor is kept as the online
-    # heartbeat, so an older version (a downgrade) keeps one dead-man.
-    assert result["data"][CONF_HEARTBEATS] == {
-        "alive": {
-            "monitor_id": "hb_alive",
-            "ping_url": make_home().ping_url,
-            "name": "test home",
-        }
-    }
-    assert result["data"][CONF_HOME]["id"] == HOME_ID
-    assert result["data"][CONF_HOME]["mode"] == "home"
+    # No monitor per watch: the home is all there is (one mode, 0.7.0).
+    assert "heartbeats" not in result["data"]
+    home = result["data"][CONF_HOME]
+    assert home["id"] == HOME_ID
+    assert home["ping_url"] == make_home().ping_url
+    assert not {"claim", "legacy_removed", "legacy_paused"} & set(home)
+    # 0.6.x's word for it, for a downgrade (0.7 never reads it).
+    assert home["mode"] == "home"
     assert result["options"]["watches"][0]["group"] == "safety"
 
 
@@ -216,7 +215,11 @@ async def test_the_app(hass: HomeAssistant, homes: MockClient) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "app"
     assert result["description_placeholders"]["play_url"] == PLAY
-    assert result["description_placeholders"]["qr"].endswith(f"]({qr})")
+    # Read with this connection's key and shown inline (never a broken link).
+    assert result["description_placeholders"]["qr"].endswith(
+        "](data:image/png;base64,iVBORw0KGgpxcg==)"
+    )
+    homes.get_home_app_qr.assert_awaited_with(HOME_ID)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "watched"
     # A QR image from anywhere else is never shown; the Play link still is.
@@ -301,25 +304,53 @@ async def test_telegram_not_paired_in_time(
     assert "doesn't open" in result["description_placeholders"]["result"]
 
 
-async def test_no_homes_keeps_the_classic_setup(
+async def test_no_homes_for_the_organization(
     hass: HomeAssistant, mock_client: MockClient
 ) -> None:
-    """``/homes`` 404 (or a home without a token): a monitor per watch."""
+    """``POST /homes`` 404: an entry without a home, asked again daily."""
+    mock_client.create_home.side_effect = WatchForNotFoundError("Not found", status=404)
     result = await _watched(hass)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["description"] == "created"
-    assert CONF_HOME not in result["data"]
-    assert mock_client.create_heartbeat.await_count == 4
+    assert result["description"] == "created_no_home"
+    home = result["data"][CONF_HOME]
+    assert home["unavailable"] is True
+    assert home["unavailable_at"]
+    assert "id" not in home
+    # Never a monitor per watch.
+    mock_client.create_monitor.assert_not_awaited()
 
 
-async def test_a_home_without_token_keeps_the_classic_setup(
-    hass: HomeAssistant, homes: MockClient
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"return_value": make_home(ping_url="")},
+        {"return_value": make_home(id="")},
+        {"side_effect": WatchForError("down", status=503)},
+        {"side_effect": WatchForError("refused", status=400)},
+    ],
+)
+async def test_no_home_now_asks_to_submit_again(
+    hass: HomeAssistant, mock_client: MockClient, answer: dict[str, Any]
 ) -> None:
-    """An answer without a ping URL is no home."""
-    homes.create_home.return_value = make_home(ping_url="")
+    """An outage, a refusal or an answer without a token: nothing made, again.
+
+    Not "no homes" (that is 404 only): the package form comes back with
+    the choices kept, and the next submit sets the home up.
+    """
+    mock_client.create_home.side_effect = answer.get("side_effect")
+    if "return_value" in answer:
+        mock_client.create_home.return_value = answer["return_value"]
     result = await _watched(hass)
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert CONF_HOME not in result["data"]
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "package"
+    assert result["errors"] == {"base": "cannot_connect"}
+    mock_client.create_monitor.assert_not_awaited()
+    mock_client.create_home.side_effect = None
+    mock_client.create_home.return_value = make_home()
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], PACKAGE)
+    assert result["step_id"] == "watched"
+    result = await _choose(hass, result, "finish")
+    assert result["data"][CONF_HOME]["id"] == HOME_ID
 
 
 async def test_outside_checks_with_a_home(
@@ -388,21 +419,36 @@ async def test_finishing_keeps_the_home(hass: HomeAssistant, homes: MockClient) 
     homes.delete_home.assert_not_awaited()
 
 
-async def test_no_free_home_keeps_a_monitor_per_watch(
+async def test_no_free_home_waits_as_a_home(
     hass: HomeAssistant, homes: MockClient
 ) -> None:
-    """Over the plan's homes: monitors per watch now, one home once a slot frees."""
+    """Over the plan's homes: the home waits for a slot, still one home."""
     homes.create_home.return_value = make_home(state="waiting_for_slot")
     result = await _watched(hass)
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["description"] == "created_waiting"
-    assert homes.create_heartbeat.await_count >= 1
-    assert "alive" in result["data"][CONF_HEARTBEATS]
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "watched"
+    assert (
+        "waits for a free home slot" in result["description_placeholders"]["headline"]
+    )
+    result = await _choose(hass, result, "finish")
+    assert result["description"] == "created_home"
+    homes.create_monitor.assert_not_awaited()
     home = result["data"][CONF_HOME]
-    assert home["mode"] == "legacy"
+    assert home["state"] == "waiting_for_slot"
     assert home["id"] == HOME_ID
     await hass.async_block_till_done()
     homes.delete_home.assert_not_awaited()
+
+
+async def test_old_monitors_are_kept_to_be_told(
+    hass: HomeAssistant, homes: MockClient
+) -> None:
+    """WatchFor removed (or paused) this install's old monitors: kept to tell."""
+    homes.create_home.return_value = make_home(legacy_removed=3, legacy_paused=2)
+    result = await _choose(hass, await _watched(hass), "finish")
+    home = result["data"][CONF_HOME]
+    assert home["legacy_removed"] == 3
+    assert home["legacy_paused"] == 2
 
 
 async def test_the_package_speaks_of_one_home(
@@ -419,18 +465,6 @@ async def test_the_package_speaks_of_one_home(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], PACKAGE)
     # Not "plan_limit": the home is one monitor, however many watches.
     assert result["step_id"] == "watched"
-
-
-async def test_the_package_without_homes_counts_monitors(
-    hass: HomeAssistant, mock_client: MockClient
-) -> None:
-    """No homes (or not known): each watch is one monitor, as before."""
-    mock_client.homes_available.side_effect = WatchForError("down", status=503)
-    result = await _api_key_to_package(hass)
-    assert (
-        "Each watch below uses one monitor"
-        in (result["description_placeholders"]["plan_line"])
-    )
 
 
 async def test_closing_leaves_a_home_that_existed(

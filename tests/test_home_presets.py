@@ -16,18 +16,12 @@ from custom_components.watchfor.api import (
     WatchForError,
 )
 from custom_components.watchfor.const import (
-    CONF_HEARTBEATS,
     CONF_HOME,
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
     CONF_WATCHES,
 )
-from custom_components.watchfor.home import (
-    assign_check_keys,
-    check_defs,
-    key_map,
-    legacy_claim,
-)
+from custom_components.watchfor.home import assign_check_keys, check_defs
 from custom_components.watchfor.home_report import (
     PRIVATE_DEVICE_CLASSES,
     PRIVATE_ITEM_KINDS,
@@ -41,7 +35,6 @@ from custom_components.watchfor.home_report import (
 
 from .conftest import (
     MockClient,
-    entry_data,
     entry_options,
     make_config_entry,
     setup_entry,
@@ -57,6 +50,7 @@ from .test_home import (  # noqa: F401
     passes,
     sent,
     settle,
+    unregistered_data,
 )
 
 
@@ -129,44 +123,28 @@ def test_first_safety_watch_of_a_kind_takes_the_preset_key(
     assert unknown[0]["check_key"] == "watch_aaaaaaaaaaa1"
 
 
-def test_the_claim_links_a_legacy_monitor_to_its_preset_key(
-    hass: HomeAssistant,
-) -> None:
-    """0.5 → 0.6: the leak watch's own monitor becomes the ``leak`` check."""
-    leak = _sensor(hass, "leak_a", "moisture")
-    watches = [_watch("aaaaaaaaaaa1", leak, "Kitchen leak")]
-    assign_check_keys(hass, watches, set())
-    options = entry_options(**{CONF_WATCHES: watches})
-    checks = [d.registration() for d in check_defs(hass, options)]
-    data = {CONF_HEARTBEATS: {"watch_aaaaaaaaaaa1": {"monitor_id": "hb_leak"}}}
-    claim = legacy_claim(data, checks, keys=key_map(options))
-    assert claim == {"legacy_monitor_ids": {"leak": "hb_leak"}}
-
-
-async def test_an_upgrade_claims_with_preset_keys(
+async def test_an_upgrade_registers_with_preset_keys(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A 0.5 entry with a leak watch: POST /homes claims it as ``leak``."""
+    """An entry without a home and a leak watch: registered as ``leak``."""
     _sensor(hass, "kitchen_leak", "moisture")
     hass.states.async_set(LEAK, "off")
     options = entry_options(
         **{CONF_PRESETS: {"alive": True}, CONF_WATCHES: [LEAK_WATCH]}
     )
-    data = entry_data()
-    data[CONF_HEARTBEATS] = {
-        **data[CONF_HEARTBEATS],
-        "watch_aaaaaaaaaaaa": {"monitor_id": "hb_leak", "ping_url": "https://x/p/leak"},
-    }
     mock_client.create_home.side_effect = None
-    mock_client.create_home.return_value = make_home(claim="linked")
-    entry = await setup_entry(hass, make_config_entry(data=data, options=options))
+    mock_client.create_home.return_value = make_home()
+    entry = await setup_entry(
+        hass, make_config_entry(data=unregistered_data(), options=options)
+    )
     await settle(hass, freezer, 1)
     body = mock_client.create_home.await_args.args[0]
-    assert body["claim"]["legacy_monitor_ids"] == {"leak": "hb_leak"}
+    # One mode: no claim; WatchFor removes the old monitors itself.
+    assert "claim" not in body
     leak = next(c for c in body["checks"] if c["key"] == "leak")
     assert leak["origin"] == "preset"
     assert entry.options[CONF_WATCHES][0]["check_key"] == "leak"
@@ -460,14 +438,15 @@ def test_a_private_item_keeps_only_vocabulary() -> None:
     ]
 
 
-async def test_private_refused_on_a_claim_sends_the_list(
+async def test_private_refused_on_a_registration_sends_the_list(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A re-POST (deferred claim) refused as checks_not_private: PUT, then soon."""
-    data = home_entry_data(mode="legacy", claim="deferred")
+    """A known home without its token, re-POSTed and refused as not private."""
+    data = home_entry_data()
+    data[CONF_HOME].pop("ping_url")
     mock_client.create_home.side_effect = WatchForConflictError(
         "x", status=409, reason="checks_not_private"
     )

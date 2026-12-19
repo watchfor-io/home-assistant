@@ -56,6 +56,8 @@
      "ok": 2
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "",
@@ -116,6 +118,8 @@
      "ok": 25
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "",
@@ -163,6 +167,8 @@
      "ok": 0
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "",
@@ -201,6 +207,8 @@
      "ok": 1
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "",
@@ -239,12 +247,16 @@
      "ok": 0
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [],
     "truncated": false,
     "invalid_items": 0
    }
   ]
  },
+ "host": null,
+ "host_unavailable": "",
  "judge": {
   "judged": true,
   "metrics": {

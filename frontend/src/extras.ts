@@ -103,9 +103,9 @@ export function recently(entries: WfEntry[], items: Item[], now: number): Recent
   return rows.slice(0, MAX_RECENT);
 }
 
-export type TipId = "flash_lights" | "announce" | "battery_watch" | "sensor_groups";
+export type TipId = "flash_lights" | "announce" | "battery_watch";
 /** In the order they are offered. */
-export const TIP_ORDER: TipId[] = ["flash_lights", "announce", "battery_watch", "sensor_groups"];
+export const TIP_ORDER: TipId[] = ["flash_lights", "announce", "battery_watch"];
 
 export interface TipContext {
   admin: boolean;
@@ -117,8 +117,6 @@ export interface TipContext {
   batteries: boolean;
   /** Device health (or a watch of its own) already watches batteries. */
   batteryWatched: boolean;
-  /** Where to turn sensor groups on (WatchFor offers them, none is on yet). */
-  sensorGroupsUrl: string | null;
 }
 
 /** What Home Assistant and the payload say about which tips would be news. */
@@ -127,14 +125,12 @@ export function tipContext(hass: HomeAssistant | undefined, entries: WfEntry[], 
   const ids = Object.keys(states);
   const usage = { automations: false, flash: false, announce: false };
   const dismissed = new Set<string>();
-  let sensorGroupsUrl: string | null = null;
   for (const e of entries) {
     const u = e.extras?.usage;
     usage.automations ||= !!u?.automations;
     usage.flash ||= !!u?.flash;
     usage.announce ||= !!u?.announce;
     for (const d of e.extras?.tips_dismissed ?? []) dismissed.add(d);
-    sensorGroupsUrl ??= e.extras?.sensor_groups_offer ?? null;
   }
   const watches = items.filter((i): i is Extract<Item, { kind: "watches" }> => i.kind === "watches");
   const batteryWatched = watches.some((i) => (i.w.id === "device_health" && (i.w.scope?.batteries ?? 0) > 0) || watchIconKey(i.w) === "battery");
@@ -146,7 +142,6 @@ export function tipContext(hass: HomeAssistant | undefined, entries: WfEntry[], 
     speakers: ids.some((id) => id.startsWith("media_player.") || id.startsWith("assist_satellite.")),
     batteries: ids.some((id) => id.startsWith("sensor.") && states[id]?.attributes?.device_class === "battery"),
     batteryWatched,
-    sensorGroupsUrl,
   };
 }
 
@@ -157,7 +152,6 @@ export function pickTip(c: TipContext): TipId | null {
     flash_lights: c.lights && !c.usage.flash,
     announce: c.speakers && !c.usage.announce,
     battery_watch: c.batteries && !c.batteryWatched,
-    sensor_groups: !!c.sensorGroupsUrl,
   };
   return TIP_ORDER.find((id) => eligible[id] && !c.dismissed.includes(id)) ?? null;
 }

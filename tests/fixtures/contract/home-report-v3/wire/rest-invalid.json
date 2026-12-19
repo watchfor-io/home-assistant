@@ -261,200 +261,6 @@
    ]
   },
   {
-   "platform": "home_assistant",
-   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
-   "name": "Home",
-   "platform_version": "2026.12.1",
-   "integration_version": "0.6.0",
-   "time_zone": "Europe/Vilnius",
-   "language": "en",
-   "checks": [
-    {
-     "key": "leak",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Water leak"
-    },
-    {
-     "key": "smoke_gas_co",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Smoke, gas & CO"
-    },
-    {
-     "key": "devices_offline",
-     "origin": "preset",
-     "group": "devices_offline",
-     "name": "Devices offline"
-    },
-    {
-     "key": "batteries_low",
-     "origin": "preset",
-     "group": "batteries_low",
-     "name": "Low batteries"
-    },
-    {
-     "key": "batteries_critical",
-     "origin": "preset",
-     "group": "batteries_critical",
-     "name": "Critical batteries"
-    },
-    {
-     "key": "backups",
-     "origin": "preset",
-     "group": "system",
-     "name": "Backups"
-    },
-    {
-     "key": "system_health",
-     "origin": "preset",
-     "group": "system",
-     "name": "System health"
-    },
-    {
-     "key": "watch_3f9a1c2e5b7d",
-     "origin": "watch",
-     "group": "watches",
-     "name": "Freezer door"
-    }
-   ],
-   "claim": {
-    "legacy_monitor_ids": {
-     "not_a_check": "11111111-2222-4333-8444-555555555501"
-    }
-   }
-  },
-  {
-   "platform": "home_assistant",
-   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
-   "name": "Home",
-   "platform_version": "2026.12.1",
-   "integration_version": "0.6.0",
-   "time_zone": "Europe/Vilnius",
-   "language": "en",
-   "checks": [
-    {
-     "key": "leak",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Water leak"
-    },
-    {
-     "key": "smoke_gas_co",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Smoke, gas & CO"
-    },
-    {
-     "key": "devices_offline",
-     "origin": "preset",
-     "group": "devices_offline",
-     "name": "Devices offline"
-    },
-    {
-     "key": "batteries_low",
-     "origin": "preset",
-     "group": "batteries_low",
-     "name": "Low batteries"
-    },
-    {
-     "key": "batteries_critical",
-     "origin": "preset",
-     "group": "batteries_critical",
-     "name": "Critical batteries"
-    },
-    {
-     "key": "backups",
-     "origin": "preset",
-     "group": "system",
-     "name": "Backups"
-    },
-    {
-     "key": "system_health",
-     "origin": "preset",
-     "group": "system",
-     "name": "System health"
-    },
-    {
-     "key": "watch_3f9a1c2e5b7d",
-     "origin": "watch",
-     "group": "watches",
-     "name": "Freezer door"
-    }
-   ],
-   "claim": {
-    "legacy_monitor_ids": {
-     "leak": "11111111-2222-4333-8444-555555555501",
-     "backups": "11111111-2222-4333-8444-555555555501"
-    }
-   }
-  },
-  {
-   "platform": "home_assistant",
-   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
-   "name": "Home",
-   "platform_version": "2026.12.1",
-   "integration_version": "0.6.0",
-   "time_zone": "Europe/Vilnius",
-   "language": "en",
-   "checks": [
-    {
-     "key": "leak",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Water leak"
-    },
-    {
-     "key": "smoke_gas_co",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Smoke, gas & CO"
-    },
-    {
-     "key": "devices_offline",
-     "origin": "preset",
-     "group": "devices_offline",
-     "name": "Devices offline"
-    },
-    {
-     "key": "batteries_low",
-     "origin": "preset",
-     "group": "batteries_low",
-     "name": "Low batteries"
-    },
-    {
-     "key": "batteries_critical",
-     "origin": "preset",
-     "group": "batteries_critical",
-     "name": "Critical batteries"
-    },
-    {
-     "key": "backups",
-     "origin": "preset",
-     "group": "system",
-     "name": "Backups"
-    },
-    {
-     "key": "system_health",
-     "origin": "preset",
-     "group": "system",
-     "name": "System health"
-    },
-    {
-     "key": "watch_3f9a1c2e5b7d",
-     "origin": "watch",
-     "group": "watches",
-     "name": "Freezer door"
-    }
-   ],
-   "claim": {
-    "alive_monitor_id": "11111111-2222-4333-8444-555555555501",
-    "legacy_monitor_ids": {
-     "leak": "11111111-2222-4333-8444-555555555501"
-    }
-   }
-  },
-  {
    "platform": "openhab",
    "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
    "name": "Home",
@@ -777,138 +583,6 @@
    "language": "en",
    "checks": [
     {
-     "key": "leak",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Water leak"
-    },
-    {
-     "key": "smoke_gas_co",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Smoke, gas & CO"
-    },
-    {
-     "key": "devices_offline",
-     "origin": "preset",
-     "group": "devices_offline",
-     "name": "Devices offline"
-    },
-    {
-     "key": "batteries_low",
-     "origin": "preset",
-     "group": "batteries_low",
-     "name": "Low batteries"
-    },
-    {
-     "key": "batteries_critical",
-     "origin": "preset",
-     "group": "batteries_critical",
-     "name": "Critical batteries"
-    },
-    {
-     "key": "backups",
-     "origin": "preset",
-     "group": "system",
-     "name": "Backups"
-    },
-    {
-     "key": "system_health",
-     "origin": "preset",
-     "group": "system",
-     "name": "System health"
-    },
-    {
-     "key": "watch_3f9a1c2e5b7d",
-     "origin": "watch",
-     "group": "watches",
-     "name": "Freezer door"
-    }
-   ],
-   "claim": {
-    "legacy_monitor_ids": {},
-    "settings": {
-     "check_gone_severity": {
-      "not_a_check": "warning"
-     }
-    }
-   }
-  },
-  {
-   "platform": "home_assistant",
-   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
-   "name": "Home",
-   "platform_version": "2026.12.1",
-   "integration_version": "0.6.0",
-   "time_zone": "Europe/Vilnius",
-   "language": "en",
-   "checks": [
-    {
-     "key": "leak",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Water leak"
-    },
-    {
-     "key": "smoke_gas_co",
-     "origin": "preset",
-     "group": "safety",
-     "name": "Smoke, gas & CO"
-    },
-    {
-     "key": "devices_offline",
-     "origin": "preset",
-     "group": "devices_offline",
-     "name": "Devices offline"
-    },
-    {
-     "key": "batteries_low",
-     "origin": "preset",
-     "group": "batteries_low",
-     "name": "Low batteries"
-    },
-    {
-     "key": "batteries_critical",
-     "origin": "preset",
-     "group": "batteries_critical",
-     "name": "Critical batteries"
-    },
-    {
-     "key": "backups",
-     "origin": "preset",
-     "group": "system",
-     "name": "Backups"
-    },
-    {
-     "key": "system_health",
-     "origin": "preset",
-     "group": "system",
-     "name": "System health"
-    },
-    {
-     "key": "watch_3f9a1c2e5b7d",
-     "origin": "watch",
-     "group": "watches",
-     "name": "Freezer door"
-    }
-   ],
-   "claim": {
-    "legacy_monitor_ids": {},
-    "settings": {
-     "silence_seconds": 60
-    }
-   }
-  },
-  {
-   "platform": "home_assistant",
-   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
-   "name": "Home",
-   "platform_version": "2026.12.1",
-   "integration_version": "0.6.0",
-   "time_zone": "Europe/Vilnius",
-   "language": "en",
-   "checks": [
-    {
      "key": "watch_3",
      "origin": "watch",
      "group": "watches",
@@ -934,6 +608,66 @@
     }
    ],
    "private": true
+  },
+  {
+   "platform": "home_assistant",
+   "instance_id": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "checks": [
+    {
+     "key": "leak",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Water leak"
+    },
+    {
+     "key": "smoke_gas_co",
+     "origin": "preset",
+     "group": "safety",
+     "name": "Smoke, gas & CO"
+    },
+    {
+     "key": "devices_offline",
+     "origin": "preset",
+     "group": "devices_offline",
+     "name": "Devices offline"
+    },
+    {
+     "key": "batteries_low",
+     "origin": "preset",
+     "group": "batteries_low",
+     "name": "Low batteries"
+    },
+    {
+     "key": "batteries_critical",
+     "origin": "preset",
+     "group": "batteries_critical",
+     "name": "Critical batteries"
+    },
+    {
+     "key": "backups",
+     "origin": "preset",
+     "group": "system",
+     "name": "Backups"
+    },
+    {
+     "key": "system_health",
+     "origin": "preset",
+     "group": "system",
+     "name": "System health"
+    },
+    {
+     "key": "watch_3f9a1c2e5b7d",
+     "origin": "watch",
+     "group": "watches",
+     "name": "Freezer door"
+    }
+   ],
+   "claim": "legacy"
   }
  ],
  "create_home_response": [
@@ -1101,42 +835,120 @@
     "not_carried": [],
     "blocked": []
    }
-  }
- ],
- "create_home_blocked": [
-  {
-   "error": {
-    "code": "conflict",
-    "message": "x",
-    "reason": "claim_blocked"
-   },
-   "claim_result": {
-    "status": "blocked",
-    "linked": [],
-    "resolved_quietly": 0,
-    "not_carried": [],
-    "blocked": []
-   }
   },
   {
-   "error": {
-    "code": "conflict",
-    "message": "x",
-    "reason": "claim_blocked"
-   },
-   "claim_result": {
-    "status": "blocked",
-    "linked": [],
-    "resolved_quietly": 0,
-    "not_carried": [],
-    "blocked": [
-     {
-      "key": "leak",
-      "monitor_id": "11111111-2222-4333-8444-555555555501",
-      "reason": "someone_else"
-     }
-    ]
-   }
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "waiting_first_report",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "unknown",
+   "last_report_at": null,
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "claim_result": null,
+   "legacy_removed": -1,
+   "legacy_paused": 0
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "waiting_first_report",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "unknown",
+   "last_report_at": null,
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "claim_result": null,
+   "legacy_paused": 0
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "waiting_first_report",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "unknown",
+   "last_report_at": null,
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "claim_result": null,
+   "legacy_removed": 0,
+   "legacy_paused": -1
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "waiting_first_report",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "unknown",
+   "last_report_at": null,
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "claim_result": null,
+   "legacy_removed": 0
   }
  ],
  "update_home_request": [
@@ -1206,18 +1018,6 @@
    ]
   }
  ],
- "home_claim_preview": [
-  {
-   "claim_result": {
-    "status": "deferred",
-    "linked": [],
-    "resolved_quietly": 0,
-    "not_carried": [],
-    "blocked": []
-   },
-   "checks": []
-  }
- ],
  "home_alert_route_start": [
   {
    "kind": "app",
@@ -1272,6 +1072,122 @@
  "home_alert_route_request": [
   {
    "kind": "sms"
+  }
+ ],
+ "home_detail": [
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ],
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 92.3,
+    "disk_free_bytes": 2400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "received_at": "2026-12-14T18:50:05Z",
+    "status": "problem",
+    "over_limit": [
+     "disk"
+    ],
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": null
+    }
+   },
+   "host_unavailable": "offline"
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ],
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 92.3,
+    "disk_free_bytes": 2400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "received_at": "2026-12-14T18:50:05Z",
+    "status": "problem",
+    "over_limit": [
+     "disk"
+    ],
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 86401,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": null
+    }
+   },
+   "host_unavailable": null
   }
  ]
 }

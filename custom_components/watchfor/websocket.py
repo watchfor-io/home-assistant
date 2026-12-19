@@ -12,7 +12,6 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import Any, Final
-from urllib.parse import quote
 
 from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
@@ -28,13 +27,20 @@ import probatio
 
 from . import describe
 from .api import Monitor
-from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED, with_query
+from .const import (
+    DOMAIN,
+    LEGACY_HEARTBEATS,
+    MAX_CARD_MONITORS,
+    SIGNAL_STATUS_UPDATED,
+)
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
 from .extras import TIP_IDS, upcoming_maintenance
 from .history import async_get_history, async_watch_incidents
+from .host_sensor import host_sensor_ids
 from .latest import async_get_latest
+from .other_homes import other_homes_line
 from .silenced import silenced_payload
 from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 
@@ -223,7 +229,9 @@ def build_entry_payload(
                 incident = {
                     "id": current.id,
                     "url": client.dashboard_url(f"/incidents/{current.id}"),
-                    "title": describe.incident_title(lang, full)
+                    "title": describe.incident_title(
+                        lang, full, rule=runtime.heartbeats.home.rule_label(full)
+                    )
                     if full
                     else (current.message or monitor.name),
                     "started_at": current.started_at.isoformat()
@@ -322,9 +330,19 @@ def build_entry_payload(
         "incidents": [
             {
                 "id": incident.id,
-                "title": describe.incident_title(lang, incident),
+                # 0.7 QA: a home check as named here now (its key, never the
+                # rule's name in the language of the day it was made).
+                "title": describe.incident_title(
+                    lang, incident, rule=runtime.heartbeats.home.rule_label(incident)
+                ),
                 "monitor_id": incident.monitor_id,
                 "monitor_name": incident.monitor_name,
+                # 0.7: the alert rule's name. In home mode the rules carry the
+                # checks' names, so the card finds a watch's incidents (and
+                # whether someone acknowledged them) on the home's monitor.
+                "rule_name": incident.rule_name,
+                # 0.7 QA: the home check it is about, by key (in any language).
+                "check_key": incident.check_key,
                 "severity": incident.severity,
                 "acknowledged": incident.status == "acknowledged",
                 "started_at": incident.started_at.isoformat()
@@ -339,6 +357,28 @@ def build_entry_payload(
         "watches": watches,
         # 0.6.0: the home in WatchFor (None before it is registered).
         "home": runtime.heartbeats.home.facts(),
+        # 0.7: no homes for this organization yet (nothing goes to WatchFor),
+        # and what the connection may change there (write, home_only, read).
+        "homes_unavailable": runtime.heartbeats.home.unavailable,
+        # QA 0.7: an install updated from 0.5/0.6 (its refs kept) is told to
+        # stay on 0.6.x while Homes isn't available; a new one isn't.
+        "upgraded": LEGACY_HEARTBEATS in entry.data,
+        # POST /homes said 403: this connection can't add the home (Repairs
+        # offers to reconnect).
+        "home_blocked": runtime.heartbeats.home.blocked,
+        # 0.7: removed in WatchFor; Repairs offers to add it again.
+        "home_removed": runtime.heartbeats.home.removed,
+        "access": runtime.access,
+        # 0.7: other homes in the organization with a problem (their checks
+        # are never shown here): how many, and the Homes page. None: none.
+        "other_homes": other_homes_line(data, client),
+        # 0.7: the machine Home Assistant runs on (the Host tile and dialog).
+        "host": {
+            **runtime.heartbeats.host.card(),
+            "sensors": host_sensor_ids(hass, runtime.organization_id),
+            # One of the home's checks in WatchFor (Home health counts it).
+            "check": runtime.heartbeats.home.host_reported(),
+        },
         # 0.5.0: Zigbee2MQTT's Availability is off and a sensor here would
         # miss it (the card's calm tip); None when there's nothing to offer.
         "z2m_availability": runtime.heartbeats.z2m.facts(),
@@ -361,7 +401,6 @@ def _extras(
     client = runtime.client
     extras = runtime.extras
     shown = [m for m in monitors if m.get("in_home_assistant")]
-    offer = runtime.heartbeats.sensor_groups_offer()
     devices = {
         device.id
         for device in dr.async_entries_for_config_entry(
@@ -379,13 +418,6 @@ def _extras(
         "last_resolved": extras.last_resolved if extras else None,
         "usage": extras.usage(devices) if extras else {},
         "tips_dismissed": extras.dismissed if extras else [],
-        # Its alerting tab, as "Rules in WatchFor" (0.6.5).
-        "sensor_groups_offer": with_query(
-            client.dashboard_url(f"/monitors/{quote(offer, safe='')}"),
-            tab="alerting",
-        )
-        if offer
-        else None,
     }
 
 
@@ -409,6 +441,7 @@ _HIDDEN: Final[dict[str, Any]] = {
     "monitors_total": 0,
     "monitors_truncated": False,
     "expiry_pending": 0,
+    "other_homes": None,
 }
 _HIDDEN_LISTS: Final = ("expiring", "monitors", "incidents", "hosts")
 
@@ -424,12 +457,14 @@ def home_health_only(payload: dict[str, Any]) -> dict[str, Any]:
         **payload,
         **_HIDDEN,
         **{key: [] for key in _HIDDEN_LISTS},
-        "home": {**home, "url": None} if home else None,
+        # No WatchFor links at all (the home's, where to free a slot, plans).
+        "home": {k: None if k.endswith("url") else v for k, v in home.items()}
+        if home
+        else None,
         "extras": {
             **payload["extras"],
             "maintenance": [],
             "last_resolved": None,
-            "sensor_groups_offer": None,
         },
         "monitors_hidden": True,
     }
@@ -450,12 +485,9 @@ def build_payload_for(
 
 
 def _home_monitor_ids(entry: WatchForConfigEntry) -> set[str]:
-    """The home's own monitors (the home's and its watches'): home health."""
-    heartbeats = entry.runtime_data.heartbeats
-    ids = {runner.monitor_id or "" for runner in heartbeats.runners.values()}
-    ids.add(heartbeats.home.monitor_id)
-    ids.discard("")
-    return ids
+    """The home's own monitor: home health."""
+    home = entry.runtime_data.heartbeats.home.monitor_id
+    return {home} if home else set()
 
 
 def _monitor_entries(

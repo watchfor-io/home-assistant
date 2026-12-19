@@ -16,19 +16,12 @@ from homeassistant.helpers import (
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.watchfor.api import Monitor, WatchForError
-from custom_components.watchfor.const import CONF_WATCHES, DOMAIN, EVENT_TYPE_OPENED
-from custom_components.watchfor.coordinator import IncidentEvent
+from custom_components.watchfor.const import CONF_WATCHES, DOMAIN
 from custom_components.watchfor.fixes import REMOVE, Fix, apply_fixes
-from custom_components.watchfor.gone import PAUSED_WAITING
 from custom_components.watchfor.repairs import SensorsGoneFlow, Z2mAvailabilityFlow
 from custom_components.watchfor.sensors import SensorMemory, candidates, snapshot
 from custom_components.watchfor.silenced import SilencedMemo, silenced_payload
-from custom_components.watchfor.watches import (
-    CustomEvaluator,
-    DeviceHealthEvaluator,
-    WatchResult,
-)
+from custom_components.watchfor.watches import CustomEvaluator, DeviceHealthEvaluator
 from custom_components.watchfor.z2m import find_bridge
 
 from .conftest import (
@@ -37,11 +30,10 @@ from .conftest import (
     MockClient,
     entry_options,
     make_config_entry,
-    make_incident,
     setup_entry,
 )
 from .test_v050_flows import _answer, _z2m_home
-from .test_v050_gone import MONITOR, SMOKE, manager, pings, runner, start, tick, watch
+from .test_v050_gone import SMOKE, manager, runner, start, tick, watch
 from .test_v050_sensors import z2m_leak, zha_leak
 
 
@@ -60,26 +52,6 @@ async def test_bad_modes_and_string_targets(
         [Fix("watch_a", "b.old", REMOVE)],
     )
     assert options[CONF_WATCHES][0]["waiting"] is True
-
-
-async def test_event_entities_skip_quiet_incidents(
-    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
-) -> None:
-    """The monitor and organization event entities fire nothing for quiet ones."""
-    entry = await start(hass, watch(SMOKE))
-    coordinator = entry.runtime_data.coordinator
-    states = {
-        e.entity_id
-        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-        if e.domain == "event"
-    }
-    before = {e: hass.states.get(e).state for e in states}  # type: ignore[union-attr]
-    incident = make_incident(monitor_id="mon_api")
-    coordinator.quiet_events = {(incident.id, EVENT_TYPE_OPENED)}
-    coordinator.data.events = (IncidentEvent(EVENT_TYPE_OPENED, incident),)
-    coordinator.async_update_listeners()
-    await hass.async_block_till_done()
-    assert {e: hass.states.get(e).state for e in states} == before  # type: ignore[union-attr]
 
 
 async def test_snapshot_renames_and_moves_out_of_window(
@@ -118,27 +90,6 @@ async def test_snapshot_renames_and_moves_out_of_window(
         evaluator.gone_since[entity_id] = now - timedelta(hours=3 * n)
     evaluator.missing = ["binary_sensor.b", "binary_sensor.c", "binary_sensor.old_name"]
     assert gone.moves() == {}
-
-
-async def test_paused_waiting_and_failing_rules(
-    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
-) -> None:
-    """Paused for waiting is paused; a resume that fails holds the report; no rule, no gone incident."""
-    hass.states.async_set("binary_sensor.leak_a", "off")
-    entry = await start(hass, watch("binary_sensor.leak_a"))
-    gone = manager(entry).gone
-    run = runner(entry)
-    gone._set_ref(WATCH_KEY, paused=PAUSED_WAITING)
-    assert await gone.async_paused(run)
-    mock_client.resume_monitor.side_effect = WatchForError("no")
-    assert not await gone.async_before_report(run, WatchResult(True, "ok"))
-    gone._set_ref(WATCH_KEY, paused=None)
-    mock_client.list_alert_rules.side_effect = WatchForError("no")
-    result = WatchResult(
-        False, "gone", 1, gone="all", gone_only=True, severity="warning"
-    )
-    assert not await gone.async_before_report(run, result)
-    assert await gone.async_before_report(run, WatchResult(False, "real", 1))
 
 
 async def test_notification_not_repeated_after_a_reload(
@@ -241,27 +192,6 @@ async def test_silenced_media_and_forgetting(
     health.media_left_out = []
     assert silenced_payload(hass, entry)["rows"] == []
     assert SilencedMemo(entry.runtime_data.extras).data["since"] == {}
-
-
-async def test_values_wait_while_paused(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Sensor groups: nothing goes to a paused monitor either."""
-    from .test_sensor_groups import groups  # noqa: PLC0415
-
-    mock_client.get_sensor_groups.return_value = groups()
-    hass.states.async_set("binary_sensor.leak_a", "off", {"device_class": "moisture"})
-    mock_client.get_monitor.return_value = Monitor.from_api(
-        {"id": MONITOR, "name": "x", "type": "heartbeat", "status": "paused"}
-    )
-    mock_client.get_monitor.side_effect = None
-    entry = await start(hass, watch("binary_sensor.leak_a"))
-    await tick(hass, freezer, 6)
-    assert runner(entry).values is not None
-    assert pings(mock_send_ping) == []
 
 
 async def test_z2m_edges(

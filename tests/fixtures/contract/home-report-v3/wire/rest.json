@@ -221,18 +221,26 @@
    "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
    "created_at": "2026-12-14T18:40:00Z",
    "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
-   "claim_result": null
+   "claim_result": null,
+   "legacy_removed": 0,
+   "legacy_paused": 0,
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ]
   },
   {
    "object": "home",
    "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-   "monitor_id": "11111111-2222-4333-8444-555555555500",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
    "platform": "home_assistant",
    "instance_short": "ba7cc1d6",
    "name": "Home",
    "platform_version": "2026.12.1",
    "integration_version": "0.6.0",
-   "state": "active",
+   "state": "waiting_first_report",
    "alive_seconds": 60,
    "silence_seconds": 300,
    "time_zone": "Europe/Vilnius",
@@ -241,8 +249,8 @@
    "digest_time": "08:00",
    "gone_severity": "warning",
    "private": false,
-   "status": "up",
-   "last_report_at": "2026-12-14T18:50:05Z",
+   "status": "unknown",
+   "last_report_at": null,
    "checks_count": 8,
    "problems_count": 0,
    "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
@@ -250,40 +258,24 @@
    "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
    "claim_result": {
     "status": "linked",
-    "linked": [
-     {
-      "key": "leak",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555501"
-     },
-     {
-      "key": "devices_offline",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555502"
-     },
-     {
-      "key": "backups",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555503"
-     },
-     {
-      "key": "watch_3f9a1c2e5b7d",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555504"
-     }
-    ],
-    "resolved_quietly": 1,
-    "not_carried": [
-     {
-      "key": "backups",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555503",
-      "reason": "custom_threshold",
-      "detail": "A failure threshold of 3 on the old Run Failed rule: home checks alert on Home Assistant's own verdict."
-     }
-    ],
+    "linked": [],
+    "resolved_quietly": 0,
+    "not_carried": [],
     "blocked": []
-   }
+   },
+   "legacy_removed": 7,
+   "legacy_paused": 0,
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ]
   },
   {
    "object": "home",
    "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-   "monitor_id": "11111111-2222-4333-8444-555555555500",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
    "platform": "home_assistant",
    "instance_short": "ba7cc1d6",
    "name": "Home",
@@ -306,12 +298,20 @@
    "created_at": "2026-12-14T18:40:00Z",
    "ping_url": "https://ingest.watchfor.io/p/9b2f6a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
    "claim_result": {
-    "status": "deferred",
+    "status": "linked",
     "linked": [],
     "resolved_quietly": 0,
     "not_carried": [],
     "blocked": []
-   }
+   },
+   "legacy_removed": 0,
+   "legacy_paused": 7,
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ]
   }
  ],
  "home": [
@@ -338,7 +338,13 @@
    "checks_count": 8,
    "problems_count": 0,
    "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-   "created_at": "2026-12-14T18:40:00Z"
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ]
   },
   {
    "object": "home",
@@ -363,7 +369,154 @@
    "checks_count": 8,
    "problems_count": 2,
    "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-   "created_at": "2026-12-14T18:40:00Z"
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ]
+  }
+ ],
+ "home_detail": [
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ],
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 92.3,
+    "disk_free_bytes": 2400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "received_at": "2026-12-14T18:50:05Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": null
+    },
+    "status": "problem",
+    "over_limit": [
+     "disk"
+    ]
+   },
+   "host_unavailable": null
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ],
+   "host": null,
+   "host_unavailable": "no_source"
+  },
+  {
+   "object": "home",
+   "id": "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "monitor_id": "0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21",
+   "platform": "home_assistant",
+   "instance_short": "ba7cc1d6",
+   "name": "Home",
+   "platform_version": "2026.12.1",
+   "integration_version": "0.6.0",
+   "state": "active",
+   "alive_seconds": 60,
+   "silence_seconds": 300,
+   "time_zone": "Europe/Vilnius",
+   "quiet_start": null,
+   "quiet_end": null,
+   "digest_time": "08:00",
+   "gone_severity": "warning",
+   "private": false,
+   "status": "up",
+   "last_report_at": "2026-12-14T18:50:05Z",
+   "checks_count": 8,
+   "problems_count": 0,
+   "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
+   "created_at": "2026-12-14T18:40:00Z",
+   "features": [
+    "alert_route",
+    "check_pending",
+    "homes_own",
+    "host_resources"
+   ],
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 92.3,
+    "disk_free_bytes": 2400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "received_at": "2026-12-14T18:50:05Z",
+    "limits": null,
+    "status": "unknown",
+    "over_limit": []
+   },
+   "host_unavailable": "error"
   }
  ],
  "home_list": [
@@ -393,7 +546,13 @@
      "checks_count": 8,
      "problems_count": 0,
      "dashboard_url": "https://watchfor.io/dashboard/organization/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e",
-     "created_at": "2026-12-14T18:40:00Z"
+     "created_at": "2026-12-14T18:40:00Z",
+     "features": [
+      "alert_route",
+      "check_pending",
+      "homes_own",
+      "host_resources"
+     ]
     }
    ],
    "has_more": false,
@@ -734,16 +893,6 @@
    "qr_url": "https://watchfor.io/api/v1/homes/3c2b1a09-8f7e-4d6c-b5a4-938271605f4e/alert-route/app-qr.png"
   }
  ],
- "home_unmerge_response": [
-  {
-   "restored_monitor_ids": [
-    "11111111-2222-4333-8444-555555555501",
-    "11111111-2222-4333-8444-555555555502",
-    "11111111-2222-4333-8444-555555555503",
-    "11111111-2222-4333-8444-555555555504"
-   ]
-  }
- ],
  "home_pause_request": [
   {},
   {
@@ -778,163 +927,8 @@
   {
    "error": {
     "code": "conflict",
-    "message": "1 of the monitors this install named can't be grouped into the home.",
-    "reason": "claim_blocked"
-   },
-   "claim_result": {
-    "status": "blocked",
-    "linked": [],
-    "resolved_quietly": 0,
-    "not_carried": [],
-    "blocked": [
-     {
-      "key": "leak",
-      "monitor_id": "11111111-2222-4333-8444-555555555501",
-      "reason": "linked_elsewhere"
-     }
-    ]
-   }
-  },
-  {
-   "error": {
-    "code": "conflict",
     "message": "Private mode needs every check named by its key first — send PUT /checks with the private list, then POST again",
     "reason": "checks_not_private"
-   }
-  }
- ],
- "home_claim_preview": [
-  {
-   "claim_result": {
-    "status": "linked",
-    "linked": [
-     {
-      "key": "leak",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555501"
-     },
-     {
-      "key": "devices_offline",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555502"
-     },
-     {
-      "key": "backups",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555503"
-     },
-     {
-      "key": "watch_3f9a1c2e5b7d",
-      "legacy_monitor_id": "11111111-2222-4333-8444-555555555504"
-     }
-    ],
-    "resolved_quietly": 1,
-    "not_carried": [],
-    "blocked": []
-   },
-   "liveness": {
-    "before": {
-     "enabled": true,
-     "severity": "critical",
-     "delivery_mode": "immediate",
-     "contact_group_ids": [
-      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
-     ]
-    },
-    "after": {
-     "enabled": true,
-     "severity": "critical",
-     "delivery_mode": "immediate",
-     "contact_group_ids": [
-      "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
-     ]
-    },
-    "override": false
-   },
-   "checks": [
-    {
-     "key": "leak",
-     "before": {
-      "enabled": true,
-      "severity": "critical",
-      "delivery_mode": "immediate",
-      "contact_group_ids": [
-       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
-      ]
-     },
-     "after": {
-      "enabled": true,
-      "severity": "critical",
-      "delivery_mode": "immediate",
-      "contact_group_ids": [
-       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01"
-      ]
-     },
-     "override": false
-    },
-    {
-     "key": "batteries_low",
-     "before": {
-      "enabled": true,
-      "severity": "warning",
-      "delivery_mode": "immediate",
-      "contact_group_ids": [
-       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
-       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
-      ]
-     },
-     "after": {
-      "enabled": true,
-      "severity": "warning",
-      "delivery_mode": "immediate",
-      "contact_group_ids": [
-       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01",
-       "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee02"
-      ]
-     },
-     "override": true
-    }
-   ]
-  },
-  {
-   "claim_result": {
-    "status": "blocked",
-    "linked": [],
-    "resolved_quietly": 0,
-    "not_carried": [],
-    "blocked": [
-     {
-      "key": null,
-      "monitor_id": "11111111-2222-4333-8444-555555555500",
-      "reason": "wrong_instance"
-     },
-     {
-      "key": "backups",
-      "monitor_id": "11111111-2222-4333-8444-555555555503",
-      "reason": "not_found"
-     }
-    ]
-   },
-   "liveness": null,
-   "checks": []
-  }
- ],
- "create_home_blocked": [
-  {
-   "error": {
-    "code": "conflict",
-    "message": "2 of the monitors this install named can't be grouped into the home.",
-    "reason": "claim_blocked"
-   },
-   "claim_result": {
-    "status": "blocked",
-    "linked": [],
-    "resolved_quietly": 0,
-    "not_carried": [],
-    "blocked": [
-     {
-      "key": "leak",
-      "monitor_id": "11111111-2222-4333-8444-555555555501",
-      "reason": "linked_elsewhere"
-     }
-    ]
    }
   }
  ],

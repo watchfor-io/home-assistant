@@ -101,9 +101,7 @@ export const panelStyles = css`
   .xt {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .xs {
     font-size: var(--wf-fs-s);
@@ -196,6 +194,106 @@ export const panelStyles = css`
     width: 16px;
     height: 16px;
     flex: none;
+  }
+  /* 0.7: a limited connection's reason, under a panel's header (where acknowledge and resolve would be). */
+  .ph + .access-note {
+    margin: -2px 0 10px;
+  }
+  /* 0.7, one mode: what the home doesn't send (watches over the check limit, Homes not available yet). */
+  .hh-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text);
+    background: color-mix(in srgb, var(--tone, var(--wf-text)) 10%, transparent);
+  }
+  .hh-note.tone-neutral {
+    --tone: var(--wf-text);
+    background: color-mix(in srgb, var(--wf-text) 6%, transparent);
+  }
+  .hh-note > .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: color-mix(in srgb, var(--tone, var(--wf-text2)) 80%, var(--wf-text));
+  }
+  .hh-note.tone-neutral > .icon {
+    color: var(--wf-text2);
+  }
+  .hh-text {
+    display: grid;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+  .hh-title {
+    font-weight: var(--wf-fw-medium);
+    overflow-wrap: anywhere;
+  }
+  .hh-note.tone-neutral .hh-title {
+    font-weight: normal;
+  }
+  .hh-sub {
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
+  }
+  .hh-note > .btn {
+    flex: none;
+    align-self: center;
+  }
+  /* 0.7: "+2 more" over the limit: a real button (Tab, Enter), its names in a tooltip on hover, focus or click. */
+  .more-wrap {
+    position: relative;
+    display: inline-block;
+  }
+  .more-names {
+    font: inherit;
+    color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+    border-radius: 4px;
+  }
+  .more-names:focus-visible {
+    outline: 2px solid var(--wf-primary);
+    outline-offset: 2px;
+  }
+  .more-wrap .tip {
+    display: none;
+    position: absolute;
+    z-index: 3;
+    inset-inline-start: 0;
+    bottom: calc(100% + 6px);
+    width: max-content;
+    max-width: min(260px, 70vw);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: var(--wf-fs-s);
+    line-height: 1.35;
+    /* Inverted, so it stands out on the card in light and dark alike. */
+    color: var(--card-background-color, #fff);
+    background: var(--wf-text);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 28%);
+    overflow-wrap: anywhere;
+    transform: translateX(var(--tip-shift, 0px));
+  }
+  /* No room above (phone width: the note's title is right there): below the button. */
+  .more-wrap .tip.below {
+    bottom: auto;
+    top: calc(100% + 6px);
+  }
+  .more-wrap:hover .tip,
+  .more-names:focus-visible + .tip,
+  .more-names[aria-expanded="true"] + .tip {
+    display: block;
   }
   .empty .add-int {
     margin-top: 10px;
@@ -683,16 +781,12 @@ export const panelStyles = css`
   .r-name {
     font-size: var(--wf-fs-m);
     font-weight: var(--wf-fw-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .r-sub {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .r-kind {
     font-size: 11px;
@@ -748,9 +842,7 @@ export const panelStyles = css`
     height: 14px;
   }
   .k-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .k-value {
     font-size: 18px;
@@ -762,15 +854,11 @@ export const panelStyles = css`
   .kpi.tone-warning .k-value {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
   }
+  /* 0.7: never cut off: "Device health: 123 offline · 41 low batteries" wraps as far as it needs. */
   .k-sub {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
     line-height: 1.35;
-    max-height: 2.7em;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
     overflow-wrap: anywhere;
   }
   .active-filter {
@@ -818,17 +906,13 @@ export const panelStyles = css`
   .att-name {
     font-size: var(--wf-fs-m);
     font-weight: var(--wf-fw-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
+  /* 0.7: never cut: the line wraps whole. */
   .att-sum {
     font-size: var(--wf-fs-s);
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .since {
     font-size: var(--wf-fs-s);
@@ -1019,13 +1103,18 @@ export const panelStyles = css`
     grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
     gap: 8px;
   }
+  /* QA: icon and words side by side; an incident's chip on its own line across the whole tile (under the icon too),
+     so "Not acknowledged" or "Niepotwierdzony" has room and never breaks inside a word. */
   .wtile {
     width: 100%;
     height: 100%;
     min-height: 60px;
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 10px;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 6px;
     padding: 10px;
     border-radius: 12px;
     border: 1px solid var(--wf-divider);
@@ -1050,31 +1139,35 @@ export const panelStyles = css`
     min-width: 0;
     display: grid;
   }
+  /* 0.7: a watch's name wraps whole, never cut ("Haushaltsgerät meldet ein Problem", translated names are longer). */
   .wn {
     font-size: var(--wf-fs-s);
     font-weight: var(--wf-fw-medium);
     line-height: 1.3;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: break-word;
+    min-width: 0;
   }
+  /* 0.7: never cut off ("23 devices offline · 3 l…"): the tile's short form, wrapped as far as it needs. */
   .ws {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
-  /* 0.6.5: why there is no verdict yet ends in when: two lines rather than losing the time. */
+  /* 0.6.5: why there is no verdict yet ends in when: wrapped rather than losing the time. */
   .ws.pend {
     white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
   }
   .wtile.tone-error .ws {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
+  }
+  /* 0.7: phone width, where a long line (German) makes one tile of a row much taller: every tile's icon and words
+     start at the top, so the row reads as one line of tiles, not two centred at different heights. */
+  @container (max-width: 520px) {
+    .wtile {
+      align-items: start;
+      align-content: start;
+    }
   }
 
   /* ---------------- monitors ---------------- */
@@ -1156,21 +1249,18 @@ export const panelStyles = css`
     position: relative;
     z-index: 1;
   }
+  /* 0.7 QA: a monitor's name and line wrap whole, never "Test Home · Home Assist…". */
   .mt-name {
     font-size: var(--wf-fs-s);
     font-weight: var(--wf-fw-medium);
     line-height: 1.35;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .mt-meta {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
     font-variant-numeric: tabular-nums;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .mtile.att .mt-meta {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
@@ -1313,21 +1403,18 @@ export const panelStyles = css`
     min-width: 0;
     display: grid;
   }
+  /* 0.7 QA: a server's or a certificate's name and line wrap whole, never cut. */
   .h-name,
   .c-name {
     font-size: var(--wf-fs-m);
     font-weight: var(--wf-fw-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .h-sub,
   .c-sub {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .h-bars {
     display: flex;
@@ -1501,14 +1588,6 @@ export const panelStyles = css`
   .inc-why {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
   }
-  /* Recovering: the reason that opened it stays readable, the note says what happens now. */
-  .inc-row.tone-success .inc-why {
-    color: var(--wf-text2);
-  }
-  .inc-note {
-    font-size: var(--wf-fs-s);
-    color: color-mix(in srgb, var(--tone) 70%, var(--wf-text));
-  }
   .inc-side {
     display: flex;
     align-items: center;
@@ -1519,21 +1598,23 @@ export const panelStyles = css`
   .chip.inc .inc-state {
     font-weight: 400;
   }
+  /* QA: an incident's chip wraps whole ("Incident open · Not acknowledged"), never "Acknowledg…". */
   .chip.inc {
     max-width: 100%;
     min-width: 0;
+    white-space: normal;
+    border-radius: 10px;
   }
+  /* A word breaks only when nothing else fits ("anywhere" let the chip shrink and split "Acknowledge|d"). */
   .chip.inc .ct {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
   .chip.inc .icon {
     flex: none;
   }
   .wi {
-    margin-top: 4px;
+    grid-column: 1 / -1;
     display: flex;
     min-width: 0;
   }
@@ -1623,9 +1704,31 @@ export const panelStyles = css`
     .kpi {
       padding: 10px 12px;
     }
-    .since,
     .mt-side .ti {
       display: none;
+    }
+    /* QA: a narrow row keeps its "since" (under the summary) and its chevron on the row. */
+    .att-hit {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: 12px;
+      row-gap: 2px;
+    }
+    .att-hit .status-icon {
+      grid-row: 1 / span 2;
+    }
+    .att-hit .att-text {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .att-hit .since {
+      grid-column: 2;
+      grid-row: 2;
+      white-space: normal;
+    }
+    .att-hit .chev {
+      grid-column: 3;
+      grid-row: 1 / span 2;
     }
     .c-head {
       display: none;
@@ -1654,18 +1757,6 @@ export const panelStyles = css`
     }
     .inc-side {
       width: 100%;
-    }
-    .att-main {
-      flex-wrap: wrap;
-    }
-    .att-hit {
-      flex-basis: 100%;
-    }
-    .att-actions {
-      width: 100%;
-      justify-content: flex-end;
-      margin-top: -8px;
-      padding-bottom: 6px;
     }
     .dev-list,
     .still {

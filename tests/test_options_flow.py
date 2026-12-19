@@ -12,22 +12,14 @@ from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.watchfor.api import (
-    WatchForConnectionError,
-    WatchForForbiddenError,
-    WatchForNotFoundError,
-)
 from custom_components.watchfor.auth import OAuthUnavailableError
-from custom_components.watchfor.const import CONF_HEARTBEATS
 
 from .conftest import (
     CUSTOM_WATCH,
-    HEARTBEATS,
-    PING_BASE,
+    HOME_ID,
     WATCH_ID,
     WATCH_KEY,
     MockClient,
-    entry_data,
     entry_options,
     make_config_entry,
     make_identity,
@@ -61,6 +53,13 @@ async def _configure(
 
 def _schema(result: ConfigFlowResult) -> dict[str, Any]:
     return {str(key): key for key in result["data_schema"].schema}
+
+
+def _checks(mock_client: MockClient) -> dict[str, str]:
+    """The home's checks as last sent to WatchFor (key → name)."""
+    home_id, checks = mock_client.put_home_checks.await_args.args
+    assert home_id == HOME_ID
+    return {c["key"]: c["name"] for c in checks}
 
 
 async def _finish(hass: HomeAssistant, result: ConfigFlowResult) -> ConfigFlowResult:
@@ -210,13 +209,12 @@ async def test_add_watch_conditions(
     stored: dict[str, Any],
     preview: str,
 ) -> None:
-    """Every condition asks for its own details and creates a heartbeat."""
+    """Every condition asks for its own details; the watch joins the home."""
     hass.states.async_set(
         "sensor.garage_temperature",
         "20",
         {"friendly_name": "Garage temperature", "unit_of_measurement": "°C"},
     )
-    mock_client.create_heartbeat.reset_mock()
     result = await _open(hass, init_integration, "add_watch")
     result = await _configure(
         hass,
@@ -252,8 +250,10 @@ async def test_add_watch_conditions(
     assert new["target"] == {"entity_id": ["sensor.garage_temperature"]}
     for key, value in stored.items():
         assert new[key] == value
-    assert f"watch_{new['id']}" in init_integration.data[CONF_HEARTBEATS]
-    mock_client.create_heartbeat.assert_awaited_once()
+    # One of the home's checks now; never a monitor of its own.
+    assert _checks(mock_client)[f"watch_{new['id']}"] == "Garage"
+    mock_client.create_monitor.assert_not_called()
+    assert "heartbeats" not in init_integration.data
     assert init_integration.state is ConfigEntryState.LOADED
 
 
@@ -291,7 +291,7 @@ async def test_add_happens_by_watch(
     extra: tuple[str, dict[str, Any]] | None,
     preview: str,
 ) -> None:
-    """'Happens by' needs no target and becomes a cron heartbeat."""
+    """'Happens by' needs no target; Home Assistant judges its deadline."""
     result = await _open(hass, init_integration, "add_watch")
     result = await _configure(
         hass, result, {"name": "Morning routine", "condition": "happens_by"}
@@ -310,14 +310,12 @@ async def test_add_happens_by_watch(
         result = await _configure(hass, result, extra[1])
     assert result["step_id"] == "watch_confirm"
     assert result["description_placeholders"]["preview"] == preview
-    mock_client.create_heartbeat.reset_mock()
     await _finish(hass, await _configure(hass, result, {}))
     new = init_integration.options["watches"][-1]
     assert new["deadline"] == details["deadline"][:5]
     assert new["trigger"] == details["trigger"]
-    kwargs = mock_client.create_heartbeat.await_args.kwargs
-    hour, minute = details["deadline"][:5].split(":")
-    assert kwargs["cron_expression"] == f"{int(minute)} {int(hour)} * * *"
+    assert f"watch_{new['id']}" in _checks(mock_client)
+    mock_client.create_monitor.assert_not_called()
 
 
 async def test_door_watch_picks_real_states(
@@ -483,50 +481,13 @@ async def test_add_watch_integration_only(
     assert init_integration.options["watches"][-1]["integration"] == "zha"
 
 
-@pytest.mark.parametrize(
-    ("error", "expected"),
-    [
-        (WatchForForbiddenError("Plan limit reached: upgrade"), "plan_limit"),
-        (WatchForForbiddenError("Key is read-only (scope)"), "forbidden"),
-        (WatchForConnectionError("down"), "cannot_connect"),
-    ],
-)
-async def test_add_watch_errors(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    mock_client: MockClient,
-    error: Exception,
-    expected: str,
-) -> None:
-    """WatchFor refusing the monitor keeps the confirm form open."""
-    result = await _open(hass, init_integration, "add_watch")
-    result = await _configure(
-        hass,
-        result,
-        {
-            "name": "Door",
-            "target": {"entity_id": ["binary_sensor.door"]},
-            "condition": "state_is",
-        },
-    )
-    result = await _configure(
-        hass, result, {"state": "on", "for_minutes": 0, "severity": "warning"}
-    )
-    mock_client.create_heartbeat.side_effect = error
-    result = await _configure(hass, result, {})
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "watch_confirm"
-    assert result["errors"] == {"base": expected}
-    assert len(init_integration.options["watches"]) == 1
-
-
 async def test_add_watch_read_only(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: Any,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """A read-only key saves the watch but creates no monitor."""
+    """A read-only key saves the watch; WatchFor isn't told (no home writes)."""
     mock_client.get_me.return_value = make_identity(scope="read")
     await setup_entry(hass, mock_config_entry)
     result = await _open(hass, mock_config_entry, "add_watch")
@@ -541,9 +502,9 @@ async def test_add_watch_read_only(
     )
     result = await _configure(hass, result, {"for_minutes": 5, "severity": "warning"})
     await _finish(hass, await _configure(hass, result, {}))
-    mock_client.create_heartbeat.assert_not_called()
     assert len(mock_config_entry.options["watches"]) == 2
-    assert set(mock_config_entry.data[CONF_HEARTBEATS]) == set(HEARTBEATS)
+    mock_client.create_monitor.assert_not_called()
+    mock_client.put_home_checks.assert_not_called()
 
 
 # ------------------------------------------------------------ manage watches
@@ -552,7 +513,7 @@ async def test_add_watch_read_only(
 async def test_edit_watch(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MockClient
 ) -> None:
-    """Editing changes the watch and its WatchFor monitor in place."""
+    """Editing changes the watch in place: same check key, new name."""
     result = await _open(hass, init_integration, "manage_watches")
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "manage_watches"
@@ -580,7 +541,6 @@ async def test_edit_watch(
     result = await _configure(
         hass, result, {"above_value": "-15", "for_minutes": 10, "severity": "critical"}
     )
-    mock_client.create_heartbeat.reset_mock()
     await _finish(hass, await _configure(hass, result, {}))
 
     watches = init_integration.options["watches"]
@@ -588,124 +548,44 @@ async def test_edit_watch(
     assert watches[0]["id"] == WATCH_ID
     assert watches[0]["name"] == "Freezer (chest)"
     assert watches[0]["value"] == "-15"
-    # Changed in place: same monitor (history, routing, ping URL) kept.
-    mock_client.delete_monitor.assert_not_called()
-    mock_client.create_heartbeat.assert_not_called()
-    monitor_id, body = mock_client.update_monitor.await_args.args
-    assert monitor_id == f"hb_{WATCH_KEY}"
-    assert body["name"] == "test home · Freezer (chest)"
-    assert body["config"]["scheduleMode"] == "period"
-    assert "-15" in body["description"]
-    ref = init_integration.data[CONF_HEARTBEATS][WATCH_KEY]
-    assert ref["monitor_id"] == f"hb_{WATCH_KEY}"
-    assert ref["ping_url"] == f"{PING_BASE}secret-token-{WATCH_KEY}"
-    updates = [c.args[1:] for c in mock_client.update_alert_rule.await_args_list]
-    assert ("r_failed", {"severity": "critical"}) in updates
+    # Changed in place: the same check (history and rules in WatchFor kept).
+    assert watches[0]["check_key"] == WATCH_KEY
+    assert _checks(mock_client)[WATCH_KEY] == "Freezer (chest)"
+    mock_client.update_monitor.assert_not_called()
+    mock_client.create_monitor.assert_not_called()
 
 
-async def test_edit_watch_whose_monitor_was_deleted(
+async def test_remove_watch(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MockClient
 ) -> None:
-    """If the monitor is gone in WatchFor, a new one is created instead."""
-    mock_client.update_monitor.side_effect = WatchForNotFoundError("gone")
+    """Removing a watch drops its check from the home (no monitor to remove)."""
     result = await _open(hass, init_integration, "manage_watches")
-    result = await _configure(hass, result, {"watch": WATCH_ID, "action": "edit"})
-    result = await _configure(
-        hass,
-        result,
-        {"name": "Freezer", "target": CUSTOM_WATCH["target"], "condition": "above"},
-    )
-    result = await _configure(
-        hass, result, {"above_value": "-12", "for_minutes": 0, "severity": "warning"}
-    )
-    mock_client.create_heartbeat.reset_mock()
-    await _finish(hass, await _configure(hass, result, {}))
-    mock_client.create_heartbeat.assert_awaited_once()
-    mock_client.delete_monitor.assert_not_called()
-    assert init_integration.data[CONF_HEARTBEATS][WATCH_KEY]["monitor_id"] != (
-        f"hb_{WATCH_KEY}"
-    )
-
-
-@pytest.mark.parametrize(
-    ("action", "deleted", "paused"),
-    [
-        ("remove_delete", 1, 0),
-        ("remove_pause", 0, 1),
-        ("remove_keep", 0, 0),
-    ],
-)
-async def test_remove_watch(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    mock_client: MockClient,
-    action: str,
-    deleted: int,
-    paused: int,
-) -> None:
-    """Removing a watch deletes, pauses or keeps its WatchFor monitor."""
-    result = await _open(hass, init_integration, "manage_watches")
+    action = result["data_schema"].schema[_schema(result)["action"]]
+    assert action.config["options"] == ["edit", "fix_sensors", "remove"]
     await _finish(
-        hass, await _configure(hass, result, {"watch": WATCH_ID, "action": action})
+        hass, await _configure(hass, result, {"watch": WATCH_ID, "action": "remove"})
     )
     assert init_integration.options["watches"] == []
-    assert WATCH_KEY not in init_integration.data[CONF_HEARTBEATS]
-    assert mock_client.delete_monitor.await_count == deleted
-    assert mock_client.pause_monitor.await_count == paused
-    # 0.6.1: a monitor that stays is remembered (private mode renames it).
-    removed = init_integration.data.get("removed_monitors") or {}
-    if deleted:
-        assert removed == {}
-    else:
-        names = removed[f"hb_{WATCH_KEY}"]
-        assert names["private"] == "Home · Watch 1"
-        assert names["standard"].endswith("· Freezer")
-
-
-async def test_remove_watch_without_monitor(
-    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: Any
-) -> None:
-    """A watch whose monitor was never created is simply dropped."""
-    mock_client.get_me.return_value = make_identity(scope="read")
-    heartbeats = {k: v for k, v in HEARTBEATS.items() if k != WATCH_KEY}
-    mock_config_entry = await setup_entry(
-        hass, make_config_entry(data=entry_data(heartbeats=heartbeats))
-    )
-    result = await _open(hass, mock_config_entry, "manage_watches")
-    await _finish(
-        hass,
-        await _configure(hass, result, {"watch": WATCH_ID, "action": "remove_delete"}),
-    )
+    assert WATCH_KEY not in _checks(mock_client)
     mock_client.delete_monitor.assert_not_called()
-    assert mock_config_entry.options["watches"] == []
+    mock_client.pause_monitor.assert_not_called()
+    assert "removed_monitors" not in init_integration.data
 
 
 # ------------------------------------------------------------------- presets
 
 
-@pytest.mark.parametrize(
-    ("mode", "deleted", "paused"),
-    [
-        ("remove_delete", 2, 0),
-        ("remove_pause", 0, 2),
-        ("remove_keep", 0, 0),
-    ],
-)
 async def test_presets_off(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    mock_client: MockClient,
-    mode: str,
-    deleted: int,
-    paused: int,
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MockClient
 ) -> None:
-    """Turning presets off removes their monitors as chosen."""
+    """Turning presets off drops their checks from the home."""
     result = await _open(hass, init_integration, "presets")
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "presets"
     schema = _schema(result)
     assert schema["alive"].default() is True
-    assert schema["remove_mode"].default() == "remove_delete"
+    # 0.7: nothing to remove in WatchFor, so no "when you turn one off".
+    assert "remove_mode" not in schema
     result = await _configure(
         hass,
         result,
@@ -714,7 +594,6 @@ async def test_presets_off(
             "backups": False,
             "device_health": True,
             "system_health": False,
-            "remove_mode": mode,
         },
     )
     await _finish(hass, result)
@@ -724,42 +603,30 @@ async def test_presets_off(
         "device_health": True,
         "system_health": False,
     }
-    heartbeats = init_integration.data[CONF_HEARTBEATS]
-    assert "backups" not in heartbeats
-    removed = init_integration.data.get("removed_monitors") or {}
-    # Both presets turned off in one step are remembered (kept or paused).
-    assert ("hb_backups" in removed) is (mode != "remove_delete")
-    assert len(removed) == (0 if mode == "remove_delete" else 2)
-    assert "system_health" not in heartbeats
-    assert mock_client.delete_monitor.await_count == deleted
-    assert mock_client.pause_monitor.await_count == paused
+    checks = _checks(mock_client)
+    assert "backups" not in checks
+    assert "system_health" not in checks
+    assert "devices_offline" in checks
+    mock_client.delete_monitor.assert_not_called()
+    mock_client.pause_monitor.assert_not_called()
+    assert "removed_monitors" not in init_integration.data
 
 
-async def test_presets_on_provisions(
+async def test_presets_on(
     hass: HomeAssistant, mock_client: MockClient, mock_send_ping: Any
 ) -> None:
-    """Turning a preset on creates its monitor when the entry reloads."""
+    """Turning a preset on adds its check to the home when the entry reloads."""
     presets = {
         "alive": True,
         "backups": False,
         "device_health": False,
         "system_health": False,
     }
-    heartbeats = {
-        k: v
-        for k, v in HEARTBEATS.items()
-        if k not in ("backups", "device_health", "system_health")
-    }
     mock_config_entry = await setup_entry(
-        hass,
-        make_config_entry(
-            data=entry_data(heartbeats=heartbeats),
-            options=entry_options(presets=presets),
-        ),
+        hass, make_config_entry(options=entry_options(presets=presets))
     )
     result = await _open(hass, mock_config_entry, "presets")
     assert _schema(result)["backups"].default() is False
-    mock_client.create_heartbeat.reset_mock()
     await _finish(
         hass,
         await _configure(
@@ -770,13 +637,12 @@ async def test_presets_on_provisions(
                 "backups": True,
                 "device_health": False,
                 "system_health": False,
-                "remove_mode": "remove_delete",
             },
         ),
     )
     assert mock_config_entry.options["presets"]["backups"] is True
-    assert "backups" in mock_config_entry.data[CONF_HEARTBEATS]
-    mock_client.create_heartbeat.assert_awaited_once()
+    assert "backups" in _checks(mock_client)
+    mock_client.create_monitor.assert_not_called()
 
 
 # ------------------------------------------------------------------ monitors
@@ -827,9 +693,13 @@ async def test_advanced(hass: HomeAssistant, init_integration: MockConfigEntry) 
     schema = _schema(result)
     assert schema["poll_interval"].default() == 60
     assert schema["remove_mode"].default() == "delete"
+    # 0.7: the home's silence is WatchFor's; sensor groups are gone.
+    assert "silence_minutes" not in schema
+    assert "send_entity_ids" not in schema
+    # Where the home's own settings live now.
+    assert "alerting" in result["description_placeholders"]["home_note"]
     user_input = {
         "poll_interval": 120,
-        "silence_minutes": 10,
         "restart_grace_minutes": 20,
         "unavailable_minutes": 30,
         "include_unknown": True,

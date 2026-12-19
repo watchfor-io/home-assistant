@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 import json
+import math
 import re
 from typing import Any, Final
 
@@ -78,6 +79,20 @@ STATUS_PAUSED: Final = "paused"
 STATUS_UNKNOWN: Final = "unknown"
 STATUSES: Final = (STATUS_OK, STATUS_PROBLEM, STATUS_PAUSED, STATUS_UNKNOWN)
 
+# Why a check is unknown (v3.2, README §2.7): fixed words, kept in private mode.
+PENDING_STARTING: Final = "starting"
+PENDING_REASONS: Final = (
+    PENDING_STARTING,
+    "first_check",
+    "waiting_for_sensor",
+    "not_seen_yet",
+    "sensors_unavailable",
+    "nothing_to_check",
+    "sensors_gone",
+    "schedule",
+    "zigbee_waiting",
+)
+
 ORIGIN_PRESET: Final = "preset"
 ORIGIN_WATCH: Final = "watch"
 CAUSE_SENSORS_GONE: Final = "sensors_gone"
@@ -121,6 +136,10 @@ PRIVATE_ITEM_KINDS: Final = (
     "coordinator",
     "device_offline",
     "event_missing",
+    "host_cpu",
+    "host_database",
+    "host_disk",
+    "host_memory",
     "integration_failed",
     "low_battery",
     "repair",
@@ -479,6 +498,10 @@ class Check:
     items: tuple[Item, ...] = ()
     # The watch itself left items out (more than it lists).
     truncated: bool = False
+    # Why an unknown check is unknown (v3.2, README §2.7): one of
+    # PENDING_REASONS; ``pending_until`` only with "starting".
+    pending: str = ""
+    pending_until: datetime | None = None
 
     @property
     def valid(self) -> bool:
@@ -519,6 +542,117 @@ class Source:
             result["language"] = self.language
         if self.private:
             result["private"] = True
+        return result
+
+
+# --------------------------------------------------------------------- host
+
+# v3.2 (README §2.5): the machine Home Assistant runs on.
+HOST_SOURCES: Final = ("supervisor", "psutil")
+HOST_UNAVAILABLE: Final = ("no_source", "permission", "error")
+# A sample older than this (or taken after ``sent_at``) is never sent.
+HOST_SENDER_MAX_AGE_SECONDS: Final = 600
+HOST_MAX_BYTES: Final = 9_007_199_254_740_991
+HOST_FOR_MAX_SECONDS: Final = 86_400
+
+
+def host_pct(value: float) -> float | int:
+    """A percentage as sent: 0–100, one decimal, whole numbers without ``.0``."""
+    rounded = round(min(max(float(value), 0.0), 100.0), 1)
+    return int(rounded) if rounded.is_integer() else rounded
+
+
+def _host_bytes(value: float, low: int = 0) -> int:
+    return min(max(int(value), low), HOST_MAX_BYTES)
+
+
+@dataclass(frozen=True, slots=True)
+class HostLimits:
+    """The limits Home Assistant judges the readings against (``host.limits``).
+
+    CPU and memory are a problem at or above their % held ``*_for_s``
+    seconds; the disk at or above its % or with less than
+    ``disk_free_min_bytes`` free (0: off); the database above
+    ``db_max_bytes`` (None: off).
+    """
+
+    cpu_pct: float = 90
+    cpu_for_s: int = 900
+    mem_pct: float = 90
+    mem_for_s: int = 900
+    disk_pct: float = 90
+    disk_free_min_bytes: int = 2 * 1024**3
+    db_max_bytes: int | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """``host.limits`` as sent (minimal number forms)."""
+        result: dict[str, Any] = {
+            "cpu_pct": host_pct(self.cpu_pct),
+            "cpu_for_s": min(max(int(self.cpu_for_s), 0), HOST_FOR_MAX_SECONDS),
+            "mem_pct": host_pct(self.mem_pct),
+            "mem_for_s": min(max(int(self.mem_for_s), 0), HOST_FOR_MAX_SECONDS),
+            "disk_pct": host_pct(self.disk_pct),
+            "disk_free_min_bytes": _host_bytes(self.disk_free_min_bytes),
+        }
+        if self.db_max_bytes is not None and self.db_max_bytes >= 1:
+            result["db_max_bytes"] = _host_bytes(self.db_max_bytes, 1)
+        return result
+
+
+@dataclass(frozen=True, slots=True)
+class HostReading:
+    """One reading of CPU, memory, disk and database size (``host``)."""
+
+    cpu_pct: float
+    mem_pct: float
+    disk_pct: float
+    disk_free_bytes: int
+    disk_total_bytes: int
+    mem_used_bytes: int
+    mem_total_bytes: int
+    source: str
+    sampled_at: datetime
+    db_bytes: int | None = None
+    limits: HostLimits | None = None
+
+    def as_dict(self) -> dict[str, Any] | None:
+        """``host`` as sent; None when it can't be (receivers drop it whole).
+
+        Also None with a value that isn't a finite number (NaN is not JSON).
+        """
+        numbers = (
+            self.cpu_pct,
+            self.mem_pct,
+            self.disk_pct,
+            self.disk_free_bytes,
+            self.disk_total_bytes,
+            self.mem_used_bytes,
+            self.mem_total_bytes,
+            0 if self.db_bytes is None else self.db_bytes,
+        )
+        if not all(math.isfinite(v) for v in numbers):
+            return None
+        free = _host_bytes(self.disk_free_bytes)
+        total = _host_bytes(self.disk_total_bytes, 1)
+        used = _host_bytes(self.mem_used_bytes)
+        memory = _host_bytes(self.mem_total_bytes, 1)
+        if self.source not in HOST_SOURCES or free > total or used > memory:
+            return None
+        result: dict[str, Any] = {
+            "cpu_pct": host_pct(self.cpu_pct),
+            "mem_pct": host_pct(self.mem_pct),
+            "disk_pct": host_pct(self.disk_pct),
+            "disk_free_bytes": free,
+            "disk_total_bytes": total,
+            "mem_used_bytes": used,
+            "mem_total_bytes": memory,
+        }
+        if self.db_bytes is not None:
+            result["db_bytes"] = _host_bytes(self.db_bytes)
+        result["source"] = self.source
+        result["sampled_at"] = iso_time(self.sampled_at)
+        if self.limits is not None:
+            result["limits"] = self.limits.as_dict()
         return result
 
 
@@ -568,6 +702,10 @@ def _check_dict(check: Check, *, private: bool = False) -> dict[str, Any]:
     if name:
         data["name"] = name
     data["status"] = check.status
+    if check.status == STATUS_UNKNOWN and check.pending in PENDING_REASONS:
+        data["pending"] = check.pending
+        if check.pending == PENDING_STARTING and check.pending_until is not None:
+            data["pending_until"] = iso_time(check.pending_until)
     if check.since is not None:
         data["since"] = iso_time(check.since)
     if not private and (summary := clean_text(check.summary, CHECK_SUMMARY_MAX)):
@@ -634,7 +772,8 @@ def trim_home_report(report: dict[str, Any], limit: int = MAX_BYTES) -> dict[str
     items each (not-OK items first). Then, only while too large and measured
     after every removal: the last OK item of the check with the most (ties:
     the later check), then not-OK items the same way, then names (last check
-    first), then summary/since/fix_url, then counts/origin/severity/the
+    first), then the ``host`` block (or ``host_unavailable``), then
+    summary/since/fix_url, then counts/origin/severity/pending_until/the
     episode's summary/an empty items list, then the episode, and only for a
     pathological report the last checks. A verdict is never trimmed. Keys
     the trimmer adds go at the end of their object.
@@ -691,7 +830,7 @@ def trim_home_report(report: dict[str, Any], limit: int = MAX_BYTES) -> dict[str
             check.pop(key, None)
 
     def drop_extras(check: dict[str, Any]) -> None:
-        for key in ("counts", "origin", "severity"):
+        for key in ("counts", "origin", "severity", "pending_until"):
             check.pop(key, None)
         if isinstance(last := check.get("last_problem"), dict):
             last.pop("summary", None)
@@ -712,6 +851,16 @@ def trim_home_report(report: dict[str, Any], limit: int = MAX_BYTES) -> dict[str
             if total <= limit:
                 break
             edit(check, partial(step, check))
+        if (
+            step is drop_name
+            and total > limit
+            and ("host" in r or "host_unavailable" in r)
+        ):
+            # v3.2: a reading never outranks a verdict (the host_resources
+            # check keeps its own).
+            r.pop("host", None)
+            r.pop("host_unavailable", None)
+            total = _size(r)
     while total > limit and checks:
         checks.pop()
         r["checks_truncated"] = True
@@ -731,12 +880,16 @@ def build_home_report(
     priority: bool = False,
     interval: int = REFRESH_SECONDS,
     limit: int = MAX_BYTES,
+    host: HostReading | None = None,
+    host_unavailable: str = "",
 ) -> str:
     """The JSON body of a home report, within ``limit`` bytes of UTF-8.
 
     ``boot`` (an id new at every start or load, never reused) and ``seq``
     (counting up within one boot) let WatchFor put reports in order,
-    whatever the clock says.
+    whatever the clock says. ``host`` (the machine's readings) or else
+    ``host_unavailable`` (why there are none) go only while WatchFor lists
+    the ``host_resources`` feature; the caller decides.
     """
     seen: set[str] = set()
     rows: list[dict[str, Any]] = []
@@ -756,5 +909,10 @@ def build_home_report(
         report["priority"] = "safety"
     report["source"] = source.as_dict()
     report["interval"] = int(interval)
+    readings = host.as_dict() if host is not None else None
+    if readings is not None:
+        report["host"] = readings
+    elif host_unavailable in HOST_UNAVAILABLE:
+        report["host_unavailable"] = host_unavailable
     report["checks"] = rows
     return _dumps(trim_home_report(report, limit))

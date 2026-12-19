@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import patch
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -10,15 +11,20 @@ import pytest
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.watchfor.auth import (
+    DISCOVERY_FAILED_TTL_SECONDS,
+    DISCOVERY_TTL_SECONDS,
+    SCOPES_BY_ACCESS,
     STORAGE_KEY,
     OAuthUnavailableError,
     WatchForOAuth2Implementation,
     async_forget_client_id,
     async_get_client_id,
+    async_offers_home_only,
 )
 
 SERVER = "https://watchfor.example"
 REGISTER_URL = f"{SERVER}/api/auth/oauth2/register"
+DISCOVERY_URL = f"{SERVER}/.well-known/oauth-authorization-server"
 MY_REDIRECT = "https://my.home-assistant.io/redirect/oauth"
 
 
@@ -118,3 +124,128 @@ async def test_implementation(hass: HomeAssistant) -> None:
         "resource": f"{SERVER}/api/v1",
         "code_verifier": impl.code_verifier,
     }
+
+
+# --------------------------------------------- 0.7: "Read + this home only"
+
+
+async def test_home_only_client_is_its_own(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    hass_storage: dict[str, Any],
+) -> None:
+    """A client for "this home only" is registered (and kept) on its own.
+
+    It may ask for ``homes:own`` too; the ordinary client never does, so a
+    server without the scope never sees it. Forgetting drops both.
+    """
+    aioclient_mock.post(REGISTER_URL, json={"client_id": "client-abc"})
+    assert await async_get_client_id(hass, SERVER) == "client-abc"
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(REGISTER_URL, json={"client_id": "client-own"})
+    assert await async_get_client_id(hass, SERVER, home_only=True) == "client-own"
+    assert aioclient_mock.mock_calls[0][2]["scope"] == (
+        "read write homes:own offline_access"
+    )
+    assert await async_get_client_id(hass, SERVER, home_only=True) == "client-own"
+    assert aioclient_mock.call_count == 1
+    await hass.async_block_till_done()
+    assert hass_storage[STORAGE_KEY]["data"] == {
+        f"{SERVER}|{MY_REDIRECT}": "client-abc",
+        f"{SERVER}|{MY_REDIRECT}|home_only": "client-own",
+    }
+    await async_forget_client_id(hass, SERVER)
+    await hass.async_block_till_done()
+    assert hass_storage[STORAGE_KEY]["data"] == {}
+
+
+@pytest.mark.parametrize(
+    ("access", "scope"),
+    [
+        ("write", "read write offline_access"),
+        ("home_only", "read homes:own offline_access"),
+        ("read", "read offline_access"),
+    ],
+)
+async def test_implementation_scopes(
+    hass: HomeAssistant, access: str, scope: str
+) -> None:
+    """Each access asks for its own scopes at sign-in."""
+    assert SCOPES_BY_ACCESS[access] == scope
+    impl = WatchForOAuth2Implementation(hass, SERVER, "client-abc", scope)
+    assert impl.extra_authorize_data["scope"] == scope
+
+
+@pytest.mark.parametrize(
+    ("mock_kwargs", "offers"),
+    [
+        ({"json": {"scopes_supported": ["read", "write", "homes:own"]}}, True),
+        ({"json": {"scopes_supported": ["read", "write", "offline_access"]}}, False),
+        ({"json": {"scopes_supported": "homes:own"}}, False),
+        ({"json": ["homes:own"]}, False),
+        ({"status": 404, "json": {"error": "not_found"}}, False),
+        # A redirect is no answer (never followed).
+        ({"status": 302, "headers": {"Location": "https://evil.example/"}}, False),
+    ],
+)
+async def test_offers_home_only(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_kwargs: dict[str, Any],
+    offers: bool,
+) -> None:
+    """The choice shows only where the discovery lists ``homes:own``; kept 1 h."""
+    aioclient_mock.get(DISCOVERY_URL, **mock_kwargs)
+    assert await async_offers_home_only(hass, SERVER) is offers
+    assert await async_offers_home_only(hass, SERVER) is offers
+    assert aioclient_mock.call_count == 1
+    assert aioclient_mock.mock_calls[0][3]["User-Agent"].startswith(
+        "WatchFor-HomeAssistant/"
+    )
+
+
+async def test_offers_home_only_asks_again_after_an_hour(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The answer is kept for an hour, then read again."""
+    aioclient_mock.get(DISCOVERY_URL, json={"scopes_supported": ["read"]})
+    with patch("custom_components.watchfor.auth.time.monotonic", return_value=1000.0):
+        assert await async_offers_home_only(hass, SERVER) is False
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(DISCOVERY_URL, json={"scopes_supported": ["homes:own"]})
+    later = 1000.0 + DISCOVERY_TTL_SECONDS + 1
+    with patch("custom_components.watchfor.auth.time.monotonic", return_value=later):
+        assert await async_offers_home_only(hass, SERVER) is True
+    assert aioclient_mock.call_count == 1
+
+
+@pytest.mark.parametrize(
+    "mock_kwargs",
+    [
+        {"exc": aiohttp.ClientError("refused")},
+        {"exc": TimeoutError()},
+        {"text": "<html>not json</html>"},
+        {"status": 503, "text": "down"},
+    ],
+)
+async def test_offers_home_only_errors_are_kept_10_minutes(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_kwargs: dict[str, Any],
+) -> None:
+    """No answer means no choice now, asked again only after 10 minutes.
+
+    Never a request per options page or setup retry while the server is down.
+    """
+    aioclient_mock.get(DISCOVERY_URL, **mock_kwargs)
+    monotonic = "custom_components.watchfor.auth.time.monotonic"
+    with patch(monotonic, return_value=1000.0):
+        assert await async_offers_home_only(hass, SERVER) is False
+    with patch(monotonic, return_value=1000.0 + DISCOVERY_FAILED_TTL_SECONDS - 1):
+        assert await async_offers_home_only(hass, SERVER) is False
+    assert aioclient_mock.call_count == 1
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(DISCOVERY_URL, json={"scopes_supported": ["homes:own"]})
+    with patch(monotonic, return_value=1000.0 + DISCOVERY_FAILED_TTL_SECONDS + 1):
+        assert await async_offers_home_only(hass, SERVER) is True
+    assert aioclient_mock.call_count == 1

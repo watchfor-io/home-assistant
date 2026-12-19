@@ -205,7 +205,8 @@ async def test_acknowledge_tool(
     allow_changes(hass, init_integration)
     result = await run(hass, tool, {}, hass_admin_user)
     assert result.data["done"] is False
-    assert result.data["ask_the_user"] == "Acknowledge WatchFor incident 101?"
+    # Its name, never a bare number (QA final).
+    assert result.data["ask_the_user"] == "Acknowledge 'API · Status code'?"
     mock_client.acknowledge_incident.assert_not_called()
 
     result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
@@ -217,11 +218,14 @@ async def test_acknowledge_tool(
     }
     mock_client.acknowledge_incident.assert_awaited_once_with(101)
 
-    # An id that Home Assistant does not know is passed on to WatchFor.
+    # An id that Home Assistant does not show is never passed on (0.7: it
+    # may be another home's).
     result = await run(
         hass, tool, {"incident_id": 777, "confirmed": True}, hass_admin_user
     )
-    mock_client.acknowledge_incident.assert_awaited_with(777)
+    assert result.error is True
+    assert result.data == {"done": False, "error": watchfor_llm.NOT_THIS_HOME}
+    mock_client.acknowledge_incident.assert_awaited_once_with(101)
 
     mock_client.acknowledge_incident.side_effect = WatchForError("Already resolved")
     result = await run(
@@ -280,27 +284,36 @@ async def test_maintenance_tool(
     assert result.data["ask_the_user"] == "Silence WatchFor alerts for 240 minutes?"
     mock_client.create_maintenance_window.assert_not_called()
     result = await run(hass, tool, {"minutes": 2, "confirmed": True}, hass_admin_user)
+    # The home's own monitor first, then the monitors shown here.
     assert result.data == {
         "started": [
-            {"minutes": 5, "monitors": 5, "untrusted_text": {"window_id": "mw_new"}}
+            {
+                "minutes": 5,
+                "monitors": 6,
+                "home_covered": True,
+                "untrusted_text": {"window_id": "mw_new"},
+            }
         ]
     }
     call = mock_client.create_maintenance_window.await_args
     assert call.args == ("test home · Maintenance",)
     assert call.kwargs["description"] == "Started from Home Assistant Assist"
-    assert call.kwargs["monitor_tags"] is None
+    assert call.kwargs["monitor_ids"][0] == "hb_home"
+    assert "monitor_tags" not in call.kwargs
 
+    # No monitors read yet: the home alone (never a tag, never 0 monitors).
     init_integration.runtime_data.coordinator.data = None
     result = await run(
         hass, tool, {"minutes": 5000, "confirmed": True}, hass_admin_user
     )
     assert result.data["started"][0] == {
         "minutes": 240,
-        "monitors": 0,
+        "monitors": 1,
+        "home_covered": True,
         "untrusted_text": {"window_id": "mw_new"},
     }
-    assert mock_client.create_maintenance_window.await_args.kwargs["monitor_tags"] == [
-        "home-assistant"
+    assert mock_client.create_maintenance_window.await_args.kwargs["monitor_ids"] == [
+        "hb_home"
     ]
 
     mock_client.create_maintenance_window.side_effect = WatchForError(
@@ -351,7 +364,10 @@ async def test_starter_package_propose_and_confirm(
     assert "backups" in keys
     assert "leak" in keys
     assert "alive" not in keys
-    assert result.data["free_monitor_slots"] is None
+    # One home, however many watches: no monitor slots to count (0.7).
+    assert "free_monitor_slots" not in result.data
+    assert "monitors_needed" not in result.data
+    assert result.data["note"] == "Nothing was set up. Ask the user to confirm."
     assert entry.options["presets"] == {"alive": True, "backups": False}
 
     with pytest.raises(HomeAssistantError, match="administrator"):
@@ -373,6 +389,7 @@ async def test_starter_package_propose_and_confirm(
         )
     assert result.error is False
     assert result.data["created"] == ["backups", "leak"]
+    assert "this home's checks" in result.data["note"]
     assert entry.options["presets"]["backups"] is True
     assert any(
         w["target"]["entity_id"] == [leak.entity_id] for w in entry.options["watches"]
@@ -389,17 +406,25 @@ async def test_starter_package_limits(
     init_integration: MockConfigEntry,
     hass_admin_user: User,
 ) -> None:
-    """Plan slots and read-only connections are respected."""
+    """A full plan doesn't matter (one home); only a read-only connection stops it."""
     tool = watchfor_llm.StarterPackageTool()
     allow_changes(hass, init_integration)
-    coordinator = init_integration.runtime_data.coordinator
-    coordinator.plan = make_plan(max_monitors=5)
-    result = await run(
-        hass, tool, {"confirmed": True, "keys": ["a", "b"]}, hass_admin_user
-    )
-    assert result.error is True
-    assert "only 0 are free" in result.data["error"]
-    init_integration.runtime_data.can_write = False
+    runtime = init_integration.runtime_data
+    runtime.coordinator.plan = make_plan(max_monitors=5)
+    # "Read + this home only": the watches are the home's, so they may change.
+    runtime.can_write = False
+    runtime.home_only = True
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await run(
+            hass, tool, {"confirmed": True, "keys": ["zigbee"]}, hass_admin_user
+        )
+    assert result.error is False
+    assert result.data["created"] == ["zigbee"]
+    reload.assert_called_once_with(init_integration.entry_id)
+    # Read-only: refused, nothing changed.
+    runtime.home_only = False
+    before = dict(init_integration.options)
     result = await run(hass, tool, {"confirmed": True}, hass_admin_user)
     assert result.error is True
     assert "read-only" in result.data["error"]
+    assert dict(init_integration.options) == before

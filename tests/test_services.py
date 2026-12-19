@@ -25,6 +25,7 @@ from custom_components.watchfor.api import (
 from custom_components.watchfor.const import CONF_ORGANIZATION_ID, DOMAIN
 
 from .conftest import (
+    HOME_MONITOR,
     ORG_ID,
     MockClient,
     entry_data,
@@ -218,15 +219,17 @@ async def test_start_maintenance(
     mock_client: MockClient,
     device_registry: dr.DeviceRegistry,
 ) -> None:
-    """Maintenance for every monitor in Home Assistant, or the chosen ones."""
+    """This home and every monitor in Home Assistant, or the chosen ones."""
     response = await call(hass, "start_maintenance")
     assert response == {
         "window_id": "mw_new",
         "name": "test home · Maintenance",
         "duration_minutes": 30,
-        "monitors": 5,
+        "monitors": 6,
     }
     kwargs = mock_client.create_maintenance_window.await_args.kwargs
+    # The home's own monitor first (never only a tag that misses it).
+    assert kwargs["monitor_ids"][0] == HOME_MONITOR
     assert kwargs["duration_minutes"] == 30
     assert kwargs["monitor_tags"] is None
     assert kwargs["description"] == "Started from Home Assistant"
@@ -248,6 +251,7 @@ async def test_start_maintenance(
     assert call_args.kwargs["monitor_ids"] == ["mon_api", "mon_web"]
 
     init_integration.runtime_data.coordinator.data = None
+    init_integration.runtime_data.heartbeats.home._set_data(monitor_id="")
     response = await call(hass, "start_maintenance", {"monitor_id": []})
     assert response["monitors"] == 0
     kwargs = mock_client.create_maintenance_window.await_args.kwargs
@@ -290,19 +294,25 @@ async def test_complete_maintenance(
     mock_client.complete_maintenance_window.reset_mock()
     hass.config_entries.async_update_entry(
         init_integration,
-        data={**init_integration.data, "home": {"monitor_id": "home_mon"}},
+        data={
+            **init_integration.data,
+            "home": {"monitor_id": "home_mon"},
+            "outside_monitors": ["out_web"],
+        },
     )
     mock_client.list_maintenance_windows.return_value = [
         # This install's: over its home's monitor.
         _window("h", "test home · Home Assistant restart", None, ["home_mon"]),
         # This install's: over one of its monitors (any name).
-        _window("a", "test home · Maintenance", None, ["hb_alive", "mon_web"]),
-        _window("b", "Other", "Started from Home Assistant", ["hb_backups"]),
+        _window("a", "test home · Maintenance", None, ["out_web", "mon_web"]),
+        _window("b", "Other", "Started from Home Assistant", ["home_mon"]),
         # Another install's: the same name and description, other monitors.
         _window("c", "test home · Maintenance", "Started from Home Assistant", ["x"]),
         _window("d", "Home · Maintenance", None, []),
         # Planned in WatchFor over the same monitors: not Home Assistant's.
-        _window("e", "Router firmware", "Planned", ["hb_alive"]),
+        _window("e", "Router firmware", "Planned", ["out_web"]),
+        # An old per-watch monitor (0.6.x): no longer this install's (0.7).
+        _window("f", "Other", "Started from Home Assistant", ["hb_backups"]),
         # Started by tag (no monitor list yet): ours by name and the tag.
         _window("t", "test home · Maintenance", None, [], ["home-assistant"]),
         # By tag, but another install's name, or our note on another's name.

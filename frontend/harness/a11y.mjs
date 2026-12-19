@@ -12,10 +12,49 @@ const browser = await chromium.launch();
 let total = 0;
 // 0.6.5: failing integrations (rows open, Ignore menu open), System health's settings, the Watches dialog, the start grace.
 const V065 = { v2unsaved: "&scenario=owner&variant=sysint", v2sysinc: "&scenario=owner&variant=sysint", v2sysint: "&scenario=owner&variant=sysint", v2sysmenu: "&scenario=owner&variant=sysint", v2system: "&scenario=owner&variant=sysint", v2watches: "&scenario=owner&variant=sysint", v2start: "&scenario=owner&variant=sysint-start" };
-for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)]) {
+// 0.7: the Host tile (OK, a disk over its limit, CPU past it), its dialog, Settings › Host limits (and without a source).
+const V070 = {
+  v2hostok: "&scenario=owner&variant=allok&host=ok",
+  v2hostdisk: "&scenario=owner&variant=allok&host=disk",
+  v2hostdialog: "&scenario=owner&variant=allok&host=cpu",
+  v2hostdenied: "&scenario=owner&variant=allok&host=denied",
+  v2hostlimits: "&scenario=owner&variant=allok&host=disk",
+  v2hostnone: "&scenario=owner&variant=allok&host=none",
+  // 0.7: watches that can't check (the grouped line open), one grey, the picker from Choose sensors.
+  v2cantcheck: "&scenario=owner&variant=cantcheck",
+  v2cantone: "&scenario=owner&variant=cantcheck-one",
+  v2cantpick: "&scenario=owner&variant=cantcheck",
+  v2cantignore: "&scenario=owner&variant=cantcheck",
+  v2homeinc: "&scenario=owner&variant=homeinc-open",
+  v2otherhomes: "&scenario=owner&variant=homeinc-others",
+  // QA batch 1: a home waiting for a slot (its line and links); a Safety watch that can't check before a warning.
+  v2slot: "&scenario=owner&variant=allok&slot=1",
+  v2cantwarn: "&scenario=owner&variant=cantcheck-warn",
+  v2cantgone: "&scenario=owner&variant=cantcheck-gone",
+};
+// 0.7, one mode: watches over the home's check limit, Homes not available, a limited connection (and its Details).
+const V070ONE = {
+  v2overlimit: "&scenario=owner&overlimit=5",
+  v2homesoff: "&scenario=owner&homesoff=1",
+  v2homeonly: "&scenario=owner&variant=unack&access=home_only",
+  v2readonly: "&scenario=owner&variant=unack&access=read",
+  v2homeonlydialog: "&scenario=owner&variant=unack&access=home_only",
+  // Batch 2: a connection that can't add the home; "Home Assistant online" without a home (its Details); System
+  // health's own rows (recorder, restarts, a reboot required); "+2 more" over the limit with its tooltip open.
+  v2homeblocked: "&scenario=owner&homeblocked=1",
+  // Review r35: the home was removed in WatchFor (Repairs offers to add it again).
+  v2homeremoved: "&scenario=owner&homeremoved=1",
+  v2nohomedialog: "&scenario=owner&homesoff=1",
+  v2sysrows: "&scenario=owner&variant=allok&sysrows=1",
+  v2moretip: "&scenario=owner&variant=allok&overlimit=5",
+};
+Object.assign(V065, V070, V070ONE);
+for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2", "v2certs", "v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review", ...Object.keys(V065)].filter((v) => !process.env.VIEWS || process.env.VIEWS.split(",").includes(v))) {
   for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     if (V065[view]) await page.goto(`${base}?view=v2${V065[view]}&theme=${theme}&push=0`);
+    // 0.7: monitor tiles on a limited connection: the lock (focused, as a keyboard reaches it) says why.
+    else if (view === "tileslocked") await page.goto(`${base}?view=tiles&access=home_only&theme=${theme}&push=0`);
     else await page.goto(`${base}?view=${["v2dialog", "v2unack", "v2resolve", "v2settings", "v2abandoned", "v2automate", "v2allclear", "v2leftout", "v2review"].includes(view) ? "v2" : view}${view === "v2allclear" ? "&scenario=owner&variant=allclear-tip" : view === "v2leftout" ? "&scenario=mediaquiet" : ""}${view === "v2review" ? "&scenario=owner&variant=gone050" : view === "v2unack" ? "&scenario=owner&variant=unack" : view === "v2resolve" ? "&scenario=owner&variant=twoinc" : view === "v2abandoned" ? "&scenario=owner&variant=abandoned" : view === "v2settings" || view === "v2automate" ? "&scenario=owner" : ""}&theme=${theme}&push=0`);
     await page.waitForFunction(() => window.__wf?.ready === true);
     await page.waitForTimeout(900);
@@ -82,6 +121,48 @@ for (const view of ["overview", "layouts", "states", "tiles", "v2", "v2certs", "
     if (view === "v2start") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
       await page.waitForTimeout(600);
+    }
+    if (view === "v2hostdialog" || view === "v2hostlimits") {
+      await page.locator("watchfor-panel-card").first().locator("button.host-tile").click();
+      await page.waitForTimeout(500);
+      if (view === "v2hostlimits") {
+        await page.locator("watchfor-panel-card").first().locator("watchfor-host-dialog").getByRole("button", { name: "Change limits" }).click();
+        await page.waitForTimeout(400);
+      }
+    }
+    if (view === "v2cantignore") {
+      await page.locator("watchfor-panel-card").nth(2).locator("li.cant-row").getByRole("button", { name: "Ignore: Bathroom leak sensor" }).click();
+      await page.waitForTimeout(300);
+    }
+    if (view === "v2cantpick") {
+      await page.locator("watchfor-panel-card").nth(2).locator("li.cant-row").getByRole("button", { name: "Choose sensors: Water leak" }).click();
+      await page.waitForTimeout(700);
+    }
+    if (view === "v2hostnone") {
+      await page.locator("watchfor-panel-card").first().getByRole("button", { name: "WatchFor settings" }).click();
+      await page.waitForTimeout(300);
+      await page.locator("watchfor-panel-card").first().locator("watchfor-settings .mi", { hasText: "Host limits" }).click();
+      await page.waitForTimeout(300);
+    }
+    if (view === "v2homeonlydialog") {
+      await page.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first().click();
+      await page.waitForTimeout(500);
+    }
+    if (view === "v2nohomedialog") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "Home Assistant online" }).first().click();
+      await page.waitForTimeout(500);
+    }
+    if (view === "v2sysrows") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
+      await page.waitForTimeout(600);
+    }
+    if (view === "v2moretip") {
+      await page.locator("watchfor-panel-card").nth(2).locator("button.more-names").click();
+      await page.waitForTimeout(200);
+    }
+    if (view === "tileslocked") {
+      await page.locator("watchfor-monitor-card").nth(1).locator(".incident .access-note").focus();
+      await page.waitForTimeout(100);
     }
     if (view === "v2resolve") {
       await page.locator("watchfor-panel-card").nth(1).getByRole("button", { name: /^Resolve: / }).first().click();

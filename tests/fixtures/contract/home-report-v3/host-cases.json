@@ -1,0 +1,871 @@
+{
+ "description": "The host block (README §2.5): each case's body (a valid report without checks around one host block and/or host_unavailable), received at received_at_ms, what receivers keep of the readings (null = dropped) and of host_unavailable (\"\" = none), and the sender issues of that body.",
+ "received_at_ms": 1797274205000,
+ "cases": [
+  {
+   "name": "valid: Supervisor, database size",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": []
+  },
+  {
+   "name": "valid: psutil, no database size, no limits",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"source\":\"psutil\",\"sampled_at\":\"2026-12-14T18:49:58Z\"},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": null,
+    "source": "psutil",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": null
+   },
+   "host_unavailable": "",
+   "sender_issues": []
+  },
+  {
+   "name": "limits without a database limit",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": null
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": []
+  },
+  {
+   "name": "limits at their edges: 0 s, 100 %, a day, nothing free required",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":100,\"cpu_for_s\":0,\"mem_pct\":90,\"mem_for_s\":86400,\"disk_pct\":90,\"disk_free_min_bytes\":0,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 100,
+     "cpu_for_s": 0,
+     "mem_pct": 90,
+     "mem_for_s": 86400,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 0,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": []
+  },
+  {
+   "name": "limits: a percentage over 100: the limits dropped, readings kept",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":100.5,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": null
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "limits: longer than a day: the limits dropped",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":86401,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": null
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "limits: one required field missing: the limits dropped",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": null
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "limits: db_max_bytes 0: only db_max_bytes dropped",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":0}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": null
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "limits: 92.55 and 900.0 (a sender issue): rounded, read",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":92.55,\"cpu_for_s\":900.0,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 92.6,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": null
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_number_form"
+   ]
+  },
+  {
+   "name": "limits an array: dropped",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":[]},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": null
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "limits: an unknown field (a sender issue): ignored",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000,\"swap_pct\":50}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "the limits: 0 % and 100 %, nothing free",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":0,\"mem_pct\":100,\"disk_pct\":100,\"disk_free_bytes\":0,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":8000000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 0,
+    "mem_pct": 100,
+    "disk_pct": 100,
+    "disk_free_bytes": 0,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 8000000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": []
+  },
+  {
+   "name": "free space equals the disk's size",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":0,\"disk_free_bytes\":31000000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 0,
+    "disk_free_bytes": 31000000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": []
+  },
+  {
+   "name": "more than one decimal: rounded half up (a sender issue)",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.345,\"mem_pct\":99.96,\"disk_pct\":0.05,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.3,
+    "mem_pct": 100,
+    "disk_pct": 0.1,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_number_form"
+   ]
+  },
+  {
+   "name": "an integral percentage written 12.0 (a sender issue)",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.0,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_number_form"
+   ]
+  },
+  {
+   "name": "byte counts with an exponent or a fraction (a sender issue)",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":3.1e10,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000.0,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_number_form"
+   ]
+  },
+  {
+   "name": "cpu_pct over 100",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":100.1,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "mem_pct below 0",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":-0.1,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "disk_pct as a string",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":\"63.2\",\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "cpu_pct missing",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "cpu_pct not finite (1e400)",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":1e400,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_number_form",
+    "schema"
+   ]
+  },
+  {
+   "name": "mem_total_bytes 0",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":0,\"mem_total_bytes\":0,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "disk_free_bytes negative",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":-1,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "disk_total_bytes with a fraction",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000.5,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_number_form",
+    "schema"
+   ]
+  },
+  {
+   "name": "disk_total_bytes above 2^53 − 1",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":9007199254740993,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "free space above the disk's size",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":41000000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_inconsistent"
+   ]
+  },
+  {
+   "name": "memory used above memory installed",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":8000000001,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_inconsistent"
+   ]
+  },
+  {
+   "name": "an unknown source",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"glances\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "sampled_at missing",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "sampled_at without an offset",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "sampled 11 min before the report: kept (a sender issue)",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:39:02Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:39:02Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_stale"
+   ]
+  },
+  {
+   "name": "sampled exactly 15 min before receive: kept",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:35:05Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:35:05Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_stale"
+   ]
+  },
+  {
+   "name": "sampled 15 min 1 s before receive: dropped",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:35:04Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_stale"
+   ]
+  },
+  {
+   "name": "sampled after the report was sent: capped at receive (a sender issue)",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:51:00Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:50:05Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_stale"
+   ]
+  },
+  {
+   "name": "a clock 2 h behind: shifted with the report",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797267003123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T16:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:50:00Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": []
+  },
+  {
+   "name": "db_bytes negative: only db_bytes dropped",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":-5,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": null,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "db_bytes as a string: only db_bytes dropped",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":\"1200000000\",\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": null,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "an unknown field: ignored (a sender issue)",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000},\"fan_rpm\":1200},\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "host null",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":null,\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "host an array",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":[],\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "host a string",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":\"busy\",\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "not a v3 report: never read",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v2\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema",
+    "schema_not_literal"
+   ]
+  },
+  {
+   "name": "no readings: no source on this install",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host_unavailable\":\"no_source\",\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "no_source",
+   "sender_issues": []
+  },
+  {
+   "name": "no readings: access refused",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host_unavailable\":\"permission\",\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "permission",
+   "sender_issues": []
+  },
+  {
+   "name": "no readings: reading failed this time",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host_unavailable\":\"error\",\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "error",
+   "sender_issues": []
+  },
+  {
+   "name": "no readings: an unknown reason is no reason",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host_unavailable\":\"offline\",\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "host and host_unavailable (a sender issue): the readings win",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":12.4,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"host_unavailable\":\"error\",\"checks\":[]}",
+   "host": {
+    "cpu_pct": 12.4,
+    "mem_pct": 41.3,
+    "disk_pct": 63.2,
+    "disk_free_bytes": 11400000000,
+    "disk_total_bytes": 31000000000,
+    "mem_used_bytes": 3300000000,
+    "mem_total_bytes": 8000000000,
+    "db_bytes": 1200000000,
+    "source": "supervisor",
+    "sampled_at": "2026-12-14T18:49:58Z",
+    "limits": {
+     "cpu_pct": 90,
+     "cpu_for_s": 900,
+     "mem_pct": 90,
+     "mem_for_s": 900,
+     "disk_pct": 90,
+     "disk_free_min_bytes": 2000000000,
+     "db_max_bytes": 5000000000
+    }
+   },
+   "host_unavailable": "",
+   "sender_issues": [
+    "host_with_unavailable"
+   ]
+  },
+  {
+   "name": "an invalid host and host_unavailable: neither",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v3\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host\":{\"cpu_pct\":101,\"mem_pct\":41.3,\"disk_pct\":63.2,\"disk_free_bytes\":11400000000,\"disk_total_bytes\":31000000000,\"mem_used_bytes\":3300000000,\"mem_total_bytes\":8000000000,\"db_bytes\":1200000000,\"source\":\"supervisor\",\"sampled_at\":\"2026-12-14T18:49:58Z\",\"limits\":{\"cpu_pct\":90,\"cpu_for_s\":900,\"mem_pct\":90,\"mem_for_s\":900,\"disk_pct\":90,\"disk_free_min_bytes\":2000000000,\"db_max_bytes\":5000000000}},\"host_unavailable\":\"error\",\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema"
+   ]
+  },
+  {
+   "name": "host_unavailable in a report that is not v3: never read",
+   "body": "{\"summary\":\"Home · host case\",\"schema\":\"watchfor.report/v2\",\"mode\":\"refresh\",\"sent_at\":1797274203123,\"seq\":1,\"boot\":\"hostCaseBoot0000000000\",\"source\":{\"kind\":\"home-assistant\",\"name\":\"Home\",\"version\":\"0.7.0\",\"instance\":\"ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158\"},\"interval\":600,\"host_unavailable\":\"no_source\",\"checks\":[]}",
+   "host": null,
+   "host_unavailable": "",
+   "sender_issues": [
+    "schema",
+    "schema_not_literal"
+   ]
+  }
+ ]
+}

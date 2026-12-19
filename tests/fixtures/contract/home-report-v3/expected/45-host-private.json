@@ -1,0 +1,287 @@
+{
+ "fixture": "45-host-private.json",
+ "received_at_ms": 1797274205000,
+ "sender": {
+  "bytes": 1167,
+  "schema_valid": true,
+  "issues": [],
+  "sender_ok": true
+ },
+ "p0": {
+  "structured": true,
+  "line": ""
+ },
+ "ingest": {
+  "kind": "report"
+ },
+ "normalised": {
+  "valid": true,
+  "error": "",
+  "summary": "1 check reports a problem",
+  "mode": "change",
+  "priority": "",
+  "source": {
+   "kind": "home-assistant",
+   "name": "",
+   "version": "0.7.0",
+   "platform_version": "2026.12.1",
+   "instance": "ba7cc1d6419181d5d8426780b4b32abe8d3cf574774a6817f2c9c136c50b8158",
+   "instance_short": "ba7cc1d6",
+   "time_zone": "Europe/Vilnius",
+   "language": "en",
+   "private": true
+  },
+  "sent_at": 1797274203123,
+  "seq": 44,
+  "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+  "skew_s": 0,
+  "interval": 600,
+  "checks_truncated": false,
+  "invalid_checks": 0,
+  "duplicate_checks": 0,
+  "checks": [
+   {
+    "key": "host_resources",
+    "group": "system",
+    "status": "problem",
+    "name": "host_resources",
+    "origin": "preset",
+    "since": "2026-12-14T18:31:00Z",
+    "summary": "Memory over its limit",
+    "cause": "",
+    "severity": "warning",
+    "fix_url": "",
+    "counts": {
+     "problem": 1,
+     "ok": 2
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [
+     {
+      "id": "",
+      "name": "Memory",
+      "area": "",
+      "kind": "host_memory",
+      "ok": false,
+      "state": "Problem",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "CPU",
+      "area": "",
+      "kind": "host_cpu",
+      "ok": true,
+      "state": "OK",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     },
+     {
+      "id": "",
+      "name": "Disk",
+      "area": "",
+      "kind": "host_disk",
+      "ok": true,
+      "state": "OK",
+      "since": null,
+      "icon": "",
+      "device_class": "",
+      "integration": "",
+      "battery": null
+     }
+    ],
+    "truncated": false,
+    "invalid_items": 0
+   },
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "ok",
+    "name": "leak",
+    "origin": "preset",
+    "since": null,
+    "summary": "OK",
+    "cause": "",
+    "severity": "",
+    "fix_url": "",
+    "counts": {
+     "problem": 0,
+     "ok": 2
+    },
+    "last_problem": null,
+    "pending": "",
+    "pending_until": null,
+    "items": [],
+    "truncated": false,
+    "invalid_items": 0
+   }
+  ]
+ },
+ "host": {
+  "cpu_pct": 37.5,
+  "mem_pct": 93.8,
+  "disk_pct": 48,
+  "disk_free_bytes": 120000000000,
+  "disk_total_bytes": 230000000000,
+  "mem_used_bytes": 3840000000,
+  "mem_total_bytes": 4096000000,
+  "db_bytes": null,
+  "source": "psutil",
+  "sampled_at": "2026-12-14T18:50:01Z",
+  "limits": {
+   "cpu_pct": 90,
+   "cpu_for_s": 0,
+   "mem_pct": 92.5,
+   "mem_for_s": 600,
+   "disk_pct": 90,
+   "disk_free_min_bytes": 2000000000,
+   "db_max_bytes": null
+  }
+ },
+ "host_unavailable": "",
+ "judge": {
+  "judged": true,
+  "metrics": {
+   "home.check.host_resources.problem": 1,
+   "home.check.host_resources.gone": 0,
+   "home.check.leak.problem": 0,
+   "home.check.leak.gone": 0,
+   "home.checks.problem_count": 1
+  },
+  "checks": [
+   {
+    "key": "host_resources",
+    "group": "system",
+    "status": "problem",
+    "problem": 1,
+    "gone": 0
+   },
+   {
+    "key": "leak",
+    "group": "safety",
+    "status": "ok",
+    "problem": 0,
+    "gone": 0
+   }
+  ],
+  "verdict": {
+   "v": 1,
+   "mode": "change",
+   "sent_at": 1797274203123,
+   "checks_truncated": false,
+   "checks": {
+    "host_resources": {
+     "s": "problem",
+     "cause": "",
+     "sev": "warning",
+     "name": "host_resources",
+     "group": "system",
+     "sum": "Memory over its limit",
+     "since": "2026-12-14T18:31:00Z",
+     "failing": [
+      {
+       "id": "",
+       "n": "Memory",
+       "a": ""
+      }
+     ],
+     "more": 0,
+     "fp": "c3963aed",
+     "fix": "",
+     "quiet": false
+    },
+    "leak": {
+     "s": "ok",
+     "cause": "",
+     "sev": "",
+     "name": "leak",
+     "group": "safety",
+     "sum": "OK",
+     "since": "",
+     "failing": [],
+     "more": 0,
+     "fp": "",
+     "fix": "",
+     "quiet": false
+    }
+   }
+  },
+  "replays": []
+ },
+ "rules": [
+  {
+   "key": "host_resources",
+   "group": "system",
+   "board_group": "system",
+   "row": "system",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.host_resources.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.host_resources.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "quiet"
+   }
+  },
+  {
+   "key": "leak",
+   "group": "safety",
+   "board_group": "safety",
+   "row": "safety",
+   "problem": {
+    "kind": "problem",
+    "metric": "metrics['home.check.leak.problem']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "critical",
+    "delivery_mode": "immediate"
+   },
+   "gone": {
+    "kind": "gone",
+    "metric": "metrics['home.check.leak.gone']",
+    "operator": ">=",
+    "value": "1",
+    "enabled": true,
+    "severity": "warning",
+    "delivery_mode": "immediate"
+   }
+  }
+ ],
+ "writer": {
+  "slim_header": {
+   "summary": "1 check reports a problem",
+   "schema": "watchfor.report/v3",
+   "mode": "change",
+   "checks": 2,
+   "problems": 1,
+   "boot": "q9Zt3LwX0bN5vR2kF8mH1A",
+   "seq": 44,
+   "private": true,
+   "source": {
+    "kind": "home-assistant",
+    "version": "0.7.0",
+    "instance_short": "ba7cc1d6"
+   }
+  }
+ }
+}

@@ -23,7 +23,7 @@ from custom_components.watchfor.const import (
     SNOOZE_UNTIL_ONLINE,
 )
 from custom_components.watchfor.home import _plain
-from custom_components.watchfor.report import build_report, card_items
+from custom_components.watchfor.report import card_items
 from custom_components.watchfor.watches import (
     ENTRY_REAUTH,
     ENTRY_RETRYING,
@@ -182,7 +182,7 @@ async def test_cloud_integration_lookup(hass: HomeAssistant) -> None:
 async def test_the_title_and_ha_reason_stay_in_home_assistant(
     hass: HomeAssistant,
 ) -> None:
-    """The card gets them; WatchFor never does (legacy or home report)."""
+    """The card gets them; WatchFor never does (the home's report)."""
     now = dt_util.utcnow()
     entry = _failing(hass, ConfigEntryState.SETUP_ERROR, title="Philips TAM6805")
     device = _device(hass, entry, "Hall sensor")
@@ -196,16 +196,8 @@ async def test_the_title_and_ha_reason_stay_in_home_assistant(
     assert row["detail"] == REASON
     assert row["device_ids"] == [device.id]
     assert row["entry_state"] == ENTRY_SETUP_ERROR
-    report = build_report(
-        source_name="Home",
-        version="0.6.5",
-        ok=False,
-        summary=result.reason,
-        items=result.items,
-    )
     plain = repr(_plain(item))
     for secret in ("192.168", "Philips", "TAM6805"):
-        assert secret not in report
         assert secret not in plain
         assert secret not in result.reason
     assert entry_display_name(hass, entry.entry_id) == (

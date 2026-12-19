@@ -1,12 +1,16 @@
 /* Shared derived data for the dashboard panels: computed once per data push and reused by every panel. */
 
-import { collectExpiries, isAliveWatch, watchDetails, type Expiry, type WatchDetails } from "./groups";
+import { notWatched } from "./access";
+import { collectExpiries, isAliveWatch, monitorGroup, watchDetails, type Expiry, type WatchDetails } from "./groups";
+import { hostOf, withoutRepeatedCertificates, type CertItem } from "./hero-words";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
-import { collectItems, isRecovering, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
+import { collectItems, itemIncident, newestUpdate, summarize, type Item, type Summary } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
 import type { StatusPayload, WfEntry } from "./types";
 import type { KpiFilter } from "./viewstate";
+import { cantCheck, cantCheckItems } from "./cant-check";
+import { hostViewOf } from "./host";
 
 /** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
 export interface IncidentRow {
@@ -20,10 +24,11 @@ export interface IncidentRow {
   url: string | null;
   reason: string | null;
   monitorName: string | null;
-  /** The watch, monitor or server the incident belongs to (null when it isn't on the dashboard). */
+  /** 0.7: on the home's own monitor (its name, e.g. "Home"), and its rule's name: "Home · Water leak". */
+  home?: string | null;
+  rule?: string | null;
+  /** The watch (its rule's name, on the home's monitor) or monitor the incident belongs to (null when it isn't on the dashboard). */
   source: Item | null;
-  /** Its watch is OK again and reported so: WatchFor is closing it. */
-  recovering: boolean;
 }
 
 export interface Base {
@@ -145,9 +150,11 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
 
 export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
   const byMonitor = new Map<string, Item>();
+  // 0.7: a watch's incidents are on the home's monitor, found by rule name.
+  const byIncident = new Map<string, Item>();
   for (const i of items) {
     if (i.kind === "monitors") byMonitor.set(`${i.entryId}|${i.id}`, i);
-    else if (i.kind === "watches" && i.w.monitor_id) byMonitor.set(`${i.entryId}|${i.w.monitor_id}`, i);
+    if (i.kind === "watches") for (const id of i.incidentIds ?? []) byIncident.set(`${i.entryId}|${id}`, i);
   }
   const rows: IncidentRow[] = [];
   const seen = new Set<string>();
@@ -158,7 +165,8 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       const key = `${e.entry_id}|${x.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const source = x.monitor_id ? (byMonitor.get(`${e.entry_id}|${x.monitor_id}`) ?? null) : null;
+      const onHome = !!x.monitor_id && x.monitor_id === e.home?.monitor_id;
+      const source = byIncident.get(key) ?? (x.monitor_id && !onHome ? (byMonitor.get(`${e.entry_id}|${x.monitor_id}`) ?? null) : null);
       rows.push({
         key,
         id: x.id,
@@ -170,12 +178,12 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
         url: x.url ?? null,
         reason: x.reason ?? null,
         monitorName: x.monitor_name ?? null,
+        ...(onHome ? { home: x.monitor_name ?? null, rule: x.rule_name ?? null } : {}),
         source,
-        recovering: isRecovering(source),
       });
     }
   }
-  // Older integrations: only the incidents on monitors/watches in the payload.
+  // Older integrations: only the incidents on monitors in the payload.
   for (const i of items) {
     const inc = itemIncident(i);
     if (!inc) continue;
@@ -194,7 +202,6 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       reason: null,
       monitorName: i.name,
       source: i,
-      recovering: isRecovering(i),
     });
   }
   const started = (r: IncidentRow) => toMillis(r.startedAt) ?? 0;
@@ -259,14 +266,14 @@ export function pulseState(base: Base, available = true): { state: PulseState; p
     else warning = true;
   }
   for (const r of base.incidents) {
-    if (r.acknowledged || r.recovering) continue;
+    if (r.acknowledged) continue;
     if (isCritical(r.severity)) problem = true;
     else warning = true;
   }
   if (problem) return { state: "problem", ping: true };
   if (warning) return { state: "warning", ping: true };
   if (base.expiries.some((e) => isExpiringSoon(e.days))) return { state: "warning", ping: false };
-  if (base.incidents.some((r) => !r.recovering)) return { state: "acked", ping: false };
+  if (base.incidents.length) return { state: "acked", ping: false };
   const running = base.items.some((i) => i.severity !== "paused");
   return running ? { state: "ok", ping: false } : { state: "none", ping: false };
 }
@@ -306,25 +313,38 @@ export interface HomeHealth {
   ok: number;
   failing: number;
   total: number;
+  /** 0.7: watches that can't check (their sensors unavailable for a while), Safety ones first; how many are Safety. */
+  cantCheck: string[];
+  cantSafety: number;
+  /** 0.7: the host check as WatchFor counts it (ok, problem, unknown), or null when it isn't one of the home's checks. */
+  host: string | null;
   /** The first failing watch, preferring one that isn't "Home Assistant online". */
   worst: Item | null;
   /** Failing watches WatchFor treats as critical (red); the rest are warnings (amber). */
   critical: number;
-  /** Neither OK nor failing, by why (their names, so the counts say which): not checked yet, waiting for a sensor, paused in WatchFor. */
+  /** Neither OK nor failing, by why (their names, so the counts say which): not checked yet, waiting for a sensor. */
   pending: string[];
   waiting: string[];
-  paused: string[];
 }
 
 /**
  * The single source for "Home health" counts: the KPI tile and the Home health panel both use it, so they can't
  * disagree. Every watch counts — "Home Assistant online" too: the panel shows it and the KPI filter selects it.
  */
-export function homeHealth(items: readonly Item[]): HomeHealth {
-  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], paused: [] };
+export function homeHealth(items: readonly Item[], opts: { now?: number; host?: { status: string } | null } = {}): HomeHealth {
+  const h: HomeHealth = { ok: 0, failing: 0, critical: 0, total: 0, worst: null, pending: [], waiting: [], cantCheck: [], cantSafety: 0, host: null };
+  const now = opts.now ?? Date.now();
+  for (const i of cantCheckItems(items, now)) {
+    h.cantCheck.push(i.name);
+    if (i.w.safety) h.cantSafety++;
+  }
   for (const i of items) {
     if (i.kind !== "watches") continue;
+    // 0.7: "Home Assistant online" without a home checks nothing: neither OK nor waiting (its tile says so).
+    if (notWatched(i.w)) continue;
     h.total++;
+    // Can't check: never OK (what WatchFor was told last may still say so), never "waiting for first check".
+    if (cantCheck(i.w, now)) continue;
     if (i.watchState === "failing") {
       h.failing++;
       if (i.severity === "problem") h.critical++;
@@ -332,10 +352,22 @@ export function homeHealth(items: readonly Item[]): HomeHealth {
       if (!worst || (isAliveWatch(worst.w) && !isAliveWatch(i.w))) h.worst = i;
     } else if (i.watchState === "ok") h.ok++;
     else if (i.w.waiting) h.waiting.push(i.name);
-    else if (i.w.paused_in_watchfor) h.paused.push(i.name);
     else h.pending.push(i.name);
   }
+  // 0.7: the host is one of the home's checks when WatchFor gets it as one (as WatchFor counts it).
+  if (opts.host) {
+    h.total++;
+    h.host = opts.host.status === "ok" || opts.host.status === "problem" ? opts.host.status : "unknown";
+    if (h.host === "ok") h.ok++;
+    else if (h.host === "problem") h.failing++;
+  }
   return h;
+}
+
+/** The host check, when Home health counts it (the integration reports it to WatchFor as one of the home's checks). */
+export function hostCheckOf(entries: readonly WfEntry[]): { status: string } | null {
+  const v = hostViewOf(entries);
+  return v && v.host.check === true ? { status: v.status } : null;
 }
 
 export interface Kpis {
@@ -348,15 +380,37 @@ export interface Kpis {
   expiring: Expiry | null;
 }
 
+/**
+ * A monitor's certificate as part of what needs attention (null: not that). A dedicated certificate monitor with its
+ * own incident, or down, is never folded into another: it keeps its own row and its own count.
+ */
+export function certOf(base: Pick<Base, "incidents">, i: Item): CertItem | null {
+  if (i.kind !== "monitors" || !i.sslWarn || typeof i.m.ssl_days_left !== "number") return null;
+  const dedicated = monitorGroup(i.m.type) === "certs";
+  if (dedicated && (i.severity !== "warning" || !!itemIncidents(base, i))) return null;
+  return { key: i.key, dedicated, host: hostOf(i.m.target) || null, days: i.m.ssl_days_left };
+}
+
+/**
+ * QA: one certificate counts once everywhere (hero, Needs attention and its badge, the Monitors tile): the keys of the
+ * certificate monitors whose certificate another monitor already names ("Shop — certificate expires in 9 days").
+ */
+export function repeatedKeys(base: Pick<Base, "items" | "incidents">): Set<string> {
+  const attention = base.items.filter((i) => i.severity === "problem" || i.severity === "warning");
+  const kept = new Set(withoutRepeatedCertificates(attention, (i) => certOf(base, i)));
+  return new Set(attention.filter((i) => !kept.has(i)).map((i) => i.key));
+}
+
 export function computeKpis(base: Base): Kpis {
   const k: Kpis = {
     ha: { state: "none", item: null },
-    health: homeHealth(base.items),
+    health: homeHealth(base.items, { now: Date.now(), host: hostCheckOf(base.entries) }),
     monitors: { up: 0, down: 0, warn: 0, paused: 0, total: 0, pending: [] },
     hosts: { online: 0, offline: 0, total: 0 },
     incidents: { open: base.summary.incidents, acked: base.summary.acked },
     expiring: base.expiries.find((e) => isExpiringSoon(e.days)) ?? null,
   };
+  const repeated = repeatedKeys(base);
   for (const i of base.items) {
     if (i.kind === "watches") {
       if (isAliveWatch(i.w)) {
@@ -365,7 +419,8 @@ export function computeKpis(base: Base): Kpis {
     } else if (i.kind === "monitors") {
       k.monitors.total++;
       if (i.severity === "problem") k.monitors.down++;
-      else if (i.severity === "warning") k.monitors.warn++;
+      // Its certificate is the site's: counted once, with the site (as the hero and Needs attention say it).
+      else if (i.severity === "warning") k.monitors.warn += repeated.has(i.key) ? 0 : 1;
       else if (i.severity === "paused") k.monitors.paused++;
       else if (i.severity === "ok") k.monitors.up++;
       else k.monitors.pending.push(i.name);

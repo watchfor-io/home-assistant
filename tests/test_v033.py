@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import timedelta
-import json
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -54,13 +53,13 @@ async def test_tvs_not_counted_by_default(
     assert runner.evaluator is not None
     later = dt_util.utcnow() + timedelta(hours=1)
     runner.result = runner.evaluator.evaluate(later)
-    # No problem: WatchFor gets an OK report (no incident).
+    # No problem: the home's report says OK (no incident), without the TV.
     assert runner.result.ok is True
-    mock_send_ping.reset_mock()
-    await manager._ping(runner, ok=True, body=runner.result.reason)
-    signal, body = mock_send_ping.await_args.args[2], mock_send_ping.await_args.args[3]
-    assert signal == "success"
-    assert all(i["name"] != "Samsung Q77AA 75 TV" for i in json.loads(body)["items"])
+    offline = next(
+        c for c in manager.home.checks_of(runner, later) if c.key == "devices_offline"
+    )
+    assert offline.status == "ok"
+    assert all(i.name != "Samsung Q77AA 75 TV" for i in offline.items)
     # The card still lists it, quietly; "Not counted: N" counts it (0.4.5).
     watch = next(w for w in manager.watches_payload() if w["id"] == "device_health")
     assert watch["state"] == "ok"

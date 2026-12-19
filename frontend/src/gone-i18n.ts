@@ -27,16 +27,12 @@ export interface GoneStrings {
   waitingBody: string;
   waitingFor(names: string): string;
   pickSensor: string;
-  pausedTitle: string;
-  pausedBody: string;
   turnedOff: string;
   stopWatching: string;
   cantReport(integration: string, n: number): string;
   cantReportOff(integration: string, n: number): string;
   sensorsGone(n: number): string;
-  pausedNoIncidents: string;
   stateWaiting: string;
-  statePaused: string;
   z2mTitle: string;
   z2mBody(n: number): string;
   z2mTurnOn: string;
@@ -56,13 +52,10 @@ export interface GoneStrings {
   groupMuted: string;
   groupIgnored: string;
   groupWaiting: string;
-  groupPaused: string;
   stopIgnoring: string;
   countAgain: string;
-  resume: string;
   since(when: string): string;
   by(name: string): string;
-  pausedFor(duration: string): string;
   stillOffline(days: number): string;
   notCountedMedia: string;
   showAllN(n: number): string;
@@ -105,7 +98,6 @@ export interface GoneStrings {
   somethingElseSub: string;
   yourWatches: string;
   editInHa: string;
-  planFull: string;
   readOnly: string;
   // 0.6.5: System health's own settings
   systemTitle: string;
@@ -128,11 +120,25 @@ export interface GoneStrings {
   unsavedChanges: string;
   discard: string;
   showLess: string;
-  resumeTitle(name: string): string;
-  resumeBody: string;
   reminder(n: number): string;
   review: string;
   reminderDismiss: string;
+  // 0.7: one mode — a limited connection, Homes not available, watches over the home's check limit
+  accessHomeOnly: string;
+  homesUnavailable: string;
+  /** QA 0.7: the same line for a new install (never "stay on 0.6.x"). */
+  homesUnavailableNew: string;
+  overLimit(n: number, limit: number): string;
+  overLimitFix: string;
+  /** 0.7: the connection can't add the home (WatchFor said 403); Repairs offers Reconnect. */
+  homeBlocked: string;
+  /** 0.7: the home was removed in WatchFor; Repairs offers to add it again. */
+  homeRemoved: string;
+  openRepairs: string;
+  /** 0.7: "Home Assistant online" without a home: nothing reports it to WatchFor (the dialog's sentence). */
+  pendNoHome: string;
+  /** "23 offline": devices offline, short, for a tile's line. */
+  offlineShort(n: number): string;
 }
 
 const en: GoneStrings = {
@@ -157,19 +163,15 @@ const en: GoneStrings = {
   failed: "Couldn't change the watch",
   repairsHint: "The same choices are in Settings › Repairs.",
   waitingTitle: "Waiting for a sensor",
-  waitingBody: "This watch has no sensor right now. Its WatchFor monitor is paused, its history kept. Pair a sensor and pick it here: the watch starts checking at once.",
+  waitingBody: "This watch has no sensor right now. Its check in WatchFor is paused, its history kept. Pair a sensor and pick it here: the watch starts checking at once.",
   waitingFor: (names) => `It waits to replace: ${names}`,
   pickSensor: "Pick a sensor…",
-  pausedTitle: "Paused in WatchFor",
-  pausedBody: "Home Assistant sends nothing until you resume this monitor in WatchFor.",
   turnedOff: "You turned this sensor off. Stop watching it?",
   stopWatching: "Stop watching it",
   cantReport: (integration, n) => `${integration} isn't running, so ${n} ${n === 1 ? "sensor" : "sensors"} can't report`,
   cantReportOff: (integration, n) => `${integration} is turned off, so ${n} ${n === 1 ? "sensor" : "sensors"} can't report`,
   sensorsGone: (n) => `${n} ${n === 1 ? "sensor" : "sensors"} gone`,
-  pausedNoIncidents: "Paused in WatchFor: no incidents until it's resumed.",
   stateWaiting: "Waiting for a sensor",
-  statePaused: "Paused in WatchFor",
   z2mTitle: "Zigbee2MQTT Availability",
   z2mBody: (n) =>
     `Zigbee2MQTT doesn't report when a battery sensor goes silent, so a dead leak sensor would still look OK (${n} ${n === 1 ? "sensor here depends" : "sensors here depend"} on it). Turn on Availability?`,
@@ -187,17 +189,14 @@ const en: GoneStrings = {
   z2mRestarting: "Zigbee2MQTT is restarting. Devices come back in about 30 s.",
   z2mFailed: (error) => `Zigbee2MQTT didn't accept it: ${error}`,
   silencedTitle: "Ignored & paused",
-  silencedTip: "Everything silenced, so nothing is forgotten: muted until back online, ignored for good, waiting for a sensor, paused in WatchFor.",
-  groupMuted: "Muted until back online",
+  silencedTip: "Everything ignored, so nothing is forgotten: ignored until back online, for 24 h or for good, waiting for a sensor.",
+  groupMuted: "Ignored until back online",
   groupIgnored: "Ignored for good",
   groupWaiting: "Waiting for a sensor",
-  groupPaused: "Paused in WatchFor",
   stopIgnoring: "Stop ignoring",
   countAgain: "Count it again",
-  resume: "Resume",
   since: (when) => when,
   by: (name) => `by ${name}`,
-  pausedFor: (duration) => `paused ${duration}`,
   stillOffline: (days) => `Still offline after ${days} days: remove it or fix it?`,
   notCountedMedia: "TV, speaker or console, not counted",
   showAllN: (n) => `Show all ${n}`,
@@ -230,15 +229,17 @@ const en: GoneStrings = {
     waiting_for_sensor: "Waiting for a sensor",
     not_seen_yet: "Sensors not seen yet",
     sensors_unavailable: "Sensor unavailable",
-    nothing_to_check: "Nothing to check",
+    nothing_to_check: "No sensors left to check",
     sensors_gone: "Sensors gone",
     schedule: "Checked by WatchFor",
     zigbee_waiting: "Checking",
+    no_home: "Not watched from outside",
+    waiting_for_slot: "Not watched from outside · waiting for a slot",
   },
   pendStarting: (name, time) => `Home Assistant just started. ${name} is judged from ${time}, so a restart can't raise a false alarm.`,
   pendStartingNoTime: (name) => `Home Assistant is still starting. ${name} is judged 5 minutes after it has started.`,
   pendFirstCheck: "Waiting for the first check (runs every minute).",
-  checkingFrom: (time) => `checking after restart, from ${time}`,
+  checkingFrom: (time) => `checks again at ${time}`,
   checkingSoon: "checking after restart",
   watchesTitle: "Watches",
   addWatchTitle: "Add a watch",
@@ -252,7 +253,6 @@ const en: GoneStrings = {
   somethingElseSub: "Any entity, any rule: in Home Assistant, Configure › Add a watch",
   yourWatches: "Your watches",
   editInHa: "Edit in Home Assistant",
-  planFull: "Your WatchFor plan has no monitor left for another watch.",
   readOnly: "The WatchFor connection is read-only.",
   systemTitle: "System health: what's counted",
   systemLead: (grace) => `Counts updates waiting longer than the days below, open repairs, and integrations failing to start for ${grace} min. A device that's off or out of reach counts under Device health.`,
@@ -271,11 +271,21 @@ const en: GoneStrings = {
   unsavedChanges: "Unsaved changes",
   discard: "Discard",
   showLess: "Show less",
-  resumeTitle: (name) => `Resume ${name}?`,
-  resumeBody: "WatchFor checks it again and alerts as before.",
-  reminder: (n) => (n === 1 ? "1 thing has been silenced for a while" : `${n} things have been silenced for a while`),
+  reminder: (n) => (n === 1 ? "1 thing has been ignored for a while" : `${n} things have been ignored for a while`),
   review: "Review",
   reminderDismiss: "Hide until something changes",
+  accessHomeOnly: "The WatchFor connection can change only this home.",
+  homesUnavailable:
+    "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert.",
+  homesUnavailableNew:
+    "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.",
+  overLimit: (n, limit) => (n === 1 ? `1 watch over the ${limit}-check limit isn't sent to WatchFor` : `${n} watches over the ${limit}-check limit aren't sent to WatchFor`),
+  overLimitFix: "Remove or combine watches to send them.",
+  homeBlocked: "This WatchFor connection can't add this home. Reconnect it in Settings › Repairs.",
+  homeRemoved: "This home was removed from WatchFor, so nothing watches it from outside. Add it again in Settings › Repairs.",
+  openRepairs: "Open Repairs",
+  pendNoHome: "Nothing reports this Home Assistant to WatchFor now, so WatchFor can't tell you when it goes offline.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 const lt: GoneStrings = {
@@ -300,19 +310,15 @@ const lt: GoneStrings = {
   failed: "Nepavyko pakeisti patikros",
   repairsHint: "Tie patys pasirinkimai yra Nustatymai › Remontai.",
   waitingTitle: "Laukiama jutiklio",
-  waitingBody: "Ši patikra dabar neturi jutiklio. Jos WatchFor monitorius pristabdytas, istorija išsaugota. Susiekite jutiklį ir pasirinkite jį čia: patikra iškart pradės tikrinti.",
+  waitingBody: "Ši patikra dabar neturi jutiklio. WatchFor ji pristabdyta, istorija išsaugota. Susiekite jutiklį ir pasirinkite jį čia: patikra iškart pradės tikrinti.",
   waitingFor: (names) => `Laukia, kuo pakeisti: ${names}`,
   pickSensor: "Pasirinkti jutiklį…",
-  pausedTitle: "Pristabdyta WatchFor",
-  pausedBody: "Home Assistant nieko nesiunčia, kol šio monitoriaus netęsite WatchFor.",
   turnedOff: "Šį jutiklį išjungėte. Nebestebėti jo?",
   stopWatching: "Nebestebėti",
   cantReport: (integration, n) => `${integration} neveikia, todėl ${n} ${plural("lt", n, { one: "jutiklis negali", few: "jutikliai negali", many: "jutiklių negali", other: "jutiklių negali" })} pranešti`,
   cantReportOff: (integration, n) => `${integration} išjungta, todėl ${n} ${plural("lt", n, { one: "jutiklis negali", few: "jutikliai negali", many: "jutiklių negali", other: "jutiklių negali" })} pranešti`,
   sensorsGone: (n) => `${plural("lt", n, { one: "dingo", few: "dingo", many: "dingo", other: "dingo" })} ${n} ${plural("lt", n, { one: "jutiklis", few: "jutikliai", many: "jutiklių", other: "jutiklių" })}`,
-  pausedNoIncidents: "Pristabdyta WatchFor: incidentų nebus, kol netęsite.",
   stateWaiting: "Laukiama jutiklio",
-  statePaused: "Pristabdyta WatchFor",
   z2mTitle: "Zigbee2MQTT pasiekiamumas",
   z2mBody: (n) =>
     `Zigbee2MQTT nepraneša, kai baterinis jutiklis nutyla, todėl išsikrovęs nuotėkio jutiklis vis tiek atrodytų gerai (nuo to priklauso ${n} ${plural("lt", n, { one: "jutiklis", few: "jutikliai", many: "jutiklių", other: "jutiklių" })}). Įjungti pasiekiamumą (Availability)?`,
@@ -330,17 +336,14 @@ const lt: GoneStrings = {
   z2mRestarting: "Zigbee2MQTT paleidžiamas iš naujo. Prietaisai grįš maždaug po 30 s.",
   z2mFailed: (error) => `Zigbee2MQTT nepriėmė: ${error}`,
   silencedTitle: "Ignoruojama ir pristabdyta",
-  silencedTip: "Viskas, kas nutildyta, kad nieko nepamirštumėte: nutildyta, kol vėl prisijungs, ignoruojama visam laikui, laukiama jutiklio, pristabdyta WatchFor.",
-  groupMuted: "Nutildyta, kol vėl prisijungs",
+  silencedTip: "Viskas, kas ignoruojama, kad nieko nepamirštumėte: ignoruojama, kol vėl prisijungs, 24 val. ar visam laikui, laukiama jutiklio.",
+  groupMuted: "Ignoruojama, kol vėl prisijungs",
   groupIgnored: "Ignoruojama visam laikui",
   groupWaiting: "Laukiama jutiklio",
-  groupPaused: "Pristabdyta WatchFor",
   stopIgnoring: "Nebeignoruoti",
   countAgain: "Vėl skaičiuoti",
-  resume: "Tęsti",
   since: (when) => when,
-  by: (name) => `nutildė ${name}`,
-  pausedFor: (duration) => `pristabdyta ${duration}`,
+  by: (name) => `ignoravo ${name}`,
   stillOffline: (days) => `Vis dar atsijungęs po ${days} d.: pašalinti ar sutvarkyti?`,
   notCountedMedia: "Televizorius, garsiakalbis ar konsolė, neskaičiuojama",
   showAllN: (n) => `Rodyti visus (${n})`,
@@ -373,15 +376,17 @@ const lt: GoneStrings = {
     waiting_for_sensor: "Laukiama jutiklio",
     not_seen_yet: "Jutikliai dar nematyti",
     sensors_unavailable: "Jutiklis nepasiekiamas",
-    nothing_to_check: "Nėra ką tikrinti",
+    nothing_to_check: "Nebeliko tikrinamų jutiklių",
     sensors_gone: "Jutikliai dingo",
     schedule: "Tikrina WatchFor",
     zigbee_waiting: "Tikrinama",
+    no_home: "Nestebima iš išorės",
+    waiting_for_slot: "Nestebima iš išorės · laukiama vietos",
   },
   pendStarting: (name, time) => `Home Assistant ką tik paleistas. „${name}“ vertinama nuo ${time}, kad paleidimas iš naujo nesukeltų netikro aliarmo.`,
   pendStartingNoTime: (name) => `Home Assistant dar paleidžiamas. „${name}“ vertinama praėjus 5 minutėms po paleidimo.`,
   pendFirstCheck: "Laukiama pirmos patikros (vyksta kas minutę).",
-  checkingFrom: (time) => `tikrinama po paleidimo, nuo ${time}`,
+  checkingFrom: (time) => `vėl tikrins ${time}`,
   checkingSoon: "tikrinama po paleidimo",
   watchesTitle: "Patikros",
   addWatchTitle: "Pridėti patikrą",
@@ -395,7 +400,6 @@ const lt: GoneStrings = {
   somethingElseSub: "Bet koks objektas ir taisyklė: Home Assistant, Konfigūruoti › Pridėti patikrą",
   yourWatches: "Jūsų patikros",
   editInHa: "Keisti Home Assistant",
-  planFull: "WatchFor plane nebeliko monitoriaus dar vienai patikrai.",
   readOnly: "WatchFor ryšys tik skaitymui.",
   systemTitle: "Sistemos būklė: kas skaičiuojama",
   systemLead: (grace) => `Skaičiuojami atnaujinimai, laukiantys ilgiau nei nurodyta dienų, atviri taisymai ir integracijos, kurios nepasileidžia ${grace} min. Išjungtas ar nepasiekiamas prietaisas skaičiuojamas prietaisų būklėje.`,
@@ -414,11 +418,22 @@ const lt: GoneStrings = {
   unsavedChanges: "Neišsaugoti pakeitimai",
   discard: "Atmesti",
   showLess: "Rodyti mažiau",
-  resumeTitle: (name) => `Tęsti ${name}?`,
-  resumeBody: "WatchFor vėl tikrins ir įspės kaip anksčiau.",
-  reminder: (n) => `${n} ${plural("lt", n, { one: "dalykas nutildytas", few: "dalykai nutildyti", many: "dalykų nutildyta", other: "dalykų nutildyta" })} jau seniai`,
+  reminder: (n) => `${n} ${plural("lt", n, { one: "dalykas ignoruojamas", few: "dalykai ignoruojami", many: "dalykų ignoruojama", other: "dalykų ignoruojama" })} jau seniai`,
   review: "Peržiūrėti",
   reminderDismiss: "Slėpti, kol kas nors pasikeis",
+  accessHomeOnly: "WatchFor ryšys gali keisti tik šiuos namus.",
+  homesUnavailable:
+    "WatchFor Homes funkcija jūsų organizacijai dar neprieinama, todėl WatchFor dėl šių patikrų jūsų neįspės. Kol ji bus prieinama, likite su 0.6.x — 0.7.0 sustabdo senus kiekvienos patikros monitorius ir jie imtų įspėti.",
+  homesUnavailableNew:
+    "WatchFor Homes funkcija jūsų organizacijai dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali.",
+  overLimit: (n, limit) =>
+    `${n} ${plural("lt", n, { one: "patikra", few: "patikros", many: "patikrų", other: "patikrų" })} virš ${limit} patikrų ribos ${plural("lt", n, { one: "nesiunčiama", few: "nesiunčiamos", many: "nesiunčiama", other: "nesiunčiama" })} į WatchFor`,
+  overLimitFix: "Pašalinkite arba sujunkite patikras, kad jos būtų siunčiamos.",
+  homeBlocked: "Šis WatchFor ryšys negali pridėti šių namų. Prijunkite jį iš naujo skiltyje Nustatymai › Remontai.",
+  homeRemoved: "Šie namai pašalinti iš WatchFor, todėl jų niekas nestebi iš išorės. Pridėkite juos iš naujo skiltyje Nustatymai › Remontai.",
+  openRepairs: "Atidaryti Remontus",
+  pendNoHome: "Šiuo metu niekas nepraneša WatchFor apie šį Home Assistant, todėl WatchFor negalės pranešti, kai jis atsijungs.",
+  offlineShort: (n) => `${n} be ryšio`,
 };
 
 // German: "du", watch = Wächter, Availability = Verfügbarkeit (Zigbee2MQTT's own German label, as in strings_de.py).
@@ -444,19 +459,15 @@ const de: GoneStrings = {
   failed: "Der Wächter konnte nicht geändert werden",
   repairsHint: "Dieselbe Auswahl findest du unter Einstellungen › Reparaturen.",
   waitingTitle: "Wartet auf einen Sensor",
-  waitingBody: "Dieser Wächter hat gerade keinen Sensor. Sein WatchFor-Monitor ist pausiert, der Verlauf bleibt erhalten. Kopple einen Sensor und wähle ihn hier: Der Wächter beginnt sofort zu prüfen.",
+  waitingBody: "Dieser Wächter hat gerade keinen Sensor. Seine Prüfung in WatchFor ist pausiert, der Verlauf bleibt erhalten. Kopple einen Sensor und wähle ihn hier: Der Wächter beginnt sofort zu prüfen.",
   waitingFor: (names) => `Wartet auf Ersatz für: ${names}`,
   pickSensor: "Sensor wählen…",
-  pausedTitle: "In WatchFor pausiert",
-  pausedBody: "Home Assistant sendet nichts, bis du diesen Monitor in WatchFor fortsetzt.",
   turnedOff: "Du hast diesen Sensor deaktiviert. Nicht mehr überwachen?",
   stopWatching: "Nicht mehr überwachen",
   cantReport: (integration, n) => `${integration} läuft nicht, daher ${plural("de", n, { one: `kann ${n} Sensor`, other: `können ${n} Sensoren` })} nichts melden`,
   cantReportOff: (integration, n) => `${integration} ist ausgeschaltet, daher ${plural("de", n, { one: `kann ${n} Sensor`, other: `können ${n} Sensoren` })} nichts melden`,
   sensorsGone: (n) => `${n} ${plural("de", n, { one: "Sensor fehlt", other: "Sensoren fehlen" })}`,
-  pausedNoIncidents: "In WatchFor pausiert: keine Vorfälle, bis der Monitor fortgesetzt wird.",
   stateWaiting: "Wartet auf einen Sensor",
-  statePaused: "In WatchFor pausiert",
   z2mTitle: "Verfügbarkeit in Zigbee2MQTT",
   z2mBody: (n) =>
     `Zigbee2MQTT meldet nicht, wenn ein Batteriesensor verstummt – ein ausgefallener Wassermelder sähe also weiter in Ordnung aus (${n} ${plural("de", n, { one: "Sensor hier hängt", other: "Sensoren hier hängen" })} davon ab). Verfügbarkeit einschalten?`,
@@ -474,18 +485,15 @@ const de: GoneStrings = {
   z2mRestarting: "Zigbee2MQTT startet neu. Die Geräte sind in etwa 30 s wieder da.",
   z2mFailed: (error) => `Zigbee2MQTT hat es nicht angenommen: ${error}`,
   silencedTitle: "Ignoriert & pausiert",
-  silencedTip: "Alles Stummgeschaltete, damit nichts vergessen wird: stummgeschaltet, bis wieder online, dauerhaft ignoriert, warten auf einen Sensor, in WatchFor pausiert.",
-  groupMuted: "Stummgeschaltet, bis wieder online",
+  silencedTip: "Alles Ignorierte, damit nichts vergessen wird: ignoriert, bis wieder online, 24 Std. oder dauerhaft, warten auf einen Sensor.",
+  groupMuted: "Ignoriert, bis wieder online",
   groupIgnored: "Dauerhaft ignoriert",
   groupWaiting: "Warten auf einen Sensor",
-  groupPaused: "In WatchFor pausiert",
   stopIgnoring: "Nicht mehr ignorieren",
   countAgain: "Wieder zählen",
-  resume: "Fortsetzen",
   // `when` is the card's relative time ("vor 3 Tagen"): "seit 3 Tagen" reads right, "gerade eben" stays as it is.
   since: (when) => when.replace(/^vor /, "seit "),
   by: (name) => `von ${name}`,
-  pausedFor: (duration) => `seit ${duration} pausiert`,
   stillOffline: (days) => `Nach ${days} ${plural("de", days, { one: "Tag", other: "Tagen" })} immer noch offline: entfernen oder reparieren?`,
   notCountedMedia: "Fernseher, Lautsprecher oder Konsole, nicht gezählt",
   showAllN: (n) => `Alle ${n} anzeigen`,
@@ -518,15 +526,17 @@ const de: GoneStrings = {
     waiting_for_sensor: "Wartet auf einen Sensor",
     not_seen_yet: "Sensoren noch nicht gesehen",
     sensors_unavailable: "Sensor nicht verfügbar",
-    nothing_to_check: "Nichts zu prüfen",
+    nothing_to_check: "Keine Sensoren mehr zu prüfen",
     sensors_gone: "Sensoren entfernt",
     schedule: "Prüft WatchFor",
     zigbee_waiting: "Wird geprüft",
+    no_home: "Nicht von außen überwacht",
+    waiting_for_slot: "Nicht von außen überwacht · wartet auf einen Platz",
   },
   pendStarting: (name, time) => `Home Assistant wurde gerade gestartet. ${name} wird ab ${time} bewertet, damit ein Neustart keinen Fehlalarm auslöst.`,
   pendStartingNoTime: (name) => `Home Assistant startet noch. ${name} wird 5 Minuten nach dem Start bewertet.`,
   pendFirstCheck: "Wartet auf die erste Prüfung (läuft jede Minute).",
-  checkingFrom: (time) => `Prüfung nach Neustart, ab ${time}`,
+  checkingFrom: (time) => `prüft wieder um ${time}`,
   checkingSoon: "Prüfung nach Neustart",
   watchesTitle: "Wächter",
   addWatchTitle: "Wächter hinzufügen",
@@ -540,7 +550,6 @@ const de: GoneStrings = {
   somethingElseSub: "Jede Entität, jede Regel: in Home Assistant unter Konfigurieren › Wächter hinzufügen",
   yourWatches: "Deine Wächter",
   editInHa: "In Home Assistant bearbeiten",
-  planFull: "In deinem WatchFor-Tarif ist kein Monitor für einen weiteren Wächter frei.",
   readOnly: "Die WatchFor-Verbindung ist schreibgeschützt.",
   systemTitle: "Systemzustand: was zählt",
   systemLead: (grace) => `Zählt Updates, die länger als die Tage unten warten, offene Reparaturen und Integrationen, die ${grace} Min. lang nicht starten. Ein ausgeschaltetes oder unerreichbares Gerät zählt beim Gerätezustand.`,
@@ -559,11 +568,21 @@ const de: GoneStrings = {
   unsavedChanges: "Ungespeicherte Änderungen",
   discard: "Verwerfen",
   showLess: "Weniger anzeigen",
-  resumeTitle: (name) => `${name} fortsetzen?`,
-  resumeBody: "WatchFor prüft ihn wieder und alarmiert wie zuvor.",
-  reminder: (n) => `${n} ${plural("de", n, { one: "Eintrag ist", other: "Einträge sind" })} schon länger stummgeschaltet`,
+  reminder: (n) => `${n} ${plural("de", n, { one: "Eintrag ist", other: "Einträge sind" })} schon länger ignoriert`,
   review: "Ansehen",
   reminderDismiss: "Ausblenden, bis sich etwas ändert",
+  accessHomeOnly: "Die WatchFor-Verbindung kann nur dieses Zuhause ändern.",
+  homesUnavailable:
+    "WatchFor Homes ist für deine Organisation noch nicht verfügbar, deshalb benachrichtigt dich WatchFor nicht über diese Wächter. Bleib bei 0.6.x, bis es verfügbar ist — 0.7.0 stoppt die alten Monitore je Wächter, und sie würden Alarm auslösen.",
+  homesUnavailableNew:
+    "WatchFor Homes ist für deine Organisation noch nicht verfügbar – deine Wächter laufen weiter in Home Assistant, aber WatchFor kann dich dazu nicht benachrichtigen.",
+  overLimit: (n, limit) => `${n} Wächter über dem Limit von ${limit} Prüfungen ${plural("de", n, { one: "wird", other: "werden" })} nicht an WatchFor gesendet`,
+  overLimitFix: "Entferne Wächter oder fasse sie zusammen, damit sie gesendet werden.",
+  homeBlocked: "Diese WatchFor-Verbindung kann dieses Zuhause nicht hinzufügen. Verbinde sie unter Einstellungen › Reparaturen neu.",
+  homeRemoved: "Dieses Zuhause wurde aus WatchFor entfernt, darum überwacht es niemand von außen. Füge es unter Einstellungen › Reparaturen wieder hinzu.",
+  openRepairs: "Reparaturen öffnen",
+  pendNoHome: "Gerade meldet nichts dieses Home Assistant an WatchFor, deshalb kann WatchFor dir nicht sagen, wenn es offline geht.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // Dutch: "je", watch = bewaking, Availability = Beschikbaarheid (as in strings_nl.py).
@@ -589,19 +608,15 @@ const nl: GoneStrings = {
   failed: "Kon de bewaking niet wijzigen",
   repairsHint: "Dezelfde keuzes staan in Instellingen › Reparaties.",
   waitingTitle: "Wacht op een sensor",
-  waitingBody: "Deze bewaking heeft nu geen sensor. Haar WatchFor-monitor is gepauzeerd, de geschiedenis blijft bewaard. Koppel een sensor en kies hem hier: de bewaking begint meteen te controleren.",
+  waitingBody: "Deze bewaking heeft nu geen sensor. Haar controle in WatchFor is gepauzeerd, de geschiedenis blijft bewaard. Koppel een sensor en kies hem hier: de bewaking begint meteen te controleren.",
   waitingFor: (names) => `Wacht op vervanging van: ${names}`,
   pickSensor: "Kies een sensor…",
-  pausedTitle: "Gepauzeerd in WatchFor",
-  pausedBody: "Home Assistant stuurt niets tot je deze monitor in WatchFor hervat.",
   turnedOff: "Je hebt deze sensor uitgeschakeld. Niet meer bewaken?",
   stopWatching: "Niet meer bewaken",
   cantReport: (integration, n) => `${integration} draait niet, dus ${n} ${plural("nl", n, { one: "sensor kan", other: "sensoren kunnen" })} niets melden`,
   cantReportOff: (integration, n) => `${integration} staat uit, dus ${n} ${plural("nl", n, { one: "sensor kan", other: "sensoren kunnen" })} niets melden`,
   sensorsGone: (n) => `${n} ${plural("nl", n, { one: "sensor weg", other: "sensoren weg" })}`,
-  pausedNoIncidents: "Gepauzeerd in WatchFor: geen incidenten tot de monitor wordt hervat.",
   stateWaiting: "Wacht op een sensor",
-  statePaused: "Gepauzeerd in WatchFor",
   z2mTitle: "Beschikbaarheid in Zigbee2MQTT",
   z2mBody: (n) =>
     `Zigbee2MQTT meldt niet wanneer een sensor op batterij stil wordt, dus een dode lekmelder zou er nog steeds goed uitzien (${n} ${plural("nl", n, { one: "sensor hier hangt", other: "sensoren hier hangen" })} hiervan af). Beschikbaarheid aanzetten?`,
@@ -619,18 +634,15 @@ const nl: GoneStrings = {
   z2mRestarting: "Zigbee2MQTT start opnieuw op. Apparaten zijn over ongeveer 30 s terug.",
   z2mFailed: (error) => `Zigbee2MQTT heeft het niet geaccepteerd: ${error}`,
   silencedTitle: "Genegeerd en gepauzeerd",
-  silencedTip: "Alles wat gedempt is, zodat niets vergeten wordt: gedempt tot weer online, voorgoed genegeerd, wachten op een sensor, gepauzeerd in WatchFor.",
-  groupMuted: "Gedempt tot weer online",
+  silencedTip: "Alles wat genegeerd wordt, zodat niets vergeten wordt: genegeerd tot weer online, 24 u of voorgoed, wachten op een sensor.",
+  groupMuted: "Genegeerd tot weer online",
   groupIgnored: "Voorgoed genegeerd",
   groupWaiting: "Wachten op een sensor",
-  groupPaused: "Gepauzeerd in WatchFor",
   stopIgnoring: "Niet meer negeren",
   countAgain: "Weer meetellen",
-  resume: "Hervatten",
   // `when` is the card's relative time ("3 dagen geleden"), complete on its own.
   since: (when) => when,
   by: (name) => `door ${name}`,
-  pausedFor: (duration) => `al ${duration} gepauzeerd`,
   stillOffline: (days) => `Na ${days} ${plural("nl", days, { one: "dag", other: "dagen" })} nog steeds offline: verwijderen of repareren?`,
   notCountedMedia: "Tv, speaker of console, niet meegeteld",
   showAllN: (n) => `Alle ${n} tonen`,
@@ -663,15 +675,17 @@ const nl: GoneStrings = {
     waiting_for_sensor: "Wacht op een sensor",
     not_seen_yet: "Sensoren nog niet gezien",
     sensors_unavailable: "Sensor niet beschikbaar",
-    nothing_to_check: "Niets te controleren",
+    nothing_to_check: "Geen sensoren meer om te controleren",
     sensors_gone: "Sensoren verdwenen",
     schedule: "Gecontroleerd door WatchFor",
     zigbee_waiting: "Bezig met controleren",
+    no_home: "Niet van buitenaf bewaakt",
+    waiting_for_slot: "Niet van buitenaf bewaakt · wacht op een plek",
   },
   pendStarting: (name, time) => `Home Assistant is net gestart. ${name} wordt beoordeeld vanaf ${time}, zodat een herstart geen vals alarm geeft.`,
   pendStartingNoTime: (name) => `Home Assistant start nog. ${name} wordt 5 minuten na het starten beoordeeld.`,
   pendFirstCheck: "Wacht op de eerste controle (elke minuut).",
-  checkingFrom: (time) => `controle na herstart, vanaf ${time}`,
+  checkingFrom: (time) => `controleert weer om ${time}`,
   checkingSoon: "controle na herstart",
   watchesTitle: "Bewakingen",
   addWatchTitle: "Bewaking toevoegen",
@@ -685,7 +699,6 @@ const nl: GoneStrings = {
   somethingElseSub: "Elke entiteit, elke regel: in Home Assistant via Configureren › Bewaking toevoegen",
   yourWatches: "Je bewakingen",
   editInHa: "Bewerken in Home Assistant",
-  planFull: "Je WatchFor-abonnement heeft geen monitor meer vrij voor nog een bewaking.",
   readOnly: "De WatchFor-koppeling is alleen-lezen.",
   systemTitle: "Systeemstatus: wat telt",
   systemLead: (grace) => `Telt updates die langer wachten dan het aantal dagen hieronder, open reparaties en integraties die ${grace} min niet starten. Een apparaat dat uit staat of onbereikbaar is telt bij de apparaatstatus.`,
@@ -704,11 +717,22 @@ const nl: GoneStrings = {
   unsavedChanges: "Niet-opgeslagen wijzigingen",
   discard: "Verwerpen",
   showLess: "Minder tonen",
-  resumeTitle: (name) => `${name} hervatten?`,
-  resumeBody: "WatchFor controleert hem weer en waarschuwt zoals voorheen.",
-  reminder: (n) => `${n} ${plural("nl", n, { one: "item is", other: "items zijn" })} al een tijdje gedempt`,
+  reminder: (n) => `${n} ${plural("nl", n, { one: "item is", other: "items zijn" })} al een tijdje genegeerd`,
   review: "Bekijken",
   reminderDismiss: "Verbergen tot er iets verandert",
+  accessHomeOnly: "De WatchFor-koppeling kan alleen dit huis wijzigen.",
+  homesUnavailable:
+    "WatchFor Homes is nog niet beschikbaar voor je organisatie, dus WatchFor waarschuwt je niet over deze bewakingen. Blijf op 0.6.x tot het beschikbaar is — 0.7.0 stopt de oude monitors per bewaking en die zouden alarm slaan.",
+  homesUnavailableNew:
+    "WatchFor Homes is nog niet beschikbaar voor je organisatie – je bewakingen werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.",
+  overLimit: (n, limit) =>
+    `${n} ${plural("nl", n, { one: "bewaking", other: "bewakingen" })} boven de limiet van ${limit} controles ${plural("nl", n, { one: "wordt", other: "worden" })} niet naar WatchFor gestuurd`,
+  overLimitFix: "Verwijder of combineer bewakingen om ze te versturen.",
+  homeBlocked: "Deze WatchFor-koppeling kan dit huis niet toevoegen. Koppel opnieuw via Instellingen › Reparaties.",
+  homeRemoved: "Dit huis is uit WatchFor verwijderd, dus niets bewaakt het van buitenaf. Voeg het opnieuw toe via Instellingen › Reparaties.",
+  openRepairs: "Reparaties openen",
+  pendNoHome: "Niets meldt deze Home Assistant nu aan WatchFor, dus WatchFor kan je niet laten weten wanneer hij offline gaat.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // French: "vous", watch = surveillance, Availability = disponibilité (as in strings_fr.py); no-break space before : ; ?
@@ -734,19 +758,15 @@ const fr: GoneStrings = {
   failed: "Impossible de modifier la surveillance",
   repairsHint: "Les mêmes choix se trouvent dans Paramètres › Corrections.",
   waitingTitle: "En attente d'un capteur",
-  waitingBody: "Cette surveillance n'a aucun capteur pour le moment. Son moniteur WatchFor est en pause, son historique conservé. Appairez un capteur et choisissez-le ici : la surveillance commence aussitôt à vérifier.",
+  waitingBody: "Cette surveillance n'a aucun capteur pour le moment. Sa vérification dans WatchFor est en pause, son historique conservé. Appairez un capteur et choisissez-le ici : la surveillance commence aussitôt à vérifier.",
   waitingFor: (names) => `En attente d'un remplaçant pour : ${names}`,
   pickSensor: "Choisir un capteur…",
-  pausedTitle: "En pause dans WatchFor",
-  pausedBody: "Home Assistant n'envoie rien tant que vous ne reprenez pas ce moniteur dans WatchFor.",
   turnedOff: "Vous avez désactivé ce capteur. Ne plus le surveiller ?",
   stopWatching: "Ne plus le surveiller",
   cantReport: (integration, n) => `${integration} ne fonctionne pas : ${n} ${plural("fr", n, { one: "capteur ne peut", other: "capteurs ne peuvent" })} pas communiquer`,
   cantReportOff: (integration, n) => `${integration} est désactivée : ${n} ${plural("fr", n, { one: "capteur ne peut", other: "capteurs ne peuvent" })} pas communiquer`,
   sensorsGone: (n) => `${n} ${plural("fr", n, { one: "capteur disparu", other: "capteurs disparus" })}`,
-  pausedNoIncidents: "En pause dans WatchFor : aucun incident tant que le moniteur n'est pas repris.",
   stateWaiting: "En attente d'un capteur",
-  statePaused: "En pause dans WatchFor",
   z2mTitle: "Disponibilité dans Zigbee2MQTT",
   z2mBody: (n) =>
     `Zigbee2MQTT ne signale pas quand un capteur sur pile se tait : un détecteur de fuite à plat semblerait donc toujours OK (${n} ${plural("fr", n, { one: "capteur ici en dépend", other: "capteurs ici en dépendent" })}). Activer la disponibilité ?`,
@@ -764,18 +784,15 @@ const fr: GoneStrings = {
   z2mRestarting: "Zigbee2MQTT redémarre. Les appareils reviennent dans environ 30 s.",
   z2mFailed: (error) => `Zigbee2MQTT ne l'a pas accepté : ${error}`,
   silencedTitle: "Ignorés et en pause",
-  silencedTip: "Tout ce qui est en sourdine, pour ne rien oublier : en sourdine jusqu'au retour en ligne, ignorés définitivement, en attente d'un capteur, en pause dans WatchFor.",
-  groupMuted: "En sourdine jusqu'au retour en ligne",
+  silencedTip: "Tout ce qui est ignoré, pour ne rien oublier : ignorés jusqu'au retour en ligne, pendant 24 h ou définitivement, en attente d'un capteur.",
+  groupMuted: "Ignorés jusqu'au retour en ligne",
   groupIgnored: "Ignorés définitivement",
   groupWaiting: "En attente d'un capteur",
-  groupPaused: "En pause dans WatchFor",
   stopIgnoring: "Ne plus ignorer",
   countAgain: "Compter à nouveau",
-  resume: "Reprendre",
   // `when` is the card's relative time ("il y a 3 j"): "depuis 3 j" reads right, "à l'instant" stays as it is.
   since: (when) => when.replace(/^il y a /, "depuis "),
   by: (name) => `par ${name}`,
-  pausedFor: (duration) => `en pause depuis ${duration}`,
   stillOffline: (days) => `Toujours hors ligne après ${days} ${plural("fr", days, { one: "jour", other: "jours" })} : le retirer ou le réparer ?`,
   notCountedMedia: "Téléviseur, enceinte ou console, non compté",
   showAllN: (n) => `Tout afficher (${n})`,
@@ -808,15 +825,17 @@ const fr: GoneStrings = {
     waiting_for_sensor: "En attente d'un capteur",
     not_seen_yet: "Capteurs pas encore vus",
     sensors_unavailable: "Capteur indisponible",
-    nothing_to_check: "Rien à vérifier",
+    nothing_to_check: "Plus aucun capteur à vérifier",
     sensors_gone: "Capteurs disparus",
     schedule: "Vérifié par WatchFor",
     zigbee_waiting: "Vérification",
+    no_home: "Pas surveillé de l'extérieur",
+    waiting_for_slot: "Pas surveillé de l'extérieur · en attente d'une place",
   },
   pendStarting: (name, time) => `Home Assistant vient de démarrer. ${name} est évalué à partir de ${time}, pour qu'un redémarrage ne déclenche pas de fausse alerte.`,
   pendStartingNoTime: (name) => `Home Assistant démarre encore. ${name} est évalué 5 minutes après son démarrage.`,
   pendFirstCheck: "En attente de la première vérification (toutes les minutes).",
-  checkingFrom: (time) => `vérification après redémarrage, à partir de ${time}`,
+  checkingFrom: (time) => `vérifie à nouveau à ${time}`,
   checkingSoon: "vérification après redémarrage",
   watchesTitle: "Surveillances",
   addWatchTitle: "Ajouter une surveillance",
@@ -830,7 +849,6 @@ const fr: GoneStrings = {
   somethingElseSub: "N'importe quelle entité ou règle : dans Home Assistant, Configurer › Ajouter une surveillance",
   yourWatches: "Vos surveillances",
   editInHa: "Modifier dans Home Assistant",
-  planFull: "Votre forfait WatchFor n'a plus de moniteur libre pour une autre surveillance.",
   readOnly: "La connexion WatchFor est en lecture seule.",
   systemTitle: "État du système : ce qui compte",
   systemLead: (grace) => `Compte les mises à jour en attente depuis plus de jours qu'indiqué ci-dessous, les réparations ouvertes et les intégrations qui ne démarrent pas pendant ${grace} min. Un appareil éteint ou injoignable compte dans l'état des appareils.`,
@@ -849,11 +867,22 @@ const fr: GoneStrings = {
   unsavedChanges: "Modifications non enregistrées",
   discard: "Abandonner",
   showLess: "Afficher moins",
-  resumeTitle: (name) => `Reprendre ${name} ?`,
-  resumeBody: "WatchFor le vérifie de nouveau et alerte comme avant.",
-  reminder: (n) => `${n} ${plural("fr", n, { one: "élément est", other: "éléments sont" })} en sourdine depuis un moment`,
+  reminder: (n) => `${n} ${plural("fr", n, { one: "élément est ignoré", other: "éléments sont ignorés" })} depuis un moment`,
   review: "Voir",
   reminderDismiss: "Masquer jusqu'au prochain changement",
+  accessHomeOnly: "La connexion WatchFor ne peut modifier que cette maison.",
+  homesUnavailable:
+    "WatchFor Homes n'est pas encore disponible pour votre organisation : WatchFor ne vous alertera donc pas pour ces surveillances. Restez en 0.6.x en attendant — la 0.7.0 arrête les anciens moniteurs par surveillance et ils déclencheraient des alertes.",
+  homesUnavailableNew:
+    "WatchFor Homes n'est pas encore disponible pour votre organisation – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet.",
+  overLimit: (n, limit) =>
+    `${n} ${plural("fr", n, { one: "surveillance", other: "surveillances" })} au-delà de la limite de ${limit} vérifications ${plural("fr", n, { one: "n'est pas envoyée", other: "ne sont pas envoyées" })} à WatchFor`,
+  overLimitFix: "Supprimez ou regroupez des surveillances pour les envoyer.",
+  homeBlocked: "Cette connexion WatchFor ne peut pas ajouter cette maison. Reconnectez-la dans Paramètres › Corrections.",
+  homeRemoved: "Cette maison a été retirée de WatchFor, donc rien ne la surveille de l’extérieur. Ajoutez-la de nouveau dans Paramètres › Corrections.",
+  openRepairs: "Ouvrir Corrections",
+  pendNoHome: "Rien ne signale ce Home Assistant à WatchFor pour l'instant : WatchFor ne peut donc pas vous prévenir s'il se déconnecte.",
+  offlineShort: (n) => `${n} hors ligne`,
 };
 
 // Polish: "ty", watch = obserwacja, Availability = dostępność (as in strings_pl.py). Counts: one / few / many.
@@ -885,11 +914,9 @@ const pl: GoneStrings = {
   failed: "Nie udało się zmienić obserwacji",
   repairsHint: "Te same opcje znajdziesz w Ustawienia › Problemy.",
   waitingTitle: "Oczekiwanie na czujnik",
-  waitingBody: "Ta obserwacja nie ma teraz czujnika. Jej monitor WatchFor jest wstrzymany, historia zachowana. Sparuj czujnik i wybierz go tutaj: obserwacja od razu zacznie sprawdzać.",
+  waitingBody: "Ta obserwacja nie ma teraz czujnika. Jej sprawdzenie w WatchFor jest wstrzymane, historia zachowana. Sparuj czujnik i wybierz go tutaj: obserwacja od razu zacznie sprawdzać.",
   waitingFor: (names) => `Czeka na zamiennik dla: ${names}`,
   pickSensor: "Wybierz czujnik…",
-  pausedTitle: "Wstrzymano w WatchFor",
-  pausedBody: "Home Assistant nic nie wysyła, dopóki nie wznowisz tego monitora w WatchFor.",
   turnedOff: "Ten czujnik został wyłączony. Przestać go obserwować?",
   stopWatching: "Przestań obserwować",
   cantReport: (integration, n) =>
@@ -898,9 +925,7 @@ const pl: GoneStrings = {
     `${integration} jest wyłączona, więc ${n} ${plural("pl", n, { one: "czujnik nie może", few: "czujniki nie mogą", many: "czujników nie może", other: "czujników nie może" })} się zgłaszać`,
   sensorsGone: (n) =>
     `${n} ${plural("pl", n, { one: "czujnik zniknął", few: "czujniki zniknęły", many: "czujników zniknęło", other: "czujników zniknęło" })}`,
-  pausedNoIncidents: "Wstrzymano w WatchFor: brak incydentów, dopóki monitor nie zostanie wznowiony.",
   stateWaiting: "Czeka na czujnik",
-  statePaused: "Wstrzymano w WatchFor",
   z2mTitle: "Dostępność w Zigbee2MQTT",
   z2mBody: (n) =>
     `Zigbee2MQTT nie zgłasza, gdy czujnik na baterie milknie, więc martwy czujnik zalania nadal wyglądałby na sprawny (${n} ${plural("pl", n, { one: "czujnik tutaj zależy", few: "czujniki tutaj zależą", many: "czujników tutaj zależy", other: "czujników tutaj zależy" })} od tego). Włączyć dostępność?`,
@@ -918,18 +943,15 @@ const pl: GoneStrings = {
   z2mRestarting: "Zigbee2MQTT uruchamia się ponownie. Urządzenia wrócą za ok. 30 s.",
   z2mFailed: (error) => `Zigbee2MQTT tego nie przyjął: ${error}`,
   silencedTitle: "Ignorowane i wstrzymane",
-  silencedTip: "Wszystko, co wyciszone, żeby nic nie umknęło: wyciszone do powrotu online, ignorowane na stałe, oczekiwanie na czujnik, wstrzymane w WatchFor.",
-  groupMuted: "Wyciszone do powrotu online",
+  silencedTip: "Wszystko, co ignorowane, żeby nic nie umknęło: ignorowane do powrotu online, przez 24 h lub na stałe, oczekiwanie na czujnik.",
+  groupMuted: "Ignorowane do powrotu online",
   groupIgnored: "Ignorowane na stałe",
   groupWaiting: "Oczekiwanie na czujnik",
-  groupPaused: "Wstrzymane w WatchFor",
   stopIgnoring: "Przestań ignorować",
   countAgain: "Licz ponownie",
-  resume: "Wznów",
   // `when` is the card's relative time ("3 dni temu"), complete on its own.
   since: (when) => when,
   by: (name) => `przez użytkownika ${name}`,
-  pausedFor: (duration) => `wstrzymany od ${duration}`,
   stillOffline: (days) =>
     `Nadal offline po ${days} ${plural("pl", days, { one: "dniu", few: "dniach", many: "dniach", other: "dniach" })}: usunąć czy naprawić?`,
   notCountedMedia: "Telewizor, głośnik lub konsola, nie liczy się",
@@ -963,15 +985,17 @@ const pl: GoneStrings = {
     waiting_for_sensor: "Czeka na czujnik",
     not_seen_yet: "Czujniki jeszcze niewidoczne",
     sensors_unavailable: "Czujnik niedostępny",
-    nothing_to_check: "Nic do sprawdzenia",
+    nothing_to_check: "Brak czujników do sprawdzenia",
     sensors_gone: "Czujniki zniknęły",
     schedule: "Sprawdza WatchFor",
     zigbee_waiting: "Sprawdzanie",
+    no_home: "Nieobserwowany z zewnątrz",
+    waiting_for_slot: "Nieobserwowany z zewnątrz · czeka na miejsce",
   },
   pendStarting: (name, time) => `Home Assistant właśnie się uruchomił. ${name} jest oceniany od ${time}, aby restart nie wywołał fałszywego alarmu.`,
   pendStartingNoTime: (name) => `Home Assistant wciąż się uruchamia. ${name} jest oceniany 5 minut po uruchomieniu.`,
   pendFirstCheck: "Czeka na pierwsze sprawdzenie (co minutę).",
-  checkingFrom: (time) => `sprawdzanie po restarcie, od ${time}`,
+  checkingFrom: (time) => `sprawdzi ponownie o ${time}`,
   checkingSoon: "sprawdzanie po restarcie",
   watchesTitle: "Obserwacje",
   addWatchTitle: "Dodaj obserwację",
@@ -985,7 +1009,6 @@ const pl: GoneStrings = {
   somethingElseSub: "Dowolna encja i reguła: w Home Assistant, Konfiguruj › Dodaj obserwację",
   yourWatches: "Twoje obserwacje",
   editInHa: "Edytuj w Home Assistant",
-  planFull: "W Twoim planie WatchFor nie ma wolnego monitora na kolejną obserwację.",
   readOnly: "Połączenie z WatchFor jest tylko do odczytu.",
   systemTitle: "Stan systemu: co się liczy",
   systemLead: (grace) => `Liczy aktualizacje czekające dłużej niż podana liczba dni, otwarte naprawy i integracje, które nie startują przez ${grace} min. Wyłączone lub nieosiągalne urządzenie liczy się w stanie urządzeń.`,
@@ -1004,12 +1027,23 @@ const pl: GoneStrings = {
   unsavedChanges: "Niezapisane zmiany",
   discard: "Odrzuć",
   showLess: "Pokaż mniej",
-  resumeTitle: (name) => `Wznowić ${name}?`,
-  resumeBody: "WatchFor znów będzie go sprawdzać i wysyłać alerty jak wcześniej.",
   reminder: (n) =>
-    `${n} ${plural("pl", n, { one: "element jest wyciszony", few: "elementy są wyciszone", many: "elementów jest wyciszonych", other: "elementów jest wyciszonych" })} od dłuższego czasu`,
+    `${n} ${plural("pl", n, { one: "element jest ignorowany", few: "elementy są ignorowane", many: "elementów jest ignorowanych", other: "elementów jest ignorowanych" })} od dłuższego czasu`,
   review: "Przejrzyj",
   reminderDismiss: "Ukryj, dopóki coś się nie zmieni",
+  accessHomeOnly: "Połączenie z WatchFor może zmieniać tylko ten dom.",
+  homesUnavailable:
+    "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji, więc WatchFor nie powiadomi Cię o tych obserwacjach. Zostań przy 0.6.x, dopóki nie będzie — 0.7.0 zatrzymuje stare monitory poszczególnych obserwacji i zaczęłyby alarmować.",
+  homesUnavailableNew:
+    "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać.",
+  overLimit: (n, limit) =>
+    `${n} ${plural("pl", n, { one: "obserwacja", few: "obserwacje", many: "obserwacji", other: "obserwacji" })} ponad limit ${limit} sprawdzeń ${plural("pl", n, { one: "nie jest wysyłana", few: "nie są wysyłane", many: "nie jest wysyłanych", other: "nie jest wysyłanych" })} do WatchFor`,
+  overLimitFix: "Usuń lub połącz obserwacje, aby je wysłać.",
+  homeBlocked: "To połączenie z WatchFor nie może dodać tego domu. Połącz je ponownie w Ustawienia › Problemy.",
+  homeRemoved: "Ten dom został usunięty z WatchFor, więc nic nie obserwuje go z zewnątrz. Dodaj go ponownie w Ustawienia › Problemy.",
+  openRepairs: "Otwórz Problemy",
+  pendNoHome: "Obecnie nic nie zgłasza tego Home Assistant do WatchFor, więc WatchFor nie powiadomi Cię, gdy przestanie działać.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // Spanish: "tú", watch = vigilancia, Availability = disponibilidad (as in strings_es.py).
@@ -1035,19 +1069,15 @@ const es: GoneStrings = {
   failed: "No se ha podido cambiar la vigilancia",
   repairsHint: "Tienes las mismas opciones en Configuración › Reparaciones.",
   waitingTitle: "A la espera de un sensor",
-  waitingBody: "Esta vigilancia no tiene ningún sensor ahora mismo. Su monitor de WatchFor está en pausa y el historial se conserva. Empareja un sensor y elígelo aquí: la vigilancia empieza a comprobar al momento.",
+  waitingBody: "Esta vigilancia no tiene ningún sensor ahora mismo. Su comprobación en WatchFor está en pausa y el historial se conserva. Empareja un sensor y elígelo aquí: la vigilancia empieza a comprobar al momento.",
   waitingFor: (names) => `Espera un sustituto para: ${names}`,
   pickSensor: "Elegir un sensor…",
-  pausedTitle: "En pausa en WatchFor",
-  pausedBody: "Home Assistant no envía nada hasta que reanudes este monitor en WatchFor.",
   turnedOff: "Has desactivado este sensor. ¿Dejar de vigilarlo?",
   stopWatching: "Dejar de vigilarlo",
   cantReport: (integration, n) => `${integration} no está funcionando, así que ${n} ${plural("es", n, { one: "sensor no puede", other: "sensores no pueden" })} informar`,
   cantReportOff: (integration, n) => `${integration} está desactivada, así que ${n} ${plural("es", n, { one: "sensor no puede", other: "sensores no pueden" })} informar`,
   sensorsGone: (n) => `${n} ${plural("es", n, { one: "sensor desaparecido", other: "sensores desaparecidos" })}`,
-  pausedNoIncidents: "En pausa en WatchFor: no habrá incidentes hasta que se reanude.",
   stateWaiting: "A la espera de un sensor",
-  statePaused: "En pausa en WatchFor",
   z2mTitle: "Disponibilidad en Zigbee2MQTT",
   z2mBody: (n) =>
     `Zigbee2MQTT no avisa cuando un sensor de batería deja de dar señales, así que un sensor de fugas agotado seguiría pareciendo correcto (${n} ${plural("es", n, { one: "sensor de aquí depende", other: "sensores de aquí dependen" })} de esto). ¿Activar la disponibilidad?`,
@@ -1065,18 +1095,15 @@ const es: GoneStrings = {
   z2mRestarting: "Zigbee2MQTT se está reiniciando. Los dispositivos vuelven en unos 30 s.",
   z2mFailed: (error) => `Zigbee2MQTT no lo ha aceptado: ${error}`,
   silencedTitle: "Ignorados y en pausa",
-  silencedTip: "Todo lo silenciado, para que nada se olvide: silenciados hasta volver a conectarse, ignorados para siempre, a la espera de un sensor, en pausa en WatchFor.",
-  groupMuted: "Silenciados hasta volver a conectarse",
+  silencedTip: "Todo lo ignorado, para que nada se olvide: ignorados hasta volver a conectarse, durante 24 h o para siempre, a la espera de un sensor.",
+  groupMuted: "Ignorados hasta volver a conectarse",
   groupIgnored: "Ignorados para siempre",
   groupWaiting: "A la espera de un sensor",
-  groupPaused: "En pausa en WatchFor",
   stopIgnoring: "Dejar de ignorar",
   countAgain: "Volver a contarlo",
-  resume: "Reanudar",
   // `when` is the card's relative time ("hace 3 d"): "desde hace 3 d" reads right, "ahora" stays as it is.
   since: (when) => when.replace(/^hace /, "desde hace "),
   by: (name) => `por ${name}`,
-  pausedFor: (duration) => `en pausa desde hace ${duration}`,
   stillOffline: (days) => `Sigue sin conexión tras ${days} ${plural("es", days, { one: "día", other: "días" })}: ¿quitarlo o arreglarlo?`,
   notCountedMedia: "Televisor, altavoz o consola, no se cuenta",
   showAllN: (n) => `Mostrar todo (${n})`,
@@ -1109,15 +1136,17 @@ const es: GoneStrings = {
     waiting_for_sensor: "A la espera de un sensor",
     not_seen_yet: "Sensores aún no vistos",
     sensors_unavailable: "Sensor no disponible",
-    nothing_to_check: "Nada que comprobar",
+    nothing_to_check: "No quedan sensores que comprobar",
     sensors_gone: "Sensores desaparecidos",
     schedule: "Lo comprueba WatchFor",
     zigbee_waiting: "Comprobando",
+    no_home: "No vigilado desde fuera",
+    waiting_for_slot: "No vigilado desde fuera · esperando una plaza",
   },
   pendStarting: (name, time) => `Home Assistant acaba de iniciarse. ${name} se evalúa desde las ${time}, para que un reinicio no dé una falsa alarma.`,
   pendStartingNoTime: (name) => `Home Assistant aún se está iniciando. ${name} se evalúa 5 minutos después de iniciarse.`,
   pendFirstCheck: "Esperando la primera comprobación (cada minuto).",
-  checkingFrom: (time) => `comprobando tras el reinicio, desde las ${time}`,
+  checkingFrom: (time) => `vuelve a comprobar a las ${time}`,
   checkingSoon: "comprobando tras el reinicio",
   watchesTitle: "Vigilancias",
   addWatchTitle: "Añadir una vigilancia",
@@ -1131,7 +1160,6 @@ const es: GoneStrings = {
   somethingElseSub: "Cualquier entidad y regla: en Home Assistant, Configurar › Añadir una vigilancia",
   yourWatches: "Tus vigilancias",
   editInHa: "Editar en Home Assistant",
-  planFull: "Tu plan de WatchFor no tiene ningún monitor libre para otra vigilancia.",
   readOnly: "La conexión con WatchFor es de solo lectura.",
   systemTitle: "Estado del sistema: qué cuenta",
   systemLead: (grace) => `Cuenta las actualizaciones pendientes durante más días de los indicados, las reparaciones abiertas y las integraciones que no se inician durante ${grace} min. Un dispositivo apagado o inaccesible cuenta en el estado de los dispositivos.`,
@@ -1150,11 +1178,22 @@ const es: GoneStrings = {
   unsavedChanges: "Cambios sin guardar",
   discard: "Descartar",
   showLess: "Mostrar menos",
-  resumeTitle: (name) => `¿Reanudar ${name}?`,
-  resumeBody: "WatchFor vuelve a comprobarlo y avisa como antes.",
-  reminder: (n) => `${n} ${plural("es", n, { one: "elemento lleva tiempo silenciado", other: "elementos llevan tiempo silenciados" })}`,
+  reminder: (n) => `${n} ${plural("es", n, { one: "elemento lleva tiempo ignorado", other: "elementos llevan tiempo ignorados" })}`,
   review: "Revisar",
   reminderDismiss: "Ocultar hasta que algo cambie",
+  accessHomeOnly: "La conexión con WatchFor solo puede cambiar esta casa.",
+  homesUnavailable:
+    "WatchFor Homes aún no está disponible para tu organización, así que WatchFor no te avisará de estas vigilancias. Quédate en 0.6.x hasta que lo esté — 0.7.0 detiene los antiguos monitores por vigilancia y darían alertas.",
+  homesUnavailableNew:
+    "WatchFor Homes aún no está disponible para tu organización: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas.",
+  overLimit: (n, limit) =>
+    `${n} ${plural("es", n, { one: "vigilancia", other: "vigilancias" })} por encima del límite de ${limit} comprobaciones no se ${plural("es", n, { one: "envía", other: "envían" })} a WatchFor`,
+  overLimitFix: "Quita o combina vigilancias para enviarlas.",
+  homeBlocked: "Esta conexión con WatchFor no puede añadir esta casa. Vuelve a conectarla en Configuración › Reparaciones.",
+  homeRemoved: "Esta casa se eliminó de WatchFor, así que nada la vigila desde fuera. Vuelve a añadirla en Configuración › Reparaciones.",
+  openRepairs: "Abrir Reparaciones",
+  pendNoHome: "Ahora nada informa de este Home Assistant a WatchFor, así que WatchFor no puede avisarte si se desconecta.",
+  offlineShort: (n) => `${n} sin conexión`,
 };
 
 // European Portuguese: neutral 3rd person, watch = monitorização, Availability = disponibilidade (as in strings_pt.py).
@@ -1180,11 +1219,9 @@ const pt: GoneStrings = {
   failed: "Não foi possível alterar a monitorização",
   repairsHint: "As mesmas opções estão em Configuração › Correções.",
   waitingTitle: "A aguardar um sensor",
-  waitingBody: "Esta monitorização não tem nenhum sensor neste momento. O respetivo monitor do WatchFor está em pausa, com o histórico guardado. Emparelhe um sensor e escolha-o aqui: a monitorização começa logo a verificar.",
+  waitingBody: "Esta monitorização não tem nenhum sensor neste momento. A respetiva verificação no WatchFor está em pausa, com o histórico guardado. Emparelhe um sensor e escolha-o aqui: a monitorização começa logo a verificar.",
   waitingFor: (names) => `Aguarda um substituto para: ${names}`,
   pickSensor: "Escolher um sensor…",
-  pausedTitle: "Em pausa no WatchFor",
-  pausedBody: "O Home Assistant não envia nada até retomar este monitor no WatchFor.",
   turnedOff: "Desativou este sensor. Deixar de o monitorizar?",
   stopWatching: "Deixar de monitorizar",
   cantReport: (integration, n) =>
@@ -1192,9 +1229,7 @@ const pt: GoneStrings = {
   cantReportOff: (integration, n) =>
     `${integration} está desligada, por isso ${n} ${plural("pt", n, { one: "sensor não consegue", other: "sensores não conseguem" })} comunicar`,
   sensorsGone: (n) => `${n} ${plural("pt", n, { one: "sensor desaparecido", other: "sensores desaparecidos" })}`,
-  pausedNoIncidents: "Em pausa no WatchFor: sem incidentes até o monitor ser retomado.",
   stateWaiting: "A aguardar um sensor",
-  statePaused: "Em pausa no WatchFor",
   z2mTitle: "Disponibilidade no Zigbee2MQTT",
   z2mBody: (n) =>
     `O Zigbee2MQTT não avisa quando um sensor a bateria deixa de comunicar, por isso um sensor de fugas sem bateria continuaria a parecer OK (${n} ${plural("pt", n, { one: "sensor aqui depende", other: "sensores aqui dependem" })} disto). Ativar a disponibilidade?`,
@@ -1212,18 +1247,15 @@ const pt: GoneStrings = {
   z2mRestarting: "O Zigbee2MQTT está a reiniciar. Os dispositivos voltam dentro de cerca de 30 s.",
   z2mFailed: (error) => `O Zigbee2MQTT não aceitou: ${error}`,
   silencedTitle: "Ignorados e em pausa",
-  silencedTip: "Tudo o que está silenciado, para nada ficar esquecido: silenciados até voltarem a ficar online, ignorados de vez, a aguardar um sensor, em pausa no WatchFor.",
-  groupMuted: "Silenciados até voltarem a ficar online",
+  silencedTip: "Tudo o que está ignorado, para nada ficar esquecido: ignorados até voltarem a ficar online, durante 24 h ou de vez, a aguardar um sensor.",
+  groupMuted: "Ignorados até voltarem a ficar online",
   groupIgnored: "Ignorados de vez",
   groupWaiting: "A aguardar um sensor",
-  groupPaused: "Em pausa no WatchFor",
   stopIgnoring: "Deixar de ignorar",
   countAgain: "Voltar a contabilizar",
-  resume: "Retomar",
   // `when` is the card's relative time ("há 3 dias"): "desde há 3 dias" reads right, "agora" stays as it is.
   since: (when) => when.replace(/^há /, "desde há "),
   by: (name) => `por ${name}`,
-  pausedFor: (duration) => `em pausa há ${duration}`,
   stillOffline: (days) => `Continua offline após ${days} ${plural("pt", days, { one: "dia", other: "dias" })}: remover ou corrigir?`,
   notCountedMedia: "Televisor, coluna ou consola, não contabilizado",
   showAllN: (n) => `Mostrar todos (${n})`,
@@ -1256,15 +1288,17 @@ const pt: GoneStrings = {
     waiting_for_sensor: "A aguardar um sensor",
     not_seen_yet: "Sensores ainda não vistos",
     sensors_unavailable: "Sensor indisponível",
-    nothing_to_check: "Nada a verificar",
+    nothing_to_check: "Não há mais sensores para verificar",
     sensors_gone: "Sensores desaparecidos",
     schedule: "Verificado pelo WatchFor",
     zigbee_waiting: "A verificar",
+    no_home: "Não monitorizado do exterior",
+    waiting_for_slot: "Não monitorizado do exterior · à espera de um lugar",
   },
   pendStarting: (name, time) => `O Home Assistant acabou de arrancar. ${name} é avaliado a partir das ${time}, para que um reinício não dê um falso alarme.`,
   pendStartingNoTime: (name) => `O Home Assistant ainda está a arrancar. ${name} é avaliado 5 minutos depois de arrancar.`,
   pendFirstCheck: "A aguardar a primeira verificação (a cada minuto).",
-  checkingFrom: (time) => `a verificar após o reinício, a partir das ${time}`,
+  checkingFrom: (time) => `volta a verificar às ${time}`,
   checkingSoon: "a verificar após o reinício",
   watchesTitle: "Vigilâncias",
   addWatchTitle: "Adicionar uma vigilância",
@@ -1278,7 +1312,6 @@ const pt: GoneStrings = {
   somethingElseSub: "Qualquer entidade e regra: no Home Assistant, Configurar › Adicionar uma vigilância",
   yourWatches: "As suas vigilâncias",
   editInHa: "Editar no Home Assistant",
-  planFull: "O seu plano WatchFor não tem monitor livre para outra vigilância.",
   readOnly: "A ligação ao WatchFor é só de leitura.",
   systemTitle: "Estado do sistema: o que conta",
   systemLead: (grace) => `Conta atualizações pendentes há mais dias do que os indicados abaixo, reparações abertas e integrações que não arrancam durante ${grace} min. Um dispositivo desligado ou inacessível conta no estado dos dispositivos.`,
@@ -1297,11 +1330,22 @@ const pt: GoneStrings = {
   unsavedChanges: "Alterações não guardadas",
   discard: "Descartar",
   showLess: "Mostrar menos",
-  resumeTitle: (name) => `Retomar ${name}?`,
-  resumeBody: "O WatchFor volta a verificá-lo e alerta como antes.",
-  reminder: (n) => `${n} ${plural("pt", n, { one: "elemento está silenciado", other: "elementos estão silenciados" })} há algum tempo`,
+  reminder: (n) => `${n} ${plural("pt", n, { one: "elemento está ignorado", other: "elementos estão ignorados" })} há algum tempo`,
   review: "Rever",
   reminderDismiss: "Ocultar até algo mudar",
+  accessHomeOnly: "A ligação ao WatchFor só pode alterar esta casa.",
+  homesUnavailable:
+    "O WatchFor Homes ainda não está disponível para a sua organização, por isso o WatchFor não o vai alertar sobre estas monitorizações. Fique na 0.6.x até estar — a 0.7.0 para os monitores antigos por monitorização e eles iriam alertar.",
+  homesUnavailableNew:
+    "O WatchFor Homes ainda não está disponível para a sua organização – as suas monitorizações continuam a funcionar no Home Assistant, mas o WatchFor não o pode alertar sobre elas.",
+  overLimit: (n, limit) =>
+    `${n} ${plural("pt", n, { one: "monitorização", other: "monitorizações" })} acima do limite de ${limit} verificações não ${plural("pt", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
+  overLimitFix: "Remova ou junte monitorizações para as enviar.",
+  homeBlocked: "Esta ligação ao WatchFor não pode adicionar esta casa. Volte a ligá-la em Configuração › Correções.",
+  homeRemoved: "Esta casa foi removida do WatchFor, por isso nada a vigia de fora. Adicione-a de novo em Configuração › Correções.",
+  openRepairs: "Abrir Correções",
+  pendNoHome: "Neste momento nada comunica este Home Assistant ao WatchFor, por isso o WatchFor não o pode avisar se ficar offline.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 // Brazilian Portuguese: "você", watch = verificação, Availability = disponibilidade (as in strings_pt_br.py).
@@ -1327,11 +1371,9 @@ const ptBR: GoneStrings = {
   failed: "Não foi possível alterar a verificação",
   repairsHint: "As mesmas opções estão em Configurações › Reparos.",
   waitingTitle: "Aguardando um sensor",
-  waitingBody: "Esta verificação está sem sensor no momento. O monitor do WatchFor dela está pausado, com o histórico mantido. Pareie um sensor e escolha-o aqui: a verificação começa a monitorar na hora.",
+  waitingBody: "Esta verificação está sem sensor no momento. A verificação dela no WatchFor está pausada, com o histórico mantido. Pareie um sensor e escolha-o aqui: a verificação começa a monitorar na hora.",
   waitingFor: (names) => `Aguarda um substituto para: ${names}`,
   pickSensor: "Escolher um sensor…",
-  pausedTitle: "Em pausa no WatchFor",
-  pausedBody: "O Home Assistant não envia nada até você retomar este monitor no WatchFor.",
   turnedOff: "Você desativou este sensor. Parar de monitorá-lo?",
   stopWatching: "Parar de monitorar",
   cantReport: (integration, n) =>
@@ -1339,9 +1381,7 @@ const ptBR: GoneStrings = {
   cantReportOff: (integration, n) =>
     `${integration} está desligada, então ${n} ${plural("pt-BR", n, { one: "sensor não consegue", other: "sensores não conseguem" })} se comunicar`,
   sensorsGone: (n) => `${n} ${plural("pt-BR", n, { one: "sensor sumiu", other: "sensores sumiram" })}`,
-  pausedNoIncidents: "Em pausa no WatchFor: nenhum incidente até o monitor ser retomado.",
   stateWaiting: "Aguardando um sensor",
-  statePaused: "Em pausa no WatchFor",
   z2mTitle: "Disponibilidade no Zigbee2MQTT",
   z2mBody: (n) =>
     `O Zigbee2MQTT não avisa quando um sensor a bateria fica em silêncio, então um sensor de vazamento sem bateria continuaria parecendo OK (${n} ${plural("pt-BR", n, { one: "sensor aqui depende", other: "sensores aqui dependem" })} disso). Ativar a disponibilidade?`,
@@ -1359,18 +1399,15 @@ const ptBR: GoneStrings = {
   z2mRestarting: "O Zigbee2MQTT está reiniciando. Os dispositivos voltam em cerca de 30 s.",
   z2mFailed: (error) => `O Zigbee2MQTT não aceitou: ${error}`,
   silencedTitle: "Ignorados e pausados",
-  silencedTip: "Tudo o que está silenciado, para nada ser esquecido: silenciados até voltarem a ficar online, ignorados de vez, aguardando um sensor, em pausa no WatchFor.",
-  groupMuted: "Silenciados até voltarem a ficar online",
+  silencedTip: "Tudo o que está ignorado, para nada ser esquecido: ignorados até voltarem a ficar online, por 24 h ou de vez, aguardando um sensor.",
+  groupMuted: "Ignorados até voltarem a ficar online",
   groupIgnored: "Ignorados de vez",
   groupWaiting: "Aguardando um sensor",
-  groupPaused: "Em pausa no WatchFor",
   stopIgnoring: "Parar de ignorar",
   countAgain: "Contar de novo",
-  resume: "Retomar",
   // `when` is the card's relative time ("há 3 dias"), complete on its own.
   since: (when) => when,
   by: (name) => `por ${name}`,
-  pausedFor: (duration) => `pausado há ${duration}`,
   stillOffline: (days) => `Ainda offline após ${days} ${plural("pt-BR", days, { one: "dia", other: "dias" })}: remover ou corrigir?`,
   notCountedMedia: "TV, alto-falante ou console, não contado",
   showAllN: (n) => `Mostrar todos (${n})`,
@@ -1403,15 +1440,17 @@ const ptBR: GoneStrings = {
     waiting_for_sensor: "Aguardando um sensor",
     not_seen_yet: "Sensores ainda não vistos",
     sensors_unavailable: "Sensor indisponível",
-    nothing_to_check: "Nada a verificar",
+    nothing_to_check: "Não há mais sensores para verificar",
     sensors_gone: "Sensores sumiram",
     schedule: "Verificado pelo WatchFor",
     zigbee_waiting: "Verificando",
+    no_home: "Não monitorado de fora",
+    waiting_for_slot: "Não monitorado de fora · aguardando uma vaga",
   },
   pendStarting: (name, time) => `O Home Assistant acabou de iniciar. ${name} é avaliado a partir das ${time}, para que um reinício não gere um alarme falso.`,
   pendStartingNoTime: (name) => `O Home Assistant ainda está iniciando. ${name} é avaliado 5 minutos depois de iniciar.`,
   pendFirstCheck: "Aguardando a primeira verificação (a cada minuto).",
-  checkingFrom: (time) => `verificando após o reinício, a partir das ${time}`,
+  checkingFrom: (time) => `verifica de novo às ${time}`,
   checkingSoon: "verificando após o reinício",
   watchesTitle: "Vigilâncias",
   addWatchTitle: "Adicionar uma vigilância",
@@ -1425,7 +1464,6 @@ const ptBR: GoneStrings = {
   somethingElseSub: "Qualquer entidade e regra: no Home Assistant, Configurar › Adicionar uma vigilância",
   yourWatches: "Suas vigilâncias",
   editInHa: "Editar no Home Assistant",
-  planFull: "Seu plano do WatchFor não tem monitor livre para outra vigilância.",
   readOnly: "A conexão com o WatchFor é somente leitura.",
   systemTitle: "Estado do sistema: o que conta",
   systemLead: (grace) => `Conta atualizações pendentes há mais dias do que os indicados abaixo, reparos abertos e integrações que não iniciam por ${grace} min. Um dispositivo desligado ou inacessível conta no estado dos dispositivos.`,
@@ -1444,11 +1482,22 @@ const ptBR: GoneStrings = {
   unsavedChanges: "Alterações não salvas",
   discard: "Descartar",
   showLess: "Mostrar menos",
-  resumeTitle: (name) => `Retomar ${name}?`,
-  resumeBody: "O WatchFor volta a monitorá-lo e a alertar como antes.",
-  reminder: (n) => `${n} ${plural("pt-BR", n, { one: "item está silenciado", other: "itens estão silenciados" })} há algum tempo`,
+  reminder: (n) => `${n} ${plural("pt-BR", n, { one: "item está ignorado", other: "itens estão ignorados" })} há algum tempo`,
   review: "Revisar",
   reminderDismiss: "Ocultar até algo mudar",
+  accessHomeOnly: "A conexão com o WatchFor só pode alterar esta casa.",
+  homesUnavailable:
+    "O WatchFor Homes ainda não está disponível para sua organização, então o WatchFor não vai alertar você sobre estas verificações. Fique na 0.6.x até que esteja — a 0.7.0 para os monitores antigos de cada verificação e eles iriam alertar.",
+  homesUnavailableNew:
+    "O WatchFor Homes ainda não está disponível para sua organização – suas verificações continuam funcionando no Home Assistant, mas o WatchFor não pode alertar você sobre elas.",
+  overLimit: (n, limit) =>
+    `${n} ${plural("pt-BR", n, { one: "verificação", other: "verificações" })} acima do limite de ${limit} verificações não ${plural("pt-BR", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
+  overLimitFix: "Remova ou combine verificações para enviá-las.",
+  homeBlocked: "Esta conexão com o WatchFor não pode adicionar esta casa. Reconecte em Configurações › Reparos.",
+  homeRemoved: "Esta casa foi removida do WatchFor, então nada a monitora de fora. Adicione-a de novo em Configurações › Reparos.",
+  openRepairs: "Abrir Reparos",
+  pendNoHome: "No momento nada informa este Home Assistant ao WatchFor, então o WatchFor não pode avisar quando ele ficar offline.",
+  offlineShort: (n) => `${n} offline`,
 };
 
 const LANGS: Record<string, Partial<GoneStrings>> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };

@@ -15,7 +15,7 @@ from .api.client import normalize_server, same_origin
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.6.7"
+VERSION: Final = "0.7.0"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -48,21 +48,48 @@ CONF_SERVER: Final = "server"
 CONF_ORGANIZATION_ID: Final = "organization_id"
 CONF_ORGANIZATION_NAME: Final = "organization_name"
 CONF_CLIENT_ID: Final = "client_id"
-CONF_HEARTBEATS: Final = "heartbeats"
 CONF_OUTSIDE_MONITORS: Final = "outside_monitors"
 # The sidebar dashboard this entry created (never one the user made).
 CONF_DASHBOARD_ID: Final = "dashboard_id"
-# One home, one channel (0.6.0): the home WatchFor knows this install as
-# (``home.py``): its id, its own ping URL, its state and the mode the
-# integration runs in ("home": one report for every watch; "legacy": a
-# monitor per watch, as in 0.5).
+# One home, one channel: the home WatchFor knows this install as
+# (``home.py``): its id, its own ping URL and its state.
 CONF_HOME: Final = "home"
-# Sensor groups (0.4.0): a random salt for the opaque sensor keys (never
-# leaves Home Assistant; stable, so WatchFor's per-sensor rules survive
-# renames) and the last ``sensor_groups`` WatchFor advertised per monitor
-# (so a restart starts in the same mode instead of flipping v1 → v2).
-CONF_SENSOR_KEY_SALT: Final = "sensor_key_salt"
-CONF_SENSOR_GROUPS: Final = "sensor_groups"
+# 0.7: what the connection may change in WatchFor (chosen at connect when the
+# server offers "Read + this home only").
+CONF_ACCESS: Final = "access"
+ACCESS_WRITE: Final = "write"
+ACCESS_HOME_ONLY: Final = "home_only"
+ACCESS_READ: Final = "read"
+# What a monitor per watch needed (0.5.x/0.6.x): entry data and options 0.7
+# never reads and never removes, so going back to 0.6.x finds them as they
+# were (rollback, entry minor version 2).
+# 0.5/0.6's monitor per watch refs ({key: {monitor_id, ping_url}}): 0.7 reads
+# only their monitor ids (never shown) and, without a home, removes them with
+# the entry as 0.6.x did.
+LEGACY_HEARTBEATS: Final = "heartbeats"
+LEGACY_DATA_KEYS: Final = (
+    LEGACY_HEARTBEATS,
+    "removed_monitors",
+    "sensor_groups",
+    "sensor_key_salt",
+)
+LEGACY_OPTION_KEYS: Final = ("silence_minutes", "send_entity_ids")
+
+
+def legacy_monitor_ids(data: Mapping[str, Any]) -> list[str]:
+    """The monitor ids 0.6's refs name, the home's own monitor left out."""
+    refs = data.get(LEGACY_HEARTBEATS)
+    home = data.get(CONF_HOME)
+    own = str(home.get("monitor_id") or "") if isinstance(home, Mapping) else ""
+    if not isinstance(refs, Mapping):
+        return []
+    ids = (
+        str(ref["monitor_id"])
+        for ref in refs.values()
+        if isinstance(ref, Mapping) and ref.get("monitor_id")
+    )
+    return [m for m in dict.fromkeys(ids) if m != own]
+
 
 # ------------------------------------------------------------------- options
 CONF_PRESETS: Final = "presets"
@@ -91,7 +118,6 @@ CONF_SIDEBAR_DASHBOARD: Final = "sidebar_dashboard"
 CONF_WATCHES: Final = "watches"
 CONF_EXTRA_TAGS: Final = "extra_tags"
 CONF_POLL_INTERVAL: Final = "poll_interval"
-CONF_SILENCE_MINUTES: Final = "silence_minutes"
 CONF_RESTART_GRACE_MINUTES: Final = "restart_grace_minutes"
 CONF_UNAVAILABLE_MINUTES: Final = "unavailable_minutes"
 CONF_INCLUDE_UNKNOWN: Final = "include_unknown"
@@ -122,13 +148,8 @@ CONF_REPORT_OK_ITEMS: Final = "report_ok_items"
 # only — no sensor, device, area or integration names, no entity ids, no
 # battery %, and the person's own watches go as "Watch 1", "Watch 2" …
 CONF_PRIVATE_MODE: Final = "private_mode"
-# Entry data: the mode this install's monitors were last named for.
+# Entry data: the mode the from-outside checks were last named for.
 CONF_NAMES_PRIVATE: Final = "names_private"
-# Entry data: monitors of removed watches kept or paused (monitor id → their
-# names and descriptions in both modes), renamed with private mode.
-CONF_REMOVED_MONITORS: Final = "removed_monitors"
-# Sensor groups: send entity ids with the values (off: only opaque keys).
-CONF_SEND_ENTITY_IDS: Final = "send_entity_ids"
 # Device health scope: integrations left out (new integrations are watched)
 # and whether devices of disabled/not-loaded/removed integrations count.
 CONF_DEVICE_INTEGRATIONS_EXCLUDED: Final = "device_integrations_excluded"
@@ -276,6 +297,11 @@ def server_link(url: object, server: str, built: str) -> str:
     return built
 
 
+def backoff(current: float, first: float, most: float) -> float:
+    """The next wait after a failure: ``first``, then doubling up to ``most``."""
+    return min(max(current * 2, first), most)
+
+
 def home_url(server: str, home: Mapping[str, Any] | None) -> str:
     """The home's page in WatchFor (0.6.7: never a link from another host).
 
@@ -292,7 +318,6 @@ def home_url(server: str, home: Mapping[str, Any] | None) -> str:
 
 DEFAULT_POLL_INTERVAL: Final = 60
 MIN_POLL_INTERVAL: Final = 30
-DEFAULT_SILENCE_MINUTES: Final = 5
 DEFAULT_RESTART_GRACE_MINUTES: Final = 15
 DEFAULT_UNAVAILABLE_MINUTES: Final = 15
 DEFAULT_BATTERY_THRESHOLD: Final = 20
@@ -333,11 +358,8 @@ DETAIL_FETCHES_PER_POLL: Final = 3
 # Uptime over 30 days changes the sensor at most hourly.
 UPTIME_SENSOR_INTERVAL: Final = timedelta(hours=1)
 
-# Heartbeats (Home Assistant → WatchFor).
+# The home (Home Assistant → WatchFor): its alive ping until WatchFor says.
 ALIVE_PERIOD_SECONDS: Final = 60
-WATCH_KEEPALIVE_SECONDS: Final = 600
-WATCH_GRACE_SECONDS: Final = 3600
-MIN_PING_GAP_SECONDS: Final = 10.0
 EVALUATION_DEBOUNCE_SECONDS: Final = 3.0
 # Device health reports again soon after devices, entities or integrations
 # change (removed ZHA → "22 devices offline" goes within a minute): this long
@@ -346,40 +368,6 @@ REPORT_SOON_SECONDS: Final = 45.0
 REPORT_SOON_MIN_GAP_SECONDS: Final = 180.0
 # However often things change, the report goes at most this long after the first change.
 REPORT_SOON_MAX_SECONDS: Final = 120.0
-
-# Sensor groups (Home Assistant sends values, WatchFor judges). A watch's
-# monitor is re-read every 5 minutes while WatchFor offers sensor groups,
-# every 15 minutes while it doesn't (one monitor stands in for all), at most
-# 3 reads a minute. Values go out only while that answer is at most 30
-# minutes old; otherwise Home Assistant judges again (v1).
-SENSOR_GROUPS_REFRESH: Final = timedelta(minutes=5)
-SENSOR_GROUPS_PROBE: Final = timedelta(minutes=15)
-SENSOR_GROUPS_MAX_AGE: Final = timedelta(minutes=30)
-SENSOR_GROUPS_FETCHES_PER_TICK: Final = 3
-# A full snapshot this often (or the plan's minimum, if longer).
-VALUES_INTERVAL_SECONDS: Final = 300
-# Chunks of one snapshot go this far apart; deltas follow the change soon
-# (leak, smoke, gas and CO within 2 s; doors, windows and devices going
-# offline or back within 30 s; numbers wait for the next snapshot).
-VALUES_CHUNK_GAP_SECONDS: Final = 1.0
-# WatchFor judges 30 reports a minute per monitor. Chunks and deltas share one
-# window: at most 28 in any 60 s (2 to spare), of which the last 3 only for
-# leak, smoke, gas and CO changes, so those always get through.
-VALUES_REPORTS_PER_MINUTE: Final = 28
-VALUES_SAFETY_RESERVE: Final = 3
-VALUES_URGENT_DELAY_SECONDS: Final = 2.0
-VALUES_NORMAL_DELAY_SECONDS: Final = 30.0
-# Deltas: a token bucket of 6 a minute with a burst of 3.
-VALUES_DELTA_BURST: Final = 3
-VALUES_DELTA_REFILL_SECONDS: Final = 10.0
-# Not delivered (network, 5xx): try again this much later.
-VALUES_RETRY_SECONDS: Final = 30.0
-# 429: wait this long before the next values ping.
-VALUES_RATE_LIMIT_SECONDS: Final = 60.0
-# Refused (any other 4xx): judge in Home Assistant again for 15 minutes,
-# doubling up to 2 hours, then try values again.
-VALUES_REFUSED_BACKOFF: Final = timedelta(minutes=15)
-VALUES_REFUSED_BACKOFF_MAX: Final = timedelta(hours=2)
 
 EVENT_INCIDENT: Final = "watchfor_incident"
 EVENT_TYPE_OPENED: Final = "incident_opened"

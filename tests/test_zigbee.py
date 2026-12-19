@@ -376,8 +376,8 @@ async def test_device_health_skips_devices_of_offline_bridge(
     later = NOW + timedelta(hours=1)
     result = evaluator.evaluate(later)
     assert result.ok is True
+    # Never "0 devices online" (QA final): only what is said about them.
     assert result.reason == (
-        "0 devices online, no low batteries. "
         "While Zigbee2MQTT Bridge is offline, devices not checked: 2"
     )
 
@@ -612,3 +612,29 @@ async def test_device_health_skips_batteries_of_leftovers(
     await evaluator.async_start(MagicMock())
     assert evaluator.evaluate(NOW).ok is True
     evaluator.stop()
+
+
+async def test_zigbee_since_is_the_problem_watchfor_has(
+    hass: HomeAssistant, z2m: SimpleZ2M, frozen: FrozenDateTimeFactory
+) -> None:
+    """QA final: down since 01:56, Home Assistant restarted at 07:05.
+
+    The bridge's state changed at the restart; the reason (sent to WatchFor)
+    and the card's item say the problem's own since, as WatchFor has it.
+    """
+    hass.states.async_set(BRIDGE_ENTITY, "off")
+    evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    kept = NOW - timedelta(hours=5, minutes=4)
+    evaluator.problem_since = lambda: kept
+    await evaluator.async_start(MagicMock())
+    result = evaluator.evaluate(NOW + timedelta(minutes=3))
+    assert result.ok is False
+    assert result.reason == "Zigbee2MQTT Bridge offline (since 06:56)"
+    assert result.items[0].since == kept
+    # A later record (a new problem): the state's own time stands.
+    other = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    other.problem_since = lambda: NOW + timedelta(hours=1)
+    await other.async_start(MagicMock())
+    assert other.evaluate(NOW + timedelta(minutes=3)).items[0].since == NOW
+    evaluator.stop()
+    other.stop()

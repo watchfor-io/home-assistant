@@ -23,9 +23,14 @@ from custom_components.watchfor.const import (
     SIGNAL_STATUS_UPDATED,
 )
 from custom_components.watchfor.history import build_bars, downsample
-from custom_components.watchfor.websocket import build_payload
+from custom_components.watchfor.websocket import (
+    build_entry_payload,
+    build_payload,
+    home_health_only,
+)
 
 from .conftest import (
+    HOME_ID,
     NOW,
     ORG_ID,
     MockClient,
@@ -33,6 +38,8 @@ from .conftest import (
     entry_options,
     incident_payload,
     iso,
+    make_config_entry,
+    make_home,
     make_summary,
     setup_entry,
 )
@@ -136,11 +143,33 @@ async def test_status_payload(
         "hosts",
         "watches",
         "home",
+        "homes_unavailable",
+        "upgraded",
+        "home_blocked",
+        "home_removed",
+        "access",
+        "other_homes",
+        "host",
         "extras",
         "available",
         "z2m_availability",
         "long_offline",
         "silenced",
+    }
+    # 0.7: the home, what the connection may change, Homes available.
+    assert entry["access"] == "write"
+    assert entry["homes_unavailable"] is False
+    # A new install (no 0.6 refs): never told to stay on 0.6.x.
+    assert entry["upgraded"] is False
+    assert entry["home_blocked"] is False
+    assert entry["home_removed"] is False
+    assert entry["home"] == {
+        "state": "active",
+        "url": f"{DASH}/homes/{HOME_ID}",
+        "last_report_at": ANY,
+        "monitor_id": "hb_home",
+        "over_limit": [],
+        "check_limit": 64,
     }
     # No Zigbee2MQTT here: no tip. Nothing ignored or paused, nothing left
     # behind.
@@ -262,10 +291,10 @@ async def test_status_payload(
         "kind": "preset",
         "state": "failing",
         "reason": "Automatic backups are not set up in Home Assistant",
-        "monitor_id": "hb_backups",
+        "check_names": ["Backups"],
+        "check_keys": ["backups"],
         "severity": "warning",
         "missing": [],
-        "ok_reported_at": None,
         "icon": "mdi:backup-restore",
         "icon_hint": "backup",
         "last_ping_at": ANY,
@@ -275,7 +304,6 @@ async def test_status_payload(
         "device_id": loaded.runtime_data.org_device_id,
         "triggers": ["watch_problem", "watch_ok"],
         "last_success_at": None,
-        "sensor_groups": None,
         "problems": 1,
         "items": [
             {
@@ -294,6 +322,9 @@ async def test_status_payload(
             "title": "API: Status code",
             "monitor_id": "mon_api",
             "monitor_name": "API",
+            "rule_name": "Status code",
+            # Not a home check's rule: no key.
+            "check_key": None,
             "severity": "critical",
             "acknowledged": False,
             "started_at": entry["incidents"][0]["started_at"],
@@ -649,7 +680,12 @@ async def test_history_incident_titles(
             {"type": "watchfor/history", "monitor_id": "mon_api", "range": "7d"}
         )
         await client.receive_json()
-    mock_client.list_incidents.assert_awaited_once()
+    asked = [
+        c
+        for c in mock_client.list_incidents.await_args_list
+        if c.kwargs.get("monitor_id") == "mon_api"
+    ]
+    assert len(asked) == 1
 
     # Only open (known) incidents: nothing more to ask.
     mock_client.list_incidents.reset_mock()
@@ -839,3 +875,91 @@ async def test_subscription_quiet_while_entry_unloaded(
     async_dispatcher_send(hass, SIGNAL_STATUS_UPDATED)
     await client.send_json_auto_id({"type": "ping"})
     assert (await client.receive_json())["type"] == "pong"
+
+
+# ------------------------------------------------- 0.7: access, Homes, limit
+
+
+async def test_payload_tells_the_access(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    """write, home_only or read: the card hides what the connection can't do."""
+    runtime = loaded.runtime_data
+    assert build_entry_payload(hass, loaded)["access"] == "write"
+    runtime.can_write = False
+    runtime.home_only = True
+    payload = build_entry_payload(hass, loaded)
+    assert payload["access"] == "home_only"
+    # Home health only (admins-only monitors): still said.
+    assert home_health_only(payload)["access"] == "home_only"
+    runtime.home_only = False
+    assert build_entry_payload(hass, loaded)["access"] == "read"
+    runtime.can_write = True
+
+
+async def test_payload_when_homes_are_not_available(
+    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: Any
+) -> None:
+    """POST /homes said 404: no home, and the card says why nothing is sent."""
+    from custom_components.watchfor.api import WatchForNotFoundError  # noqa: PLC0415
+
+    mock_client.create_home.side_effect = WatchForNotFoundError("x", status=404)
+    data = entry_data()
+    data.pop("home")
+    entry = await setup_entry(hass, make_config_entry(data=data))
+    payload = build_entry_payload(hass, entry)
+    assert payload["home"] is None
+    assert payload["homes_unavailable"] is True
+    hidden = home_health_only(payload)
+    assert (hidden["home"], hidden["homes_unavailable"]) == (None, True)
+    # Registered later (the daily ask): no longer unavailable.
+    mock_client.create_home.side_effect = None
+    mock_client.create_home.return_value = make_home()
+    home = entry.runtime_data.heartbeats.home
+    home._register_after = None
+    await home.async_register()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    payload = build_entry_payload(hass, entry)
+    assert payload["homes_unavailable"] is False
+    assert payload["home"]["monitor_id"] == "hb_home"
+
+
+async def test_payload_names_the_watches_over_the_limit(
+    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: Any
+) -> None:
+    """66 checks for a home of 64: the last two watches, by name, never sent."""
+    from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
+
+    hass.states.async_set("sensor.t", "20")
+    watches = [
+        {
+            "id": f"w{n:02d}",
+            "name": f"Room {n:02d}",
+            "target": {"entity_id": ["sensor.t"]},
+            "condition": "above",
+            "value": "30",
+        }
+        for n in range(66)
+    ]
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            options=entry_options(presets={"alive": True}, watches=watches)
+        ),
+    )
+    home = build_entry_payload(hass, entry)["home"]
+    assert home["check_limit"] == 64
+    assert home["over_limit"] == ["Room 64", "Room 65"]
+    assert home_health_only(build_entry_payload(hass, entry))["home"]["over_limit"] == [
+        "Room 64",
+        "Room 65",
+    ]
+    issue = ir.async_get(hass).async_get_issue(
+        DOMAIN, f"home_too_many_checks_{entry.entry_id}"
+    )
+    assert issue is not None
+    assert issue.translation_placeholders == {
+        "count": "2",
+        "limit": "64",
+        "watches": "Room 64, Room 65",
+    }

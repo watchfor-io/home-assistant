@@ -9,6 +9,8 @@ import { ensureHaForm, hassSignature, languageOf, moreInfo, openUrl, safeUrl, to
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon } from "./icons";
 import { findMonitor, hasResponseTime, monitorItem, severityTone, type MonitorItem } from "./model";
+import { accessNoteFor, changesWatchfor } from "./access";
+import { goneStrings } from "./gone-i18n";
 import { baseStyles } from "./styles";
 import type { HistoryDay, HistoryPayload, HomeAssistant, MonitorCardConfig, StatusPayload } from "./types";
 
@@ -221,16 +223,12 @@ export class WatchforMonitorCard extends LitElement {
         font-weight: var(--wf-fw-medium);
         color: var(--wf-text);
         line-height: 1.3;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
       .state {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
       .state .lead {
         color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
@@ -294,12 +292,27 @@ export class WatchforMonitorCard extends LitElement {
         height: 16px;
         color: color-mix(in srgb, var(--tone) 75%, var(--wf-text));
       }
+      /* 0.7: a limited connection: no Acknowledge; the lock says why (its tooltip, read out). */
+      .incident .access-note {
+        display: inline-flex;
+        padding: 4px;
+        color: var(--wf-text2);
+      }
+      .incident .access-note .icon {
+        width: 16px;
+        height: 16px;
+      }
+      .incident .access-note {
+        border-radius: 6px;
+        outline: none;
+      }
+      .incident .access-note:focus-visible {
+        box-shadow: 0 0 0 2px var(--wf-primary);
+      }
       .incident .itext {
         flex: 1;
         min-width: 100px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
       .incident .chip {
         --tone: var(--wf-ok);
@@ -582,7 +595,11 @@ export class WatchforMonitorCard extends LitElement {
     if (!inc) return nothing;
     const t = this._t;
     const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
-    const canAck = !inc.acknowledged && !!this._hass?.user?.is_admin;
+    const admin = !!this._hass?.user?.is_admin;
+    // 0.7: a limited connection (only this home, or read-only) can't acknowledge: it says why instead.
+    const entries = this._snap.data?.entries ?? [];
+    const canAck = !inc.acknowledged && admin && changesWatchfor(entries, item.entryId);
+    const why = !inc.acknowledged && admin && !canAck ? accessNoteFor(entries, item.entryId, goneStrings(languageOf(this._hass))) : null;
     const started = toMillis(inc.started_at ?? null);
     return html`<div class="incident tone-${item.severity === "ok" ? "warning" : severityTone(item.severity)}">
       ${icon(ICONS.incident)}
@@ -590,7 +607,10 @@ export class WatchforMonitorCard extends LitElement {
       ${inc.acknowledged ? html`<span class="chip">${icon(ICONS.check)}${t.acknowledged}</span>` : nothing}
       ${canAck
         ? html`<button class="btn" ?disabled=${this._busy} @click=${(e: Event) => this._ack(e, item)}>${this._busy ? t.acknowledging : t.acknowledge}</button>`
-        : nothing}
+        : why
+          ? // Focusable, so a keyboard reaches its tooltip too; read out as its words.
+            html`<span class="access-note" tabindex="0" role="img" aria-label=${why} title=${why}>${icon(ICONS.lock)}</span>`
+          : nothing}
     </div>`;
   }
 }

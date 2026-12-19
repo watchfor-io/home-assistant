@@ -19,14 +19,12 @@ from custom_components.watchfor.const import (
     CONF_PRIVATE_MODE,
     CONF_WATCHES,
 )
-from custom_components.watchfor.home import check_defs, private_watch_name
+from custom_components.watchfor.home import check_defs
 from custom_components.watchfor.home_report import Check, LastProblem
-from custom_components.watchfor.watches import WatchSpec
 
 from .conftest import (
     WATCH_KEY,
     MockClient,
-    entry_data,
     entry_options,
     make_config_entry,
     setup_entry,
@@ -42,7 +40,9 @@ from .test_home import (  # noqa: F401
     home_ping,
     last_report,
     passes,
+    sent,
     settle,
+    unregistered_data,
 )
 
 FREEZER_WATCH: dict[str, Any] = {
@@ -185,13 +185,14 @@ async def test_an_old_episode_loses_its_summary(
     assert lp.summary == ""
 
 
-async def test_private_legacy_monitors_and_reports(
+async def test_a_private_home_registered_later_names_nothing(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Without a home (a monitor per watch): generic names and summaries too."""
+    """Registered after an upgrade, private: generic names, no place, no sensor."""
     er.async_get(hass).async_get_or_create(
         "binary_sensor",
         "shelly",
@@ -200,37 +201,26 @@ async def test_private_legacy_monitors_and_reports(
         suggested_object_id="kitchen_leak",
     )
     hass.states.async_set(LEAK, "on")
-    hass.states.async_set("sensor.freezer_temperature", "-20")
+    hass.states.async_set("sensor.garage_freezer", "-20")
     options = entry_options(
         **{CONF_WATCHES: [LEAK_WATCH, dict(FREEZER_WATCH)], CONF_PRIVATE_MODE: True}
     )
-    data = entry_data()
-    entry = await setup_entry(hass, make_config_entry(data=data, options=options))
-    await settle(hass, freezer, 5)
-    # Monitors made now get generic names (the leak watch is named by its kind).
-    names = [str(c) for c in mock_client.create_heartbeat.await_args_list]
-    assert any("Water leak" in str(n) for n in names)
-    assert any("Watch 2" in str(n) for n in names)
-    assert all("Mum" not in str(n) for n in names)
-    bodies = [c.args[3] for c in mock_send_ping.await_args_list if c.args[3]]
-    assert bodies
-    assert all("Kitchen" not in b and "kitchen_leak" not in b for b in bodies)
-    assert entry.options[CONF_PRIVATE_MODE] is True
-
-
-def test_private_watch_names(hass: HomeAssistant) -> None:
-    """A Safety watch of one kind keeps its kind's name; others are numbered."""
-    er.async_get(hass).async_get_or_create(
-        "binary_sensor",
-        "shelly",
-        "leak",
-        original_device_class="moisture",
-        suggested_object_id="kitchen_leak",
+    entry = await setup_entry(
+        hass, make_config_entry(data=unregistered_data(), options=options)
     )
-    leak = WatchSpec.from_dict(LEAK_WATCH)
-    other = WatchSpec.from_dict(FREEZER_WATCH)
-    assert private_watch_name(hass, leak, 1) == "Water leak"
-    assert private_watch_name(hass, other, 2) == "Watch 2"
+    await settle(hass, freezer, 5)
+    body = mock_client.create_home.await_args.args[0]
+    assert body["private"] is True
+    assert body["name"] == "Home"
+    names = {c["name"] for c in body["checks"] if c["origin"] in ("watch", "preset")}
+    assert "Water leak" in names
+    assert "Watch 2" in names
+    assert all("Mum" not in n for n in names)
+    assert entry.data[CONF_HOME]["private_sent"] is True
+    reports = [b for b, _ in sent(home_ping)]
+    assert reports
+    assert all("Kitchen" not in b and "kitchen_leak" not in b for b in reports)
+    assert all("Mum" not in b for b in reports)
 
 
 async def test_setup_asks_and_keeps_the_answer(
@@ -261,7 +251,9 @@ async def test_setup_asks_and_keeps_the_answer(
         result["flow_id"], {"next_step_id": "finish"}
     )
     assert result["options"][CONF_PRIVATE_MODE] is True
+    # 0.6.x's word for it, for a downgrade (0.7 never reads it).
     assert result["data"][CONF_HOME]["mode"] == "home"
+    assert result["data"][CONF_HOME]["private_sent"] is True
 
 
 def test_a_battery_item_needs_a_level() -> None:
@@ -274,24 +266,6 @@ def test_a_battery_item_needs_a_level() -> None:
     assert item is not None
     assert item.battery is not None
     assert item.battery.pct is None
-
-
-def test_private_summaries_of_a_monitor_per_watch() -> None:
-    """By kind, by group, or plain counts; gone sensors said as such."""
-    from custom_components.watchfor.home import private_check  # noqa: PLC0415
-
-    def line(family: str, **fields: Any) -> str:
-        base = {"key": "watch", "group": "watches", "name": "", "status": "problem"}
-        return private_check(Check(**{**base, **fields}), "en", family).summary
-
-    assert line("leak", counts=(1, 2)) == "Water reported: 1 of 3 leak sensors"
-    assert line("", group="devices_offline", counts=(2, 8)) == (
-        "Offline: 2 of 10 devices"
-    )
-    assert line("", status="ok", counts=(0, 4)) == "OK: 4"
-    assert line("", cause="sensors_gone", counts=(2, 0)) == (
-        "Sensors removed from Home Assistant: 2"
-    )
 
 
 async def test_unusual_registry_data_in_a_home(

@@ -1,13 +1,12 @@
 """Ignored & paused (0.5.0): nothing silenced during an incident gets forgotten.
 
-One list for the dashboard's "Ignored & paused" card, in four groups:
+One list for the dashboard's "Ignored & paused" card, in three groups:
 
 * **muted**: "until back online" devices and "until replaced" batteries,
   and integrations left out until they're back or for some hours (0.6.5);
 * **ignored**: devices, entities and integrations left out for good, and
   TVs, speakers and consoles the switch doesn't count;
-* **waiting**: watches waiting for a sensor;
-* **paused**: WatchFor monitors behind watches that are paused there.
+* **waiting**: watches waiting for a sensor (their check paused in the home).
 
 Each row says since when (as first seen here when nothing better is known)
 and has one action. A row is *stale* when it has been so for 30 days, or a
@@ -28,6 +27,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .cant_check import CONF_IGNORED_SENSORS, CONF_SNOOZED_SENSORS
 from .const import (
     CONF_EXCLUDE_CONFIG_ENTRIES,
     CONF_EXCLUDE_DEVICES,
@@ -52,7 +52,6 @@ REMINDER_QUIET: Final = timedelta(days=30)
 GROUP_MUTED: Final = "muted"
 GROUP_IGNORED: Final = "ignored"
 GROUP_WAITING: Final = "waiting"
-GROUP_PAUSED: Final = "paused"
 
 
 def _device_name(devices: dr.DeviceRegistry, device_id: str) -> str:
@@ -200,6 +199,27 @@ def silenced_payload(
             # "until_loaded", or when the hours are over.
             until=until,
         )
+    # 0.7: a watch's sensors ignored while they can't report.
+    for entity_id, until in (options.get(CONF_SNOOZED_SENSORS) or {}).items():
+        row(
+            GROUP_MUTED,
+            "sensor",
+            f"sns:{entity_id}",
+            entity_name(hass, entity_id),
+            "unsnooze_sensor",
+            id=entity_id,
+            # "until_online" (until it reports again), or when the hours are over.
+            until=until,
+        )
+    for entity_id in options.get(CONF_IGNORED_SENSORS) or []:
+        row(
+            GROUP_IGNORED,
+            "sensor",
+            f"exs:{entity_id}",
+            entity_name(hass, entity_id),
+            "unignore_sensor",
+            id=entity_id,
+        )
     for entry_id in options.get(CONF_EXCLUDE_CONFIG_ENTRIES) or []:
         row(
             GROUP_IGNORED,
@@ -243,8 +263,6 @@ def silenced_payload(
         f"watch_{raw.get('id')}": raw.get("waiting_since")
         for raw in options.get(CONF_WATCHES) or []
     }
-    coordinator = runtime.coordinator
-    monitors = coordinator.data.monitors if coordinator.data is not None else {}
     for runner in runtime.heartbeats.runners.values():
         evaluator = runner.evaluator
         if isinstance(evaluator, CustomEvaluator) and evaluator.spec.waiting:
@@ -256,18 +274,6 @@ def silenced_payload(
                 "pick",
                 watch=runner.key,
                 known_since=waiting_since.get(runner.key),
-            )
-            continue
-        monitor = monitors.get(runner.monitor_id)
-        if monitor is not None and monitor.status == "paused":
-            row(
-                GROUP_PAUSED,
-                "monitor",
-                f"mon:{runner.monitor_id}",
-                runner.name,
-                "resume",
-                watch=runner.key,
-                monitor_id=runner.monitor_id,
             )
     since = memo.since([r["key"] for r in rows], now)
     stale_keys: list[str] = []

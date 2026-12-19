@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
-import json
 from typing import Any
 from unittest.mock import AsyncMock
 
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.watchfor.const import (
@@ -19,7 +16,6 @@ from custom_components.watchfor.const import (
     CONF_SIDEBAR_DASHBOARD,
 )
 from custom_components.watchfor.heartbeats import HOLD_MAX_SECONDS
-from custom_components.watchfor.watches import WatchResult
 
 from .conftest import (
     NOW,
@@ -68,12 +64,18 @@ async def test_no_report_with_old_options(
         async_fire_time_changed(hass)
         await hass.async_block_till_done(wait_background_tasks=True)
 
+    # What goes in the home's report: each verdict the home observes.
+    observed: list[str] = []
+    observe = manager.home.observe
+
+    def counting(r: Any) -> None:
+        observed.append(r.key)
+        observe(r)
+
+    manager.home.observe = counting  # type: ignore[method-assign]
+
     def health_pings() -> int:
-        return sum(
-            1
-            for call in mock_send_ping.await_args_list
-            if call.args[1].endswith("secret-token-device_health")
-        )
+        return observed.count("device_health")
 
     await advance(30)
     before = health_pings()
@@ -104,7 +106,7 @@ async def test_no_report_with_old_options(
     )
     assert manager._held is True
     assert runner.soon_timer is None
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     assert health_pings() == before
     # A second change while held restarts the wait.
     await advance(HOLD_MAX_SECONDS - 5)
@@ -113,13 +115,13 @@ async def test_no_report_with_old_options(
     )
     await advance(10)
     assert manager._held is True
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     assert health_pings() == before
 
     # No reload came: reports resume.
     await advance(HOLD_MAX_SECONDS)
     assert manager._held is False
-    await manager._evaluate_and_ping(runner, force=True)
+    await manager._evaluate(runner)
     assert health_pings() == before + 1
 
     # Unloading while held cancels the release timer.
@@ -129,56 +131,3 @@ async def test_no_report_with_old_options(
     assert manager._hold_release is not None
     await hass.config_entries.async_unload(entry.entry_id)
     assert manager._hold_release is None
-
-
-async def test_undecided_watch_repeats_its_last_report(
-    hass: HomeAssistant,
-    mock_client: MockClient,
-    mock_send_ping: AsyncMock,
-    freezer: Any,
-) -> None:
-    """Held after a restart, a watch still tells WatchFor what it last said."""
-    freezer.move_to(NOW)
-    entry = await setup_entry(hass, make_config_entry(options=entry_options()))
-    manager = entry.runtime_data.heartbeats
-    runner = manager.runners["device_health"]
-    assert runner.evaluator is not None
-    runner.evaluator.evaluate = lambda now: WatchResult(None, "")  # type: ignore[method-assign]
-
-    def health_pings() -> list[Any]:
-        return [
-            call
-            for call in mock_send_ping.await_args_list
-            if call.args[1].endswith("secret-token-device_health")
-        ]
-
-    # Nothing said yet: nothing to repeat.
-    runner.sent_ok = None
-    runner.last_ping = None
-    before = len(health_pings())
-    await manager._evaluate_and_ping(runner)
-    assert len(health_pings()) == before
-
-    # The last report was a problem, 11 minutes ago: it is sent again.
-    runner.sent_ok = False
-    runner.sent_reason = "Offline devices (1): TV unavailable"
-    runner.last_ping = dt_util.utcnow() - timedelta(minutes=11)
-    await manager._evaluate_and_ping(runner)
-    call = health_pings()[-1]
-    assert call.args[2] == "fail"
-    report = json.loads(call.args[3])
-    assert report["summary"] == "Offline devices (1): TV unavailable"
-    assert report["items"] == []
-    assert runner.sent_reason == "Offline devices (1): TV unavailable"
-    # Not due yet: quiet.
-    await manager._evaluate_and_ping(runner)
-    assert len(health_pings()) == before + 1
-    # An OK is repeated with its summary too.
-    runner.sent_ok = True
-    runner.sent_reason = "26 devices online, no low batteries"
-    runner.last_ping = dt_util.utcnow() - timedelta(minutes=10)
-    await manager._evaluate_and_ping(runner)
-    call = health_pings()[-1]
-    assert call.args[2] == "success"
-    assert json.loads(call.args[3])["summary"] == "26 devices online, no low batteries"
-    assert runner.sent_reason == "26 devices online, no low batteries"

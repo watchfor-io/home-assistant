@@ -1,0 +1,91 @@
+"""0.7: after a watch turns OK, WatchFor is read again soon (its incident closes).
+
+Without it the card showed the watch OK with its incident still open (amber)
+until the next poll. One refresh about 25 s later, however many watches
+turned OK meanwhile.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest.mock import AsyncMock
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import async_fire_time_changed
+
+from custom_components.watchfor.catch_up import CATCH_UP_SECONDS, IncidentCatchUp
+
+from .conftest import MockClient
+from .test_v050_gone import WATCH_ID, start, tick, watch
+from .test_v050_sensors import zha_leak
+
+
+async def wait(hass: HomeAssistant, freezer: FrozenDateTimeFactory, s: float) -> None:
+    """Let `s` seconds pass."""
+    freezer.tick(timedelta(seconds=s))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_debounced_and_coalesced(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Three watches turning OK: one refresh, CATCH_UP_SECONDS after the first."""
+    refresh = AsyncMock()
+    catch_up = IncidentCatchUp(hass, refresh)
+    catch_up.watch_ok()
+    await wait(hass, freezer, 5)
+    catch_up.watch_ok()
+    catch_up.watch_ok()
+    await wait(hass, freezer, CATCH_UP_SECONDS - 10)
+    refresh.assert_not_called()
+    await wait(hass, freezer, 6)
+    assert refresh.await_count == 1
+    # Nothing more without another turn.
+    await wait(hass, freezer, CATCH_UP_SECONDS * 3)
+    assert refresh.await_count == 1
+    # A later turn: one more.
+    catch_up.watch_ok()
+    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    assert refresh.await_count == 2
+    # Unloaded: never again.
+    catch_up.watch_ok()
+    catch_up.stop()
+    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    assert refresh.await_count == 2
+
+
+async def test_a_watch_turning_ok_reads_watchfor_again(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Two watches fixed within seconds: one refresh; staying OK: none."""
+    first = zha_leak(hass)
+    second = zha_leak(hass, ieee="00:11:22:33:44:55:66:77", name="Kitchen leak")
+    hass.states.async_set(first, "on")
+    hass.states.async_set(second, "on")
+    entry = await start(
+        hass, watch(first), watch(second, id=f"{WATCH_ID}b", name="Kitchen leak")
+    )
+    await tick(hass, freezer, 1)
+    heartbeats = entry.runtime_data.heartbeats
+    assert {r.state for r in heartbeats.runners.values()} == {"failing"}
+    coordinator = entry.runtime_data.coordinator
+    coordinator.async_request_refresh = AsyncMock()
+
+    hass.states.async_set(first, "off")
+    await wait(hass, freezer, 3)
+    hass.states.async_set(second, "off")
+    await wait(hass, freezer, 3)
+    assert {r.state for r in heartbeats.runners.values()} == {"ok"}
+    coordinator.async_request_refresh.assert_not_called()
+    await wait(hass, freezer, CATCH_UP_SECONDS)
+    assert coordinator.async_request_refresh.await_count == 1
+
+    # OK and staying OK (a sensor update, no turn): no extra refresh.
+    hass.states.async_set(first, "off", {"note": "still dry"})
+    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    assert coordinator.async_request_refresh.await_count == 1

@@ -28,14 +28,13 @@ describe("Ignored & paused", () => {
   it("groups in order, stale rows first, then by name; empty groups left out", () => {
     const groups = silencedGroups([
       entry([
-        row({ group: "paused", kind: "monitor", name: "Water leak", action: "resume" }),
         row({ name: "Plug" }),
         row({ name: "Lamp", stale: true, still_offline: true }),
         row({ group: "ignored", kind: "entity", name: "Old sensor", action: "include_entity" }),
         row({ group: "waiting", kind: "watch", name: "Smoke", action: "pick" }),
       ]),
     ]);
-    expect(groups.map((g) => g.group)).toEqual(["muted", "ignored", "waiting", "paused"]);
+    expect(groups.map((g) => g.group)).toEqual(["muted", "ignored", "waiting"]);
     expect(groups[0]!.rows.map((r) => r.name)).toEqual(["Lamp", "Plug"]);
     expect(groups[0]!.rows[0]!.entryId).toBe("e1");
     expect(silencedGroups([entry([])])).toEqual([]);
@@ -66,8 +65,8 @@ describe("sensors gone (texts and facts)", () => {
     expect(goneStrings("xx").replace).toBe("Replace…");
     expect(goneStrings(undefined).wait).toBe("Wait for a sensor");
     expect(goneStrings("lt").wait).toBe("Laukti jutiklio");
-    expect(goneStrings("lt").reminder(3)).toBe("3 dalykai nutildyti jau seniai");
-    expect(goneStrings("en").reminder(1)).toBe("1 thing has been silenced for a while");
+    expect(goneStrings("lt").reminder(3)).toBe("3 dalykai ignoruojami jau seniai");
+    expect(goneStrings("en").reminder(1)).toBe("1 thing has been ignored for a while");
     expect(goneStrings("en").goneSummary(2)).toBe("2 sensors are no longer in Home Assistant");
   });
 
@@ -76,7 +75,6 @@ describe("sensors gone (texts and facts)", () => {
     expect(hasGoneFacts(w({}))).toBe(false);
     expect(hasGoneFacts(w({ sensors_gone: [{ entity_id: "binary_sensor.x", name: "X" }] }))).toBe(true);
     expect(hasGoneFacts(w({ waiting: true }))).toBe(true);
-    expect(hasGoneFacts(w({ paused_in_watchfor: true }))).toBe(true);
     const lines = cantReportLines(
       w({
         cant_report: [
@@ -92,7 +90,8 @@ describe("sensors gone (texts and facts)", () => {
     expect(off).toEqual(["ZHA is turned off, so 1 sensor can't report"]);
     expect(goneStrings("en").sensorsGone(1)).toBe("1 sensor gone");
     expect(goneStrings("lt").sensorsGone(2)).toBe("dingo 2 jutikliai");
-    expect(goneStrings("en").pausedNoIncidents).toContain("no incidents");
+    // 0.7: a waiting watch's check is paused in the home (no monitor of its own any more).
+    expect(goneStrings("en").waitingBody).toContain("Its check in WatchFor is paused");
   });
 });
 
@@ -102,27 +101,28 @@ describe("0.6.4: Ignored & paused in Home health's footer", () => {
     row({ group: "ignored", kind: "device", name: "0xa4c1384d7725cec9", action: "include_device" }),
     row({ group: "ignored", kind: "media", name: "TV", action: "count_media_device" }),
     row({ group: "waiting", kind: "watch", name: "Smoke, gas or CO alarm", action: "pick" }),
-    row({ group: "paused", kind: "monitor", name: "Appliance", action: "resume" }),
     row({ group: "muted", kind: "battery", name: "Lock battery", action: "unsnooze_battery" }),
   ];
 
   it("counts every row of every entry; 0 (the line hides) when there is none", () => {
-    expect(silencedCount([entry(rows), { ...entry([row({ name: "Other" })]), entry_id: "e2" } as WfEntry])).toBe(7);
+    expect(silencedCount([entry(rows), { ...entry([row({ name: "Other" })]), entry_id: "e2" } as WfEntry])).toBe(6);
     expect(silencedCount([])).toBe(0);
     expect(silencedCount([entry([])])).toBe(0);
     expect(silencedCount([{ entry_id: "e3" } as unknown as WfEntry])).toBe(0);
   });
 
-  it("the dialog's sections: waiting for a sensor, paused, ignored for good, muted; empty ones left out", () => {
+  it("the dialog's sections: waiting for a sensor, ignored for good, muted; empty ones left out", () => {
     const sections = silencedSections([entry(rows)]);
-    expect(sections.map((s) => s.group)).toEqual(["waiting", "paused", "ignored", "muted"]);
-    expect(sections[3]!.rows.map((r) => r.name)).toEqual(["Lock battery", "Plug"]);
-    expect(silencedSections([entry([row({ group: "paused", kind: "monitor", name: "A", action: "resume" })])]).map((s) => s.group)).toEqual(["paused"]);
+    expect(sections.map((s) => s.group)).toEqual(["waiting", "ignored", "muted"]);
+    expect(sections[2]!.rows.map((r) => r.name)).toEqual(["Lock battery", "Plug"]);
+    expect(silencedSections([entry([row({ group: "waiting", kind: "watch", name: "A", action: "pick" })])]).map((s) => s.group)).toEqual(["waiting"]);
+    // 0.7: a "paused" row from an older integration (a watch's own monitor) has no place any more.
+    expect(silencedSections([entry([row({ group: "paused", kind: "monitor", name: "A", action: "resume" })])])).toEqual([]);
   });
 
-  it("each row keeps its action: choose sensors, resume, count it again, stop ignoring", () => {
+  it("each row keeps its action: choose sensors, count it again, stop ignoring", () => {
     expect(silencedButton("pick")).toBe("chooseSensors");
-    expect(silencedButton("resume")).toBe("resume");
+    expect(silencedButton("resume")).toBeNull();
     for (const a of ["include_device", "include_entity", "count_media_device"]) expect(silencedButton(a)).toBe("countAgain");
     for (const a of ["unsnooze_device", "unsnooze_battery"]) expect(silencedButton(a)).toBe("stopIgnoring");
     expect(silencedButton("something_new")).toBeNull();

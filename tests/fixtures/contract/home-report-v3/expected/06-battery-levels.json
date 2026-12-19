@@ -56,6 +56,8 @@
      "ok": 3
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "binary_sensor.leak_kitchen",
@@ -116,6 +118,8 @@
      "ok": 2
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "binary_sensor.smoke_hall",
@@ -163,6 +167,8 @@
      "ok": 27
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [],
     "truncated": false,
     "invalid_items": 0
@@ -183,6 +189,8 @@
      "ok": 5
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "sensor.bedroom_remote_battery",
@@ -255,6 +263,8 @@
      "ok": 0
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "sensor.leak_kitchen_battery",
@@ -310,6 +320,8 @@
      "ok": 1
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "backup.automatic",
@@ -344,6 +356,8 @@
      "ok": 4
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [],
     "truncated": false,
     "invalid_items": 0
@@ -364,6 +378,8 @@
      "ok": 1
     },
     "last_problem": null,
+    "pending": "",
+    "pending_until": null,
     "items": [
      {
       "id": "binary_sensor.freezer_door",
@@ -384,6 +400,8 @@
    }
   ]
  },
+ "host": null,
+ "host_unavailable": "",
  "judge": {
   "judged": true,
   "metrics": {

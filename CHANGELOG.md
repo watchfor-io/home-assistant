@@ -4,6 +4,187 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.0 — unreleased
+
+Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
+0.6.x — 0.7.0 stops the old per-watch monitors and they would alert. You can
+go back to 0.6.x after updating: nothing 0.6.x keeps is removed. If you go
+back while your home is still waiting for a free slot, WatchFor keeps your old
+monitors paused; resume them in WatchFor (Monitors) until WatchFor does it by
+itself.
+
+### Changed
+
+- **One mode: Home Assistant is one home in WatchFor.** Every install
+  registers its home, also one that still had a WatchFor monitor per watch
+  from 0.5.x or 0.6.x. WatchFor removes that install's old per-watch
+  monitors itself when the home is set up; Home Assistant no longer
+  creates, renames, pings, pauses or deletes a monitor per watch. A calm
+  notification says so once: "Your 4 old WatchFor monitors were replaced by
+  this home". A home that waits for a free slot keeps them paused until it
+  gets one ("… are paused until this home gets a slot"). Until WatchFor
+  removes them, the old monitors never show up as devices, Monitors tiles,
+  counts or incident events.
+- **WatchFor Homes not available for your organization yet?** Setup says
+  so before its questions, and Settings › Repairs keeps one calm note: your
+  watches still work in Home Assistant, but WatchFor can't alert you about
+  them. Only an install updated from 0.6.x is told to stay on 0.6.x until it
+  is. Setup then asks no privacy question (nothing is sent). Home Assistant
+  asks WatchFor again once a day.
+- **A connection that can't add the home** (a member who isn't an owner or
+  admin, a read-only key, or a "this home only" key made for another Home
+  Assistant): setup shows WatchFor's reason and lets you finish without a
+  home or go back and connect differently. Afterwards Repairs shows the
+  reason: with an API key you paste a read + write key right there; a
+  sign-in is changed with the integration's ⋮ › Reconfigure, which the note
+  links to. Never an "Authentication expired" note. It is asked again once
+  a day.
+- **"Home Assistant online" is honest while the home waits for a slot**
+  ("Not watched from outside · waiting for a slot"), and a watch held after
+  a restart shows "Checking" until the hold ends, as WatchFor is told. A
+  Zigbee coordinator's "since" no longer resets at every restart.
+- **A home's own incidents reach Home Assistant.** A Water leak on the home
+  shows in Open incidents, fires `watchfor_incident` events and can be
+  acknowledged, also when the organization's summary doesn't count it. The
+  home's incidents are read at every poll.
+- **Assist acts only on this home.** Acknowledging needs one of this home's
+  open incidents (never another home's); maintenance covers this home and
+  its outside checks, or says that nothing was covered.
+- **Alerts in setup:** an API key isn't offered email (it has no email of
+  its own); email, Telegram and the app each say their own failure with
+  WatchFor's reason; the app's QR code shows.
+- **Monitors other Home Assistant installs made** (their old per-watch
+  heartbeats, tagged `ha-…`) and other homes' own monitors never become
+  devices, switches, tiles, counts or events here, so nobody pauses another
+  install's monitors from this one; devices an earlier build made for them
+  are removed. Outside checks (HTTPS, certificate) stay plain monitors, and
+  a heartbeat you tagged `home-assistant` yourself still shows.
+- **Saving the options is quiet.** The reload goes on with the last
+  verdicts and the same report sequence: WatchFor's Activity no longer
+  fills with "Unknown → Problem" lines, and nothing is registered again
+  when the checks didn't change. A change of Home Assistant's language
+  renames the built-in watches the same way.
+- **Unexpected restarts** say "in the last 24 hours" and "check the power
+  supply or storage" ("SD card" only on Home Assistant OS on a Raspberry
+  Pi). Assist asks "Acknowledge 'Test Home · Water leak'?" and never says
+  "0 devices online".
+- **"Edit this watch" stays in the dashboard** for a watch of your own: its
+  sensor picker when its sensors are gone, else the Watches list with that
+  watch highlighted. Only "Something else" opens Home Assistant's
+  Configure.
+- **A new install is never told to stay on 0.6.x**: the "Homes not
+  available" line in Home health uses the same words as setup and Repairs.
+- **Blueprints name the check.** For one of the home's checks the speaker
+  and phone say "Test Home: Freezer too warm" (Home Assistant's own name for
+  the check), and "… is OK again" for that check, never the whole home. The
+  `watchfor_incident` event carries `check` and `check_key` for them.
+- **A home removed in WatchFor is told within a minute**: the Home
+  Assistant tile says "Not watched from outside · this home was removed in
+  WatchFor", and Repairs says how to leave it out (Ignore in the note's
+  menu).
+- **A home that gets its slot turns active sooner**: after its first report
+  Home Assistant asks every 15 seconds until WatchFor says it's active.
+- **"Home Assistant online" is never OK without a home**: it says "Not
+  watched from outside" until the home is in WatchFor.
+- **A fix in Repairs asks first again.** Recent Home Assistant versions
+  open a fix flow with the issue's id as its input, so "Use the new
+  sensor?", "Watch this sensor?" and "Add this home again?" acted on the
+  click itself. They show their question first now.
+- **Watches over the 64-check limit are named, never dropped silently.**
+  Home health says "3 watches over the 64-check limit aren't sent to
+  WatchFor", which ones, and to remove or combine watches; Repairs says the
+  same.
+- **A home removed in WatchFor** is asked about in Repairs ("Add this home
+  to WatchFor again?"); it is never added back without asking.
+- The API key step asks for a key that can set up this home, no longer for
+  one that creates heartbeat monitors.
+- **Watch names follow Home Assistant's language.** A watch that still has
+  a suggested name ("Water leak") shows it in your language; a name you
+  typed stays as you wrote it. The names WatchFor shows don't change.
+- **Nothing is cut off.** Tile lines, watch names and Needs attention wrap
+  whole instead of ending in "…"; the recorder and restarts read as
+  themselves ("Recorder stopped saving history", "2 unexpected restarts
+  today"), never "1 integration failing".
+- After a watch is fixed, its incident catches up within half a minute.
+
+### Added
+
+- **Host resources: the machine Home Assistant runs on.** CPU, memory, disk
+  and the database size (from the Supervisor on Home Assistant OS, from
+  psutil elsewhere) as sensors, a Host tile with CPU · RAM · Disk bars and a
+  dialog with the last 24 hours, used and free space and the limits.
+  Limits are set in Home Assistant (disk 90 % or under 2 GB free, CPU and
+  memory 90 % for 15 minutes); a crossed one shows in the headline and in
+  WatchFor's "Home Assistant host resources" check.
+- **"Can't check" instead of "All good".** A watch whose sensors have been
+  unavailable longer than its grace can't protect anything, so the headline
+  never says "All good" then: "Water leak +2 can't check". Home health reads
+  "4 of 7 OK · 3 can't check", and Needs attention lists them in one line
+  with **Choose sensors** and **Ignore** (until it's back, for 24 hours or
+  for good, with Undo; it says so when the sensor is in more than one
+  watch). Safety watches (leak, smoke, gas, CO, door or window, garage) come
+  first, in amber; the others are grey. WatchFor hears it as "sensors gone"
+  (its gone rule and severity, warning by default), never as the watch's
+  alarm: "Bathroom leak sensor offline". A watch with other sensors still
+  reporting stays OK and names the one that is offline. A sensor whose last
+  reading was the alarm keeps it: a leak sensor that reported wet and then
+  went offline is still a leak ("Bathroom leak sensor: wet — offline since
+  14:02"), so its alarm stays open in WatchFor, also across a restart, until
+  the sensor reports dry again. "Unknown" (a Zigbee2MQTT or MQTT sensor after
+  a restart) and a sensor removed and re-added by its integration keep the
+  alarm too; taking the sensor out of the watch closes it.
+- **One home per dashboard.** In an organization with several homes, each
+  Home Assistant shows its own home and the organization's other monitors:
+  other homes' problems no longer appear as yours (headline, incidents,
+  counts, search, Assist, sensors and events). One quiet line says "2
+  other homes in this organization have problems" and opens WatchFor.
+- **An acknowledged incident shows on its watch again** (the badge and
+  Acknowledge), and the home's own monitor is no longer a tile under
+  Monitors: its incidents read "Home · Water leak".
+- **System health sees more.**
+  - **The recorder stopped saving history** for 10 minutes: "Home
+    Assistant stopped saving history — restart it to resume (history,
+    logbook and Energy have gaps meanwhile)". Not while it starts or the
+    database is migrated.
+  - **Unexpected restarts:** "Home Assistant restarted unexpectedly 2 times
+    today — check power or the SD card" (2 or more within 24 hours; one is a
+    logbook line). Only the times are kept, and only a start counts, never a
+    reload.
+  - **Z-Wave JS** that lost its server or stick reads like the Zigbee
+    coordinator: "Z-Wave JS offline since 19:40 (12 devices can't report) —
+    check that the Z-Wave JS app or server and the Z-Wave stick are running".
+  - **The Supervisor's "reboot required"** is listed as a line that doesn't
+    count.
+- **Choose what Home Assistant may change in WatchFor** when you sign in,
+  where WatchFor offers it: Read + write (recommended), Read + this home
+  only (least access: this home and nothing else), or Read only (no home).
+  Change it later under Configure › Access (you sign in again). With "this
+  home only" or "read only" the dashboard hides acknowledge, pause, check
+  now and maintenance, and says why.
+
+### Behaviour changes to know
+
+- Sensor values (temperatures, door states) no longer go to WatchFor; Home
+  Assistant still judges those watches and reports problems. (Sensor groups
+  needed a monitor per watch: Configure › Sensor groups and the "Send entity
+  IDs" option are gone.)
+- "Alert when Home Assistant is silent for" is gone from Advanced settings:
+  a home's silence is set in WatchFor (Homes › Alerting).
+- Removing a watch removes it from the home; there is no monitor left to
+  keep, pause or delete. Removing the integration deletes or pauses the home
+  and the from-outside checks; without a home (Homes not available), the
+  old per-watch monitors from 0.6.x too, as 0.6.x did.
+- Resolving a "sensors gone" incident in WatchFor no longer makes the watch
+  wait for a sensor; choose "Wait for a sensor" in Repairs.
+
+### Fixed
+
+- After every Home Assistant start, a check that was failing (for example
+  the Zigbee coordinator with its bridge still down) briefly read OK, so
+  WatchFor closed and reopened its incident and sent a false "recovered"
+  alert. During the start hold a failing check now waits until its sensors
+  report again.
+
 ## 0.6.7 — unreleased
 
 ### Security
@@ -202,7 +383,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Home health's footer says "7 ignored or paused · Review" (hidden when
   nothing is), and Review opens a dialog with the same rows and actions as
   before: Waiting for a sensor (Choose sensors), Paused in WatchFor
-  (Resume), Ignored for good (Count it again) and Muted until back online
+  (Resume), Ignored for good (Count it again) and Ignored until back online
   (Stop ignoring). The tiles still say "Waiting for a sensor".
 - **A device known only by its address reads "Unnamed device (0xa4c1…)".**
   The full address is in its tooltip.

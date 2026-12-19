@@ -72,7 +72,9 @@
    "reason": "accepted",
    "competing": false,
    "metrics": {
+    "home.check.leak.problem": 0,
     "home.check.leak.gone": 1,
+    "home.check.door_window.problem": 0,
     "home.check.door_window.gone": 1,
     "home.checks.problem_count": 2,
     "home.reports.stale": 0
@@ -127,11 +129,12 @@
      "leak.gone",
      "door_window.gone"
     ],
-    "resolved": [],
+    "resolved": [
+     "leak.problem"
+    ],
     "firing": [
      "door_window.gone",
-     "leak.gone",
-     "leak.problem"
+     "leak.gone"
     ]
    }
   },
@@ -195,7 +198,6 @@
    "rules": {
     "opened": [],
     "resolved": [
-     "leak.problem",
      "leak.gone",
      "door_window.gone"
     ],

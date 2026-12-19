@@ -71,6 +71,21 @@
       },
       "last_seen": {
         "default": "mdi:clock-outline"
+      },
+      "host_cpu": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "host_memory": {
+        "default": "mdi:memory"
+      },
+      "host_disk": {
+        "default": "mdi:harddisk"
+      },
+      "host_disk_free": {
+        "default": "mdi:harddisk"
+      },
+      "host_database": {
+        "default": "mdi:database"
       }
     },
     "switch": {

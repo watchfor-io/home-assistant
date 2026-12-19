@@ -19,6 +19,10 @@ export interface WfIncident {
   title?: string | null;
   monitor_id?: string | null;
   monitor_name?: string | null;
+  /** 0.7+: the alert rule's name; in home mode it is the check's (a watch's incidents on the home's monitor). */
+  rule_name?: string | null;
+  /** 0.7+ (QA): the home check it is about, by key (matched in any language). */
+  check_key?: string | null;
   severity?: string | null;
   acknowledged?: boolean | null;
   started_at?: string | null;
@@ -72,7 +76,7 @@ export interface WfHost {
 
 /** One concrete problem behind a watch (requested, FRONTEND-NOTES §9; the card falls back to parsing `reason`). */
 export interface WfWatchItem {
-  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | string | null;
+  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | "restarts" | string | null;
   name: string;
   since?: string | number | null;
   value?: number | string | null;
@@ -95,6 +99,8 @@ export interface WfWatchItem {
   entry_state?: "unreachable" | "retrying" | "reauth" | "setup_error" | "migration_error" | string | null;
   detail?: string | null;
   device_ids?: string[] | null;
+  /** An mdi icon for the row (0.7: System health's recorder, restarts, reboot-required rows). */
+  icon?: string | null;
 }
 
 /** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */
@@ -111,7 +117,6 @@ export interface WfWatch {
   kind?: "preset" | "custom" | string | null;
   state?: WatchState | string | null;
   reason?: string | null;
-  monitor_id?: string | null;
   /** Optional, requested: number of problems, structured items, an mdi icon hint. */
   problems?: number | null;
   items?: WfWatchItem[] | null;
@@ -128,8 +133,6 @@ export interface WfWatch {
   ignored?: number | null;
   /** 0.4.5+: offline TVs, speakers and consoles the switch doesn't count now ("Not counted: N"; before, part of ignored). */
   not_counted?: number | null;
-  /** 0.3.1+: when WatchFor was told "OK" after a problem; it closes the incident on that report. */
-  ok_reported_at?: string | null;
   /** 0.3.1+: how WatchFor alerts on this watch; a failing "warning" watch is amber, "critical" red. */
   severity?: "critical" | "warning" | string | null;
   abandoned?: WfAbandoned[] | null;
@@ -138,8 +141,6 @@ export interface WfWatch {
   device_id?: string | null;
   /** The device triggers Home Assistant offers for it (0.3.0+): Automate… shows only these. */
   triggers?: string[] | null;
-  /** 0.4.0+: WatchFor has sensor groups on for this watch's monitor (absent/null otherwise). */
-  sensor_groups?: WfSensorGroups | null;
   /** 0.4.3+: entities the watch names that Home Assistant no longer has (removed or renamed). */
   missing?: string[] | null;
   /** Backups (0.4.5+): when the last successful backup was. */
@@ -150,16 +151,25 @@ export interface WfWatch {
   sensors_off?: { entity_id: string; name: string }[] | null;
   /** 0.5.0+: sensors that can't report, with the integration that isn't running (if known). */
   cant_report?: { entity_id: string; name: string; integration?: string | null; turned_off?: boolean | null }[] | null;
-  /** 0.5.0+: waiting for a sensor (its monitor paused, history kept), and the sensors it waits to replace. */
+  /** 0.5.0+: waiting for a sensor (its check paused in WatchFor, history kept), and the sensors it waits to replace. */
   waiting?: boolean | null;
   waiting_for?: { entity_id: string; name: string }[] | null;
-  /** 0.5.0+: its monitor was paused in WatchFor by a person (Home Assistant sends nothing). */
-  paused_in_watchfor?: boolean | null;
   /** 0.6.5+: why it has no verdict (starting, first_check, waiting_for_sensor, …) and until when, if known. */
   pending?: string | null;
   pending_until?: string | null;
-  /** 0.6.5+, home mode: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
+  /** 0.6.5+, a home's watch: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
   check_names?: string[] | null;
+  /** 0.7+ (QA): its checks' keys (an incident's rule names its check by key, in any language). */
+  check_keys?: string[] | null;
+  /** 0.7+: a Safety watch (leak, smoke, a door): the card nudges about it first. */
+  safety?: boolean | null;
+  /** 0.7+: every sensor it checks can't report (outside a start or a planned outage), each since when and how many watches check it. */
+  cant_check?: { entity_id: string; name: string; since?: string | null; watches?: number | null }[] | null;
+  /**
+   * 0.7 (contract v3.2): sensors whose last reading was the alarm and that can't report now. The watch stays failing
+   * (its alarm stands); the card adds "sensor offline since …" beside it, never "can't check".
+   */
+  alarm_offline?: { entity_id: string; name: string; since?: string | null; last?: string | null }[] | null;
   /** 0.5.0+: what it does when every sensor is gone: critical, warning or notify. */
   gone_mode?: string | null;
   fix_url?: string | null;
@@ -210,28 +220,6 @@ export interface WfExtras {
   usage?: { automations?: boolean; flash?: boolean; announce?: boolean } | null;
   /** Tips someone closed for good (every user and device). */
   tips_dismissed?: string[] | null;
-  /** WatchFor offers sensor groups for a watch's monitor and none is on: that monitor in WatchFor. */
-  sensor_groups_offer?: string | null;
-}
-
-/**
- * Sensor groups of a watch (integration 0.4.0+). "active": Home Assistant sends the sensors' values and WatchFor
- * judges them; the other states mean Home Assistant still judges the watch (it also covers entities that can't be
- * sent, it has no sensor at all, WatchFor refused the values for a while, or its answer awaits confirmation).
- */
-export interface WfSensorGroups {
-  state?: "active" | "not_eligible" | "no_sensors" | "refused" | "waiting" | string | null;
-  count?: number | null;
-  sensors?: { entity_id?: string | null; name?: string | null; online_only?: boolean | null }[] | null;
-  more?: number | null;
-  /** "not_eligible": entities the watch also covers that can't be sent (a lock, a switch …). */
-  blockers?: string[] | null;
-  blockers_more?: number | null;
-  dropped?: number | null;
-  interval_s?: number | null;
-  last_values_at?: string | null;
-  rule_set?: string | null;
-  url?: string | null;
 }
 
 /** Requested pass-through of the API summary's `expiring.soonest` (certificate + domain expiries). */
@@ -271,14 +259,91 @@ export interface WfEntry {
   extras?: WfExtras | null;
   /** 0.5.0+: the Zigbee2MQTT Availability tip (null when there's nothing to offer). */
   z2m_availability?: WfZ2mAvailability | null;
-  /** 0.6.0+: the home in WatchFor; 0.6.5+ also its monitor (a home-mode watch's incidents are that monitor's). */
-  home?: { mode?: string | null; state?: string | null; url?: string | null; last_report_at?: string | null; monitor_id?: string | null } | null;
+  /** 0.7+: the machine Home Assistant runs on (the Host tile and dialog). */
+  host?: WfHaHost | null;
+  /** 0.6.0+: the home in WatchFor (null before it is registered); 0.6.5+ also its monitor (a watch's incidents are that monitor's). */
+  home?: WfHome | null;
+  /** 0.7+: what this connection may change in WatchFor (absent: "write"). */
+  access?: WfAccess | null;
+  /** 0.7+: WatchFor Homes isn't available for this organization (404): nothing is sent, watches are checked in Home Assistant only. */
+  homes_unavailable?: boolean | null;
+  /** QA 0.7: updated from 0.5/0.6 (told to stay on 0.6.x while Homes isn't available); false: a new install. */
+  upgraded?: boolean | null;
+  /** 0.7+: this connection can't add the home (403: a member, a read scope, a "this home only" key of another install); Repairs offers Reconnect. */
+  home_blocked?: boolean | null;
+  /** 0.7+: the home was removed in WatchFor (nothing watches it from outside); Repairs offers to add it again. */
+  home_removed?: boolean | null;
+  /** 0.7+: other homes in the organization with a problem (never shown here), and the Homes page; null: none. */
+  other_homes?: { problems: number; url: string } | null;
   /** 0.6.5+: integrations Device health can't reach for a long time (a gentle nudge, never an alert). */
   long_offline?: WfLongOffline[] | null;
   /** 0.6.7+: "Administrators only" and this user isn't one: monitors, hosts and incidents are left out. */
   monitors_hidden?: boolean | null;
   /** 0.5.0+: Ignored & paused, and the "silenced for a while" reminder. */
   silenced?: { rows?: WfSilencedRow[] | null; reminder?: { count: number; signature: string } | null } | null;
+}
+
+/**
+ * 0.7+: "write" may change anything an admin can; "home_only" (scope homes:own) may change only this home in WatchFor
+ * (not monitors, incidents or maintenance windows); "read" changes nothing (and has no home).
+ */
+export type WfAccess = "write" | "home_only" | "read";
+
+/** The home in WatchFor (0.6.0+). */
+export interface WfHome {
+  state?: string | null;
+  url?: string | null;
+  last_report_at?: string | null;
+  monitor_id?: string | null;
+  /** 0.7+: the watches beyond the home's check limit, by name: not sent to WatchFor. */
+  over_limit?: string[] | null;
+  /** 0.7+: how many checks a home sends at most (64). */
+  check_limit?: number | null;
+  /** 0.7+, waiting for a slot: where to free one (WatchFor's Homes page) and the plans. */
+  slots_url?: string | null;
+  plans_url?: string | null;
+}
+
+/** 0.7+: the machine Home Assistant runs on: readings, limits, verdicts and its sensors. */
+export interface WfHaHost {
+  /** supervisor | psutil; null: no source on this install. */
+  source?: string | null;
+  /** no_source | permission | error (why there is no reading now). */
+  unavailable?: string | null;
+  /** Switched off in the settings: the check is paused, the numbers still show. */
+  enabled?: boolean | null;
+  /** The host_resources check: ok | problem | unknown | paused. */
+  status?: string | null;
+  installation?: string | null;
+  /** Settings › System › Hardware (Home Assistant OS only). */
+  hardware_page?: string | null;
+  limits?: {
+    cpu_pct: number;
+    cpu_for_s: number;
+    mem_pct: number;
+    mem_for_s: number;
+    disk_pct: number;
+    disk_free_min_bytes: number;
+    db_max_bytes?: number | null;
+  } | null;
+  /** Per resource (host_cpu, host_memory, host_disk, host_database): ok | over (not long enough yet) | problem. */
+  verdicts?: Record<string, string> | null;
+  over_since?: Record<string, string> | null;
+  reading?: {
+    cpu_pct: number;
+    mem_pct: number;
+    disk_pct: number;
+    disk_free_bytes: number;
+    disk_total_bytes: number;
+    mem_used_bytes: number;
+    mem_total_bytes: number;
+    db_bytes?: number | null;
+    sampled_at?: string | null;
+  } | null;
+  /** The sensors' entity ids by key (host_cpu, host_memory, host_disk, host_disk_free, host_database). */
+  sensors?: Record<string, string | null> | null;
+  /** One of the home's checks in WatchFor now (registered, not off): Home health counts it. */
+  check?: boolean | null;
 }
 
 /** 0.6.5+: an integration whose device has been out of reach for long (Device health's "remove it or fix it?"). */
@@ -292,18 +357,17 @@ export interface WfLongOffline {
 }
 
 export interface WfSilencedRow {
-  group: "muted" | "ignored" | "waiting" | "paused" | string;
-  kind: "device" | "battery" | "entity" | "media" | "watch" | "monitor" | "integration" | string;
+  group: "muted" | "ignored" | "waiting" | string;
+  kind: "device" | "battery" | "entity" | "media" | "watch" | "integration" | string;
   key: string;
   name: string;
-  /** unsnooze_device | unsnooze_battery | include_device | include_entity | count_media_device | pick | resume,
+  /** unsnooze_device | unsnooze_battery | include_device | include_entity | count_media_device | pick,
    *  0.6.5: unsnooze_config_entry | include_config_entry (an integration). */
   action: string;
   /** 0.6.5, an integration muted for a while: "until_loaded" (until it works again) or when it ends. */
   until?: string | null;
   id?: string | null;
   watch?: string | null;
-  monitor_id?: string | null;
   since?: string | null;
   by?: string | null;
   offline_since?: string | null;

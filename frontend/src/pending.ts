@@ -20,20 +20,25 @@ export const PENDING_CODES = [
   "sensors_gone",
   "schedule",
   "zigbee_waiting",
+  // 0.7: "Home Assistant online" without a home: nothing reports it to WatchFor (card only, never a check's).
+  "no_home",
+  // 0.7 QA: the same while the home waits for a slot (WatchFor stays quiet).
+  "waiting_for_slot",
 ] as const;
 
-type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "paused_in_watchfor">;
+type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting">;
 
 /** The short word for a tile or a row: "Checking", "Waiting for first check", "Waiting for a sensor", … */
 export function pendingShort(w: PendingWatch, g: GoneStrings, t: Strings): string {
   if (w.waiting) return g.stateWaiting;
-  if (w.paused_in_watchfor) return g.statePaused;
   const code = w.pending ?? "";
   return g.pendShort[code] ?? t.watchState.unknown ?? g.pendShort.starting ?? "";
 }
 
 /** A watch's state in one word or two: OK, Failing, or why there is no verdict yet. */
-export function watchStateWord(w: PendingWatch, state: string, t: Strings, g: GoneStrings): string {
+export function watchStateWord(w: PendingWatch, state: string, t: Strings, g: GoneStrings, tone?: string): string {
+  // QA: a failing watch shown amber (a warning: System health's restarts, the recorder) reads "Warning", never "Failing".
+  if (state === "failing" && tone === "warning") return t.severityWarning;
   if (state === "ok" || state === "failing") return t.watchState[state] ?? state;
   return pendingShort(w, g, t);
 }
@@ -52,6 +57,8 @@ export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name:
     }
     case "first_check":
       return w.reason || g.pendFirstCheck;
+    case "no_home":
+      return g.pendNoHome;
     default:
       return w.reason || null;
   }

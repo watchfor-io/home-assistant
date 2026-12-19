@@ -35,7 +35,6 @@ from .exceptions import (
     WatchForValidationError,
 )
 from .models import (
-    AlertRule,
     ExpiryInfo,
     Home,
     HomeAlertRoute,
@@ -48,7 +47,6 @@ from .models import (
     Monitor,
     MonitorMetrics,
     Plan,
-    SensorGroups,
     Summary,
 )
 from .prometheus import parse_monitor_metrics
@@ -72,6 +70,8 @@ MAX_METRICS_BYTES: Final = 16 * 1024 * 1024
 # An error answer is only ever shown cut to 300 characters.
 MAX_ERROR_BODY_BYTES: Final = 64 * 1024
 READ_CHUNK: Final = 64 * 1024
+# The app's QR code (a few hundred bytes in practice).
+QR_MAX_BYTES: Final = 64 * 1024
 # Where browser-check screenshots are stored: WatchFor's Cloudflare R2
 # account (path-style presigned URLs, ``<account>.r2.cloudflarestorage.com``,
 # ``.eu.`` for an EU bucket).
@@ -449,10 +449,6 @@ class WatchForClient:
         body = await self.request("GET", f"/monitors/{quote(monitor_id, safe='')}")
         return body if isinstance(body, dict) else {}
 
-    async def get_sensor_groups(self, monitor_id: str) -> SensorGroups | None:
-        """``sensor_groups`` of a monitor (None: this server doesn't offer them)."""
-        return SensorGroups.from_api(await self.get_monitor_detail(monitor_id))
-
     async def get_monitor_expiry(self, monitor_id: str) -> ExpiryInfo:
         """Certificate/domain expiry from the monitor's latest check."""
         return ExpiryInfo.from_api(
@@ -462,38 +458,6 @@ class WatchForClient:
     async def create_monitor(self, body: Mapping[str, Any]) -> Monitor:
         """Create a monitor (``POST /monitors``)."""
         return Monitor.from_api(await self.request("POST", "/monitors", json_body=body))
-
-    async def create_heartbeat(
-        self,
-        name: str,
-        *,
-        period_seconds: int | None = None,
-        grace_seconds: int,
-        cron_expression: str | None = None,
-        timezone: str | None = None,
-        tags: list[str] | None = None,
-        description: str | None = None,
-    ) -> Monitor:
-        """Create a heartbeat monitor (period or cron schedule)."""
-        config: dict[str, Any] = {"graceSeconds": int(grace_seconds)}
-        if cron_expression:
-            config["scheduleMode"] = "cron"
-            config["cronExpression"] = cron_expression
-            config["timezone"] = timezone or "UTC"
-        else:
-            config["scheduleMode"] = "period"
-            config["periodSeconds"] = int(period_seconds or 300)
-        body: dict[str, Any] = {
-            "name": name[:120],
-            "type": "heartbeat",
-            "target": "heartbeat",
-            "config": config,
-        }
-        if tags:
-            body["tags"] = tags
-        if description:
-            body["description"] = description
-        return await self.create_monitor(body)
 
     async def update_monitor(self, monitor_id: str, body: Mapping[str, Any]) -> Monitor:
         """Partially update a monitor (``PATCH /monitors/{id}``)."""
@@ -527,26 +491,6 @@ class WatchForClient:
         if isinstance(data, dict) and isinstance(data.get("message"), str):
             return str(data["message"])
         return "dispatched"
-
-    async def list_alert_rules(self, monitor_id: str) -> list[AlertRule]:
-        """List a monitor's alert rules."""
-        data = await self.request(
-            "GET", f"/monitors/{quote(monitor_id, safe='')}/alert-rules"
-        )
-        rows = data.get("data") if isinstance(data, dict) else data
-        return [AlertRule.from_api(row) for row in rows or [] if isinstance(row, dict)]
-
-    async def update_alert_rule(
-        self, monitor_id: str, rule_id: str, body: Mapping[str, Any]
-    ) -> AlertRule:
-        """Update or enable/disable an alert rule."""
-        return AlertRule.from_api(
-            await self.request(
-                "PATCH",
-                f"/monitors/{quote(monitor_id, safe='')}/alert-rules/{quote(rule_id, safe='')}",
-                json_body=dict(body),
-            )
-        )
 
     async def get_monitor_uptime(
         self, monitor_id: str, params: Mapping[str, str | int] | None = None
@@ -771,8 +715,7 @@ class WatchForClient:
     ) -> Home:
         """Register (or find) this install's home (``POST /homes``).
 
-        A 404 means WatchFor has no homes for this organization (yet): the
-        caller keeps a monitor per watch.
+        A 404 (or 403) means WatchFor has no homes for this organization yet.
         """
         status, data = await self.request(
             "POST",
@@ -784,16 +727,25 @@ class WatchForClient:
         # 201: this POST made the home; 200: this install's home existed.
         return replace(Home.from_api(data), created=status == 201)
 
+    async def list_homes(self, *, max_items: int = 200) -> list[Home]:
+        """The organization's homes (``GET /homes``), newest first."""
+        return [
+            Home.from_api(row)
+            async for row in self._paginate("/homes", {}, max_items=max_items)
+        ]
+
     async def get_home(self, home_id: str) -> Home:
         """Read one home (``GET /homes/{id}``)."""
         return Home.from_api(
             await self.request("GET", f"/homes/{quote(home_id, safe='')}")
         )
 
-    async def rename_home(self, home_id: str, name: str) -> None:
+    async def rename_home(self, home_id: str, name: str) -> Home:
         """Change a home's name (``PATCH /homes/{id}``)."""
-        await self.request(
-            "PATCH", f"/homes/{quote(home_id, safe='')}", json_body={"name": name}
+        return Home.from_api(
+            await self.request(
+                "PATCH", f"/homes/{quote(home_id, safe='')}", json_body={"name": name}
+            )
         )
 
     async def resume_home(self, home_id: str) -> Home:
@@ -806,20 +758,14 @@ class WatchForClient:
             )
         )
 
-    async def homes_available(self) -> bool:
-        """Whether WatchFor has homes for this organization (``GET /homes``)."""
-        try:
-            await self.request("GET", "/homes")
-        except WatchForNotFoundError, WatchForForbiddenError:
-            return False
-        return True
-
-    async def pause_home(self, home_id: str) -> None:
+    async def pause_home(self, home_id: str) -> Home:
         """Pause a home: no alerts, history and slot kept (``POST …/pause``)."""
-        await self.request(
-            "POST",
-            f"/homes/{quote(home_id, safe='')}/pause",
-            json_body={"reason": "integration_removed"},
+        return Home.from_api(
+            await self.request(
+                "POST",
+                f"/homes/{quote(home_id, safe='')}/pause",
+                json_body={"reason": "integration_removed"},
+            )
         )
 
     async def delete_home(self, home_id: str) -> None:
@@ -862,6 +808,40 @@ class WatchForClient:
         )
         return data if isinstance(data, dict) else {}
 
+    async def get_home_app_qr(self, home_id: str) -> bytes:
+        """The app's QR code for a home (``GET …/alert-route/app-qr.png``).
+
+        It needs this connection's credentials, so Home Assistant reads it
+        and shows it inline. At most 64 KB, and only a PNG (told by its first
+        bytes).
+        """
+        url = f"{self.base_url}/homes/{quote(home_id, safe='')}/alert-route/app-qr.png"
+        sent = {
+            "Authorization": await self._authorization(),
+            "Accept": "image/png",
+            "User-Agent": self._user_agent,
+        }
+        if self.organization_id and not isinstance(self._auth, str):
+            sent["X-WatchFor-Organization"] = self.organization_id
+        try:
+            self.request_count += 1
+            async with self._session.request(
+                "GET", url, headers=sent, timeout=self._timeout, allow_redirects=False
+            ) as resp:
+                self._track_rate_limit(resp)
+                if resp.status != 200:
+                    raise WatchForError(
+                        f"QR code not read (HTTP {resp.status})", status=resp.status
+                    )
+                data = await read_body(resp, QR_MAX_BYTES)
+        except (TimeoutError, aiohttp.ClientError) as err:
+            raise WatchForConnectionError(
+                f"Could not read the QR code ({type(err).__name__})"
+            ) from err
+        if image_type(data) != "image/png":
+            raise WatchForError("The QR code is not a PNG")
+        return data
+
 
 def _retry_after(resp: aiohttp.ClientResponse) -> float | None:
     value = resp.headers.get("Retry-After")
@@ -879,6 +859,8 @@ def _error_from_response(
     code: str | None = None
     reason: str | None = None
     message = body[:300] if body else f"HTTP {status}"
+    # Its own words only from the API's error (a refusal is shown to people).
+    said: str | None = None
     try:
         payload = json.loads(body) if body else None
     except ValueError, RecursionError:
@@ -889,11 +871,14 @@ def _error_from_response(
         code = err.get("code") if isinstance(err.get("code"), str) else None
         reason = err.get("reason") if isinstance(err.get("reason"), str) else None
         if isinstance(err.get("message"), str):
-            message = err["message"]
+            message = said = err["message"]
     if status == 401:
         return WatchForAuthenticationError(message, status=status, code=code)
     if status == 403:
-        return WatchForForbiddenError(message, status=status, code=code)
+        # Never an HTML page or a proxy's text: WatchFor's message, or none.
+        return WatchForForbiddenError(
+            said or f"HTTP {status}", status=status, code=code
+        )
     if status == 404:
         return WatchForNotFoundError(message, status=status, code=code)
     if status == 409:

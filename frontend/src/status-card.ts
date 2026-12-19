@@ -3,9 +3,11 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { normalizeStatusConfig, STATUS_CARD_TYPE, type NormalizedStatusConfig } from "./config";
 import { statusSource, type SourceSnapshot } from "./data";
+import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
 import {
   absoluteTime,
   checkTime,
+  clockTime,
   compactDuration,
   formatPercent,
   formatUptime,
@@ -14,6 +16,8 @@ import {
   relativeTime,
   toMillis,
 } from "./format";
+import { heldLine } from "./cant-check";
+import { cantCheckStrings } from "./cant-check-i18n";
 import { ensureHaForm, fire, hassSignature, languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, logomark, monitorTypeIcon, severityIcon } from "./icons";
@@ -28,6 +32,7 @@ import {
   severityTone,
   sortItems,
   summarize,
+  unwatchedLabel,
   waitingLabel,
   type HostItem,
   type Item,
@@ -38,6 +43,7 @@ import {
   type WatchItem,
 } from "./model";
 import { goneStrings } from "./gone-i18n";
+import { accessNoteFor, changesWatchfor } from "./access";
 import { watchDetails, type WatchDetails } from "./groups";
 import { watchStateWord } from "./pending";
 import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, type Query } from "./search";
@@ -57,6 +63,8 @@ interface View {
   updatedAt: string | number | null;
   unavailable: boolean;
   truncated: { shown: number; total: number } | null;
+  /** 0.7: why Acknowledge is missing (a limited connection), when an incident shown would have it. */
+  accessNote: string | null;
 }
 
 const DEFAULT_UI: SectionUi = { expanded: false, healthyShown: 0, attentionShown: 0 };
@@ -228,8 +236,11 @@ export class WatchforStatusCard extends LitElement {
     // Optimistic acknowledgements: hide our local flag once the server reports it (or the incident is gone).
     if (this._ackedLocal.size && data) {
       const open = new Set<string>();
-      for (const e of data.entries ?? [])
+      for (const e of data.entries ?? []) {
         for (const m of e.monitors ?? []) if (m?.open_incident && !m.open_incident.acknowledged) open.add(String(m.open_incident.id));
+        // 0.7: a home watch's incidents are on the home's monitor (the list has every open one).
+        for (const x of e.incidents ?? []) if (x && !x.acknowledged) open.add(String(x.id));
+      }
       for (const id of [...this._ackedLocal]) if (!open.has(id)) this._ackedLocal.delete(id);
     }
     const scope = collectItems(data, {
@@ -251,7 +262,7 @@ export class WatchforStatusCard extends LitElement {
     const summary = summarize(
       scope,
       data,
-      { entryId: c.entryId, tagsOrTypesFiltered: c.tags.length > 0 || c.monitorTypes.length > 0 },
+      { entryId: c.entryId, tagsOrTypesFiltered: c.tags.length > 0 || c.monitorTypes.length > 0, held: (i) => this._held(i, true) },
       this._t,
       this._numLocale,
       this._lang,
@@ -275,7 +286,10 @@ export class WatchforStatusCard extends LitElement {
       }
     }
     const truncated: View["truncated"] = totalSum ? { shown: shownSum, total: totalSum } : null;
+    const admin = !!this._hass?.user?.is_admin;
+    const unacked = admin ? filtered.find((i) => { const inc = itemIncident(i); return !!inc && !inc.acknowledged && !changesWatchfor(entries, i.entryId); }) : undefined;
     return {
+      accessNote: unacked ? accessNoteFor(entries, unacked.entryId, goneStrings(this._lang)) : null,
       summary,
       sections,
       unavailable: entries.some((e) => e.available === false),
@@ -408,6 +422,7 @@ export class WatchforStatusCard extends LitElement {
         : stale && updated
           ? html`<div class="stale">${icon(ICONS.warning)}<span>${t.stale(updated)}</span></div>`
           : nothing}
+      ${v.accessNote ? html`<div class="access-note" role="note">${icon(ICONS.lock)}<span>${v.accessNote}</span></div>` : nothing}
     </div>`;
   }
 
@@ -434,7 +449,7 @@ export class WatchforStatusCard extends LitElement {
       // Card picker preview: summary + the first three rows are enough to show what the card does.
       const first = v.sections[0];
       if (!first) return html``;
-      const short: SectionView = { ...first, rows: first.rows.slice(0, 3), folded: { ok: 0, paused: 0, neutral: 0, waiting: [], total: 0 }, remaining: 0 };
+      const short: SectionView = { ...first, rows: first.rows.slice(0, 3), folded: { ok: 0, paused: 0, neutral: 0, waiting: [], unwatched: [], total: 0 }, remaining: 0 };
       return html`<div class="sections layout-${c.layout}">${this._renderSection(short, false)}</div>`;
     }
     const multi = v.sections.length > 1;
@@ -447,7 +462,7 @@ export class WatchforStatusCard extends LitElement {
     const t = this._t;
     return html`<div class="local-search">
       ${icon(ICONS.search, "icon s-icon")}
-      <input type="search" aria-label=${t.searchLabel} placeholder=${t.searchPlaceholder} .value=${this._query} autocomplete="off" spellcheck="false"
+      <input type="search" aria-label=${t.searchLabel} ${fitPlaceholder(t.searchPlaceholder, shortPlaceholder(this._lang))} .value=${this._query} autocomplete="off" spellcheck="false"
         @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === "Escape" && this._query) {
@@ -511,6 +526,7 @@ export class WatchforStatusCard extends LitElement {
     if (s.folded.paused) extra.push(t.paused(s.folded.paused));
     if (s.folded.neutral) extra.push(t.pending(s.folded.neutral));
     if (s.folded.waiting.length) extra.push(waitingLabel(this._lang, s.folded.waiting));
+    if (s.folded.unwatched.length) extra.push(unwatchedLabel(this._lang, s.folded.unwatched));
     const main = s.folded.ok ? t.moreUp(s.folded.ok, s.kind) : "";
     const label = [main, ...extra].filter(Boolean);
     const compact = this._config?.layout === "compact";
@@ -525,7 +541,7 @@ export class WatchforStatusCard extends LitElement {
 
   private _statusLabel(i: Item): string {
     const t = this._t;
-    if (i.kind === "watches") return watchStateWord(i.w, i.watchState, t, goneStrings(t.lang));
+    if (i.kind === "watches") return watchStateWord(i.w, i.watchState, t, goneStrings(t.lang), i.severity);
     if (i.kind === "hosts") return String(i.h.status).toLowerCase() === "stale" ? t.hostStale : (t.hostStatus[i.status] ?? i.status);
     if (i.m.maintenance) return i.status === "up" ? `${t.status.up} · ${t.maintenance}` : t.maintenance;
     return t.status[i.status] ?? i.status;
@@ -563,10 +579,20 @@ export class WatchforStatusCard extends LitElement {
       return html`${i.severity === "ok" ? label : html`<span class="lead">${label}</span>`}${seen ? ` · ${t.lastSeen(seen)}` : ""}`;
     }
     if (i.watchState === "failing") {
+      // QA (safety): an alarm that stands while its sensor can't report says what it read: "Wet when last seen · offline
+      // since 07:07" (the reason says the same about the sensor: not twice).
+      const held = this._held(i, false);
+      if (held) return html`<span class="lead">${held}</span>`;
       return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${i.w.reason}` : nothing}`;
     }
     const kind = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     return html`${i.severity === "ok" ? `${this._statusLabel(i)} · ${kind}` : html`<span class="lead">${this._statusLabel(i)}</span> · ${kind}`}`;
+  }
+
+  /** A held alarm in words ("Wet when last seen · offline since 07:07"), mid-sentence in lower case; null otherwise. */
+  private _held(i: WatchItem, lower: boolean): string | null {
+    const line = heldLine(i.w, cantCheckStrings(this._lang), (iso) => clockTime(iso, this._hass?.locale, this._now));
+    return line && lower ? line.charAt(0).toLowerCase() + line.slice(1) : line;
   }
 
   private _monitorMetrics(i: MonitorItem): TemplateResult | typeof nothing {
@@ -612,7 +638,7 @@ export class WatchforStatusCard extends LitElement {
     const acked = !!inc.acknowledged || this._ackedLocal.has(String(inc.id));
     const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
     const busy = this._busy.has(String(inc.id));
-    const canAck = !acked && !!this._hass?.user?.is_admin;
+    const canAck = !acked && !!this._hass?.user?.is_admin && changesWatchfor(this._snap.data?.entries ?? [], i.entryId);
     return html`<div class="incident tone-${severityTone(i.severity === "ok" ? "warning" : i.severity)}">
       ${icon(ICONS.incident)}
       <span class="itext"><span>${inc.title || t.incident}</span>${since ? html`<span class="since"> · ${since}</span>` : nothing}</span>
@@ -712,7 +738,7 @@ export class WatchforStatusCard extends LitElement {
       ${inc ? html`<span class="chip tone-${acked ? "success" : tone}">${icon(acked ? ICONS.check : ICONS.incident)}${acked ? t.acknowledged : t.incident}</span>` : nothing}`;
     const busy = !!inc && this._busy.has(String(inc.id));
     const ackBtn =
-      inc && !acked && this._hass?.user?.is_admin
+      inc && !acked && this._hass?.user?.is_admin && changesWatchfor(this._snap.data?.entries ?? [], i.entryId)
         ? html`<button class="btn tile-ack" ?disabled=${busy} @click=${(e: Event) => this._acknowledge(e, i)}
             aria-label=${`${t.acknowledge}: ${inc.title || i.name}`}>${busy ? t.acknowledging : t.acknowledge}</button>`
         : nothing;

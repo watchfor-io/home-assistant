@@ -29,7 +29,7 @@ def mock_setup_entry() -> Generator[AsyncMock]:
 # ------------------------------------------------- setup: 429, paused (P2)
 
 
-async def test_setup_busy_never_falls_back_to_monitors(
+async def test_setup_busy_is_never_no_homes(
     hass: HomeAssistant, mock_client: MockClient
 ) -> None:
     """POST /homes 429 in setup: the same form says "busy"; nothing made."""
@@ -37,7 +37,6 @@ async def test_setup_busy_never_falls_back_to_monitors(
 
     from .test_onboarding import PACKAGE, _watched  # noqa: PLC0415
 
-    mock_client.homes_available.side_effect = WatchForRateLimitError("slow")
     mock_client.create_home.side_effect = WatchForRateLimitError("slow")
     result = await _watched(hass)
     assert result["type"] is FlowResultType.FORM
@@ -46,7 +45,7 @@ async def test_setup_busy_never_falls_back_to_monitors(
     assert (
         "whole home is one monitor" in result["description_placeholders"]["plan_line"]
     )
-    mock_client.create_heartbeat.assert_not_awaited()
+    mock_client.create_monitor.assert_not_awaited()
     # Submitted again once WatchFor answers: the home.
     mock_client.create_home.side_effect = None
     mock_client.create_home.return_value = make_home(created=True)
@@ -62,7 +61,6 @@ async def test_setup_over_a_paused_home_says_so(
 
     from .test_onboarding import _choose, _watched  # noqa: PLC0415
 
-    mock_client.homes_available.return_value = True
     mock_client.create_home.side_effect = None
     mock_client.create_home.return_value = make_home(state="paused")
     mock_client.resume_home.side_effect = WatchForError("no", status=400)
@@ -82,7 +80,6 @@ async def test_setup_resumes_and_says_it_reports(
     """Resumed: the usual headline."""
     from .test_onboarding import _watched  # noqa: PLC0415
 
-    mock_client.homes_available.return_value = True
     mock_client.create_home.side_effect = None
     mock_client.create_home.return_value = make_home(state="paused")
     mock_client.resume_home.side_effect = None

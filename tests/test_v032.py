@@ -204,9 +204,7 @@ async def test_rearm_updates_the_options_once(
     manager = entry.runtime_data.heartbeats
     runner = manager.runners["device_health"]
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:
-        await manager._evaluate_and_ping(
-            runner, force=True
-        )  # states are fresh: nothing yet
+        await manager._evaluate(runner)  # states are fresh: nothing yet
         assert entry.options["snoozed_devices"] == {
             plug.id: "until_online",
             other.id: "until_online",

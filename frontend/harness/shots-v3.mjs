@@ -35,12 +35,12 @@ const CASES = {
   "lithuanian": ["view=v2&scenario=owner&lang=lt", null],
   // 0.3.1
   "warning-amber": ["view=v2&scenario=warning", null],
-  recovering: ["view=v2&scenario=recovering", null],
-  "resolved-still": ["view=v2&scenario=resolvedstill", null, null, { watchfor_resolved: { "entry_demo:w:device_health": "@now" } }],
-  "resolved-still-lt": ["view=v2&scenario=resolvedstill&lang=lt", null, null, { watchfor_resolved: { "entry_demo:w:device_health": "@now" } }],
-  // 0.4.0: sensor groups (the water leak watch's detail dialog)
-  "sensor-groups": ["view=v2&scenario=owner&variant=sensorgroups", null, "@open:Water leak"],
-  "sensor-groups-lt": ["view=v2&scenario=owner&variant=sensorgroups&lang=lt", null, "@open:Water leak"],
+  "resolved-still": ["view=v2&scenario=resolvedstill", null, null, { watchfor_resolved: { "entry_demo:m:booking": "@now" } }],
+  "resolved-still-lt": ["view=v2&scenario=resolvedstill&lang=lt", null, null, { watchfor_resolved: { "entry_demo:m:booking": "@now" } }],
+  // 0.7, one mode: watches over the home's check limit, Homes not available, a connection limited to this home
+  "over-limit": ["view=v2&scenario=owner&overlimit=3", null],
+  "homes-unavailable": ["view=v2&scenario=owner&homesoff=1", null],
+  "home-only": ["view=v2&scenario=owner&variant=unack&access=home_only", null],
   // 0.4.5: all clear — coming up, recently, one tip; Needs attention and Home health the same height
   "allclear-items": ["view=v2&scenario=owner&variant=allclear-items", null],
   "allclear-tip": ["view=v2&scenario=owner&variant=allclear-tip", null],

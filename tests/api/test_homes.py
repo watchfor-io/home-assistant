@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 import json
 from pathlib import Path
+import re
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -16,7 +17,6 @@ from custom_components.watchfor.api import (
     HomeAlertRoute,
     HomeTestResult,
     WatchForClient,
-    WatchForConflictError,
     WatchForConnectionError,
     WatchForError,
     WatchForRateLimitError,
@@ -49,7 +49,7 @@ def rest(name: str) -> list[Any]:
 
 
 async def test_create_home_from_the_contract() -> None:
-    """The contract's request goes as is; its answers parse, claim and all."""
+    """The contract's request goes as is; its answers parse (claim ignored)."""
     fake = FakeSession()
     request = rest("create_home_request")[1]
     seen: list[dict[str, Any]] = []
@@ -62,12 +62,14 @@ async def test_create_home_from_the_contract() -> None:
     home = await make_client(fake).create_home(request, idempotency_key="k1")
     assert seen[0]["json"] == request
     assert seen[0]["headers"]["Idempotency-Key"] == "k1"
-    assert home.state == "active"
+    # One mode (contract MANIFEST c1574ae5): a claim is accepted and ignored,
+    # so the answer is a fresh home waiting for its first report.
+    assert home.state == "waiting_first_report"
     assert home.ping_url.startswith("https://")
-    assert home.claim is not None
-    assert home.claim.status == "linked"
-    assert "leak" in home.claim.linked
-    assert home.claim.not_carried == 1
+    # One mode (0.7): a claim_result is no longer read; the answer says how
+    # many old per-watch monitors the server removed ("7 old monitors removed").
+    assert home.legacy_removed == 7
+    assert home.legacy_paused == 0
     for raw in rest("create_home_response"):
         assert Home.from_api(raw).id
 
@@ -78,22 +80,10 @@ async def test_a_post_with_idempotency_key_is_retried() -> None:
     fake.post(f"{BASE}/homes", status=503)
     fake.post(f"{BASE}/homes", payload=rest("create_home_response")[0])
     home = await make_client(fake).create_home({}, idempotency_key="k2")
-    assert home.claim is None
+    assert home.id
     fake.post(f"{BASE}/homes", exception=ClientConnectionError())
     fake.post(f"{BASE}/homes", payload=rest("create_home_response")[0])
     assert (await make_client(fake).create_home({}, idempotency_key="k3")).id
-
-
-async def test_a_blocked_claim_is_a_conflict() -> None:
-    """409 claim_blocked → WatchForConflictError."""
-    fake = FakeSession()
-    fake.post(
-        f"{BASE}/homes",
-        status=409,
-        payload={"error": {"code": "conflict", "reason": "claim_blocked"}},
-    )
-    with pytest.raises(WatchForConflictError):
-        await make_client(fake).create_home({}, idempotency_key="k")
 
 
 async def test_the_other_home_calls() -> None:
@@ -162,9 +152,7 @@ def test_tolerant_parsing() -> None:
     """Missing fields become defaults; junk is skipped."""
     home = Home.from_api({"claim_result": {"status": "deferred", "linked": "x"}})
     assert home.state == "waiting_first_report"
-    assert home.claim is not None
-    assert home.claim.linked == ()
-    assert home.claim.not_carried == 0
+    assert (home.legacy_removed, home.legacy_paused) == (0, 0)
     assert HomeAlertRoute.from_api(None) == HomeAlertRoute((), False)
     assert HomeTestResult.many({"results": "x"}) == ()
 
@@ -222,20 +210,6 @@ async def test_home_ping_odd_headers_and_errors() -> None:
     assert "home-token" not in str(info.value)
 
 
-async def test_homes_available() -> None:
-    """GET /homes: 200 yes; 404 or 403 no; other errors are the caller's."""
-    for status, want in ((200, True), (404, False), (403, False)):
-        fake = FakeSession()
-        fake.get(
-            f"{BASE}/homes",
-            status=status,
-            payload={"object": "list", "data": []}
-            if status == 200
-            else {"error": {"code": "x", "message": "x"}},
-        )
-        assert await make_client(fake).homes_available() is want
-
-
 async def test_create_home_says_whether_it_made_the_home() -> None:
     """201: made by this POST; 200: this install's home existed."""
     for status, made in ((201, True), (200, False)):
@@ -252,5 +226,87 @@ def test_home_features_are_read() -> None:
     assert Home.from_api({"features": ["alert_route", 3, None]}).features == (
         "alert_route",
     )
-    assert Home.from_api({"features": "alert_route"}).features == ()
-    assert Home.from_api({}).features == ()
+    assert Home.from_api({"features": "alert_route"}).features is None
+    assert Home.from_api({}).features is None
+
+
+def test_old_monitor_counts_parse_tolerantly() -> None:
+    """0.7: legacy_removed / legacy_paused: whole positive numbers only."""
+    home = Home.from_api({"legacy_removed": 3, "legacy_paused": 2})
+    assert (home.legacy_removed, home.legacy_paused) == (3, 2)
+    for junk in (None, -4, True, False, "5", [1], {"n": 1}, float("nan")):
+        odd = Home.from_api({"legacy_removed": junk, "legacy_paused": junk})
+        assert (odd.legacy_removed, odd.legacy_paused) == (0, 0), junk
+    assert Home.from_api({}).legacy_removed == 0
+    # A float is a count WatchFor sent oddly: its whole part.
+    assert Home.from_api({"legacy_paused": 2.0}).legacy_paused == 2
+
+
+async def test_create_home_reads_the_old_monitor_counts() -> None:
+    """POST /homes answers how many old per-watch monitors it removed or paused."""
+    fake = FakeSession()
+    fake.post(
+        f"{BASE}/homes",
+        status=201,
+        payload={**rest("create_home_response")[0], "legacy_removed": 4},
+    )
+    fake.post(
+        f"{BASE}/homes",
+        payload={
+            **rest("create_home_response")[2],
+            "legacy_removed": 0,
+            "legacy_paused": 5,
+        },
+    )
+    client = make_client(fake)
+    made = await client.create_home({}, idempotency_key="a")
+    assert (made.created, made.legacy_removed, made.legacy_paused) == (True, 4, 0)
+    waiting = await client.create_home({}, idempotency_key="b")
+    assert (waiting.state, waiting.legacy_removed, waiting.legacy_paused) == (
+        "waiting_for_slot",
+        0,
+        5,
+    )
+
+
+async def test_list_homes_from_the_contract() -> None:
+    """0.7: the organization's homes, each with its monitor and its problems."""
+    fake = FakeSession()
+    fake.get(re.compile(rf"{re.escape(BASE)}/homes\?.*"), payload=rest("home_list")[0])
+    homes = await make_client(fake).list_homes()
+    assert [h.monitor_id for h in homes] == ["0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21"]
+    assert (homes[0].status, homes[0].problems_count) == ("up", 0)
+    assert not homes[0].has_problems
+
+
+async def test_the_app_qr_code() -> None:
+    """Read with the key (it needs it), a PNG only, at most 64 KB."""
+    fake = FakeSession()
+    home_id = "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e"
+    url = f"{BASE}/homes/{home_id}/alert-route/app-qr.png"
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 500
+    fake.get(url, raw=png)
+    fake.get(url, status=404, body="{}")
+    fake.get(url, raw=b"<html>login</html>")
+    fake.get(url, raw=b"\x89PNG\r\n\x1a\n" + b"x" * (64 * 1024))
+    fake.get(url, exception=ClientConnectionError())
+    client = make_client(fake)
+    assert await client.get_home_app_qr(home_id) == png
+    assert fake.calls[0][2]["headers"]["Authorization"] == "Bearer wf_live_test"
+    assert fake.calls[0][2]["allow_redirects"] is False
+    with pytest.raises(WatchForError, match="HTTP 404"):
+        await client.get_home_app_qr(home_id)
+    with pytest.raises(WatchForError, match="not a PNG"):
+        await client.get_home_app_qr(home_id)
+    with pytest.raises(WatchForError, match="larger"):
+        await client.get_home_app_qr(home_id)
+    with pytest.raises(WatchForConnectionError):
+        await client.get_home_app_qr(home_id)
+    # A sign-in names the organization, as every request does.
+    fake.get(url, raw=png)
+    token = AsyncMock(return_value="access-123")
+    oauth = WatchForClient(
+        fake, token, server="https://watchfor.example", organization_id="org-9"
+    )
+    assert await oauth.get_home_app_qr(home_id) == png
+    assert fake.calls[-1][2]["headers"]["X-WatchFor-Organization"] == "org-9"

@@ -20,7 +20,7 @@
       },
       "api_key": {
         "title": "Wklej swój klucz API",
-        "description": "Utwórz klucz w WatchFor: [Settings → API keys]({keys_url}). Wybierz zakres **Read + write**, aby Home Assistant mógł tworzyć swoje monitory sygnału życia i potwierdzać incydenty.\n\nNie masz konta WatchFor? [Załóż darmowe]({signup_url}).",
+        "description": "Utwórz klucz w WatchFor: [Settings → API keys]({keys_url}). {scopes}\n\nNie masz konta WatchFor? [Załóż darmowe]({signup_url}).",
         "data": {
           "api_key": "Klucz API"
         },
@@ -105,7 +105,7 @@
       },
       "reauth_confirm": {
         "title": "Zaloguj się ponownie do WatchFor",
-        "description": "Logowanie do WatchFor dla organizacji {organization} wygasło. Zaloguj się ponownie, aby monitory w Home Assistant były aktualne. (Home Assistant przez cały ten czas wysyłał sygnały życia do WatchFor.)"
+        "description": "Logowanie do WatchFor dla organizacji {organization} wygasło. Zaloguj się ponownie, aby monitory w Home Assistant były aktualne. (Home Assistant przez cały ten czas raportował do WatchFor.)"
       },
       "watched": {
         "title": "Prawie gotowe",
@@ -143,6 +143,32 @@
           "share_names": "Alerty podają czujnik, pomieszczenie i poziom baterii: „Zalanie kuchnia: mokro”.",
           "private_names": "Dom opuszczają tylko problemy i liczby. Twoje własne obserwacje nazywają się „Watch 1”, „Watch 2” …"
         }
+      },
+      "access": {
+        "title": "Co Home Assistant może zmieniać w WatchFor?",
+        "description": "Możesz to zmienić później w Konfiguruj (zalogujesz się ponownie).",
+        "menu_options": {
+          "access_write": "Odczyt + zapis (zalecane)",
+          "access_home_only": "Odczyt + tylko ten dom",
+          "access_read": "Tylko odczyt"
+        },
+        "menu_option_descriptions": {
+          "access_write": "Ten dom, Twoje monitory, incydenty i konserwacja: potwierdzaj i wstrzymuj z Home Assistant.",
+          "access_home_only": "Najmniejszy dostęp: Home Assistant zmienia tylko ten dom. Incydenty potwierdzasz, a monitory wstrzymujesz w WatchFor.",
+          "access_read": "Twoje monitory w Home Assistant, ale bez domu w WatchFor: nic nie obserwuje tego domu z zewnątrz."
+        }
+      },
+      "homes_unavailable": {
+        "title": "WatchFor Homes nie jest jeszcze dostępne",
+        "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization} – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać.\n\nMożesz teraz dokończyć konfigurację: Home Assistant raz dziennie pyta WatchFor i dodaje ten dom, gdy Homes będzie dostępne."
+      },
+      "home_refused": {
+        "title": "WatchFor nie może dodać tego domu",
+        "description": "WatchFor odmówił dodania tego domu: {reason}\n\nTak się dzieje przy logowaniu członka, który nie jest właścicielem ani administratorem, przy kluczu tylko do odczytu lub przy kluczu „tylko ten dom” utworzonym dla innego Home Assistant.",
+        "menu_options": {
+          "refused_finish": "Zakończ bez domu (Ustawienia › Naprawy zaproponują ponowne połączenie)",
+          "refused_back": "Wróć i połącz się jako właściciel lub administrator"
+        }
       }
     },
     "progress": {
@@ -153,7 +179,6 @@
       "invalid_server": "Użyj adresu https:// (zwykły http tylko dla serwera na tym komputerze).",
       "invalid_auth": "Ten klucz nie działa. Sprawdź, czy został skopiowany w całości i czy nie został unieważniony.",
       "cannot_connect": "Nie można połączyć się z WatchFor. Sprawdź połączenie Home Assistant z internetem i spróbuj ponownie.",
-      "plan_limit": "Potrzebne monitory: {needed}, a wolnych w twoim planie: {free_slots}. Odznacz kilka pozycji lub zmień plan na wyższy.",
       "unknown": "Wystąpił nieoczekiwany błąd. Spróbuj ponownie.",
       "homes_busy": "WatchFor jest teraz zajęty (zbyt wiele żądań). Poczekaj chwilę i ponownie naciśnij Zatwierdź: nic nie zostało skonfigurowane dwa razy."
     },
@@ -177,13 +202,13 @@
       "oauth_implementation_unavailable": "Logowanie przez WatchFor jest teraz niedostępne. Użyj klucza API."
     },
     "create_entry": {
-      "created": "WatchFor obserwuje teraz twój dom. Utworzono w WatchFor:\n{created}\n\nAlerty trafiają tam, gdzie twoje powiadomienia WatchFor (domyślnie na e-mail). W [panelu WatchFor]({dashboard_url}) możesz dodać Slack, Telegram, Discord, ntfy lub inny z 16 typów kanałów. [Co opuszcza twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybranie obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_partial": "WatchFor obserwuje teraz twój dom. Utworzono w WatchFor:\n{created}\n\nNie utworzono:\n{failed}\n\nAlerty trafiają tam, gdzie twoje powiadomienia WatchFor (domyślnie na e-mail). W [panelu WatchFor]({dashboard_url}) możesz dodać Slack, Telegram, Discord, ntfy lub inny z 16 typów kanałów. [Co opuszcza twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybranie obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
       "default": "WatchFor jest połączony.",
       "created_home_more": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nUtworzono też:\n{created}\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
       "created_home": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_waiting": "Wszystkie domy w Twoim planie są zajęte, więc na razie każda obserwacja ma własny monitor WatchFor, jak dotąd:\n{created}\n\nGdy tylko zwolni się miejsce na dom (usuń jeden w WatchFor › Domy albo przejdź na większy plan), same staną się jednym domem. Do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_home_paused": "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz ([otwórz dom]({home_url})). Do tego czasu przypomina o tym Ustawienia › Naprawy.\n\n[Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+      "created_home_paused": "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz ([otwórz dom]({home_url})). Do tego czasu przypomina o tym Ustawienia › Naprawy.\n\n[Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_no_home": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. Home Assistant raz dziennie pyta WatchFor i dodaje ten dom, gdy Homes będzie dostępne; do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_read_only": "Twoje monitory WatchFor są teraz w Home Assistant. Przy połączeniu tylko do odczytu WatchFor nie obserwuje tego domu z zewnątrz.\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_home_blocked": "Tego domu nie ma w WatchFor: WatchFor odmówił jego dodania ({reason}). Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. W Ustawienia › Naprawy możesz połączyć się ponownie jako właściciel lub administrator; Home Assistant też pyta ponownie raz dziennie.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
     }
   },
   "options": {
@@ -193,24 +218,24 @@
         "menu_options": {
           "add_watch": "Dodaj obserwację",
           "manage_watches": "Edytuj lub usuń obserwacje",
-          "sensor_groups": "Grupy czujników: ocenia WatchFor",
           "presets": "Wbudowane obserwacje (online, kopie zapasowe, urządzenia, system, Zigbee)",
           "devices": "Kondycja urządzeń i Zigbee",
           "monitors": "Monitory widoczne w Home Assistant",
           "ai": "Połącz asystentów AI",
           "advanced": "Ustawienia zaawansowane",
-          "gone": "Gdy czujniki znikają"
+          "gone": "Gdy czujniki znikają",
+          "access": "Dostęp"
         },
         "menu_option_descriptions": {
           "add_watch": "Alert z zewnątrz, gdy coś w domu jest nie tak – wyciek, niezamknięte drzwi, za ciepła zamrażarka.",
           "manage_watches": "Zmień regułę obserwacji albo ją usuń.",
-          "sensor_groups": "Obserwacje, które WatchFor ocenia na podstawie wartości czujników, i czujniki wysyłane przez Home Assistant.",
           "presets": "Włącz lub wyłącz gotowe obserwacje.",
           "devices": "Które integracje obserwuje kondycja urządzeń, jakie pozostałości ignorować, koordynatory Zigbee.",
           "monitors": "Które monitory WatchFor stają się tu urządzeniami oraz panel na pasku bocznym.",
           "ai": "Zapytaj asystenta AI „Co nie działa?” albo pozwól mu potwierdzać incydenty.",
           "advanced": "Czasy, progi, ignorowane urządzenia i co się dzieje po usunięciu integracji.",
-          "gone": "Co robi obserwacja, gdy czujnik zostanie usunięty, przemianowany lub ponownie sparowany."
+          "gone": "Co robi obserwacja, gdy czujnik zostanie usunięty, przemianowany lub ponownie sparowany.",
+          "access": "Co Home Assistant może zmieniać w WatchFor: odczyt + zapis, tylko ten dom albo tylko odczyt."
         }
       },
       "add_watch": {
@@ -290,15 +315,11 @@
       },
       "watch_confirm": {
         "title": "Wszystko się zgadza?",
-        "description": "**{preview}**\n\nTa obserwacja obejmuje teraz {count}. Zapisanie utworzy jeden monitor WatchFor."
+        "description": "**{preview}**\n\nTa obserwacja obejmuje teraz {count}. Zapisanie doda ją do sprawdzeń tego domu w WatchFor."
       },
       "watch_confirm_private": {
         "title": "Wszystko się zgadza?",
-        "description": "**{preview}**\n\nTa obserwacja obejmuje teraz {count}. Zapisanie utworzy jeden monitor WatchFor.\n\n🔒 Ta obserwacja uwzględnia osobę, telefon lub czujnik lokalizacji. WatchFor dowie się tylko, że reguła została spełniona – nigdy, gdzie ktoś jest."
-      },
-      "sensor_groups": {
-        "title": "Grupy czujników: ocenia WatchFor",
-        "description": "WatchFor ocenia te obserwacje według grup czujników ustawionych w WatchFor (zalanie, dym, baterie, urządzenia offline…). Home Assistant wysyła wartości wymienionych czujników — co kilka minut, a zmiany zalania, dymu, gazu i czadu od razu — i sam już tych obserwacji nie ocenia. Każda nazwa otwiera reguły tej obserwacji w WatchFor.\n\n{watches}\n\nDla każdego czujnika wysyłane są: nazwa, identyfikator encji (chyba że wyłączono go w ustawieniach zaawansowanych), obszar, typ, wartość lub stan, jednostka i czas ostatniej zmiany. Czujniki ruchu, zajętości, obecności i inne bez wartości wartej wysłania: tylko to, czy są online. Nigdy nie są wysyłane: atrybuty, osoby, telefony, miejsca. [Co opuszcza twój dom]({privacy_url})"
+        "description": "**{preview}**\n\nTa obserwacja obejmuje teraz {count}. Zapisanie doda ją do sprawdzeń tego domu w WatchFor.\n\n🔒 Ta obserwacja uwzględnia osobę, telefon lub czujnik lokalizacji. WatchFor dowie się tylko, że reguła została spełniona – nigdy, gdzie ktoś jest."
       },
       "manage_watches": {
         "title": "Edytuj lub usuń obserwację",
@@ -314,16 +335,14 @@
           "backups": "Kopie zapasowe",
           "device_health": "Kondycja urządzeń",
           "system_health": "Kondycja systemu",
-          "zigbee": "Koordynator Zigbee",
-          "remove_mode": "Gdy którąś wyłączysz"
+          "zigbee": "Koordynator Zigbee"
         },
         "data_description": {
           "alive": "Powiadomi cię z zewnątrz w ciągu kilku minut, jeśli Home Assistant przestanie działać albo zabraknie prądu lub internetu. Zaplanowane ponowne uruchomienia nigdy nie wywołują alertu.",
           "backups": "Powiadomi, gdy automatyczna kopia zapasowa się nie uda lub przez 3 dni nie powstanie żadna udana. Wymaga automatycznych kopii zapasowych (Ustawienia › System › Kopie zapasowe).",
           "device_health": "Powiadomi, gdy urządzenia przestaną odpowiadać lub bateria będzie słaba (progi w ustawieniach zaawansowanych).",
           "system_health": "Powiadomi, gdy aktualizacje będą czekać 2 tygodnie, pojawią się problemy do naprawy lub integracja się nie wczyta.",
-          "zigbee": "Jeden alert, gdy mostek Zigbee2MQTT lub ZHA nie działa przez 2 minuty; kondycja urządzeń nie wymienia wtedy każdego urządzenia Zigbee.",
-          "remove_mode": "Co się dzieje z monitorem WatchFor obserwacji, którą wyłączasz."
+          "zigbee": "Jeden alert, gdy mostek Zigbee2MQTT lub ZHA nie działa przez 2 minuty; kondycja urządzeń nie wymienia wtedy każdego urządzenia Zigbee."
         }
       },
       "devices": {
@@ -398,9 +417,7 @@
           "assist_actions": "Assist może wprowadzać zmiany",
           "voice_acknowledge": "Asystenci głosowi mogą potwierdzać incydenty",
           "report_ok_items": "Uwzględniaj w raportach sprawne czujniki",
-          "send_entity_ids": "Wysyłaj identyfikatory encji z wartościami czujników",
           "poll_interval": "Sprawdzaj WatchFor co",
-          "silence_minutes": "Alert, gdy Home Assistant milczy przez",
           "restart_grace_minutes": "Zaplanowane ponowne uruchomienie może trwać do",
           "unavailable_minutes": "Urządzenie uznaje się za utracone po",
           "include_unknown": "Licz też stan „nieznany” jako utratę",
@@ -419,9 +436,7 @@
           "assist_actions": "Pozwala asystentowi AI potwierdzać incydenty, rozpoczynać konserwację i tworzyć obserwacje, gdy poprosi o to administrator Home Assistant. Asystent pyta przed działaniem, ale tekst z WatchFor może go wprowadzić w błąd, więc włącz to tylko wtedy, gdy tego potrzebujesz. Wyłączone: może tylko odczytywać WatchFor.",
           "voice_acknowledge": "Asystenci głosowi nie wiedzą, kto mówi, więc domyślnie mogą tylko odczytywać dane z WatchFor. Włącz to, aby mogli też potwierdzać incydenty – nic więcej.",
           "report_ok_items": "Każdy raport do WatchFor wymienia obserwowane czujniki z problemem; po włączeniu także te sprawne (nazwa, obszar, stan), do 10 KB. Wyłączone: tylko problemy i liczby.",
-          "send_entity_ids": "Tylko dla obserwacji ocenianych przez WatchFor (grupy czujników): raporty zawierają identyfikator encji każdego czujnika (np. binary_sensor.kitchen_leak), co pomaga wsparciu. Wyłączone: tylko klucz, którego nie da się odtworzyć (nazwy są nadal wysyłane).",
           "poll_interval": "Jak często Home Assistant pyta WatchFor o nowości (co 60 s ≈ 1–2 zapytania na minutę).",
-          "silence_minutes": "Obserwacja „Home Assistant online” wysyła alert, gdy WatchFor nie dostaje żadnego sygnału przez tyle czasu. Przy tych ustawieniach i Twoim planie WatchFor wysyła alert po około {alive_detect} min bez kontaktu.",
           "restart_grace_minutes": "Zaplanowane ponowne uruchomienie otwiera okno konserwacji o tej długości, więc nie wywołuje alertu.",
           "unavailable_minutes": "Kondycja urządzeń uznaje urządzenie za utracone, gdy jest niedostępne przez tyle czasu.",
           "include_unknown": "Niektóre integracje pokazują „nieznany” zamiast „niedostępny”, gdy urządzenie zniknie.",
@@ -430,8 +445,8 @@
           "exclude_devices": "Nigdy nie są liczone przez kondycję urządzeń – np. urządzenie odłączone celowo.",
           "update_days": "Kondycja systemu wysyła alert, gdy aktualizacja czeka dłużej.",
           "backup_max_age_hours": "Obserwacja „Kopie zapasowe” wysyła alert, gdy ostatnia udana automatyczna kopia jest starsza.",
-          "extra_tags": "Dodawane do każdego monitora WatchFor utworzonego przez ten Home Assistant, np. żeby pogrupować kilka domów.",
-          "remove_mode": "Co się dzieje z monitorami WatchFor utworzonymi przez ten Home Assistant.",
+          "extra_tags": "Dodawane do sprawdzeń z zewnątrz, które tworzy ten Home Assistant, np. żeby pogrupować kilka domów.",
+          "remove_mode": "Co dzieje się z tym domem i sprawdzeniami z zewnątrz w WatchFor.",
           "battery_critical": "Bateria na tym poziomie lub niżej jest krytyczna: WatchFor daje znać od razu. Nie może być wyższy niż próg słabej baterii.",
           "battery_critical_safety": "To samo dla baterii czujników zalania, dymu, gazu i drzwi objętych obserwacją bezpieczeństwa: ostrzegają wcześniej.",
           "private_mode": "Raporty zawierają tylko problemy i liczby: żadnych nazw czujników, urządzeń ani pomieszczeń, żadnych ID encji, żadnych procentów baterii, a Twoje własne obserwacje nazywają się „Watch 1”, „Watch 2” … Alert brzmi wtedy „Wyciek wody · 1 sensor reports a problem”, a który to czujnik, sprawdzasz w Home Assistant."
@@ -440,7 +455,7 @@
       },
       "gone": {
         "title": "Gdy czujniki znikają",
-        "description": "Czujnik może zniknąć z Home Assistant: usunięte urządzenie, wymieniona integracja (ZHA → Zigbee2MQTT), encja o nowej nazwie. Za przemianowanym czujnikiem obserwacja podąża sama; w pozostałych przypadkach wybierasz tutaj.\n\nIncydent działa jak zadanie do wykonania: pozostaje otwarty, dopóki nie zastąpisz czujnika, nie usuniesz go z obserwacji albo nie pozwolisz obserwacji czekać na czujnik. Rozwiązanie go w WatchFor działa jak opcja „Czekaj na czujnik”: obserwacja czeka wtedy po cichu, a jej monitor WatchFor jest wstrzymany. Przy opcji „Tylko powiadomienie w Home Assistant” obserwacja od razu czeka na czujnik, a w sekcji Problemy pojawia się pytanie, co zrobić.\n\n{home_note}",
+        "description": "Czujnik może zniknąć z Home Assistant: usunięte urządzenie, wymieniona integracja (ZHA → Zigbee2MQTT), encja o nowej nazwie. Za przemianowanym czujnikiem obserwacja podąża sama; w pozostałych przypadkach wybierasz tutaj.\n\nRaport domu wymienia zniknięte czujniki, dopóki nie zastąpisz czujnika, nie usuniesz go z obserwacji albo nie pozwolisz obserwacji czekać na czujnik (jej sprawdzenie jest wtedy wstrzymane w WatchFor, a historia zachowana). Przy opcji „Tylko powiadomienie w Home Assistant” obserwacja od razu czeka na czujnik, a w sekcji Naprawy pojawia się pytanie, co zrobić.\n\n{home_note}",
         "data": {
           "gone_all": "Zniknęły wszystkie czujniki obserwacji",
           "gone_some": "Zniknęła część czujników obserwacji",
@@ -476,14 +491,15 @@
         "data": {
           "replacement": "Nowy czujnik"
         }
+      },
+      "access": {
+        "title": "Dostęp",
+        "description": "Teraz: **{current}**. Aby to zmienić, zaloguj się ponownie do WatchFor i wybierz tam dostęp. Zatwierdź, aby zacząć."
       }
     },
     "error": {
       "attribute_private": "Atrybutów lokalizacji (szerokość geograficzna, adres, …) nie można obserwować – opuściłyby twój dom.",
       "target_required": "Wybierz co najmniej jedną encję, urządzenie, obszar, piętro, etykietę lub integrację.",
-      "plan_limit": "W twoim planie WatchFor nie ma już wolnego monitora. Usuń jakąś obserwację lub zmień plan na wyższy.",
-      "forbidden": "WatchFor odmówił: ten klucz lub konto nie może tworzyć monitorów (potrzebny jest dostęp do zapisu).",
-      "cannot_connect": "Nie można połączyć się z WatchFor. Spróbuj ponownie.",
       "critical_above_low": "Próg krytyczny nie może być wyższy niż próg słabej baterii.",
       "safety_below_critical": "Próg dla czujników bezpieczeństwa nie może być niższy niż próg krytyczny."
     },
@@ -493,7 +509,8 @@
       "mcp_failed": "Nie udało się przygotować logowania: {error}",
       "not_loaded": "WatchFor teraz nie działa (sprawdź połączenie), więc nie można zmieniać obserwacji.",
       "nothing_gone": "Nie ma czego naprawiać: czujniki wróciły albo obserwacja się zmieniła.",
-      "failed": "Nie udało się zmienić obserwacji: {error}"
+      "failed": "Nie udało się zmienić obserwacji: {error}",
+      "reauth_started": "Home Assistant prosi o ponowne zalogowanie do WatchFor: otwórz powiadomienie w Ustawieniach."
     }
   },
   "selector": {
@@ -545,16 +562,14 @@
     "watch_action": {
       "options": {
         "edit": "Edytuj",
-        "remove_delete": "Usuń razem z jej monitorem WatchFor",
-        "remove_pause": "Usuń i wstrzymaj jej monitor WatchFor (z zachowaniem historii)",
-        "remove_keep": "Usuń, ale zostaw monitor WatchFor",
-        "fix_sensors": "Napraw brakujące czujniki"
+        "fix_sensors": "Napraw brakujące czujniki",
+        "remove": "Usuń"
       }
     },
     "remove_mode": {
       "options": {
-        "delete": "Usuń utworzone przez nią monitory",
-        "pause": "Wstrzymaj je (z zachowaniem historii)",
+        "delete": "Usuń dom i utworzone sprawdzenia",
+        "pause": "Wstrzymaj dom (z zachowaniem historii)",
         "keep": "Pozostaw je włączone"
       }
     },
@@ -780,6 +795,21 @@
       },
       "last_seen": {
         "name": "Ostatnio widziany"
+      },
+      "host_cpu": {
+        "name": "Procesor"
+      },
+      "host_memory": {
+        "name": "Pamięć"
+      },
+      "host_disk": {
+        "name": "Dysk"
+      },
+      "host_disk_free": {
+        "name": "Wolne miejsce na dysku"
+      },
+      "host_database": {
+        "name": "Rozmiar bazy danych"
       }
     },
     "switch": {
@@ -937,40 +967,9 @@
       "title": "Wyświetlane monitory WatchFor: {limit} z {total}",
       "description": "Liczba monitorów w organizacji {organization}: {total}. Żeby nie obciążać systemu, Home Assistant pokazuje tylko pierwsze z nich (limit: {limit}). Wybierz mniej w WatchFor → Konfiguruj → Monitory widoczne w Home Assistant (np. tylko monitory z tagiem home-assistant)."
     },
-    "plan_limit": {
-      "title": "Wyczerpano limit planu WatchFor",
-      "description": "WatchFor nie mógł utworzyć monitora dla organizacji {organization}: {error}\n\nUsuń jakąś obserwację w opcji „Konfiguruj” lub zmień plan WatchFor na wyższy; Home Assistant spróbuje ponownie przy następnym uruchomieniu lub ponownym wczytaniu integracji."
-    },
     "watch_entities_missing": {
       "title": "„{watch}” obserwuje encje, których już nie ma",
       "description": "Obserwacja „{watch}” wskazuje {count} encji, których Home Assistant już nie ma: {entities}. Zostały usunięte lub przemianowane, więc nic ich nie sprawdza. Obserwacja nadal ocenia pozostałe encje; jeśli nie została żadna, zgłasza problem do WatchFor.\n\nOtwórz *Ustawienia › Urządzenia i usługi › WatchFor › Konfiguruj › Edytuj lub usuń obserwacje* i wybierz encje ponownie."
-    },
-    "heartbeat_failed": {
-      "title": "Nie udało się utworzyć monitora WatchFor",
-      "description": "Tworzenie monitora dla organizacji {organization} nie powiodło się: {error}\n\nWczytaj integrację ponownie, aby spróbować jeszcze raz."
-    },
-    "heartbeat_missing": {
-      "title": "Usunięto monitor WatchFor dla obserwacji „{watch}”",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Utworzyć go ponownie?",
-            "description": "Monitor WatchFor powiązany z obserwacją „{watch}” już nie istnieje, więc ta obserwacja nie może wysyłać alertów. Utworzyć nowy?"
-          },
-          "init": {
-            "title": "Usunięto monitor WatchFor obserwacji „{watch}”",
-            "description": "Monitor WatchFor powiązany z obserwacją „{watch}” już nie istnieje, więc ta obserwacja nie może wysyłać alertów.",
-            "menu_options": {
-              "confirm": "Utwórz monitor ponownie",
-              "remove_watch": "Usuń obserwację"
-            }
-          }
-        },
-        "abort": {
-          "failed": "Nie udało się go utworzyć: {error}",
-          "reports_through_home": "Nic nie trzeba robić: obserwacja „{watch}” zgłasza się teraz przez dom w WatchFor, więc stary monitor nie jest już potrzebny."
-        }
-      }
     },
     "entry_down": {
       "title": "{name} nie uruchamia się (bez połączenia: {devices})",
@@ -1098,15 +1097,14 @@
         "step": {
           "init": {
             "title": "{watch} czeka na czujnik",
-            "description": "Wszystkie czujniki obserwacji „{watch}” zniknęły z Home Assistant, więc czeka ona na czujnik: nic nie jest sprawdzane, jej monitor WatchFor jest wstrzymany, a historia zachowana.",
+            "description": "Wszystkie czujniki obserwacji „{watch}” zniknęły z Home Assistant, więc czeka ona na czujnik: nic nie jest sprawdzane, jej sprawdzenie jest wstrzymane w WatchFor, a historia zachowana.",
             "menu_options": {
               "pick": "Wybierz czujnik…",
               "keep_waiting": "Czekaj dalej (bez przypomnień)",
-              "remove_delete": "Usuń razem z jej monitorem WatchFor",
-              "remove_pause": "Usuń i wstrzymaj jej monitor WatchFor (z zachowaniem historii)"
+              "remove": "Usuń obserwację"
             },
             "menu_option_descriptions": {
-              "pick": "Obserwacja sprawdza go od teraz; jej monitor WatchFor zostaje wznowiony.",
+              "pick": "Obserwacja sprawdza go od teraz; jej sprawdzenie w WatchFor trwa dalej.",
               "keep_waiting": "Na wypadek, gdy nowy czujnik sparujesz później."
             }
           },
@@ -1173,7 +1171,7 @@
         "step": {
           "init": {
             "title": "Użyć nowego czujnika?",
-            "description": "`{entity_id}` wygląda na to samo urządzenie, na które czeka obserwacja. Użyć go? Obserwacja zacznie go sprawdzać, a jej monitor WatchFor zostanie wznowiony."
+            "description": "`{entity_id}` wygląda na to samo urządzenie, na które czeka obserwacja. Użyć go? Obserwacja zacznie go sprawdzać, a jej sprawdzenie w WatchFor trwa dalej."
           }
         },
         "abort": {
@@ -1188,7 +1186,7 @@
         "step": {
           "init": {
             "title": "Znowu sprawdzać {old}?",
-            "description": "`{entity_id}` to dokładnie ten czujnik, na który czeka obserwacja, i znowu jest w Home Assistant. Znowu go sprawdzać? Obserwacja zacznie go sprawdzać, a jej monitor WatchFor zostanie wznowiony."
+            "description": "`{entity_id}` to dokładnie ten czujnik, na który czeka obserwacja, i znowu jest w Home Assistant. Znowu go sprawdzać? Obserwacja zacznie go sprawdzać, a jej sprawdzenie w WatchFor trwa dalej."
           }
         },
         "abort": {
@@ -1271,19 +1269,15 @@
     },
     "home_waiting_for_slot": {
       "title": "Twój dom w WatchFor czeka na wolne miejsce",
-      "description": "Plan WatchFor organizacji {organization} nie ma wolnego miejsca na dom, więc WatchFor nie obserwuje jeszcze tego domu jako jednego domu. Obserwacje, które miały już własny monitor WatchFor, zachowują go do tego czasu. Zwolnij miejsce albo zmień plan; Home Assistant przełączy się sam."
-    },
-    "home_claim_blocked": {
-      "title": "WatchFor nie mógł jeszcze połączyć obserwacji tego domu",
-      "description": "{reason}\n\nWatchFor niczego nie zmienił: każda obserwacja zachowuje własny monitor WatchFor i alarmuje jak dotąd. Sprawdź swoje domy w WatchFor ({url}); Home Assistant spróbuje ponownie za kilka godzin."
+      "description": "Plan WatchFor organizacji {organization} nie ma wolnego miejsca na dom, więc WatchFor jeszcze nie obserwuje tego domu. Zwolnij miejsce lub zmień plan; dom ruszy sam."
     },
     "home_unmerged": {
-      "title": "Ten dom nie jest już jednym domem w WatchFor",
+      "title": "Ten dom został usunięty z WatchFor",
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Połączyć obserwacje znowu w jeden dom?",
-            "description": "Domu {organization} nie ma już w WatchFor: został z powrotem podzielony na osobne monitory albo usunięty. Po podziale każda obserwacja znów raportuje do własnego monitora WatchFor. Po usunięciu nic nie obserwuje tego domu z zewnątrz, dopóki nie zgrupujesz obserwacji ponownie. Zatwierdź, aby znów zrobić z nich jeden dom, albo zignoruj, aby zostawić wszystko tak, jak jest."
+            "title": "Dodać ten dom ponownie do WatchFor?",
+            "description": "Dom {organization} usunięto z WatchFor, więc nic nie obserwuje go z zewnątrz. Zatwierdź, aby dodać go ponownie. Aby go pominąć, zamknij to okno i wybierz **Ignoruj** w menu ⋮ tej uwagi w Ustawienia › Naprawy."
           }
         },
         "abort": {
@@ -1296,8 +1290,8 @@
       "description": "Dom {organization} jest wstrzymany w WatchFor, więc nie wychodzą dla niego żadne alerty, nawet gdy Home Assistant przestanie działać. Home Assistant nadal wysyła raporty. Wznów go w WatchFor ([otwórz dom]({url})); historia i ustawienia zostają."
     },
     "home_too_many_checks": {
-      "title": "Ponad 64 sprawdzenia dla jednego domu",
-      "description": "Dom WatchFor raportuje najwyżej {limit} sprawdzeń, a ten ma {count}. Pierwsze {limit} trafiają do raportu domu; pozostałe {left} zachowują własny monitor WatchFor, jeśli go miały, a w przeciwnym razie nie są obserwowane z zewnątrz. Usuń kilka obserwacji w Konfiguruj, aby wszystko zmieściło się w domu."
+      "title": "Obserwacje niewysyłane do WatchFor: {count}",
+      "description": "Dom WatchFor ma najwyżej {limit} sprawdzeń. Te obserwacje przekraczają limit i nie są wysyłane do WatchFor, więc nic nie obserwuje ich z zewnątrz: {watches}.\n\nUsuń lub połącz obserwacje w Konfiguruj, aby je wysyłać."
     },
     "new_safety_sensor": {
       "title": "Nowy czujnik {sensor}: obserwować go w „{watch}”?",
@@ -1325,6 +1319,38 @@
     "screenshot_refused": {
       "title": "Nie wczytano zrzutu ekranu z WatchFor",
       "description": "WatchFor podał Home Assistant link do zrzutu ekranu dla {monitor}, który nie jest w magazynie WatchFor ({host}), więc Home Assistant go nie otworzył i nadal pokazuje ostatni zrzut. Ta informacja zniknie, gdy wczyta się zrzut ekranu."
+    },
+    "homes_unavailable": {
+      "title": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji",
+      "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization}, więc WatchFor nie powiadomi Cię o tych obserwacjach. Do tego czasu zostań przy 0.6.x – 0.7.0 zatrzymuje stare monitory dla każdej obserwacji, a one zaczęłyby alarmować.\n\nTwoje obserwacje są nadal sprawdzane w Home Assistant, a Twoje monitory działają dalej. Home Assistant pyta WatchFor ponownie raz dziennie; ta uwaga zniknie, gdy dom zostanie skonfigurowany."
+    },
+    "home_blocked": {
+      "title": "To połączenie z WatchFor nie może dodać tego domu",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Połącz się ponownie, aby WatchFor mógł dodać ten dom",
+            "description": "WatchFor odmówił dodania domu organizacji {organization}: {reason}\n\nWklej klucz API z odczytem i zapisem właściciela lub administratora organizacji. Home Assistant od razu zapyta WatchFor ponownie.",
+            "data": {
+              "api_key": "Klucz API"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Nie udało się: {error}",
+          "reconnect_reconfigure": "Połącz się ponownie, aby WatchFor mógł dodać ten dom: otwórz [WatchFor w Ustawienia › Urządzenia oraz usługi]({url}), wybierz ⋮ › **Zmień konfigurację** i zaloguj się jako właściciel lub administrator organizacji."
+        },
+        "error": {
+          "invalid_auth": "Ten klucz nie działa. Sprawdź, czy został skopiowany w całości i czy nie został unieważniony.",
+          "cannot_connect": "Nie można połączyć się z WatchFor. Sprawdź połączenie Home Assistant z internetem i spróbuj ponownie.",
+          "wrong_organization": "Ten klucz lub konto należy do innej organizacji WatchFor. Użyj klucza lub konta tej organizacji, którą połączono na początku.",
+          "read_only": "Ten klucz pozwala tylko na odczyt. Utwórz klucz z odczytem i zapisem jako właściciel lub administrator."
+        }
+      }
+    },
+    "homes_unavailable_new": {
+      "title": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji",
+      "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization} – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać.\n\nHome Assistant pyta WatchFor ponownie raz dziennie; ta uwaga zniknie, gdy dom zostanie skonfigurowany."
     }
   },
   "services": {

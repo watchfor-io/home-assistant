@@ -88,11 +88,6 @@ class MonitorIncidentEvent(MonitorEntity, EventEntity):
         fired = False
         if data is not None:
             for event in data.events:
-                if (
-                    event.incident.id,
-                    event.event_type,
-                ) in self.coordinator.quiet_events:
-                    continue
                 if event.incident.monitor_id == self.monitor_id:
                     self._trigger_event(
                         event.event_type, _attributes(self.coordinator, event)
@@ -113,11 +108,6 @@ class OrgIncidentEvent(OrgEntity, EventEntity):
         data = self.coordinator.data
         if data is not None and data.events:
             for event in data.events:
-                if (
-                    event.incident.id,
-                    event.event_type,
-                ) in self.coordinator.quiet_events:
-                    continue
                 self._trigger_event(
                     event.event_type, _attributes(self.coordinator, event)
                 )
