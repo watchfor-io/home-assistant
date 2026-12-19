@@ -196,7 +196,7 @@ export class WatchforHostDialog extends LitElement {
     const sub = [view.host.installation, ago ? hs.updated(ago) : null].filter(Boolean).join(" · ");
     const admin = !!this.hass?.user?.is_admin;
     const why = view.host.unavailable === "permission" ? hs.whyPermission : hs.whyError;
-    const used = n.memUsed !== null && n.memTotal ? hs.usedOf(gbText(n.memUsed, numLoc).replace(/ GB$/, ""), gbText(n.memTotal, numLoc)) : "";
+    const used = n.memUsed !== null && n.memTotal ? hs.usedOf(gbText(n.memUsed, numLoc).replace(/\sGB$/, ""), gbText(n.memTotal, numLoc)) : "";
     const free = n.diskFree !== null && n.diskTotal ? hs.freeOf(gbText(n.diskFree, numLoc), gbText(n.diskTotal, numLoc)) : null;
     const db =
       n.db !== null
