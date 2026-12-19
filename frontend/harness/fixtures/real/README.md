@@ -46,7 +46,8 @@ cd frontend
 #    capture saw (the e2e mock: http://127.0.0.1:18080), replaced by https://watchfor.io.
 node harness/fixtures/scrub.mjs --in /private/raw --server http://127.0.0.1:18080 --integration-at <commit> \
   --watchfor "the e2e mock (e2e/mock: answers shaped by recorded WatchFor answers), offline"
-# 3. Check, as CI does.
+# 3. Check (CI runs the same with --generic-only: it has no private names). Without e2e/mock/private-patterns.txt
+#    (git-ignored: copy it into every new worktree) steps 2 and 3 stop with an error.
 node harness/fixtures/scrub.mjs --check harness/fixtures/real ../e2e/mock/recorded
 cd .. && e2e/run.sh down
 ```

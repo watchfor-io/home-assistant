@@ -15,7 +15,8 @@
 // Private patterns: names that must never be published but that this public repository mustn't name either (your
 // servers, your organization) come from WATCHFOR_PRIVATE_PATTERNS (one regular expression per line) and from the
 // git-ignored file e2e/mock/private-patterns.txt. They are replaced (an origin by https://watchfor.io, anything else
-// by "redacted") and checked like the rest. Without them only the generic rules run, as in CI.
+// by "redacted") and checked like the rest. Without any, scrubbing and --check stop with an error (a private name
+// would pass unseen) unless --generic-only says that's intended: CI, which has no private names, passes it.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +32,15 @@ export function privatePatterns() {
   const file = fileURLToPath(new URL("../../../e2e/mock/private-patterns.txt", import.meta.url));
   const lines = [...(process.env.WATCHFOR_PRIVATE_PATTERNS ?? "").split("\n"), ...(existsSync(file) ? readFileSync(file, "utf8").split("\n") : [])];
   return lines.map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => new RegExp(l, "gi"));
+}
+
+/** Stop loudly when no private pattern is loaded, unless only the generic rules are meant (--generic-only, CI). */
+function requirePrivatePatterns() {
+  if (args.includes("--generic-only") || privatePatterns().length > 0) return;
+  console.error(
+    "NO PRIVATE PATTERNS: e2e/mock/private-patterns.txt is missing or empty and WATCHFOR_PRIVATE_PATTERNS is unset, so only the generic rules would run and a private name could pass. Copy the git-ignored file from your main checkout, or pass --generic-only where that is intended (CI).",
+  );
+  process.exit(2);
 }
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -139,6 +149,7 @@ function run() {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  if (args.includes("--check")) check(args.filter((a) => a !== "--check"));
+  requirePrivatePatterns();
+  if (args.includes("--check")) check(args.filter((a) => a !== "--check" && a !== "--generic-only"));
   else run();
 }
