@@ -1,0 +1,1119 @@
+"""0.7.2: System health's error-log spikes and apps (add-ons) that should run.
+
+- The handler counts ERROR records per integration from the logger's name
+  only (never the text), in any thread, and goes with the entry.
+- The baseline: hourly, a week, the median; observed only for 3 days; two
+  hours in a row to start, the last hour to clear; Ignore for good or until
+  it calms down.
+- Apps: boot "auto", stopped or failed for 10 minutes; held during a backup,
+  an update and the start; Ignore; public catalogue names only; a count in
+  private mode; nothing without the Supervisor.
+- The report in standard and private mode (contract §2.6a, body 51).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+import json
+import logging
+import sys
+import threading
+from types import ModuleType
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
+import pytest
+from pytest_homeassistant.common import async_fire_time_changed
+
+from custom_components.watchfor import describe
+from custom_components.watchfor.addons import (
+    CONF_IGNORED_ADDONS,
+    CONF_SNOOZED_ADDONS,
+    JOB_MAX_AGE,
+    MAX_JOBS,
+    SUPERVISOR_EVENT,
+    AddonWatch,
+    addon_undo,
+    apply_addon_changes,
+    public_names,
+)
+from custom_components.watchfor.const import (
+    CONF_PRESETS,
+    CONF_PRIVATE_MODE,
+    CONF_WATCHES,
+)
+from custom_components.watchfor.errorlog import (
+    CONF_IGNORED_ERROR_LOGS,
+    CONF_SNOOZED_ERROR_LOGS,
+    MAX_DOMAINS,
+    MAX_LIVE_DOMAINS,
+    OTHER,
+    SETUP,
+    TOTAL,
+    Bucket,
+    ErrorCounter,
+    ErrorLog,
+    apply_error_log_changes,
+    domain_of,
+    error_log_undo,
+    hour_of,
+    hour_start,
+    round_half_up,
+    store_key,
+)
+from custom_components.watchfor.home_report import (
+    KIND_ADDON_STOPPED,
+    KIND_ERROR_SPIKE,
+    PRIVATE_ITEM_KINDS,
+    Item,
+)
+from custom_components.watchfor.report import (
+    KIND_REPAIR,
+    ReportItem,
+    card_items,
+    private_system_rows,
+)
+from custom_components.watchfor.silenced import silenced_payload
+from custom_components.watchfor.watches import (
+    HealthNews,
+    SystemHealthEvaluator,
+    integration_name,
+)
+
+from .conftest import MockClient, entry_options, make_config_entry, setup_entry
+from .test_home import (  # noqa: F401
+    check,
+    home_entry_data,
+    home_ping,
+    last_report,
+    passes,
+    settle,
+)
+
+NOW = datetime(2026, 12, 19, 10, 30, tzinfo=UTC)
+H = hour_of(NOW)
+SECRET = "password=hunter2 at 192.168.1.20 for anna@example.com"
+
+
+def _hours(
+    start: int, end: int, *, mqtt: int = 4, total: int = 10
+) -> dict[str, dict[str, Any]]:
+    return {str(h): {"t": total, "d": {"mqtt": mqtt}} for h in range(start, end + 1)}
+
+
+def _seed(
+    hass_storage: dict[str, Any],
+    entry_id: str = "e1",
+    *,
+    hours: dict[str, dict[str, Any]] | None = None,
+    first: int | None = H - 100,
+    **more: Any,
+) -> None:
+    hass_storage[store_key(entry_id)] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": store_key(entry_id),
+        "data": {"first": first, "hours": hours or {}, **more},
+    }
+
+
+async def _log(
+    hass: HomeAssistant, options: dict[str, Any] | None = None, now: datetime = NOW
+) -> ErrorLog:
+    log = ErrorLog(hass, "e1", options or {})
+    await log.async_start(now)
+    return log
+
+
+# ------------------------------------------------------------------ handler
+
+
+@pytest.mark.parametrize(
+    ("name", "domain"),
+    [
+        ("homeassistant.components.mqtt", "mqtt"),
+        ("homeassistant.components.zha.core.gateway", "zha"),
+        # An automation's own logger counts as "automation".
+        ("homeassistant.components.automation.kitchen_lights", "automation"),
+        ("custom_components.hacs.base", "hacs"),
+        ("custom_components.watchfor", "watchfor"),
+        ("homeassistant.setup", SETUP),
+        # Anything else: in the total only.
+        ("homeassistant.core", None),
+        ("homeassistant.setup.extra", None),
+        ("aiohttp.server", None),
+        ("homeassistant.components.", None),
+        ("custom_components.", None),
+        ("", None),
+    ],
+)
+def test_the_logger_name_says_the_integration(name: str, domain: str | None) -> None:
+    assert domain_of(name) == domain
+
+
+def test_the_handler_counts_and_keeps_no_text() -> None:
+    """Per integration, ERROR and up only; the message is never read or kept."""
+    counter = ErrorCounter()
+    root = logging.getLogger()
+    root.addHandler(counter)
+    try:
+        logging.getLogger("homeassistant.components.mqtt.client").error(
+            "Lost the broker: %s", SECRET
+        )
+        logging.getLogger("homeassistant.components.mqtt").critical(SECRET)
+        logging.getLogger("homeassistant.components.automation.morning").error(SECRET)
+        logging.getLogger("homeassistant.setup").error("Setup of %s failed", "x")
+        logging.getLogger("homeassistant.core").error(SECRET)
+        # Below ERROR: not counted.
+        logging.getLogger("homeassistant.components.mqtt").warning(SECRET)
+    finally:
+        root.removeHandler(counter)
+    total, counts = counter.peek()
+    assert total == 5
+    assert counts == {"mqtt": 2, "automation": 1, SETUP: 1}
+    # Nothing of the text anywhere in the handler.
+    assert SECRET not in repr(vars(counter))
+    assert "hunter2" not in repr(counter.peek())
+
+    class Exploding:
+        def __str__(self) -> str:
+            raise AssertionError("the message was read")
+
+        __repr__ = __str__
+
+    record = logging.LogRecord(
+        "custom_components.hacs", logging.ERROR, __file__, 1, Exploding(), None, None
+    )
+    record.args = Exploding()  # type: ignore[assignment]
+    counter.handle(record)
+    assert counter.peek() == (6, {"mqtt": 2, "automation": 1, SETUP: 1, "hacs": 1})
+    assert counter.take() == (6, {"mqtt": 2, "automation": 1, SETUP: 1, "hacs": 1})
+    assert counter.peek() == (0, {})
+    counter.add(3, {"zha": 2})
+    counter.add(1, {"zha": 1})
+    assert counter.take() == (4, {"zha": 3})
+
+
+def test_the_handler_is_thread_safe() -> None:
+    """Eight threads at once: not one count lost."""
+    counter = ErrorCounter()
+    records = [
+        logging.LogRecord(name, logging.ERROR, __file__, 1, SECRET, None, None)
+        for name in ("homeassistant.components.mqtt", "custom_components.hacs")
+    ]
+
+    def burst() -> None:
+        for _ in range(2000):
+            for record in records:
+                counter.handle(record)
+
+    threads = [threading.Thread(target=burst) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert counter.take() == (32000, {"mqtt": 16000, "hacs": 16000})
+
+
+def test_the_handler_is_bounded() -> None:
+    """More integrations in one hour than it keeps apart: "other"."""
+    counter = ErrorCounter()
+    for n in range(MAX_LIVE_DOMAINS + 5):
+        counter.handle(
+            logging.LogRecord(
+                f"custom_components.c{n}", logging.ERROR, __file__, 1, "x", None, None
+            )
+        )
+    total, counts = counter.peek()
+    assert total == MAX_LIVE_DOMAINS + 5
+    assert len(counts) == MAX_LIVE_DOMAINS + 1
+    assert counts[OTHER] == 5
+
+
+async def test_the_handler_comes_and_goes_with_the_entry(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_storage: dict[str, Any],
+) -> None:
+    """On the root logger while System health runs; gone on unload, saved."""
+    entry = await setup_entry(hass, make_config_entry())
+    errors = entry.runtime_data.heartbeats.errors
+    assert errors.counter in logging.getLogger().handlers
+    logging.getLogger("homeassistant.components.zha").error("Radio lost")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert errors.counter not in logging.getLogger().handlers
+    # The hour so far, for the next setup (a reload).
+    stored = hass_storage[store_key(entry.entry_id)]["data"]
+    assert stored["live"]["d"] == {"zha": 1}
+    assert stored["live"]["t"] >= 1
+    # Set up again within the hour: it goes on counting.
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    again = entry.runtime_data.heartbeats.errors
+    assert again.counter.peek()[1] == {"zha": 1}
+    assert again.counter in logging.getLogger().handlers
+    # Home Assistant stops: no more counting, saved at once.
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+    assert again.counter not in logging.getLogger().handlers
+    assert hass_storage[store_key(entry.entry_id)]["data"]["live"]["d"] == {"zha": 1}
+
+
+async def test_without_system_health_nothing_counts(
+    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
+) -> None:
+    """System health off: no handler, nothing learned, nothing saved."""
+    options = entry_options(**{CONF_PRESETS: {"alive": True}, CONF_WATCHES: []})
+    entry = await setup_entry(hass, make_config_entry(options=options))
+    errors = entry.runtime_data.heartbeats.errors
+    assert errors.counter not in logging.getLogger().handlers
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ----------------------------------------------------------------- baseline
+
+
+def test_an_hour_keeps_the_busiest_fifty() -> None:
+    counts = {f"d{n:02d}": 100 - n for n in range(MAX_DOMAINS + 3)}
+    counts["Bad Name"] = 7
+    bucket = Bucket.trimmed(1000, counts)
+    assert len(bucket.counts) == MAX_DOMAINS + 1
+    # The three quietest and the logger that is no domain: "other".
+    assert bucket.counts[OTHER] == (100 - 50) + (100 - 51) + (100 - 52) + 7
+    merged = bucket.merged(Bucket(5, {"d00": 1, "zz": 2}))
+    assert merged.total == 1005
+    assert merged.counts["d00"] == 101
+    assert Bucket.from_dict(bucket.as_dict()) == bucket
+    for raw in (None, [], {"t": -1, "d": {}}, {"t": 1}, {"t": "1", "d": {}}):
+        assert Bucket.from_dict(raw) is None
+    assert Bucket.from_dict({"t": 3, "d": {"ok": 2, "BAD": 1, "zero": 0}}) == Bucket(
+        3, {"ok": 2}
+    )
+
+
+def test_hours_and_rounding() -> None:
+    assert hour_start(H) == NOW.replace(minute=0)
+    assert round_half_up(0.5) == 1
+    assert round_half_up(4.4) == 4
+    assert round_half_up(2.5) == 3
+
+
+async def test_the_baseline_rolls_hourly_and_keeps_a_week(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Each hour is kept (bounded); the week before is the baseline."""
+    freezer.move_to(NOW)
+    _seed(hass_storage, hours=_hours(H - 300, H - 1))
+    log = await _log(hass)
+    # Older than a week (and two hours): gone.
+    assert min(log.hours) == H - 170
+    assert log.usual("mqtt", H - 1) == 4.0
+    assert log.usual(TOTAL, H - 1) == 10.0
+    # No hours at all: zero.
+    assert log.usual("mqtt", H - 400) == 0.0
+    assert log.count("mqtt", H) is None
+    log.counter.add(30, {"mqtt": 25, "zha": 5})
+    # Not yet the next hour: nothing rolls.
+    log.roll(NOW)
+    assert H not in log.hours
+    # The timer at the top of the hour.
+    freezer.move_to(NOW.replace(minute=0) + timedelta(hours=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert log.hours[H] == Bucket(30, {"mqtt": 25, "zha": 5})
+    assert log.counter.peek() == (0, {})
+    freezer.tick(timedelta(seconds=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    stored = hass_storage[store_key("e1")]["data"]
+    assert stored["hours"][str(H)] == {"t": 30, "d": {"mqtt": 25, "zha": 5}}
+    assert stored["live"]["h"] == H + 1
+    assert stored["first"] == H - 100
+    log.stop()
+    log.stop()
+
+
+async def test_it_only_observes_for_three_days(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """A spike in the first 3 days of history is never a problem."""
+    hours = {**_hours(H - 70, H - 3), **_hours(H - 2, H - 1, mqtt=400, total=500)}
+    _seed(hass_storage, hours=hours, first=H - 70)
+    log = await _log(hass)
+    assert log.learning(H - 1)
+    assert log.spikes == []
+    assert log.news(NOW, False, "en") == HealthNews()
+    log.stop()
+    # A fresh install: learning starts now.
+    fresh = ErrorLog(hass, "e2", {})
+    await fresh.async_start(NOW)
+    assert fresh.first == H
+    assert fresh.learning(H + 71)
+    assert not fresh.learning(H + 72)
+    fresh.stop()
+
+
+async def test_two_hours_in_a_row_then_clears(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """≥ 20 and ≥ 5× the median, two hours running; one calm hour clears it."""
+    events: list[list[str]] = []
+    # One hour high, the next calm: nothing.
+    hours = {**_hours(H - 100, H - 3), str(H - 2): {"t": 400, "d": {"mqtt": 312}}}
+    hours[str(H - 1)] = {"t": 10, "d": {"mqtt": 4}}
+    _seed(hass_storage, hours=hours)
+    log = await _log(hass)
+    log.on_released = events.append
+    assert log.spikes == []
+    log.stop()
+    # The last hour high, the one before calm: not yet.
+    hours[str(H - 2)] = {"t": 10, "d": {"mqtt": 4}}
+    hours[str(H - 1)] = {"t": 400, "d": {"mqtt": 312}}
+    _seed(hass_storage, hours=hours)
+    log = await _log(hass)
+    assert log.active == {}
+    assert log.holds("mqtt", H - 1)
+    # The second hour in a row: a spike, since the first of the two.
+    log.counter.add(330, {"mqtt": 320})
+    log.roll(NOW + timedelta(hours=1))
+    # The total spikes with it; only the integration is shown.
+    assert log.active == {"mqtt": H - 1, TOTAL: H - 1}
+    (spike,) = log.shown()
+    assert spike.token == "mqtt"
+    assert spike.count == 320
+    assert spike.usual == 4
+    assert spike.since == hour_start(H - 1)
+    # Under 20 errors is never a spike, whatever the usual.
+    assert not log.holds("zha", H - 1)
+    # Under 5× the usual: neither.
+    log.hours[H - 5] = Bucket(10, {"zha": 19})
+    assert not log.holds("zha", H - 5)
+    # Still high: it stays, since the same hour.
+    log.counter.add(100, {"mqtt": 90})
+    log.roll(NOW + timedelta(hours=2))
+    assert log.active == {"mqtt": H - 1, TOTAL: H - 1}
+    # One calm hour: it clears.
+    log.counter.add(10, {"mqtt": 3})
+    log.roll(NOW + timedelta(hours=3))
+    assert log.active == {}
+    assert log.news(NOW, False, "en") == HealthNews()
+    assert events == []
+    log.stop()
+
+
+async def test_the_total_and_ignored_integrations(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """The total shows only when no integration does; it leaves the ignored out."""
+    base = {
+        str(h): {"t": 10, "d": {"mqtt": 2, "zha": 2}} for h in range(H - 100, H - 2)
+    }
+    # Many small integrations at once (and loggers that are none): the total.
+    spread = {"t": 300, "d": {f"c{n}": 10 for n in range(15)}}
+    hours = {**base, str(H - 2): spread, str(H - 1): spread}
+    _seed(hass_storage, hours=hours)
+    log = await _log(hass)
+    (total,) = log.shown()
+    assert total.token == TOTAL
+    assert total.count == 300
+    news = log.news(NOW, False, "en")
+    assert news.lines == (
+        "Home Assistant logged 300 errors in the last hour (usually about 10) — "
+        "check its logs",
+    )
+    (item,) = news.items
+    assert item.name == "Home Assistant"
+    assert item.integration is None
+    assert item.key == TOTAL
+    log.stop()
+    # One integration spiking: its own row, the total not besides it.
+    loud = {"t": 330, "d": {"mqtt": 320, "zha": 2}}
+    _seed(hass_storage, hours={**base, str(H - 2): loud, str(H - 1): loud})
+    log = await _log(hass)
+    assert {s.token for s in log.spikes} == {"mqtt", TOTAL}
+    assert [s.token for s in log.shown()] == ["mqtt"]
+    log.stop()
+    # Ignored: neither its row nor the total it makes.
+    log = await _log(hass, {CONF_IGNORED_ERROR_LOGS: ["mqtt"]})
+    assert log.shown() == []
+    assert log.count(TOTAL, H - 1) == 10
+    log.stop()
+
+
+async def test_until_it_calms_down(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Not shown meanwhile; released by itself once below the rule."""
+    loud = {"t": 330, "d": {"mqtt": 320}}
+    hours = {**_hours(H - 100, H - 3), str(H - 2): loud, str(H - 1): loud}
+    _seed(hass_storage, hours=hours, active={"mqtt": H - 2})
+    released: list[list[str]] = []
+    log = ErrorLog(hass, "e1", {CONF_SNOOZED_ERROR_LOGS: ["mqtt", "zha"]})
+    log.on_released = released.append
+    await log.async_start(NOW)
+    # zha logged nothing: it calmed down at once; mqtt still spikes.
+    assert released == [["zha"]]
+    # The total leaves the snoozed integration out: no spike of its own.
+    assert log.active == {"mqtt": H - 2}
+    assert log.shown() == []
+    assert log.news(NOW, False, "en") == HealthNews()
+    log.counter.add(5, {"mqtt": 5})
+    log.roll(NOW + timedelta(hours=1))
+    assert released == [["zha"], ["mqtt"]]
+    assert log.snoozed == set()
+    log.stop()
+
+
+async def test_restored_data_is_checked(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Odd stored values are dropped; an earlier hour so far is kept as an hour."""
+    _seed(
+        hass_storage,
+        hours={
+            "x": {"t": 1, "d": {}},
+            str(H - 5): "bad",
+            str(H - 4): {"t": 2, "d": {}},
+        },
+        first="soon",
+        active={"mqtt": "1", "BAD": 3, "zha": H - 9},
+        live={"h": H - 3, "t": 7, "d": {"mqtt": 7}},
+    )
+    log = await _log(hass)
+    assert set(log.hours) == {H - 4, H - 3}
+    assert log.hours[H - 3] == Bucket(7, {"mqtt": 7})
+    assert log.first == H
+    log.stop()
+    # A broken "live", or one from the future (a clock moved back): ignored.
+    for live in ({"h": H, "t": "x"}, {"h": H + 5, "t": 1, "d": {}}, {"h": "now"}):
+        _seed(hass_storage, live=live)
+        log = await _log(hass)
+        assert log.counter.peek() == (0, {})
+        assert H + 5 not in log.hours
+        log.stop()
+    # Nothing stored that is a dict at all.
+    hass_storage[store_key("e1")] = {"version": 1, "key": store_key("e1"), "data": []}
+    log = await _log(hass)
+    assert log.hours == {}
+    log.stop()
+
+
+async def test_the_words_in_system_health(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Rows and lines: the integration, the count, the usual; held at start."""
+    loud = {"t": 400, "d": {"mqtt": 312, SETUP: 40}}
+    hours = {**_hours(H - 100, H - 3), str(H - 2): loud, str(H - 1): loud}
+    _seed(hass_storage, hours=hours)
+    log = await _log(hass)
+    assert log.news(NOW, True, "en") == HealthNews(held=True)
+    news = log.news(NOW, False, "en")
+    mqtt = integration_name(hass, "mqtt")
+    assert news.lines == (
+        f"{mqtt} logged 312 errors in the last hour (usually about 4) — check its logs",
+        "Integration setup logged 40 errors in the last hour (usually none) — "
+        "check its logs",
+    )
+    first, second = news.items
+    assert first.kind == KIND_ERROR_SPIKE
+    assert first.state == "312 errors in the last hour"
+    assert first.detail == "Usually about 4 — check its logs"
+    assert first.value == 312
+    assert first.integration == "mqtt"
+    assert first.key == "mqtt"
+    assert first.since == hour_start(H - 2)
+    assert first.icon == "mdi:text-box-remove-outline"
+    assert second.name == "Integration setup"
+    assert second.detail == "Usually none — check its logs"
+    assert second.integration is None
+    # In Lithuanian (accusative after the verb) and German.
+    lt = log.news(NOW, False, "lt")
+    assert "užregistravo 312 klaidų (paprastai apie 4)" in lt.lines[0]
+    assert lt.items[0].state == "312 klaidų per paskutinę valandą"
+    assert log.name_of(SETUP, "de") == "Einrichtung von Integrationen"
+    assert describe.plural("lt", "errors_logged", 21) == "21 klaidą"
+    assert (
+        describe.plural("pl", "errors_in_hour", 22) == "22 błędy w ostatniej godzinie"
+    )
+    log.stop()
+
+
+async def test_spikes_in_the_system_health_watch(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """System health counts each row; the start grace holds them."""
+    loud = {"t": 400, "d": {"mqtt": 312}}
+    _seed(
+        hass_storage,
+        hours={**_hours(H - 100, H - 3), str(H - 2): loud, str(H - 1): loud},
+    )
+    log = await _log(hass)
+    hass.set_state(CoreState.starting)
+    system = SystemHealthEvaluator(hass, "system_health", "System", {})
+    system.memory = MagicMock(data={})
+    system.sources = [log.news]
+    hass.set_state(CoreState.running)
+    started = dt_util.utcnow()
+    system.ha_started(started)
+    assert system.evaluate(started).ok is None
+    result = system.evaluate(started + timedelta(minutes=6))
+    assert result.ok is False
+    assert result.problems == 1
+    assert "logged 312 errors in the last hour" in result.reason
+    rows = card_items(result.items)
+    assert rows == [
+        {
+            "kind": "error_spike",
+            "ok": False,
+            "name": integration_name(hass, "mqtt"),
+            "since": hour_start(H - 2).isoformat().replace("+00:00", "Z"),
+            "value": 312,
+            "state": "312 errors in the last hour",
+            "icon": "mdi:text-box-remove-outline",
+            "integration": "mqtt",
+            "detail": "Usually about 4 — check its logs",
+            "key": "mqtt",
+        }
+    ]
+    log.stop()
+
+
+def test_error_log_settings_and_undo() -> None:
+    options: dict[str, Any] = {}
+    apply_error_log_changes(options, {"ignore_error_log": "mqtt"})
+    apply_error_log_changes(options, {"snooze_error_log": TOTAL})
+    assert options == {
+        CONF_IGNORED_ERROR_LOGS: ["mqtt"],
+        CONF_SNOOZED_ERROR_LOGS: [TOTAL],
+    }
+    assert error_log_undo({}, {"ignore_error_log": "mqtt"}) == {
+        "unignore_error_log": "mqtt"
+    }
+    # Already so: nothing to undo.
+    assert error_log_undo(options, {"ignore_error_log": "mqtt"}) == {}
+    assert error_log_undo(options, {"unsnooze_error_log": TOTAL}) == {
+        "snooze_error_log": TOTAL
+    }
+    apply_error_log_changes(options, {"unignore_error_log": "mqtt"})
+    apply_error_log_changes(options, {"unsnooze_error_log": TOTAL})
+    assert options == {}
+
+
+# -------------------------------------------------------------------- apps
+
+
+def _supervisor(
+    addons: dict[str, Any] | Exception,
+    store: dict[str, Any] | None = None,
+    info: dict[str, Any] | None = None,
+) -> ModuleType:
+    module = ModuleType("homeassistant.components.hassio")
+
+    def get_addons_info(_: HomeAssistant) -> dict[str, Any]:
+        if isinstance(addons, Exception):
+            raise addons
+        return addons
+
+    def get_store(_: HomeAssistant) -> dict[str, Any]:
+        if store is None:
+            raise RuntimeError("not ready")
+        return store
+
+    def get_info(_: HomeAssistant) -> dict[str, Any]:
+        if info is None:
+            raise RuntimeError("not ready")
+        return info
+
+    module.get_addons_info = get_addons_info  # type: ignore[attr-defined]
+    module.get_store = get_store  # type: ignore[attr-defined]
+    module.get_info = get_info  # type: ignore[attr-defined]
+    return module
+
+
+def _app(
+    name: str, state: str = "stopped", boot: str = "auto", startup: str = "application"
+) -> dict[str, Any]:
+    return {"name": name, "state": state, "boot": boot, "startup": startup}
+
+
+STORE = {
+    "repositories": [
+        {"slug": "a0d7b954", "source": "https://github.com/hassio-addons/repository/"},
+        {
+            "slug": "45df7312",
+            "source": "https://github.com/zigbee2mqtt/hassio-zigbee2mqtt",
+        },
+        "odd",
+    ],
+    "addons": [
+        {"slug": "core_mosquitto", "name": "Mosquitto broker", "repository": "core"},
+        {
+            "slug": "a0d7b954_vscode",
+            "name": "Studio Code Server",
+            "repository": "a0d7b954",
+        },
+        {
+            "slug": "45df7312_zigbee2mqtt",
+            "name": "Zigbee2MQTT",
+            "repository": "45df7312",
+        },
+        {"slug": "local_x", "name": "", "repository": "local"},
+        "odd",
+    ],
+}
+
+
+@pytest.fixture
+def supervised(hass: HomeAssistant) -> Generator[dict[str, Any]]:
+    """HA OS: the Supervisor's integration loaded; its answers in ``state``."""
+    state: dict[str, Any] = {
+        "addons": {
+            "core_mosquitto": _app("Mosquitto broker"),
+            "local_grandma": _app("Grandma's tracker", state="error"),
+            "core_ssh": _app("Terminal & SSH", boot="manual"),
+            "core_letsencrypt": _app("Let's Encrypt", startup="once"),
+            "core_matter": _app("Matter Server", state="started"),
+            "odd": None,
+        },
+        "store": STORE,
+        "info": {"state": "running"},
+    }
+
+    def module() -> ModuleType:
+        return _supervisor(state["addons"], state["store"], state["info"])
+
+    hass.config.components.add("hassio")
+    with (
+        patch("custom_components.watchfor.addons.is_hassio", return_value=True),
+        patch.dict(sys.modules, {"homeassistant.components.hassio": module()}),
+    ):
+        state["refresh"] = lambda: sys.modules.__setitem__(
+            "homeassistant.components.hassio", module()
+        )
+        yield state
+    hass.config.components.remove("hassio")
+
+
+def test_public_catalogue_names() -> None:
+    """The official and default repositories only; never a local or third one."""
+    assert public_names(STORE) == {
+        "core_mosquitto": "Mosquitto broker",
+        "a0d7b954_vscode": "Studio Code Server",
+    }
+    assert public_names({}) == {}
+
+
+async def test_apps_stopped_for_ten_minutes(
+    hass: HomeAssistant, supervised: dict[str, Any]
+) -> None:
+    """Boot "auto", stopped or failed, 10 minutes: a row each."""
+    watch = AddonWatch(hass, {})
+    now = dt_util.utcnow()
+    assert watch.news(now, False, "en") == HealthNews()
+    assert watch.news(now + timedelta(minutes=9), False, "en") == HealthNews()
+    news = watch.news(now + timedelta(minutes=10), False, "en")
+    assert news.lines == (
+        "The Mosquitto broker app is stopped (it should start at boot) — start it "
+        "in Settings › Apps",
+        "An app is stopped (it should start at boot) — start it in Settings › Apps",
+    )
+    mosquitto, grandma = news.items
+    assert mosquitto.kind == KIND_ADDON_STOPPED
+    assert mosquitto.name == "Mosquitto broker"
+    assert mosquitto.report_name == "Mosquitto broker"
+    assert mosquitto.id == "core_mosquitto"
+    assert mosquitto.state == "Stopped"
+    assert mosquitto.detail == "It should start at boot — start it in Settings › Apps"
+    assert mosquitto.since == now
+    assert mosquitto.key == "core_mosquitto"
+    # Not in a public catalogue: its own name on the card only.
+    assert grandma.name == "Grandma's tracker"
+    assert grandma.report_name == "An app"
+    assert grandma.id is None
+    assert grandma.state == "Stopped with an error"
+    # Started again: gone at once (and its clock with it).
+    supervised["addons"]["core_mosquitto"] = _app("Mosquitto broker", "started")
+    supervised["refresh"]()
+    news = watch.news(now + timedelta(minutes=11), False, "en")
+    assert [i.key for i in news.items] == ["local_grandma"]
+    assert "core_mosquitto" not in watch.stopped_since
+    # No store yet: no name is public.
+    supervised["addons"]["core_mosquitto"] = _app("Mosquitto broker")
+    supervised["store"] = None
+    supervised["refresh"]()
+    watch.stopped_since["core_mosquitto"] = now
+    news = watch.news(now + timedelta(minutes=12), False, "lt")
+    assert all(i.report_name == "Programėlė" for i in news.items)
+    assert news.lines[0].startswith("Viena programėlė sustabdyta")
+    assert watch.name_of("core_mosquitto") == "Mosquitto broker"
+    assert watch.name_of("gone") == "gone"
+
+
+async def test_apps_held_while_starting_or_busy(
+    hass: HomeAssistant, supervised: dict[str, Any]
+) -> None:
+    """The start, an update, a backup or a Supervisor job: held, clock again."""
+    watch = AddonWatch(hass, {})
+    watch.start()
+    now = dt_util.utcnow()
+    # Starting: held (System health says it is checking).
+    assert watch.news(now, True, "en") == HealthNews(held=True)
+    # The 10 minutes count from the end of the start grace.
+    assert watch.news(now + timedelta(minutes=9), False, "en").items == ()
+    later = now + timedelta(minutes=20)
+    assert len(watch.news(later, False, "en").items) == 2
+    # An update installing: held, nothing said, and 10 minutes again after.
+    hass.states.async_set("update.mosquitto_update", "on", {"in_progress": True})
+    assert watch.news(later, False, "en") == HealthNews()
+    hass.states.async_set("update.mosquitto_update", "on", {"in_progress": False})
+    assert watch.news(later + timedelta(minutes=9), False, "en").items == ()
+    assert len(watch.news(later + timedelta(minutes=10), False, "en").items) == 2
+    # Home Assistant's backup manager at work.
+    hass.config.components.add("backup")
+    with patch(
+        "homeassistant.components.backup.async_get_manager",
+        return_value=MagicMock(state="create_backup"),
+    ):
+        assert watch.busy(later)
+    with patch(
+        "homeassistant.components.backup.async_get_manager",
+        return_value=MagicMock(state="idle"),
+    ):
+        assert not watch.busy(later)
+    with patch(
+        "homeassistant.components.backup.async_get_manager", side_effect=KeyError
+    ):
+        assert not watch.busy(later)
+    hass.config.components.remove("backup")
+    # The Supervisor frozen for a backup (or not ready: not busy).
+    supervised["info"] = {"state": "freeze"}
+    supervised["refresh"]()
+    assert watch.busy(later)
+    supervised["info"] = None
+    supervised["refresh"]()
+    assert not watch.busy(later)
+    # A Supervisor backup job, from its events, until it is done.
+    job = {"uuid": "j1", "name": "backup_manager_full_backup", "done": False}
+    async_dispatcher_send(hass, SUPERVISOR_EVENT, {"event": "job", "data": job})
+    assert watch.busy(dt_util.utcnow())
+    async_dispatcher_send(
+        hass, SUPERVISOR_EVENT, {"event": "job", "data": {**job, "done": True}}
+    )
+    assert not watch.busy(dt_util.utcnow())
+    # Other events and jobs: not ours.
+    for event in (
+        "not a dict",
+        {"event": "addon"},
+        {"event": "job", "data": "x"},
+        {"event": "job", "data": {"uuid": "j2", "name": "addon_start"}},
+        {"event": "job", "data": {"name": "addon_update"}},
+    ):
+        async_dispatcher_send(hass, SUPERVISOR_EVENT, event)
+    assert watch.jobs == {}
+    # A job whose end never came stops holding after 3 hours.
+    async_dispatcher_send(
+        hass,
+        SUPERVISOR_EVENT,
+        {"event": "job", "data": {"uuid": "j3", "name": "addon_update"}},
+    )
+    assert watch.busy(dt_util.utcnow())
+    assert not watch.busy(dt_util.utcnow() + JOB_MAX_AGE)
+    # Bounded.
+    for n in range(MAX_JOBS + 5):
+        watch._supervisor_event(
+            {"event": "job", "data": {"uuid": f"u{n}", "name": "addon_update"}}
+        )
+    assert len(watch.jobs) == MAX_JOBS
+    watch.stop()
+    watch.stop()
+
+
+async def test_apps_ignored_snoozed_or_already_in_repairs(
+    hass: HomeAssistant, supervised: dict[str, Any]
+) -> None:
+    """Ignored for good, until it runs again, or the Supervisor's own repair."""
+    released: list[list[str]] = []
+    watch = AddonWatch(
+        hass,
+        {
+            CONF_IGNORED_ADDONS: ["local_grandma"],
+            CONF_SNOOZED_ADDONS: ["core_matter", "gone"],
+        },
+    )
+    watch.on_released = released.append
+    now = dt_util.utcnow()
+    watch.news(now, False, "en")
+    # Running again (and one that was removed): the snooze ends by itself.
+    assert released == [["core_matter", "gone"]]
+    assert watch.snoozed == set()
+    ir.async_create_issue(
+        hass,
+        "hassio",
+        "abc123",
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="issue_addon_boot_fail",
+        translation_placeholders={"reference": "core_mosquitto"},
+    )
+    assert watch.news(now + timedelta(minutes=30), False, "en") == HealthNews()
+
+
+async def test_apps_without_the_supervisor(hass: HomeAssistant) -> None:
+    """Container or Core: nothing at all (not even a listener)."""
+    watch = AddonWatch(hass, {})
+    watch.start()
+    assert not watch.supervised
+    assert watch.news(dt_util.utcnow(), False, "en") == HealthNews()
+    watch.stop()
+    # The Supervisor not ready yet: nothing either.
+    hass.config.components.add("hassio")
+    with (
+        patch("custom_components.watchfor.addons.is_hassio", return_value=True),
+        patch.dict(
+            sys.modules,
+            {"homeassistant.components.hassio": _supervisor(RuntimeError("not ready"))},
+        ),
+    ):
+        assert watch.news(dt_util.utcnow(), False, "en") == HealthNews()
+        assert watch.name_of("core_ssh") == "core_ssh"
+    hass.config.components.remove("hassio")
+
+
+def test_app_settings_and_undo() -> None:
+    options: dict[str, Any] = {}
+    apply_addon_changes(options, {"ignore_addon": "core_ssh"})
+    apply_addon_changes(options, {"snooze_addon": "core_matter"})
+    assert options == {
+        CONF_IGNORED_ADDONS: ["core_ssh"],
+        CONF_SNOOZED_ADDONS: ["core_matter"],
+    }
+    assert addon_undo({}, {"snooze_addon": "core_matter"}) == {
+        "unsnooze_addon": "core_matter"
+    }
+    assert addon_undo(options, {"unignore_addon": "core_ssh"}) == {
+        "ignore_addon": "core_ssh"
+    }
+    apply_addon_changes(options, {"unignore_addon": "core_ssh"})
+    apply_addon_changes(options, {"unsnooze_addon": "core_matter"})
+    assert options == {}
+
+
+# --------------------------------------------------------------- the report
+
+
+def test_private_rows_are_kinds_only() -> None:
+    """Error spikes one row; each app a row; "Problem"; no names (body 51)."""
+    rows = [
+        ReportItem(kind=KIND_REPAIR, ok=True, name="Supervisor"),
+        ReportItem(kind=KIND_ERROR_SPIKE, ok=False, name="MQTT", integration="mqtt"),
+        ReportItem(kind=KIND_ERROR_SPIKE, ok=False, name="ZHA", integration="zha"),
+        ReportItem(kind=KIND_ADDON_STOPPED, ok=False, name="Grandma", id=None),
+        ReportItem(kind=KIND_ADDON_STOPPED, ok=False, name="Mosquitto", id="core_m"),
+    ]
+    out = private_system_rows(rows)
+    assert [(i.kind, i.name, i.state) for i in out] == [
+        (KIND_REPAIR, "Supervisor", None),
+        (KIND_ERROR_SPIKE, "", "Problem"),
+        (KIND_ADDON_STOPPED, "", "Problem"),
+        (KIND_ADDON_STOPPED, "", "Problem"),
+    ]
+    assert {KIND_ERROR_SPIKE, KIND_ADDON_STOPPED} <= set(PRIVATE_ITEM_KINDS)
+    sent = [
+        Item(ok=i.ok, kind=i.kind, state=i.state or "").as_dict(
+            battery_check=False, private=True
+        )
+        for i in out[1:]
+    ]
+    assert sent == [
+        {"kind": "error_spike", "ok": False, "state": "Problem"},
+        {"kind": "addon_stopped", "ok": False, "state": "Problem"},
+        {"kind": "addon_stopped", "ok": False, "state": "Problem"},
+    ]
+
+
+async def _home_with_problems(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    supervised: dict[str, Any],
+    **options: Any,
+) -> dict[str, Any]:
+    """A registered home with a spiking integration and two stopped apps."""
+    freezer.move_to(NOW)
+    entry = await setup_entry(
+        hass,
+        make_config_entry(
+            data=home_entry_data(),
+            options=entry_options(
+                **{
+                    CONF_PRESETS: {"alive": True, "system_health": True},
+                    CONF_WATCHES: [],
+                    **options,
+                }
+            ),
+        ),
+    )
+    errors = entry.runtime_data.heartbeats.errors
+    errors.first = H - 100
+    loud = Bucket(400, {"mqtt": 312, "zha": 60})
+    errors.hours = {
+        **{h: Bucket(10, {"mqtt": 4, "zha": 2}) for h in range(H - 100, H - 2)},
+        H - 2: loud,
+        H - 1: loud,
+    }
+    errors._judge(H - 1)
+    await settle(hass, freezer, 61)
+    await settle(hass, freezer, 11 * 60)
+    await passes(hass, freezer, 6)
+    return entry.runtime_data.heartbeats
+
+
+async def test_the_report_in_standard_mode(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    supervised: dict[str, Any],
+) -> None:
+    """Integrations and counts; an app by its public name or "An app"."""
+    await _home_with_problems(hass, freezer, supervised)
+    doc = last_report(home_ping)
+    system = check(doc, "system_health")
+    assert system["status"] == "problem"
+    items = {(i["kind"], i["name"]): i for i in system["items"]}
+    mqtt = items[("error_spike", integration_name(hass, "mqtt"))]
+    assert mqtt["integration"] == "mqtt"
+    assert mqtt["state"] == "312 errors in the last hour"
+    assert ("error_spike", integration_name(hass, "zha")) in items
+    assert items[("addon_stopped", "Mosquitto broker")]["id"] == "core_mosquitto"
+    unnamed = items[("addon_stopped", "An app")]
+    assert "id" not in unnamed
+    assert unnamed["state"] == "Stopped with an error"
+    body = json.dumps(doc)
+    assert "Grandma" not in body
+    assert "local_grandma" not in body
+    assert "logged 312 errors in the last hour (usually about 4)" in system["summary"]
+    assert system["counts"]["problem"] == 4
+
+
+async def test_the_report_in_private_mode(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    supervised: dict[str, Any],
+) -> None:
+    """Totals only: one error-log row, a row per app, no names (body 51)."""
+    await _home_with_problems(hass, freezer, supervised, **{CONF_PRIVATE_MODE: True})
+    doc = last_report(home_ping)
+    system = check(doc, "system_health")
+    assert system["status"] == "problem"
+    assert "summary" not in system
+    assert system["items"] == [
+        {"kind": "error_spike", "ok": False, "state": "Problem"},
+        {"kind": "addon_stopped", "ok": False, "state": "Problem"},
+        {"kind": "addon_stopped", "ok": False, "state": "Problem"},
+    ]
+    assert system["counts"] == {"problem": 3, "ok": 0}
+    body = json.dumps(doc)
+    for word in ("mqtt", "zha", "Mosquitto", "Grandma", "core_", "312"):
+        assert word not in body
+
+
+# ---------------------------------------------------- Ignore from the card
+
+
+async def _set(hass: HomeAssistant, ws: Any, changes: dict[str, Any]) -> dict[str, Any]:
+    client = await ws(hass)
+    await client.send_json_auto_id(
+        {"type": "watchfor/settings/set", "changes": changes}
+    )
+    answer: dict[str, Any] = await client.receive_json()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return answer
+
+
+async def test_ignore_and_undo_from_the_card(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: Any,
+    supervised: dict[str, Any],
+) -> None:
+    """Each Ignore has its Undo; Ignored & paused lists each with its way back."""
+    entry = await setup_entry(hass, make_config_entry())
+    for changes, undo in (
+        ({"ignore_error_log": "mqtt"}, {"unignore_error_log": "mqtt"}),
+        ({"snooze_error_log": TOTAL}, {"unsnooze_error_log": TOTAL}),
+        ({"ignore_addon": "local_grandma"}, {"unignore_addon": "local_grandma"}),
+        ({"snooze_addon": "core_mosquitto"}, {"unsnooze_addon": "core_mosquitto"}),
+    ):
+        answer = await _set(hass, hass_ws_client, changes)
+        assert answer["result"]["undo"] == undo
+    assert entry.options[CONF_IGNORED_ERROR_LOGS] == ["mqtt"]
+    assert entry.options[CONF_SNOOZED_ADDONS] == ["core_mosquitto"]
+    # Reloaded with them.
+    manager = entry.runtime_data.heartbeats
+    assert manager.errors.ignored == {"mqtt"}
+    assert manager.addons.ignored == {"local_grandma"}
+    rows = {
+        r["key"]: r
+        for r in silenced_payload(hass, entry)["rows"]
+        if r["kind"] in ("errors", "addon")
+    }
+    assert {k: (r["group"], r["action"], r.get("until")) for k, r in rows.items()} == {
+        "snr:_total": ("muted", "unsnooze_error_log", "until_calm"),
+        "exr:mqtt": ("ignored", "unignore_error_log", None),
+        "sna:core_mosquitto": ("muted", "unsnooze_addon", "until_running"),
+        "exa:local_grandma": ("ignored", "unignore_addon", None),
+    }
+    assert rows["snr:_total"]["name"] == "Home Assistant"
+    assert rows["exa:local_grandma"]["name"] == "Grandma's tracker"
+    # Undo from Ignored & paused.
+    answer = await _set(hass, hass_ws_client, {"unignore_error_log": "mqtt"})
+    assert answer["result"]["undo"] == {"ignore_error_log": "mqtt"}
+    assert CONF_IGNORED_ERROR_LOGS not in entry.options
+    # Never a free word.
+    for bad in (
+        {"ignore_error_log": "Grandma's room"},
+        {"ignore_addon": "../etc"},
+        {"snooze_addon": ""},
+        {"snooze_error_log": 3},
+    ):
+        answer = await _set(hass, hass_ws_client, bad)
+        assert answer["success"] is False
+        assert answer["error"]["code"] == "invalid_format"
+
+
+async def test_a_snooze_released_by_the_manager(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    supervised: dict[str, Any],
+) -> None:
+    """Running again: the app's snooze leaves the options, without a reload."""
+    options = entry_options(**{CONF_SNOOZED_ADDONS: ["core_matter", "core_mosquitto"]})
+    entry = await setup_entry(hass, make_config_entry(options=options))
+    manager = entry.runtime_data.heartbeats
+    system = manager.runners["system_health"].evaluator
+    assert isinstance(system, SystemHealthEvaluator)
+    system.evaluate(dt_util.utcnow())
+    assert entry.options[CONF_SNOOZED_ADDONS] == ["core_mosquitto"]
+    supervised["addons"]["core_mosquitto"] = _app("Mosquitto broker", "started")
+    supervised["refresh"]()
+    system.evaluate(dt_util.utcnow())
+    assert CONF_SNOOZED_ADDONS not in entry.options
+    # Something not in the options: nothing changes.
+    manager._release(CONF_SNOOZED_ADDONS, ["nothing"])
+    assert CONF_SNOOZED_ADDONS not in entry.options

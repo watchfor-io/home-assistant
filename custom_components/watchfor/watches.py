@@ -2366,6 +2366,23 @@ def _no_restarts(_: datetime) -> list[datetime]:
     return []
 
 
+@dataclass(frozen=True, slots=True)
+class HealthNews:
+    """What one more System health source found (0.7.2): rows, lines, held back.
+
+    ``held``: something is held back by the start grace (System health says
+    it is checking until then, unless something else is a problem).
+    """
+
+    items: tuple[ReportItem, ...] = ()
+    lines: tuple[str, ...] = ()
+    held: bool = False
+
+
+# A source: (now, starting, language) → what it found.
+type HealthSource = Callable[[datetime, bool, str], HealthNews]
+
+
 def _restart_notice(issue: ir.IssueEntry) -> bool:
     return issue.translation_key == RESTART_REQUIRED or issue.issue_id.startswith(
         RESTART_REQUIRED
@@ -2421,6 +2438,8 @@ class SystemHealthEvaluator(Evaluator):
         # RestartTracker) and since when the recorder hasn't been recording.
         self.recent_restarts: Callable[[datetime], list[datetime]] = _no_restarts
         self._not_recording_since: datetime | None = None
+        # 0.7.2: error-log spikes and stopped add-ons (the manager's).
+        self.sources: list[HealthSource] = []
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2698,6 +2717,12 @@ class SystemHealthEvaluator(Evaluator):
                         detail=describe.text(self.lang, f"restarts_hint{sd}"),
                     )
                 )
+        for source in self.sources:
+            news = source(now, starting, self.lang)
+            held = held or news.held
+            problems += len(news.items)
+            parts.extend(news.lines)
+            items.extend(news.items)
         if parts:
             return WatchResult(False, ". ".join(parts), problems, tuple(items))
         if held:

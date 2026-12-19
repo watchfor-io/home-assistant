@@ -131,6 +131,7 @@ from .report import (
     KIND_EVENT,
     KIND_INTEGRATION,
     ReportItem,
+    private_system_rows,
 )
 from .watches import (
     CONDITION_STATE_IS,
@@ -683,7 +684,8 @@ def watched_lines(hass: HomeAssistant, options: Mapping[str, Any]) -> list[str]:
 def _plain(item: ReportItem) -> Item:
     return Item(
         ok=item.ok,
-        name=item.name,
+        # 0.7.2: an app outside the public catalogue is "an app" for WatchFor.
+        name=item.name if item.report_name is None else item.report_name,
         id=item.id or "",
         area=item.area or "",
         kind=item.kind,
@@ -705,9 +707,14 @@ def _battery(item: ReportItem) -> Item | None:
     )
 
 
-def _rows(result: WatchResult) -> list[ReportItem]:
-    """What WatchFor gets: no grouped members, nothing left uncounted."""
-    return [i for i in result.items if i.group is None and not i.quiet]
+def _rows(result: WatchResult, *, private: bool = False) -> list[ReportItem]:
+    """What WatchFor gets: no grouped members, nothing left uncounted.
+
+    Private mode (0.7.2): System health's error spikes and stopped apps by
+    kind only.
+    """
+    rows = [i for i in result.items if i.group is None and not i.quiet]
+    return private_system_rows(rows) if private else rows
 
 
 @dataclass(slots=True)
@@ -1808,7 +1815,7 @@ class HomeChannel:
                     pending_until=result.until,
                 )
             ]
-        rows = _rows(result)
+        rows = _rows(result, private=self.private)
         items = [_plain(i) for i in rows if not i.ok or self._include_ok()]
         cant = not ok and result.cant_only
         gone = not ok and (

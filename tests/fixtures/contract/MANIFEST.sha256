@@ -1,7 +1,7 @@
 b35b93f9aada7958a2ee7426d72a5b01460ce06efb04ee928569f3f9bb722546  README.md
 eca445e3c4251fe775a5d97058cf0cab234a27e6900c5db030a11c00c5439b90  go-redact/redact_cases.json
 9b448cb509120519a6755b128f765f0d0006cc4ed063a2110535530ca3f5c988  go-redact/text.go
-73fb02e5b0db218c3c31bf3916ee0e526582fa557accd493565b860d01793b4b  home-report-v3/README.md
+22cf3ffe1ca3b55834d7520e587aba64a5354f13fe22459b6173b3083197f55a  home-report-v3/README.md
 9d7827cb2915d7736356784e7913c0cd2fa05edbd24ea9b0716132c1f94afe44  home-report-v3/battery-levels.json
 b7137df12df642d63951d3e3d4f7f4d6bd1d42de74d31030330e1cd8b9a9b70c  home-report-v3/bodies/01-minimal.json
 0c03763ac6a9ecb3607fcf3d63b6b0bc7218e40cee236a19a868229dcf489331  home-report-v3/bodies/02-all-ok-refresh.json
@@ -53,7 +53,8 @@ a28efa182500585557feee837a4b3c190d7c0c60c423d51998142e3083603403  home-report-v3
 9fd577976f3f37ab65957a3d00c23fac3ed25cde462e5a3e555b83dae99b4d4b  home-report-v3/bodies/48-pending-private-invalid.json
 753949848e5d03c13865caa6428e890001e39aadfbd72ec925bd00746ad2d0f2  home-report-v3/bodies/49-host-unavailable.json
 a25aca2226e803cc3222367cbcdc0ae53c7b2d7fc539c6e66953d966a5894063  home-report-v3/bodies/50-host-and-unavailable.json
-61d66eef4ee7d0c5eb18411b2e597f250553643882e4a2bd6f3af080ea2b086f  home-report-v3/defaults.json
+f7b541af4a8b17e4934c0c7afc199769385ed426bfc207cf15522960dedc9872  home-report-v3/bodies/51-private-system-kinds.json
+4a45489321489d9ba8110af4661d1be24c47ebf3877c455c2802a9d80facac6f  home-report-v3/defaults.json
 e3776b322df41ab29fa8f91cdcf07f1fbbc5044e4f07a4e225f4803461c3cd27  home-report-v3/expected/01-minimal.json
 d7c51de4cb01f914ad63fea1e7e30fc7356778d3f9253e4df95f6537a9f6c427  home-report-v3/expected/02-all-ok-refresh.json
 f26701c610d0ae82a15c1140fd55b5ab06154c68848b92078f81e0976b5aed9e  home-report-v3/expected/03-safety-leak-change.json
@@ -104,6 +105,7 @@ bcf1051600bc8d24e0caac41b5ec5ae1428cdb7c132f55df239373c96da30732  home-report-v3
 a120bae37a8ea56848b255f466128a941d39c0d9e8253d382ec7997154d9b94b  home-report-v3/expected/48-pending-private-invalid.json
 fc0c61eb18cc1714f8a5eeec1ef0bee2355d65ab7df2e959a713791472a7055c  home-report-v3/expected/49-host-unavailable.json
 3a588446ed4947441c8d4f7164893d31fbacf9fd396ef5a153f3f3d82b0a4a71  home-report-v3/expected/50-host-and-unavailable.json
+c36b9c836245884906f2e3a15f50cc1c434352327d6f204fdf12f9551c1d46ad  home-report-v3/expected/51-private-system-kinds.json
 47b83a9dd31015b955d7160ebdce2021ffc1f331928699cc8fc33d3e2fb8584a  home-report-v3/host-cases.json
 0a6fdc879e18f7814295689093c72bc0caf02f0bc485c9c68724abbde80f0b5a  home-report-v3/quiet-windows.json
 490fe88fa50cc54506fda365942c13f82b44a262f7016711fe5ff5375bad3dc7  home-report-v3/schema.json

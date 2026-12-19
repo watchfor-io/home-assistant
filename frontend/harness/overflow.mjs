@@ -64,7 +64,7 @@ for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5"]) {
 // 0.7 QA: monitor tiles' and server / certificate rows' names and lines too.
 const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".kpi .hl", ".kpi .hv", ".att-sum", ".hh-note .hh-title", ".hh-note .hh-sub", ".mtile .mt-name", ".mtile .mt-meta", ".hrow .h-name", ".hrow .h-sub", ".crow .c-name", ".crow .c-sub", ".chip.inc .ct", ".chip.inc"];
 let cut = 0;
-for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied"]) {
+for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied", "&variant=allok&sys072=long&host=disk"]) {
   for (const lang of (process.env.CUT_LANGS || "en,lt,de").split(",")) {
     for (const width of [1440, 1280, 768, 390]) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });

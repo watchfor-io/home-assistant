@@ -385,10 +385,12 @@
    "Gone"
   ],
   "item_kinds": [
+   "addon_stopped",
    "attribute",
    "backup",
    "coordinator",
    "device_offline",
+   "error_spike",
    "event_missing",
    "host_cpu",
    "host_database",
@@ -548,6 +550,32 @@
    "host_memory": "Memory over its limit",
    "host_disk": "Disk nearly full",
    "host_database": "Database over its limit"
+  }
+ },
+ "system_kinds": {
+  "kinds": [
+   "host_cpu",
+   "host_memory",
+   "host_disk",
+   "host_database",
+   "error_spike",
+   "addon_stopped"
+  ],
+  "names": {
+   "host_cpu": "CPU",
+   "host_memory": "Memory",
+   "host_disk": "Disk",
+   "host_database": "Database",
+   "error_spike": "Error log",
+   "addon_stopped": "App"
+  },
+  "problem_words": {
+   "host_cpu": "CPU over its limit",
+   "host_memory": "Memory over its limit",
+   "host_disk": "Disk nearly full",
+   "host_database": "Database over its limit",
+   "error_spike": "Error log spiking",
+   "addon_stopped": "App stopped"
   }
  },
  "pending": {
