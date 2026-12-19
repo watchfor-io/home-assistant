@@ -31,6 +31,8 @@ export interface BatteryStrings {
   colLevel: string;
   colChanged: string;
   colState: string;
+  /** The action column's header (read out only): Ignore or Stop ignoring, whichever the row offers. */
+  colActions: string;
   status: Record<BatteryStatus, string>;
   /** A binary battery sensor's level: "Low" / "OK". */
   binaryLow: string;
@@ -58,6 +60,7 @@ const en: BatteryStrings = {
   colLevel: "Level",
   colChanged: "Last changed",
   colState: "State",
+  colActions: "Actions",
   status: { ok: "OK", low: "Low", critical: "Critical", offline: "Offline", snoozed: "Ignored until replaced", not_checked: "Not checked" },
   binaryLow: "Low",
   binaryOk: "OK",
@@ -83,6 +86,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Lygis",
     colChanged: "Paskutinį kartą keitėsi",
     colState: "Būsena",
+    colActions: "Veiksmai",
     status: { ok: "Gerai", low: "Senka", critical: "Kritinė", offline: "Be ryšio", snoozed: "Ignoruojama, kol bus pakeista", not_checked: "Netikrinama" },
     binaryLow: "Senka",
     binaryOk: "Gerai",
@@ -105,6 +109,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Stand",
     colChanged: "Zuletzt geändert",
     colState: "Status",
+    colActions: "Aktionen",
     status: { ok: "OK", low: "Schwach", critical: "Kritisch", offline: "Offline", snoozed: "Ignoriert bis zum Wechsel", not_checked: "Nicht geprüft" },
     binaryLow: "Schwach",
     binaryOk: "OK",
@@ -127,6 +132,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Niveau",
     colChanged: "Laatst gewijzigd",
     colState: "Status",
+    colActions: "Acties",
     status: { ok: "OK", low: "Bijna leeg", critical: "Kritiek", offline: "Offline", snoozed: "Genegeerd tot vervangen", not_checked: "Niet gecontroleerd" },
     binaryLow: "Bijna leeg",
     binaryOk: "OK",
@@ -149,6 +155,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Niveau",
     colChanged: "Dernier changement",
     colState: "État",
+    colActions: "Actions",
     status: { ok: "OK", low: "Faible", critical: "Critique", offline: "Hors ligne", snoozed: "Ignorée jusqu'au remplacement", not_checked: "Non vérifiée" },
     binaryLow: "Faible",
     binaryOk: "OK",
@@ -171,6 +178,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Poziom",
     colChanged: "Ostatnia zmiana",
     colState: "Stan",
+    colActions: "Akcje",
     status: { ok: "OK", low: "Słaba", critical: "Krytyczna", offline: "Offline", snoozed: "Ignorowana do wymiany", not_checked: "Niesprawdzana" },
     binaryLow: "Słaba",
     binaryOk: "OK",
@@ -193,6 +201,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Nivel",
     colChanged: "Último cambio",
     colState: "Estado",
+    colActions: "Acciones",
     status: { ok: "OK", low: "Baja", critical: "Crítica", offline: "Sin conexión", snoozed: "Ignorada hasta cambiarla", not_checked: "Sin comprobar" },
     binaryLow: "Baja",
     binaryOk: "OK",
@@ -215,6 +224,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Nível",
     colChanged: "Última alteração",
     colState: "Estado",
+    colActions: "Ações",
     status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem ligação", snoozed: "Ignorada até ser trocada", not_checked: "Não verificada" },
     binaryLow: "Fraca",
     binaryOk: "OK",
@@ -237,6 +247,7 @@ const LANGS: Record<string, BatteryStrings> = {
     colLevel: "Nível",
     colChanged: "Última alteração",
     colState: "Status",
+    colActions: "Ações",
     status: { ok: "OK", low: "Fraca", critical: "Crítica", offline: "Sem conexão", snoozed: "Ignorada até a troca", not_checked: "Não verificada" },
     binaryLow: "Fraca",
     binaryOk: "OK",
@@ -281,6 +292,84 @@ export function batteryLow(r: WfBattery): boolean {
 
 export function batteryIgnored(r: WfBattery): boolean {
   return r.status === "snoozed" || r.status === "not_checked";
+}
+
+/* ----- QA: Ignore and Stop ignoring show the row's new state at once ----- */
+
+/**
+ * A state shown before Home Assistant's next report says it (that takes 2–3 s): Ignore → "Ignored until replaced"
+ * (or "Not checked"), Stop ignoring → Low or Critical again, and the filter counts with it. The report replaces it
+ * as soon as it moves on from what the row said when clicked; an error puts the row back; BATTERY_OVERRIDE_MS after
+ * the answer the report wins whatever it says.
+ */
+export interface BatteryOverride {
+  status: BatteryStatus;
+  /** What the report said when clicked: while it still says that, the row shows `status`. */
+  from: string;
+  /** When it was set (ms). */
+  at: number;
+  /** The click that set it (an error takes back only its own). */
+  id: number;
+  /** The settings call is still on its way. */
+  pending: boolean;
+}
+
+export const BATTERY_OVERRIDE_MS = 15_000;
+
+/** Home Assistant's own limits when nobody changed them (the card isn't told them): critical at 5 %, Safety 10 %. */
+const CRITICAL_PCT = 5;
+const CRITICAL_SAFETY_PCT = 10;
+
+export function batteryKey(r: { entryId: string; entity_id: string }): string {
+  return `${r.entryId}|${r.entity_id}`;
+}
+
+/** What a battery ignored until replaced shows again once it isn't: its level graded as Home Assistant does. */
+export function unsnoozedStatus(r: WfBattery, threshold: number): BatteryStatus {
+  if (r.binary && typeof r.low === "boolean") return r.low ? (r.safety ? "critical" : "low") : "ok";
+  if (typeof r.level !== "number" || !Number.isFinite(r.level)) return "offline";
+  if (r.level <= (r.safety ? CRITICAL_SAFETY_PCT : CRITICAL_PCT)) return "critical";
+  return r.level <= threshold ? "low" : "ok";
+}
+
+/**
+ * The rows of one home a settings change turns into something else, and into what: until replaced, stop checking
+ * it, Stop ignoring, and "Alert only below N %" (every low one above it turns OK). Others change nothing here.
+ */
+export function batteryStatusesAfter(rows: readonly BatteryRow[], entryId: string | null, changes: Record<string, unknown>, threshold: number): Map<string, BatteryStatus> {
+  const out = new Map<string, BatteryStatus>();
+  for (const r of rows) {
+    if (entryId !== null && r.entryId !== entryId) continue;
+    let next: BatteryStatus | null = null;
+    if (changes.snooze_battery === r.entity_id) next = "snoozed";
+    else if (changes.exclude_entity === r.entity_id) next = "not_checked";
+    else if (changes.unsnooze_battery === r.entity_id && r.status === "snoozed") next = unsnoozedStatus(r, threshold);
+    else if (typeof changes.battery_threshold === "number" && (r.status === "low" || r.status === "ok") && typeof r.level === "number") {
+      next = r.level <= changes.battery_threshold ? "low" : "ok";
+    }
+    if (next && next !== r.status) out.set(batteryKey(r), next);
+  }
+  return out;
+}
+
+/** While the report still says what the row said when clicked: until the call answers, then for a while. */
+function live(o: BatteryOverride, r: BatteryRow | undefined, now: number): boolean {
+  return !!r && r.status === o.from && (o.pending || now - o.at < BATTERY_OVERRIDE_MS);
+}
+
+/** The overrides the report hasn't caught up with yet; the rest are done (the report says what is true now). */
+export function liveBatteryOverrides(rows: readonly BatteryRow[], overrides: ReadonlyMap<string, BatteryOverride>, now: number): Map<string, BatteryOverride> {
+  const byKey = new Map(rows.map((r) => [batteryKey(r), r]));
+  return new Map([...overrides].filter(([k, o]) => live(o, byKey.get(k), now)));
+}
+
+/** The rows as shown: each live override's state in place of the report's. */
+export function withBatteryOverrides(rows: readonly BatteryRow[], overrides: ReadonlyMap<string, BatteryOverride>, now: number): BatteryRow[] {
+  if (!overrides.size) return [...rows];
+  return rows.map((r) => {
+    const o = overrides.get(batteryKey(r));
+    return o && live(o, r, now) ? { ...r, status: o.status } : r;
+  });
 }
 
 /** The rows a filter and a search show (every word in the name, the area or the state). */
@@ -354,7 +443,7 @@ export function renderBatteryTable(o: BatteryTableOpts): TemplateResult {
       <span role="columnheader">${s.colLevel}</span>
       <span role="columnheader">${s.colChanged}</span>
       <span role="columnheader">${s.colState}</span>
-      <span role="columnheader" class="b-act"><span class="visually-hidden">${s.stopIgnoring}</span></span>
+      <span role="columnheader" class="b-act"><span class="visually-hidden">${s.colActions}</span></span>
     </div>
     ${o.rows.length
       ? o.rows.map((r, n) => {

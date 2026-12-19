@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   BATTERY_LANGS,
+  BATTERY_OVERRIDE_MS,
   batteryCounts,
+  batteryKey,
+  batteryStatusesAfter,
+  liveBatteryOverrides,
+  unsnoozedStatus,
+  withBatteryOverrides,
+  type BatteryOverride,
   batteryLevel,
   batteryRows,
   batterySearch,
@@ -99,7 +106,11 @@ describe("the Batteries view (0.7.1)", () => {
       expect(s.summary(42, 0), lang).not.toContain("·");
       expect(s.openDevice("Lock"), lang).toContain("Lock");
       expect(s.yesterday("07:07"), lang).toContain("07:07");
+      // The action column's header (read out): neutral, never "Stop ignoring" over a column of Ignore buttons.
+      expect(s.colActions, lang).toBeTruthy();
+      expect(s.colActions, lang).not.toBe(s.stopIgnoring);
     }
+    expect(BATTERY_LANGS.map((l) => batteryStrings(l).colActions)).toEqual(["Actions", "Veiksmai", "Aktionen", "Acties", "Actions", "Akcje", "Acciones", "Ações", "Ações"]);
     expect(batteryStrings("en").seeAll(42)).toBe("42 batteries · see all");
     expect(batteryStrings("en").seeAll(1)).toBe("1 battery · see all");
     expect(batteryStrings("lt").seeAll(3)).toBe("3 baterijos · rodyti visas");
@@ -110,5 +121,72 @@ describe("the Batteries view (0.7.1)", () => {
     expect(batteryStrings("xx").title).toBe("Batteries");
     expect(batteryStrings(undefined).title).toBe("Batteries");
     expect(batteryStrings("fr").summary(3, 2)).toBe("3 batteries · 2 faibles");
+  });
+});
+
+// QA: Ignore and Stop ignoring show the row's new state at once (and the counts), before the next report.
+describe("Batteries: a click shows at once, the report takes over", () => {
+  const rows = batteryRows([entry(LIST)], (e, id) => `${e}:w:${id}`);
+  const key = (name: string) => batteryKey(rows.find((r) => r.name === name)!);
+  const T = 1_000_000;
+  const over = (status: BatteryOverride["status"], from: string, extra: Partial<BatteryOverride> = {}): BatteryOverride => ({ status, from, at: T, id: 1, pending: false, ...extra });
+
+  it("what a change turns a row into", () => {
+    const after = (changes: Record<string, unknown>, entryId: string | null = "e1") => Object.fromEntries([...batteryStatusesAfter(rows, entryId, changes, 20)].map(([k, v]) => [k.split("|")[1], v]));
+    expect(after({ snooze_battery: "sensor.kitchen_motion_battery" })).toEqual({ "sensor.kitchen_motion_battery": "snoozed" });
+    expect(after({ exclude_entity: "sensor.smoke_alarm_battery" })).toEqual({ "sensor.smoke_alarm_battery": "not_checked" });
+    expect(after({ unsnooze_battery: "sensor.front_door_lock_battery" })).toEqual({ "sensor.front_door_lock_battery": "low" });
+    // "Alert only below 10 %": every low one above it is OK now; critical and binary ones stay.
+    expect(after({ battery_threshold: 10 })).toEqual({ "sensor.kitchen_motion_battery": "ok" });
+    // Another home's change, an unknown key or nothing to change: nothing.
+    expect(after({ snooze_battery: "sensor.kitchen_motion_battery" }, "e2")).toEqual({});
+    expect(after({ snooze_device: "dev-x" })).toEqual({});
+    expect(after({ unsnooze_battery: "sensor.kitchen_motion_battery" })).toEqual({});
+    expect(after({ snooze_battery: "sensor.front_door_lock_battery" })).toEqual({});
+  });
+
+  it("Stop ignoring: the level graded as Home Assistant does (critical 5 %, Safety 10 %, low at the threshold)", () => {
+    expect(unsnoozedStatus(bat("a", 9, "snoozed"), 20)).toBe("low");
+    expect(unsnoozedStatus(bat("a", 5, "snoozed"), 20)).toBe("critical");
+    expect(unsnoozedStatus(bat("a", 9, "snoozed", { safety: true }), 20)).toBe("critical");
+    expect(unsnoozedStatus(bat("a", 30, "snoozed"), 20)).toBe("ok");
+    expect(unsnoozedStatus(bat("a", null, "snoozed", { binary: true, low: true }), 20)).toBe("low");
+    expect(unsnoozedStatus(bat("a", null, "snoozed", { binary: true, low: true, safety: true }), 20)).toBe("critical");
+    expect(unsnoozedStatus(bat("a", null, "snoozed", { binary: true, low: false }), 20)).toBe("ok");
+    expect(unsnoozedStatus(bat("a", null, "snoozed"), 20)).toBe("offline");
+  });
+
+  it("the rows and the counts follow the click at once", () => {
+    const o = new Map([[key("Kitchen motion"), over("snoozed", "low", { pending: true })]]);
+    const shown = withBatteryOverrides(rows, o, T + 100);
+    expect(shown.find((r) => r.name === "Kitchen motion")?.status).toBe("snoozed");
+    expect(batteryCounts(shown)).toEqual({ all: 9, low: 2, offline: 1, ignored: 3 });
+    // Nothing else changes, and the report itself is never touched.
+    expect(shown.filter((r, i) => r !== rows[i]).map((r) => r.name)).toEqual(["Kitchen motion"]);
+    expect(rows.find((r) => r.name === "Kitchen motion")?.status).toBe("low");
+    expect(withBatteryOverrides(rows, new Map(), T)).toEqual(rows);
+  });
+
+  it("a stale report (still what the row said when clicked) never flips it back; a new one replaces it", () => {
+    const o = new Map([[key("Kitchen motion"), over("snoozed", "low")]]);
+    // Stale: the report still says "low" → the click's state holds.
+    expect(liveBatteryOverrides(rows, o, T + 2000).size).toBe(1);
+    // The report says it (or anything else): done.
+    const said = rows.map((r) => (r.name === "Kitchen motion" ? { ...r, status: "snoozed" } : r));
+    expect(liveBatteryOverrides(said, o, T + 2000).size).toBe(0);
+    expect(withBatteryOverrides(said, o, T + 2000).find((r) => r.name === "Kitchen motion")?.status).toBe("snoozed");
+    const other = rows.map((r) => (r.name === "Kitchen motion" ? { ...r, status: "critical" } : r));
+    expect(withBatteryOverrides(other, o, T + 2000).find((r) => r.name === "Kitchen motion")?.status).toBe("critical");
+    // The row left the list: done.
+    expect(liveBatteryOverrides(rows.filter((r) => r.name !== "Kitchen motion"), o, T + 2000).size).toBe(0);
+  });
+
+  it("after a while the report wins whatever it says; never while the call is on its way", () => {
+    const done = new Map([[key("Kitchen motion"), over("snoozed", "low")]]);
+    expect(liveBatteryOverrides(rows, done, T + BATTERY_OVERRIDE_MS - 1).size).toBe(1);
+    expect(liveBatteryOverrides(rows, done, T + BATTERY_OVERRIDE_MS).size).toBe(0);
+    expect(withBatteryOverrides(rows, done, T + BATTERY_OVERRIDE_MS).find((r) => r.name === "Kitchen motion")?.status).toBe("low");
+    const pending = new Map([[key("Kitchen motion"), over("snoozed", "low", { pending: true })]]);
+    expect(liveBatteryOverrides(rows, pending, T + 10 * BATTERY_OVERRIDE_MS).size).toBe(1);
   });
 });

@@ -663,6 +663,18 @@ export function search(docs: SearchDoc[], q: Query, limit = 8): SearchResult[] {
   return out.slice(0, limit);
 }
 
+/**
+ * The Batteries view among the results: first when the query names it ("batteries"); found through a battery
+ * device's name, after every result whose own name has the query (QA: "Freezer" finds the Freezer watch first,
+ * "Hallway motion" the device itself), before the rest.
+ */
+export function withBatteriesView(found: readonly SearchResult[], view: SearchResult | null, q: Query, limit = 8): SearchResult[] {
+  if (!view) return found.slice(0, limit);
+  if (!view.doc.batteries?.query) return [view, ...found].slice(0, limit);
+  const named = (r: SearchResult) => q.words.every((w) => r.doc.nameLc.includes(w));
+  return [...found.filter(named), view, ...found.filter((r) => !named(r))].slice(0, limit);
+}
+
 /** Keys of the items (not devices) that match — what the dashboard shows while a query is active. */
 export function matchingItemKeys(docs: SearchDoc[], q: Query): Set<string> | null {
   if (q.empty) return null;

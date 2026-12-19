@@ -102,6 +102,139 @@ const openFromTile = async (pg) => {
   await pg.close();
 }
 
+// ---------------------------------------------------------------- QA: Ignore / Stop ignoring show at once
+// Home Assistant answers a change after 4 s here (?settings=slow) and reports it only then: the row's state and the
+// filter counts change within 300 ms of the click, before any report, and the report never flips them back. A
+// change Home Assistant refuses (?settings=fail) puts the row back, with its error.
+{
+  const countsOf = async (pg) => (await dialog(pg).locator(".bat-filter button").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim()).join(" · ");
+  const stateOf = (pg, name) => rows(pg).filter({ hasText: name }).locator(".b-state");
+  const within = async (pg, name, want, ms = 300) => {
+    try {
+      await pg.waitForFunction(
+        ([n, w]) => {
+          for (const c of document.querySelectorAll("watchfor-panel-card")) {
+            const row = [...(c.shadowRoot?.querySelectorAll("dialog.bat-dlg .brow") ?? [])].find((r) => r.querySelector(".b-name")?.textContent?.trim() === n);
+            if (row) return row.querySelector(".b-state")?.textContent?.trim() === w;
+          }
+          return false;
+        },
+        [name, want],
+        { timeout: ms, polling: 20 },
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // Every 100 ms for a while (with a stale report now and then, as Home Assistant's periodic ones): never anything else.
+  const report = (pg) => pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.report());
+  const holds = async (pg, name, want, ms) => {
+    const seen = new Set();
+    for (let t = 0; t < ms; t += 100) {
+      if (t % 700 === 0) await report(pg);
+      seen.add(await text(stateOf(pg, name)));
+      await pg.waitForTimeout(100);
+    }
+    return { ok: seen.size === 1 && seen.has(want), seen: [...seen].join(", ") };
+  };
+
+  // Ignore (until replaced), Home Assistant slow to answer.
+  {
+    const pg = await open("settings=slow");
+    await openFromTile(pg);
+    check("slow: before — All 11 · Low 4 · Offline 1 · Ignored 2", (await countsOf(pg)) === "All 11 · Low 4 · Offline 1 · Ignored 2", await countsOf(pg));
+    const kitchen = rows(pg).filter({ hasText: "Kitchen motion sensor" });
+    await kitchen.locator("watchfor-ignore button.ign").click();
+    await pg.waitForTimeout(200);
+    await kitchen.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
+    const fast = await within(pg, "Kitchen motion sensor", "Ignored until replaced");
+    const counts = await countsOf(pg);
+    const sent = JSON.stringify((await settings(pg)).at(-1));
+    check("Ignore: the row says 'Ignored until replaced' within 300 ms, before Home Assistant answers", fast && sent === JSON.stringify({ snooze_battery: "sensor.kitchen_motion_sensor_battery" }) && (await dialog(pg).locator(".bat-ghosts li").count()) === 0, `${await text(stateOf(pg, "Kitchen motion sensor"))} | ${sent}`);
+    check("…the counts with it: Low 3 · Ignored 3", counts === "All 11 · Low 3 · Offline 1 · Ignored 3", counts);
+    const stop = rows(pg).filter({ hasText: "Kitchen motion sensor" }).getByRole("button", { name: "Stop ignoring: Kitchen motion sensor" });
+    check("…its button is Stop ignoring now, waiting while the answer is on its way", (await stop.count()) === 1 && (await stop.isDisabled()));
+    // Until Home Assistant answers and reports it (4 s + its report): never back to Low.
+    const held = await holds(pg, "Kitchen motion sensor", "Ignored until replaced", 5200);
+    check("…stale reports in between never flip it back (5 s, sampled every 100 ms)", held.ok, held.seen);
+    check("…answered: the Undo line shows, the state and counts stay", (await dialog(pg).locator(".bat-ghosts li").count()) === 1 && (await text(stateOf(pg, "Kitchen motion sensor"))) === "Ignored until replaced" && (await countsOf(pg)) === "All 11 · Low 3 · Offline 1 · Ignored 3", await countsOf(pg));
+    check("…and Stop ignoring can be pressed again", !(await stop.isDisabled()));
+    await pg.close();
+  }
+
+  // Stop ignoring, Home Assistant slow to answer.
+  {
+    const pg = await open("settings=slow");
+    await openFromTile(pg);
+    await rows(pg).filter({ hasText: "Front door lock" }).getByRole("button", { name: "Stop ignoring: Front door lock" }).click();
+    const fast = await within(pg, "Front door lock", "Low");
+    check("Stop ignoring: the row is Low again within 300 ms (9 %, alert below 20 %), before Home Assistant answers", fast, await text(stateOf(pg, "Front door lock")));
+    check("…the counts with it: Low 5 · Ignored 1", (await countsOf(pg)) === "All 11 · Low 5 · Offline 1 · Ignored 1", await countsOf(pg));
+    check("…its Ignore is back", (await rows(pg).filter({ hasText: "Front door lock" }).locator("watchfor-ignore button.ign").count()) === 1);
+    const held = await holds(pg, "Front door lock", "Low", 5200);
+    check("…stale reports never flip it back while Home Assistant catches up", held.ok, held.seen);
+    await pg.close();
+  }
+
+  // Home Assistant refuses: the row goes back, the error is said.
+  {
+    const pg = await open("settings=fail");
+    await pg.evaluate(() => {
+      window.__toasts = [];
+      document.addEventListener("hass-notification", (e) => window.__toasts.push(e.detail.message));
+    });
+    await openFromTile(pg);
+    const kitchen = rows(pg).filter({ hasText: "Kitchen motion sensor" });
+    await kitchen.locator("watchfor-ignore button.ign").click();
+    await pg.waitForTimeout(200);
+    await kitchen.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
+    check("fails: Ignore still shows at once", await within(pg, "Kitchen motion sensor", "Ignored until replaced"));
+    check("…then the row is Low again", await within(pg, "Kitchen motion sensor", "Low", 2000), await text(stateOf(pg, "Kitchen motion sensor")));
+    await pg.waitForTimeout(150);
+    const toasts = await pg.evaluate(() => window.__toasts);
+    check("…the counts as before, its error said (the row's Ignore had re-rendered away)", (await countsOf(pg)) === "All 11 · Low 4 · Offline 1 · Ignored 2" && toasts.some((x) => /timeout/i.test(x)), `${await countsOf(pg)} | ${JSON.stringify(toasts)}`);
+    check("…no Undo line (nothing changed)", (await dialog(pg).locator(".bat-ghosts li").count()) === 0);
+    await rows(pg).filter({ hasText: "Front door lock" }).getByRole("button", { name: "Stop ignoring: Front door lock" }).click();
+    check("fails: Stop ignoring shows Low at once", await within(pg, "Front door lock", "Low"));
+    check("…then 'Ignored until replaced' again", await within(pg, "Front door lock", "Ignored until replaced", 2000), await text(stateOf(pg, "Front door lock")));
+    await pg.waitForTimeout(150);
+    const toasts2 = await pg.evaluate(() => window.__toasts);
+    check("…the counts as before, its error said", (await countsOf(pg)) === "All 11 · Low 4 · Offline 1 · Ignored 2" && toasts2.length >= 2, `${await countsOf(pg)} | ${JSON.stringify(toasts2)}`);
+    await pg.close();
+  }
+
+  // Answered, but the reports don't say it yet: the row keeps its new state, and its Undo line stays (it never
+  // leaves before the row is really updated).
+  {
+    const pg = await open("settings=stale");
+    await openFromTile(pg);
+    const kitchen = rows(pg).filter({ hasText: "Kitchen motion sensor" });
+    await kitchen.locator("watchfor-ignore button.ign").click();
+    await pg.waitForTimeout(200);
+    await kitchen.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
+    await pg.waitForTimeout(600);
+    check("stale reports: answered, the Undo line shows", (await dialog(pg).locator(".bat-ghosts li").count()) === 1);
+    const held = await holds(pg, "Kitchen motion sensor", "Ignored until replaced", 9500);
+    check("…10 s on (past the Undo's 8 s): the row still says it, its Undo line still there", held.ok && (await dialog(pg).locator(".bat-ghosts li").count()) === 1, `${held.seen} | ${await dialog(pg).locator(".bat-ghosts li").count()}`);
+    await pg.close();
+  }
+
+  // The action column's header is read out as what it holds, whichever button a row has.
+  {
+    const pg = await open("");
+    await openFromTile(pg);
+    const head = await dialog(pg).locator(".b-head [role=columnheader]").last().textContent();
+    check("the action column's header: 'Actions' (not 'Stop ignoring')", head?.trim() === "Actions", head ?? "");
+    await pg.close();
+    const lt = await open("lang=lt");
+    await openFromTile(lt);
+    const ltHead = await dialog(lt).locator(".b-head [role=columnheader]").last().textContent();
+    check("lt: 'Veiksmai'", ltHead?.trim() === "Veiksmai", ltHead ?? "");
+    await lt.close();
+  }
+}
+
 // ---------------------------------------------------------------- search finds it
 {
   const pg = await open("");
@@ -167,6 +300,17 @@ const openFromTile = async (pg) => {
   const ro = await open("admin=0");
   await openFromTile(ro);
   check("not an administrator: every battery, no Ignore or Stop ignoring", (await rows(ro).count()) === 11 && (await dialog(ro).locator("watchfor-ignore, .b-act button").count()) === 0);
+  // QA: Home Assistant sends a user who isn't an administrator from /config back to the Overview: a name opens the
+  // battery's own dialog (more-info) instead, and the page stays.
+  await ro.evaluate(() => {
+    window.__info = [];
+    document.addEventListener("hass-more-info", (e) => window.__info.push(e.detail.entityId));
+  });
+  const startRo = await ro.evaluate(() => location.pathname);
+  await rows(ro).filter({ hasText: "Remote" }).locator(".b-name").click();
+  await ro.waitForTimeout(300);
+  const roAt = await ro.evaluate(() => ({ path: location.pathname, info: window.__info }));
+  check("not an administrator: a name opens the battery's dialog in Home Assistant, never /config (the page stays)", roAt.path === startRo && JSON.stringify(roAt.info) === JSON.stringify(["sensor.remote_battery"]) && !(await isOpen(ro)), JSON.stringify(roAt));
   await ro.close();
 }
 

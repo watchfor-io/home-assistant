@@ -19,7 +19,7 @@ import { automateOptions, automateTarget, automationDraft, navigatePath, openAut
 import { confirmIn, type WatchforConfirm } from "./confirm";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
-import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
+import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
@@ -1206,14 +1206,16 @@ export class WatchforDetail extends LitElement {
     const start = toMillis(x.started_at ?? null);
     const end = toMillis(x.resolved_at ?? null);
     const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
-    const sev = x.severity === "warning" ? "warning" : x.severity ? "error" : null;
-    const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
+    // As everywhere (and the history bars above): missing or "critical" is red; "warning", "info" (a low battery): amber.
+    const critical = isCritical(x.severity);
+    const sev = critical ? "error" : "warning";
+    const sevText = critical ? t.severityCritical : t.severityWarning;
     const url = safeUrl(x.url ?? null);
     const when = relativeTime(x.started_at ?? null, Date.now(), t);
     // QA 3: "opened 1 h ago · lasted 59 min" (never "1 h ago · 59 min").
     const hw = heroWords(languageOf(this.hass));
     return html`<li class="inc">
-      <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
+      <span class="sev tone-${sev}" title=${sevText}>${icon(ICONS.incident)}<span class="visually-hidden">${sevText}${t.colon}</span></span>
       <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
       <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[
         when ? hw.opened(when) : null,

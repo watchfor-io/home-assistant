@@ -524,22 +524,43 @@ export function ownerEntries(variant = "") {
         : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
   }
+  if (variant.startsWith("homeinc-lowbattery")) {
+    // QA r8 (seen on a real home): everything else fine, Device health failing with one low battery only. WatchFor
+    // opens its incident with severity "info" (a low battery is digest-level): amber everywhere, never red.
+    // -sys (r5): and System health failing (3 open repairs), its incident a warning.
+    mlist = mlist.map((m) => ({ ...m, status: m.status === "paused" ? "paused" : "up", open_incident: null, ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left, domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left }));
+    exp = [];
+    const kitchen = items.find((x) => x.kind === "battery" && x.name === "Kitchen motion sensor");
+    const repairs = ["Zigbee coordinator firmware", "Backup location unreachable", "Deprecated YAML option"].map((name) => ({ kind: "repair", name, state: "open" }));
+    watchList = watches.map((w) =>
+      w.id === "device_health"
+        ? { ...w, severity: "warning", reason: "Low batteries (1): Kitchen motion sensor 4 %", problems: 1, items: [kitchen] }
+        : w.id === "system_health" && variant === "homeinc-lowbattery-sys"
+          ? { ...w, state: "failing", severity: "warning", reason: "3 open repairs", problems: 3, items: repairs }
+          : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+    );
+  }
   if (variant.startsWith("homeinc")) {
     // 0.7, home mode: the watches' incidents are the home monitor's, one rule per check named after it.
-    // homeinc: Device health's incident acknowledged; -open: nobody has; -nomatch: a rule no watch has (unchanged).
+    // homeinc: Device health's incident acknowledged; -open: nobody has; -nomatch: a rule no watch has (unchanged);
+    // -lowbattery: a low battery only, its incident "info" (nobody acknowledged it).
     const DEV = ["Devices offline", "Batteries low", "Batteries critical"];
-    const rule = variant === "homeinc-nomatch" ? "Garage door left open" : DEV[0];
+    const low = variant.startsWith("homeinc-lowbattery");
+    const rule = variant === "homeinc-nomatch" ? "Garage door left open" : low ? DEV[1] : DEV[0];
     const acked = variant === "homeinc" || variant === "homeinc-others";
-    const inc = { id: 5101, title: rule, rule_name: rule, monitor_id: "mon-home", monitor_name: "Linden Cottage", severity: "warning", acknowledged: acked, started_at: iso(t - 7 * MIN), reason: null, url: "https://watchfor.io/dashboard/organization/incidents/5101" };
+    const inc = { id: low ? 5104 : 5101, title: rule, rule_name: rule, monitor_id: "mon-home", monitor_name: "Linden Cottage", severity: low ? "info" : "warning", acknowledged: acked, started_at: iso(t - (low ? 12 : 7) * MIN), reason: low ? "Kitchen motion sensor 4 %" : null, url: `https://watchfor.io/dashboard/organization/incidents/${low ? 5104 : 5101}` };
     incidents = [inc];
+    if (variant === "homeinc-lowbattery-sys") {
+      incidents.push({ id: 5105, title: "System health", rule_name: "System health", monitor_id: "mon-home", monitor_name: "Linden Cottage", severity: "warning", acknowledged: false, started_at: iso(t - 30 * MIN), reason: "3 open repairs", url: "https://watchfor.io/dashboard/organization/incidents/5105" });
+    }
     // No monitor per watch: the home's own (Home Assistant online and every check) is one, never a tile.
     mlist = [
       // (one mode's demo home monitor "home" is replaced by this one).
       ...mlist.filter((m) => m.id !== "hb-devices" && m.id !== "home"),
       mon({ id: "mon-home", name: "Linden Cottage", type: "heartbeat", target: "/p/home", status: "degraded", response_time_ms: null, uptime_pct_30d: 99.4, tags: ["home-assistant"],
-        open_incident: { id: inc.id, title: inc.title, started_at: inc.started_at, acknowledged: acked, severity: "warning" } }),
+        open_incident: { id: inc.id, title: inc.title, started_at: inc.started_at, acknowledged: acked, severity: inc.severity } }),
     ];
-    watchList = watches.map((w) => ({
+    watchList = watchList.map((w) => ({
       ...w,
       monitor_id: null,
       ...(w.id === "alive" ? {} : { check_names: w.id === "device_health" ? DEV : [w.name] }),
@@ -1162,7 +1183,37 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     setTimeout(() => listeners.forEach((l) => l()), 600);
     return undo;
   };
+  // 0.7.1: the Batteries view's rows follow a change (the entry reloads; its next report says it), graded as Home
+  // Assistant does (critical at 5 %, Safety 10 %, low at the threshold).
+  const applyBatteryStatus = (changes) => {
+    let hit = false;
+    for (const w of entries.flatMap((e) => e.watches ?? [])) {
+      if (w.id !== "device_health" || !Array.isArray(w.batteries)) continue;
+      for (const b of w.batteries) {
+        let next = null;
+        if (changes.snooze_battery === b.entity_id) next = "snoozed";
+        else if (changes.exclude_entity === b.entity_id) next = "not_checked";
+        else if (changes.unsnooze_battery === b.entity_id && b.status === "snoozed") {
+          if (b.binary) next = b.low ? (b.safety ? "critical" : "low") : "ok";
+          else if (typeof b.level !== "number") next = "offline";
+          else next = b.level <= (b.safety ? 10 : 5) ? "critical" : b.level <= (w.battery_threshold ?? 20) ? "low" : "ok";
+        }
+        if (next) {
+          b.status = next;
+          hit = true;
+        }
+      }
+    }
+    if (!hit) return;
+    entries = JSON.parse(JSON.stringify(entries));
+    setTimeout(() => listeners.forEach((l) => l()), 600);
+  };
   const listeners = new Set();
+  // Tests: a report now, as it is (a periodic one: nothing changed yet).
+  state.report = () => {
+    entries = JSON.parse(JSON.stringify(entries));
+    listeners.forEach((l) => l());
+  };
   // 0.7.1: watches of your own as saved from the editor (by id).
   const edited = new Map();
 
@@ -1217,9 +1268,19 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (notSetUp) return unknown();
       if (failing) return failure();
       if (msg.type === "watchfor/settings/get" || msg.type === "watchfor/settings/set") {
-        state.settings = [...(state.settings ?? []), msg];
+        const late = msg.__late === true;
+        if (!late) state.settings = [...(state.settings ?? []), msg];
         if (new URLSearchParams(location.search).get("nosettings") === "1") return unknown();
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+        // ?settings=slow: Home Assistant answers a change after 4 s (and only then reports it); ?settings=fail: it
+        // refuses it (nothing changes); ?settings=stale: it answers, but its reports don't say it yet.
+        const mode = new URLSearchParams(location.search).get("settings");
+        if (msg.type === "watchfor/settings/set" && mode === "fail") {
+          return new Promise((_, rej) => setTimeout(() => rej({ code: "home_assistant_error", message: "Couldn't save the settings (timeout)" }), 400));
+        }
+        if (msg.type === "watchfor/settings/set" && mode === "slow" && !late) {
+          return new Promise((res, rej) => setTimeout(() => hass.callWS({ ...msg, __late: true }).then(res, rej), 4000));
+        }
         if (msg.type === "watchfor/settings/set" && msg.changes.host_resources) {
           // 0.7: the host's limits; the entry reloads and the card follows.
           const c = msg.changes.host_resources;
@@ -1252,6 +1313,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
           return new Promise((res) => setTimeout(() => res({ changed: [sensorKey.includes("snooze") ? "snoozed_sensors" : "ignored_sensors"], undo, skipped: [] }), 150));
         }
         if (msg.type === "watchfor/settings/set") {
+          if (mode !== "stale") applyBatteryStatus(msg.changes);
           // The list's own lines (0.4.5): each has its way back.
           const back = {
             include_device: "exclude_device",

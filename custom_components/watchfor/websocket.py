@@ -15,7 +15,12 @@ from typing import Any, Final
 
 from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import (
@@ -602,9 +607,27 @@ def ws_subscribe_status(
         last_hash[0] = digest
         connection.send_message(websocket_api.event_message(msg["id"], payload))
 
+    @callback
+    def entry_changed(_: ConfigEntryChange, entry: ConfigEntry) -> None:
+        # A reload (options saved from the card: Ignore, Stop ignoring, ...)
+        # signals its first payload during setup, before the entry counts as
+        # loaded (the push above keeps the old one then). Send it as soon as
+        # it is loaded, not at WatchFor's next poll (QA: the card waited 87 s).
+        if entry.domain == DOMAIN and entry.state is ConfigEntryState.LOADED:
+            push()
+
     # One global signal: it outlives entry reloads and covers entries that
     # load after the card subscribed.
-    unsubscribe = async_dispatcher_connect(hass, SIGNAL_STATUS_UPDATED, push)
+    unsubscribers = [
+        async_dispatcher_connect(hass, SIGNAL_STATUS_UPDATED, push),
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, entry_changed),
+    ]
+
+    @callback
+    def unsubscribe() -> None:
+        for unsub in unsubscribers:
+            unsub()
+
     connection.subscriptions[msg["id"]] = unsubscribe
     connection.send_result(msg["id"])
     push()

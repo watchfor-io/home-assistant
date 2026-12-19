@@ -28,6 +28,15 @@ export const ATTENTION_PAGE = 50;
 export const HEALTHY_PAGE = 50;
 export const DEFAULT_MAX_ROWS = 12;
 
+/**
+ * Whether an incident (or a watch) is critical: red. The integration's history bars decide the same way: a missing
+ * or empty severity is critical (older data has no severity: red, as before), and only "critical" is red; "warning",
+ * "info" (a low battery) and anything else are calm: amber. Every red-or-amber choice from a severity asks this.
+ */
+export function isCritical(severity: string | null | undefined): boolean {
+  return !severity || severity === "critical";
+}
+
 export function severityTone(s: Severity): Tone {
   switch (s) {
     case "problem":
@@ -229,8 +238,7 @@ export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident
   // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch set to critical,
   // a critical incident nobody acknowledged); low batteries, a door left open or backups are warnings → amber.
   // Older integrations send no severity: red.
-  const critical =
-    w.severity === undefined || w.severity === null || w.severity === "critical" || (!!incident && !incident.acknowledged && incident.severity === "critical");
+  const critical = isCritical(w.severity) || (!!incident && !incident.acknowledged && isCritical(incident.severity));
   let severity: Severity = watchState === "failing" ? (critical ? "problem" : "warning") : watchState === "ok" ? "ok" : "neutral";
   // OK at home but its WatchFor incident still open → needs attention (acknowledge/resolve; the integration polls
   // WatchFor again shortly after a watch turns OK, so this is brief when WatchFor closes it).

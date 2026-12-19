@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hostItem, monitorItem, watchItem, type Item } from "../src/model";
 import { computeKpis, homeHealth, type Base } from "../src/overview";
-import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentsTone, monitorsTone, sectionTone, watchesToLook } from "../src/section-tone";
+import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentRowTone, incidentsTone, monitorsTone, sectionTone, watchesToLook } from "../src/section-tone";
 import type { WfHost, WfMonitor, WfWatch } from "../src/types";
 
 // 0.7.1: one rule for every section's header icon (and the hero's tiles): red critical, amber needs a look, green
@@ -108,6 +108,23 @@ describe("Certificates & domains, Open incidents, Home Assistant", () => {
     // Counts only (an older integration): unacknowledged is red.
     expect(incidentsTone([], { open: 2, acked: 1 })).toBe("error");
     expect(incidentsTone([], { open: 1, acked: 1 })).toBe("work");
+  });
+  // QA r8: a low battery comes as severity "info". As the history bars: missing or "critical" red, the rest amber.
+  it.each([
+    ["critical", "error"],
+    ["warning", "warning"],
+    ["info", "warning"],
+    [null, "error"],
+    [undefined, "error"],
+    ["", "error"],
+  ] as const)("severity %s: the tile, the header and the row are %s", (severity, tone) => {
+    const r = { acknowledged: false, severity: severity ?? null };
+    expect(incidentsTone([r], { open: 1, acked: 0 })).toBe(tone);
+    expect(incidentsTone([r])).toBe(tone);
+    expect(incidentRowTone({ acknowledged: false, severity })).toBe(tone);
+    expect(incidentRowTone({ acknowledged: true, severity })).toBe("work");
+    // With a warning beside it: the worst decides.
+    expect(incidentsTone([r, { acknowledged: false, severity: "warning" }])).toBe(tone);
   });
   it("Home Assistant: online green, offline red, waiting for a slot amber, not watched grey", () => {
     expect(haTone("ok")).toBe("success");

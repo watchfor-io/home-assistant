@@ -89,6 +89,11 @@ export function incidentsTone(list: readonly { acknowledged: boolean; severity: 
   return "success";
 }
 
+/** One open incident's row (and its pulse): blue once someone acknowledged it, else red when critical, amber otherwise. */
+export function incidentRowTone(r: { acknowledged: boolean; severity: string | null | undefined }): "work" | "error" | "warning" {
+  return r.acknowledged ? "work" : isCritical(r.severity) ? "error" : "warning";
+}
+
 /**
  * Needs attention: green when all is clear, red when anything critical, amber for warnings (a server over a limit, a
  * home waiting for a slot, Safety watches that can't check); only other watches that can't check: grey.

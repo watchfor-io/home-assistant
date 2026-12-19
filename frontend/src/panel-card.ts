@@ -12,7 +12,24 @@ import { integrationPath, openSettings, setSettings, watchSettingsSection, type 
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
 import { detailSummary, detailSummaryShort, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type WatchDetails } from "./groups";
-import { BATTERY_FILTERS, batteryCounts, batteryRows, batterySearch, batteryStrings, batteryStyles, filterBatteries, renderBatteryTable, type BatteryFilter, type BatteryRow } from "./batteries";
+import {
+  BATTERY_FILTERS,
+  BATTERY_OVERRIDE_MS,
+  batteryCounts,
+  batteryKey,
+  batteryRows,
+  batterySearch,
+  batteryStatusesAfter,
+  batteryStrings,
+  batteryStyles,
+  filterBatteries,
+  liveBatteryOverrides,
+  renderBatteryTable,
+  withBatteryOverrides,
+  type BatteryFilter,
+  type BatteryOverride,
+  type BatteryRow,
+} from "./batteries";
 import { ensureHaForm, fire, hassSignature, languageOf, navigate, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { GROUP_ICONS, icon, ICONS, logomark, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -41,9 +58,9 @@ import {
 } from "./overview";
 import { hasResponseTime, itemIncident, needsAttention, pendingLabel, RESOURCE_WARN_PCT, SEVERITY_RANK, severityTone, waitingLabel, type Item, type MonitorItem, type WatchItem } from "./model";
 import { panelStyles } from "./panel-styles";
-import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentsTone, monitorsTone, watchesToLook } from "./section-tone";
+import { attentionTone, certsTone, haTone, healthTone, hostsTone, incidentRowTone, incidentsTone, monitorsTone, watchesToLook } from "./section-tone";
 import { blueprintImportPath, importedBlueprint, comingUp, pickTip, recently, tipContext, type ComingRow, type RecentRow, type TipId } from "./extras";
-import { highlightRanges, search, type Query, type SearchResult } from "./search";
+import { highlightRanges, search, withBatteriesView, type Query, type SearchResult } from "./search";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
@@ -61,7 +78,7 @@ import {
   silencedSections,
   type SilencedRowView,
 } from "./silenced";
-import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost } from "./ignore";
+import { addGhost, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost, type IgnoreApplyDetail } from "./ignore";
 import { entryTarget } from "./entry-row";
 import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemShort, hostProblemSub, hostProblemText, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
@@ -168,6 +185,7 @@ export class WatchforPanelCard extends LitElement {
     _batFilter: { state: true },
     _batQuery: { state: true },
     _batShown: { state: true },
+    _batOver: { state: true },
   };
   declare _config: PanelConfig | undefined;
   declare _snap: SourceSnapshot;
@@ -199,6 +217,8 @@ export class WatchforPanelCard extends LitElement {
   declare _batFilter: BatteryFilter;
   declare _batQuery: string;
   declare _batShown: boolean;
+  /** Batteries just ignored or no longer ignored here, shown so before the next report says it (by batteryKey). */
+  declare _batOver: ReadonlyMap<string, BatteryOverride>;
 
   private _io: IntersectionObserver | undefined;
   private _offscreen = false;
@@ -210,6 +230,8 @@ export class WatchforPanelCard extends LitElement {
   private _heroCounted = false;
   /** The incident a Resolve confirmation is asking about (cancelled if it goes away meanwhile). */
   private _confirming = "";
+  /** Each battery click's own number (an error takes back only what that click showed). */
+  private _batSeq = 0;
   private _base: Base | null = null;
   private _vis: Visible | null = null;
   private readonly _onVisibility = () => this._syncTicker();
@@ -248,6 +270,7 @@ export class WatchforPanelCard extends LitElement {
     this._batFilter = "all";
     this._batQuery = "";
     this._batShown = false;
+    this._batOver = new Map();
   }
 
   static override styles = [baseStyles, panelStyles, hostStyles, cantCheckStyles, otherHomesStyles, batteryStyles];
@@ -395,6 +418,8 @@ export class WatchforPanelCard extends LitElement {
       this._base = baseFor(this._snap.data, { entryId: c?.entry_id, tags: c?.tags ?? [] }, this._t, this._numLoc, this._lang);
       this._vis = this._base ? visibleFor(this._base, this._vs.query, this._vs.filter) : null;
     }
+    // A report that moved on from what a battery row said when clicked replaces what the click showed.
+    if (changed.has("_snap") && this._batOver.size) this._batPrune();
   }
 
   protected override updated(): void {
@@ -586,8 +611,7 @@ export class WatchforPanelCard extends LitElement {
   private _results(): SearchResult[] {
     if (!this._base || !this._vis || this._vis.q.empty) return [];
     const found = search(this._base.docs(), this._vis.q, 8);
-    const bat = this._batResult(this._base);
-    return bat ? [bat, ...found].slice(0, 8) : found;
+    return withBatteriesView(found, this._batResult(this._base), this._vis.q, 8);
   }
 
   /** 0.7.1: "batteries" (or a battery device's name) finds the Batteries view, first. */
@@ -1379,10 +1403,10 @@ export class WatchforPanelCard extends LitElement {
             // A home's check (its incident is the home monitor's, which is up): the reason that opened it.
             const why = (r.source ? this._what(r.source) : "") || (r.reason ?? "");
             const url = safeUrl(r.url ?? r.source?.url ?? null);
-            const rowTone = r.acknowledged ? "work" : isCritical(r.severity) ? "error" : "warning";
+            const rowTone = incidentRowTone(r);
             const writes = admin && changesWatchfor(b.entries, r.entryId);
             return html`<li class="inc-row tone-${rowTone}">
-              <span class="status-icon">${r.acknowledged ? icon(ICONS.incident) : this._pulse(r.severity === "warning" ? "warning" : "problem", true, true)}</span>
+              <span class="status-icon">${r.acknowledged ? icon(ICONS.incident) : this._pulse(rowTone === "error" ? "problem" : "warning", true, true)}</span>
               <span class="inc-text">
                 <span class="inc-title">${r.title}</span>
                 <span class="inc-src">${this._incidentSource(r)}</span>
@@ -2189,9 +2213,85 @@ export class WatchforPanelCard extends LitElement {
     return this._has("watches") || this._has("hero");
   }
 
-  private _batRows(b: Base): BatteryRow[] {
+  /** Every battery as the report says, then as shown (what Ignore / Stop ignoring just changed, at once). */
+  private _batReported(b: Base): BatteryRow[] {
     return batteryRows(b.entries, (entryId, id) => `${entryId}:w:${id}`);
   }
+
+  private _batRows(b: Base): BatteryRow[] {
+    return withBatteryOverrides(this._batReported(b), this._batOver, Date.now());
+  }
+
+  private _batPrune(): void {
+    if (!this._base || !this._batOver.size) return;
+    const live = liveBatteryOverrides(this._batReported(this._base), this._batOver, Date.now());
+    if (live.size !== this._batOver.size) this._batOver = live;
+  }
+
+  /**
+   * Show a battery settings change at once (the row's state and the filter counts), before Home Assistant's next
+   * report; an error puts the rows back (the error is said where it came from).
+   */
+  private _batApply(entryId: string, changes: Record<string, unknown>, done: Promise<boolean>): void {
+    const b = this._base;
+    if (!b) return;
+    const reported = this._batReported(b);
+    const dh = b.entries.find((e) => e.entry_id === entryId)?.watches?.find((w) => w.id === "device_health");
+    const next = batteryStatusesAfter(reported, entryId, changes, typeof dh?.battery_threshold === "number" ? dh.battery_threshold : 20);
+    if (!next.size) return;
+    const id = ++this._batSeq;
+    const was = new Map(reported.map((r) => [batteryKey(r), r.status]));
+    const over = new Map(this._batOver);
+    for (const [k, status] of next) over.set(k, { status, from: was.get(k) ?? "", at: Date.now(), id, pending: true });
+    this._batOver = over;
+    this._batRefocus(changes);
+    void done.then((ok) => {
+      const cur = new Map(this._batOver);
+      for (const [k, o] of cur) {
+        if (o.id !== id) continue;
+        // Applied: shown until the report says it (or for a while); failed: as it was.
+        if (ok) cur.set(k, { ...o, pending: false, at: Date.now() });
+        else cur.delete(k);
+      }
+      this._batOver = cur;
+      if (!ok) return;
+      setTimeout(() => this._batPrune(), BATTERY_OVERRIDE_MS + 100);
+      this._batHoldGhosts(id);
+    });
+  }
+
+  /** The Undo line of an Ignore stays while its row waits for the report to say it (it never leaves first). */
+  private _batHoldGhosts(id: number): void {
+    const keep = (): void => {
+      const keys = new Set([...this._batOver].filter(([, o]) => o.id === id).map(([k]) => k));
+      if (!keys.size || !this._base) return;
+      for (const r of this._batReported(this._base)) {
+        if (!keys.has(batteryKey(r))) continue;
+        const g = ghostFor(r.watchKey, lineKey({ deviceId: r.device_id ?? null, entityId: r.entity_id, name: r.name, entryId: null }));
+        if (g && !g.leaving) addGhost(g);
+      }
+      setTimeout(keep, UNDO_MS - 1000);
+    };
+    setTimeout(keep, UNDO_MS - 1000);
+  }
+
+  /** The row's button changes under the pointer or the keyboard (Ignore ↔ Stop ignoring): focus stays on the row. */
+  private _batRefocus(changes: Record<string, unknown>): void {
+    const entity = [changes.snooze_battery, changes.unsnooze_battery, changes.exclude_entity].find((x): x is string => typeof x === "string");
+    if (!entity) return;
+    void this.updateComplete.then(() => {
+      const dlg = this.renderRoot.querySelector<HTMLDialogElement>("dialog.bat-dlg");
+      if (!dlg?.open || (this.renderRoot as ShadowRoot).activeElement) return;
+      const row = [...dlg.querySelectorAll<HTMLElement>(".brow")].find((x) => x.dataset.entity === entity);
+      const ign = row?.querySelector("watchfor-ignore")?.shadowRoot?.querySelector<HTMLElement>("button.ign");
+      (row?.querySelector<HTMLElement>(".b-act button") ?? ign ?? row?.querySelector<HTMLElement>("button.b-name"))?.focus();
+    });
+  }
+
+  private _batIgnoreApply = (e: Event): void => {
+    const d = (e as CustomEvent<IgnoreApplyDetail>).detail;
+    if (d?.entryId) this._batApply(d.entryId, d.choice.changes, d.done);
+  };
 
   private _batOpen(query = "", filter: BatteryFilter = "all"): void {
     this._batQuery = query;
@@ -2212,10 +2312,13 @@ export class WatchforPanelCard extends LitElement {
     if (ev.target === ev.currentTarget) this._batClose();
   };
 
-  /** A battery's device page in Home Assistant (Back returns here); its entity's dialog when it has no device. */
+  /**
+   * A battery's device page in Home Assistant (Back returns here), for an administrator (QA: Home Assistant sends
+   * anyone else from /config back to the Overview); its entity's dialog otherwise, or when it has no device.
+   */
   private _batGo(r: BatteryRow): void {
     this._batClose();
-    if (r.device_id) navigate(`/config/devices/device/${encodeURIComponent(r.device_id)}`);
+    if (this._admin && r.device_id) navigate(`/config/devices/device/${encodeURIComponent(r.device_id)}`);
     else fire(this, "hass-more-info", { entityId: r.entity_id });
   }
 
@@ -2225,7 +2328,9 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const g = goneStrings(this._lang);
     if (r.status === "snoozed") {
-      return html`<button class="btn text sm" ?disabled=${!!this._busy} @click=${() => void this._batUnsnooze(r)}
+      // Disabled while its Ignore is still on its way (the row already shows it).
+      const pending = !!this._batOver.get(batteryKey(r))?.pending;
+      return html`<button class="btn text sm" ?disabled=${!!this._busy || pending} @click=${() => void this._batUnsnooze(r)}
         aria-label=${`${batteryStrings(this._lang).stopIgnoring}: ${r.name}`}>${batteryStrings(this._lang).stopIgnoring}</button>`;
     }
     if (r.status !== "low" && r.status !== "critical") return nothing;
@@ -2249,11 +2354,21 @@ export class WatchforPanelCard extends LitElement {
     if (!this._hass) return;
     const g = goneStrings(this._lang);
     this._busy = `bat:${r.entity_id}`;
+    const changes = { unsnooze_battery: r.entity_id };
+    const done = setSettings(this._hass, r.entryId, changes).then(
+      () => {
+        toast(this, g.saved);
+        return true;
+      },
+      (err: unknown) => {
+        toast(this, `${g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
+        return false;
+      },
+    );
+    // Low or Critical again at once (and the counts); back to "Ignored until replaced" if it fails.
+    this._batApply(r.entryId, changes, done);
     try {
-      await setSettings(this._hass, r.entryId, { unsnooze_battery: r.entity_id });
-      toast(this, g.saved);
-    } catch (err) {
-      toast(this, `${g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
+      await done;
     } finally {
       this._busy = "";
     }
@@ -2277,7 +2392,8 @@ export class WatchforPanelCard extends LitElement {
     const keys = new Set(all.map((r) => r.watchKey));
     const lines = new Set(all.map((r) => lineKey({ deviceId: r.device_id ?? null, entityId: r.entity_id, name: r.name, entryId: null })));
     const ghosts = [...keys].flatMap((k) => ghostsOf(k)).filter((x) => lines.has(x.line));
-    return html`<dialog class="sil-dlg bat-dlg" aria-labelledby="wf-bat-dlg" @click=${this._batBackdrop} @close=${() => (this._batShown = false)}>
+    return html`<dialog class="sil-dlg bat-dlg" aria-labelledby="wf-bat-dlg" @click=${this._batBackdrop} @close=${() => (this._batShown = false)}
+      @watchfor-ignore-apply=${this._batIgnoreApply}>
       <div class="sd">
         <div class="sd-head">
           <span class="ph-icon" aria-hidden="true">${icon(ICONS.battery)}</span>

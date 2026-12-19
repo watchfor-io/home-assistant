@@ -64,6 +64,8 @@ const CASES = [
   ["a watch that can't check (not Safety): calm", "variant=cantcheck-one", { "Home health": "neutral", "Needs attention": "neutral" }],
   ["Safety watches that can't check", "variant=cantcheck", { "Home health": "warning", "Needs attention": "warning" }],
   ["watches over the home's limit", "variant=allok&overlimit=5", { "Home health": "warning" }],
+  // QA r8 (real HA): a low battery's incident has severity "info": amber, never red.
+  ["a low battery ('info' incident, nobody acknowledged)", "variant=homeinc-lowbattery", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning", Monitors: "success" }],
 ];
 
 for (const theme of ["light", "dark"]) {
@@ -93,6 +95,70 @@ for (const theme of ["light", "dark"]) {
     }
     await pg.close();
   }
+}
+
+// QA r8 (real HA): the only open incident is a low battery, severity "info". The hero's dot and its words never
+// disagree: an amber dot ("Needs attention", never "Problem"), Open incidents and Home health in the same amber, the
+// incident's row and its pulse amber. Light and dark, English and Lithuanian.
+for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  pg.on("pageerror", (e) => check(`no page errors (low battery, ${lang})`, false, e.message));
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=homeinc-lowbattery&theme=${theme}&lang=${lang}`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(600);
+  const got = await pg.evaluate(() => {
+    const [hero, inc] = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const dot = hero.querySelector(".headline-block .pulse");
+    const tiles = Object.fromEntries([...hero.querySelectorAll(".kpi")].map((k) => [k.querySelector(".k-icon")?.closest(".kpi")?.querySelector(".k-title")?.textContent?.trim(), k.className]));
+    const row = inc?.querySelector(".inc-row");
+    return {
+      dot: dot?.className ?? "",
+      label: dot?.getAttribute("aria-label") ?? "",
+      sr: hero.querySelector(".headline .visually-hidden")?.textContent ?? "",
+      block: hero.querySelector(".headline-block")?.className ?? "",
+      headline: hero.querySelector(".headline")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      tiles,
+      row: row?.className ?? "",
+      rowPulse: row?.querySelector(".pulse")?.className ?? "",
+      rowTitle: row?.querySelector(".inc-title")?.textContent?.trim() ?? "",
+    };
+  });
+  const words = lang === "lt" ? { problem: "Problema", warning: "Reikia dėmesio", inc: "Atviri incidentai", health: "Namų būklė" } : { problem: "Problem", warning: "Needs attention", inc: "Open incidents", health: "Home health" };
+  const tag = `low battery (${theme}, ${lang})`;
+  check(`${tag}: the hero's dot is amber, not red`, /\bs-warning\b/.test(got.dot) && !/s-problem/.test(got.dot) && /tone-warning/.test(got.block), `${got.dot} | ${got.block}`);
+  check(`${tag}: …its words agree ('${words.warning}', never '${words.problem}')`, got.label === words.warning && got.sr.startsWith(words.warning) && !got.sr.startsWith(words.problem), `${got.label} | ${got.sr}`);
+  check(`${tag}: …and name it ('Device health … low battery')`, /low battery|senk/i.test(got.headline), got.headline);
+  const incTile = got.tiles[words.inc] ?? "";
+  check(`${tag}: Open incidents is amber, not red`, /tone-warning/.test(incTile) && !/tone-error/.test(incTile), incTile || JSON.stringify(got.tiles));
+  const healthTile = got.tiles[words.health] ?? "";
+  check(`${tag}: Home health is amber`, /tone-warning/.test(healthTile), healthTile || JSON.stringify(got.tiles));
+  check(`${tag}: the incident's row and its pulse are amber`, got.rowTitle === "Batteries low" && /tone-warning/.test(got.row) && /\bs-warning\b/.test(got.rowPulse), `${got.rowTitle} | ${got.row} | ${got.rowPulse}`);
+  await pg.close();
+}
+
+// QA r5 (real HA, 1920 wide): 'Low batteries' (info) and 'System health' (warning) both open: both rows amber (never one
+// red beside one amber), the hero's dot amber for "2 need attention".
+{
+  const pg = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  pg.on("pageerror", (e) => check("no page errors (low battery + system health)", false, e.message));
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=homeinc-lowbattery-sys`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(600);
+  const got = await pg.evaluate(() => {
+    const [hero, inc] = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const dot = hero.querySelector(".headline-block .pulse");
+    return {
+      dot: dot?.className ?? "",
+      label: dot?.getAttribute("aria-label") ?? "",
+      headline: hero.querySelector(".headline")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      rows: [...(inc?.querySelectorAll(".inc-row") ?? [])].map((r) => ({ title: r.querySelector(".inc-title")?.textContent?.trim(), cls: r.className, pulse: r.querySelector(".pulse")?.className ?? "" })),
+      tile: [...hero.querySelectorAll(".kpi")].find((k) => k.querySelector(".k-title")?.textContent?.trim() === "Open incidents")?.className ?? "",
+    };
+  });
+  check("two open (low battery + system health): both rows amber, their pulses amber", got.rows.length === 2 && got.rows.every((r) => /tone-warning/.test(r.cls) && /\bs-warning\b/.test(r.pulse)), JSON.stringify(got.rows));
+  check("…the hero's dot amber for '2 need attention' (never 'Problem')", /\bs-warning\b/.test(got.dot) && got.label === "Needs attention" && /2 need attention/.test(got.headline), `${got.dot} | ${got.label} | ${got.headline}`);
+  check("…Open incidents amber", /tone-warning/.test(got.tile) && !/tone-error/.test(got.tile), got.tile);
+  await pg.close();
 }
 
 // The colour is never the only cue: each state is said in the section too (Needs attention's badge and rows, the

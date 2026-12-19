@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cantCheckItems } from "../src/cant-check";
 import { homeWatch } from "../src/home-watch";
 import { strings } from "../src/i18n";
-import { baseFor, heroAllGood, heroDot, homeHealth, soonExpiries } from "../src/overview";
+import { baseFor, heroAllGood, heroDot, homeHealth, itemIncidents, soonExpiries } from "../src/overview";
+import { healthTone, incidentRowTone, incidentsTone, watchesToLook } from "../src/section-tone";
 import type { StatusPayload, WfEntry, WfMonitor, WfWatch } from "../src/types";
 
 const t = strings("en");
@@ -96,5 +97,117 @@ describe("the hero's dot and its words never disagree (0.7.1)", () => {
     expect(heroAllGood(ok!.b, host)).toBe(false);
     // No connection: grey.
     expect(heroDot(ok!.b, { host: false, cant: [], watched: true, available: false }).state).toBe("none");
+  });
+});
+
+// QA r8 (real HA): a low battery is a WatchFor incident with severity "info". The hero dot, the Open incidents tile,
+// the incident's row and its section header read the severity one way, as the integration's history bars do: missing
+// or "critical" is red; "warning", "info" (anything else) amber. Home health follows the same incident.
+describe("an incident's severity: red only when critical (or missing), one rule on every surface", () => {
+  // As the integration sends it (home mode): Device health failing with one low battery, its incident on the home's
+  // monitor, nobody acknowledged it.
+  const lowBattery = (severity: string | undefined): WfEntry =>
+    entry({
+      home: { state: "active", mode: "home", monitor_id: "mon-home" },
+      watches: [
+        W("alive", { kind: "preset" }),
+        W("device_health", {
+          kind: "preset",
+          state: "failing",
+          severity: "warning",
+          reason: "Low batteries (1): Kitchen motion sensor 4 %",
+          problems: 1,
+          check_names: ["Devices offline", "Batteries low", "Batteries critical"],
+        } as Partial<WfWatch>),
+      ],
+      incidents: [
+        {
+          id: 5104,
+          title: "Batteries low",
+          rule_name: "Batteries low",
+          monitor_id: "mon-home",
+          monitor_name: "Linden Cottage",
+          ...(severity === undefined ? {} : { severity }),
+          acknowledged: false,
+          started_at: ago(12),
+          reason: "Kitchen motion sensor 4 %",
+          url: "https://watchfor.io/dashboard/organization/incidents/5104",
+        },
+      ],
+    } as unknown as Partial<WfEntry>);
+
+  it.each([
+    ["critical", "critical", "red"],
+    ["warning", "warning", "amber"],
+    ["info (a low battery)", "info", "amber"],
+    ["missing (older data)", undefined, "red"],
+    ["empty", "", "red"],
+  ] as const)("%s → %s", (_name, severity, colour) => {
+    const b = baseFor({ entries: [lowBattery(severity)] }, { tags: [] }, t, "en", "en")!;
+    const red = colour === "red";
+    // The hero's dot and its screen-reader word.
+    const facts = { host: false, cant: cantCheckItems(b.items, NOW), watched: homeWatch(b.entries).state === "watched" };
+    const dot = heroDot(b, { ...facts, available: true });
+    expect(dot).toEqual({ state: red ? "problem" : "warning", ping: true });
+    expect(t.pulse[dot.state]).toBe(red ? "Problem" : "Needs attention");
+    expect(heroAllGood(b, facts)).toBe(false);
+    // The Open incidents tile (with its counts), the section's header icon, the incident's own row.
+    const open = { open: b.incidents.length, acked: 0 };
+    expect(incidentsTone(b.incidents, open)).toBe(red ? "error" : "warning");
+    expect(incidentsTone(b.incidents)).toBe(red ? "error" : "warning");
+    expect(b.incidents.map(incidentRowTone)).toEqual([red ? "error" : "warning"]);
+    // Home health: Device health (set to warn) turns red only with a critical incident nobody acknowledged.
+    const dh = b.items.find((i) => i.kind === "watches" && i.id === "device_health")!;
+    expect(dh.severity).toBe(red ? "problem" : "warning");
+    expect(itemIncidents(b, dh)!.critical).toBe(red);
+    expect(healthTone(homeHealth(b.items, { now: NOW }), { look: watchesToLook(b.items) })).toBe(red ? "error" : "warning");
+  });
+
+  it("real HA (r5): 'Low batteries' (info) and 'System health' (warning) open: both rows amber, the dot amber", () => {
+    const e = lowBattery("info");
+    e.watches = [
+      ...e.watches!,
+      W("system_health", { kind: "preset", state: "failing", severity: "warning", reason: "3 open repairs", problems: 3, check_names: ["System health"] } as Partial<WfWatch>),
+    ];
+    e.incidents = [
+      { ...e.incidents![0]!, title: "Low batteries", rule_name: "Batteries low" },
+      {
+        id: 5105,
+        title: "System health",
+        rule_name: "System health",
+        monitor_id: "mon-home",
+        monitor_name: "Linden Cottage",
+        severity: "warning",
+        acknowledged: false,
+        started_at: ago(30),
+        reason: "3 open repairs",
+        url: "https://watchfor.io/dashboard/organization/incidents/5105",
+      },
+    ] as WfEntry["incidents"];
+    const b = baseFor({ entries: [e] }, { tags: [] }, t, "en", "en")!;
+    // Newest first; never one red beside one amber.
+    expect(b.incidents.map((r) => [r.title, incidentRowTone(r)])).toEqual([
+      ["Low batteries", "warning"],
+      ["System health", "warning"],
+    ]);
+    const facts = { host: false, cant: cantCheckItems(b.items, NOW), watched: homeWatch(b.entries).state === "watched" };
+    const dot = heroDot(b, { ...facts, available: true });
+    expect(dot).toEqual({ state: "warning", ping: true });
+    expect(t.pulse[dot.state]).toBe("Needs attention");
+    expect(incidentsTone(b.incidents, { open: 2, acked: 0 })).toBe("warning");
+    // Two watches need attention, neither critical: amber, and named ("2 need attention").
+    expect(b.items.filter((i) => i.kind === "watches" && i.severity === "warning").map((i) => i.name).sort()).toEqual(["device_health", "system_health"]);
+    expect(b.items.some((i) => i.severity === "problem")).toBe(false);
+    expect(heroAllGood(b, facts)).toBe(false);
+  });
+
+  it("once acknowledged, any severity is blue (someone's on it), the dot calm", () => {
+    for (const severity of ["critical", "warning", "info", undefined]) {
+      const e = lowBattery(severity);
+      e.incidents = e.incidents!.map((x) => ({ ...x, acknowledged: true }));
+      const b = baseFor({ entries: [e] }, { tags: [] }, t, "en", "en")!;
+      expect(incidentsTone(b.incidents), String(severity)).toBe("work");
+      expect(b.incidents.map(incidentRowTone), String(severity)).toEqual(["work"]);
+    }
   });
 });

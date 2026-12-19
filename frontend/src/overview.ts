@@ -5,7 +5,7 @@ import { collectExpiries, isAliveWatch, monitorGroup, watchDetails, type Expiry,
 import { hostOf, withoutRepeatedCertificates, type CertItem } from "./hero-words";
 import type { Strings } from "./i18n";
 import { toMillis } from "./format";
-import { collectItems, itemIncident, needsAttention, newestUpdate, summarize, type Item, type Summary, type WatchItem } from "./model";
+import { collectItems, isCritical, itemIncident, needsAttention, newestUpdate, summarize, type Item, type Summary, type WatchItem } from "./model";
 import { buildIndex, matchingItemKeys, parseQuery, type Query, type SearchDoc } from "./search";
 import type { StatusPayload, WfEntry } from "./types";
 import type { KpiFilter } from "./viewstate";
@@ -122,10 +122,8 @@ export interface ItemIncidents {
   critical: boolean;
 }
 
-/** Critical unless WatchFor says "warning" (older data has no severity: red, as before). */
-export function isCritical(severity: string | null | undefined): boolean {
-  return severity !== "warning";
-}
+/** Red or amber from an incident's severity: missing or "critical" is red, anything else amber (see model.ts). */
+export { isCritical };
 
 export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncidents | null {
   const rows = base.incidents.filter((r) => r.source?.key === i.key);

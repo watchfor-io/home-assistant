@@ -233,6 +233,21 @@ export function resetGhosts(): void {
   notify();
 }
 
+/**
+ * Fired (bubbling, inside the host's shadow tree) the moment a choice is picked, before Home Assistant answers: a
+ * host can show the result at once (the Batteries view) and take it back if `done` says it failed.
+ */
+export const IGNORE_APPLY_EVENT = "watchfor-ignore-apply";
+
+export interface IgnoreApplyDetail {
+  entryId: string | null;
+  watchKey: string;
+  item: DetailItem;
+  choice: IgnoreChoice;
+  /** true once applied; false after an error (already said in a toast). */
+  done: Promise<boolean>;
+}
+
 /** Apply a choice; the line turns into its ghost (with Undo) on success. */
 export async function applyIgnore(
   node: HTMLElement,
@@ -244,12 +259,15 @@ export async function applyIgnore(
   t: Strings,
   index = 0,
 ): Promise<boolean> {
+  // The line may be gone by the time an error comes back (a host that shows the result at once re-renders it): the
+  // error is still said, from where the line was.
+  const root = node.getRootNode();
   try {
     const r = await setSettings(hass, entryId, choice.changes);
     addGhost({ watchKey, line: lineKey(x), entryId, text: choice.done, undo: r.undo ?? null, index });
     return true;
   } catch (err) {
-    toast(node, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
+    toast(node.isConnected ? node : root, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
     return false;
   }
 }
@@ -366,8 +384,12 @@ export class WatchforIgnore extends LitElement {
     if (!this.hass || !this.item || !this.t || this._busy) return;
     this._busy = true;
     this._menu()?.hidePopover?.();
+    const done = applyIgnore(this, this.hass, this.entryId, this.watchKey, this.item, c, this.t, this.index);
+    this.dispatchEvent(
+      new CustomEvent<IgnoreApplyDetail>(IGNORE_APPLY_EVENT, { bubbles: true, detail: { entryId: this.entryId, watchKey: this.watchKey, item: this.item, choice: c, done } }),
+    );
     try {
-      await applyIgnore(this, this.hass, this.entryId, this.watchKey, this.item, c, this.t, this.index);
+      await done;
     } finally {
       this._busy = false;
     }
