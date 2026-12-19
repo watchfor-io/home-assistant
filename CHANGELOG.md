@@ -12,19 +12,32 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   errors than usual**: "Tuya logged 312 errors in the last hour (usually
   about 4) — check its logs". Home Assistant counts error lines per
   integration (never their text) and learns what is usual for each over a
-  week; it says nothing during the first 3 days. It counts once an hour has
-  at least 20 errors and 5 times the usual, two hours in a row, and clears
-  after a calm hour. Ignore it for good, or until it calms down. In private
-  mode WatchFor only hears that the error log is spiking, never which
+  week; it says nothing until it has counted 3 days (again after Home
+  Assistant was off for days). It counts once an hour has at least 20
+  errors and 5 times the usual, two hours in a row, and clears after a calm
+  hour. A flood that goes on stays a problem (it is measured against the
+  week before it began, never against itself). Ignore it for good (say,
+  when that is its new normal), or until it calms down. In private mode
+  WatchFor only hears that the error log is spiking, never which
   integration.
 - **System health tells you when an app (an add-on, on Home Assistant OS or
-  Supervised) that should start at boot has been stopped for 10 minutes**:
+  Supervised) that should start at boot has been stopped for 20 minutes**:
   "The Mosquitto broker app is stopped (it should start at boot) — start it
-  in Settings › Apps", with Open app on the card. Never while a backup or an
-  update runs, or while Home Assistant starts. Ignore it for good, or until
-  it runs again. WatchFor hears an app's name only when it comes from the
-  official or community catalogue ("an app" otherwise); in private mode only
-  how many.
+  in Settings › Apps", with Open app on the card. An app a backup or an
+  update (of an app, Home Assistant or the OS) stops doesn't count, nor one
+  stopped while Home Assistant starts; an app already reported stays
+  reported through a backup or a settings change. Before an app is first
+  reported, WatchFor asks the Supervisor about it, so an app whose start
+  at boot you just switched off isn't reported. Ignore it for good, or
+  until it runs again.
+  WatchFor hears an app's name only when it comes from the official or
+  community catalogue ("an app" otherwise); in private mode only how many.
+
+### Fixed
+
+- Saving a setting on the dashboard (an Ignore, for one) no longer restarts
+  the wait before System health or Device health counts an integration that
+  fails to load.
 
 ## 0.7.1 — unreleased
 

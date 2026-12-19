@@ -13,8 +13,11 @@ total, the 50 busiest integrations of an hour plus "other"), kept in a store
 of its own. An integration (or the total) is a System health problem when
 it logged at least 20 errors in an hour and at least 5 times its own 7-day
 hourly median, two hours in a row; it clears when the last completed hour no
-longer does. Nothing is judged during the first 3 days (the baseline is
-being learned).
+longer does. A spike is measured against the week before it started: its
+own hours never become its usual, so a flood that lasts stays a problem
+(Ignore it, if that is its new normal). Nothing is judged while the week
+holds fewer than 3 days of counted hours (the baseline is being learned: a
+new install, or Home Assistant off for days).
 
 Ignore: for good, per integration, or until it calms down (released by
 itself once its last completed hour is below the rule again). The total
@@ -27,6 +30,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import logging
+import math
 import re
 import statistics
 import threading
@@ -62,7 +66,7 @@ MAX_DOMAINS: Final = 50
 MAX_LIVE_DOMAINS: Final = 200
 # The baseline: one week of hours.
 WINDOW_HOURS: Final = 7 * 24
-# Nothing is judged before the baseline has this many hours.
+# Nothing is judged before the week has this many hours counted.
 LEARN_HOURS: Final = 3 * 24
 # A spike: at least this many errors in an hour, and this many times the
 # usual (the median hour of the week before).
@@ -218,6 +222,13 @@ class Spike:
     since: datetime
 
 
+def _usual(value: object) -> float | None:
+    """A stored usual (errors an hour), or None when it isn't one."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if math.isfinite(value) and value >= 0 else None
+
+
 def round_half_up(value: float) -> int:
     """4.5 → 5 (never banker's rounding: "usually about 0" for 0.5)."""
     return int(value + 0.5)
@@ -238,10 +249,10 @@ class ErrorLog:
         self.ignored: set[str] = set(options.get(CONF_IGNORED_ERROR_LOGS) or [])
         self.snoozed: set[str] = set(options.get(CONF_SNOOZED_ERROR_LOGS) or [])
         self.hours: dict[int, Bucket] = {}
-        # The first hour counted (the baseline is learned for 3 days).
-        self.first: int | None = None
-        # Spiking now, and the hour each one started.
+        # Spiking now: the hour each one started, and its usual then (the
+        # week before; a spike's own hours never become its usual).
         self.active: dict[str, int] = {}
+        self.usuals: dict[str, float] = {}
         self.spikes: list[Spike] = []
         self._live_hour = 0
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -259,8 +270,6 @@ class ErrorLog:
         data = await self._store.async_load()
         self._restore(data if isinstance(data, Mapping) else {})
         self._loaded = True
-        if self.first is None:
-            self.first = self._live_hour
         self._prune()
         self._judge(self._live_hour - 1)
         logging.getLogger().addHandler(self.counter)
@@ -278,8 +287,6 @@ class ErrorLog:
         for raw_hour, raw in hours.items() if isinstance(hours, Mapping) else ():
             if str(raw_hour).isdigit() and (bucket := Bucket.from_dict(raw)):
                 self.hours[int(raw_hour)] = bucket
-        first = data.get("first")
-        self.first = first if isinstance(first, int) else None
         active = data.get("active")
         self.active = {
             str(token): since
@@ -287,14 +294,24 @@ class ErrorLog:
             if isinstance(since, int) and TOKEN_RE.fullmatch(str(token))
         }
         live = data.get("live")
-        if isinstance(live, Mapping) and isinstance(live.get("h"), int):
-            if (bucket := Bucket.from_dict(live)) is None:
-                return
+        if (
+            isinstance(live, Mapping)
+            and isinstance(live.get("h"), int)
+            and (bucket := Bucket.from_dict(live)) is not None
+        ):
             if live["h"] == self._live_hour:
                 # Stopped and started within the hour: it goes on counting.
                 self.counter.add(bucket.total, bucket.counts)
             elif live["h"] < self._live_hour:
                 self._keep(live["h"], bucket)
+        # Each spike's usual from before it started (none: from the hours kept).
+        usuals = data.get("usuals")
+        stored = usuals if isinstance(usuals, Mapping) else {}
+        self.usuals = {
+            token: usual
+            for token in self.active
+            if (usual := _usual(stored.get(token))) is not None
+        }
 
     @callback
     def stop(self) -> None:
@@ -321,9 +338,9 @@ class ErrorLog:
     def _data(self) -> dict[str, Any]:
         total, counts = self.counter.peek()
         return {
-            "first": self.first,
             "hours": {str(h): b.as_dict() for h, b in sorted(self.hours.items())},
             "active": dict(self.active),
+            "usuals": dict(self.usuals),
             "live": {"h": self._live_hour, **Bucket.trimmed(total, counts).as_dict()},
         }
 
@@ -371,21 +388,39 @@ class ErrorLog:
         ]
         return float(statistics.median(counts)) if counts else 0.0
 
-    def holds(self, token: str, hour: int) -> bool:
+    def baseline(self, token: str, hour: int) -> float:
+        """What ``hour`` is measured against (a spike: never its own hours).
+
+        The week before it; for a spike, its usual from the week before it
+        started.
+        """
+        if (since := self.active.get(token)) is None:
+            return self.usual(token, hour)
+        usual = self.usuals.get(token)
+        return self.usual(token, since) if usual is None else usual
+
+    def holds(self, token: str, hour: int, usual: float | None = None) -> bool:
         """At least 20 errors in that hour and at least 5× the usual."""
         count = self.count(token, hour)
         if count is None or count < SPIKE_MIN:
             return False
-        return count >= SPIKE_FACTOR * self.usual(token, hour)
+        if usual is None:
+            usual = self.baseline(token, hour)
+        return count >= SPIKE_FACTOR * usual
 
     def learning(self, hour: int) -> bool:
-        """The first 3 days: only observed."""
-        return self.first is None or hour - self.first < LEARN_HOURS
+        """Fewer than 3 days of hours counted in the week before: only observed.
+
+        Counted hours, not the time since the first one: after Home
+        Assistant was off for days, it learns again before it judges.
+        """
+        start = hour - WINDOW_HOURS
+        return sum(1 for h in self.hours if start <= h < hour) < LEARN_HOURS
 
     def _judge(self, last: int) -> None:
         """Spiking: two hours in a row to start, the last hour to go on."""
         if last not in self.hours or self.learning(last):
-            self.active = {}
+            self.active, self.usuals = {}, {}
         else:
             tokens = {
                 *self.hours[last].counts,
@@ -394,14 +429,22 @@ class ErrorLog:
                 TOTAL,
             } - {OTHER}
             active: dict[str, int] = {}
+            usuals: dict[str, float] = {}
             for token in sorted(tokens):
-                if not self.holds(token, last):
-                    continue
                 if token in self.active:
-                    active[token] = self.active[token]
-                elif self.holds(token, last - 1):
+                    # Going on: against its usual from before it started.
+                    if self.holds(token, last):
+                        active[token] = self.active[token]
+                        usuals[token] = self.baseline(token, last)
+                    continue
+                # Starting: both hours against the week before the first.
+                usual = self.usual(token, last - 1)
+                if self.holds(token, last, usual) and self.holds(
+                    token, last - 1, usual
+                ):
                     active[token] = last - 1
-            self.active = active
+                    usuals[token] = usual
+            self.active, self.usuals = active, usuals
         # "Until it calms down": its last hour is below the rule again.
         calm = sorted(
             t for t in self.snoozed if last in self.hours and not self.holds(t, last)
@@ -413,7 +456,7 @@ class ErrorLog:
             Spike(
                 token,
                 self.count(token, last) or 0,
-                round_half_up(self.usual(token, last)),
+                round_half_up(self.usuals[token]),
                 hour_start(since),
             )
             for token, since in self.active.items()

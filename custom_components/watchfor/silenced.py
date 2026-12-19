@@ -226,7 +226,12 @@ def silenced_payload(
     # 0.7.2, System health: integrations' error logs and apps, until they calm
     # down or run again, or for good.
     errors = runtime.heartbeats.errors
-    addons = runtime.heartbeats.addons
+    # The apps' own names, read once (not once per app).
+    app_names = (
+        runtime.heartbeats.addons.own_names()
+        if options.get(CONF_IGNORED_ADDONS) or options.get(CONF_SNOOZED_ADDONS)
+        else {}
+    )
     lang = describe.language(hass)
     for group, kind, prefix, field, action, until in (
         (
@@ -260,7 +265,9 @@ def silenced_payload(
                 group,
                 kind,
                 f"{prefix}:{key}",
-                errors.name_of(key, lang) if kind == "errors" else addons.name_of(key),
+                errors.name_of(key, lang)
+                if kind == "errors"
+                else app_names.get(key, key),
                 action,
                 id=key,
                 **({"until": until} if until else {}),
