@@ -3612,6 +3612,80 @@ _SYSTEM_PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
 for _lang, _forms in _SYSTEM_PLURALS.items():
     _PLURALS[_lang].update(_forms)
 
+# 0.7.2 QA: why an automatic backup failed, in words (Home Assistant's
+# backup event says a code: "upload_failed"). Codes it doesn't know, and its
+# "unknown_error" or "backup_manager_error", say no more than "failed".
+_BACKUP_REASON_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "backup_reason_upload_failed": "upload to a backup location failed",
+        "backup_reason_backup_agent_unreachable": "a backup location couldn't be reached",
+        "backup_reason_backup_agent_error": "a backup location reported an error",
+        "backup_reason_backup_reader_writer_error": "the backup couldn't be written",
+        "backup_reason_multiple_errors": "several errors",
+    },
+    "lt": {
+        "backup_reason_upload_failed": "nepavyko įkelti į atsarginių kopijų vietą",
+        "backup_reason_backup_agent_unreachable": "nepavyko pasiekti atsarginių kopijų vietos",
+        "backup_reason_backup_agent_error": "atsarginių kopijų vieta grąžino klaidą",
+        "backup_reason_backup_reader_writer_error": "nepavyko įrašyti kopijos",
+        "backup_reason_multiple_errors": "kelios klaidos",
+    },
+    "de": {
+        "backup_reason_upload_failed": "Hochladen an einen Sicherungsort fehlgeschlagen",
+        "backup_reason_backup_agent_unreachable": "ein Sicherungsort war nicht erreichbar",
+        "backup_reason_backup_agent_error": "ein Sicherungsort meldete einen Fehler",
+        "backup_reason_backup_reader_writer_error": "das Backup konnte nicht geschrieben werden",
+        "backup_reason_multiple_errors": "mehrere Fehler",
+    },
+    "nl": {
+        "backup_reason_upload_failed": "uploaden naar een back-uplocatie mislukt",
+        "backup_reason_backup_agent_unreachable": "een back-uplocatie was niet bereikbaar",
+        "backup_reason_backup_agent_error": "een back-uplocatie gaf een fout",
+        "backup_reason_backup_reader_writer_error": "de back-up kon niet worden geschreven",
+        "backup_reason_multiple_errors": "meerdere fouten",
+    },
+    "fr": {
+        "backup_reason_upload_failed": "l'envoi vers un emplacement de sauvegarde a échoué",
+        "backup_reason_backup_agent_unreachable": "un emplacement de sauvegarde était injoignable",
+        "backup_reason_backup_agent_error": "un emplacement de sauvegarde a signalé une erreur",
+        "backup_reason_backup_reader_writer_error": "la sauvegarde n'a pas pu être écrite",
+        "backup_reason_multiple_errors": "plusieurs erreurs",
+    },
+    "pl": {
+        "backup_reason_upload_failed": "przesyłanie do lokalizacji kopii nie powiodło się",
+        "backup_reason_backup_agent_unreachable": "lokalizacja kopii była nieosiągalna",
+        "backup_reason_backup_agent_error": "lokalizacja kopii zgłosiła błąd",
+        "backup_reason_backup_reader_writer_error": "nie udało się zapisać kopii",
+        "backup_reason_multiple_errors": "kilka błędów",
+    },
+    "es": {
+        "backup_reason_upload_failed": "falló la subida a una ubicación de copias",
+        "backup_reason_backup_agent_unreachable": "no se pudo acceder a una ubicación de copias",
+        "backup_reason_backup_agent_error": "una ubicación de copias devolvió un error",
+        "backup_reason_backup_reader_writer_error": "no se pudo escribir la copia",
+        "backup_reason_multiple_errors": "varios errores",
+    },
+    "pt": {
+        "backup_reason_upload_failed": "falhou o envio para um local de cópias",
+        "backup_reason_backup_agent_unreachable": "não foi possível aceder a um local de cópias",
+        "backup_reason_backup_agent_error": "um local de cópias devolveu um erro",
+        "backup_reason_backup_reader_writer_error": "não foi possível gravar a cópia",
+        "backup_reason_multiple_errors": "vários erros",
+    },
+    "pt-BR": {
+        "backup_reason_upload_failed": "falhou o envio para um local de backup",
+        "backup_reason_backup_agent_unreachable": "não foi possível acessar um local de backup",
+        "backup_reason_backup_agent_error": "um local de backup retornou um erro",
+        "backup_reason_backup_reader_writer_error": "não foi possível gravar o backup",
+        "backup_reason_multiple_errors": "vários erros",
+    },
+}
+for _lang, _texts in _BACKUP_REASON_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+BACKUP_REASONS: Final = tuple(
+    k.removeprefix("backup_reason_") for k in _BACKUP_REASON_TEXTS["en"]
+)
+
 # 0.7.2: a watch whose sensors a Zigbee coordinator that can't speak hides
 # ("Zigbee2MQTT Bridge offline: sensor not checked"): never "sensors gone".
 _ZIGBEE_HOLD_TEXTS: Final[dict[str, dict[str, str]]] = {

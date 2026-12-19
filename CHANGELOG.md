@@ -88,6 +88,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Assistant's language. Its incidents are matched by the check they belong
   to, not by their name; so are the WatchFor incident events your
   automations get.
+- **A failed automatic backup says why in words**: "Automatic backup
+  failed: upload to a backup location failed", in your language, instead
+  of Home Assistant's code ("upload_failed"), on the dashboard and in
+  WatchFor's incident. A reason Home Assistant gives no more detail on
+  ("unknown_error") says "Automatic backup failed".
 
 ## 0.7.1 — unreleased
 

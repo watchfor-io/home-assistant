@@ -711,9 +711,17 @@ class BackupEvaluator(Evaluator):
                 and event_at is not None
                 and (last_success is None or event_at > last_success)
             ):
+                # 0.7.2 QA: Home Assistant's reason in words ("upload to a
+                # backup location failed"), never its code ("upload_failed",
+                # which reached WatchFor's incidents); one it doesn't say in
+                # words: "failed" alone.
                 reason = state.attributes.get("failed_reason")
-                if reason:
-                    msg = describe.text(self.lang, "backup_failed", reason=reason)
+                if reason in describe.BACKUP_REASONS:
+                    msg = describe.text(
+                        self.lang,
+                        "backup_failed",
+                        reason=describe.text(self.lang, f"backup_reason_{reason}"),
+                    )
                 else:
                     msg = describe.text(self.lang, "backup_failed_noreason")
                 return WatchResult(
