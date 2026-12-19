@@ -27,6 +27,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from . import describe
+from .addons import CONF_IGNORED_ADDONS, CONF_SNOOZED_ADDONS, UNTIL_RUNNING
 from .cant_check import CONF_IGNORED_SENSORS, CONF_SNOOZED_SENSORS
 from .const import (
     CONF_EXCLUDE_CONFIG_ENTRIES,
@@ -39,6 +41,7 @@ from .const import (
     PRESET_DEVICE_HEALTH,
 )
 from .describe import entity_name
+from .errorlog import CONF_IGNORED_ERROR_LOGS, CONF_SNOOZED_ERROR_LOGS, UNTIL_CALM
 from .watches import CustomEvaluator, DeviceHealthEvaluator, entry_display_name
 
 if TYPE_CHECKING:
@@ -220,6 +223,48 @@ def silenced_payload(
             "unignore_sensor",
             id=entity_id,
         )
+    # 0.7.2, System health: integrations' error logs and apps, until they calm
+    # down or run again, or for good.
+    errors = runtime.heartbeats.errors
+    addons = runtime.heartbeats.addons
+    lang = describe.language(hass)
+    for group, kind, prefix, field, action, until in (
+        (
+            GROUP_MUTED,
+            "errors",
+            "snr",
+            CONF_SNOOZED_ERROR_LOGS,
+            "unsnooze_error_log",
+            UNTIL_CALM,
+        ),
+        (
+            GROUP_IGNORED,
+            "errors",
+            "exr",
+            CONF_IGNORED_ERROR_LOGS,
+            "unignore_error_log",
+            None,
+        ),
+        (
+            GROUP_MUTED,
+            "addon",
+            "sna",
+            CONF_SNOOZED_ADDONS,
+            "unsnooze_addon",
+            UNTIL_RUNNING,
+        ),
+        (GROUP_IGNORED, "addon", "exa", CONF_IGNORED_ADDONS, "unignore_addon", None),
+    ):
+        for key in options.get(field) or []:
+            row(
+                group,
+                kind,
+                f"{prefix}:{key}",
+                errors.name_of(key, lang) if kind == "errors" else addons.name_of(key),
+                action,
+                id=key,
+                **({"until": until} if until else {}),
+            )
     for entry_id in options.get(CONF_EXCLUDE_CONFIG_ENTRIES) or []:
         row(
             GROUP_IGNORED,

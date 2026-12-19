@@ -76,7 +76,7 @@ export interface WfHost {
 
 /** One concrete problem behind a watch (requested, FRONTEND-NOTES §9; the card falls back to parsing `reason`). */
 export interface WfWatchItem {
-  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | "restarts" | string | null;
+  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | "restarts" | "error_spike" | "addon_stopped" | string | null;
   name: string;
   since?: string | number | null;
   value?: number | string | null;
@@ -101,6 +101,8 @@ export interface WfWatchItem {
   device_ids?: string[] | null;
   /** An mdi icon for the row (0.7: System health's recorder, restarts, reboot-required rows). */
   icon?: string | null;
+  /** 0.7.2, "error_spike" / "addon_stopped": what its Ignore names (an integration's error log, an app's slug). */
+  key?: string | null;
 }
 
 /** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */
@@ -371,9 +373,11 @@ export interface WfSilencedRow {
   key: string;
   name: string;
   /** unsnooze_device | unsnooze_battery | include_device | include_entity | count_media_device | pick,
-   *  0.6.5: unsnooze_config_entry | include_config_entry (an integration). */
+   *  0.6.5: unsnooze_config_entry | include_config_entry (an integration),
+   *  0.7.2: unsnooze_error_log | unignore_error_log ("errors"), unsnooze_addon | unignore_addon ("addon"). */
   action: string;
-  /** 0.6.5, an integration muted for a while: "until_loaded" (until it works again) or when it ends. */
+  /** 0.6.5, an integration muted for a while: "until_loaded" (until it works again) or when it ends;
+   *  0.7.2: "until_calm" (an error log), "until_running" (an app). */
   until?: string | null;
   id?: string | null;
   watch?: string | null;

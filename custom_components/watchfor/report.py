@@ -19,6 +19,10 @@ from homeassistant.helpers import (
     entity_registry as er,
 )
 
+# 0.7.2, System health's error spikes and stopped apps (private mode's kinds
+# too, contract §2.6a): the contract module's words.
+from .home_report import KIND_ADDON_STOPPED, KIND_ERROR_SPIKE
+
 MAX_FIELD: Final = 200
 
 KIND_DEVICE: Final = "device_offline"
@@ -145,6 +149,12 @@ class ReportItem:
     detail: str | None = None
     # ... and the devices it backs ("Open device").
     device_ids: tuple[str, ...] = ()
+    # 0.7.2: what WatchFor gets instead of ``name`` (an app outside the
+    # public catalogue is "An app"; None: the name as it is).
+    report_name: str | None = None
+    # For the card only (0.7.2): what its Ignore names (an integration's
+    # error log, an app's slug).
+    key: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Compact JSON object (no empty fields, strings clipped)."""
@@ -257,6 +267,28 @@ def entity_item(
     )
 
 
+def private_system_rows(rows: Iterable[ReportItem]) -> list[ReportItem]:
+    """Private mode (0.7.2): System health's new rows by kind, nothing more.
+
+    Error spikes are one row (totals only, never per integration); each
+    stopped app a row of its own (a count). Their state is "Problem":
+    WatchFor names them by kind ("Error log", "App", contract §2.6a).
+    """
+    out: list[ReportItem] = []
+    spike = False
+    for item in rows:
+        if item.kind == KIND_ERROR_SPIKE:
+            if spike:
+                continue
+            spike = True
+        out.append(
+            ReportItem(kind=item.kind, ok=item.ok, name="", state="Problem")
+            if item.kind in (KIND_ERROR_SPIKE, KIND_ADDON_STOPPED)
+            else item
+        )
+    return out
+
+
 def private_item(*, kind: str, ok: bool, name: str) -> ReportItem:
     """A person, phone or location sensor: only its name and the outcome."""
     return ReportItem(kind=kind, ok=ok, name=name)
@@ -274,6 +306,8 @@ CARD_KINDS: Final = {
     KIND_COORDINATOR: "coordinator",
     KIND_REMOVED: "removed",
     KIND_RESTARTS: "restarts",
+    KIND_ERROR_SPIKE: "error_spike",
+    KIND_ADDON_STOPPED: "addon_stopped",
 }
 MAX_CARD_ITEMS: Final = 100
 
@@ -313,6 +347,7 @@ def card_items(items: Iterable[ReportItem]) -> list[dict[str, Any]]:
                 "entry_state": item.entry_state,
                 "detail": item.detail[: MAX_FIELD * 2] if item.detail else None,
                 "device_ids": list(item.device_ids[:20]) or None,
+                "key": item.key,
             }.items()
             if value is not None
         }

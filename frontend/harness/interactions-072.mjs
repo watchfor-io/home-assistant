@@ -1,0 +1,239 @@
+// 0.7.2 in a real browser (mock hass): System health's two new rows. An integration logging far more errors than usual
+// ("Tuya · 312 errors in the last hour · Usually about 4 — check its logs") and an app (Home Assistant 2026's add-on)
+// that should run but is stopped ("Mosquitto broker · Stopped · It should start at boot — start it in Settings ›
+// Apps"). Their own words in the headline, the tiles and the dialog; Open app goes to the app's page inside Home
+// Assistant; Ignore (until it calms down / runs again, or for good) from the mouse and the keyboard, each with Undo;
+// Ignored & paused lists them with their way back; users who aren't admins get neither button. EN, LT and DE at
+// 1440/1280/768/390: nothing cut off, nothing sticking out.
+import { chromium } from "@playwright/test";
+import { serve } from "./serve.mjs";
+
+const server = await serve(0);
+const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
+const browser = await chromium.launch();
+let failed = 0;
+const check = (name, ok, extra = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? ` — ${extra}` : ""}`);
+  if (!ok) failed++;
+};
+const open = async (q, viewport = { width: 1440, height: 1000 }) => {
+  const pg = await browser.newPage({ viewport });
+  pg.on("pageerror", (e) => check(`no page errors (${q})`, false, e.message));
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=allok&${q}`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(700);
+  return pg;
+};
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
+const text = async (loc) => ((await loc.textContent()) ?? "").replace(/\s+/g, " ").trim();
+const sent = (pg) => pg.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
+const sysRow = (pg) => card(pg, 2).locator(".att-row", { hasText: /System health|Sistemos būklė|Systemzustand/ }).first();
+const openDialog = async (pg) => {
+  await card(pg, 2).locator('button.wtile[data-watch="system_health"]').click();
+  await pg.waitForTimeout(400);
+  return card(pg, 2).locator("watchfor-detail");
+};
+const deepActive = (pg) =>
+  pg.evaluate(() => {
+    let a = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    return a ? { cls: String(a.className), label: a.getAttribute("aria-label"), text: a.textContent?.trim() ?? "", visible: a.matches(":focus-visible") } : null;
+  });
+
+// ---------------------------------------------------------------- the words, everywhere
+{
+  const pg = await open("sys072=1");
+  const head = await text(card(pg, 0).locator(".headline"));
+  check("the headline: System health — 2 error spikes · 2 apps stopped", head.endsWith("System health — 2 error spikes · 2 apps stopped"), head);
+  const tile = await text(card(pg, 2).locator('button.wtile[data-watch="system_health"] .ws'));
+  check("System health's tile: 2 error spikes · 2 apps stopped (never '4 problems')", tile === "2 error spikes · 2 apps stopped", tile);
+  const kpi = await text(card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" }).locator(".k-sub"));
+  check("the Home health tile's line too", kpi === "System health: 2 error spikes · 2 apps stopped", kpi);
+  const att = sysRow(pg);
+  check("Needs attention: the same words", (await text(att.locator(".att-sum"))) === "2 error spikes · 2 apps stopped", await text(att.locator(".att-sum")));
+  const list = att.locator(".dev-list li.said");
+  check("…four rows, each what and what to do under its name", (await list.count()) === 4, String(await list.count()));
+  const first = await text(list.first());
+  check("…'Tuya · 312 errors in the last hour · Usually about 4 — check its logs'", first === "Tuya312 errors in the last hour · Usually about 4 — check its logs", first);
+  const app = await text(list.nth(2));
+  check("…'Mosquitto broker · Stopped · It should start at boot — start it in Settings › Apps'", app === "Mosquitto broker" + "Stopped · It should start at boot — start it in Settings › Apps", app);
+
+  // The dialog.
+  const det = await openDialog(pg);
+  const heading = await text(det.locator("h3").first());
+  check("the dialog: What's wrong · 2 error spikes · 2 apps stopped", heading === "What's wrong · 2 error spikes · 2 apps stopped", heading);
+  const rows = det.locator("ul.items li.said");
+  const flat = (await rows.allTextContents()).map((r) => r.replace(/\s+/g, " ").trim());
+  check("…Tuya: 312 errors in the last hour, usually about 4", flat[0] === "Tuya 312 errors in the last hour Usually about 4 — check its logs", flat[0]);
+  check("…Integration setup: usually none", flat[1] === "Integration setup 40 errors in the last hour Usually none — check its logs", flat[1]);
+  check("…Grandma's tracker: Stopped with an error (its own name stays in Home Assistant)", flat[3] === "Grandma's location tracker Stopped with an error It should start at boot — start it in Settings › Apps", flat[3]);
+  check("…each an Ignore (admins)", (await det.locator("li.said watchfor-ignore button.ign").count()) === 4);
+  const openApp = det.locator("li.said a.icon-btn");
+  check("…the apps an Open app, by name for a screen reader", (await openApp.count()) === 2 && (await det.getByRole("link", { name: "Open app: Mosquitto broker" }).count()) === 1);
+  check("…to the app's own page in Settings › Apps", (await openApp.first().getAttribute("href")) === "/config/app/core_mosquitto/info", await openApp.first().getAttribute("href"));
+  await openApp.first().click();
+  await pg.waitForTimeout(200);
+  check("…inside Home Assistant (no new tab), the dialog closed", (await pg.evaluate(() => location.pathname)) === "/config/app/core_mosquitto/info" && (await card(pg, 2).locator("watchfor-detail dialog[open]").count()) === 0, await pg.evaluate(() => location.pathname));
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- Ignore from the dialog, by keyboard, and Undo
+{
+  const pg = await open("sys072=1");
+  const det = await openDialog(pg);
+  const ign = det.locator("li.said").first().locator("watchfor-ignore button.ign");
+  check("Ignore is named for its row", (await ign.getAttribute("aria-label")) === "Ignore: Tuya" && (await ign.getAttribute("aria-haspopup")) === "menu");
+  // Keyboard: Tab until Tuya's Ignore has focus (a visible focus ring: from the keyboard).
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i++) {
+    await pg.keyboard.press("Tab");
+    const a = await deepActive(pg);
+    reached = a?.label === "Ignore: Tuya";
+    if (reached) check("…reached with Tab, the ring from the keyboard (focus-visible)", a.visible === true, JSON.stringify(a));
+  }
+  check("…Tab reaches it", reached);
+  await pg.keyboard.press("Enter");
+  await pg.waitForTimeout(250);
+  const menu = det.locator("li.said").first().locator("watchfor-ignore .menu");
+  const items = (await menu.locator("[role=menuitem]").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(
+    "…its menu: until it calms down, for good",
+    items[0] === "Until it calms downCounts again once its errors are back to normal" && items[1] === "For goodCount it again from Ignored & paused",
+    items.join(" | "),
+  );
+  const active = await deepActive(pg);
+  check("…the first choice has focus", active?.text?.startsWith("Until it calms down"), JSON.stringify(active));
+  await pg.keyboard.press("ArrowDown");
+  await pg.keyboard.press("ArrowUp");
+  await pg.keyboard.press("Enter");
+  await pg.waitForTimeout(500);
+  const changes = await sent(pg);
+  check("…sends 'until it calms down' for Tuya's error log", JSON.stringify(changes.at(-1)) === JSON.stringify({ snooze_error_log: "tuya" }), JSON.stringify(changes));
+  await pg.waitForTimeout(800);
+  const ghost = det.locator("li.ghost");
+  check("…the line says so, with Undo", (await ghost.count()) === 1 && (await text(ghost.locator(".ghost-t"))) === "Tuya — ignored until it calms down", await text(ghost));
+  check("…the heading counts one spike now", (await text(det.locator("h3").first())) === "What's wrong · 1 error spike · 2 apps stopped", await text(det.locator("h3").first()));
+  await ghost.getByRole("button", { name: "Undo" }).click();
+  await pg.waitForTimeout(1000);
+  check("Undo: sent back", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unsnooze_error_log: "tuya" }), JSON.stringify(await sent(pg)));
+  check("…and the row is back", (await det.locator("li.said", { hasText: "Tuya" }).count()) === 1);
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- an app ignored for good from Needs attention
+{
+  const pg = await open("sys072=1");
+  const row = sysRow(pg).locator(".dev-list li.said", { hasText: "Grandma" });
+  await row.hover();
+  await row.getByRole("button", { name: "Ignore: Grandma's location tracker" }).click();
+  await pg.waitForTimeout(250);
+  const items = (await row.locator("[role=menuitem]").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+  check("an app's menu: until it runs again, for good", items[0] === "Until it runs againCounts again once it's running" && items[1]?.startsWith("For good"), items.join(" | "));
+  await row.locator('[data-choice="addon_good"]').click();
+  await pg.waitForTimeout(500);
+  check("…sends 'for good' for the app's slug", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ ignore_addon: "local_grandma_tracker" }));
+  await pg.waitForTimeout(800);
+  const ghost = sysRow(pg).locator(".dev-list li.ghost");
+  check("…'— not counted any more', with Undo", (await text(ghost.locator(".ghost-t"))) === "Grandma's location tracker — not counted any more" && (await ghost.getByRole("button", { name: "Undo" }).count()) === 1, await text(ghost));
+  check("…the summary counts one app now", (await text(sysRow(pg).locator(".att-sum"))) === "2 error spikes · 1 app stopped", await text(sysRow(pg).locator(".att-sum")));
+  // Open app here too (admins), inside Home Assistant.
+  const link = sysRow(pg).getByRole("link", { name: "Open app: Mosquitto broker" });
+  check("…Open app beside the app in the list", (await link.getAttribute("href")) === "/config/app/core_mosquitto/info");
+  await link.click();
+  await pg.waitForTimeout(150);
+  check("…inside Home Assistant", (await pg.evaluate(() => location.pathname)) === "/config/app/core_mosquitto/info");
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- Ignored & paused
+{
+  const pg = await open("sys072=1");
+  await card(pg, 2).locator(".pf-sil").getByRole("button", { name: "Review" }).click();
+  await pg.waitForTimeout(400);
+  const dlg = card(pg, 2).locator("dialog[open]").last();
+  const zha = dlg.locator("li.sil-row", { hasText: "Zigbee Home Automation" });
+  check("an error log muted: 'until it calms down'", /^until it calms down · /.test(await text(zha.locator(".sil-side"))), await text(zha.locator(".sil-side")));
+  const frigate = dlg.locator("li.sil-row", { hasText: "Frigate" });
+  check("an app ignored for good: by whom", (await text(frigate.locator(".sil-side"))).endsWith("by Anna"), await text(frigate.locator(".sil-side")));
+  await zha.getByRole("button", { name: "Stop ignoring" }).click();
+  await pg.waitForTimeout(400);
+  check("…Stop ignoring sends its way back", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unsnooze_error_log: "zha" }), JSON.stringify(await sent(pg)));
+  await frigate.getByRole("button", { name: "Count it again" }).click();
+  await pg.waitForTimeout(400);
+  check("…Count it again too", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unignore_addon: "local_frigate" }), JSON.stringify(await sent(pg)));
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- not an admin: neither button
+{
+  const pg = await open("sys072=1&admin=0");
+  const det = await openDialog(pg);
+  check("a user who isn't an admin reads the rows", (await det.locator("li.said").count()) === 4);
+  check("…without Ignore or Open app", (await det.locator("li.said watchfor-ignore button.ign, li.said a.icon-btn").count()) === 0);
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- Lithuanian and German
+for (const [lang, head, first, app] of [
+  ["lt", "Sistemos būklė — 2 klaidų šuoliai · 2 programėlės sustabdytos", "Tuya 312 klaidų per paskutinę valandą Paprastai apie 4 – patikrinkite žurnalą", "Mosquitto broker Sustabdyta Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės"],
+  ["de", "Systemzustand — 2 Fehlerspitzen · 2 Apps gestoppt", "Tuya 312 Fehler in der letzten Stunde Sonst etwa 4 – prüfe die Protokolle", "Mosquitto broker Gestoppt Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps"],
+]) {
+  const pg = await open(`sys072=1&lang=${lang}`);
+  const h = await text(card(pg, 0).locator(".headline"));
+  check(`${lang}: the headline in its language`, h.endsWith(head), h);
+  const det = await openDialog(pg);
+  const flat = (await det.locator("ul.items li.said").allTextContents()).map((r) => r.replace(/\s+/g, " ").trim());
+  check(`${lang}: an error spike in Home Assistant's words`, flat[0] === first, flat[0]);
+  check(`${lang}: an app too`, flat[2] === app, flat[2]);
+  await det.locator("li.said").first().hover();
+  await det.locator("li.said").first().locator("watchfor-ignore button.ign").click();
+  await pg.waitForTimeout(250);
+  const menu = (await det.locator("li.said").first().locator("[role=menuitem] .mt").allTextContents()).join(" | ");
+  check(`${lang}: Ignore's choices in its language`, menu === (lang === "lt" ? "Kol nurims | Visam laikui" : "Bis es sich beruhigt | Dauerhaft"), menu);
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- nothing cut off, nothing sticking out
+for (const lang of ["en", "lt", "de"]) {
+  for (const width of [1440, 1280, 768, 390]) {
+    for (const where of ["list", "dialog"]) {
+      const pg = await open(`sys072=long&lang=${lang}`, { width, height: 1000 });
+      if (where === "dialog") await openDialog(pg);
+      const bad = await pg.evaluate((dialog) => {
+        const all = [];
+        const walk = (root) => {
+          for (const el of root.querySelectorAll("*")) {
+            all.push(el);
+            if (el.shadowRoot) walk(el.shadowRoot);
+          }
+        };
+        walk(document);
+        const rows = all.filter((el) => el.matches(dialog ? "watchfor-detail li.said, ul.items > li.said" : ".dev-list > li.said") && el.getBoundingClientRect().width);
+        const out = [];
+        for (const row of rows) {
+          const r = row.getBoundingClientRect();
+          for (const el of row.querySelectorAll(".n, .s, .d, .dn, .dsub, a.icon-btn, watchfor-ignore")) {
+            const e = el.getBoundingClientRect();
+            if (!e.width) continue;
+            const cs = getComputedStyle(el);
+            const cut =
+              cs.textOverflow === "ellipsis" ||
+              (cs.webkitLineClamp && cs.webkitLineClamp !== "none") ||
+              (el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== "visible") ||
+              e.right > r.right + 1 ||
+              e.left < r.left - 1;
+            if (cut) out.push(`${el.className || el.tagName}: ${Math.round(e.right - r.right)} px`);
+          }
+        }
+        return { rows: rows.length, out };
+      }, where === "dialog");
+      check(`${lang}/${width}/${where}: the rows fit, nothing cut off`, bad.rows === 4 && bad.out.length === 0, `${bad.rows} rows; ${bad.out.slice(0, 4).join("; ")}`);
+      await pg.close();
+    }
+  }
+}
+
+await browser.close();
+server.close();
+console.log(failed ? `${failed} FAILED` : "all passed");
+process.exitCode = failed ? 1 : 0;
