@@ -59,6 +59,7 @@ from .const import (
     PLATFORMS,
     SIGNAL_STATUS_UPDATED,
     USER_AGENT,
+    legacy_monitor_ids,
 )
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
 from .dashboard import async_remove_dashboard, async_sync_dashboard
@@ -70,7 +71,7 @@ from .gone import (
     NEW_SENSOR_ISSUE_PREFIX,
     WAITING_ISSUE_PREFIX,
 )
-from .heartbeats import HeartbeatManager, async_delete_monitors, async_instance_tag
+from .heartbeats import HeartbeatManager, async_delete_monitors
 from .home import (
     ISSUE_HOME_BLOCKED,
     ISSUE_HOMES_UNAVAILABLE,
@@ -218,9 +219,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         ) from err
 
     coordinator = WatchForCoordinator(hass, entry, client)
-    # Before the first read: this install's old per-watch monitors are known
-    # by their tag and never become devices (0.7).
-    coordinator.instance_tag = await async_instance_tag(hass)
     coordinator.seed_known_devices()
     fresh: set[str] = hass.data.get(DATA_FRESH_SETUP, set())
     if entry.unique_id in fresh:
@@ -368,6 +366,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     home = entry.data.get(CONF_HOME) or {}
     home_id = str(home.get("id") or "")
     outside = [str(m) for m in entry.data.get(CONF_OUTSIDE_MONITORS) or []]
+    if not home_id:
+        # No home (Homes not available, or removed in WatchFor): 0.6's
+        # monitors per watch would never be pinged again and alert, so they
+        # go (or pause) with the entry, as in 0.6.x.
+        outside += [m for m in legacy_monitor_ids(entry.data) if m not in outside]
     if not outside and not home_id:
         return
     mode = entry.options.get(CONF_REMOVE_MODE, "delete")

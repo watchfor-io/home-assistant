@@ -24,6 +24,7 @@ from .const import (
     CONF_HOME,
     CONF_WATCHES,
     DOMAIN,
+    REAUTH_HOME,
     SIGNAL_STATUS_UPDATED,
     markdown_text,
 )
@@ -748,8 +749,16 @@ class ReconnectFlow(RepairsFlow):
                 data_schema=probatio.Schema({}),
                 description_placeholders={"organization": markdown_text(entry.title)},
             )
-        entry.async_start_reauth(self.hass)
-        return self.async_create_entry(data={})
+        # Home Assistant's re-authentication, worded for this (never
+        # "expired"); this note stays until the home is added. Where it
+        # waits is said, never "repaired".
+        entry.async_start_reauth(self.hass, data={**entry.data, REAUTH_HOME: True})
+        return self.async_abort(
+            reason="reconnect_started",
+            description_placeholders={
+                "url": f"/config/integrations/integration/{DOMAIN}"
+            },
+        )
 
 
 def _finish(flow: RepairsFlow, fixes: list[Fix], who: str) -> RepairsFlowResult:

@@ -425,6 +425,7 @@ export const fr: Strings = {
   kpiHaDown: "Injoignable",
   kpiHaNone: "Non surveillé",
   kpiHaSub: "surveillé de l'extérieur",
+  kpiHaRemoved: "cette maison a été retirée de WatchFor",
   kpiHealth: "Santé de la maison",
   kpiHealthOk: (ok, total) => `${ok} sur ${total} OK`,
   kpiMonitors: "Moniteurs",

@@ -157,6 +157,22 @@
           "access_home_only": "Acceso mínimo: Home Assistant solo cambia esta casa. Reconoce incidentes y pausa monitores en WatchFor.",
           "access_read": "Tus monitores en Home Assistant, pero ninguna casa en WatchFor: nada vigila esta casa desde fuera."
         }
+      },
+      "homes_unavailable": {
+        "title": "WatchFor Homes aún no está disponible",
+        "description": "WatchFor Homes aún no está disponible para {organization}: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas.\n\nPuedes terminar la configuración ahora: Home Assistant pregunta a WatchFor una vez al día y añade esta casa cuando Homes esté disponible."
+      },
+      "home_refused": {
+        "title": "WatchFor no puede añadir esta casa",
+        "description": "WatchFor se negó a añadir esta casa: {reason}\n\nPasa con el inicio de sesión de un miembro que no es propietario ni administrador, una clave de solo lectura o una clave «solo esta casa» creada para otro Home Assistant.",
+        "menu_options": {
+          "refused_finish": "Terminar sin casa (Ajustes › Reparaciones ofrece volver a conectar)",
+          "refused_back": "Volver y conectar como propietario o administrador"
+        }
+      },
+      "reauth_home": {
+        "title": "Vuelve a conectar para que WatchFor pueda añadir esta casa",
+        "description": "WatchFor se negó a añadir la casa de {organization}: {reason}\n\nInicia sesión de nuevo como propietario o administrador de la organización, o pega una clave de lectura + escritura. Mientras tanto, tus vigilancias siguen funcionando en Home Assistant."
       }
     },
     "progress": {
@@ -168,8 +184,7 @@
       "invalid_auth": "Esa clave no funciona. Comprueba que has copiado la clave completa y que no se ha revocado.",
       "cannot_connect": "No se puede conectar con WatchFor. Comprueba la conexión a internet de Home Assistant y vuelve a intentarlo.",
       "unknown": "Algo ha fallado de forma inesperada. Vuelve a intentarlo.",
-      "homes_busy": "WatchFor está ocupado ahora mismo (demasiadas solicitudes). Espera un momento y pulsa Enviar de nuevo: no se configuró nada dos veces.",
-      "home_refused": "WatchFor se negó a añadir esta casa: este inicio de sesión o esta clave no pueden añadir casas (un miembro que no es propietario ni administrador, una clave de solo lectura o una clave «solo esta casa» creada para otro Home Assistant). Inicia sesión como propietario o administrador, o usa una clave nueva."
+      "homes_busy": "WatchFor está ocupado ahora mismo (demasiadas solicitudes). Espera un momento y pulsa Enviar de nuevo: no se configuró nada dos veces."
     },
     "abort": {
       "already_configured": "Esta organización de WatchFor ya está conectada.",
@@ -195,8 +210,9 @@
       "created_home_more": "WatchFor ahora vigila **{home}** como una sola casa: una conexión y un informe para todas las vigilancias. [Abrir la casa en WatchFor]({home_url}).\n\nTambién se creó:\n{created}\n\nLas alertas las envía el propio WatchFor, así que llegan aunque en casa se corte la luz o internet. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
       "created_home": "WatchFor ahora vigila **{home}** como una sola casa: una conexión y un informe para todas las vigilancias. [Abrir la casa en WatchFor]({home_url}).\n\nLas alertas las envía el propio WatchFor, así que llegan aunque en casa se corte la luz o internet. [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
       "created_home_paused": "**{home}** está en WatchFor, pero la casa está **en pausa** allí: no sale ninguna alerta hasta que la reanudes ([abrir la casa]({home_url})). Hasta entonces te lo recuerda Ajustes › Reparaciones.\n\n[Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
-      "created_no_home": "WatchFor Homes aún no está disponible para tu organización, así que WatchFor no te avisará de estas vigilancias. Quédate en 0.6.x hasta entonces: 0.7.0 detiene los monitores antiguos de cada vigilancia y empezarían a alertar. Una nota en Ajustes › Reparaciones te dirá cuándo cambia.\n\nTambién se creó:\n{created}\n\n[Abrir WatchFor]({dashboard_url}). [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
-      "created_read_only": "Tus monitores de WatchFor ya están en Home Assistant. Con una conexión de solo lectura, WatchFor no vigila esta casa desde fuera.\n\n[Abrir WatchFor]({dashboard_url}). [Qué sale de tu casa]({privacy_url}).\n\nSi ahora Home Assistant te pide poner nombre a los dispositivos y elegir áreas, puedes pulsar directamente **Saltar y terminar**."
+      "created_no_home": "WatchFor Homes aún no está disponible para tu organización: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas. Home Assistant pregunta a WatchFor una vez al día y añade esta casa cuando Homes esté disponible; mientras tanto lo indica una nota en Ajustes › Reparaciones.\n\nTambién se creó:\n{created}\n\n[Abrir WatchFor]({dashboard_url}). [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**.",
+      "created_read_only": "Tus monitores de WatchFor ya están en Home Assistant. Con una conexión de solo lectura, WatchFor no vigila esta casa desde fuera.\n\n[Abrir WatchFor]({dashboard_url}). [Qué sale de tu casa]({privacy_url}).\n\nSi ahora Home Assistant te pide poner nombre a los dispositivos y elegir áreas, puedes pulsar directamente **Saltar y terminar**.",
+      "created_home_blocked": "Esta casa no está en WatchFor: WatchFor se negó a añadirla ({reason}). Tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas. Ajustes › Reparaciones ofrece volver a conectar como propietario o administrador; Home Assistant también vuelve a preguntar una vez al día.\n\nTambién se creó:\n{created}\n\n[Abrir WatchFor]({dashboard_url}). [Qué sale de tu casa]({privacy_url}).\n\nSi Home Assistant te pide ahora nombrar dispositivos y elegir áreas, puedes pulsar **Omitir y terminar**."
     }
   },
   "options": {
@@ -1265,7 +1281,7 @@
         "step": {
           "init": {
             "title": "¿Volver a añadir esta casa a WatchFor?",
-            "description": "La casa de {organization} se quitó de WatchFor, así que nada la vigila desde fuera. Envía para volver a añadirla, o ignora esto para dejarla fuera."
+            "description": "La casa de {organization} se quitó de WatchFor, así que nada la vigila desde fuera. Envía para añadirla de nuevo. Para dejarla fuera, cierra esto y elige **Ignorar** en el menú ⋮ de esta nota, en Ajustes › Reparaciones."
           }
         },
         "abort": {
@@ -1322,9 +1338,14 @@
           }
         },
         "abort": {
-          "failed": "No se pudo: {error}"
+          "failed": "No se pudo: {error}",
+          "reconnect_started": "Vuelve a conectar para que WatchFor pueda añadir esta casa: abre [WatchFor en Ajustes › Dispositivos y servicios]({url}) y termina allí la conexión. Esta nota desaparece cuando se añada la casa."
         }
       }
+    },
+    "homes_unavailable_new": {
+      "title": "WatchFor Homes aún no está disponible para tu organización",
+      "description": "WatchFor Homes aún no está disponible para {organization}: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas.\n\nHome Assistant vuelve a preguntar a WatchFor una vez al día; esta nota desaparece cuando la casa quede configurada."
     }
   },
   "services": {

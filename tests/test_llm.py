@@ -217,11 +217,14 @@ async def test_acknowledge_tool(
     }
     mock_client.acknowledge_incident.assert_awaited_once_with(101)
 
-    # An id that Home Assistant does not know is passed on to WatchFor.
+    # An id that Home Assistant does not show is never passed on (0.7: it
+    # may be another home's).
     result = await run(
         hass, tool, {"incident_id": 777, "confirmed": True}, hass_admin_user
     )
-    mock_client.acknowledge_incident.assert_awaited_with(777)
+    assert result.error is True
+    assert result.data == {"done": False, "error": watchfor_llm.NOT_THIS_HOME}
+    mock_client.acknowledge_incident.assert_awaited_once_with(101)
 
     mock_client.acknowledge_incident.side_effect = WatchForError("Already resolved")
     result = await run(
@@ -280,27 +283,36 @@ async def test_maintenance_tool(
     assert result.data["ask_the_user"] == "Silence WatchFor alerts for 240 minutes?"
     mock_client.create_maintenance_window.assert_not_called()
     result = await run(hass, tool, {"minutes": 2, "confirmed": True}, hass_admin_user)
+    # The home's own monitor first, then the monitors shown here.
     assert result.data == {
         "started": [
-            {"minutes": 5, "monitors": 5, "untrusted_text": {"window_id": "mw_new"}}
+            {
+                "minutes": 5,
+                "monitors": 6,
+                "home_covered": True,
+                "untrusted_text": {"window_id": "mw_new"},
+            }
         ]
     }
     call = mock_client.create_maintenance_window.await_args
     assert call.args == ("test home · Maintenance",)
     assert call.kwargs["description"] == "Started from Home Assistant Assist"
-    assert call.kwargs["monitor_tags"] is None
+    assert call.kwargs["monitor_ids"][0] == "hb_home"
+    assert "monitor_tags" not in call.kwargs
 
+    # No monitors read yet: the home alone (never a tag, never 0 monitors).
     init_integration.runtime_data.coordinator.data = None
     result = await run(
         hass, tool, {"minutes": 5000, "confirmed": True}, hass_admin_user
     )
     assert result.data["started"][0] == {
         "minutes": 240,
-        "monitors": 0,
+        "monitors": 1,
+        "home_covered": True,
         "untrusted_text": {"window_id": "mw_new"},
     }
-    assert mock_client.create_maintenance_window.await_args.kwargs["monitor_tags"] == [
-        "home-assistant"
+    assert mock_client.create_maintenance_window.await_args.kwargs["monitor_ids"] == [
+        "hb_home"
     ]
 
     mock_client.create_maintenance_window.side_effect = WatchForError(

@@ -1398,5 +1398,50 @@ S["config"]["error"]["home_refused"] = (
     "WatchFor a refusé d’ajouter cette maison : cette connexion ou cette clé ne peut pas ajouter de maison (un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison seulement » créée pour un autre Home Assistant). Connectez-vous en tant que propriétaire ou administrateur, ou utilisez une nouvelle clé."
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "WatchFor Homes n’est pas encore disponible",
+    "description": "WatchFor Homes n’est pas encore disponible pour {organization} – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet.\n\nVous pouvez terminer la configuration maintenant : Home Assistant interroge WatchFor une fois par jour et ajoute cette maison dès que Homes est disponible.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor ne peut pas ajouter cette maison",
+    "description": "WatchFor a refusé d’ajouter cette maison : {reason}\n\nCela arrive avec la connexion d’un membre qui n’est ni propriétaire ni administrateur, une clé en lecture seule, ou une clé « cette maison uniquement » créée pour un autre Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Terminer sans maison (Paramètres › Réparations propose de se reconnecter)",
+        "refused_back": "Revenir et se connecter en tant que propriétaire ou administrateur",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Reconnectez-vous pour que WatchFor ajoute cette maison",
+    "description": "WatchFor a refusé d’ajouter la maison de {organization} : {reason}\n\nReconnectez-vous en tant que propriétaire ou administrateur de l’organisation, ou collez une clé en lecture + écriture. Vos surveillances continuent de fonctionner dans Home Assistant entre-temps.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes n’est pas encore disponible pour votre organisation – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet. Home Assistant interroge WatchFor une fois par jour et ajoute cette maison dès que Homes est disponible ; une note dans Paramètres › Réparations le rappelle d’ici là."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Cette maison n’est pas dans WatchFor : WatchFor a refusé de l’ajouter ({reason}). Vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet. Paramètres › Réparations propose de vous reconnecter en tant que propriétaire ou administrateur ; Home Assistant redemande aussi une fois par jour."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "WatchFor Homes n’est pas encore disponible pour votre organisation",
+    "description": "WatchFor Homes n’est pas encore disponible pour {organization} – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet.\n\nHome Assistant redemande à WatchFor une fois par jour ; cette note disparaît dès que la maison est configurée.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Reconnectez-vous pour que WatchFor ajoute cette maison : ouvrez [WatchFor dans Paramètres › Appareils et services]({url}) et terminez la reconnexion là-bas. Cette note disparaît dès que la maison est ajoutée."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "La maison de {organization} a été retirée de WatchFor, donc plus rien ne la surveille de l’extérieur. Validez pour l’ajouter à nouveau. Pour la laisser de côté, fermez ceci et choisissez **Ignorer** dans le menu ⋮ de cette note, dans Paramètres › Réparations."
+)
+
 if __name__ == "__main__":
     write_language("fr", S)

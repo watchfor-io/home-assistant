@@ -1394,5 +1394,50 @@ S["config"]["error"]["home_refused"] = (
     "WatchFor weigerde dit huis toe te voegen: deze aanmelding of sleutel kan geen huizen toevoegen (een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” voor een andere Home Assistant). Meld je aan als eigenaar of beheerder, of gebruik een nieuwe sleutel."
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "WatchFor Homes is nog niet beschikbaar",
+    "description": "WatchFor Homes is nog niet beschikbaar voor {organization} – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.\n\nJe kunt de installatie nu afronden: Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor kan dit huis niet toevoegen",
+    "description": "WatchFor weigerde dit huis toe te voegen: {reason}\n\nDat gebeurt bij de aanmelding van een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” die voor een andere Home Assistant is gemaakt.",
+    "menu_options": {
+        "refused_finish": "Afronden zonder huis (Instellingen › Reparaties biedt aan opnieuw te verbinden)",
+        "refused_back": "Terug en verbinden als eigenaar of beheerder",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen",
+    "description": "WatchFor weigerde het huis van {organization} toe te voegen: {reason}\n\nMeld je opnieuw aan als eigenaar of beheerder van de organisatie, of plak een sleutel met lees- en schrijfrechten. Je controles blijven intussen werken in Home Assistant.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes is nog niet beschikbaar voor je organisatie – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is; intussen zegt een melding onder Instellingen › Reparaties dat."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Dit huis staat niet in WatchFor: WatchFor weigerde het toe te voegen ({reason}). Je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Onder Instellingen › Reparaties kun je opnieuw verbinden als eigenaar of beheerder; Home Assistant vraagt het ook één keer per dag opnieuw."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "WatchFor Homes is nog niet beschikbaar voor je organisatie",
+    "description": "WatchFor Homes is nog niet beschikbaar voor {organization} – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.\n\nHome Assistant vraagt het WatchFor één keer per dag opnieuw; deze melding verdwijnt zodra het huis is ingesteld.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}) en rond het verbinden daar af. Deze melding verdwijnt zodra het huis is toegevoegd."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "Het huis van {organization} is uit WatchFor verwijderd, dus niemand bewaakt het van buitenaf. Bevestig om het opnieuw toe te voegen. Wil je het weglaten, sluit dit dan en kies **Negeren** in het ⋮-menu van deze melding onder Instellingen › Reparaties."
+)
+
 if __name__ == "__main__":
     write_language("nl", S)

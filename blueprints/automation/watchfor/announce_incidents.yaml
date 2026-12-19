@@ -89,8 +89,9 @@ blueprint:
         message:
           name: What to say
           description: >-
-            {{ monitor }} is the monitor's name; {{ title }} is WatchFor's title
-            for the incident (the monitor and what happened).
+            {{ monitor }} is the monitor's name (for one of the home's checks,
+            "Home: Water leak"); {{ title }} is WatchFor's title for the
+            incident (the monitor and what happened).
           default: "WatchFor alert: {{ monitor }} has a problem."
           selector:
             text:
@@ -107,10 +108,16 @@ variables:
   event: "{{ trigger.event.data }}"
   # Text from WatchFor as one short line: no control characters, cut to a
   # length a speaker reads out in a breath.
+  # One of a home's checks: "<home>: <check>" (Home Assistant's own name for
+  # the check), never the whole home.
   monitor: >-
-    {{ (event.monitor_name or 'a monitor') | string
-       | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
-       | truncate(60, false, '…', 0) | default('a monitor', true) }}
+    {%- set name = (event.monitor_name or 'a monitor') | string
+         | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+         | truncate(60, false, '…', 0) | default('a monitor', true) -%}
+    {%- set check = (event.check | default('', true)) | string
+          | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+          | truncate(60, false, '…', 0) -%}
+    {{ name ~ (': ' ~ check if check else '') }}
   title: >-
     {{ (event.title or 'Incident') | string
        | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim

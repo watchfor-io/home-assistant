@@ -30,6 +30,8 @@ export interface WatchRow {
   state: string;
   /** A built-in check with its own section here; else Home Assistant's Configure (null: nothing to change). */
   section: SettingsSection | "ha" | null;
+  /** QA 0.7: a watch of your own whose sensors are gone: its sensor picker (in its own dialog). */
+  pick?: () => void;
 }
 
 /** `watchfor/watches/catalog` (0.6.5): what this home can watch in one click. */
@@ -214,6 +216,8 @@ export class WatchforSettings extends LitElement {
   private _entryId: string | null = null;
   /** The watches of this entry, for "Your watches" (from the card that opened the dialog). */
   private _watches: WatchRow[] = [];
+  /** QA 0.7: the watch "Edit this watch" came for: shown highlighted, in view and focused. */
+  private _focus: string | null = null;
 
   constructor() {
     super();
@@ -248,8 +252,10 @@ export class WatchforSettings extends LitElement {
     section: SettingsSection = "menu",
     watches: WatchRow[] = [],
     back: (() => void) | null = null,
+    focus: string | null = null,
   ): Promise<void> {
     this.hass = hass;
+    this._focus = focus;
     this._stack = [];
     this._ask = null;
     this._onBack = back;
@@ -273,6 +279,11 @@ export class WatchforSettings extends LitElement {
     await this.updateComplete;
     const d = this.renderRoot.querySelector("dialog");
     if (d && !d.open) d.showModal();
+    const row = focus ? this.renderRoot.querySelector<HTMLElement>(".ex.focused") : null;
+    if (row) {
+      row.scrollIntoView({ block: "nearest" });
+      row.focus({ preventScroll: true });
+    }
   }
 
   private async _loadCatalog(): Promise<void> {
@@ -706,13 +717,17 @@ export class WatchforSettings extends LitElement {
         ? html`<fieldset>
             <legend>${g.yourWatches}</legend>
             ${this._watches.map(
-              (w) => html`<div class="ex">
+              (w) => html`<div class="ex ${w.id === this._focus ? "focused" : ""}" tabindex=${w.id === this._focus ? "-1" : nothing}>
                 <span><span class="xn">${w.name}</span> <span class="until">· ${w.state}</span></span>
                 ${w.section === "ha"
-                  ? html`<a class="btn text sm" href=${integrationPath(this._entryId)} @click=${(ev: Event) => {
-                      ev.preventDefault();
-                      this._all();
-                    }} aria-label=${`${g.editInHa}${t.colon}${w.name}`} title=${g.editInHa}>${t.change}${icon(ICONS.open)}</a>`
+                  ? // A watch of your own: changed here only by its sensors (when they're gone); anything else is
+                    // "Something else" below (Home Assistant's Configure), never a second way out per row.
+                    w.pick
+                    ? html`<button class="btn text sm" aria-label=${`${g.chooseSensors}${t.colon}${w.name}`} @click=${() => {
+                        this.close();
+                        w.pick?.();
+                      }}>${g.chooseSensors}</button>`
+                    : nothing
                   : w.section
                     ? html`<button class="btn text sm" aria-label=${`${t.change}${t.colon}${w.name}`} @click=${() => this._go(w.section as SettingsSection)}>${t.change}</button>`
                     : nothing}
@@ -998,6 +1013,14 @@ export class WatchforSettings extends LitElement {
         color: var(--wf-text);
         font-weight: var(--wf-fw-medium);
       }
+      /* QA 0.7: the watch "Edit this watch" came for (focused without a mouse ring). */
+      .ex.focused {
+        margin: 0 -8px;
+        padding: 4px 8px;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent);
+        outline: none;
+      }
       .ex .until.sub {
         display: block;
       }
@@ -1082,11 +1105,12 @@ export function openSettings(
   section: SettingsSection = "menu",
   watches: WatchRow[] = [],
   back: (() => void) | null = null,
+  focus: string | null = null,
 ): void {
   let el = root.querySelector("watchfor-settings") as WatchforSettings | null;
   if (!el) {
     el = document.createElement("watchfor-settings") as WatchforSettings;
     root.appendChild(el);
   }
-  void el.show(hass, entryId, section, watches, back);
+  void el.show(hass, entryId, section, watches, back, focus);
 }

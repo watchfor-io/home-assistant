@@ -258,6 +258,8 @@ export interface WfEntry {
   access?: WfAccess | null;
   /** 0.7+: WatchFor Homes isn't available for this organization (404): nothing is sent, watches are checked in Home Assistant only. */
   homes_unavailable?: boolean | null;
+  /** QA 0.7: updated from 0.5/0.6 (told to stay on 0.6.x while Homes isn't available); false: a new install. */
+  upgraded?: boolean | null;
   /** 0.7+: this connection can't add the home (403: a member, a read scope, a "this home only" key of another install); Repairs offers Reconnect. */
   home_blocked?: boolean | null;
   /** 0.7+: the home was removed in WatchFor (nothing watches it from outside); Repairs offers to add it again. */

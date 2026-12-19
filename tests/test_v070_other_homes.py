@@ -117,6 +117,8 @@ async def start(
     listed = list(incidents)
 
     async def list_incidents(**kwargs: Any) -> list[Incident]:
+        if monitor_id := kwargs.get("monitor_id"):
+            return [i for i in listed if i.monitor_id == monitor_id]
         return [i for i in listed if i.status == kwargs.get("status")]
 
     async def list_monitors(**_kwargs: Any) -> list[Monitor]:
@@ -231,6 +233,8 @@ async def test_no_events_for_another_home(
     listed = [OPEN[0], OPEN[1], incident(205, "mon_api", "API", "Status code")]
 
     async def list_incidents(**kwargs: Any) -> list[Incident]:
+        if monitor_id := kwargs.get("monitor_id"):
+            return [i for i in listed if i.monitor_id == monitor_id]
         return [i for i in listed if i.status == kwargs.get("status")]
 
     mock_client.list_incidents.side_effect = list_incidents

@@ -157,6 +157,22 @@
           "access_home_only": "Least access: Home Assistant changes this home and nothing else. Acknowledge incidents and pause monitors in WatchFor.",
           "access_read": "Your monitors in Home Assistant, but no home in WatchFor: nothing watches this home from outside."
         }
+      },
+      "homes_unavailable": {
+        "title": "WatchFor Homes isn't available yet",
+        "description": "WatchFor Homes isn't available for {organization} yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.\n\nYou can finish the setup now: Home Assistant asks WatchFor once a day and adds this home when Homes is available."
+      },
+      "home_refused": {
+        "title": "WatchFor can't add this home",
+        "description": "WatchFor refused to add this home: {reason}\n\nThat happens with the sign-in of a member who isn't an owner or admin, a read-only key, or a \"this home only\" key made for another Home Assistant.",
+        "menu_options": {
+          "refused_finish": "Finish without a home (Settings › Repairs offers to reconnect)",
+          "refused_back": "Go back and connect as an owner or admin"
+        }
+      },
+      "reauth_home": {
+        "title": "Reconnect so WatchFor can add this home",
+        "description": "WatchFor refused to add the home of {organization}: {reason}\n\nSign in again as an owner or admin of the organization, or paste a read + write key. Your watches keep working in Home Assistant meanwhile."
       }
     },
     "progress": {
@@ -168,8 +184,7 @@
       "invalid_auth": "That key doesn't work. Check that you copied the whole key and that it wasn't revoked.",
       "cannot_connect": "Can't reach WatchFor. Check the internet connection of Home Assistant and try again.",
       "unknown": "Something unexpected went wrong. Try again.",
-      "homes_busy": "WatchFor is busy right now (too many requests). Wait a moment and press Submit again: nothing was set up twice.",
-      "home_refused": "WatchFor refused to add this home: this sign-in or key can't add homes (a member who isn't an owner or admin, a read-only key, or a \"this home only\" key made for another Home Assistant). Use an owner's or admin's sign-in, or a new key."
+      "homes_busy": "WatchFor is busy right now (too many requests). Wait a moment and press Submit again: nothing was set up twice."
     },
     "abort": {
       "already_configured": "This WatchFor organization is already connected.",
@@ -195,8 +210,9 @@
       "created_home_more": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "created_home": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
       "created_home_paused": "**{home}** is in WatchFor, but the home is **paused** there: no alerts go out until you resume it ([open the home]({home_url})). Settings › Repairs reminds you until then.\n\n[What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_no_home": "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert. A note in Settings › Repairs says when this changes.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_read_only": "Your WatchFor monitors are now in Home Assistant. With a read-only connection WatchFor doesn't watch this home from outside.\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+      "created_no_home": "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them. Home Assistant asks WatchFor once a day and adds this home when Homes is available; a note in Settings › Repairs says so meanwhile.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_read_only": "Your WatchFor monitors are now in Home Assistant. With a read-only connection WatchFor doesn't watch this home from outside.\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_home_blocked": "This home isn't in WatchFor: WatchFor refused to add it ({reason}). Your watches still work in Home Assistant, but WatchFor can't alert you about them. Settings › Repairs offers to reconnect as an owner or admin; Home Assistant also asks again once a day.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
     }
   },
   "options": {
@@ -1265,7 +1281,7 @@
         "step": {
           "init": {
             "title": "Add this home to WatchFor again?",
-            "description": "The home of {organization} was removed from WatchFor, so nothing watches it from outside. Submit to add it again, or ignore this to leave it out."
+            "description": "The home of {organization} was removed from WatchFor, so nothing watches it from outside. Submit to add it again. To leave it out, close this and choose **Ignore** in this note's ⋮ menu in Settings › Repairs."
           }
         },
         "abort": {
@@ -1322,9 +1338,14 @@
           }
         },
         "abort": {
-          "failed": "Couldn't do it: {error}"
+          "failed": "Couldn't do it: {error}",
+          "reconnect_started": "Reconnect so WatchFor can add this home: open [WatchFor in Settings › Devices & services]({url}) and finish the reconnect there. This note goes away once the home is added."
         }
       }
+    },
+    "homes_unavailable_new": {
+      "title": "WatchFor Homes isn't available for your organization yet",
+      "description": "WatchFor Homes isn't available for {organization} yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.\n\nHome Assistant asks WatchFor again once a day; this note goes away when the home is set up."
     }
   },
   "services": {

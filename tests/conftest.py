@@ -473,6 +473,8 @@ def build_client_mocks() -> dict[str, AsyncMock]:
         "run_diagnostic": AsyncMock(return_value={"success": False}),
         # 0.7: the organization's homes (none other: nothing is another home's).
         "list_homes": AsyncMock(return_value=[]),
+        # The app's QR code (a PNG, read with this connection's credentials).
+        "get_home_app_qr": AsyncMock(return_value=b"\x89PNG\r\n\x1a\nqr"),
         # Homes: this install's home exists (one mode, 0.7.0).
         "create_home": AsyncMock(side_effect=lambda *a, **k: make_home()),
         "get_home": AsyncMock(side_effect=lambda *a, **k: make_home()),

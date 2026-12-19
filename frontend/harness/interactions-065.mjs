@@ -366,9 +366,22 @@ async function leaves(pg, name, path) {
   await leaves(pg, "a device line's Open in Home Assistant", href);
   await hh.locator("button.wtile", { hasText: "Water leak" }).first().click();
   await pg.waitForTimeout(500);
-  await det.getByRole("link", { name: "Edit this watch" }).click();
+  // QA 0.7: a watch of your own stays in the panel: the Watches list, that watch highlighted, in view, focused.
+  await det.getByRole("button", { name: "Edit this watch" }).click();
+  await pg.waitForTimeout(500);
+  const ws = hh.locator("watchfor-settings dialog");
+  const focused = ws.locator(".ex.focused");
+  check(
+    "Edit this watch (a watch of your own) → the Watches list here, that watch highlighted",
+    ((await ws.locator("h2").first().textContent()) ?? "").trim() === "Watches" &&
+      (await pg.evaluate(() => location.pathname)) === PANEL &&
+      (await focused.count()) === 1 &&
+      ((await focused.locator(".xn").textContent()) ?? "").trim() === "Water leak",
+  );
+  check("…focused, and in view", (await focused.evaluate((el) => el.matches(":focus"))) && (await focused.isVisible()));
+  check("…no second way out on its row (only Something else goes to Home Assistant)", (await focused.locator("a").count()) === 0);
+  await pg.keyboard.press("Escape");
   await pg.waitForTimeout(200);
-  await leaves(pg, "Edit this watch (a watch of your own)", "/config/integrations/integration/watchfor#config_entry=entry_owner");
   // "Home Assistant online" has nothing to change: no Edit.
   await hh.locator("button.wtile", { hasText: "Home Assistant online" }).first().click();
   await pg.waitForTimeout(400);

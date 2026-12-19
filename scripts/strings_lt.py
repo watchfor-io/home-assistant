@@ -1407,6 +1407,51 @@ S["config"]["error"]["home_refused"] = (
     "WatchFor atsisakė pridėti šiuos namus: šis prisijungimas ar raktas negali pridėti namų (narys, kuris nėra savininkas ar administratorius, raktas tik skaitymui arba „tik šie namai“ raktas, sukurtas kitam Home Assistant). Prisijunkite kaip savininkas ar administratorius arba naudokite naują raktą."
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "Funkcija WatchFor Homes dar neprieinama",
+    "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali.\n\nSąranką galite baigti dabar: Home Assistant kartą per dieną paklausia WatchFor ir prideda šiuos namus, kai funkcija Homes taps prieinama.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor negali pridėti šių namų",
+    "description": "WatchFor atsisakė pridėti šiuos namus: {reason}\n\nTaip būna, kai prisijungęs narys nėra savininkas ar administratorius, kai raktas tik skaitymui arba kai „tik šie namai“ raktas sukurtas kitam Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Baigti be namų (Nustatymai › Taisymai pasiūlys prisijungti iš naujo)",
+        "refused_back": "Grįžti ir prisijungti kaip savininkas ar administratorius",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus",
+    "description": "WatchFor atsisakė pridėti organizacijos {organization} namus: {reason}\n\nPrisijunkite iš naujo kaip organizacijos savininkas ar administratorius arba įklijuokite skaitymo ir rašymo raktą. Tuo metu jūsų patikros Home Assistant veikia toliau.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Home Assistant kartą per dieną paklausia WatchFor ir prideda šiuos namus, kai funkcija Homes taps prieinama; tuo metu tai primena pastaba skiltyje Nustatymai › Taisymai."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Šių namų WatchFor nėra: WatchFor atsisakė juos pridėti ({reason}). Jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Skiltyje Nustatymai › Taisymai galėsite prisijungti iš naujo kaip savininkas ar administratorius; Home Assistant taip pat kartą per dieną paklausia dar kartą."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama",
+    "description": "Funkcija WatchFor Homes organizacijai {organization} dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali.\n\nHome Assistant kartą per dieną vėl paklausia WatchFor; ši pastaba dings, kai namai bus sukurti.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Prisijunkite iš naujo, kad WatchFor galėtų pridėti šiuos namus: atidarykite [WatchFor skiltyje Nustatymai › Įrenginiai ir paslaugos]({url}) ir ten užbaikite prisijungimą. Ši pastaba dings, kai namai bus pridėti."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "Organizacijos {organization} namai pašalinti iš WatchFor, todėl jų niekas nestebi iš išorės. Patvirtinkite, kad pridėtumėte juos iš naujo. Jei norite jų nepridėti, uždarykite šį langą ir skiltyje Nustatymai › Taisymai šios pastabos ⋮ meniu pasirinkite **Ignoruoti**."
+)
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

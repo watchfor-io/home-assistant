@@ -63,7 +63,7 @@ import { CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckSt
 import { cantCheckStrings } from "./cant-check-i18n";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
-import { accessNoteFor, changesWatchfor, homeBlocked, homeRemoved, homesUnavailable, notWatched, overLimit } from "./access";
+import { accessNoteFor, changesWatchfor, homeBlocked, homeRemoved, homesUnavailable, homesUnavailableNew, notWatched, overLimit } from "./access";
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
@@ -463,7 +463,11 @@ export class WatchforPanelCard extends LitElement {
     }
     // 0.6.5: a home's watch reads its incidents from the home's monitor (kept to its own checks).
     const entry = this._base?.entries.find((e) => e.entry_id === i.entryId);
-    d.show(i, this._hass, this._incidentsOf(i), { homeMonitorId: entry?.home?.monitor_id ?? null, access: entry?.access ?? null });
+    d.show(i, this._hass, this._incidentsOf(i), {
+      homeMonitorId: entry?.home?.monitor_id ?? null,
+      access: entry?.access ?? null,
+      watchRows: () => this._watchRows(i.entryId),
+    });
     return d;
   }
 
@@ -696,6 +700,8 @@ export class WatchforPanelCard extends LitElement {
           name: i.name,
           state: i.watchState === "failing" && d ? detailSummary(d, t) : watchStateWord(i.w, i.watchState, t, g),
           section: watchSettingsSection(String(i.w.id)),
+          // QA 0.7: a watch of your own whose sensors are gone: its picker, without leaving the panel.
+          pick: hasGoneFacts(i.w) ? () => void this._detail(i)?.focusPicker() : undefined,
         };
       });
   }
@@ -984,7 +990,8 @@ export class WatchforPanelCard extends LitElement {
               : t.kpiHaNone,
       // The source is worth saying ("checked from outside"); "Online" already says it is fine (no green dot).
       // 0.7: without a home nothing checks it from outside: the value says so, no line under it.
-      sub: notWatched(alive) ? "" : ping ? t.kpiHaPing(ping) : t.kpiHaSub,
+      // Removed in WatchFor: why, next to "Not watched from outside".
+      sub: notWatched(alive) ? (homeRemoved(b.entries) ? t.kpiHaRemoved : "") : ping ? t.kpiHaPing(ping) : t.kpiHaSub,
     });
     if (k.health.total) {
       const h = k.health;
@@ -1818,7 +1825,7 @@ export class WatchforPanelCard extends LitElement {
     const removed = homeRemoved(b.entries);
     if (!over.length && !unavailable && !blocked && !removed) return nothing;
     return html`${unavailable
-      ? html`<div class="hh-note tone-neutral homes-off" role="note">${icon(ICONS.cloudOff)}<span class="hh-text"><span class="hh-title">${g.homesUnavailable}</span></span></div>`
+      ? html`<div class="hh-note tone-neutral homes-off" role="note">${icon(ICONS.cloudOff)}<span class="hh-text"><span class="hh-title">${homesUnavailableNew(b.entries) ? g.homesUnavailableNew : g.homesUnavailable}</span></span></div>`
       : nothing}${blocked
       ? html`<div class="hh-note tone-neutral home-blocked" role="note">
           ${icon(ICONS.lock)}

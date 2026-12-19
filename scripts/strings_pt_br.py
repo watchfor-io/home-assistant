@@ -1402,5 +1402,50 @@ S["config"]["error"]["home_refused"] = (
     'O WatchFor recusou adicionar esta casa: este login ou esta chave não pode adicionar casas (um membro que não é proprietário nem administrador, uma chave somente leitura ou uma chave "só esta casa" criada para outro Home Assistant). Entre como proprietário ou administrador, ou use uma chave nova.'
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "O WatchFor Homes ainda não está disponível",
+    "description": "O WatchFor Homes ainda não está disponível para {organization} – suas verificações continuam funcionando no Home Assistant, mas o WatchFor não pode alertar você sobre elas.\n\nVocê pode concluir a configuração agora: o Home Assistant pergunta ao WatchFor uma vez por dia e adiciona esta casa quando o Homes estiver disponível.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "O WatchFor não pode adicionar esta casa",
+    "description": "O WatchFor recusou adicionar esta casa: {reason}\n\nIsso acontece com o login de um membro que não é proprietário nem administrador, uma chave só de leitura ou uma chave “só esta casa” criada para outro Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Concluir sem casa (Configurações › Reparos oferece reconectar)",
+        "refused_back": "Voltar e conectar como proprietário ou administrador",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Reconecte para o WatchFor poder adicionar esta casa",
+    "description": "O WatchFor recusou adicionar a casa de {organization}: {reason}\n\nEntre de novo como proprietário ou administrador da organização, ou cole uma chave de leitura + escrita. Enquanto isso, suas verificações continuam funcionando no Home Assistant.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "O WatchFor Homes ainda não está disponível para a sua organização – suas verificações continuam funcionando no Home Assistant, mas o WatchFor não pode alertar você sobre elas. O Home Assistant pergunta ao WatchFor uma vez por dia e adiciona esta casa quando o Homes estiver disponível; enquanto isso, uma nota em Configurações › Reparos avisa."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Esta casa não está no WatchFor: o WatchFor recusou adicioná-la ({reason}). Suas verificações continuam funcionando no Home Assistant, mas o WatchFor não pode alertar você sobre elas. Configurações › Reparos oferece reconectar como proprietário ou administrador; o Home Assistant também pergunta de novo uma vez por dia."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "O WatchFor Homes ainda não está disponível para a sua organização",
+    "description": "O WatchFor Homes ainda não está disponível para {organization} – suas verificações continuam funcionando no Home Assistant, mas o WatchFor não pode alertar você sobre elas.\n\nO Home Assistant pergunta de novo ao WatchFor uma vez por dia; esta nota some quando a casa estiver configurada.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Reconecte para o WatchFor poder adicionar esta casa: abra [o WatchFor em Configurações › Dispositivos e serviços]({url}) e conclua a reconexão lá. Esta nota some quando a casa for adicionada."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "A casa de {organization} foi removida do WatchFor, então nada a monitora de fora. Envie para adicioná-la de novo. Para deixá-la de fora, feche isto e escolha **Ignorar** no menu ⋮ desta nota, em Configurações › Reparos."
+)
+
 if __name__ == "__main__":
     write_language("pt-BR", S)

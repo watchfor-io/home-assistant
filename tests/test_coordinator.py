@@ -32,6 +32,7 @@ from custom_components.watchfor.api import (
 from custom_components.watchfor.const import DOMAIN, EVENT_INCIDENT
 
 from .conftest import (
+    HOME_MONITOR,
     NOW,
     MockClient,
     entry_data,
@@ -115,7 +116,10 @@ async def test_unchanged_summary_skips_lists(
     mock_client.get_summary.assert_awaited_once()
     mock_client.list_monitors.assert_not_called()
     mock_client.list_hosts.assert_not_called()
-    mock_client.list_incidents.assert_not_called()
+    # Only the home's incidents (the summary never counts them).
+    mock_client.list_incidents.assert_awaited_once_with(
+        monitor_id=HOME_MONITOR, max_items=50
+    )
     mock_client.get_monitor_metrics.assert_not_called()
     mock_client.list_maintenance_windows.assert_not_called()
     mock_client.get_plan.assert_not_called()

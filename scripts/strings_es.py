@@ -1398,5 +1398,50 @@ S["config"]["error"]["home_refused"] = (
     "WatchFor se negó a añadir esta casa: este inicio de sesión o esta clave no pueden añadir casas (un miembro que no es propietario ni administrador, una clave de solo lectura o una clave «solo esta casa» creada para otro Home Assistant). Inicia sesión como propietario o administrador, o usa una clave nueva."
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "WatchFor Homes aún no está disponible",
+    "description": "WatchFor Homes aún no está disponible para {organization}: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas.\n\nPuedes terminar la configuración ahora: Home Assistant pregunta a WatchFor una vez al día y añade esta casa cuando Homes esté disponible.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor no puede añadir esta casa",
+    "description": "WatchFor se negó a añadir esta casa: {reason}\n\nPasa con el inicio de sesión de un miembro que no es propietario ni administrador, una clave de solo lectura o una clave «solo esta casa» creada para otro Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Terminar sin casa (Ajustes › Reparaciones ofrece volver a conectar)",
+        "refused_back": "Volver y conectar como propietario o administrador",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Vuelve a conectar para que WatchFor pueda añadir esta casa",
+    "description": "WatchFor se negó a añadir la casa de {organization}: {reason}\n\nInicia sesión de nuevo como propietario o administrador de la organización, o pega una clave de lectura + escritura. Mientras tanto, tus vigilancias siguen funcionando en Home Assistant.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes aún no está disponible para tu organización: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas. Home Assistant pregunta a WatchFor una vez al día y añade esta casa cuando Homes esté disponible; mientras tanto lo indica una nota en Ajustes › Reparaciones."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Esta casa no está en WatchFor: WatchFor se negó a añadirla ({reason}). Tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas. Ajustes › Reparaciones ofrece volver a conectar como propietario o administrador; Home Assistant también vuelve a preguntar una vez al día."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "WatchFor Homes aún no está disponible para tu organización",
+    "description": "WatchFor Homes aún no está disponible para {organization}: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas.\n\nHome Assistant vuelve a preguntar a WatchFor una vez al día; esta nota desaparece cuando la casa quede configurada.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Vuelve a conectar para que WatchFor pueda añadir esta casa: abre [WatchFor en Ajustes › Dispositivos y servicios]({url}) y termina allí la conexión. Esta nota desaparece cuando se añada la casa."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "La casa de {organization} se quitó de WatchFor, así que nada la vigila desde fuera. Envía para añadirla de nuevo. Para dejarla fuera, cierra esto y elige **Ignorar** en el menú ⋮ de esta nota, en Ajustes › Reparaciones."
+)
+
 if __name__ == "__main__":
     write_language("es", S)

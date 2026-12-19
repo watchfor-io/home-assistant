@@ -20,7 +20,7 @@ from custom_components.watchfor.api import (
     WatchForError,
     WatchForNotFoundError,
 )
-from custom_components.watchfor.const import CONF_HOME
+from custom_components.watchfor.const import AUTH_OAUTH, CONF_AUTH_TYPE, CONF_HOME
 
 from .conftest import HOME_DASHBOARD, HOME_ID, MockClient, make_home
 from .test_config_flow import _api_key_to_package
@@ -66,8 +66,12 @@ def homes(mock_client: MockClient) -> MockClient:
     return mock_client
 
 
-async def _watched(hass: HomeAssistant, **package: Any) -> Any:
+async def _watched(hass: HomeAssistant, *, oauth: bool = True, **package: Any) -> Any:
+    """To the "what's watched" menu (as a sign-in: email is offered)."""
     result = await _api_key_to_package(hass)
+    if oauth:
+        flow = hass.config_entries.flow._progress[result["flow_id"]]
+        flow._entry_data[CONF_AUTH_TYPE] = AUTH_OAUTH
     return await hass.config_entries.flow.async_configure(
         result["flow_id"], {**PACKAGE, **package}
     )
@@ -94,13 +98,8 @@ async def test_one_click_setup_shows_whats_watched(
     )
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "watched"
-    assert result["menu_options"] == [
-        "finish",
-        "email",
-        "test_alert",
-        "telegram",
-        "app",
-    ]
+    # An API key has no email of its own: never offered (WatchFor refuses it).
+    assert result["menu_options"] == ["finish", "test_alert", "telegram", "app"]
     placeholders = result["description_placeholders"]
     assert "- Safety: 1 leak sensor" in placeholders["watched"]
     assert "- Devices:" in placeholders["watched"]
@@ -216,7 +215,11 @@ async def test_the_app(hass: HomeAssistant, homes: MockClient) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "app"
     assert result["description_placeholders"]["play_url"] == PLAY
-    assert result["description_placeholders"]["qr"].endswith(f"]({qr})")
+    # Read with this connection's key and shown inline (never a broken link).
+    assert result["description_placeholders"]["qr"].endswith(
+        "](data:image/png;base64,iVBORw0KGgpxcg==)"
+    )
+    homes.get_home_app_qr.assert_awaited_with(HOME_ID)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "watched"
     # A QR image from anywhere else is never shown; the Play link still is.

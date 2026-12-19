@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeBlocked, homeRemoved, notWatched } from "../src/access";
+import { homeBlocked, homeRemoved, homesUnavailableNew, notWatched } from "../src/access";
 import { goneStrings } from "../src/gone-i18n";
 import { detailSummary, detailSummaryShort, quietItems, watchDetails } from "../src/groups";
 import { LANGS, strings } from "../src/i18n";
@@ -12,6 +12,27 @@ const t = strings("en");
 const g = goneStrings("en");
 const alive = (over: Partial<WfWatch> = {}): WfWatch => ({ id: "alive", name: "Home Assistant online", state: "unknown", pending: "no_home", reason: null, ...over });
 const now = Date.parse("2026-12-18T20:00:00Z");
+
+describe("QA 0.7: Homes not available, a new install vs an upgraded one", () => {
+  it("never tells a new install to stay on 0.6.x", () => {
+    const e = (over: Partial<WfEntry> = {}): WfEntry => ({ entry_id: "e1", homes_unavailable: true, ...over });
+    expect(homesUnavailableNew([e({ upgraded: false })])).toBe(true);
+    expect(homesUnavailableNew([e({ upgraded: true })])).toBe(false);
+    // An older backend (no field): the upgrade's words, as before.
+    expect(homesUnavailableNew([e()])).toBe(false);
+    expect(homesUnavailableNew([e({ upgraded: false }), e({ entry_id: "e2", upgraded: true })])).toBe(false);
+    expect(homesUnavailableNew([e({ homes_unavailable: false, upgraded: false })])).toBe(false);
+    expect(g.homesUnavailableNew).toBe(
+      "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.",
+    );
+    for (const lang of LANGS) {
+      const x = goneStrings(lang);
+      expect(x.homesUnavailableNew).not.toContain("0.6");
+      expect(x.homesUnavailableNew).toContain("Home Assistant");
+      if (lang !== "en") expect(x.homesUnavailableNew).not.toBe(g.homesUnavailableNew);
+    }
+  });
+});
 
 describe("0.7 batch 2: a connection that can't add the home", () => {
   it("knows it per entry, and says so in every language", () => {
@@ -46,6 +67,15 @@ describe("0.7 review: a home removed in WatchFor", () => {
       const x = goneStrings(lang);
       expect(x.homeRemoved.length).toBeGreaterThan(20);
       if (lang !== "en") expect(x.homeRemoved).not.toBe(g.homeRemoved);
+    }
+  });
+
+  it("the Home Assistant tile says why (QA batch 2)", () => {
+    expect(t.kpiHaRemoved).toBe("this home was removed in WatchFor");
+    for (const lang of LANGS) {
+      const x = strings(lang);
+      expect(x.kpiHaRemoved).toContain("WatchFor");
+      if (lang !== "en" && lang !== "pt-BR") expect(x.kpiHaRemoved).not.toBe(t.kpiHaRemoved);
     }
   });
 });

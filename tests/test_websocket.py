@@ -144,6 +144,7 @@ async def test_status_payload(
         "watches",
         "home",
         "homes_unavailable",
+        "upgraded",
         "home_blocked",
         "home_removed",
         "access",
@@ -158,6 +159,8 @@ async def test_status_payload(
     # 0.7: the home, what the connection may change, Homes available.
     assert entry["access"] == "write"
     assert entry["homes_unavailable"] is False
+    # A new install (no 0.6 refs): never told to stay on 0.6.x.
+    assert entry["upgraded"] is False
     assert entry["home_blocked"] is False
     assert entry["home_removed"] is False
     assert entry["home"] == {
@@ -674,7 +677,12 @@ async def test_history_incident_titles(
             {"type": "watchfor/history", "monitor_id": "mon_api", "range": "7d"}
         )
         await client.receive_json()
-    mock_client.list_incidents.assert_awaited_once()
+    asked = [
+        c
+        for c in mock_client.list_incidents.await_args_list
+        if c.kwargs.get("monitor_id") == "mon_api"
+    ]
+    assert len(asked) == 1
 
     # Only open (known) incidents: nothing more to ask.
     mock_client.list_incidents.reset_mock()

@@ -432,6 +432,7 @@ export const de: Strings = {
   kpiHaDown: "Nicht erreichbar",
   kpiHaNone: "Nicht überwacht",
   kpiHaSub: "von außen überwacht",
+  kpiHaRemoved: "dieses Zuhause wurde aus WatchFor entfernt",
   kpiHealth: "Hausstatus",
   kpiHealthOk: (ok, total) => `${ok} von ${total} OK`,
   kpiMonitors: "Monitore",

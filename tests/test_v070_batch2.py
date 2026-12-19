@@ -180,10 +180,23 @@ async def test_reconnect_lands_on_re_auth(
     assert data["step_id"] == "init"
     assert data["description_placeholders"] == {"organization": "Acme Home"}
     data = await process_repair_fix_flow(client, data["flow_id"], {})
-    assert data["type"] == "create_entry"
+    # Never "repaired": where the reconnect waits, linked.
+    assert data["type"] == "abort"
+    assert data["reason"] == "reconnect_started"
+    assert data["description_placeholders"] == {
+        "url": "/config/integrations/integration/watchfor"
+    }
     await hass.async_block_till_done()
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert [f["context"]["source"] for f in flows] == [SOURCE_REAUTH]
+    # Worded for this ("so WatchFor can add this home"), never "expired".
+    assert [f["step_id"] for f in flows] == ["reauth_home"]
+    result = await hass.config_entries.flow.async_configure(flows[0]["flow_id"])
+    assert result["step_id"] == "reauth_home"
+    assert result["description_placeholders"]["organization"] == "Acme Home"
+    assert result["description_placeholders"]["reason"] == "no"
+    result = await hass.config_entries.flow.async_configure(flows[0]["flow_id"], {})
+    assert result["step_id"] == "api_key"
 
 
 async def test_reconnect_without_the_entry(hass: HomeAssistant) -> None:
@@ -238,18 +251,45 @@ async def test_a_new_key_without_a_home_adds_no_home_data(
     assert CONF_HOME not in entry.data
 
 
-async def test_setup_refused_asks_for_another_sign_in(
+async def test_setup_refused_says_why_and_offers_two_ways(
     hass: HomeAssistant, mock_client: MockClient, auto_share_names: None
 ) -> None:
-    """403 at setup: the form again, with what to do (never an entry)."""
+    """403 at setup: WatchFor's reason; finish without a home, or go back.
+
+    Never stuck at the package step with a generic error.
+    """
     from .test_onboarding import _watched  # noqa: PLC0415
 
-    mock_client.create_home.side_effect = WatchForForbiddenError("no", status=403)
+    mock_client.create_home.side_effect = WatchForForbiddenError(
+        "Only owners and admins can add homes <b>here</b>", status=403
+    )
     result = await _watched(hass)
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "package"
-    assert result["errors"] == {"base": "home_refused"}
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "home_refused"
+    assert result["menu_options"] == ["refused_finish", "refused_back"]
+    assert result["description_placeholders"]["reason"] == (
+        "Only owners and admins can add homes \\<b\\>here\\</b\\>"
+    )
     assert not hass.config_entries.async_entries(DOMAIN)
+    # Back: the start again (another sign-in or key).
+    back = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "refused_back"}
+    )
+    assert back["type"] is FlowResultType.MENU
+    assert back["step_id"] == "user"
+    hass.config_entries.flow.async_abort(back["flow_id"])
+    # Finish without a home: Repairs then offers Reconnect (asked daily).
+    result = await _watched(hass)
+    done = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "refused_finish"}
+    )
+    assert done["type"] is FlowResultType.CREATE_ENTRY
+    assert done["description"] == "created_home_blocked"
+    assert "owners and admins" in done["description_placeholders"]["reason"]
+    home = done["data"][CONF_HOME]
+    assert home["blocked"] is True
+    assert home["blocked_at"]
+    assert home["blocked_reason"] == "Only owners and admins can add homes <b>here</b>"
 
 
 # ------------------------------------------------- "Home Assistant online"

@@ -1390,5 +1390,50 @@ S["config"]["error"]["home_refused"] = (
     "WatchFor hat abgelehnt, dieses Zuhause hinzuzufügen: Diese Anmeldung oder dieser Schlüssel kann keine Zuhause hinzufügen (ein Mitglied, das weder Eigentümer noch Admin ist, ein Nur-Lese-Schlüssel oder ein Schlüssel „nur dieses Zuhause“ für ein anderes Home Assistant). Melde dich als Eigentümer oder Admin an oder nimm einen neuen Schlüssel."
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "WatchFor Homes ist noch nicht verfügbar",
+    "description": "WatchFor Homes ist für {organization} noch nicht verfügbar – deine Prüfungen laufen weiter in Home Assistant, aber WatchFor kann dich dazu nicht alarmieren.\n\nDu kannst die Einrichtung jetzt abschließen: Home Assistant fragt WatchFor einmal am Tag und fügt dieses Zuhause hinzu, sobald Homes verfügbar ist.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor kann dieses Zuhause nicht hinzufügen",
+    "description": "WatchFor hat abgelehnt, dieses Zuhause hinzuzufügen: {reason}\n\nDas passiert bei der Anmeldung eines Mitglieds, das weder Eigentümer noch Admin ist, bei einem Schlüssel nur zum Lesen oder bei einem „Nur dieses Zuhause“-Schlüssel für ein anderes Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Ohne Zuhause abschließen (Einstellungen › Reparaturen bietet die erneute Verbindung an)",
+        "refused_back": "Zurück und als Eigentümer oder Admin verbinden",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Neu verbinden, damit WatchFor dieses Zuhause hinzufügen kann",
+    "description": "WatchFor hat abgelehnt, das Zuhause von {organization} hinzuzufügen: {reason}\n\nMelde dich erneut als Eigentümer oder Admin der Organisation an oder füge einen Schlüssel mit Lesen + Schreiben ein. Deine Prüfungen laufen solange in Home Assistant weiter.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes ist für deine Organisation noch nicht verfügbar – deine Prüfungen laufen weiter in Home Assistant, aber WatchFor kann dich dazu nicht alarmieren. Home Assistant fragt WatchFor einmal am Tag und fügt dieses Zuhause hinzu, sobald Homes verfügbar ist; bis dahin sagt es ein Hinweis unter Einstellungen › Reparaturen."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Dieses Zuhause ist nicht in WatchFor: WatchFor hat abgelehnt, es hinzuzufügen ({reason}). Deine Prüfungen laufen weiter in Home Assistant, aber WatchFor kann dich dazu nicht alarmieren. Unter Einstellungen › Reparaturen kannst du dich als Eigentümer oder Admin neu verbinden; Home Assistant fragt außerdem einmal am Tag erneut."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "WatchFor Homes ist für deine Organisation noch nicht verfügbar",
+    "description": "WatchFor Homes ist für {organization} noch nicht verfügbar – deine Prüfungen laufen weiter in Home Assistant, aber WatchFor kann dich dazu nicht alarmieren.\n\nHome Assistant fragt WatchFor einmal am Tag erneut; dieser Hinweis verschwindet, sobald das Zuhause eingerichtet ist.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Neu verbinden, damit WatchFor dieses Zuhause hinzufügen kann: Öffne [WatchFor unter Einstellungen › Geräte & Dienste]({url}) und schließe die Verbindung dort ab. Dieser Hinweis verschwindet, sobald das Zuhause hinzugefügt ist."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "Das Zuhause von {organization} wurde aus WatchFor entfernt, darum überwacht es niemand von außen. Bestätige, um es wieder hinzuzufügen. Um es draußen zu lassen, schließe dies und wähle unter Einstellungen › Reparaturen im ⋮-Menü dieses Hinweises **Ignorieren**."
+)
+
 if __name__ == "__main__":
     write_language("de", S)

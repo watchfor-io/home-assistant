@@ -15,7 +15,7 @@ import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
-import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection } from "./settings";
+import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
 import { hasResponseTime, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
@@ -47,6 +47,8 @@ export interface WatchIncidents {
 export interface DetailOpts {
   homeMonitorId?: string | null;
   access?: WfAccess | null;
+  /** QA 0.7: the "Your watches" rows (for a watch of your own's "Edit this watch"). */
+  watchRows?: () => WatchRow[];
 }
 
 export class WatchforDetail extends LitElement {
@@ -925,19 +927,24 @@ export class WatchforDetail extends LitElement {
 
   /**
    * "Edit this watch" (0.6.5): a built-in check opens its own settings right here (System health, Device health);
-   * a watch of your own opens Configure in Home Assistant (no link opens an options flow); "Home Assistant online"
-   * has nothing to change.
+   * "Home Assistant online" has nothing to change. QA 0.7: a watch of your own stays in the panel too: its sensor
+   * picker when its sensors are gone, else the Watches list with this watch highlighted (only "Something else"
+   * there goes to Home Assistant's Configure).
    */
   private _editWatch(i: Extract<Item, { kind: "watches" }>): TemplateResult | typeof nothing {
     const t = this.t;
     const section = watchSettingsSection(String(i.w.id));
     if (!section) return nothing;
     if (section === "ha") {
-      return html`<a class="btn outline" href=${integrationPath(i.entryId)} @click=${(ev: Event) => {
-        ev.preventDefault();
+      return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
+        if (hasGoneFacts(i.w)) {
+          void this.focusPicker();
+          return;
+        }
+        const rows = this._last?.opts.watchRows?.() ?? [];
         this.close();
-        navigate(integrationPath(i.entryId));
-      }}>${icon(ICONS.settings)}${t.editThisWatch}</a>`;
+        if (this.hass) openSettings(this.renderRoot, this.hass, i.entryId, "watches", rows, this._reopen, String(i.w.id));
+      }}>${icon(ICONS.settings)}${t.editThisWatch}</button>`;
     }
     return html`<button class="btn outline" aria-haspopup="dialog" @click=${() => {
       this.close();

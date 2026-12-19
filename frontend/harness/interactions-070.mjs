@@ -64,6 +64,22 @@ const deepActive = (pg) =>
   await pg.close();
 }
 
+// ---------------------------------------------------------------- a new install: never "stay on 0.6.x"
+{
+  const pg = await open("homesoff=new");
+  const note = await text(card(pg, 2).locator(".hh-note.homes-off"));
+  check(
+    "new install: the Homes line in its own words",
+    note === "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.",
+    note,
+  );
+  await pg.close();
+  const lt = await open("homesoff=new&lang=lt");
+  const ltNote = await text(card(lt, 2).locator(".hh-note.homes-off"));
+  check("…lt: in its language, no 0.6.x", ltNote.startsWith("WatchFor Homes funkcija") && !ltNote.includes("0.6"), ltNote);
+  await lt.close();
+}
+
 // ---------------------------------------------------------------- Lithuanian and German: translated, not English
 for (const [lang, word] of [
   ["lt", "Nestebima iš išorės"],
@@ -109,6 +125,7 @@ for (const [lang, word] of [
   const link = note.getByRole("link", { name: "Open Repairs" });
   check("…Open Repairs goes to Settings › Repairs", (await link.getAttribute("href")) === "/config/repairs");
   check("…the Home Assistant tile isn't OK", (await text(card(pg, 0).locator(".kpis > .kpi").first().locator(".k-value"))) === "Not watched from outside");
+  check("…and says why", (await text(card(pg, 0).locator(".kpis > .kpi").first().locator(".k-sub"))) === "this home was removed in WatchFor");
   await link.click();
   await pg.waitForTimeout(150);
   check("…inside Home Assistant (no new tab)", (await pg.evaluate(() => location.pathname)) === "/config/repairs", await pg.evaluate(() => location.pathname));
@@ -116,6 +133,8 @@ for (const [lang, word] of [
   const lt = await open("homeremoved=1&lang=lt");
   const ltNote = await text(card(lt, 2).locator(".hh-note.home-removed .hh-title"));
   check("…lt: in its language", ltNote.startsWith("Šie namai pašalinti iš WatchFor"), ltNote);
+  const ltSub = await text(card(lt, 0).locator(".kpis > .kpi").first().locator(".k-sub"));
+  check("…lt: the tile says why", ltSub === "šie namai pašalinti iš WatchFor", ltSub);
   await lt.close();
   const viewer = await open("homeremoved=1&admin=0");
   check("…a user who isn't an admin reads the line without the button", (await card(viewer, 2).locator(".hh-note.home-removed a").count()) === 0 && (await card(viewer, 2).locator(".hh-note.home-removed").count()) === 1);
@@ -267,6 +286,33 @@ for (const [lang, word] of [
   const mb = await note.locator("button.more-names").boundingBox();
   check("1440: the tooltip inside the viewport", !!tb && tb.x >= 0 && tb.x + tb.width <= 1440, JSON.stringify(tb));
   check("1440: …and never over the title", !(await note.locator(".tip").evaluate((el) => el.classList.contains("below"))) || (!!tb && !!mb && tb.y >= mb.y), JSON.stringify({ tb, mb }));
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- QA: a watch of your own, edited in the panel
+{
+  // Its sensors are gone: "Edit this watch" opens its sensor picker (stays in its dialog).
+  const pg = await open("scenario=owner&variant=gone050");
+  const hh = card(pg, 2);
+  await hh.locator("button.wtile", { hasText: "Water leak" }).first().click();
+  await pg.waitForTimeout(500);
+  const det = hh.locator("watchfor-detail");
+  await det.getByRole("button", { name: "Edit this watch" }).click();
+  await pg.waitForTimeout(700);
+  const pick = det.locator("watchfor-gone .pick");
+  check("gone sensors: Edit this watch → its sensor picker, open", (await pick.count()) === 1 && (await pick.isVisible()));
+  check("…no settings dialog, still in the panel", (await hh.locator("watchfor-settings dialog[open]").count()) === 0 && (await pg.evaluate(() => location.pathname)) === "/harness/index.html");
+  await pg.keyboard.press("Escape");
+  await pg.waitForTimeout(200);
+  // The Watches list: that watch's row offers its sensor picker; only Something else leaves.
+  await hh.locator(".pfoot").getByRole("button", { name: "Edit watches" }).click();
+  await pg.waitForTimeout(500);
+  const ws = hh.locator("watchfor-settings dialog");
+  const yours = ws.locator("fieldset", { hasText: "Your watches" });
+  check("…the list: no Home Assistant link on any watch's row", (await yours.locator("a").count()) === 0);
+  await yours.getByRole("button", { name: "Choose sensors: Water leak" }).click();
+  await pg.waitForTimeout(700);
+  check("…its Choose sensors → the watch's sensor picker", (await det.locator("watchfor-gone .pick").count()) === 1 && (await det.locator("watchfor-gone .pick").isVisible()));
   await pg.close();
 }
 

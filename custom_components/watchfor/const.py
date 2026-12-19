@@ -63,13 +63,36 @@ ACCESS_READ: Final = "read"
 # What a monitor per watch needed (0.5.x/0.6.x): entry data and options 0.7
 # never reads and never removes, so going back to 0.6.x finds them as they
 # were (rollback, entry minor version 2).
+# 0.5/0.6's monitor per watch refs ({key: {monitor_id, ping_url}}): 0.7 reads
+# only their monitor ids (never shown) and, without a home, removes them with
+# the entry as 0.6.x did.
+LEGACY_HEARTBEATS: Final = "heartbeats"
 LEGACY_DATA_KEYS: Final = (
-    "heartbeats",
+    LEGACY_HEARTBEATS,
     "removed_monitors",
     "sensor_groups",
     "sensor_key_salt",
 )
 LEGACY_OPTION_KEYS: Final = ("silence_minutes", "send_entity_ids")
+# Re-authentication started from Repairs' "Reconnect" (WatchFor refused to
+# add the home): flow data marker, so the step says why (never "expired").
+REAUTH_HOME: Final = "watchfor_reconnect_home"
+
+
+def legacy_monitor_ids(data: Mapping[str, Any]) -> list[str]:
+    """The monitor ids 0.6's refs name, the home's own monitor left out."""
+    refs = data.get(LEGACY_HEARTBEATS)
+    home = data.get(CONF_HOME)
+    own = str(home.get("monitor_id") or "") if isinstance(home, Mapping) else ""
+    if not isinstance(refs, Mapping):
+        return []
+    ids = (
+        str(ref["monitor_id"])
+        for ref in refs.values()
+        if isinstance(ref, Mapping) and ref.get("monitor_id")
+    )
+    return [m for m in dict.fromkeys(ids) if m != own]
+
 
 # ------------------------------------------------------------------- options
 CONF_PRESETS: Final = "presets"

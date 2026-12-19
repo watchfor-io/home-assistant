@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections.abc import Mapping
 from dataclasses import replace
 import hashlib
@@ -29,8 +30,8 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlowResult,
 )
-from homeassistant.const import CONF_API_KEY
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import CONF_API_KEY, EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_entry_oauth2_flow import AbstractOAuth2FlowHandler
@@ -105,6 +106,7 @@ from .const import (
     PRESET_SYSTEM_HEALTH,
     PRESET_ZIGBEE,
     PRIVACY_URL,
+    REAUTH_HOME,
     SCOPE_ALL,
     SCOPE_TAGS,
     SIGNUP_PATH,
@@ -128,6 +130,7 @@ from .home import (
     registration_body,
     watched_lines,
 )
+from .home_report import clean_text
 from .options_flow import (
     CONF_DEVICE_INTEGRATIONS,
     WatchForOptionsFlow,
@@ -168,6 +171,11 @@ CONF_SUGGESTIONS = "suggestions"
 OUTSIDE_INTERVAL = 300
 # The from-outside checks: one for the address, one for its certificate.
 OUTSIDE_MONITORS = 2
+
+
+def _said(err: WatchForError) -> str:
+    """WatchFor's reason, as text (the menu escapes it where it shows it)."""
+    return clean_text(err.message, 200) or f"HTTP {err.status}"
 
 
 def valid_server(server: str) -> bool:
@@ -233,8 +241,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         self._home_resumed = False
         # A paused home that could not be resumed: no alerts until it is.
         self._home_paused = False
-        # POST /homes said 404/403: no homes for this organization yet.
+        # GET or POST /homes said 404: no homes for this organization yet.
         self._homes_unavailable = False
+        # POST /homes refused (403): WatchFor's reason, as text.
+        self._refused_reason = ""
         self._options: dict[str, Any] = {}
         self._onboarding_result = ""
         self._telegram_task: asyncio.Task[bool] | None = None
@@ -551,7 +561,11 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         """Look at the plan, the home and the internet address."""
         if self._analyze_task is not None and self._analyze_task.done():
             self._analyze_task = None
-            return self.async_show_progress_done(next_step_id="package")
+            return self.async_show_progress_done(
+                next_step_id="homes_unavailable"
+                if self._homes_unavailable
+                else "package"
+            )
         if self._analyze_task is None:
             self._analyze_task = self.hass.async_create_task(
                 self._async_analyze(), "watchfor setup analysis"
@@ -579,6 +593,31 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         # Nothing about the home's address is sent here: the outside-in check
         # runs only if the person ticks it on the next form.
         self._public_url = public_url(self.hass)
+        if self._can_write:
+            # Homes for this organization? Said before the questions (one
+            # read; the home is still asked for at the end).
+            try:
+                await client.list_homes(max_items=1)
+            except WatchForNotFoundError:
+                self._homes_unavailable = True
+            except WatchForError as err:
+                _LOGGER.debug("Homes not listed at setup: %s", err)
+
+    async def async_step_homes_unavailable(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """No WatchFor Homes for this organization yet: said before anything."""
+        if user_input is not None:
+            return await self.async_step_package()
+        return self.async_show_form(
+            step_id="homes_unavailable",
+            data_schema=probatio.Schema({}),
+            description_placeholders={
+                "organization": markdown_text(
+                    self._entry_data.get(CONF_ORGANIZATION_NAME) or "WatchFor"
+                )
+            },
+        )
 
     # ------------------------------------------------------------ step 3
 
@@ -864,10 +903,13 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._home = await self._async_register_home(client, options)
             except WatchForRateLimitError:
                 return self._package_busy()
-            except WatchForForbiddenError:
+            except WatchForForbiddenError as err:
                 # This key or sign-in may not add homes (a member, a read
-                # scope, a "this home only" key of another install).
-                return self._package_busy("home_refused")
+                # scope, a "this home only" key of another install): say
+                # WatchFor's reason; finish without a home, or go back.
+                self._refused_reason = clean_text(err.message, 300) or "HTTP 403"
+                self._options = options
+                return await self.async_step_home_refused()
             except WatchForError as err:
                 # Not "no homes": an outage or a refusal. Nothing was made,
                 # the person submits again.
@@ -909,6 +951,13 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             }
         if outside and self._can_write:
             await self._async_create_outside(client, options)
+        return self._create_without_home(
+            options, "created_no_home" if self._can_write else "created_read_only"
+        )
+
+    def _create_without_home(
+        self, options: dict[str, Any], description: str, **placeholders: str
+    ) -> ConfigFlowResult:
         title = self._entry_data.get(CONF_ORGANIZATION_NAME) or "WatchFor"
         if self.unique_id:
             self.hass.data.setdefault(DATA_FRESH_SETUP, set()).add(self.unique_id)
@@ -917,13 +966,50 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             title=title,
             data=self._entry_data,
             options=options,
-            description="created_no_home" if self._can_write else "created_read_only",
+            description=description,
             description_placeholders={
                 "created": self._created_lines(),
                 "privacy_url": PRIVACY_URL,
                 "dashboard_url": f"{self._server}/dashboard",
+                **placeholders,
             },
         )
+
+    async def async_step_home_refused(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """WatchFor refused to add the home (403): its reason, and two ways on."""
+        return self.async_show_menu(
+            step_id="home_refused",
+            menu_options=["refused_finish", "refused_back"],
+            description_placeholders={"reason": markdown_text(self._refused_reason)},
+        )
+
+    async def async_step_refused_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Finish without a home: Repairs offers to reconnect (asked daily)."""
+        self._entry_data[CONF_HOME] = {
+            "blocked": True,
+            "blocked_at": dt_util.utcnow().isoformat(),
+            "blocked_reason": self._refused_reason,
+        }
+        return self._create_without_home(
+            self._options,
+            "created_home_blocked",
+            reason=markdown_text(self._refused_reason),
+        )
+
+    async def async_step_refused_back(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Back to the start: another sign-in or key (an owner's or admin's)."""
+        self._access = None
+        self._client = None
+        self._entry_data = {}
+        self._refused_reason = ""
+        self._homes_unavailable = False
+        return await self.async_step_user()
 
     async def _async_register_home(
         self, client: WatchForClient, options: Mapping[str, Any]
@@ -1025,20 +1111,26 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         # Email, Telegram and the app are set up from here only where WatchFor
         # says it can (its features list "alert_route"); elsewhere in WatchFor.
         routes = self._home is not None and ALERT_ROUTE in (self._home.features or ())
+        # An API key has no email of its own (WatchFor refuses it): no email.
+        email = self._entry_data.get(CONF_AUTH_TYPE) != AUTH_API_KEY
         if nobody and not routes:
             recipient = describe.text(
                 describe.language(self.hass), "home_nobody_watchfor"
             )
+        elif nobody and not email:
+            recipient = describe.text(describe.language(self.hass), "home_nobody_key")
+        if not routes:
+            menu = ["finish", "test_alert"]
+        elif not email:
+            menu = ["finish", "test_alert", "telegram", "app"]
+        elif nobody:
+            # Nobody would be told: one-click email before anything else.
+            menu = ["email", "finish", "test_alert", "telegram", "app"]
+        else:
+            menu = ["finish", "email", "test_alert", "telegram", "app"]
         return self.async_show_menu(
             step_id="watched",
-            # Nobody would be told: one-click email before anything else.
-            menu_options=(
-                ["email", "finish", "test_alert", "telegram", "app"]
-                if nobody
-                else ["finish", "email", "test_alert", "telegram", "app"]
-            )
-            if routes
-            else ["finish", "test_alert"],
+            menu_options=menu,
             description_placeholders={
                 "home": home_name(self.hass),
                 # Paused in WatchFor (re-added, resume refused): said first.
@@ -1107,7 +1199,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             answer = await self._client.start_home_alert_route(self._home.id, "email")
         except WatchForError as err:
             self._onboarding_result = describe.text(
-                lang, "home_test_failed", error=err.message[:200]
+                lang, "route_email_failed", error=_said(err)
             )
         else:
             self._onboarding_result = describe.text(
@@ -1128,7 +1220,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             answer = await self._client.start_home_alert_route(self._home.id, "app")
         except WatchForError as err:
             self._onboarding_result = describe.text(
-                lang, "home_test_failed", error=err.message[:200]
+                lang, "route_app_failed", error=_said(err)
             )
             return await self.async_step_watched()
         play_url = str(answer.get("play_url") or "")
@@ -1137,13 +1229,20 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             # Only the app's own Play page is ever shown.
             self._onboarding_result = describe.text(lang, "home_link_invalid")
             return await self.async_step_watched()
-        # The QR image only from the WatchFor this install talks to.
+        # The QR image only from the WatchFor this install talks to. It needs
+        # this connection's credentials: read here and shown inline.
         qr = QR_URL_RE.fullmatch(qr_url)
+        image = ""
+        if qr and qr.group(1) == self._server:
+            try:
+                png = await self._client.get_home_app_qr(self._home.id)
+            except WatchForError as err:
+                _LOGGER.debug("App QR code not read: %s", err)
+            else:
+                image = "data:image/png;base64," + base64.b64encode(png).decode()
         self._app_links = {
             "play_url": play_url,
-            "qr": describe.text(lang, "app_qr", url=qr_url)
-            if qr and qr.group(1) == self._server
-            else "",
+            "qr": describe.text(lang, "app_qr", url=image) if image else "",
         }
         return self.async_show_form(
             step_id="app",
@@ -1167,7 +1266,7 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 )
             except WatchForError as err:
                 self._onboarding_result = describe.text(
-                    lang, "home_test_failed", error=err.message[:200]
+                    lang, "route_telegram_failed", error=_said(err)
                 )
                 return await self.async_step_watched()
             link = str(answer.get("link") or "")
@@ -1175,9 +1274,17 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._onboarding_result = describe.text(lang, "home_link_invalid")
                 return await self.async_step_watched()
             self._telegram_link = link
-            self._telegram_task = self.hass.async_create_task(
+            self._telegram_task = task = self.hass.async_create_task(
                 self._async_wait_telegram(), "watchfor telegram pairing"
             )
+            # Home Assistant stopping: the wait ends (never held open).
+
+            @callback
+            def stopping(_event: Event) -> None:
+                task.cancel()
+
+            unsub = self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, stopping)
+            task.add_done_callback(lambda _: unsub())
         return self.async_show_progress(
             step_id="telegram",
             progress_action="telegram",
@@ -1251,8 +1358,10 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
         """Closed before "Finish setup": the home is put back as it was.
 
         A home this setup made goes (no orphan); one it resumed is paused
-        again; one that existed is left alone.
+        again; one that existed is left alone. A Telegram wait ends.
         """
+        if self._telegram_task is not None:
+            self._telegram_task.cancel()
         if (
             self._finished
             or not (self._home_created or self._home_resumed)
@@ -1311,9 +1420,35 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
-        """The key stopped working or the sign-in expired."""
+        """The key stopped working, or the sign-in expired.
+
+        From Repairs' Reconnect (WatchFor refused to add the home with this
+        connection): its own words, never "expired".
+        """
         self._server = entry_data.get(CONF_SERVER, DEFAULT_SERVER)
+        if entry_data.get(REAUTH_HOME):
+            return await self.async_step_reauth_home()
         return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_home(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reconnect so WatchFor can add this home."""
+        entry = self._get_reauth_entry()
+        if user_input is None:
+            home = entry.data.get(CONF_HOME)
+            reason = home.get("blocked_reason") if isinstance(home, Mapping) else None
+            return self.async_show_form(
+                step_id="reauth_home",
+                data_schema=probatio.Schema({}),
+                description_placeholders={
+                    "organization": markdown_text(entry.title),
+                    "reason": markdown_text(str(reason or "HTTP 403"), 300),
+                },
+            )
+        if entry.data.get(CONF_AUTH_TYPE) == AUTH_OAUTH:
+            return await self.async_step_oauth()
+        return await self.async_step_api_key()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None

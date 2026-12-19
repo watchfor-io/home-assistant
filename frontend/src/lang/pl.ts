@@ -437,6 +437,7 @@ export const pl: Strings = {
   kpiHaDown: "Nieosiągalny",
   kpiHaNone: "Nieobserwowany",
   kpiHaSub: "obserwowany z zewnątrz",
+  kpiHaRemoved: "ten dom usunięto z WatchFor",
   kpiHealth: "Kondycja domu",
   kpiHealthOk: (ok, total) => `${ok} z ${total} OK`,
   kpiMonitors: "Monitory",

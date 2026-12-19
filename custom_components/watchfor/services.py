@@ -24,6 +24,7 @@ from .api import WatchForConflictError, WatchForError, WatchForForbiddenError
 from .const import CONF_HOME, CONF_OUTSIDE_MONITORS, DOMAIN
 from .coordinator import WatchForConfigEntry
 from .heartbeats import monitor_name
+from .llm import maintenance_ids
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_INCIDENT_ID = "incident_id"
@@ -235,10 +236,9 @@ async def _monitor_action(
 
 async def _start_maintenance(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     entry = _entry(hass, call)
-    ids = _monitor_ids(hass, call, required=False)
-    data = entry.runtime_data.coordinator.data
-    if not ids and data is not None:
-        ids = list(data.monitors)
+    # No list: this home, its outside checks and the monitors shown (as
+    # Assist's), never another home's.
+    ids = _monitor_ids(hass, call, required=False) or maintenance_ids(entry)
     name = call.data.get(ATTR_NAME) or monitor_name(hass, "Maintenance", entry.options)
     try:
         window = await entry.runtime_data.client.create_maintenance_window(

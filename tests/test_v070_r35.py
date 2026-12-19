@@ -187,10 +187,11 @@ def _assert_hidden(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     """No device, entity, Monitors tile, count or incident of the old ones."""
     coordinator = entry.runtime_data.coordinator
     data = coordinator.data
-    assert {m.id for m in coordinator.legacy} == OLD_IDS
+    # Another install's leftover is a Home Assistant's too (QA batch 2 #7).
+    assert {m.id for m in coordinator.legacy} == {*OLD_IDS, "hb_other"}
     assert coordinator.own_monitor_ids >= OLD_IDS
     assert not OLD_IDS & (set(data.monitors) | set(data.problem_monitors))
-    assert "hb_other" in data.monitors
+    assert "hb_other" not in data.monitors
     assert not any(OLD_IDS & {ident} for ident in _devices(hass, entry))
     assert any("mon_web" in ident for ident in _devices(hass, entry))
     org = entry.runtime_data.organization_id
@@ -200,10 +201,10 @@ def _assert_hidden(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     tiles = {m["id"] for m in payload["monitors"]}
     assert not OLD_IDS & tiles
     assert "mon_web" in tiles
-    # The organization's counts without them (8 listed, 2 old ones).
-    assert data.summary.monitors_total == 6
-    assert payload["monitors_total"] == 6
-    assert data.monitors_in_scope_total == 6
+    # The organization's counts without them (8 listed, 3 a Home Assistant's).
+    assert data.summary.monitors_total == 5
+    assert payload["monitors_total"] == 5
+    assert data.monitors_in_scope_total == 5
     assert org
 
 
@@ -306,7 +307,7 @@ async def test_old_monitors_never_become_devices_on_404(
     assert not [e for e in events if e.data["incident_id"] == 202]
     # Between full reads the counts stay without them.
     await coordinator.async_refresh()
-    assert coordinator.data.summary.monitors_total == 6
+    assert coordinator.data.summary.monitors_total == 5
     assert coordinator.data.summary.incidents_firing == 1
 
 
@@ -333,7 +334,7 @@ async def test_old_monitors_hidden_with_a_home(
     _with_old_monitors(mock_client, tag, "up")
     entry = await setup_entry(hass, _v1_entry(home_data()))
     _assert_hidden(hass, entry)
-    assert entry.runtime_data.coordinator.data.summary.monitors_up == 1
+    assert entry.runtime_data.coordinator.data.summary.monitors_up == 0
 
 
 async def test_without_monitors_counts() -> None:

@@ -1397,6 +1397,51 @@ S["config"]["error"]["home_refused"] = (
     "WatchFor refused to add this home: this sign-in or key can't add homes (a member who isn't an owner or admin, a read-only key, or a \"this home only\" key made for another Home Assistant). Use an owner's or admin's sign-in, or a new key."
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "WatchFor Homes isn't available yet",
+    "description": "WatchFor Homes isn't available for {organization} yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.\n\nYou can finish the setup now: Home Assistant asks WatchFor once a day and adds this home when Homes is available.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor can't add this home",
+    "description": 'WatchFor refused to add this home: {reason}\n\nThat happens with the sign-in of a member who isn\'t an owner or admin, a read-only key, or a "this home only" key made for another Home Assistant.',
+    "menu_options": {
+        "refused_finish": "Finish without a home (Settings › Repairs offers to reconnect)",
+        "refused_back": "Go back and connect as an owner or admin",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Reconnect so WatchFor can add this home",
+    "description": "WatchFor refused to add the home of {organization}: {reason}\n\nSign in again as an owner or admin of the organization, or paste a read + write key. Your watches keep working in Home Assistant meanwhile.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them. Home Assistant asks WatchFor once a day and adds this home when Homes is available; a note in Settings › Repairs says so meanwhile."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "This home isn't in WatchFor: WatchFor refused to add it ({reason}). Your watches still work in Home Assistant, but WatchFor can't alert you about them. Settings › Repairs offers to reconnect as an owner or admin; Home Assistant also asks again once a day."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "WatchFor Homes isn't available for your organization yet",
+    "description": "WatchFor Homes isn't available for {organization} yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.\n\nHome Assistant asks WatchFor again once a day; this note goes away when the home is set up.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Reconnect so WatchFor can add this home: open [WatchFor in Settings › Devices & services]({url}) and finish the reconnect there. This note goes away once the home is added."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "The home of {organization} was removed from WatchFor, so nothing watches it from outside. Submit to add it again. To leave it out, close this and choose **Ignore** in this note's ⋮ menu in Settings › Repairs."
+)
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

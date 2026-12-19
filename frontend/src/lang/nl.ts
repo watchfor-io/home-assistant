@@ -436,6 +436,7 @@ export const nl: Strings = {
   kpiHaDown: "Niet bereikbaar",
   kpiHaNone: "Niet bewaakt",
   kpiHaSub: "van buitenaf bewaakt",
+  kpiHaRemoved: "dit huis is uit WatchFor verwijderd",
   kpiHealth: "Thuisstatus",
   kpiHealthOk: (ok, total) => `${ok} van ${total} OK`,
   kpiMonitors: "Monitors",

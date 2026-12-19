@@ -58,10 +58,16 @@ variables:
   event: "{{ trigger.event.data }}"
   # The monitor's name and the incident's title as text: one line (no
   # control characters), cut to a length that fits a notification.
+  # One of a home's checks: "<home>: <check>" (Home Assistant's own name for
+  # the check), never the whole home.
   monitor: >-
-    {{ (event.monitor_name or 'a monitor') | string
-       | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
-       | truncate(60, false, '…', 0) | default('a monitor', true) }}
+    {%- set name = (event.monitor_name or 'a monitor') | string
+         | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+         | truncate(60, false, '…', 0) | default('a monitor', true) -%}
+    {%- set check = (event.check | default('', true)) | string
+          | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim
+          | truncate(60, false, '…', 0) -%}
+    {{ name ~ (': ' ~ check if check else '') }}
   incident_title: >-
     {{ (event.title or 'Incident') | string
        | regex_replace('[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+', ' ') | trim

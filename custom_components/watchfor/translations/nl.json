@@ -157,6 +157,22 @@
           "access_home_only": "Minste toegang: Home Assistant wijzigt alleen dit huis. Incidenten bevestig je en monitors pauzeer je in WatchFor.",
           "access_read": "Je monitors in Home Assistant, maar geen huis in WatchFor: niets bewaakt dit huis van buitenaf."
         }
+      },
+      "homes_unavailable": {
+        "title": "WatchFor Homes is nog niet beschikbaar",
+        "description": "WatchFor Homes is nog niet beschikbaar voor {organization} – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.\n\nJe kunt de installatie nu afronden: Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is."
+      },
+      "home_refused": {
+        "title": "WatchFor kan dit huis niet toevoegen",
+        "description": "WatchFor weigerde dit huis toe te voegen: {reason}\n\nDat gebeurt bij de aanmelding van een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” die voor een andere Home Assistant is gemaakt.",
+        "menu_options": {
+          "refused_finish": "Afronden zonder huis (Instellingen › Reparaties biedt aan opnieuw te verbinden)",
+          "refused_back": "Terug en verbinden als eigenaar of beheerder"
+        }
+      },
+      "reauth_home": {
+        "title": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen",
+        "description": "WatchFor weigerde het huis van {organization} toe te voegen: {reason}\n\nMeld je opnieuw aan als eigenaar of beheerder van de organisatie, of plak een sleutel met lees- en schrijfrechten. Je controles blijven intussen werken in Home Assistant."
       }
     },
     "progress": {
@@ -168,8 +184,7 @@
       "invalid_auth": "Die sleutel werkt niet. Controleer of je de hele sleutel hebt gekopieerd en of hij niet is ingetrokken.",
       "cannot_connect": "Kan WatchFor niet bereiken. Controleer de internetverbinding van Home Assistant en probeer het opnieuw.",
       "unknown": "Er ging iets onverwachts mis. Probeer het opnieuw.",
-      "homes_busy": "WatchFor is nu even druk (te veel verzoeken). Wacht een moment en druk opnieuw op Verzenden: er is niets dubbel ingesteld.",
-      "home_refused": "WatchFor weigerde dit huis toe te voegen: deze aanmelding of sleutel kan geen huizen toevoegen (een lid dat geen eigenaar of beheerder is, een sleutel met alleen leesrechten, of een sleutel „alleen dit huis” voor een andere Home Assistant). Meld je aan als eigenaar of beheerder, of gebruik een nieuwe sleutel."
+      "homes_busy": "WatchFor is nu even druk (te veel verzoeken). Wacht een moment en druk opnieuw op Verzenden: er is niets dubbel ingesteld."
     },
     "abort": {
       "already_configured": "Deze WatchFor-organisatie is al verbonden.",
@@ -195,8 +210,9 @@
       "created_home_more": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nOok aangemaakt:\n{created}\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
       "created_home": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
       "created_home_paused": "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat ([huis openen]({home_url})). Tot dan herinnert Instellingen › Reparaties je eraan.\n\n[Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_no_home": "WatchFor Homes is nog niet beschikbaar voor je organisatie, dus WatchFor waarschuwt je niet over deze controles. Blijf tot dan op 0.6.x – 0.7.0 stopt de oude monitors per controle, en die zouden een melding geven. Een melding onder Instellingen › Reparaties laat weten wanneer dit verandert.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_read_only": "Je WatchFor-monitors staan nu in Home Assistant. Met een alleen-lezen-verbinding bewaakt WatchFor dit huis niet van buitenaf.\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
+      "created_no_home": "WatchFor Homes is nog niet beschikbaar voor je organisatie – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is; intussen zegt een melding onder Instellingen › Reparaties dat.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_read_only": "Je WatchFor-monitors staan nu in Home Assistant. Met een alleen-lezen-verbinding bewaakt WatchFor dit huis niet van buitenaf.\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_home_blocked": "Dit huis staat niet in WatchFor: WatchFor weigerde het toe te voegen ({reason}). Je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Onder Instellingen › Reparaties kun je opnieuw verbinden als eigenaar of beheerder; Home Assistant vraagt het ook één keer per dag opnieuw.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
     }
   },
   "options": {
@@ -1265,7 +1281,7 @@
         "step": {
           "init": {
             "title": "Dit huis weer aan WatchFor toevoegen?",
-            "description": "Het huis van {organization} is uit WatchFor verwijderd, dus niets bewaakt het van buitenaf. Verstuur om het weer toe te voegen, of negeer dit om het weg te laten."
+            "description": "Het huis van {organization} is uit WatchFor verwijderd, dus niemand bewaakt het van buitenaf. Bevestig om het opnieuw toe te voegen. Wil je het weglaten, sluit dit dan en kies **Negeren** in het ⋮-menu van deze melding onder Instellingen › Reparaties."
           }
         },
         "abort": {
@@ -1322,9 +1338,14 @@
           }
         },
         "abort": {
-          "failed": "Dat lukte niet: {error}"
+          "failed": "Dat lukte niet: {error}",
+          "reconnect_started": "Opnieuw verbinden zodat WatchFor dit huis kan toevoegen: open [WatchFor onder Instellingen › Apparaten en diensten]({url}) en rond het verbinden daar af. Deze melding verdwijnt zodra het huis is toegevoegd."
         }
       }
+    },
+    "homes_unavailable_new": {
+      "title": "WatchFor Homes is nog niet beschikbaar voor je organisatie",
+      "description": "WatchFor Homes is nog niet beschikbaar voor {organization} – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.\n\nHome Assistant vraagt het WatchFor één keer per dag opnieuw; deze melding verdwijnt zodra het huis is ingesteld."
     }
   },
   "services": {

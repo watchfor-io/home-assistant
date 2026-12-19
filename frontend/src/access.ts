@@ -65,6 +65,12 @@ export function homesUnavailable(entries: readonly WfEntry[]): boolean {
   return entries.some((e) => e.homes_unavailable === true);
 }
 
+/** QA 0.7: every entry without Homes is a new install (never told to stay on 0.6.x); an older backend: as before. */
+export function homesUnavailableNew(entries: readonly WfEntry[]): boolean {
+  const off = entries.filter((e) => e.homes_unavailable === true);
+  return off.length > 0 && off.every((e) => e.upgraded === false);
+}
+
 /** Entries whose connection can't add the home (WatchFor said 403): Repairs offers Reconnect. */
 export function homeBlocked(entries: readonly WfEntry[]): boolean {
   return entries.some((e) => e.home_blocked === true);

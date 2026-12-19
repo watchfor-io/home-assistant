@@ -219,3 +219,59 @@ async def test_sensors_gone_is_a_to_do_not_an_alarm(hass: HomeAssistant) -> None
     assert (len(flashed), len(spoken)) == (0, 0)
     await fire({**base, "title": "Home: Water leak"})
     assert (len(flashed), len(spoken)) == (1, 1)
+
+
+@pytest.mark.usefixtures("install_both")
+async def test_a_homes_check_is_named_never_the_whole_home(
+    hass: HomeAssistant,
+) -> None:
+    """QA: "Test Home: Freezer too warm", and "… is OK again" for that check.
+
+    The check is Home Assistant's own name for it (event ``check``); an
+    incident without one (any other monitor) says the monitor as before.
+    """
+    spoken = async_mock_service(hass, "tts", "speak")
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": "announce",
+                    "alias": "Announce",
+                    "use_blueprint": {
+                        "path": "watchfor/announce_incidents.yaml",
+                        "input": {
+                            "speakers": ["media_player.kitchen"],
+                            "tts_engine": "tts.home_assistant_cloud",
+                            "announce_resolved": True,
+                            "quiet_start": "03:00:00",
+                            "quiet_end": "03:00:01",
+                        },
+                    },
+                },
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+    base = {"severity": "critical", "monitor_name": "Test Home"}
+
+    async def fire(data: dict[str, object]) -> str:
+        hass.bus.async_fire("watchfor_incident", data)
+        for _ in range(3):
+            await hass.async_block_till_done(wait_background_tasks=True)
+        return str(spoken[-1].data["message"])
+
+    opened = {**base, "type": "incident_opened", "check": "Freezer too warm\n"}
+    assert (
+        await fire(opened)
+        == "WatchFor alert: Test Home: Freezer too warm has a problem."
+    )
+    resolved = {**opened, "type": "incident_resolved"}
+    assert await fire(resolved) == "WatchFor: Test Home: Freezer too warm is OK again."
+    other = {
+        "severity": "critical",
+        "monitor_name": "Website",
+        "type": "incident_opened",
+    }
+    assert await fire(other) == "WatchFor alert: Website has a problem."

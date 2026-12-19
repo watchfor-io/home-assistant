@@ -914,8 +914,12 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (kind && words[kind] && w.name === BACKEND_WORDS.en[kind]) w.name = words[kind];
     }
     if (access) e.access = access;
-    if (access === "read" || qs.get("homesoff") === "1" || blocked || removed) e.home = null;
-    if (qs.get("homesoff") === "1") e.homes_unavailable = true;
+    // ?homesoff=new: the same for a new install (never told to stay on 0.6.x).
+    const homesOff = qs.get("homesoff") === "1" || qs.get("homesoff") === "new";
+    if (access === "read" || homesOff || blocked || removed) e.home = null;
+    if (homesOff) e.homes_unavailable = true;
+    if (qs.get("homesoff") === "new") e.upgraded = false;
+    else if (homesOff) e.upgraded = true;
     if (blocked) e.home_blocked = true;
     if (removed) e.home_removed = true;
     if (!e.home) {

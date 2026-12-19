@@ -274,3 +274,36 @@ async def test_list_homes_from_the_contract() -> None:
     assert [h.monitor_id for h in homes] == ["0b9e7c4a-1f2d-4e3c-9b8a-7d6c5e4f3a21"]
     assert (homes[0].status, homes[0].problems_count) == ("up", 0)
     assert not homes[0].has_problems
+
+
+async def test_the_app_qr_code() -> None:
+    """Read with the key (it needs it), a PNG only, at most 64 KB."""
+    fake = FakeSession()
+    home_id = "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e"
+    url = f"{BASE}/homes/{home_id}/alert-route/app-qr.png"
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 500
+    fake.get(url, raw=png)
+    fake.get(url, status=404, body="{}")
+    fake.get(url, raw=b"<html>login</html>")
+    fake.get(url, raw=b"\x89PNG\r\n\x1a\n" + b"x" * (64 * 1024))
+    fake.get(url, exception=ClientConnectionError())
+    client = make_client(fake)
+    assert await client.get_home_app_qr(home_id) == png
+    assert fake.calls[0][2]["headers"]["Authorization"] == "Bearer wf_live_test"
+    assert fake.calls[0][2]["allow_redirects"] is False
+    with pytest.raises(WatchForError, match="HTTP 404"):
+        await client.get_home_app_qr(home_id)
+    with pytest.raises(WatchForError, match="not a PNG"):
+        await client.get_home_app_qr(home_id)
+    with pytest.raises(WatchForError, match="larger"):
+        await client.get_home_app_qr(home_id)
+    with pytest.raises(WatchForConnectionError):
+        await client.get_home_app_qr(home_id)
+    # A sign-in names the organization, as every request does.
+    fake.get(url, raw=png)
+    token = AsyncMock(return_value="access-123")
+    oauth = WatchForClient(
+        fake, token, server="https://watchfor.example", organization_id="org-9"
+    )
+    assert await oauth.get_home_app_qr(home_id) == png
+    assert fake.calls[-1][2]["headers"]["X-WatchFor-Organization"] == "org-9"

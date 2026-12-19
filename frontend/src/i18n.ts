@@ -265,6 +265,8 @@ export interface Strings {
   kpiHaDown: string;
   kpiHaNone: string;
   kpiHaSub: string;
+  /** The Home Assistant tile's line when the home was removed in WatchFor (0.7). */
+  kpiHaRemoved: string;
   kpiHealth: string;
   kpiHealthOk(ok: number, total: number): string;
   kpiMonitors: string;
@@ -794,6 +796,7 @@ const en: Strings = {
   kpiHaDown: "Not reachable",
   kpiHaNone: "Not watched",
   kpiHaSub: "watched from outside",
+  kpiHaRemoved: "this home was removed in WatchFor",
   kpiHealth: "Home health",
   kpiHealthOk: (ok, total) => `${ok} of ${total} OK`,
   kpiMonitors: "Monitors",
@@ -1382,6 +1385,7 @@ const lt: Strings = {
   kpiHaDown: "Nepasiekiamas",
   kpiHaNone: "Nestebimas",
   kpiHaSub: "stebima iš išorės",
+  kpiHaRemoved: "šie namai pašalinti iš WatchFor",
   kpiHealth: "Namų būklė",
   kpiHealthOk: (ok, total) => `${ok} iš ${total} gerai`,
   kpiMonitors: "Monitoriai",

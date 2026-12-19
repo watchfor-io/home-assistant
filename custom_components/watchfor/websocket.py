@@ -27,7 +27,12 @@ import probatio
 
 from . import describe
 from .api import Monitor
-from .const import DOMAIN, MAX_CARD_MONITORS, SIGNAL_STATUS_UPDATED
+from .const import (
+    DOMAIN,
+    LEGACY_HEARTBEATS,
+    MAX_CARD_MONITORS,
+    SIGNAL_STATUS_UPDATED,
+)
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
@@ -347,6 +352,9 @@ def build_entry_payload(
         # 0.7: no homes for this organization yet (nothing goes to WatchFor),
         # and what the connection may change there (write, home_only, read).
         "homes_unavailable": runtime.heartbeats.home.unavailable,
+        # QA 0.7: an install updated from 0.5/0.6 (its refs kept) is told to
+        # stay on 0.6.x while Homes isn't available; a new one isn't.
+        "upgraded": LEGACY_HEARTBEATS in entry.data,
         # POST /homes said 403: this connection can't add the home (Repairs
         # offers to reconnect).
         "home_blocked": runtime.heartbeats.home.blocked,

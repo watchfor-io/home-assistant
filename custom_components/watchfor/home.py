@@ -76,6 +76,7 @@ from .const import (
     CONF_SERVER,
     CONF_WATCHES,
     DOMAIN,
+    LEGACY_HEARTBEATS,
     LOGGER,
     PRESET_ALIVE,
     PRESET_BACKUPS,
@@ -121,6 +122,7 @@ from .home_report import (
     order_checks,
 )
 from .host import FEATURE_HOST, FEATURE_PENDING, HOST_CHECK_KEY
+from .other_homes import GONE_RULE_SUFFIX
 from .report import (
     KIND_BATTERY,
     KIND_COORDINATOR,
@@ -161,6 +163,11 @@ STATE_WAITING_FIRST_REPORT: Final = "waiting_first_report"
 # it active right after, so the state shown is asked again this soon (not a
 # whole alive period later).
 STATE_REFRESH_SECONDS: Final = 5.0
+# A home waiting for its first report after it went (a grant, a resume): the
+# alive ping every 15 s for up to 3 minutes, so "active" shows within seconds
+# of WatchFor's minute sweep.
+FIRST_REPORT_PING_SECONDS: Final = 15.0
+FIRST_REPORT_FOLLOW_SECONDS: Final = 180.0
 # Sending (contract defaults.json "client_budget"). A watch already waits 3 s
 # after a change before it evaluates; the report then gathers what else
 # changed in the same moment.
@@ -186,6 +193,8 @@ REGISTER_RETRY_UNAVAILABLE: Final = timedelta(days=1)
 RETRY_FAST_SECONDS: Final = 60.0
 RETRY_FAST_MAX_SECONDS: Final = 900.0
 CHECKS_RETRY_MAX_SECONDS: Final = 1800.0
+# A check's name as the blueprints say it (with fixed words around it).
+CHECK_NAME_SPOKEN_MAX: Final = 60
 # A forced look at the home (a report's 404) at most this often.
 VERIFY_FORCED_SECONDS: Final = 600.0
 # The alive ping on a 404/410: again after a minute, doubling to 10 minutes.
@@ -891,9 +900,13 @@ class HomeChannel:
         if self.active:
             self._sync_issues(str(self.data.get("state") or ""))
             self.manager.background(self.async_sync_checks(), "watchfor home checks")
-            if self.data.get("sent_facts") != install_facts():
+            if (
+                self.manager.can_write
+                and self.data.get("sent_facts") != install_facts()
+            ):
                 # Updated (the integration or Home Assistant): WatchFor shows
-                # the versions it was last told, so they go again.
+                # the versions it was last told, so they go again (never from
+                # a read-only connection: WatchFor would refuse it).
                 self.manager.background(self._async_post_facts(), "watchfor home facts")
             # A report within 60 s of every load, in every state, even while
             # Home Assistant is still starting (checks not judged yet go as
@@ -1204,13 +1217,18 @@ class HomeChannel:
 
     @callback
     def _unavailable_issue(self) -> None:
+        # An install from 0.5/0.6 (its refs kept) is told to stay on 0.6.x;
+        # a new one only what it means.
+        upgraded = LEGACY_HEARTBEATS in self.entry.data
         ir.async_create_issue(
             self.hass,
             DOMAIN,
             f"{ISSUE_HOMES_UNAVAILABLE}_{self.entry.entry_id}",
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key=ISSUE_HOMES_UNAVAILABLE,
+            translation_key=ISSUE_HOMES_UNAVAILABLE
+            if upgraded
+            else f"{ISSUE_HOMES_UNAVAILABLE}_new",
             translation_placeholders={"organization": markdown_text(self.entry.title)},
         )
 
@@ -1313,7 +1331,10 @@ class HomeChannel:
         ):
             return
         self._next_verify = now + VERIFY_SECONDS
-        self._next_forced_verify = now + VERIFY_FORCED_SECONDS
+        if force:
+            # Only a forced look holds the next forced one back: a home
+            # removed minutes after a regular look is told at its first 404.
+            self._next_forced_verify = now + VERIFY_FORCED_SECONDS
         try:
             home = await self.manager.client.get_home(self.home_id)
         except WatchForNotFoundError:
@@ -1372,10 +1393,25 @@ class HomeChannel:
             for k, v in self.data.items()
             if k not in ("id", "ping_url", "checks_sig", "state")
         }
+        extra: dict[str, Any] = {}
+        refs = self.entry.data.get(LEGACY_HEARTBEATS)
+        if isinstance(refs, Mapping):
+            # 0.6's ref to the home's monitor and token goes with it (after a
+            # downgrade 0.6.x would ping a dead token), as 0.6.x did.
+            gone = {self.monitor_id, str(self.data.get("ping_url") or "")} - {""}
+            extra[LEGACY_HEARTBEATS] = {
+                key: ref
+                for key, ref in refs.items()
+                if not (
+                    isinstance(ref, Mapping)
+                    and (ref.get("monitor_id") in gone or ref.get("ping_url") in gone)
+                )
+            }
         self.hass.config_entries.async_update_entry(
             self.entry,
             data={
                 **self.entry.data,
+                **extra,
                 # 0.6.x reads the same as its own "gone" after a downgrade.
                 CONF_HOME: {
                     **data,
@@ -2327,10 +2363,11 @@ class HomeChannel:
                 pinger.heard(answer.alive_seconds, answer.home_state)
                 waiting = answer.home_state or self.data.get("state")
                 if waiting == STATE_WAITING_FIRST_REPORT and not self._state_asked:
-                    # The first report (after setup or a resume) is in: the
-                    # card and diagnostics show "active" seconds later.
+                    # The first report (after setup, a grant or a resume) is
+                    # in: WatchFor's minute sweep makes the home active, and
+                    # quick pings tell it here (and the card) within seconds.
                     self._state_asked = True
-                    pinger.soon(STATE_REFRESH_SECONDS)
+                    pinger.follow(STATE_REFRESH_SECONDS)
         finally:
             self._sending_fp = None
 
@@ -2480,6 +2517,34 @@ class HomeChannel:
             "check_limit": MAX_CHECKS,
         }
 
+    def check_for_rule(self, rule_name: str | None) -> tuple[str, str] | None:
+        """The check a home incident's rule is named after: (key, local name).
+
+        WatchFor names its rules after the checks as registered ("<name>",
+        "<name>: sensors gone"). The name said here is Home Assistant's own
+        (the watch's, in its language; a preset's words), as text: never
+        WatchFor's.
+        """
+        if not rule_name:
+            return None
+        runners = {
+            check: runner for runner, check in key_map(self.entry.options).items()
+        }
+        for key, check in self._defs().items():
+            name = check.registration()["name"]
+            if rule_name not in (name, f"{name}{GONE_RULE_SUFFIX}"):
+                continue
+            runner = self.manager.runners.get(runners.get(key, ""))
+            # The watch's own name (never "Watch 3" of private mode); Device
+            # health's three checks and the host check: their own words.
+            local = (
+                runner.name
+                if runner is not None and runner.key != PRESET_DEVICE_HEALTH
+                else check.name
+            )
+            return key, clean_text(local, CHECK_NAME_SPOKEN_MAX) or key
+        return None
+
     def check_names(self) -> dict[str, list[str]]:
         """Runner key → the names its checks are registered with (0.6.5).
 
@@ -2532,6 +2597,8 @@ class HomeAlivePinger:
     missing: bool = False
     _stopped: bool = False
     _gone_backoff: float = 0.0
+    # Until when a home waiting for its first report is pinged quickly.
+    _follow_until: float = 0.0
     _timer: CALLBACK_TYPE | None = None
     _unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     _task: asyncio.Task[None] | None = None
@@ -2562,6 +2629,16 @@ class HomeAlivePinger:
     @callback
     def _on_stop(self, _: Event[Any]) -> None:
         self.stop()
+
+    @callback
+    def follow(self, wait: float) -> None:
+        """The first report is in: a ping within ``wait``, then quick ones.
+
+        Every 15 s while the home still waits for its first report (WatchFor
+        makes it active within a minute), for 3 minutes at most.
+        """
+        self._follow_until = time.monotonic() + FIRST_REPORT_FOLLOW_SECONDS
+        self.soon(wait)
 
     @callback
     def soon(self, wait: float) -> None:
@@ -2629,9 +2706,13 @@ class HomeAlivePinger:
             # Whatever happened, the next ping is planned (until stop()), at
             # the period as of this answer (X-WatchFor-Alive-Seconds).
             if not self._stopped:
-                self._schedule(
-                    wait if wait is not None else max(float(self.period), retry_after)
-                )
+                period = float(self.period)
+                if (
+                    self.state == STATE_WAITING_FIRST_REPORT
+                    and time.monotonic() < self._follow_until
+                ):
+                    period = min(period, FIRST_REPORT_PING_SECONDS)
+                self._schedule(wait if wait is not None else max(period, retry_after))
 
     async def _ping(self) -> None:
         assert self.session is not None

@@ -70,6 +70,8 @@ MAX_METRICS_BYTES: Final = 16 * 1024 * 1024
 # An error answer is only ever shown cut to 300 characters.
 MAX_ERROR_BODY_BYTES: Final = 64 * 1024
 READ_CHUNK: Final = 64 * 1024
+# The app's QR code (a few hundred bytes in practice).
+QR_MAX_BYTES: Final = 64 * 1024
 # Where browser-check screenshots are stored: WatchFor's Cloudflare R2
 # account (path-style presigned URLs, ``<account>.r2.cloudflarestorage.com``,
 # ``.eu.`` for an EU bucket).
@@ -805,6 +807,40 @@ class WatchForClient:
             json_body={"kind": kind},
         )
         return data if isinstance(data, dict) else {}
+
+    async def get_home_app_qr(self, home_id: str) -> bytes:
+        """The app's QR code for a home (``GET …/alert-route/app-qr.png``).
+
+        It needs this connection's credentials, so Home Assistant reads it
+        and shows it inline. At most 64 KB, and only a PNG (told by its first
+        bytes).
+        """
+        url = f"{self.base_url}/homes/{quote(home_id, safe='')}/alert-route/app-qr.png"
+        sent = {
+            "Authorization": await self._authorization(),
+            "Accept": "image/png",
+            "User-Agent": self._user_agent,
+        }
+        if self.organization_id and not isinstance(self._auth, str):
+            sent["X-WatchFor-Organization"] = self.organization_id
+        try:
+            self.request_count += 1
+            async with self._session.request(
+                "GET", url, headers=sent, timeout=self._timeout, allow_redirects=False
+            ) as resp:
+                self._track_rate_limit(resp)
+                if resp.status != 200:
+                    raise WatchForError(
+                        f"QR code not read (HTTP {resp.status})", status=resp.status
+                    )
+                data = await read_body(resp, QR_MAX_BYTES)
+        except (TimeoutError, aiohttp.ClientError) as err:
+            raise WatchForConnectionError(
+                f"Could not read the QR code ({type(err).__name__})"
+            ) from err
+        if image_type(data) != "image/png":
+            raise WatchForError("The QR code is not a PNG")
+        return data
 
 
 def _retry_after(resp: aiohttp.ClientResponse) -> float | None:

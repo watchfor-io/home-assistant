@@ -22,15 +22,49 @@ go back to 0.6.x after updating: nothing 0.6.x keeps is removed.
   gets one ("… are paused until this home gets a slot"). Until WatchFor
   removes them, the old monitors never show up as devices, Monitors tiles,
   counts or incident events.
-- **WatchFor Homes not available for your organization yet?** Settings ›
-  Repairs says so in one calm note ("… so WatchFor won't alert you about
-  these watches. Stay on 0.6.x until it is"), your watches are still checked
-  in Home Assistant and your monitors keep working. Home Assistant asks
-  WatchFor again once a day.
+- **WatchFor Homes not available for your organization yet?** Setup says
+  so before its questions, and Settings › Repairs keeps one calm note: your
+  watches still work in Home Assistant, but WatchFor can't alert you about
+  them. Only an install updated from 0.6.x is told to stay on 0.6.x until it
+  is. Home Assistant asks WatchFor again once a day.
 - **A connection that can't add the home** (a member who isn't an owner or
   admin, a read-only key, or a "this home only" key made for another Home
-  Assistant) gets its own note in Repairs, with WatchFor's reason and
-  **Reconnect**, which opens the sign-in again. It is asked again once a day.
+  Assistant): setup shows WatchFor's reason and lets you finish without a
+  home or go back and connect differently. Afterwards Repairs shows the
+  reason and **Reconnect**, which opens a reconnect that says why (never
+  "Authentication expired"). It is asked again once a day.
+- **A home's own incidents reach Home Assistant.** A Water leak on the home
+  shows in Open incidents, fires `watchfor_incident` events and can be
+  acknowledged, also when the organization's summary doesn't count it. The
+  home's incidents are read at every poll.
+- **Assist acts only on this home.** Acknowledging needs one of this home's
+  open incidents (never another home's); maintenance covers this home and
+  its outside checks, or says that nothing was covered.
+- **Alerts in setup:** an API key isn't offered email (it has no email of
+  its own); email, Telegram and the app each say their own failure with
+  WatchFor's reason; the app's QR code shows.
+- **Monitors other Home Assistant installs made** (their old per-watch
+  heartbeats and outside checks, tagged `ha-…`) and other homes' own
+  monitors never become devices, switches, tiles, counts or events here, so
+  nobody pauses another install's monitors from this one; devices an
+  earlier build made for them are removed. A heartbeat you tagged
+  `home-assistant` yourself still shows.
+- **"Edit this watch" stays in the dashboard** for a watch of your own: its
+  sensor picker when its sensors are gone, else the Watches list with that
+  watch highlighted. Only "Something else" opens Home Assistant's
+  Configure.
+- **A new install is never told to stay on 0.6.x**: the "Homes not
+  available" line in Home health uses the same words as setup and Repairs.
+- **Blueprints name the check.** For one of the home's checks the speaker
+  and phone say "Test Home: Freezer too warm" (Home Assistant's own name for
+  the check), and "… is OK again" for that check, never the whole home. The
+  `watchfor_incident` event carries `check` and `check_key` for them.
+- **A home removed in WatchFor is told within a minute**: the Home
+  Assistant tile says "Not watched from outside · this home was removed in
+  WatchFor", and Repairs says how to leave it out (Ignore in the note's
+  menu).
+- **A home that gets its slot turns active sooner**: after its first report
+  Home Assistant asks every 15 seconds until WatchFor says it's active.
 - **"Home Assistant online" is never OK without a home**: it says "Not
   watched from outside" until the home is in WatchFor.
 - **A fix in Repairs asks first again.** Recent Home Assistant versions
@@ -110,7 +144,8 @@ go back to 0.6.x after updating: nothing 0.6.x keeps is removed.
   a home's silence is set in WatchFor (Homes › Alerting).
 - Removing a watch removes it from the home; there is no monitor left to
   keep, pause or delete. Removing the integration deletes or pauses the home
-  and the from-outside checks.
+  and the from-outside checks; without a home (Homes not available), the
+  old per-watch monitors from 0.6.x too, as 0.6.x did.
 - Resolving a "sensors gone" incident in WatchFor no longer makes the watch
   wait for a sensor; choose "Wait for a sensor" in Repairs.
 

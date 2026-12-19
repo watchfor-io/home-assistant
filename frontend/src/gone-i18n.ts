@@ -126,6 +126,8 @@ export interface GoneStrings {
   // 0.7: one mode — a limited connection, Homes not available, watches over the home's check limit
   accessHomeOnly: string;
   homesUnavailable: string;
+  /** QA 0.7: the same line for a new install (never "stay on 0.6.x"). */
+  homesUnavailableNew: string;
   overLimit(n: number, limit: number): string;
   overLimitFix: string;
   /** 0.7: the connection can't add the home (WatchFor said 403); Repairs offers Reconnect. */
@@ -274,6 +276,8 @@ const en: GoneStrings = {
   accessHomeOnly: "The WatchFor connection can change only this home.",
   homesUnavailable:
     "WatchFor Homes isn't available for your organization yet, so WatchFor won't alert you about these watches. Stay on 0.6.x until it is — 0.7.0 stops the old per-watch monitors and they would alert.",
+  homesUnavailableNew:
+    "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them.",
   overLimit: (n, limit) => (n === 1 ? `1 watch over the ${limit}-check limit isn't sent to WatchFor` : `${n} watches over the ${limit}-check limit aren't sent to WatchFor`),
   overLimitFix: "Remove or combine watches to send them.",
   homeBlocked: "This WatchFor connection can't add this home. Reconnect it in Settings › Repairs.",
@@ -418,6 +422,8 @@ const lt: GoneStrings = {
   accessHomeOnly: "WatchFor ryšys gali keisti tik šiuos namus.",
   homesUnavailable:
     "WatchFor Homes funkcija jūsų organizacijai dar neprieinama, todėl WatchFor dėl šių patikrų jūsų neįspės. Kol ji bus prieinama, likite su 0.6.x — 0.7.0 sustabdo senus kiekvienos patikros monitorius ir jie imtų įspėti.",
+  homesUnavailableNew:
+    "WatchFor Homes funkcija jūsų organizacijai dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali.",
   overLimit: (n, limit) =>
     `${n} ${plural("lt", n, { one: "patikra", few: "patikros", many: "patikrų", other: "patikrų" })} virš ${limit} patikrų ribos ${plural("lt", n, { one: "nesiunčiama", few: "nesiunčiamos", many: "nesiunčiama", other: "nesiunčiama" })} į WatchFor`,
   overLimitFix: "Pašalinkite arba sujunkite patikras, kad jos būtų siunčiamos.",
@@ -565,6 +571,8 @@ const de: GoneStrings = {
   accessHomeOnly: "Die WatchFor-Verbindung kann nur dieses Zuhause ändern.",
   homesUnavailable:
     "WatchFor Homes ist für deine Organisation noch nicht verfügbar, deshalb benachrichtigt dich WatchFor nicht über diese Wächter. Bleib bei 0.6.x, bis es verfügbar ist — 0.7.0 stoppt die alten Monitore je Wächter, und sie würden Alarm auslösen.",
+  homesUnavailableNew:
+    "WatchFor Homes ist für deine Organisation noch nicht verfügbar – deine Wächter laufen weiter in Home Assistant, aber WatchFor kann dich dazu nicht benachrichtigen.",
   overLimit: (n, limit) => `${n} Wächter über dem Limit von ${limit} Prüfungen ${plural("de", n, { one: "wird", other: "werden" })} nicht an WatchFor gesendet`,
   overLimitFix: "Entferne Wächter oder fasse sie zusammen, damit sie gesendet werden.",
   homeBlocked: "Diese WatchFor-Verbindung kann dieses Zuhause nicht hinzufügen. Verbinde sie unter Einstellungen › Reparaturen neu.",
@@ -711,6 +719,8 @@ const nl: GoneStrings = {
   accessHomeOnly: "De WatchFor-koppeling kan alleen dit huis wijzigen.",
   homesUnavailable:
     "WatchFor Homes is nog niet beschikbaar voor je organisatie, dus WatchFor waarschuwt je niet over deze bewakingen. Blijf op 0.6.x tot het beschikbaar is — 0.7.0 stopt de oude monitors per bewaking en die zouden alarm slaan.",
+  homesUnavailableNew:
+    "WatchFor Homes is nog niet beschikbaar voor je organisatie – je bewakingen werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen.",
   overLimit: (n, limit) =>
     `${n} ${plural("nl", n, { one: "bewaking", other: "bewakingen" })} boven de limiet van ${limit} controles ${plural("nl", n, { one: "wordt", other: "worden" })} niet naar WatchFor gestuurd`,
   overLimitFix: "Verwijder of combineer bewakingen om ze te versturen.",
@@ -858,6 +868,8 @@ const fr: GoneStrings = {
   accessHomeOnly: "La connexion WatchFor ne peut modifier que cette maison.",
   homesUnavailable:
     "WatchFor Homes n'est pas encore disponible pour votre organisation : WatchFor ne vous alertera donc pas pour ces surveillances. Restez en 0.6.x en attendant — la 0.7.0 arrête les anciens moniteurs par surveillance et ils déclencheraient des alertes.",
+  homesUnavailableNew:
+    "WatchFor Homes n'est pas encore disponible pour votre organisation – vos surveillances fonctionnent toujours dans Home Assistant, mais WatchFor ne peut pas vous alerter à leur sujet.",
   overLimit: (n, limit) =>
     `${n} ${plural("fr", n, { one: "surveillance", other: "surveillances" })} au-delà de la limite de ${limit} vérifications ${plural("fr", n, { one: "n'est pas envoyée", other: "ne sont pas envoyées" })} à WatchFor`,
   overLimitFix: "Supprimez ou regroupez des surveillances pour les envoyer.",
@@ -1016,6 +1028,8 @@ const pl: GoneStrings = {
   accessHomeOnly: "Połączenie z WatchFor może zmieniać tylko ten dom.",
   homesUnavailable:
     "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji, więc WatchFor nie powiadomi Cię o tych obserwacjach. Zostań przy 0.6.x, dopóki nie będzie — 0.7.0 zatrzymuje stare monitory poszczególnych obserwacji i zaczęłyby alarmować.",
+  homesUnavailableNew:
+    "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać.",
   overLimit: (n, limit) =>
     `${n} ${plural("pl", n, { one: "obserwacja", few: "obserwacje", many: "obserwacji", other: "obserwacji" })} ponad limit ${limit} sprawdzeń ${plural("pl", n, { one: "nie jest wysyłana", few: "nie są wysyłane", many: "nie jest wysyłanych", other: "nie jest wysyłanych" })} do WatchFor`,
   overLimitFix: "Usuń lub połącz obserwacje, aby je wysłać.",
@@ -1163,6 +1177,8 @@ const es: GoneStrings = {
   accessHomeOnly: "La conexión con WatchFor solo puede cambiar esta casa.",
   homesUnavailable:
     "WatchFor Homes aún no está disponible para tu organización, así que WatchFor no te avisará de estas vigilancias. Quédate en 0.6.x hasta que lo esté — 0.7.0 detiene los antiguos monitores por vigilancia y darían alertas.",
+  homesUnavailableNew:
+    "WatchFor Homes aún no está disponible para tu organización: tus vigilancias siguen funcionando en Home Assistant, pero WatchFor no puede avisarte de ellas.",
   overLimit: (n, limit) =>
     `${n} ${plural("es", n, { one: "vigilancia", other: "vigilancias" })} por encima del límite de ${limit} comprobaciones no se ${plural("es", n, { one: "envía", other: "envían" })} a WatchFor`,
   overLimitFix: "Quita o combina vigilancias para enviarlas.",
@@ -1312,6 +1328,8 @@ const pt: GoneStrings = {
   accessHomeOnly: "A ligação ao WatchFor só pode alterar esta casa.",
   homesUnavailable:
     "O WatchFor Homes ainda não está disponível para a sua organização, por isso o WatchFor não o vai alertar sobre estas monitorizações. Fique na 0.6.x até estar — a 0.7.0 para os monitores antigos por monitorização e eles iriam alertar.",
+  homesUnavailableNew:
+    "O WatchFor Homes ainda não está disponível para a sua organização – as suas monitorizações continuam a funcionar no Home Assistant, mas o WatchFor não o pode alertar sobre elas.",
   overLimit: (n, limit) =>
     `${n} ${plural("pt", n, { one: "monitorização", other: "monitorizações" })} acima do limite de ${limit} verificações não ${plural("pt", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
   overLimitFix: "Remova ou junte monitorizações para as enviar.",
@@ -1461,6 +1479,8 @@ const ptBR: GoneStrings = {
   accessHomeOnly: "A conexão com o WatchFor só pode alterar esta casa.",
   homesUnavailable:
     "O WatchFor Homes ainda não está disponível para sua organização, então o WatchFor não vai alertar você sobre estas verificações. Fique na 0.6.x até que esteja — a 0.7.0 para os monitores antigos de cada verificação e eles iriam alertar.",
+  homesUnavailableNew:
+    "O WatchFor Homes ainda não está disponível para sua organização – suas verificações continuam funcionando no Home Assistant, mas o WatchFor não pode alertar você sobre elas.",
   overLimit: (n, limit) =>
     `${n} ${plural("pt-BR", n, { one: "verificação", other: "verificações" })} acima do limite de ${limit} verificações não ${plural("pt-BR", n, { one: "é enviada", other: "são enviadas" })} ao WatchFor`,
   overLimitFix: "Remova ou combine verificações para enviá-las.",

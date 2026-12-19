@@ -636,7 +636,8 @@ async def test_no_homes_for_the_organization(
     assert "id" not in home
     issue = unavailable_issue(hass, entry)
     assert issue is not None
-    assert issue.translation_key == "homes_unavailable"
+    # A new install (no 0.6 refs) is never told to stay on 0.6.x.
+    assert issue.translation_key == "homes_unavailable_new"
     assert issue.translation_placeholders == {"organization": "Acme Home"}
     channel = entry.runtime_data.heartbeats.home
     assert channel.unavailable

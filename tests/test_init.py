@@ -289,19 +289,49 @@ async def test_remove_entry(
 async def test_remove_entry_without_home(
     hass: HomeAssistant, mock_client: MockClient
 ) -> None:
-    """Nothing to clean up without a home or from-outside checks.
-
-    Not even an old per-watch monitor still named in the data of an entry
-    from before 0.7 (the migration drops them; WatchFor removes them).
-    """
+    """Nothing to clean up without a home, from-outside checks or 0.6 refs."""
     entry = make_config_entry(
-        data=entry_data(**{CONF_HOME: {}}, heartbeats={"alive": {"monitor_id": "x"}}),
-        options=entry_options(),
+        data=entry_data(**{CONF_HOME: {}}), options=entry_options()
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_remove(entry.entry_id)
     mock_client.delete_home.assert_not_called()
     mock_client.delete_monitor.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("mode", "deleted", "paused"),
+    [("delete", ["x", "y"], []), ("pause", [], ["x", "y"]), ("keep", [], [])],
+)
+async def test_remove_entry_without_home_takes_the_0_6_monitors(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mode: str,
+    deleted: list[str],
+    paused: list[str],
+) -> None:
+    """No home (Homes 404, or removed): 0.6's monitors per watch go too.
+
+    Nothing pings them any more, so they would alert; as 0.6.x did, they
+    follow the remove mode. With a home, WatchFor removed them itself.
+    """
+    entry = make_config_entry(
+        data=entry_data(
+            **{CONF_HOME: {"unavailable": True}},
+            heartbeats={
+                "alive": {"monitor_id": "x"},
+                "watch_a": {"monitor_id": "y"},
+                "watch_b": {"monitor_id": "x"},
+                "broken": {"ping_url": "https://watchfor.io/p/z"},
+            },
+        ),
+        options={**entry_options(), "remove_mode": mode},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    mock_client.delete_home.assert_not_called()
+    assert [c.args[0] for c in mock_client.delete_monitor.await_args_list] == deleted
+    assert [c.args[0] for c in mock_client.pause_monitor.await_args_list] == paused
 
 
 @pytest.mark.parametrize(("mode", "call"), [("delete", "delete"), ("pause", "pause")])

@@ -1392,5 +1392,50 @@ S["config"]["error"]["home_refused"] = (
     "WatchFor odmówił dodania tego domu: to logowanie lub ten klucz nie może dodawać domów (członek, który nie jest właścicielem ani administratorem, klucz tylko do odczytu albo klucz „tylko ten dom” utworzony dla innego Home Assistant). Zaloguj się jako właściciel lub administrator albo użyj nowego klucza."
 )
 
+# 0.7.0 QA: Homes availability told before the questions (a new install never
+# hears about 0.6.x), a refusal at setup with WatchFor's reason and two ways
+# on, a reconnect from Repairs that says why (never "expired").
+S["config"]["step"]["homes_unavailable"] = {
+    "title": "WatchFor Homes nie jest jeszcze dostępne",
+    "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization} – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać.\n\nMożesz teraz dokończyć konfigurację: Home Assistant raz dziennie pyta WatchFor i dodaje ten dom, gdy Homes będzie dostępne.",
+}
+S["config"]["step"]["home_refused"] = {
+    "title": "WatchFor nie może dodać tego domu",
+    "description": "WatchFor odmówił dodania tego domu: {reason}\n\nTak się dzieje przy logowaniu członka, który nie jest właścicielem ani administratorem, przy kluczu tylko do odczytu lub przy kluczu „tylko ten dom” utworzonym dla innego Home Assistant.",
+    "menu_options": {
+        "refused_finish": "Zakończ bez domu (Ustawienia › Naprawy zaproponują ponowne połączenie)",
+        "refused_back": "Wróć i połącz się jako właściciel lub administrator",
+    },
+}
+S["config"]["step"]["reauth_home"] = {
+    "title": "Połącz się ponownie, aby WatchFor mógł dodać ten dom",
+    "description": "WatchFor odmówił dodania domu {organization}: {reason}\n\nZaloguj się ponownie jako właściciel lub administrator organizacji albo wklej klucz z odczytem i zapisem. Twoje obserwacje w tym czasie nadal działają w Home Assistant.",
+}
+_tail = S["config"]["create_entry"]["created_no_home"].split("\n\n", 1)[1]
+S["config"]["create_entry"]["created_no_home"] = (
+    "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. Home Assistant raz dziennie pyta WatchFor i dodaje ten dom, gdy Homes będzie dostępne; do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy."
+    + "\n\n"
+    + _tail
+)
+S["config"]["create_entry"]["created_home_blocked"] = (
+    "Tego domu nie ma w WatchFor: WatchFor odmówił jego dodania ({reason}). Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. W Ustawienia › Naprawy możesz połączyć się ponownie jako właściciel lub administrator; Home Assistant też pyta ponownie raz dziennie."
+    + "\n\n"
+    + _tail
+)
+S["config"]["error"].pop("home_refused")
+S["issues"]["homes_unavailable_new"] = {
+    "title": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji",
+    "description": "WatchFor Homes nie jest jeszcze dostępne dla {organization} – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać.\n\nHome Assistant pyta WatchFor ponownie raz dziennie; ta uwaga zniknie, gdy dom zostanie skonfigurowany.",
+}
+S["issues"]["home_blocked"]["fix_flow"]["abort"]["reconnect_started"] = (
+    "Połącz się ponownie, aby WatchFor mógł dodać ten dom: otwórz [WatchFor w Ustawienia › Urządzenia oraz usługi]({url}) i dokończ tam łączenie. Ta uwaga zniknie, gdy dom zostanie dodany."
+)
+
+# QA batch 2: Repairs' own Ignore (in the note's menu) is named, never a
+# button this dialog doesn't have.
+S["issues"]["home_unmerged"]["fix_flow"]["step"]["init"]["description"] = (
+    "Dom {organization} usunięto z WatchFor, więc nic nie obserwuje go z zewnątrz. Zatwierdź, aby dodać go ponownie. Aby go pominąć, zamknij to okno i wybierz **Ignoruj** w menu ⋮ tej uwagi w Ustawienia › Naprawy."
+)
+
 if __name__ == "__main__":
     write_language("pl", S)

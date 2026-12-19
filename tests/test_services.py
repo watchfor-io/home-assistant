@@ -25,6 +25,7 @@ from custom_components.watchfor.api import (
 from custom_components.watchfor.const import CONF_ORGANIZATION_ID, DOMAIN
 
 from .conftest import (
+    HOME_MONITOR,
     ORG_ID,
     MockClient,
     entry_data,
@@ -218,15 +219,17 @@ async def test_start_maintenance(
     mock_client: MockClient,
     device_registry: dr.DeviceRegistry,
 ) -> None:
-    """Maintenance for every monitor in Home Assistant, or the chosen ones."""
+    """This home and every monitor in Home Assistant, or the chosen ones."""
     response = await call(hass, "start_maintenance")
     assert response == {
         "window_id": "mw_new",
         "name": "test home · Maintenance",
         "duration_minutes": 30,
-        "monitors": 5,
+        "monitors": 6,
     }
     kwargs = mock_client.create_maintenance_window.await_args.kwargs
+    # The home's own monitor first (never only a tag that misses it).
+    assert kwargs["monitor_ids"][0] == HOME_MONITOR
     assert kwargs["duration_minutes"] == 30
     assert kwargs["monitor_tags"] is None
     assert kwargs["description"] == "Started from Home Assistant"
@@ -248,6 +251,7 @@ async def test_start_maintenance(
     assert call_args.kwargs["monitor_ids"] == ["mon_api", "mon_web"]
 
     init_integration.runtime_data.coordinator.data = None
+    init_integration.runtime_data.heartbeats.home._set_data(monitor_id="")
     response = await call(hass, "start_maintenance", {"monitor_id": []})
     assert response["monitors"] == 0
     kwargs = mock_client.create_maintenance_window.await_args.kwargs
