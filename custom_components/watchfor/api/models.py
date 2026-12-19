@@ -445,8 +445,11 @@ class HostSeries:
 
     metric: str
     labels: Mapping[str, str]
-    # (unix seconds, value), oldest first.
+    # (unix seconds, the bucket's average), oldest first.
     points: tuple[tuple[float, float], ...]
+    # (unix seconds, the bucket's highest sample), the same buckets; None from
+    # a server that doesn't send them (before www #604).
+    max_points: tuple[tuple[float, float], ...] | None = None
 
     @classmethod
     def from_api(cls, raw: object) -> HostSeries | None:
@@ -460,18 +463,28 @@ class HostSeries:
             for key, value in list(_dict(data.get("labels")).items())[:HOST_LABELS_MAX]
             if isinstance(key, str) and isinstance(value, str)
         }
-        raw_points = data.get("points")
-        points: list[tuple[float, float]] = []
-        for point in raw_points if isinstance(raw_points, list) else ():
-            if not isinstance(point, list) or len(point) != 2:
-                continue
-            at, value = _number(point[0]), _number(point[1])
-            if at is not None and value is not None and at > 0:
-                points.append((at, value))
-            if len(points) >= HOST_POINTS_MAX:
-                break
-        points.sort(key=lambda p: p[0])
-        return cls(metric=metric, labels=labels, points=tuple(points))
+        raw_max = data.get("max_points")
+        return cls(
+            metric=metric,
+            labels=labels,
+            points=_host_points(data.get("points")),
+            max_points=_host_points(raw_max) if isinstance(raw_max, list) else None,
+        )
+
+
+def _host_points(raw: object) -> tuple[tuple[float, float], ...]:
+    """``[[unix seconds, value], …]`` → finite pairs, oldest first (capped)."""
+    points: list[tuple[float, float]] = []
+    for point in raw if isinstance(raw, list) else ():
+        if not isinstance(point, list) or len(point) != 2:
+            continue
+        at, value = _number(point[0]), _number(point[1])
+        if at is not None and value is not None and at > 0:
+            points.append((at, value))
+        if len(points) >= HOST_POINTS_MAX:
+            break
+    points.sort(key=lambda p: p[0])
+    return tuple(points)
 
 
 @dataclass(frozen=True, slots=True)

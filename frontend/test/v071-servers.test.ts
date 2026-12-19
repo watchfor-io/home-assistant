@@ -34,11 +34,12 @@ const payload = (series: ServerChartsPayload["series"], extra: Partial<ServerCha
 });
 
 describe("a server's chart model", () => {
-  it("reads WatchFor's points (seconds → ms), finite only, oldest first", () => {
-    const raw = [[at(2), 5], [at(1), 4], ["x", 1], [at(3), Number.NaN], [at(4)], null] as unknown as RawPoint[];
+  it("reads WatchFor's points (seconds → ms), finite only, oldest first, the highest sample when sent", () => {
+    const raw = [[at(2), 5, 9], [at(1), 4], ["x", 1], [at(3), Number.NaN], [at(4)], null, [at(5), 6, "x"]] as unknown as RawPoint[];
     expect(toLine(raw)).toEqual([
-      { t: at(1) * 1000, v: 4 },
-      { t: at(2) * 1000, v: 5 },
+      { t: at(1) * 1000, v: 4, hi: null },
+      { t: at(2) * 1000, v: 5, hi: 9 },
+      { t: at(5) * 1000, v: 6, hi: null },
     ]);
     expect(toLine(null)).toEqual([]);
   });
@@ -47,6 +48,54 @@ describe("a server's chart model", () => {
     const line = toLine(pts([12, 78, 30, 78, 5]));
     expect(peakOfLine(line)).toEqual({ value: 78, at: at(1) * 1000 });
     expect(peakOfLine([])).toBeNull();
+  });
+
+  it("with WatchFor's highest samples (www #604), the peaks are theirs: a short spike the average hides", () => {
+    const tri = (values: [number, number][]): RawPoint[] => values.map(([v, hi], i) => [at(i), v, hi]);
+    const m = serverModel(
+      payload({
+        cpu: tri([
+          [5, 6],
+          [12, 97],
+          [30, 41],
+        ]),
+        iowait: tri([
+          [0.5, 1],
+          [1, 12],
+          [2, 3],
+        ]),
+        mem: pts([40, 41]),
+        disks: [{ mount: "/", points: tri([[70, 70.4]]) }],
+        net_rx: tri([
+          [1000, 9000],
+          [500, 600],
+        ]),
+        net_tx: tri([
+          [10, 70],
+          [20, 30],
+        ]),
+      }),
+      "24h",
+      0,
+    );
+    const by = Object.fromEntries(m.charts.map((c) => [c.key, c]));
+    // The average's top is 30% at the third bucket; the highest sample, 97% in the second.
+    expect(by.cpu!.peak).toEqual({ value: 97, at: at(1) * 1000 });
+    expect(by.cpu!.last).toEqual({ t: at(2) * 1000, v: 30, hi: 41 });
+    expect(by.cpu!.iowait?.get(at(1) * 1000)).toEqual({ t: at(1) * 1000, v: 1, hi: 12 });
+    // Without them (memory here, an older WatchFor anywhere): the averages, as before.
+    expect(by.mem!.peak).toEqual({ value: 41, at: at(1) * 1000 });
+    expect(by["disk:/"]!.peak?.value).toBe(70.4);
+    // The network: in + out by bucket, the highest added up.
+    expect(by.net!.points).toEqual([
+      { t: at(0) * 1000, v: 1010, hi: 9070 },
+      { t: at(1) * 1000, v: 520, hi: 630 },
+    ]);
+    expect(by.net!.peak).toEqual({ value: 9070, at: at(0) * 1000 });
+    // A part without its highest: the sum's is unknown, its average still counts.
+    const mixed = serverModel(payload({ net_rx: tri([[1000, 9000]]), net_tx: pts([10]) }), "24h", 0).charts.find((c) => c.key === "net")!;
+    expect(mixed.points).toEqual([{ t: at(0) * 1000, v: 1010, hi: null }]);
+    expect(mixed.peak).toEqual({ value: 1010, at: at(0) * 1000 });
   });
 
   it("a gap breaks the line: two missing buckets start a new piece", () => {
@@ -118,7 +167,7 @@ describe("a server's chart model", () => {
       0,
     );
     const by = Object.fromEntries(m.charts.map((c) => [c.key, c]));
-    expect(by.cpu!.iowait?.get(at(1) * 1000)).toBe(9);
+    expect(by.cpu!.iowait?.get(at(1) * 1000)?.v).toBe(9);
     expect(by.mem!.swap).toBe(125_829_120);
     expect(by.load!.kind).toBe("load");
     expect(by.load!.max).toBeCloseTo(4.2);
@@ -213,6 +262,8 @@ describe("server texts in every language", () => {
       expect(s.offlineSince("07:33"), lang).toContain("07:33");
       expect(s.rateLimited(20), lang).toContain("20");
       expect(s.inOut("1 kB/s", "2 kB/s"), lang).toMatch(/1 kB\/s.*2 kB\/s/);
+      expect(s.tipAvg("31%"), lang).toContain("31%");
+      expect(s.tipHighest("99%"), lang).toContain("99%");
       // The metric names and "peak … at …" are the Home Assistant host dialog's.
       expect(hostStrings(lang).peak("78%", "14:05"), lang).toMatch(/78%.*14:05/);
       // Every language but English brings its own words.
@@ -231,6 +282,8 @@ describe("server texts in every language", () => {
     expect(hostStrings("de").disk).toBe("Datenträger");
     expect(serverStrings("pt-BR").loading).toBe("Lendo os gráficos…");
     expect(serverStrings("pt").loading).toBe("A ler os gráficos…");
+    expect(`${lt.tipAvg("31 %")} · ${lt.tipHighest("99 %")}`).toBe("vidutiniškai 31 % · daugiausia 99 %");
+    expect(de.tipHighest("99 %")).toBe("Spitze 99 %");
     expect(serverStrings(undefined).last24h).toBe("Last 24 hours");
     expect(serverStrings("xx").last24h).toBe("Last 24 hours");
   });

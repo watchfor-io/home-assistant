@@ -4,6 +4,8 @@
 // (mouse, tap, arrow keys, the user's time format); 24 h / 7 d; Open in WatchFor; Escape, ×, a click outside. The
 // states: a bursty CPU with a gap, a disk near full, an offline server (its last values), an older agent without
 // memory, a failed read (Try again), "Administrators only". LT and DE; nothing sticks out or is cut at 390–2560 px.
+// www #604: the peaks are each bucket's highest sample (a short spike the average hides), the tooltip says the average
+// and the highest; an older WatchFor (?oldserver=1) without them: the averages, as before.
 // SHOTS=/path also saves screenshots there.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -92,7 +94,7 @@ const TIME = "([A-Z][a-z]{2} \\d{1,2}, )?\\d\\d:\\d\\d";
   await pg.waitForTimeout(150);
   const tip = cpu.locator(".tip");
   const tipText = await text(tip);
-  check("hovering the burst shows its bucket: time · value · I/O wait", new RegExp(`^${TIME} · (9\\d|100)% · I/O wait \\d+(\\.\\d)?%$`).test(tipText), tipText);
+  check("hovering the burst shows its bucket: time · average · highest · I/O wait", new RegExp(`^${TIME} · average (9\\d|100)% · highest (9\\d|100)% · I/O wait \\d+(\\.\\d)?%$`).test(tipText), tipText);
   check("…with a guide and a dot", (await cpu.locator(".guide").count()) === 1 && (await cpu.locator(".dot").count()) === 1);
   await shot(pg, "dialog-1440-light.png");
   await pg.mouse.move(5, 5);
@@ -119,7 +121,7 @@ const TIME = "([A-Z][a-z]{2} \\d{1,2}, )?\\d\\d:\\d\\d";
   await pg.keyboard.press("ArrowLeft");
   check("…← moves one bucket back", Number(await plot.getAttribute("aria-valuenow")) === max - 2);
   const vt = await plot.getAttribute("aria-valuetext");
-  check("…a screen reader hears the bucket", new RegExp(`^${TIME} · \\d+% · I/O wait`).test(vt ?? "") && (await text(cpu.locator(".tip"))) === vt, vt ?? "");
+  check("…a screen reader hears the bucket", new RegExp(`^${TIME} · average \\d+% · highest \\d+% · I/O wait`).test(vt ?? "") && (await text(cpu.locator(".tip"))) === vt, vt ?? "");
   await pg.keyboard.press("Home");
   check("…Home: the first bucket", (await plot.getAttribute("aria-valuenow")) === "0");
   await pg.keyboard.press("End");
@@ -187,6 +189,35 @@ const TIME = "([A-Z][a-z]{2} \\d{1,2}, )?\\d\\d:\\d\\d";
   check("…its number and peak", /^9[45]%$/.test(await text(root.locator(".mv"))) && new RegExp(`^24 h · peak 9[45]% at ${TIME}$`).test(await text(root.locator(".cap"))), await text(root));
   check("memory: swap in use", (await text(cards(pg).nth(1).locator(".mfoot"))) === "swap: 120 MB used");
   await shot(pg, "disk-near-full-1440-light.png");
+  // www #604: a 30-second spike to 88% 9 hours ago; its 5-minute average stays under 10%.
+  const cpu = cards(pg).first();
+  const cap = await text(cpu.locator(".cap"));
+  check("the CPU's peak is its highest sample: 88%, 9 hours ago", new RegExp(`^24 h · peak 88% at ${TIME}$`).test(cap), cap);
+  const peakAt = cap.replace(/^.* at /, "");
+  // The keyboard to that bucket: the tooltip says both.
+  const plot = cpu.locator(".plot");
+  await plot.focus();
+  let found = "";
+  for (let i = 0; i < 400 && !found; i++) {
+    const vt = (await plot.getAttribute("aria-valuetext")) ?? "";
+    if (vt.startsWith(`${peakAt} ·`)) found = vt;
+    else await pg.keyboard.press("ArrowLeft");
+  }
+  check("…its bucket: a low average, the highest 88%", /^.+ · average \d% · highest 88% · I\/O wait .+$/.test(found), found);
+  await shot(pg, "peak-highest-sample-1440-light.png");
+  await done(pg);
+}
+
+// ---------------------------------------------------------------- an older WatchFor: averages only
+{
+  const pg = await open("oldserver=1");
+  await openServer(pg, "home-nas");
+  const cpu = cards(pg).first();
+  const cap = await text(cpu.locator(".cap"));
+  check("an older WatchFor (no highest samples): the averages' peak, as before", new RegExp(`^24 h · peak [1-9]% at ${TIME}$`).test(cap), cap);
+  await cpu.locator(".plot").focus();
+  const tip = await text(cpu.locator(".tip"));
+  check("…the tooltip: the value, no average or highest", new RegExp(`^${TIME} · \\d+% · I/O wait \\d+(\\.\\d)?%$`).test(tip), tip);
   await done(pg);
 }
 
@@ -213,7 +244,7 @@ const TIME = "([A-Z][a-z]{2} \\d{1,2}, )?\\d\\d:\\d\\d";
   check("memory not sent by agent 0.6.1: said, with a dash", (await text(mem.locator(".cap"))) === "Not sent by this agent (0.6.1); a newer agent sends it" && (await text(mem.locator(".mv"))) === "—" && (await mem.locator(".noline").count()) === 1);
   check("…the rest as usual", (await text(cards(pg).first().locator(".mv"))) === "23%" && (await cards(pg).first().locator("svg.line").count()) === 1);
   await cards(pg).first().locator(".plot").focus();
-  check("…CPU's tooltip without I/O wait (its agent doesn't send it)", new RegExp(`^${TIME} · \\d+%$`).test(await text(cards(pg).first().locator(".tip"))), await text(cards(pg).first().locator(".tip")));
+  check("…CPU's tooltip without I/O wait (its agent doesn't send it)", new RegExp(`^${TIME} · average \\d+% · highest \\d+%$`).test(await text(cards(pg).first().locator(".tip"))), await text(cards(pg).first().locator(".tip")));
   await shot(pg, "missing-metric-390-light.png");
   await done(pg);
 }
@@ -260,7 +291,7 @@ const TIME = "([A-Z][a-z]{2} \\d{1,2}, )?\\d\\d:\\d\\d";
   const at = await burstX(pg);
   await pg.touchscreen.tap(at.x, at.y);
   await pg.waitForTimeout(250);
-  check("a tap shows the bucket's tooltip, and it stays", new RegExp(`^${TIME} · \\d+% · I/O wait`).test(await text(cards(pg).first().locator(".tip"))), await text(cards(pg).first().locator(".tip")));
+  check("a tap shows the bucket's tooltip, and it stays", new RegExp(`^${TIME} · average \\d+% · highest \\d+% · I/O wait`).test(await text(cards(pg).first().locator(".tip"))), await text(cards(pg).first().locator(".tip")));
   await shot(pg, "dialog-390-light.png");
   await pg.touchscreen.tap(30, (await charts(pg).locator(".srv-head").boundingBox()).y + 10);
   await pg.waitForTimeout(150);

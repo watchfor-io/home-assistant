@@ -1540,7 +1540,9 @@ export function hostStats(ids, kind) {
 // 0.7.1: WatchFor servers with their charts (?servers=1): a bursty CPU (edge-eu-1, a 40-minute gap after an agent
 // restart), a disk near full (home-nas), an offline box (its last values), an older agent that doesn't send memory
 // (pi-garage, 0.6.1), and one whose first read fails (staging-2: "Try again" reads it). ?serversdenied=1: every read
-// is refused ("Administrators only" set while the panel was open).
+// is refused ("Administrators only" set while the panel was open). Each bucket carries its highest sample, as WatchFor
+// sends it since www #604 (home-nas: a 30-second CPU spike to 88 % 9 hours ago that its 5-minute average hides);
+// ?oldserver=1: a WatchFor from before, averages only.
 const DASH_HOSTS = "https://watchfor.io/dashboard/organization/hosts/";
 export function serverHosts(t = now()) {
   const H = (id, name, status, cpu, mem, disk, seenMin, extra = {}) => ({
@@ -1557,7 +1559,7 @@ export function serverHosts(t = now()) {
 }
 const SERVER_AGENT = { "edge-1": "0.9.2", nas: "0.9.2", backup: "0.9.0", pi: "0.6.1", staging: "0.9.2" };
 const serverReads = new Map();
-export function serverMetrics(hostId, range, t = now()) {
+export function serverMetrics(hostId, range, t = now(), oldServer = false) {
   const step = range === "7d" ? 1800 : 300;
   const span = range === "7d" ? 7 * 86_400 : 86_400;
   const to = Math.floor(t / 1000);
@@ -1573,18 +1575,27 @@ export function serverMetrics(hostId, range, t = now()) {
     if (hostId === "edge-1" && range === "24h" && age > 5.5 && age < 6.2) continue;
     const burst = hostId === "edge-1" ? (Math.abs(age - 3.1) < 0.09 ? 86 : Math.abs(age - 11.4) < 0.13 ? 53 : Math.abs(age - 19.8) < 0.06 ? 67 : 0) : 0;
     const base = { "edge-1": 9, nas: 3, backup: 18, pi: 21, staging: 5 }[hostId] ?? 10;
+    // [t, average, highest sample] (an older WatchFor: [t, average]).
+    const P = (v, hi, digits = 2) => (oldServer ? [at, +v.toFixed(digits)] : [at, +v.toFixed(digits), +Math.max(v, hi).toFixed(digits)]);
     const cpu = Math.min(99.4, base + r() * 5 + burst + (range === "7d" && hostId === "edge-1" && i % 97 === 40 ? 70 : 0));
-    rows.cpu.push([at, +cpu.toFixed(2)]);
-    rows.iowait.push([at, +(0.4 + r() * 1.2 + (burst ? burst / 10 : 0)).toFixed(2)]);
-    rows.load.push([at, +(0.15 + r() * 0.35 + burst / 26).toFixed(2)]);
-    rows.mem.push([at, +({ "edge-1": 26, nas: 40, backup: 55, pi: 0, staging: 34 }[hostId] + r() * 2.5).toFixed(2)]);
-    rows.swap.push([at, hostId === "nas" ? 125_829_120 : 0]);
-    rows.rx.push([at, Math.round(180_000 + r() * 90_000 + burst * 140_000)]);
-    rows.tx.push([at, Math.round(40_000 + r() * 30_000 + burst * 9_000)]);
+    const spike = hostId === "nas" && Math.abs(age - 9) < 0.04 ? 88 : 0;
+    rows.cpu.push(P(cpu, Math.min(100, spike || cpu * 1.15 + 2)));
+    const io = 0.4 + r() * 1.2 + (burst ? burst / 10 : 0);
+    rows.iowait.push(P(io, io * 1.6));
+    const load = 0.15 + r() * 0.35 + burst / 26;
+    rows.load.push(P(load, load * 1.3));
+    const mem = { "edge-1": 26, nas: 40, backup: 55, pi: 0, staging: 34 }[hostId] + r() * 2.5;
+    rows.mem.push(P(mem, mem + 0.6));
+    rows.swap.push(P(hostId === "nas" ? 125_829_120 : 0, hostId === "nas" ? 125_829_120 : 0, 0));
+    const rx = 180_000 + r() * 90_000 + burst * 140_000;
+    rows.rx.push(P(rx, rx * 2.2, 0));
+    const tx = 40_000 + r() * 30_000 + burst * 9_000;
+    rows.tx.push(P(tx, tx * 1.8, 0));
     const climb = (span - (to - at)) / span;
-    rows.root.push([at, +({ "edge-1": 33, nas: 91.2 + climb * 3.3, backup: 48, pi: 58, staging: 47 }[hostId] + r() * 0.15).toFixed(2)]);
-    rows.media.push([at, +(61 + r() * 0.2).toFixed(2)]);
-    rows.boot.push([at, 22.4]);
+    const root = { "edge-1": 33, nas: 91.2 + climb * 3.3, backup: 48, pi: 58, staging: 47 }[hostId] + r() * 0.15;
+    rows.root.push(P(root, root + 0.05));
+    rows.media.push(P(61 + r() * 0.2, 61.3));
+    rows.boot.push(P(22.4, 22.4));
   }
   const old = hostId === "pi";
   const disks = [{ mount: "/", points: rows.root }];
@@ -1616,5 +1627,5 @@ export function serverMetricsCall(msg, qs) {
   serverReads.set(key, n);
   if (msg.host_id === "staging" && n === 1) return new Promise((res) => setTimeout(() => res({ host_id: msg.host_id, range: msg.range ?? "24h", error: "unavailable" }), 120));
   if (!SERVER_AGENT[msg.host_id]) return Promise.reject({ code: "not_found", message: "Unknown host" });
-  return new Promise((res) => setTimeout(() => res(serverMetrics(msg.host_id, msg.range ?? "24h")), 180));
+  return new Promise((res) => setTimeout(() => res(serverMetrics(msg.host_id, msg.range ?? "24h", now(), qs.get("oldserver") === "1")), 180));
 }

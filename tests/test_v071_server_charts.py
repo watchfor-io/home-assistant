@@ -127,6 +127,59 @@ def test_the_charts_payload() -> None:
     }
 
 
+def mseries(
+    metric: str, points: list[tuple[float, float, float]], **labels: str
+) -> HostSeries:
+    """A series from a WatchFor that sends each bucket's highest sample."""
+    return HostSeries(
+        metric=metric,
+        labels=labels,
+        points=tuple((t, a) for t, a, _ in points),
+        max_points=tuple((t, h) for t, _, h in points),
+    )
+
+
+def test_the_highest_samples_ride_along() -> None:
+    """[t, average, highest] from a newer WatchFor; added up across interfaces."""
+    got = chart_payload(
+        metrics(
+            mseries("cpu.usage_pct", [(T0, 12.345, 97.123), (T0 + 300, 9.0, 11.0)]),
+            mseries("disk.used_pct", [(T0, 70.0, 70.5)], mount="/"),
+            mseries("net.rx_bytes_per_s", [(T0, 1000.0, 9000.0)], interface="eth0"),
+            mseries("net.rx_bytes_per_s", [(T0, 500.0, 700.0)], interface="wlan0"),
+            # A part without its highest: the sum's highest is unknown.
+            mseries("net.tx_bytes_per_s", [(T0, 7.0, 8.0)], interface="eth0"),
+            series("net.tx_bytes_per_s", [(T0, 9.0)], interface="wlan0"),
+            # Highest samples matched by time, never by position.
+            HostSeries(
+                "mem.used_pct",
+                {},
+                ((T0, 41.0), (T0 + 300, 42.0)),
+                ((T0 + 300, 50.0),),
+            ),
+        ),
+        HOST,
+        "24h",
+        "u",
+    )["series"]
+    assert got["cpu"] == [[T0, 12.35, 97.12], [T0 + 300, 9.0, 11.0]]
+    assert got["disks"] == [{"mount": "/", "points": [[T0, 70.0, 70.5]]}]
+    assert got["net_rx"] == [[T0, 1500.0, 9700.0]]
+    assert got["net_tx"] == [[T0, 16.0]]
+    assert got["mem"] == [[T0, 41.0], [T0 + 300, 42.0, 50.0]]
+
+
+def test_merged_buckets_keep_their_highest() -> None:
+    """Averaged down to MAX_POINTS: the averages averaged, the highest kept."""
+    rows = [(T0 + i * 60.0, 10.0, 90.0 if i == 4 else 11.0) for i in range(1000)]
+    mem = chart_payload(metrics(mseries("mem.used_pct", rows)), HOST, "7d", "")[
+        "series"
+    ]["mem"]
+    assert len(mem) <= MAX_POINTS
+    assert mem[0] == [T0, 10.0, 11.0]
+    assert mem[1] == [T0 + 180, 10.0, 90.0]
+
+
 def test_an_older_agent_and_nothing_yet() -> None:
     """A metric the agent doesn't send is None (the card says so)."""
     old = Host.from_api({"id": "h", "agent_version": "v" * 80})
@@ -191,6 +244,8 @@ async def test_read_on_open_cached_for_a_minute(
         fetch.assert_awaited_once()
         assert fetch.await_args is not None
         assert fetch.await_args.args == ("host_1", "24h", CHART_METRICS)
+        # Machine-wide CPU only (www #604; an older server: see the client).
+        assert fetch.await_args.kwargs == {"per_core": False}
 
         # The same server and range within a minute: from memory.
         clock[0] += 59

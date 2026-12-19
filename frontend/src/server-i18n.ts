@@ -28,6 +28,9 @@ export interface ServerStrings {
   inOut(inRate: string, outRate: string): string;
   /** A bucket's tooltip: CPU's I/O wait beside its use. */
   tipIowait(value: string): string;
+  /** A bucket's tooltip, from a WatchFor that sends each bucket's highest sample: its average and its highest. */
+  tipAvg(value: string): string;
+  tipHighest(value: string): string;
   tipNoData: string;
   offlineSince(time: string): string;
   offline: string;
@@ -56,6 +59,8 @@ const en: ServerStrings = {
   loadHint: "average over 1 minute",
   inOut: (i, o) => `in ${i} · out ${o}`,
   tipIowait: (v) => `I/O wait ${v}`,
+  tipAvg: (v) => `average ${v}`,
+  tipHighest: (v) => `highest ${v}`,
   tipNoData: "no data",
   offlineSince: (t) => `Offline since ${t}. These are its last values.`,
   offline: "Offline. These are its last values.",
@@ -84,6 +89,8 @@ const lt: ServerStrings = {
   loadHint: "1 minutės vidurkis",
   inOut: (i, o) => `gaunama ${i} · siunčiama ${o}`,
   tipIowait: (v) => `I/O laukimas ${v}`,
+  tipAvg: (v) => `vidutiniškai ${v}`,
+  tipHighest: (v) => `daugiausia ${v}`,
   tipNoData: "duomenų nėra",
   offlineSince: (t) => `Atsijungęs nuo ${t}. Rodomos paskutinės jo reikšmės.`,
   offline: "Atsijungęs. Rodomos paskutinės jo reikšmės.",
@@ -112,6 +119,8 @@ const de: ServerStrings = {
   loadHint: "Mittel über 1 Minute",
   inOut: (i, o) => `ein ${i} · aus ${o}`,
   tipIowait: (v) => `I/O-Wartezeit ${v}`,
+  tipAvg: (v) => `Mittel ${v}`,
+  tipHighest: (v) => `Spitze ${v}`,
   tipNoData: "keine Daten",
   offlineSince: (t) => `Offline seit ${t}. Das sind seine letzten Werte.`,
   offline: "Offline. Das sind seine letzten Werte.",
@@ -140,6 +149,8 @@ const nl: ServerStrings = {
   loadHint: "gemiddelde over 1 minuut",
   inOut: (i, o) => `in ${i} · uit ${o}`,
   tipIowait: (v) => `I/O-wachttijd ${v}`,
+  tipAvg: (v) => `gemiddeld ${v}`,
+  tipHighest: (v) => `piek ${v}`,
   tipNoData: "geen gegevens",
   offlineSince: (t) => `Offline sinds ${t}. Dit zijn de laatste waarden.`,
   offline: "Offline. Dit zijn de laatste waarden.",
@@ -168,6 +179,8 @@ const fr: ServerStrings = {
   loadHint: "moyenne sur 1 minute",
   inOut: (i, o) => `entrant ${i} · sortant ${o}`,
   tipIowait: (v) => `attente E/S ${v}`,
+  tipAvg: (v) => `moyenne ${v}`,
+  tipHighest: (v) => `pic ${v}`,
   tipNoData: "pas de données",
   offlineSince: (t) => `Hors ligne depuis ${t}. Voici ses dernières valeurs.`,
   offline: "Hors ligne. Voici ses dernières valeurs.",
@@ -196,6 +209,8 @@ const pl: ServerStrings = {
   loadHint: "średnia z 1 minuty",
   inOut: (i, o) => `przychodzące ${i} · wychodzące ${o}`,
   tipIowait: (v) => `oczekiwanie na I/O ${v}`,
+  tipAvg: (v) => `średnio ${v}`,
+  tipHighest: (v) => `szczyt ${v}`,
   tipNoData: "brak danych",
   offlineSince: (t) => `Offline od ${t}. To jego ostatnie wartości.`,
   offline: "Offline. To jego ostatnie wartości.",
@@ -224,6 +239,8 @@ const es: ServerStrings = {
   loadHint: "media de 1 minuto",
   inOut: (i, o) => `entrada ${i} · salida ${o}`,
   tipIowait: (v) => `espera de E/S ${v}`,
+  tipAvg: (v) => `media ${v}`,
+  tipHighest: (v) => `pico ${v}`,
   tipNoData: "sin datos",
   offlineSince: (t) => `Sin conexión desde ${t}. Estos son sus últimos valores.`,
   offline: "Sin conexión. Estos son sus últimos valores.",
@@ -252,6 +269,8 @@ const pt: ServerStrings = {
   loadHint: "média de 1 minuto",
   inOut: (i, o) => `entrada ${i} · saída ${o}`,
   tipIowait: (v) => `espera de E/S ${v}`,
+  tipAvg: (v) => `média ${v}`,
+  tipHighest: (v) => `pico ${v}`,
   tipNoData: "sem dados",
   offlineSince: (t) => `Offline desde ${t}. Estes são os últimos valores.`,
   offline: "Offline. Estes são os últimos valores.",

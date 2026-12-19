@@ -262,3 +262,117 @@ async def test_series_are_kept_to_what_a_chart_can_use() -> None:
     assert cut is not None
     assert cut.labels == {long[:HOST_LABEL_TEXT_MAX]: long[:HOST_LABEL_TEXT_MAX]}
     assert HostMetrics.from_api(None).series == ()
+
+
+# ------------------------------------------- www #604: highest samples, per_core
+
+OLD_SERVER_400 = {
+    "error": {
+        "code": "invalid_request",
+        "message": "Unknown query parameter: per_core. "
+        "GET /hosts/{id}/metrics accepts metrics, range.",
+    }
+}
+
+
+def query(fake: FakeSession, n: int) -> dict[str, list[str]]:
+    return parse_qs(urlsplit(fake.calls[n][1]).query)
+
+
+async def test_both_shapes_of_a_series() -> None:
+    """A newer WatchFor sends each bucket's highest sample; an older doesn't."""
+    newer = answer(
+        series=[
+            {
+                "metric": "cpu.usage_pct",
+                "labels": {},
+                "points": [[1766145900, 12.5], [1766145600, 9.0]],
+                "max_points": [[1766145900, 97.0], [1766145600, 14.0], ["x", 1]],
+            },
+            {"metric": "load.1", "points": [[1, 1.0]], "max_points": "nope"},
+        ]
+    )
+    fake = FakeSession()
+    fake.get(re.compile(rf"{re.escape(BASE)}/hosts/.*"), payload=newer)
+    fake.get(re.compile(rf"{re.escape(BASE)}/hosts/.*"), payload=answer())
+    got = await client(fake).get_host_metrics(HOST, "24h", METRICS)
+    assert got.series[0].max_points == ((1766145600.0, 14.0), (1766145900.0, 97.0))
+    assert got.series[1].max_points is None
+    old = await client(fake).get_host_metrics(HOST, "24h", METRICS)
+    assert all(s.max_points is None for s in old.series)
+    capped = HostSeries.from_api(
+        {
+            "metric": "cpu.usage_pct",
+            "points": [],
+            "max_points": [[t, 1] for t in range(1, 3000)],
+        }
+    )
+    assert capped is not None
+    assert capped.max_points is not None
+    assert len(capped.max_points) == HOST_POINTS_MAX
+
+
+async def test_per_core_false_is_sent_only_when_asked() -> None:
+    """Machine-wide CPU only: ``per_core=false``; by default every series."""
+    fake = FakeSession()
+    fake.get(re.compile(rf"{re.escape(BASE)}/hosts/.*"), payload=answer(), repeat=True)
+    api = client(fake)
+    await api.get_host_metrics(HOST, "24h", METRICS, per_core=False)
+    assert query(fake, 0)["per_core"] == ["false"]
+    await api.get_host_metrics(HOST, "24h", METRICS)
+    assert "per_core" not in query(fake, 1)
+    assert api.host_metrics_per_core_param is True
+
+
+async def test_an_older_server_is_asked_again_once_and_remembered() -> None:
+    """A 400 naming per_core: once more without it, and never again."""
+    fake = FakeSession()
+    pattern = re.compile(rf"{re.escape(BASE)}/hosts/.*")
+    fake.get(pattern, status=400, payload=OLD_SERVER_400)
+    fake.get(pattern, payload=answer())
+    api = client(fake)
+    got = await api.get_host_metrics(HOST, "24h", METRICS, per_core=False)
+    assert got.series
+    assert [("per_core" in query(fake, n)) for n in range(2)] == [True, False]
+    assert api.host_metrics_per_core_param is False
+    # The next read goes without it at once (one request).
+    fake.get(pattern, payload=answer())
+    await api.get_host_metrics(HOST, "7d", METRICS, per_core=False)
+    assert len(fake.calls) == 3
+    assert "per_core" not in query(fake, 2)
+    # Another connection (another server) still asks.
+    assert client(fake).host_metrics_per_core_param is True
+
+
+async def test_never_a_loop() -> None:
+    """The retry refused too: that error, after two requests."""
+    fake = FakeSession()
+    pattern = re.compile(rf"{re.escape(BASE)}/hosts/.*")
+    fake.get(pattern, status=400, payload=OLD_SERVER_400)
+    fake.get(pattern, status=400, payload=OLD_SERVER_400)
+    api = client(fake)
+    with pytest.raises(WatchForValidationError):
+        await api.get_host_metrics(HOST, "24h", METRICS, per_core=False)
+    assert len(fake.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        (400, "metrics is required"),
+        (422, "Unknown query parameter: per_core"),
+    ],
+)
+async def test_other_refusals_stay_errors(status: int, message: str) -> None:
+    """Only a 400 that names per_core is the older server's."""
+    fake = FakeSession()
+    fake.get(
+        re.compile(rf"{re.escape(BASE)}/hosts/.*"),
+        status=status,
+        payload={"error": {"code": "invalid_request", "message": message}},
+    )
+    api = client(fake)
+    with pytest.raises(WatchForValidationError):
+        await api.get_host_metrics(HOST, "24h", METRICS, per_core=False)
+    assert len(fake.calls) == 1
+    assert api.host_metrics_per_core_param is True

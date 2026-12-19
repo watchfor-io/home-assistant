@@ -25,8 +25,14 @@ const RANGE_MS: Record<ServerRange, number> = { "24h": DAY_MS, "7d": 7 * DAY_MS 
 /** WatchFor's buckets for the range (when the answer doesn't say). */
 const RANGE_STEP_S: Record<ServerRange, number> = { "24h": 300, "7d": 1800 };
 
-/** [unix seconds, value], as WatchFor sends them. */
-export type RawPoint = [number, number];
+/** [unix seconds, average] or, from a WatchFor that sends it (www #604), [unix seconds, average, highest sample]. */
+export type RawPoint = [number, number] | [number, number, number];
+
+/** A bucket: when (ms), its average, and its highest sample (null: WatchFor didn't say). */
+export interface ServerPoint extends LinePoint {
+  v: number;
+  hi: number | null;
+}
 
 /** `watchfor/host/metrics`'s answer. */
 export interface ServerChartsPayload {
@@ -59,15 +65,15 @@ export interface ChartModel {
   kind: ChartKind;
   mount?: string;
   /** Buckets with a value, oldest first (ms). */
-  points: LinePoint[];
+  points: ServerPoint[];
   /** The agent doesn't send it (an older version). */
   missing: boolean;
-  last: LinePoint | null;
+  last: ServerPoint | null;
   peak: { value: number; at: number } | null;
   /** The top of its scale (100 for a percentage). */
   max: number;
   /** CPU: I/O wait; memory: swap; network: received and sent, by bucket time. */
-  iowait?: Map<number, number>;
+  iowait?: Map<number, ServerPoint>;
   swap?: number | null;
   rx?: Map<number, number>;
   tx?: Map<number, number>;
@@ -83,21 +89,26 @@ export interface ServerModel {
   empty: boolean;
 }
 
-/** WatchFor's points → line points (ms), finite values only, oldest first. */
-export function toLine(raw: readonly RawPoint[] | null | undefined): LinePoint[] {
+/** WatchFor's points → line points (ms), finite values only, oldest first; the highest sample when sent. */
+export function toLine(raw: readonly RawPoint[] | null | undefined): ServerPoint[] {
   if (!Array.isArray(raw)) return [];
-  const out: LinePoint[] = [];
+  const out: ServerPoint[] = [];
+  const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
   for (const p of raw) {
-    if (!Array.isArray(p) || typeof p[0] !== "number" || typeof p[1] !== "number" || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
-    out.push({ t: p[0] * 1000, v: p[1] });
+    if (!Array.isArray(p) || !finite(p[0]) || !finite(p[1])) continue;
+    const hi = p.length > 2 && finite(p[2]) ? p[2] : null;
+    out.push({ t: p[0] * 1000, v: p[1], hi });
   }
   return out.sort((a, b) => a.t - b.t);
 }
 
-/** The highest bucket and when (its start); the first of equals. */
-export function peakOfLine(points: readonly LinePoint[]): { value: number; at: number } | null {
+/** The highest bucket and when (its start), by its highest sample where WatchFor sends it; the first of equals. */
+export function peakOfLine(points: readonly ServerPoint[]): { value: number; at: number } | null {
   let best: { value: number; at: number } | null = null;
-  for (const p of points) if (p.v !== null && (!best || p.v > best.value)) best = { value: p.v, at: p.t };
+  for (const p of points) {
+    const v = p.hi ?? p.v;
+    if (!best || v > best.value) best = { value: v, at: p.t };
+  }
   return best;
 }
 
@@ -134,8 +145,8 @@ function chart(key: string, kind: ChartKind, raw: readonly RawPoint[] | null | u
   };
 }
 
-function byTime(points: readonly LinePoint[]): Map<number, number> {
-  return new Map(points.filter((p): p is { t: number; v: number } => p.v !== null).map((p) => [p.t, p.v]));
+function byTime(points: readonly ServerPoint[]): Map<number, number> {
+  return new Map(points.map((p) => [p.t, p.v]));
 }
 
 /**
@@ -149,7 +160,7 @@ export function serverModel(p: ServerChartsPayload, range: ServerRange, now: num
   const from = toMillis(p.from ?? null) ?? to - span;
   const step = (typeof p.step_s === "number" && p.step_s > 0 ? p.step_s : RANGE_STEP_S[range]) * 1000;
   const cpu = chart("cpu", "pct", s.cpu);
-  cpu.iowait = byTime(toLine(s.iowait));
+  cpu.iowait = new Map(toLine(s.iowait).map((p) => [p.t, p]));
   const mem = chart("mem", "pct", s.mem);
   const swap = toLine(s.swap);
   if (s.swap) mem.swap = swap[swap.length - 1]?.v ?? null;
@@ -164,12 +175,16 @@ export function serverModel(p: ServerChartsPayload, range: ServerRange, now: num
   const rx = toLine(s.net_rx);
   const tx = toLine(s.net_tx);
   if (rx.length || tx.length) {
-    const total = new Map<number, number>();
-    for (const q of [...rx, ...tx]) if (q.v !== null) total.set(q.t, (total.get(q.t) ?? 0) + q.v);
+    // In + out by bucket; the highest samples added up (unknown when a part doesn't say).
+    const total = new Map<number, { v: number; hi: number | null }>();
+    for (const q of [...rx, ...tx]) {
+      const was = total.get(q.t);
+      total.set(q.t, was ? { v: was.v + q.v, hi: was.hi === null || q.hi === null ? null : was.hi + q.hi } : { v: q.v, hi: q.hi });
+    }
     const net = chart(
       "net",
       "rate",
-      [...total.entries()].map(([t, v]): RawPoint => [t / 1000, v]),
+      [...total.entries()].map(([t, x]): RawPoint => (x.hi === null ? [t / 1000, x.v] : [t / 1000, x.v, x.hi])),
       1024,
     );
     net.rx = byTime(rx);
@@ -348,14 +363,19 @@ export class WatchforServerCharts extends LitElement {
     return clockTime(ms, this.hass?.locale) ?? "";
   }
 
-  /** "14:05 · 78% · I/O wait 9%", "14:05 · in 1.2 MB/s · out 80 kB/s", "14:05 · no data". */
-  private _tipText(c: ChartModel, p: LinePoint, gapAt: number | null): string {
+  /**
+   * "14:05 · average 31% · highest 99% · I/O wait 9%" (with WatchFor's highest sample), "14:05 · 78% · I/O wait 9%"
+   * (without), "14:05 · in 1.2 MB/s · out 80 kB/s · highest 13 MB/s", "14:05 · no data".
+   */
+  private _tipText(c: ChartModel, p: ServerPoint, gapAt: number | null): string {
     const s = this._s;
     if (gapAt !== null) return `${this._time(gapAt)} · ${s.tipNoData}`;
-    const parts = [this._time(p.t), this._value(c, p.v ?? 0)];
-    const io = c.iowait?.get(p.t);
-    if (io !== undefined) parts.push(s.tipIowait(finePct(io, this._numLoc, this._lang)));
+    const value = this._value(c, p.v);
+    const parts = [this._time(p.t), p.hi === null ? value : s.tipAvg(value)];
     if (c.rx || c.tx) parts.splice(1, 1, s.inOut(rateText(c.rx?.get(p.t) ?? 0, this._numLoc), rateText(c.tx?.get(p.t) ?? 0, this._numLoc)));
+    if (p.hi !== null) parts.push(s.tipHighest(this._value(c, p.hi)));
+    const io = c.iowait?.get(p.t);
+    if (io !== undefined) parts.push(s.tipIowait(finePct(io.v, this._numLoc, this._lang)));
     return parts.join(" · ");
   }
 
@@ -374,7 +394,7 @@ export class WatchforServerCharts extends LitElement {
     const s = this._s;
     const numLoc = this._numLoc;
     if (c.key === "cpu" && c.iowait?.size) {
-      const peak = peakOfLine([...c.iowait.entries()].map(([t, v]) => ({ t, v })));
+      const peak = peakOfLine([...c.iowait.values()]);
       return peak ? s.iowait(finePct(peak.value, numLoc, this._lang), this._time(peak.at)) : "";
     }
     if (c.key === "mem" && c.swap !== undefined) return c.swap ? s.swap(sizeText(c.swap, numLoc)) : s.noSwap;
