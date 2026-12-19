@@ -229,7 +229,9 @@ def build_entry_payload(
                 incident = {
                     "id": current.id,
                     "url": client.dashboard_url(f"/incidents/{current.id}"),
-                    "title": describe.incident_title(lang, full)
+                    "title": describe.incident_title(
+                        lang, full, rule=runtime.heartbeats.home.rule_label(full)
+                    )
                     if full
                     else (current.message or monitor.name),
                     "started_at": current.started_at.isoformat()
@@ -328,13 +330,19 @@ def build_entry_payload(
         "incidents": [
             {
                 "id": incident.id,
-                "title": describe.incident_title(lang, incident),
+                # 0.7 QA: a home check as named here now (its key, never the
+                # rule's name in the language of the day it was made).
+                "title": describe.incident_title(
+                    lang, incident, rule=runtime.heartbeats.home.rule_label(incident)
+                ),
                 "monitor_id": incident.monitor_id,
                 "monitor_name": incident.monitor_name,
                 # 0.7: the alert rule's name. In home mode the rules carry the
                 # checks' names, so the card finds a watch's incidents (and
                 # whether someone acknowledged them) on the home's monitor.
                 "rule_name": incident.rule_name,
+                # 0.7 QA: the home check it is about, by key (in any language).
+                "check_key": incident.check_key,
                 "severity": incident.severity,
                 "acknowledged": incident.status == "acknowledged",
                 "started_at": incident.started_at.isoformat()
@@ -449,7 +457,10 @@ def home_health_only(payload: dict[str, Any]) -> dict[str, Any]:
         **payload,
         **_HIDDEN,
         **{key: [] for key in _HIDDEN_LISTS},
-        "home": {**home, "url": None} if home else None,
+        # No WatchFor links at all (the home's, where to free a slot, plans).
+        "home": {k: None if k.endswith("url") else v for k, v in home.items()}
+        if home
+        else None,
         "extras": {
             **payload["extras"],
             "maintenance": [],

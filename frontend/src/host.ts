@@ -141,22 +141,27 @@ export function holdText(seconds: number): string {
 /** What is wrong, in a few words: "Disk 92% full", "CPU at 95% · Disk 92% full". */
 export function hostProblemText(view: HostView, hs: HostStrings, numLoc?: string, lang?: string): string {
   const n = view.n;
+  const l = view.host.limits;
+  // QA: each problem names the limit it crossed ("Disk 65% full — over your 60% limit (153 GB free)").
+  const over = (limit: string | null) => (limit ? ` — ${hs.overYour(limit)}` : "");
   return view.problems
-    .map((k) =>
-      k === "host_disk"
-        ? hs.headDisk(pctText(n.disk, numLoc, lang))
-        : k === "host_cpu"
-          ? hs.headCpu(pctText(n.cpu, numLoc, lang))
-          : k === "host_memory"
-            ? hs.headMem(pctText(n.mem, numLoc, lang))
-            : hs.headDb(gbText(n.db, numLoc)),
-    )
+    .map((k) => {
+      if (k === "host_disk") {
+        const byPct = l && n.disk !== null && Math.round((n.disk ?? 0) * 10) / 10 >= l.disk_pct;
+        const crossed = !l ? "" : byPct || !(l.disk_free_min_bytes > 0) ? over(pctText(l.disk_pct, numLoc, lang)) : ` — ${hs.underMin(gbText(l.disk_free_min_bytes, numLoc))}`;
+        const free = n.diskFree !== null ? ` (${hs.free(gbText(n.diskFree, numLoc))})` : "";
+        return `${hs.headDisk(pctText(n.disk, numLoc, lang))}${crossed}${free}`;
+      }
+      if (k === "host_cpu") return `${hs.headCpu(pctText(n.cpu, numLoc, lang))}${over(l ? pctText(l.cpu_pct, numLoc, lang) : null)}`;
+      if (k === "host_memory") return `${hs.headMem(pctText(n.mem, numLoc, lang))}${over(l ? pctText(l.mem_pct, numLoc, lang) : null)}`;
+      return `${hs.headDb(gbText(n.db, numLoc))}${over(l?.db_max_bytes ? gbText(l.db_max_bytes, numLoc) : null)}`;
+    })
     .join(" · ");
 }
 
-/** The headline's line under it: "Home Assistant host · 2.4 GB free" (free space only when the disk is the news). */
-export function hostProblemSub(view: HostView, hs: HostStrings, numLoc?: string): string {
-  return [hs.title, view.problems.includes("host_disk") ? hs.free(gbText(view.n.diskFree, numLoc)) : null].filter(Boolean).join(" · ");
+/** The headline's line under it: "Home Assistant host" (the free space is in the problem itself now). */
+export function hostProblemSub(_view: HostView, hs: HostStrings): string {
+  return hs.title;
 }
 
 /** Amber past a limit (the check's hint is a warning), else green; grey without a reading. */
@@ -200,15 +205,15 @@ export function renderHostTile(view: HostView, hs: HostStrings, numLoc: string |
 
 /** Its line in Needs attention (the same look as a watch's line); opens the dialog. */
 export function renderHostAttRow(view: HostView, hs: HostStrings, numLoc: string | undefined, lang: string, details: string, open: () => void): TemplateResult {
+  // The free space is in the disk's problem itself (QA: "… over your 60% limit (153 GB free)").
   const text = hostProblemText(view, hs, numLoc, lang);
-  const free = view.problems.includes("host_disk") ? hs.free(gbText(view.n.diskFree, numLoc)) : "";
   return html`<li class="att-row tone-warning host-row">
     <div class="att-main">
       <button class="att-hit" aria-haspopup="dialog" @click=${open}>
         <span class="status-icon">${icon(HOST_ICON)}</span>
         <span class="att-text">
           <span class="att-name">${hs.title}</span>
-          <span class="att-sum">${[text, free].filter(Boolean).join(" · ")}</span>
+          <span class="att-sum">${text}</span>
         </span>
       </button>
       <div class="att-actions">

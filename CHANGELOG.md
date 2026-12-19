@@ -8,7 +8,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
 0.6.x — 0.7.0 stops the old per-watch monitors and they would alert. You can
-go back to 0.6.x after updating: nothing 0.6.x keeps is removed.
+go back to 0.6.x after updating: nothing 0.6.x keeps is removed. If you go
+back while your home is still waiting for a free slot, WatchFor keeps your old
+monitors paused; resume them in WatchFor (Monitors) until WatchFor does it by
+itself.
 
 ### Changed
 
@@ -104,7 +107,10 @@ go back to 0.6.x after updating: nothing 0.6.x keeps is removed.
   with **Choose sensors** and **Ignore** (until it's back, for 24 hours or
   for good, with Undo; it says so when the sensor is in more than one
   watch). Safety watches (leak, smoke, gas, CO, door or window, garage) come
-  first, in amber; the others are grey.
+  first, in amber; the others are grey. WatchFor hears it as "sensors gone"
+  (its gone rule and severity, warning by default), never as the watch's
+  alarm: "Bathroom leak sensor offline". A watch with other sensors still
+  reporting stays OK and names the one that is offline.
 - **One home per dashboard.** In an organization with several homes, each
   Home Assistant shows its own home and the organization's other monitors:
   other homes' problems no longer appear as yours (headline, incidents,
@@ -148,6 +154,14 @@ go back to 0.6.x after updating: nothing 0.6.x keeps is removed.
   old per-watch monitors from 0.6.x too, as 0.6.x did.
 - Resolving a "sensors gone" incident in WatchFor no longer makes the watch
   wait for a sensor; choose "Wait for a sensor" in Repairs.
+
+### Fixed
+
+- After every Home Assistant start, a check that was failing (for example
+  the Zigbee coordinator with its bridge still down) briefly read OK, so
+  WatchFor closed and reopened its incident and sent a false "recovered"
+  alert. During the start hold a failing check now waits until its sensors
+  report again.
 
 ## 0.6.7 — unreleased
 

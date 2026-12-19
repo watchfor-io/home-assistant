@@ -21,6 +21,8 @@ export interface WfIncident {
   monitor_name?: string | null;
   /** 0.7+: the alert rule's name; in home mode it is the check's (a watch's incidents on the home's monitor). */
   rule_name?: string | null;
+  /** 0.7+ (QA): the home check it is about, by key (matched in any language). */
+  check_key?: string | null;
   severity?: string | null;
   acknowledged?: boolean | null;
   started_at?: string | null;
@@ -157,6 +159,8 @@ export interface WfWatch {
   pending_until?: string | null;
   /** 0.6.5+, a home's watch: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
   check_names?: string[] | null;
+  /** 0.7+ (QA): its checks' keys (an incident's rule names its check by key, in any language). */
+  check_keys?: string[] | null;
   /** 0.7+: a Safety watch (leak, smoke, a door): the card nudges about it first. */
   safety?: boolean | null;
   /** 0.7+: every sensor it checks can't report (outside a start or a planned outage), each since when and how many watches check it. */
@@ -290,6 +294,9 @@ export interface WfHome {
   over_limit?: string[] | null;
   /** 0.7+: how many checks a home sends at most (64). */
   check_limit?: number | null;
+  /** 0.7+, waiting for a slot: where to free one (WatchFor's Homes page) and the plans. */
+  slots_url?: string | null;
+  plans_url?: string | null;
 }
 
 /** 0.7+: the machine Home Assistant runs on: readings, limits, verdicts and its sensors. */

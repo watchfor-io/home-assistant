@@ -143,13 +143,18 @@ def cant_check_facts(
         return {}
     now = now or dt_util.utcnow()
     result = runner.result
-    holding = (
+    # Every sensor it checks can't report: held for a moment, or (past the
+    # grace, or unavailable since before this start) it can't check (0.7).
+    cant = (
         result is not None
-        and result.ok is None
-        and result.hold
+        and result.ok is not True
         and result.pending == PENDING_UNAVAILABLE
     )
     since = evaluator.unavailable_since
+    sensors = [
+        *evaluator.cant_report,
+        *(evaluator.quiet if evaluator.counting(now) else ()),
+    ]
     return {
         # Leak, smoke, door: the card nudges about these first.
         "safety": watch_group(hass, evaluator.spec) == GROUP_SAFETY,
@@ -160,9 +165,9 @@ def cant_check_facts(
                 "since": since[entity_id].isoformat(),
                 "watches": (uses or {}).get(entity_id, 1),
             }
-            for entity_id in evaluator.quiet
+            for entity_id in sensors
             if entity_id in since
         ]
-        if holding and evaluator.counting(now)
+        if cant
         else [],
     }

@@ -8,9 +8,11 @@ unknown only while it lists ``check_pending`` (contract v3.2, README §7.1).
 
 from __future__ import annotations
 
+from collections import namedtuple
 from collections.abc import Generator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+import itertools
 import json
 from pathlib import Path
 import sys
@@ -40,6 +42,7 @@ from custom_components.watchfor.host import (
     GIB,
     HostMonitor,
     apply_host_changes,
+    cpu_busy_pct,
     gb_text,
     host_enabled,
     host_limits,
@@ -69,6 +72,9 @@ from .test_home import (  # noqa: F401 - home_ping is a fixture
 FEATURES = ["host_resources", "check_pending"]
 
 
+CPU_TIMES = namedtuple("CPU_TIMES", "user system idle iowait guest guest_nice")
+
+
 class FakePsutil:
     """psutil as the readers use it: CPU %, memory, a disk."""
 
@@ -82,13 +88,25 @@ class FakePsutil:
         self.disk_total = 31 * GIB
         self.disk_free = int(11.4 * GIB)
         self.fail: Exception | None = None
-        self.intervals: list[float | None] = []
+        # CPU times: each read moves on 100 s, ``cpu`` % of them busy.
+        self.times_calls = 0
+        self._total = 0.0
+        self._busy = 0.0
 
-    def cpu_percent(self, interval: float | None = None) -> float:
+    def cpu_times(self) -> Any:
         if self.fail is not None:
             raise self.fail
-        self.intervals.append(interval)
-        return self.cpu
+        self.times_calls += 1
+        self._total += 100.0
+        self._busy += self.cpu
+        return CPU_TIMES(
+            user=self._busy,
+            system=0.0,
+            idle=self._total - self._busy,
+            iowait=0.0,
+            guest=0.0,
+            guest_nice=0.0,
+        )
 
     def virtual_memory(self) -> SimpleNamespace:
         return SimpleNamespace(total=self.mem_total, available=self.mem_available)
@@ -109,6 +127,8 @@ def psutil() -> Generator[FakePsutil]:
     fake = FakePsutil()
     with (
         patch("custom_components.watchfor.host._load_psutil", return_value=fake),
+        # The first read's two samples, without the half second between them.
+        patch("custom_components.watchfor.host.FIRST_CPU_SECONDS", 0),
         patch(
             "homeassistant.helpers.system_info.async_get_system_info",
             AsyncMock(return_value={"installation_type": "Home Assistant Container"}),
@@ -351,8 +371,8 @@ async def test_a_home_reports_its_host(
     }
     assert check["counts"] == {"problem": 0, "ok": 3}
     assert "host_resources" in _put_keys(mock_client)
-    # The first CPU reading measures; the next ones count since the last.
-    assert psutil.intervals[0] == 0.5
+    # The first CPU reading takes two samples; the next ones count since the last.
+    assert psutil.times_calls == 2
     # Sensors people can automate on.
     registry = er.async_get(hass)
     ids = {
@@ -423,7 +443,7 @@ async def test_limits_crossed(
     await settle(hass, freezer, 3)
     check = host_check(last_report(home_ping))
     assert check["status"] == "problem"
-    assert check["summary"] == "Disk 92 % full · 2.4 GB free"
+    assert check["summary"] == "Disk 92 % full — over your 90 % limit (2.4 GB free)"
     assert check["items"][0]["kind"] == "host_disk"
     assert check["items"][0]["ok"] is False
     assert check["fix_url"] == "https://my.home-assistant.io/redirect/system_health/"
@@ -434,7 +454,7 @@ async def test_limits_crossed(
     check = host_check(last_report(home_ping))
     assert monitor(entry).verdicts["host_cpu"] == "problem"
     assert check["summary"] == (
-        "CPU at 90 % or more for 15 min · Disk 92 % full · 2.4 GB free"
+        "CPU at 90 % or more for 15 min · Disk 92 % full — over your 90 % limit (2.4 GB free)"
     )
     assert [i["ok"] for i in check["items"]] == [False, False, True]
     # Back below: OK at once.
@@ -505,7 +525,7 @@ async def test_supervisor_disk_and_the_database(
         assert doc["host"]["limits"]["db_max_bytes"] == 5000
         check = host_check(doc)
         assert check["summary"] == (
-            "Disk 92 % full · 2.4 GB free · Database 0 GB, over 0 GB"
+            "Disk 92 % full — over your 90 % limit (2.4 GB free) · Database 0 GB, over 0 GB"
         )
         assert monitor(entry).card()["hardware_page"] == "/config/hardware"
         org = entry.runtime_data.organization_id
@@ -942,3 +962,50 @@ async def test_settings_host_limits_and_undo(
         {"type": "watchfor/settings/set", "changes": {CONF_HOST: {"disk_pct": 100}}}
     )
     assert (await client.receive_json())["error"]["code"] == "invalid_format"
+
+
+async def test_low_free_space_names_its_minimum(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    psutil: FakePsutil,
+) -> None:
+    """QA 2: under the free-space minimum (below the % limit): says that limit."""
+    psutil.disk_free = int(1.5 * GIB)
+    entry = await home(
+        hass,
+        options={CONF_HOST: {"disk_pct": 99, "disk_free_min_bytes": 2 * GIB}},
+    )
+    await settle(hass, freezer, 3)
+    assert monitor(entry).summary("en") == (
+        "Disk 95 % full — under your 2 GB free minimum (1.5 GB free)"
+    )
+
+
+def test_cpu_from_one_sampler() -> None:
+    """QA 2: busy % from the times kept between ticks; steady load, steady %."""
+    times = [
+        CPU_TIMES(
+            user=37.0 * n, system=0, idle=63.0 * n, iowait=0, guest=0, guest_nice=0
+        )
+        for n in range(1, 6)
+    ]
+    assert {
+        round(cpu_busy_pct(a, b) or 0.0, 6) for a, b in itertools.pairwise(times)
+    } == {37.0}
+    # Guest time is inside user already; waiting on the disk is idle.
+    a = CPU_TIMES(user=10, system=0, idle=80, iowait=10, guest=5, guest_nice=0)
+    b = CPU_TIMES(user=30, system=0, idle=150, iowait=20, guest=15, guest_nice=0)
+    # Totals 100 → 200 (guest left out), busy 10 → 30: 20 %.
+    assert cpu_busy_pct(a, b) == 20.0
+    assert cpu_busy_pct(a, a) is None
+
+
+def test_one_rounding_rule_with_watchfor() -> None:
+    """QA 2: the value as sent (one decimal), halves up: as WatchFor shows it."""
+    assert pct_text(64.46) == "65 %"  # sent 64.5, shown 65 (Math.round)
+    assert pct_text(64.44) == "64 %"
+    assert pct_text(0.5) == "1 %"
+    assert pct_text(100.0) == "100 %"

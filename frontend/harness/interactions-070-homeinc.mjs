@@ -32,7 +32,7 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   const row = devRow(pg);
   check("Device health shows its incident on the home's monitor: 'Incident open · Acknowledged'", /Incident open\s·\sAcknowledged/.test(await text(row)), (await text(row)).slice(0, 120));
   check("…no Acknowledge on it (someone is on it)", (await row.getByRole("button", { name: /^Acknowledge/ }).count()) === 0);
-  check("…the hero says so", /incident open, acknowledged/.test(await text(card(pg, 0).locator(".subline"))), await text(card(pg, 0).locator(".subline")));
+  check("…the hero says so, on its item", /Device health — [^(]+\(someone's on it\)/.test(await text(card(pg, 0).locator(".subline"))), await text(card(pg, 0).locator(".subline")));
   const pulse = (await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "";
   check("…the pulse is calm (no ping): nothing nobody's on", !pulse.includes("ping"), pulse);
   check("Open incidents: 'Device health · acknowledged'", /Device health · acknowledged/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));

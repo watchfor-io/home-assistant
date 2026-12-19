@@ -150,7 +150,9 @@ async def test_cant_report_waits_15_minutes_at_most(
     assert payload(entry)["cant_report"] == []
     await tick(hass, freezer, 2)
     assert [x["entity_id"] for x in payload(entry)["cant_report"]] == [a]
-    assert payload(entry)["state"] == "failing"
+    # 0.7: it can't check (never a failure of what it watches).
+    assert payload(entry)["state"] == "unknown"
+    assert payload(entry)["reason"].startswith("Water leak detector offline")
 
 
 async def test_cant_report_clock_survives_a_reload(
@@ -645,18 +647,23 @@ async def test_area_watch_integration_turned_off_never_ok(
     Home Assistant leaves the disabled sensor out of the area, yet it can't
     report: the watch keeps failing ("… is turned off"), never "Nothing to
     check", and the open incident stays open.
+
+    0.7: it can't check: WatchFor hears "sensors gone" (its gone rule, never
+    the watch's alarm), never "Nothing to check", never "OK".
     """
     area_id, leak, _ = await _bathroom(hass, "unavailable")
     entry = await start(hass, watch(target={"area_id": [area_id]}))
     await tick(hass, freezer, 20)
     assert sent(mock_send_ping)[-1]["status"] == "problem"
+    assert sent(mock_send_ping)[-1]["cause"] == "sensors_gone"
     mock_send_ping.reset_mock()
     await _zha_off(hass, leak)
     await tick(hass, freezer, 30)
     checks = sent(mock_send_ping)
-    assert {c["status"] for c in checks} == {"problem"}
+    assert {(c["status"], c["cause"]) for c in checks} == {("problem", "sensors_gone")}
     assert not any("Nothing to check" in c.get("summary", "") for c in checks)
-    assert payload(entry)["state"] == "failing"
+    assert payload(entry)["state"] == "unknown"
+    assert payload(entry)["pending"] == "sensors_unavailable"
     assert payload(entry)["cant_report"][0]["entity_id"] == leak
     assert payload(entry)["cant_report"][0]["turned_off"] is True
     assert "is turned off" in payload(entry)["reason"]
@@ -665,7 +672,7 @@ async def test_area_watch_integration_turned_off_never_ok(
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     await tick(hass, freezer, 1)
-    assert payload(entry)["state"] == "failing"
+    assert payload(entry)["state"] == "unknown"
 
 
 async def test_integration_watch_turned_off_never_ok(
@@ -679,12 +686,13 @@ async def test_integration_watch_turned_off_never_ok(
     hass.states.async_set(leak, "unavailable", {"friendly_name": "Leak"})
     entry = await start(hass, watch(target={}, integration="zha"))
     await tick(hass, freezer, 20)
-    assert sent(mock_send_ping)[-1]["status"] == "problem"
+    assert sent(mock_send_ping)[-1]["cause"] == "sensors_gone"
     mock_send_ping.reset_mock()
     await _zha_off(hass, leak)
     await tick(hass, freezer, 30)
     assert {c["status"] for c in sent(mock_send_ping)} == {"problem"}
-    assert payload(entry)["state"] == "failing"
+    assert {c["cause"] for c in sent(mock_send_ping)} == {"sensors_gone"}
+    assert payload(entry)["state"] == "unknown"
     assert [x["entity_id"] for x in payload(entry)["cant_report"]] == [leak]
 
 
@@ -708,7 +716,9 @@ async def test_area_with_another_sensor_keeps_the_switched_off_one(
     # Not long enough yet: undecided for it, told on the card only.
     assert "Can't report right now (1): Leak" in payload(entry)["reason"]
     await tick(hass, freezer, 12)
-    assert payload(entry)["state"] == "failing"
+    # 0.7: the other one still checks; this one is said apart, never quietly.
+    assert payload(entry)["state"] == "ok"
+    assert "Leak offline" in payload(entry)["reason"]
     assert [x["entity_id"] for x in payload(entry)["cant_report"]] == [leak]
     assert sorted(manager(entry).gone.memory.covered[WATCH_KEY]) == sorted(
         [leak, other]

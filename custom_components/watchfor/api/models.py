@@ -441,6 +441,11 @@ class Incident:
     reason: str | None = None
     # Where the checks that opened it failed (fire-time snapshot).
     locations: tuple[str, ...] = ()
+    # 0.7 QA: a home's check its rule judges, by key (never by its name,
+    # which is in the language of the day it was made), and how: "problem",
+    # "gone", or the home itself ("liveness", "stale"; key "alive").
+    check_key: str | None = None
+    check_kind: str | None = None
 
     @property
     def title(self) -> str:
@@ -465,6 +470,7 @@ class Incident:
         rule = _dict(data.get("rule"))
         root = _dict(data.get("root_cause"))
         trigger = _dict(data.get("trigger"))
+        check = home_check_of_metric(rule.get("metric"))
         return cls(
             id=_int(data.get("id")),
             status=status,
@@ -479,7 +485,32 @@ class Incident:
             detected=_opt_str(root.get("detected")),
             reason=_incident_reason(data.get("reported_reason")),
             locations=_failing_locations(trigger),
+            check_key=check[0],
+            check_kind=check[1],
         )
+
+
+# WatchFor's home rules (lib/homes/contract/rules.ts): a check's rule judges
+# metrics['home.check.<key>.problem|gone']; the home's own, a missed
+# heartbeat or reports that stopped.
+_HOME_CHECK_METRIC = re.compile(
+    r"""^(?:metrics\[(['"])home\.check\.([a-z0-9][a-z0-9_]{0,47})\.(problem|gone)\1\]"""
+    r"""|home\.check\.([a-z0-9][a-z0-9_]{0,47})\.(problem|gone))$"""
+)
+_HOME_OWN_METRICS: Final = {
+    "metrics['heartbeat.missed']": "liveness",
+    "metrics['home.reports.stale']": "stale",
+}
+
+
+def home_check_of_metric(metric: object) -> tuple[str | None, str | None]:
+    """(check key, kind) of a home rule's metric; (None, None) for any other."""
+    text = metric.strip() if isinstance(metric, str) else ""
+    if (own := _HOME_OWN_METRICS.get(text.replace('"', "'"))) is not None:
+        return "alive", own
+    if (m := _HOME_CHECK_METRIC.match(text)) is None:
+        return None, None
+    return (m.group(2) or m.group(4)), (m.group(3) or m.group(5))
 
 
 def _failing_locations(trigger: Mapping[str, Any]) -> tuple[str, ...]:

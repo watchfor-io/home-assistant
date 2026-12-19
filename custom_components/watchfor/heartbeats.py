@@ -1147,6 +1147,7 @@ class HeartbeatManager:
         # The names its checks have in WatchFor (and so its rules), to pick a
         # watch's incidents from the home monitor's (0.6.5).
         names = self.home.check_names() if self.home.active else {}
+        keys = self.home.check_keys() if self.home.active else {}
         # 0.7: how many watches check each sensor (Ignore is for all of them).
         uses = sensor_uses(self.runners.values())
         for runner in self.runners.values():
@@ -1159,9 +1160,12 @@ class HeartbeatManager:
                     "id": runner.key,
                     "name": runner.name,
                     "kind": runner.kind,
-                    "state": runner.state,
+                    "state": self._card_state(runner),
                     "reason": reason or None,
                     **({"check_names": names.get(runner.key)} if names else {}),
+                    # 0.7 QA: its checks' keys (an incident's rule names its
+                    # check by key: matched in any language).
+                    **({"check_keys": keys.get(runner.key)} if names else {}),
                     # How WatchFor alerts on it: the card colours a failing
                     # watch red (critical) or amber (warning) from this.
                     "severity": self._severity(runner),
@@ -1188,9 +1192,15 @@ class HeartbeatManager:
         return result
 
     @staticmethod
-    def _pending_facts(runner: Runner) -> dict[str, Any]:
+    def _card_state(runner: Runner) -> str:
+        """The watch's state for the card: "can't check" is never "failing"."""
+        result = runner.result
+        return "unknown" if result is not None and result.cant_only else runner.state
+
+    @classmethod
+    def _pending_facts(cls, runner: Runner) -> dict[str, Any]:
         """Why a watch shows no verdict, and until when (if known)."""
-        if runner.state != "unknown":
+        if cls._card_state(runner) != "unknown":
             return {}
         result = runner.result
         if result is None:

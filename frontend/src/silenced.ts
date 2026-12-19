@@ -5,7 +5,8 @@
 
 import type { WfEntry, WfSilencedRow } from "./types";
 
-export const SILENCED_GROUPS = ["muted", "ignored", "waiting"] as const;
+// "muted_for" (0.7 QA): a mute with an end time (24 h), apart from "until back online".
+export const SILENCED_GROUPS = ["muted", "muted_for", "ignored", "waiting"] as const;
 export type SilencedGroup = (typeof SILENCED_GROUPS)[number];
 /** Rows shown per group before "Show all N". */
 export const SILENCED_SHOWN = 5;
@@ -19,10 +20,13 @@ export function silencedGroups(entries: WfEntry[]): { group: SilencedGroup; rows
   const all: SilencedRowView[] = entries.flatMap((e) =>
     (e.silenced?.rows ?? []).filter((r): r is WfSilencedRow => !!r && typeof r.name === "string").map((r) => ({ ...r, entryId: e.entry_id })),
   );
+  // A mute that ends at a time (not "until back online") is listed on its own.
+  const timed = (r: SilencedRowView) => r.group === "muted" && typeof r.until === "string" && !r.until.startsWith("until_") && Number.isFinite(Date.parse(r.until));
+  const groupOf = (r: SilencedRowView): string => (timed(r) ? "muted_for" : r.group);
   return SILENCED_GROUPS.map((group) => ({
     group,
     rows: all
-      .filter((r) => r.group === group)
+      .filter((r) => groupOf(r) === group)
       .sort((a, b) => Number(!!b.stale) - Number(!!a.stale) || a.name.localeCompare(b.name)),
   })).filter((g) => g.rows.length > 0);
 }
@@ -45,7 +49,7 @@ export function daysSince(iso: string | null | undefined, now: number): number {
 /* ----- 0.6.4: no card of its own; a line in Home health's footer and a "Review" dialog ----- */
 
 /** The dialog's sections, in the order a person acts on them. */
-export const SILENCED_SECTIONS = ["waiting", "ignored", "muted"] as const;
+export const SILENCED_SECTIONS = ["waiting", "ignored", "muted", "muted_for"] as const;
 
 /** How many things are ignored or paused (every entry); the footer line hides at 0. */
 export function silencedCount(entries: WfEntry[]): number {

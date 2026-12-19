@@ -33,6 +33,9 @@ export interface HostStrings {
   headCpu(pct: string): string;
   headMem(pct: string): string;
   headDb(size: string): string;
+  /** QA: a problem names the limit it crossed ("over your 60% limit", "under your 2 GB free minimum"). */
+  overYour(limit: string): string;
+  underMin(min: string): string;
   free(size: string): string;
   cantRead: string;
   whyPermission: string;
@@ -84,6 +87,8 @@ const en: HostStrings = {
   headMem: (pct) => `Memory at ${pct}`,
   headDb: (size) => `Database ${size}`,
   free: (size) => `${size} free`,
+  overYour: (limit) => `over your ${limit} limit`,
+  underMin: (min) => `under your ${min} free minimum`,
   cantRead: "Can't read",
   whyPermission: "access refused",
   whyError: "trying again",
@@ -131,6 +136,8 @@ const lt: Partial<HostStrings> = {
   headMem: (pct) => `Atmintis ${pct}`,
   headDb: (size) => `Duomenų bazė ${size}`,
   free: (size) => `laisva ${size}`,
+  overYour: (limit) => `viršija jūsų ribą ${limit}`,
+  underMin: (min) => `mažiau nei jūsų minimumas ${min} laisvos vietos`,
   cantRead: "Nenuskaityta",
   whyPermission: "prieiga atmesta",
   whyError: "bandoma vėl",
@@ -178,6 +185,8 @@ const de: Partial<HostStrings> = {
   headMem: (pct) => `Arbeitsspeicher bei ${pct}`,
   headDb: (size) => `Datenbank ${size}`,
   free: (size) => `${size} frei`,
+  overYour: (limit) => `über deiner Grenze von ${limit}`,
+  underMin: (min) => `unter deinem Minimum von ${min} frei`,
   cantRead: "Nicht lesbar",
   whyPermission: "Zugriff verweigert",
   whyError: "neuer Versuch läuft",
@@ -225,6 +234,8 @@ const nl: Partial<HostStrings> = {
   headMem: (pct) => `Geheugen op ${pct}`,
   headDb: (size) => `Database ${size}`,
   free: (size) => `${size} vrij`,
+  overYour: (limit) => `boven je grens van ${limit}`,
+  underMin: (min) => `onder je minimum van ${min} vrij`,
   cantRead: "Niet te lezen",
   whyPermission: "toegang geweigerd",
   whyError: "nieuwe poging",
@@ -272,6 +283,8 @@ const fr: Partial<HostStrings> = {
   headMem: (pct) => `Mémoire à ${pct}`,
   headDb: (size) => `Base de données ${size}`,
   free: (size) => `${size} libres`,
+  overYour: (limit) => `au-delà de votre limite de ${limit}`,
+  underMin: (min) => `sous votre minimum de ${min} libres`,
   cantRead: "Illisible",
   whyPermission: "accès refusé",
   whyError: "nouvel essai en cours",
@@ -319,6 +332,8 @@ const pl: Partial<HostStrings> = {
   headMem: (pct) => `Pamięć na ${pct}`,
   headDb: (size) => `Baza danych ${size}`,
   free: (size) => `wolne ${size}`,
+  overYour: (limit) => `ponad Twój limit ${limit}`,
+  underMin: (min) => `poniżej Twojego minimum ${min} wolnego miejsca`,
   cantRead: "Brak odczytu",
   whyPermission: "odmowa dostępu",
   whyError: "ponowna próba",
@@ -366,6 +381,8 @@ const es: Partial<HostStrings> = {
   headMem: (pct) => `Memoria al ${pct}`,
   headDb: (size) => `Base de datos de ${size}`,
   free: (size) => `${size} libres`,
+  overYour: (limit) => `por encima de tu límite del ${limit}`,
+  underMin: (min) => `por debajo de tu mínimo de ${min} libres`,
   cantRead: "Sin lectura",
   whyPermission: "acceso denegado",
   whyError: "reintentando",
@@ -413,6 +430,8 @@ const pt: Partial<HostStrings> = {
   headMem: (pct) => `Memória a ${pct}`,
   headDb: (size) => `Base de dados com ${size}`,
   free: (size) => `${size} livres`,
+  overYour: (limit) => `acima do seu limite de ${limit}`,
+  underMin: (min) => `abaixo do seu mínimo de ${min} livres`,
   cantRead: "Sem leitura",
   whyPermission: "acesso recusado",
   whyError: "a tentar de novo",
@@ -448,6 +467,8 @@ const ptBR: Partial<HostStrings> = {
   headCpu: (pct) => `CPU em ${pct}`,
   headMem: (pct) => `Memória em ${pct}`,
   headDb: (size) => `Banco de dados com ${size}`,
+  overYour: (limit) => `acima do seu limite de ${limit}`,
+  underMin: (min) => `abaixo do seu mínimo de ${min} livres`,
   whyError: "tentando de novo",
   whyFirst: "lendo…",
   tileLabel: (values) => `Host do Home Assistant: ${values}. Detalhes`,

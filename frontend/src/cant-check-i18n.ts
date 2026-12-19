@@ -23,6 +23,16 @@ export interface CantCheckStrings {
   sensorSince(name: string, time: string): string;
   /** Ignore's menu when other watches check the same sensors: ignoring is for all of them ("… in all watches (2)"). */
   ignoreShared(sensors: number, watches: number): string;
+  /** QA: Ignore names the sensor, with its watch as context ("Bathroom leak sensor in Water leak"). */
+  sensorIn(sensors: string, watch: string): string;
+  /** QA: after Ignore, the line names the sensor (with Undo). */
+  ignoredUntilBack(sensors: string): string;
+  ignoredFor24h(sensors: string): string;
+  ignoredForGood(sensors: string, watch: string): string;
+  /** QA: Ignored & paused, a mute with an end ("until 3:07 AM"), apart from "until back online". */
+  groupMutedFor: string;
+  /** QA 3, a watch's dialog: why it can't check ("sensor offline", never "Failing"). */
+  offline(n: number): string;
 }
 
 const en: CantCheckStrings = {
@@ -35,6 +45,12 @@ const en: CantCheckStrings = {
   state: "Can't check",
   sensorSince: (name, time) => `${name} is unavailable since ${time}`,
   ignoreShared: (sensors, watches) => `Ignore ${sensors === 1 ? "this sensor" : "these sensors"} in all watches (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} in ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors} ignored until it's back`,
+  ignoredFor24h: (sensors) => `${sensors} ignored for 24 hours`,
+  ignoredForGood: (sensors, watch) => `${sensors} ignored — ${watch} has no sensors left to check`,
+  groupMutedFor: "Muted for 24 h",
+  offline: (n) => (n === 1 ? "sensor offline" : "sensors offline"),
 };
 
 const lt: CantCheckStrings = {
@@ -47,6 +63,12 @@ const lt: CantCheckStrings = {
   state: "Negalima patikrinti",
   sensorSince: (name, time) => `${name} nepasiekiamas nuo ${time}`,
   ignoreShared: (sensors, watches) => `Ignoruoti ${plural("lt", sensors, { one: "šį jutiklį", other: "šiuos jutiklius" })} visose patikrose (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} (${watch})`,
+  ignoredUntilBack: (sensors) => `${sensors}: ignoruojama, kol vėl veiks`,
+  ignoredFor24h: (sensors) => `${sensors}: ignoruojama 24 valandas`,
+  ignoredForGood: (sensors, watch) => `${sensors}: ignoruojama — patikrai „${watch}“ neliko jutiklių`,
+  groupMutedFor: "Nutildyta 24 val.",
+  offline: (n) => (n === 1 ? "jutiklis be ryšio" : "jutikliai be ryšio"),
 };
 
 const de: CantCheckStrings = {
@@ -59,6 +81,12 @@ const de: CantCheckStrings = {
   state: "Prüfen nicht möglich",
   sensorSince: (name, time) => `${name} ist seit ${time} nicht verfügbar`,
   ignoreShared: (sensors, watches) => `${sensors === 1 ? "Diesen Sensor" : "Diese Sensoren"} in allen Wächtern ignorieren (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} in ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors} ignoriert, bis er wieder da ist`,
+  ignoredFor24h: (sensors) => `${sensors} 24 Stunden ignoriert`,
+  ignoredForGood: (sensors, watch) => `${sensors} ignoriert — ${watch} hat keine Sensoren mehr zu prüfen`,
+  groupMutedFor: "24 Std. stummgeschaltet",
+  offline: (n) => (n === 1 ? "Sensor offline" : "Sensoren offline"),
 };
 
 const nl: CantCheckStrings = {
@@ -71,6 +99,12 @@ const nl: CantCheckStrings = {
   state: "Kan niet controleren",
   sensorSince: (name, time) => `${name} is sinds ${time} niet beschikbaar`,
   ignoreShared: (sensors, watches) => `${sensors === 1 ? "Deze sensor" : "Deze sensoren"} in alle bewakingen negeren (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} in ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors} genegeerd tot hij terug is`,
+  ignoredFor24h: (sensors) => `${sensors} 24 uur genegeerd`,
+  ignoredForGood: (sensors, watch) => `${sensors} genegeerd — ${watch} heeft geen sensoren meer om te controleren`,
+  groupMutedFor: "24 u gedempt",
+  offline: (n) => (n === 1 ? "sensor offline" : "sensoren offline"),
 };
 
 const fr: CantCheckStrings = {
@@ -83,6 +117,12 @@ const fr: CantCheckStrings = {
   state: "Vérification impossible",
   sensorSince: (name, time) => `${name} est indisponible depuis ${time}`,
   ignoreShared: (sensors, watches) => `Ignorer ${plural("fr", sensors, { one: "ce capteur", other: "ces capteurs" })} dans toutes les surveillances (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} dans ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors} ignoré jusqu'à son retour`,
+  ignoredFor24h: (sensors) => `${sensors} ignoré pendant 24 heures`,
+  ignoredForGood: (sensors, watch) => `${sensors} ignoré — ${watch} n'a plus aucun capteur à vérifier`,
+  groupMutedFor: "En sourdine pour 24 h",
+  offline: (n) => (n === 1 ? "capteur hors ligne" : "capteurs hors ligne"),
 };
 
 const pl: CantCheckStrings = {
@@ -95,6 +135,12 @@ const pl: CantCheckStrings = {
   state: "Nie można sprawdzić",
   sensorSince: (name, time) => `${name}: niedostępny od ${time}`,
   ignoreShared: (sensors, watches) => `Ignoruj ${sensors === 1 ? "ten czujnik" : "te czujniki"} we wszystkich obserwacjach (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} w: ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors}: ignorowany do powrotu`,
+  ignoredFor24h: (sensors) => `${sensors}: ignorowany przez 24 godziny`,
+  ignoredForGood: (sensors, watch) => `${sensors}: ignorowany — ${watch} nie ma już czujników do sprawdzenia`,
+  groupMutedFor: "Wyciszone na 24 h",
+  offline: (n) => (n === 1 ? "czujnik offline" : "czujniki offline"),
 };
 
 const es: CantCheckStrings = {
@@ -107,6 +153,12 @@ const es: CantCheckStrings = {
   state: "No se puede comprobar",
   sensorSince: (name, time) => `${name} no está disponible desde las ${time}`,
   ignoreShared: (sensors, watches) => `Ignorar ${sensors === 1 ? "este sensor" : "estos sensores"} en todas las vigilancias (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} en ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors} ignorado hasta que vuelva`,
+  ignoredFor24h: (sensors) => `${sensors} ignorado durante 24 horas`,
+  ignoredForGood: (sensors, watch) => `${sensors} ignorado — a ${watch} no le quedan sensores que comprobar`,
+  groupMutedFor: "Silenciados 24 h",
+  offline: (n) => (n === 1 ? "sensor sin conexión" : "sensores sin conexión"),
 };
 
 const pt: CantCheckStrings = {
@@ -119,6 +171,12 @@ const pt: CantCheckStrings = {
   state: "Sem verificação",
   sensorSince: (name, time) => `${name} está indisponível desde as ${time}`,
   ignoreShared: (sensors, watches) => `Ignorar ${sensors === 1 ? "este sensor" : "estes sensores"} em todas as monitorizações (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} em ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors} ignorado até voltar`,
+  ignoredFor24h: (sensors) => `${sensors} ignorado durante 24 horas`,
+  ignoredForGood: (sensors, watch) => `${sensors} ignorado — ${watch} já não tem sensores para verificar`,
+  groupMutedFor: "Silenciados durante 24 h",
+  offline: (n) => (n === 1 ? "sensor sem ligação" : "sensores sem ligação"),
 };
 
 const ptBR: CantCheckStrings = {
@@ -130,6 +188,12 @@ const ptBR: CantCheckStrings = {
   state: "Sem checagem",
   sensorSince: (name, time) => `${name} está indisponível desde ${time}`,
   ignoreShared: (sensors, watches) => `Ignorar ${plural("pt-BR", sensors, { one: "este sensor", other: "estes sensores" })} em todas as verificações (${watches})`,
+  sensorIn: (sensors, watch) => `${sensors} em ${watch}`,
+  ignoredUntilBack: (sensors) => `${sensors} ignorado até voltar`,
+  ignoredFor24h: (sensors) => `${sensors} ignorado por 24 horas`,
+  ignoredForGood: (sensors, watch) => `${sensors} ignorado — ${watch} não tem mais sensores para verificar`,
+  groupMutedFor: "Silenciados por 24 h",
+  offline: (n) => (n === 1 ? "sensor sem conexão" : "sensores sem conexão"),
 };
 
 export const CANT_CHECK_LANGS: Record<string, CantCheckStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };

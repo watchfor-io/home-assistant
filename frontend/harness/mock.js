@@ -503,13 +503,19 @@ export function ownerEntries(variant = "") {
     watchList = [...watches, W("freezer", "Freezer too warm", "custom")].map((w) => {
       const base = { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [], safety: ["water", "smoke", "door"].includes(w.id) };
       if (w.id === "device_health" && variant === "cantcheck-problem") return { ...w, safety: false };
+      // -warn (stage QA): a warning beside them (the Zigbee coordinator, amber): the Safety ones still lead.
+      if (w.id === "device_health" && variant === "cantcheck-warn") return { ...w, safety: false, severity: "warning" };
       if (variant === "cantcheck-one" && w.id !== "freezer") return base;
-      if (w.id === "water") return { ...base, ...unavailable, cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
+      if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
       // Still holding what WatchFor was told last ("OK"): it can't check all the same.
       if (w.id === "door") return { ...base, reason: "Can't report right now (2): Front door, Back door", cant_check: listed([["binary_sensor.front_door_contact", "Front door", 7], ["binary_sensor.back_door_contact", "Back door", 8]]) };
       if (w.id === "freezer") return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]) };
       return base;
     });
+    // -gone (QA): past the grace WatchFor was told "sensors gone" for Water leak: its gone rule's incident (by key).
+    if (variant === "cantcheck-gone") {
+      incidents = [{ id: 7101, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak: sensors gone", rule_name: "Water leak: sensors gone", check_key: "water", acknowledged: false, severity: "warning", started_at: ago(4), reason: "Bathroom leak sensor offline", url: "https://watchfor.io/dashboard/organization/incidents/7101" }];
+    }
     // Sensors ignored earlier: one until it reports again, one for good (Ignored & paused, each with its way back).
     sysFields = {
       ...sysFields,
@@ -517,6 +523,8 @@ export function ownerEntries(variant = "") {
         rows: [
           { group: "muted", kind: "sensor", key: "sns:binary_sensor.attic_smoke", name: "Attic smoke sensor", action: "unsnooze_sensor", id: "binary_sensor.attic_smoke", until: "until_online", since: ago(90), stale: false },
           { group: "ignored", kind: "sensor", key: "exs:sensor.old_fridge_temperature", name: "Old fridge temperature", action: "unignore_sensor", id: "sensor.old_fridge_temperature", since: ago(3 * 1440), stale: false },
+          // Muted for 24 hours (QA: its own group, never "until back online").
+          { group: "muted", kind: "sensor", key: "sns:binary_sensor.cellar_leak", name: "Cellar leak sensor", action: "unsnooze_sensor", id: "binary_sensor.cellar_leak", until: iso(t + 20 * 60 * 60_000), since: ago(240), stale: false },
         ],
         reminder: null,
       },
@@ -914,6 +922,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (kind && words[kind] && w.name === BACKEND_WORDS.en[kind]) w.name = words[kind];
     }
     if (access) e.access = access;
+    // 0.7 QA: ?slot=1, the home waits for a slot in the plan (nothing watches it from outside yet).
+    if (qs.get("slot") === "1" && e.home) {
+      e.home = { ...e.home, state: "waiting_for_slot", slots_url: "https://watchfor.io/dashboard/organization/homes", plans_url: "https://watchfor.io/pricing" };
+    }
     // ?homesoff=new: the same for a new install (never told to stay on 0.6.x).
     const homesOff = qs.get("homesoff") === "1" || qs.get("homesoff") === "new";
     if (access === "read" || homesOff || blocked || removed) e.home = null;
@@ -1364,6 +1376,8 @@ export function hostFor(hostKind) {
   };
   if (kind === "none") return { source: null, unavailable: "no_source", enabled: true, status: null, installation: "Home Assistant Core", hardware_page: null, limits: base.limits, verdicts: {}, over_since: {}, reading: null, sensors: {}, check: false };
   if (kind === "denied") return { ...base, unavailable: "permission", verdicts: {}, reading: null };
+  // QA 2: ?host=db, the database over its 1 GB limit (the dialog marks it as the disk).
+  if (kind === "db") return { ...base, status: "problem", limits: { ...base.limits, db_max_bytes: GIB }, verdicts: { ...base.verdicts, host_database: "problem" } };
   // Container or Core: psutil, no Hardware page to open.
   if (kind === "container") return { ...base, source: "psutil", installation: "Home Assistant Container", hardware_page: null };
   return base;

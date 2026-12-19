@@ -65,12 +65,13 @@ async def test_integration_turned_off_is_cant_report_not_turned_off(
     mock_send_ping: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """ZHA switched off (to free the stick): keeps alerting, never an OK."""
+    """ZHA switched off (to free the stick): never an OK; "sensors gone", never the alarm."""
     leak = zha_leak(hass)
     hass.states.async_set(leak, "unavailable", {"friendly_name": "Leak"})
     entry = await start(hass, watch(leak))
     await tick(hass, freezer, 20)
     assert sent(mock_send_ping)[-1]["status"] == "problem"
+    assert sent(mock_send_ping)[-1]["cause"] == "sensors_gone"
     mock_send_ping.reset_mock()
     zha_id = er.async_get(hass).async_get(leak).config_entry_id  # type: ignore[union-attr]
     assert zha_id
@@ -85,6 +86,7 @@ async def test_integration_turned_off_is_cant_report_not_turned_off(
     checks = sent(mock_send_ping)
     assert checks
     assert all(check["status"] == "problem" for check in checks)
+    assert all(check["cause"] == "sensors_gone" for check in checks)
     assert checks[-1]["summary"].endswith("is turned off (1 can't report)")
     facts = payload(entry)
     assert facts["cant_report"] == [
@@ -97,7 +99,8 @@ async def test_integration_turned_off_is_cant_report_not_turned_off(
     ]
     state = hass.states.get("binary_sensor.watchfor_acme_home_smoke_gas_or_co_alarm")
     assert state is not None
-    assert state.state == "on"
+    # 0.7: it can't tell (never "on", as if the alarm went off).
+    assert state.state == "unknown"
 
 
 async def test_only_you_turn_a_sensor_off(hass: HomeAssistant) -> None:

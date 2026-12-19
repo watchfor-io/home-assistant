@@ -150,6 +150,7 @@ async def test_first_round(
             "Home Assistant unreachable",
             "Home Assistant: checks not reporting",
         ],
+        "check_keys": ["alive"],
         "severity": "critical",
         "missing": [],
         "icon": "mdi:home-assistant",

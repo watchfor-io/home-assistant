@@ -177,7 +177,7 @@ export class WatchforHostDialog extends LitElement {
     return hold ? hs.alertFor(pct, hold) : hs.alertAt(pct);
   }
 
-  private _metric(view: HostView, kind: HostKind, title: string, value: number | null, facts: string): TemplateResult {
+  private _metric(view: HostView, kind: HostKind, title: string, value: number | null, facts: string | TemplateResult): TemplateResult {
     const hs = this.hs;
     const lang = languageOf(this.hass);
     const numLoc = numberLocale(this.hass?.locale, lang);
@@ -236,16 +236,21 @@ export class WatchforHostDialog extends LitElement {
     const admin = !!this.hass?.user?.is_admin;
     const why = view.host.unavailable === "permission" ? hs.whyPermission : hs.whyError;
     const used = n.memUsed !== null && n.memTotal ? hs.usedOf(gbText(n.memUsed, numLoc).replace(/ GB$/, ""), gbText(n.memTotal, numLoc)) : "";
-    const disk = [
-      n.diskFree !== null && n.diskTotal ? hs.freeOf(gbText(n.diskFree, numLoc), gbText(n.diskTotal, numLoc)) : null,
+    const free = n.diskFree !== null && n.diskTotal ? hs.freeOf(gbText(n.diskFree, numLoc), gbText(n.diskTotal, numLoc)) : null;
+    const db =
       n.db !== null
         ? view.enabled && view.host.limits?.db_max_bytes
           ? hs.dbLimited(gbText(n.db, numLoc), gbText(view.host.limits.db_max_bytes, numLoc))
           : hs.dbSize(gbText(n.db, numLoc))
-        : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+        : null;
+    // QA: the database over its limit is marked like the disk (amber, "Over its limit").
+    const dbOver = view.enabled && verdictOf(view, "host_database") === "problem";
+    const disk =
+      free || db
+        ? html`${free ?? nothing}${free && db ? " · " : nothing}${db
+            ? html`<span class="db ${dbOver ? "over" : ""}">${db}${dbOver ? html` <span class="chip tone-warning">${hs.overLimit}</span>` : nothing}</span>`
+            : nothing}`
+        : "";
     return html`<div class="wrap">
       <header>
         <span class="status-icon tone-${view.status === "problem" && view.enabled ? "warning" : "neutral"}">${icon(HOST_ICON)}</span>
@@ -387,6 +392,9 @@ export class WatchforHostDialog extends LitElement {
       }
       .metric.tone-neutral svg.line path {
         stroke: var(--wf-neutral);
+      }
+      .db.over {
+        color: color-mix(in srgb, var(--wf-warning) 80%, var(--wf-text));
       }
       .noline {
         height: 22px;

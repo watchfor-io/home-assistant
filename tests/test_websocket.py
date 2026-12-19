@@ -292,6 +292,7 @@ async def test_status_payload(
         "state": "failing",
         "reason": "Automatic backups are not set up in Home Assistant",
         "check_names": ["Backups"],
+        "check_keys": ["backups"],
         "severity": "warning",
         "missing": [],
         "icon": "mdi:backup-restore",
@@ -322,6 +323,8 @@ async def test_status_payload(
             "monitor_id": "mon_api",
             "monitor_name": "API",
             "rule_name": "Status code",
+            # Not a home check's rule: no key.
+            "check_key": None,
             "severity": "critical",
             "acknowledged": False,
             "started_at": entry["incidents"][0]["started_at"],

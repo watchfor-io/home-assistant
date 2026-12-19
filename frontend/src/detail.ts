@@ -4,6 +4,9 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
 import { pendingSentence, watchStateWord } from "./pending";
+import { cantCheck } from "./cant-check";
+import { cantCheckStrings } from "./cant-check-i18n";
+import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
@@ -381,9 +384,7 @@ export class WatchforDetail extends LitElement {
         font-size: var(--wf-fs-l);
         font-weight: 500;
         font-variant-numeric: tabular-nums;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
       .stat.tone-error .v,
       .stat.tone-warning .v {
@@ -843,9 +844,13 @@ export class WatchforDetail extends LitElement {
       iconPath = WATCH_ICONS[watchIconKey(i.w)];
       subtitle = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     }
+    // QA 3: a watch whose sensors can't report says so (as its tile does), never "Failing".
+    const cs = cantCheckStrings(lang);
     const statusText =
       i.kind === "watches"
-        ? watchStateWord(i.w, i.watchState, t, goneStrings(lang))
+        ? cantCheck(i.w, Date.now())
+          ? `${cs.state} · ${cs.offline(i.w.cant_check?.length ?? 1)}`
+          : watchStateWord(i.w, i.watchState, t, goneStrings(lang))
         : i.kind === "hosts"
           ? (t.hostStatus[i.status] ?? i.status)
           : (t.status[i.status] ?? i.status);
@@ -1166,10 +1171,17 @@ export class WatchforDetail extends LitElement {
     const sevText = x.severity === "warning" ? t.severityWarning : x.severity ? t.severityCritical : null;
     const url = safeUrl(x.url ?? null);
     const when = relativeTime(x.started_at ?? null, Date.now(), t);
+    // QA 3: "opened 1 h ago · lasted 59 min" (never "1 h ago · 59 min").
+    const hw = heroWords(languageOf(this.hass));
     return html`<li class="inc">
       <span class="sev ${sev ? `tone-${sev}` : ""}" title=${sevText ?? ""}>${icon(ICONS.incident)}${sevText ? html`<span class="visually-hidden">${sevText}${t.colon}</span>` : nothing}</span>
       <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
-      <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[when, dur].filter(Boolean).join(" · ")}</span>
+      <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[
+        when ? hw.opened(when) : null,
+        dur ? (end === null ? hw.openFor(dur) : hw.lasted(dur)) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}</span>
       ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
     </li>`;
   }

@@ -27,6 +27,10 @@ const V070 = {
   v2cantignore: "&scenario=owner&variant=cantcheck",
   v2homeinc: "&scenario=owner&variant=homeinc-open",
   v2otherhomes: "&scenario=owner&variant=homeinc-others",
+  // QA batch 1: a home waiting for a slot (its line and links); a Safety watch that can't check before a warning.
+  v2slot: "&scenario=owner&variant=allok&slot=1",
+  v2cantwarn: "&scenario=owner&variant=cantcheck-warn",
+  v2cantgone: "&scenario=owner&variant=cantcheck-gone",
 };
 // 0.7, one mode: watches over the home's check limit, Homes not available, a limited connection (and its Details).
 const V070ONE = {
@@ -127,7 +131,7 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
       }
     }
     if (view === "v2cantignore") {
-      await page.locator("watchfor-panel-card").nth(2).locator("li.cant-row").getByRole("button", { name: "Ignore: Water leak" }).click();
+      await page.locator("watchfor-panel-card").nth(2).locator("li.cant-row").getByRole("button", { name: "Ignore: Bathroom leak sensor" }).click();
       await page.waitForTimeout(300);
     }
     if (view === "v2cantpick") {

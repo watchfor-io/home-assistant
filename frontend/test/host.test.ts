@@ -64,8 +64,9 @@ describe("verdicts and words", () => {
     expect(barTone(v, "host_memory", 41)).toBe("success");
     expect(barTone(v, "host_memory", null)).toBe("neutral");
     expect(tileTone(v)).toBe("warning");
-    expect(hostProblemText(v, hs)).toBe("Disk 92% full");
-    expect(hostProblemSub(v, hs)).toBe("Home Assistant host · 2.4 GB free");
+    // QA 2: the limit it crossed, the free space with it.
+    expect(hostProblemText(v, hs)).toBe("Disk 92% full — over your 90% limit (2.4 GB free)");
+    expect(hostProblemSub(v, hs)).toBe("Home Assistant host");
     expect(hostNeedsAttention(hostViewOf([entry({ ...disk, enabled: false })]))).toBe(false);
     expect(tileTone(hostViewOf([entry({ ...disk, enabled: false })])!)).toBe("neutral");
     expect(tileTone(hostViewOf([entry(host({ unavailable: "error" }))])!)).toBe("neutral");
@@ -74,11 +75,11 @@ describe("verdicts and words", () => {
     expect(hostNeedsAttention(null)).toBe(false);
   });
 
-  it("every kind in plain words, the disk's free space only when it is the news", () => {
+  it("every kind in plain words, each with the limit it crossed", () => {
     const all = hostViewOf([entry(host({ status: "problem", verdicts: { host_cpu: "problem", host_memory: "problem", host_disk: "ok", host_database: "problem" } }))])!;
-    expect(hostProblemText(all, hs)).toBe("CPU at 12% · Memory at 41% · Database 1.2 GB");
+    expect(hostProblemText(all, hs)).toBe("CPU at 12% — over your 90% limit · Memory at 41% — over your 90% limit · Database 1.2 GB");
     expect(hostProblemSub(all, hs)).toBe("Home Assistant host");
-    expect(hostProblemText(all, hostStrings("de"), "de", "de").replace(/\s/g, " ")).toBe("CPU bei 12 % · Arbeitsspeicher bei 41 % · Datenbank 1,2 GB");
+    expect(hostProblemText(all, hostStrings("de"), "de", "de").replace(/\s/g, " ")).toBe("CPU bei 12 % — über deiner Grenze von 90 % · Arbeitsspeicher bei 41 % — über deiner Grenze von 90 % · Datenbank 1,2 GB");
   });
 
   it("GB and hold times", () => {

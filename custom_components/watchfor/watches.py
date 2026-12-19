@@ -395,6 +395,10 @@ class WatchResult:
     silent: bool = False
     # Waiting for a sensor: quiet, its monitor paused in WatchFor.
     waiting: bool = False
+    # 0.7 QA: failing only because every sensor it checks can't report (past
+    # the grace): WatchFor's "sensors gone" rule, never the watch's alarm;
+    # the card shows "can't check".
+    cant_only: bool = False
     # For the card only (never in WatchFor's summary, never a change worth a
     # report): sensors that can't report right now, not for long yet.
     note: str = field(default="", compare=False)
@@ -2903,6 +2907,10 @@ class CustomEvaluator(Evaluator):
         # grace while Home Assistant starts; the manager adds it). A reload
         # adds nothing: the gone clock below survives it.
         self.missing_after = dt_util.utcnow()
+        # 0.7: when this evaluator began (setup, a reload): a sensor already
+        # unavailable before then (its clock kept across restarts) counts at
+        # once, the start's grace never hides it.
+        self.started = self.missing_after
         # When each named entity was first seen gone (the manager keeps it
         # across reloads and restarts in the entry's sensor memory).
         self.gone_since: dict[str, datetime] = {}
@@ -3151,6 +3159,9 @@ class CustomEvaluator(Evaluator):
         report: list[ReportItem] = []
         current: set[str] = set()
         cant: list[str] = []
+        # 0.7: what those say, apart from the watch's own problems: a sensor
+        # that can't report never reads as the alarm it watches for.
+        cant_items: list[str] = []
         # Unavailable, not long enough yet to count as "can't report".
         quiet: list[str] = []
         for entity_id in sorted(checked):
@@ -3178,7 +3189,7 @@ class CustomEvaluator(Evaluator):
                     quiet.append(entity_id)
                     continue
                 cant.append(entity_id)
-                items.append(
+                cant_items.append(
                     describe.text(
                         lang,
                         "item_cant_report",
@@ -3308,9 +3319,32 @@ class CustomEvaluator(Evaluator):
                 pending=PENDING_NOTHING,
             )
         gone = "some" if self.missing else ""
+        offline = (
+            describe.text(
+                lang,
+                "sensors_offline",
+                items=describe.join_items(lang, [self.name_of(e) for e in cant]),
+            )
+            if cant
+            else ""
+        )
+        if not items and cant and not checked - set(cant):
+            # 0.7: every sensor left can't report: it protects nothing. WatchFor
+            # hears it as "sensors gone" (its gone rule and severity, never the
+            # alarm's), "Bathroom leak sensor offline"; the card: can't check.
+            return WatchResult(
+                False,
+                ". ".join(filter(None, (offline, *notes))),
+                len(cant),
+                tuple(report) + removed,
+                gone=gone,
+                note=note,
+                pending=PENDING_UNAVAILABLE,
+                cant_only=True,
+            )
         if items:
             # "Bathroom leak sensor: wet · Kitchen leak sensor: wet · +2 more".
-            reason = describe.join_problems(lang, items)
+            reason = describe.join_problems(lang, items + cant_items)
             return WatchResult(
                 False,
                 ". ".join(filter(None, (reason, *notes))),
@@ -3330,10 +3364,11 @@ class CustomEvaluator(Evaluator):
                 severity=GONE_WARNING,
                 note=note,
             )
-        reason = describe.text(lang, "ok_entities", count=len(checked))
+        # The others still check (a sensor that can't report is said apart).
+        reason = describe.text(lang, "ok_entities", count=len(checked - set(cant)))
         return WatchResult(
             True,
-            ". ".join(filter(None, (reason, *notes))),
+            ". ".join(filter(None, (reason, offline, *notes))),
             0,
             tuple(report) + removed,
             gone=gone,
@@ -3364,10 +3399,24 @@ class CustomEvaluator(Evaluator):
         return self.quiet_until is None or now >= self.quiet_until
 
     def _cant_report_counts(self, since: datetime, now: datetime) -> bool:
-        """Unavailable long enough on end, outside a start or planned outage."""
+        """Unavailable long enough on end, outside a start or planned outage.
+
+        A sensor unavailable since before this start (its clock is kept
+        across restarts) counts at once: the start never hides it.
+        """
         # Never longer than 15 minutes, whatever the watch's "for": a leak
         # sensor that can't report protects nothing.
-        return self.counting(now) and now - since >= UNAVAILABLE_GRACE
+        if now - since < UNAVAILABLE_GRACE:
+            return False
+        if self.counting(now):
+            return True
+        # Only the start's hold is cut short (never a planned outage, never
+        # Home Assistant stopping): unavailable since before this start.
+        return (
+            self.hass.state is CoreState.running
+            and (self.quiet_until is None or now >= self.quiet_until)
+            and since < self.started
+        )
 
     def _notes(self, lang: str, cant: list[str]) -> list[str]:
         """The side notes of a result: gone, turned off, can't report, an integration down."""

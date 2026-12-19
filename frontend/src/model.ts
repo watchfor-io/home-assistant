@@ -220,9 +220,11 @@ export function hostItem(entryId: string, h: WfHost): HostItem {
 
 export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident[] = []): WatchItem {
   const watchState = normalizeWatchState(w.state);
-  // 0.7: its incidents are the home monitor's whose rule carries one of its checks' names.
+  // 0.7: its incidents are the home monitor's about one of its checks: by key (QA: in any language), else by the
+  // rule's name (an older integration).
   const names = watchRuleNames(w.check_names);
-  const own = names.size ? home.filter((x) => !!x.rule_name && names.has(x.rule_name)) : [];
+  const keys = new Set((w.check_keys ?? []).filter((k): k is string => typeof k === "string" && !!k));
+  const own = home.filter((x) => (x.check_key ? keys.has(x.check_key) : !!x.rule_name && names.has(x.rule_name)));
   const incident = pickIncident(own);
   // A failing watch is red only when WatchFor treats it as critical (Home Assistant online, a watch set to critical,
   // a critical incident nobody acknowledged); low batteries, a door left open or backups are warnings → amber.
@@ -232,7 +234,10 @@ export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident
   let severity: Severity = watchState === "failing" ? (critical ? "problem" : "warning") : watchState === "ok" ? "ok" : "neutral";
   // OK at home but its WatchFor incident still open → needs attention (acknowledge/resolve; the integration polls
   // WatchFor again shortly after a watch turns OK, so this is brief when WatchFor closes it).
-  if (severity !== "problem" && incident) severity = "warning";
+  // QA: a watch that can't check (its sensors offline, WatchFor told "sensors gone") stays on its "can't check" line,
+  // its incident in Open incidents: never a second row as if it were its alarm.
+  const cantNow = (w.cant_check?.length ?? 0) > 0 && watchState !== "failing" && !w.waiting;
+  if (severity !== "problem" && incident && !cantNow) severity = "warning";
   // 0.5.0: a sensor gone from Home Assistant always needs someone to decide (also with "notification only").
   if ((severity === "ok" || severity === "neutral") && (w.sensors_gone?.length ?? 0) > 0) severity = "warning";
   return {

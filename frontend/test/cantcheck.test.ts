@@ -116,7 +116,15 @@ describe("Ignore and Ignored & paused", () => {
       { snooze_sensor: ["binary_sensor.s0", "binary_sensor.s1"], snooze_hours: 24 },
       { ignore_sensor: ["binary_sensor.s0", "binary_sensor.s1"] },
     ]);
-    expect(choices[0]!.done).toBe("Water leak — ignored until it's back");
+    // Named by its sensors (QA): what the line says after, with Undo.
+    expect(x.name).toBe("S0, S1");
+    expect(choices[0]!.done).toBe("S0, S1 — ignored until it's back");
+    const named = sensorChoices(cantIgnoreItem(i!, cantCheckStrings("en")), g);
+    expect(named.map((c) => c.done)).toEqual([
+      "S0, S1 ignored until it's back",
+      "S0, S1 ignored for 24 hours",
+      "S0, S1 ignored — Water leak has no sensors left to check",
+    ]);
     expect(sensorChoices({ ...x, sensorIds: [] }, g)).toEqual([]);
     const ctx = { admin: true, health: false, threshold: 20, integrations: {} };
     expect(ignoreChoices(x, ctx, strings("en"), g)).toHaveLength(3);
@@ -146,7 +154,8 @@ describe("Ignore for a sensor other watches check too", () => {
     expect(cantIgnoreCaption(one!, en)).toBe("Ignore this sensor in all watches (2)");
     const [alone] = items([watch("f", "Freezer", unavailable(12))]);
     expect(cantSharedBy(alone!)).toBe(1);
-    expect(cantIgnoreCaption(alone!, en)).toBe("");
+    // Only its own watch: the sensor, with the watch as context.
+    expect(cantIgnoreCaption(alone!, en)).toBe("S0 in Freezer");
     expect(cantCheckStrings("lt").ignoreShared(1, 3)).toBe("Ignoruoti šį jutiklį visose patikrose (3)");
     expect(cantCheckStrings("de").ignoreShared(2, 2)).toBe("Diese Sensoren in allen Wächtern ignorieren (2)");
     for (const lang of Object.keys(CANT_CHECK_LANGS)) {

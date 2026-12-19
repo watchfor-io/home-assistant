@@ -25,7 +25,8 @@ const card = (n) => page.locator("watchfor-panel-card").nth(n); // 0 hero, 1 ope
 const tiles = () => card(3).locator("button.mtile").count();
 
 const headline = (await card(0).locator(".headline").textContent()) ?? "";
-check("hero headline names the problem and its incident", /1 problem: Device health — 23 devices offline · 3 low batteries · incident open, acknowledged/.test(headline), headline);
+// 0.7 QA: the incident's state sits on its item ("someone's on it").
+check("hero headline names the problem and its incident", /1 problem: Device health — 23 devices offline · 3 low batteries \(someone's on it\)/.test(headline), headline);
 // 0.7: the home's incident is the failing watch's (its rule carries the check's name), acknowledged: calm amber.
 check("status pulse is calm amber with a text label", (await card(0).locator(".pulse.s-warning").getAttribute("aria-label")) === "Needs attention");
 check("open incidents list shows the incident, its source (the home · the watch) and state", /Maple Street · Device health/.test((await card(1).locator(".inc-row").textContent()) ?? "") && !/Monitors ›/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
@@ -210,7 +211,7 @@ await p3.close();
   const inc = p4.locator("watchfor-panel-card").nth(1);
   const svc = () => p4.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.map((s) => `${s.service}:${s.data.incident_id}`));
   const head = (await p4.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "";
-  check("headline never says acknowledged while another incident of it isn't", !/Shop API[^·]*· incident open, acknowledged/.test(head), head);
+  check("headline never says acknowledged while another incident of it isn't", !/Shop API[^·]*(· incident open, acknowledged|\(someone's on it\))/.test(head), head);
   const ackB = inc.getByRole("button", { name: "Acknowledge: Shop API: Response time" });
   check("the unacknowledged row has Acknowledge; the acknowledged one doesn't", (await ackB.count()) === 1 && (await inc.getByRole("button", { name: "Acknowledge: Shop API: Status code" }).count()) === 0);
   await ackB.click();

@@ -223,16 +223,12 @@ export class WatchforMonitorCard extends LitElement {
         font-weight: var(--wf-fw-medium);
         color: var(--wf-text);
         line-height: 1.3;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
       .state {
         font-size: var(--wf-fs-s);
         color: var(--wf-text2);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
       .state .lead {
         color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
@@ -316,9 +312,7 @@ export class WatchforMonitorCard extends LitElement {
       .incident .itext {
         flex: 1;
         min-width: 100px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
       .incident .chip {
         --tone: var(--wf-ok);

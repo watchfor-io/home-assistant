@@ -92,9 +92,9 @@ export function sensorChoices(x: DetailItem, g: GoneStrings): IgnoreChoice[] {
   const ids = x.sensorIds ?? [];
   if (!ids.length) return [];
   return [
-    { id: "sensor_back", label: g.ignoreUntilBack, sub: g.ignoreUntilBackSub, changes: { snooze_sensor: ids }, done: g.ghostUntilBack(x.name) },
-    { id: "sensor_24h", label: g.ignoreFor24h, changes: { snooze_sensor: ids, snooze_hours: 24 }, done: g.ghostFor24h(x.name) },
-    { id: "sensor_good", label: g.ignoreForGood, sub: g.ignoreForGoodSub, changes: { ignore_sensor: ids }, done: g.ghostForGood(x.name) },
+    { id: "sensor_back", label: g.ignoreUntilBack, sub: g.ignoreUntilBackSub, changes: { snooze_sensor: ids }, done: x.ignoredTexts?.back ?? g.ghostUntilBack(x.name) },
+    { id: "sensor_24h", label: g.ignoreFor24h, changes: { snooze_sensor: ids, snooze_hours: 24 }, done: x.ignoredTexts?.day ?? g.ghostFor24h(x.name) },
+    { id: "sensor_good", label: g.ignoreForGood, sub: g.ignoreForGoodSub, changes: { ignore_sensor: ids }, done: x.ignoredTexts?.good ?? g.ghostForGood(x.name) },
   ];
 }
 

@@ -266,6 +266,9 @@ class WatchBinarySensor(WatchForEntity, BinarySensorEntity):
             # Waiting for a sensor, or nothing to tell WatchFor: no problem
             # reported, so off (never unavailable: automations keep working).
             return False
+        if result is not None and result.cant_only:
+            # 0.7 QA: its sensors can't report: it can't tell (never "on").
+            return None
         ok = self._runner.shown_ok
         return None if ok is None else not ok
 

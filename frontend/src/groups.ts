@@ -137,6 +137,8 @@ export interface DetailItem {
   icon?: string | null;
   /** 0.7, a watch that can't check: its sensors that can't report (Ignore offers to stop counting them). */
   sensorIds?: string[];
+  /** 0.7 QA: what the line says after each Ignore choice (naming the sensor, not the watch). */
+  ignoredTexts?: { back: string; day: string; good: string };
 }
 
 export interface WatchDetails {

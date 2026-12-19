@@ -101,9 +101,7 @@ export const panelStyles = css`
   .xt {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .xs {
     font-size: var(--wf-fs-s);
@@ -783,16 +781,12 @@ export const panelStyles = css`
   .r-name {
     font-size: var(--wf-fs-m);
     font-weight: var(--wf-fw-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .r-sub {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .r-kind {
     font-size: 11px;
@@ -848,9 +842,7 @@ export const panelStyles = css`
     height: 14px;
   }
   .k-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .k-value {
     font-size: 18px;
@@ -914,9 +906,7 @@ export const panelStyles = css`
   .att-name {
     font-size: var(--wf-fs-m);
     font-weight: var(--wf-fw-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   /* 0.7: never cut: the line wraps whole. */
   .att-sum {
@@ -1253,21 +1243,18 @@ export const panelStyles = css`
     position: relative;
     z-index: 1;
   }
+  /* 0.7 QA: a monitor's name and line wrap whole, never "Test Home · Home Assist…". */
   .mt-name {
     font-size: var(--wf-fs-s);
     font-weight: var(--wf-fw-medium);
     line-height: 1.35;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .mt-meta {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
     font-variant-numeric: tabular-nums;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .mtile.att .mt-meta {
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
@@ -1410,21 +1397,18 @@ export const panelStyles = css`
     min-width: 0;
     display: grid;
   }
+  /* 0.7 QA: a server's or a certificate's name and line wrap whole, never cut. */
   .h-name,
   .c-name {
     font-size: var(--wf-fs-m);
     font-weight: var(--wf-fw-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .h-sub,
   .c-sub {
     font-size: var(--wf-fs-s);
     color: var(--wf-text2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .h-bars {
     display: flex;
@@ -1608,15 +1592,16 @@ export const panelStyles = css`
   .chip.inc .inc-state {
     font-weight: 400;
   }
+  /* QA: an incident's chip wraps whole ("Incident open · Not acknowledged"), never "Acknowledg…". */
   .chip.inc {
     max-width: 100%;
     min-width: 0;
+    white-space: normal;
+    border-radius: 10px;
   }
   .chip.inc .ct {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .chip.inc .icon {
     flex: none;

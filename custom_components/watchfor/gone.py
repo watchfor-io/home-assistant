@@ -24,7 +24,7 @@ import time
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.components import persistent_notification
-from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -228,12 +228,10 @@ class GoneSensors:
         key = evaluator.spec.key
         evaluator.gone_since = self.memory.gone_clock(key)
         evaluator.covered = set(self.memory.covered.get(key, []))
-        if self.hass.state is CoreState.running:
-            # A reload: "can't report" goes on from where it was (after a
-            # restart it starts over, as every sensor does).
-            evaluator.unavailable_since = self.memory.clock(
-                self.memory.unavailable, key
-            )
+        # "Can't report" goes on from where it was, after a reload and (0.7)
+        # after a restart too: a sensor offline for an hour before it is
+        # still offline for an hour, never hidden by the start's grace.
+        evaluator.unavailable_since = self.memory.clock(self.memory.unavailable, key)
 
     # ----------------------------------------------------- after evaluation
 

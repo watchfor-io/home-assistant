@@ -53,16 +53,19 @@ export function cantCheckItems(items: readonly Item[], now: number): WatchItem[]
   return items.filter((i): i is WatchItem => i.kind === "watches" && cantCheck(i.w, now)).sort(cantCompare);
 }
 
-/** Ignore's target for a watch: its sensors that can't report (one line per watch: its Undo and ghost). */
-export function cantIgnoreItem(i: WatchItem): DetailItem {
+/** Ignore's target for a watch: its sensors that can't report, named (one line per watch: its Undo and ghost). */
+export function cantIgnoreItem(i: WatchItem, cs?: CantCheckStrings): DetailItem {
+  const sensors = (i.w.cant_check ?? []).map((x) => x.name).filter(Boolean).join(", ") || i.name;
   return {
     kind: "offline",
-    name: i.name,
+    name: sensors,
     sinceMs: cantCheckSince(i.w),
     value: null,
     entityId: null,
     deviceId: `cant:${i.w.id}`,
     sensorIds: (i.w.cant_check ?? []).map((x) => x.entity_id),
+    // Every sensor it checks can't report: ignoring them leaves it nothing to check (it says so).
+    ...(cs ? { ignoredTexts: { back: cs.ignoredUntilBack(sensors), day: cs.ignoredFor24h(sensors), good: cs.ignoredForGood(sensors, i.name) } } : {}),
   };
 }
 
@@ -71,10 +74,12 @@ export function cantSharedBy(i: WatchItem): number {
   return Math.max(1, ...(i.w.cant_check ?? []).map((x) => (typeof x.watches === "number" && x.watches > 0 ? x.watches : 1)));
 }
 
-/** Ignore's menu says so when other watches check the same sensors; "" when only this one does. */
+/** Ignore's menu: the sensor in its watch, or (other watches check it too) that ignoring is for all of them. */
 export function cantIgnoreCaption(i: WatchItem, cs: CantCheckStrings): string {
   const shared = cantSharedBy(i);
-  return shared > 1 ? cs.ignoreShared(i.w.cant_check?.length ?? 1, shared) : "";
+  if (shared > 1) return cs.ignoreShared(i.w.cant_check?.length ?? 1, shared);
+  const sensors = (i.w.cant_check ?? []).map((x) => x.name).filter(Boolean).join(", ");
+  return sensors ? cs.sensorIn(sensors, i.name) : "";
 }
 
 /** A line just ignored from "can't check" (shown in that line only, never under the watch's own row). */

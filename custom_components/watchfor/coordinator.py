@@ -981,6 +981,14 @@ def _diff_incidents(
     return events
 
 
+def _home_rule_label(entry: ConfigEntry[Any], incident: Incident) -> str | None:
+    """The incident's check as this home names it (None: not one of its checks)."""
+    heartbeats = getattr(getattr(entry, "runtime_data", None), "heartbeats", None)
+    home = getattr(heartbeats, "home", None)
+    label: str | None = home.rule_label(incident) if home is not None else None
+    return label
+
+
 def incident_event_data(
     hass: HomeAssistant,
     entry: ConfigEntry[Any],
@@ -1000,7 +1008,10 @@ def incident_event_data(
         # 0.6.7: never the free-text message (WatchFor sends ``rule: null``
         # when the rule is gone): "<monitor>: Incident" then.
         "title": describe.incident_title(
-            describe.language(hass), replace(incident, message="")
+            describe.language(hass),
+            replace(incident, message=""),
+            # 0.7 QA: a home check as named here now, in Home Assistant's language.
+            rule=_home_rule_label(entry, incident),
         ),
         "message": incident.message,
         "detected": incident.reason or incident.detected,

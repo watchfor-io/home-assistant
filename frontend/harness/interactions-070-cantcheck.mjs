@@ -86,35 +86,36 @@ const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
   const pg = await open("variant=cantcheck");
   const row = cantRow(pg);
   const sentSet = () => pg.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
-  const ign = row.getByRole("button", { name: "Ignore: Water leak" });
-  check("each watch has Ignore (a name a screen reader can tell apart)", (await ign.count()) === 1 && (await row.getByRole("button", { name: "Ignore: Freezer too warm" }).count()) === 1);
+  // QA: Ignore names the sensor (its watch is the context in the menu).
+  const ign = row.getByRole("button", { name: "Ignore: Bathroom leak sensor" });
+  check("each watch has Ignore, naming its sensor (a name a screen reader can tell apart)", (await ign.count()) === 1 && (await row.getByRole("button", { name: "Ignore: Garage freezer temperature" }).count()) === 1);
   await ign.click();
   await pg.waitForTimeout(200);
   const menu = row.locator("watchfor-ignore").first().locator(".menu");
   const labels = (await menu.locator("[role=menuitem] .mt").allTextContents()).map((x) => x.trim());
   check("…the same three choices as a failing integration's", labels.join("|") === "Until it's back|For 24 hours|For good", labels.join("|"));
   // Another watch checks the leak sensor too: ignoring it is for both, and the menu says so.
-  check("…a sensor two watches check: 'Ignore this sensor in all watches (2)'", (await text(menu.locator(".mcap"))) === "Ignore this sensor in all watches (2)" && /^Ignore this sensor in all watches \(2\): Water leak$/.test((await menu.getAttribute("aria-label")) ?? ""), await menu.getAttribute("aria-label"));
+  check("…a sensor two watches check: 'Ignore this sensor in all watches (2)'", (await text(menu.locator(".mcap"))) === "Ignore this sensor in all watches (2)" && /^Ignore this sensor in all watches \(2\): Bathroom leak sensor$/.test((await menu.getAttribute("aria-label")) ?? ""), await menu.getAttribute("aria-label"));
   await menu.getByRole("menuitem", { name: /Until it's back/ }).click();
   await pg.waitForTimeout(300);
   check("Until it's back: its unavailable sensors aren't counted until they report", JSON.stringify((await sentSet()).at(-1)) === JSON.stringify({ snooze_sensor: ["binary_sensor.bathroom_leak_water_leak"] }), JSON.stringify((await sentSet()).at(-1)));
   const ghost = row.locator("li.ghost");
-  check("…the line says so, with Undo", (await ghost.count()) === 1 && (await text(ghost.locator(".ghost-t"))) === "Water leak — ignored until it's back" && (await ghost.getByRole("button", { name: "Undo" }).count()) === 1, await text(ghost));
+  check("…the line says so, with Undo", (await ghost.count()) === 1 && (await text(ghost.locator(".ghost-t"))) === "Bathroom leak sensor ignored until it's back" && (await ghost.getByRole("button", { name: "Undo" }).count()) === 1, await text(ghost));
   await pg.waitForTimeout(700);
   check("…and once Home Assistant has it: two left", (await text(card(pg, 0).locator(".headline"))).endsWith("Door or window left open +1 can't check"), await text(card(pg, 0).locator(".headline")));
-  check("…its Undo shows once, in this line (no row of its own for Water leak)", (await card(pg, 2).locator(".att-panel li.ghost").count()) === 1 && (await card(pg, 2).locator(".att-panel li.att-row", { hasText: "Nothing to check" }).count()) === 0, String(await card(pg, 2).locator(".att-panel li.ghost").count()));
+  check("…its Undo shows once, in this line (no row of its own for Water leak)", (await card(pg, 2).locator(".att-panel li.ghost").count()) === 1 && (await card(pg, 2).locator(".att-panel li.att-row", { hasText: "No sensors left to check" }).count()) === 0, String(await card(pg, 2).locator(".att-panel li.ghost").count()));
   await ghost.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(900);
   check("Undo counts it again", JSON.stringify((await sentSet()).at(-1)) === JSON.stringify({ unsnooze_sensor: ["binary_sensor.bathroom_leak_water_leak"] }) && (await text(card(pg, 0).locator(".headline"))).endsWith("Water leak +2 can't check"), JSON.stringify((await sentSet()).at(-1)));
-  await row.getByRole("button", { name: "Ignore: Door or window left open" }).click();
+  await row.getByRole("button", { name: "Ignore: Front door, Back door" }).click();
   await pg.waitForTimeout(200);
   await row.locator("watchfor-ignore").nth(1).getByRole("menuitem", { name: /For 24 hours/ }).click();
   await pg.waitForTimeout(300);
   check("For 24 hours: both its sensors, for a day", JSON.stringify((await sentSet()).at(-1)) === JSON.stringify({ snooze_sensor: ["binary_sensor.front_door_contact", "binary_sensor.back_door_contact"], snooze_hours: 24 }), JSON.stringify((await sentSet()).at(-1)));
   await pg.waitForTimeout(900);
-  await row.getByRole("button", { name: "Ignore: Freezer too warm" }).click();
+  await row.getByRole("button", { name: "Ignore: Garage freezer temperature" }).click();
   await pg.waitForTimeout(200);
-  check("…a sensor only its own watch checks: the menu as before", (await row.locator("watchfor-ignore").last().locator(".menu .mcap").count()) === 0);
+  check("…a sensor only its own watch checks: the sensor in its watch", (await text(row.locator("watchfor-ignore").last().locator(".menu .mcap"))) === "Garage freezer temperature in Freezer too warm", await text(row.locator("watchfor-ignore").last().locator(".menu .mcap")));
   await row.locator("watchfor-ignore").last().getByRole("menuitem", { name: /For good/ }).click();
   await pg.waitForTimeout(300);
   check("For good: not counted any more (Ignored & paused brings it back)", JSON.stringify((await sentSet()).at(-1)) === JSON.stringify({ ignore_sensor: ["sensor.garage_freezer_temperature"] }), JSON.stringify((await sentSet()).at(-1)));
@@ -139,7 +140,7 @@ const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
 }
 {
   const pg = await open("variant=cantcheck-one");
-  check("one watch: Ignore beside Choose sensors", (await cantRow(pg).locator(".att-actions").getByRole("button", { name: "Ignore: Freezer too warm" }).count()) === 1);
+  check("one watch: Ignore beside Choose sensors", (await cantRow(pg).locator(".att-actions").getByRole("button", { name: "Ignore: Garage freezer temperature" }).count()) === 1);
   await pg.close();
 }
 

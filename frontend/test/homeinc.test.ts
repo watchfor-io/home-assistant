@@ -156,3 +156,21 @@ describe("names shown in Home Assistant's language", () => {
     expect(itemIncident(watch(items(other), "water"))).toBeNull();
   });
 });
+
+describe("matched by the check's key (QA 3)", () => {
+  it("in any language: the key wins, the rule's name is only a fallback", () => {
+    const e = entry([
+      // Named in English when made; this Home Assistant speaks Lithuanian.
+      inc({ id: 21, rule_name: "Zigbee coordinator", check_key: "zigbee", acknowledged: true }),
+      inc({ id: 22, rule_name: "Water leak", check_key: "other_check", acknowledged: false }),
+    ]);
+    e.watches = [
+      { id: "zigbee", name: "Zigbee koordinatorius", state: "failing", severity: "warning", check_names: ["Zigbee koordinatorius"], check_keys: ["zigbee"] },
+      { id: "water", name: "Vandens nuotėkis", state: "ok", check_names: ["Water leak"], check_keys: ["water_leak"] },
+    ];
+    const list = items(e);
+    expect(itemIncident(watch(list, "zigbee"))).toMatchObject({ id: 21, acknowledged: true });
+    // A key that isn't its own: never matched by the name.
+    expect(itemIncident(watch(list, "water"))).toBeNull();
+  });
+});

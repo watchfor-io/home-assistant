@@ -29,6 +29,7 @@ from datetime import datetime, timedelta
 import importlib
 import math
 import os
+import time
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Final
 
@@ -215,8 +216,13 @@ def gb_text(value: float, lang: str = "en") -> str:
 
 
 def pct_text(value: float) -> str:
-    """A percentage as people read it ("92 %")."""
-    return f"{round(value):d} %"
+    """A percentage as people read it ("92 %").
+
+    0.7 QA: one rule with WatchFor and the card: the value as sent (one
+    decimal, ``host_pct``), halves rounded up (JavaScript's ``Math.round``),
+    never Python's round-half-to-even on the raw reading.
+    """
+    return f"{math.floor(host_pct(value) + 0.5):d} %"
 
 
 def minutes_text(seconds: int) -> str:
@@ -272,11 +278,38 @@ def _load_psutil() -> ModuleType | None:
         return None
 
 
+def cpu_busy_pct(before: Any, after: Any) -> float | None:
+    """CPU busy % between two ``cpu_times()`` samples (None: no time passed).
+
+    0.7 QA: one sampler kept between the minute ticks. ``cpu_percent()``
+    measures since the last call *in the same thread*, and the executor's
+    threads rotate: readings jumped between 0 and 50 %.
+    """
+
+    def split(times: Any) -> tuple[float, float]:
+        fields = {k: float(v) for k, v in times._asdict().items()}
+        total = sum(fields.values())
+        # Linux counts guest time inside user and nice already.
+        total -= fields.get("guest", 0.0) + fields.get("guest_nice", 0.0)
+        idle = fields.get("idle", 0.0) + fields.get("iowait", 0.0)
+        return total, total - idle
+
+    total_1, busy_1 = split(before)
+    total_2, busy_2 = split(after)
+    if total_2 - total_1 <= 0:
+        return None
+    return min(max((busy_2 - busy_1) / (total_2 - total_1) * 100, 0.0), 100.0)
+
+
 def _read_psutil(
     psutil: ModuleType, path: str | None, db_path: str | None, first: bool
-) -> tuple[float, Any, Any, int | None]:
-    """CPU %, memory, the disk at ``path`` (None: not asked) and the database file."""
-    cpu = float(psutil.cpu_percent(interval=FIRST_CPU_SECONDS if first else None))
+) -> tuple[Any, Any, Any, Any, int | None]:
+    """CPU times (twice the first time), memory, the disk at ``path`` and the database."""
+    before = None
+    if first:
+        before = psutil.cpu_times()
+        time.sleep(FIRST_CPU_SECONDS)
+    times = psutil.cpu_times()
     memory = psutil.virtual_memory()
     disk = psutil.disk_usage(path) if path is not None else None
     size: int | None = None
@@ -285,7 +318,7 @@ def _read_psutil(
             size = os.path.getsize(db_path)
         except OSError:
             size = None
-    return cpu, memory, disk, size
+    return before, times, memory, disk, size
 
 
 class HostMonitor:
@@ -311,7 +344,8 @@ class HostMonitor:
         # When each resource went past its limit (CPU and memory wait).
         self._over: dict[str, datetime] = {}
         self._unsub: CALLBACK_TYPE | None = None
-        self._first_cpu = True
+        # The CPU times of the last read (the next one's busy % is since then).
+        self._cpu_times: Any = None
         self._next_source_try = 0.0
         self._started = False
         # Unloaded (perhaps while still starting): nothing more.
@@ -436,9 +470,9 @@ class HostMonitor:
         assert psutil is not None
         supervisor = self.source == SOURCE_SUPERVISOR
         disk = self._supervisor_disk() if supervisor else None
-        first, self._first_cpu = self._first_cpu, False
+        first = self._cpu_times is None
         try:
-            cpu, memory, usage, size = await self.hass.async_add_executor_job(
+            before, times, memory, usage, size = await self.hass.async_add_executor_job(
                 _read_psutil,
                 psutil,
                 None if supervisor else self.hass.config.config_dir,
@@ -450,6 +484,14 @@ class HostMonitor:
         except Exception as err:
             # psutil fails in its own ways.
             raise HostReadError(UNAVAILABLE_ERROR) from err
+        busy = cpu_busy_pct(before if first else self._cpu_times, times)
+        self._cpu_times = times
+        # No time between two reads (never in practice): the last reading stands.
+        cpu = (
+            busy
+            if busy is not None
+            else (self.reading.cpu_pct if self.reading else 0.0)
+        )
         total = int(memory.total)
         used = max(min(total - int(memory.available), total), 0)
         if disk is None:
@@ -584,11 +626,16 @@ class HostMonitor:
             if self.verdicts.get(kind) != VERDICT_PROBLEM:
                 continue
             if kind == KIND_DISK:
+                # 0.7 QA: the limit it crossed, then the free space (never
+                # "65 % full · 153 GB free" as if that were the problem).
+                over = host_pct(reading.disk_pct) >= limits.disk_pct
                 parts.append(
                     describe.text(
                         lang,
-                        "host_disk_full",
+                        "host_disk_full" if over else "host_disk_low",
                         pct=pct_text(reading.disk_pct),
+                        limit=pct_text(limits.disk_pct),
+                        min=gb_text(limits.disk_free_min_bytes, lang),
                         free=gb_text(reading.disk_free_bytes, lang),
                     )
                 )

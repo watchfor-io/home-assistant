@@ -106,6 +106,7 @@ from .home_report import (
     MODE_REFRESH,
     ORIGIN_PRESET,
     ORIGIN_WATCH,
+    PENDING_STARTING,
     REFRESH_SECONDS,
     STATUS_OK,
     STATUS_PAUSED,
@@ -1729,17 +1730,22 @@ class HomeChannel:
             ]
         rows = _rows(result)
         items = [_plain(i) for i in rows if not i.ok or self._include_ok()]
-        gone = not ok and (result.gone_only or (result.silent and result.gone == "all"))
+        cant = not ok and result.cant_only
+        gone = not ok and (
+            result.gone_only or cant or (result.silent and result.gone == "all")
+        )
         return [
             replace(
                 base,
                 status=STATUS_OK if ok else STATUS_PROBLEM,
                 summary=result.reason,
                 cause=CAUSE_SENSORS_GONE if gone else "",
-                severity=(result.severity or severity)
+                severity="warning"
+                if cant
+                else (result.severity or severity)
                 if result.gone_only
                 else ("" if ok else severity),
-                fix_url=REPAIRS_URL if gone else "",
+                fix_url=REPAIRS_URL if gone and not cant else "",
                 counts=(
                     sum(1 for i in rows if not i.ok),
                     sum(1 for i in rows if i.ok),
@@ -2007,10 +2013,50 @@ class HomeChannel:
         for check in self.checks_of(runner, now):
             self.observe_check(check, now)
 
+    def _start_until(self, now: datetime) -> datetime | None:
+        """The end of the start's hold (set up while Home Assistant started)."""
+        booted = self.manager.booted_at
+        if booted is None:
+            return None
+        until: datetime = booted + self.manager.restart_grace
+        return until if now < until else None
+
+    def _held_at_start(self, check: Check, now: datetime) -> Check:
+        """Never a "recovered" WatchFor didn't see, while Home Assistant starts.
+
+        0.7 QA: for a few minutes after a start, entities are unavailable or
+        stale (a Zigbee bridge still down reads as fine within its grace). A
+        check whose last verdict sent was a problem stays "starting" until the
+        start's hold ends, so WatchFor never resolves (and reopens) it. Any
+        check still "starting" says until when.
+        """
+        until = self._start_until(now)
+        if until is None:
+            return check
+        if check.status == STATUS_UNKNOWN and check.pending == PENDING_STARTING:
+            return replace(check, pending_until=check.pending_until or until)
+        track = self._tracks.get(check.key)
+        if (
+            check.status == STATUS_OK
+            and track is not None
+            and track.status == STATUS_PROBLEM
+        ):
+            return replace(
+                check,
+                status=STATUS_UNKNOWN,
+                summary="",
+                pending=PENDING_STARTING,
+                pending_until=until,
+                counts=None,
+                items=(),
+            )
+        return check
+
     @callback
     def observe_check(self, check: Check, now: datetime | None = None) -> None:
         """A verdict (a watch's, or one judged outside them): a change soon."""
         now = now or dt_util.utcnow()
+        check = self._held_at_start(check, now)
         tracked = self._track(check, now)
         self._latest[check.key] = tracked
         sent = self._sent_fp if self._sending_fp is None else self._sending_fp
@@ -2023,13 +2069,16 @@ class HomeChannel:
         for definition in self._defs().values():
             check = self._latest.get(definition.key)
             if check is None:
-                check = Check(
-                    key=definition.key,
-                    group=definition.group,
-                    name=definition.name,
-                    status=STATUS_PAUSED if definition.paused else STATUS_UNKNOWN,
-                    origin=definition.origin,
-                    pending="" if definition.paused else self._not_judged_yet(),
+                check = self._held_at_start(
+                    Check(
+                        key=definition.key,
+                        group=definition.group,
+                        name=definition.name,
+                        status=STATUS_PAUSED if definition.paused else STATUS_UNKNOWN,
+                        origin=definition.origin,
+                        pending="" if definition.paused else self._not_judged_yet(),
+                    ),
+                    now,
                 )
             elif check.last_problem is not None and (
                 (now - check.last_problem.cleared_at).total_seconds()
@@ -2515,6 +2564,16 @@ class HomeChannel:
             # names, for one honest line in Home health).
             "over_limit": self.over_limit(),
             "check_limit": MAX_CHECKS,
+            # 0.7: waiting for a home slot: where to free one (the Homes page)
+            # or change the plan, on this entry's server (never from an answer).
+            **(
+                {
+                    "slots_url": self.manager.client.dashboard_url("/homes"),
+                    "plans_url": f"{self.manager.client.server}/pricing",
+                }
+                if self.data.get("state") == STATE_WAITING_FOR_SLOT
+                else {}
+            ),
         }
 
     def check_for_rule(self, rule_name: str | None) -> tuple[str, str] | None:
@@ -2544,6 +2603,59 @@ class HomeChannel:
             )
             return key, clean_text(local, CHECK_NAME_SPOKEN_MAX) or key
         return None
+
+    def check_keys(self) -> dict[str, list[str]]:
+        """Runner key → its checks' keys (0.7 QA: an incident's rule says its key).
+
+        A rule's name is in the language of the day it was made; its key never
+        changes. "Home Assistant online" is the home itself: key ``alive``.
+        """
+        result: dict[str, list[str]] = {}
+        for runner_key, check_key in key_map(self.entry.options).items():
+            result[runner_key] = (
+                [GROUP_DEVICES_OFFLINE, GROUP_BATTERIES_LOW, GROUP_BATTERIES_CRITICAL]
+                if runner_key == PRESET_DEVICE_HEALTH
+                else [check_key]
+            )
+        result[PRESET_ALIVE] = [PRESET_ALIVE]
+        return result
+
+    def local_rule_name(self, key: str | None, kind: str | None) -> str | None:
+        """An incident's rule as Home Assistant says it now (None: not this home's check).
+
+        The check's name in Home Assistant's language (a watch's as shown),
+        "<check>: sensors gone" for its gone rule; the home's own rules keep
+        WatchFor's fixed words.
+        """
+        if not key or kind in ("liveness", "stale"):
+            return None
+        lang = describe.language(self.hass)
+        for runner_key, keys in self.check_keys().items():
+            if key not in keys:
+                continue
+            if runner_key == PRESET_DEVICE_HEALTH:
+                definition = self._defs().get(key)
+                name = definition.name if definition else None
+            else:
+                runner = self.manager.runners.get(runner_key)
+                name = runner.name if runner else None
+            if not name:
+                return None
+            return (
+                describe.text(lang, "rule_gone", name=name) if kind == "gone" else name
+            )
+        return None
+
+    def rule_label(self, incident: Any) -> str | None:
+        """For an incident's title: its check as named here, if it is this home's."""
+        if (
+            not self.monitor_id
+            or getattr(incident, "monitor_id", None) != self.monitor_id
+        ):
+            return None
+        return self.local_rule_name(
+            getattr(incident, "check_key", None), getattr(incident, "check_kind", None)
+        )
 
     def check_names(self) -> dict[str, list[str]]:
         """Runner key → the names its checks are registered with (0.6.5).

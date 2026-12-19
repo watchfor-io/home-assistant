@@ -70,8 +70,9 @@ async def test_unavailable_lists_the_sensors_until_it_reports_a_problem(
     ]
     await tick(hass, freezer, 15)
     got = facts(entry)
-    assert got["state"] == "failing"
-    assert got["cant_check"] == []
+    # 0.7: still can't check (WatchFor is told so too), never the alarm.
+    assert (got["state"], got["pending"]) == ("unknown", "sensors_unavailable")
+    assert [r["entity_id"] for r in got["cant_check"]] == [leak]
     # Back: nothing to say.
     hass.states.async_set(leak, "off")
     await tick(hass, freezer, 1)
@@ -208,8 +209,9 @@ async def test_ignore_until_back_for_a_day_or_for_good(
     freezer.tick(timedelta(hours=24))
     await tick(hass, freezer, 1)
     assert CONF_SNOOZED_SENSORS not in entry.options
-    # Out for a day: it counts again, at once as a problem ("can't report").
-    assert facts(entry)["state"] == "failing"
+    # Out for a day: it counts again, at once (can't check).
+    assert facts(entry)["state"] == "unknown"
+    assert facts(entry)["cant_check"]
 
 
 async def test_count_again_with_undo_and_odd_entries(

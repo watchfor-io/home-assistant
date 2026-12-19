@@ -61,7 +61,8 @@ for (const variant of ["", "unack", "twoinc", "abandoned", "&overlimit=5"]) {
 // note. Each fits its box: no ellipsis, no clamp, nothing clipped.
 // Batch 3: every KPI tile's line (Home Assistant, Home health, Host, Monitors, Open incidents, Expiring) with long names
 // and System health's own words, and cut by a parent too (a tile that clips what grows out of it).
-const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".kpi .hl", ".kpi .hv", ".att-sum", ".hh-note .hh-title", ".hh-note .hh-sub"];
+// 0.7 QA: monitor tiles' and server / certificate rows' names and lines too.
+const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".kpi .hl", ".kpi .hv", ".att-sum", ".hh-note .hh-title", ".hh-note .hh-sub", ".mtile .mt-name", ".mtile .mt-meta", ".hrow .h-name", ".hrow .h-sub", ".crow .c-name", ".crow .c-sub", ".chip.inc .ct", ".chip.inc"];
 let cut = 0;
 for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied"]) {
   for (const lang of (process.env.CUT_LANGS || "en,lt,de").split(",")) {

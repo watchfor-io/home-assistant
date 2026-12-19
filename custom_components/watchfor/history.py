@@ -152,7 +152,12 @@ def recent_incidents(
             {
                 "id": incident_id,
                 # The dialog is the monitor's: the rule, without its name.
-                "title": describe.incident_title(lang, full, monitor=False)
+                "title": describe.incident_title(
+                    lang,
+                    full,
+                    monitor=False,
+                    rule=runtime.heartbeats.home.rule_label(full),
+                )
                 if full
                 else None,
                 "reason": (full.reason or full.detected) if full else None,
@@ -259,7 +264,9 @@ async def async_watch_incidents(
         "incidents": [
             {
                 "id": i.id,
-                "title": describe.incident_title(lang, i, monitor=False),
+                "title": describe.incident_title(
+                    lang, i, monitor=False, rule=home.rule_label(i)
+                ),
                 "rule_name": i.rule_name,
                 "reason": i.reason or i.detected or None,
                 "severity": i.severity,
