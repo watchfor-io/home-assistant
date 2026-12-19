@@ -25,7 +25,7 @@ const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 i
 const text = async (loc) => ((await loc.textContent()) ?? "").replace(/\s+/g, " ").trim();
 /** An element's own text, shadow root included. */
 const shadowText = async (loc) => ((await loc.evaluate((el) => el.shadowRoot?.textContent ?? el.textContent)) ?? "").replace(/\s+/g, " ").trim();
-const healthKpi = (pg) => card(pg, 0).locator(".kpi", { hasText: /Home health|Namų sveikata|Hausstatus/ });
+const healthKpi = (pg) => card(pg, 0).locator(".kpi", { hasText: /Home health|Namų būklė|Hausstatus/ });
 const cantRow = (pg) => card(pg, 2).locator("li.cant-row");
 // A clock time, with the day when it isn't today ("Dec 18, 23:53").
 const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
@@ -236,12 +236,13 @@ for (const [variant, lang] of ["en", "lt", "de"].flatMap((l) => [["cantcheck", l
 }
 {
   const pg = await open("variant=cantcheck&lang=lt");
-  check("Lithuanian: 'Water leak +2: negalima patikrinti'", (await text(card(pg, 0).locator(".headline"))).endsWith("Water leak +2: negalima patikrinti"), await text(card(pg, 0).locator(".headline")));
+  // Batch 3: a suggestion's name is shown in Home Assistant's language ("Vandens nuotėkis").
+  check("Lithuanian: 'Vandens nuotėkis +2: negalima patikrinti'", (await text(card(pg, 0).locator(".headline"))).endsWith("Vandens nuotėkis +2: negalima patikrinti"), await text(card(pg, 0).locator(".headline")));
   await pg.close();
 }
 {
   const pg = await open("variant=cantcheck&lang=de");
-  check("German: 'Water leak +2: Prüfen nicht möglich'", (await text(card(pg, 0).locator(".headline"))).endsWith("Water leak +2: Prüfen nicht möglich"), await text(card(pg, 0).locator(".headline")));
+  check("German: 'Wasserleck +2: Prüfen nicht möglich'", (await text(card(pg, 0).locator(".headline"))).endsWith("Wasserleck +2: Prüfen nicht möglich"), await text(card(pg, 0).locator(".headline")));
   check("…Hausstatus: 6 von 9 OK · 3 können nicht prüfen", (await text(healthKpi(pg).locator(".k-sub"))) === "3 können nicht prüfen", await text(healthKpi(pg).locator(".k-sub")));
   await pg.close();
 }

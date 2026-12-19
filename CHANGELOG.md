@@ -42,9 +42,40 @@ Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
   to WatchFor again?"); it is never added back without asking.
 - The API key step asks for a key that can set up this home, no longer for
   one that creates heartbeat monitors.
+- **Watch names follow Home Assistant's language.** A watch that still has
+  a suggested name ("Water leak") shows it in your language; a name you
+  typed stays as you wrote it. The names WatchFor shows don't change.
+- **Nothing is cut off.** Tile lines, watch names and Needs attention wrap
+  whole instead of ending in "…"; the recorder and restarts read as
+  themselves ("Recorder stopped saving history", "2 unexpected restarts
+  today"), never "1 integration failing".
+- After a watch is fixed, its incident catches up within half a minute.
 
 ### Added
 
+- **Host resources: the machine Home Assistant runs on.** CPU, memory, disk
+  and the database size (from the Supervisor on Home Assistant OS, from
+  psutil elsewhere) as sensors, a Host tile with CPU · RAM · Disk bars and a
+  dialog with the last 24 hours, used and free space and the limits.
+  Limits are set in Home Assistant (disk 90 % or under 2 GB free, CPU and
+  memory 90 % for 15 minutes); a crossed one shows in the headline and in
+  WatchFor's "Home Assistant host resources" check.
+- **"Can't check" instead of "All good".** A watch whose sensors have been
+  unavailable longer than its grace can't protect anything, so the headline
+  never says "All good" then: "Water leak +2 can't check". Home health reads
+  "4 of 7 OK · 3 can't check", and Needs attention lists them in one line
+  with **Choose sensors** and **Ignore** (until it's back, for 24 hours or
+  for good, with Undo; it says so when the sensor is in more than one
+  watch). Safety watches (leak, smoke, gas, CO, door or window, garage) come
+  first, in amber; the others are grey.
+- **One home per dashboard.** In an organization with several homes, each
+  Home Assistant shows its own home and the organization's other monitors:
+  other homes' problems no longer appear as yours (headline, incidents,
+  counts, search, Assist, sensors and events). One quiet line says "2
+  other homes in this organization have problems" and opens WatchFor.
+- **An acknowledged incident shows on its watch again** (the badge and
+  Acknowledge), and the home's own monitor is no longer a tile under
+  Monitors: its incidents read "Home · Water leak".
 - **System health sees more.**
   - **The recorder stopped saving history** for 10 minutes: "Home
     Assistant stopped saving history — restart it to resume (history,

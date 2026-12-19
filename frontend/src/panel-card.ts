@@ -57,6 +57,7 @@ import {
 import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost } from "./ignore";
 import { entryTarget } from "./entry-row";
 import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemSub, hostProblemText, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
+import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
 import { otherHomesStyles, renderOtherHomes } from "./other-homes";
 import { CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, cantTone, renderCantCheckRow } from "./cant-check";
 import { cantCheckStrings } from "./cant-check-i18n";
@@ -931,7 +932,7 @@ export class WatchforPanelCard extends LitElement {
         aria-controls="wf-results"
         aria-autocomplete="list"
         aria-activedescendant=${open ? `wf-r-${active}` : ""}
-        placeholder=${this._base && this._monitorsHidden(this._base) ? goneStrings(this._lang).searchHomeOnly : t.searchPlaceholder}
+        ${fitPlaceholder(this._base && this._monitorsHidden(this._base) ? goneStrings(this._lang).searchHomeOnly : t.searchPlaceholder, shortPlaceholder(this._lang))}
         .value=${this._vs.query}
         @input=${this._onInput}
         @keydown=${this._onSearchKey}

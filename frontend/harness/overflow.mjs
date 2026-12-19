@@ -121,6 +121,58 @@ for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homebl
 }
 failed += cut;
 
+// 0.7: a search field's placeholder is never cut off ("Monitore, Server, Wächter, (…"): the long one where it fits,
+// else the short one ("Suchen…"). The panel's field and the card's (show_search), every language, 4 widths.
+let ph = 0;
+const SHORT = { en: "Search…", lt: "Ieškoti…", de: "Suchen…", nl: "Zoeken…", fr: "Rechercher…", pl: "Szukaj…", es: "Buscar…", pt: "Procurar…", "pt-BR": "Pesquisar…" };
+const LONG = {
+  en: "Search monitors, servers, watches, devices…",
+  lt: "Ieškoti monitorių, serverių, patikrų, prietaisų…",
+  de: "Monitore, Server, Wächter, Geräte suchen…",
+  nl: "Zoek monitors, servers, bewakingen, apparaten…",
+  fr: "Moniteurs, serveurs, surveillances, appareils…",
+  pl: "Monitory, serwery, obserwacje, urządzenia…",
+  es: "Buscar monitores, servidores, vigilancias, dispositivos…",
+  pt: "Procurar monitores, servidores, monitorizações, dispositivos…",
+  "pt-BR": "Pesquisar monitores, servidores, verificações, dispositivos…",
+};
+for (const lang of (process.env.LANGS || "en,lt,de,nl,fr,pl,es,pt,pt-BR").split(",")) {
+  for (const width of [1440, 1280, 768, 390]) {
+    for (const [where, url] of [
+      ["panel", `view=v2&scenario=owner`],
+      ["card", `view=overview&search=1`],
+    ]) {
+      const page = await browser.newPage({ viewport: { width, height: 1000 } });
+      await page.goto(`${base}?${url}&lang=${lang}&theme=light&push=0`);
+      await page.waitForFunction(() => window.__wf?.ready === true);
+      await page.waitForTimeout(400);
+      const fields = await page.evaluate((long) => {
+        const out = [];
+        const ctx = document.createElement("canvas").getContext("2d");
+        for (const card of document.querySelectorAll("watchfor-panel-card, watchfor-status-card")) {
+          for (const input of card.shadowRoot?.querySelectorAll('input[type="search"]') ?? []) {
+            if (!input.getBoundingClientRect().width) continue;
+            const cs = getComputedStyle(input);
+            const room = input.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+            out.push({ text: input.placeholder, need: Math.ceil(ctx.measureText(input.placeholder).width), room: Math.floor(room), long: Math.ceil(ctx.measureText(long).width) });
+          }
+        }
+        return out;
+      }, LONG[lang]);
+      // Never cut; the long one whenever it fits, the short one only when it has to be.
+      const bad = fields.filter((f) => !f.text || f.need > f.room || f.text !== (f.long <= f.room - 2 ? LONG[lang] : SHORT[lang]));
+      const label = `placeholder/${where}/${lang}/${width}`;
+      if (!fields.length || bad.length) {
+        ph++;
+        console.log(`FAIL  ${label}: ${JSON.stringify(fields)}`);
+      } else console.log(`PASS  ${label} (${[...new Set(fields.map((f) => `"${f.text}" ${f.need}/${f.room} px`))].join(", ")})`);
+      await page.close();
+    }
+  }
+}
+failed += ph;
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} layout(s) overflow or cut off` : "no overflow anywhere, nothing cut off");

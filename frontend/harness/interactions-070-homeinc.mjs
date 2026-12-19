@@ -57,6 +57,20 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   await pg.close();
 }
 
+// ---------------------------------------------------------------- in Lithuanian: shown in Lithuanian, matched by WatchFor's name
+{
+  const pg = await open("variant=homeinc-open&lang=lt");
+  const row = card(pg, 2).locator(".att-panel li.att-row", { hasText: "Prietaisų būklė" }).first();
+  const ack = row.getByRole("button", { name: /^Perimti/ });
+  check("lt: 'Prietaisų būklė' (its check: 'Devices offline') keeps its incident and Acknowledge", (await row.count()) === 1 && (await ack.count()) === 1, (await text(row)).slice(0, 120));
+  await ack.click();
+  await pg.waitForTimeout(1000);
+  const sent = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.filter((s) => s.service === "acknowledge_incident").map((s) => s.data.incident_id));
+  check("lt: …and acknowledging it acts on that incident", JSON.stringify(sent) === "[5101]", JSON.stringify(sent));
+  check("lt: …the incident names the watch as shown ('Linden Cottage · Prietaisų būklė')", (await text(card(pg, 1).locator(".inc-row").first().locator(".inc-src"))) === "Linden Cottage · Prietaisų būklė", await text(card(pg, 1).locator(".inc-row").first().locator(".inc-src")));
+  await pg.close();
+}
+
 // ---------------------------------------------------------------- a rule no watch has: no watch changes
 {
   const pg = await open("variant=homeinc-nomatch");

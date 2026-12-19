@@ -3,6 +3,7 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { normalizeStatusConfig, STATUS_CARD_TYPE, type NormalizedStatusConfig } from "./config";
 import { statusSource, type SourceSnapshot } from "./data";
+import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
 import {
   absoluteTime,
   checkTime,
@@ -458,7 +459,7 @@ export class WatchforStatusCard extends LitElement {
     const t = this._t;
     return html`<div class="local-search">
       ${icon(ICONS.search, "icon s-icon")}
-      <input type="search" aria-label=${t.searchLabel} placeholder=${t.searchPlaceholder} .value=${this._query} autocomplete="off" spellcheck="false"
+      <input type="search" aria-label=${t.searchLabel} ${fitPlaceholder(t.searchPlaceholder, shortPlaceholder(this._lang))} .value=${this._query} autocomplete="off" spellcheck="false"
         @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === "Escape" && this._query) {

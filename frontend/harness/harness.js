@@ -33,7 +33,8 @@ function hassFor(scenario, opts = {}) {
 
 function card(type, config, scenario = "demo", opts) {
   const el = document.createElement(type);
-  el.setConfig({ type: `custom:${type}`, ...config });
+  // ?search=1: the status cards show their search field too (its placeholder is checked for fit).
+  el.setConfig({ type: `custom:${type}`, ...config, ...(type === "watchfor-status-card" && q.get("search") === "1" ? { show_search: true } : {}) });
   el.hass = hassFor(scenario, opts).hass;
   return el;
 }
@@ -116,7 +117,7 @@ const views = {
         status({ title: lang === "lt" ? "Serveriai" : "Servers", show: ["hosts"], show_header: false }),
       ]),
       col([
-        status({ title: lang === "lt" ? "Namų sveikata" : "Home health", show: ["watches"], show_header: false }),
+        status({ title: lang === "lt" ? "Namų būklė" : "Home health", show: ["watches"], show_header: false }),
         status({ title: lang === "lt" ? "Visi monitoriai" : "All monitors", show: ["monitors"], layout: "compact", show_header: false }),
       ]),
     );

@@ -478,6 +478,8 @@ export function ownerEntries(variant = "") {
       monitor_id: null,
       ...(w.id === "alive" ? {} : { check_names: w.id === "device_health" ? DEV : [w.name] }),
       ...(w.id === "device_health" ? { severity: "warning" } : {}),
+      // Batch 3: a Lithuanian Home Assistant shows it in Lithuanian; its check names stay WatchFor's (English).
+      ...(w.id === "device_health" && new URLSearchParams(location.search).get("lang") === "lt" ? { name: "Prietaisų būklė" } : {}),
     }));
     sysFields = { ...sysFields, home: { mode: "home", state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "mon-home" } };
     // -others: two other homes in the organization have a problem (the integration leaves their checks out).

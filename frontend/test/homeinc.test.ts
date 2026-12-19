@@ -138,3 +138,18 @@ describe("the home went silent", () => {
     expect(b.incidents[0]?.source?.name).toBe("Home Assistant online");
   });
 });
+
+describe("names shown in Home Assistant's language", () => {
+  it("match by WatchFor's names (check_names), never by the name shown", () => {
+    const e = entry([inc({ id: 11, rule_name: "Water leak", acknowledged: true })]);
+    e.watches = [{ id: "water", name: "Vandens nuotėkis", state: "failing", severity: "critical", check_names: ["Water leak"] }];
+    const b = baseFor(payload(e), { tags: [] }, strings("lt"), "lt", "lt")!;
+    const w = watch(b.items, "water");
+    expect(itemIncident(w)).toMatchObject({ id: 11, acknowledged: true });
+    expect(itemIncidents(b, w)).toMatchObject({ acked: true, ackTarget: null });
+    // A rule named after the shown name (never sent to WatchFor) matches nothing.
+    const other = entry([inc({ id: 12, rule_name: "Vandens nuotėkis" })]);
+    other.watches = e.watches;
+    expect(itemIncident(watch(items(other), "water"))).toBeNull();
+  });
+});
