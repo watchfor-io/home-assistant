@@ -292,7 +292,7 @@ NO_RELOAD_OPTIONS: Final = frozenset(
 # The watches' last verdicts per entry, carried over a reload (0.7.1).
 DATA_RESULTS_CARRY: Final = carry_key("results_carry")
 # System and device health's clocks per entry, over a quiet reload (0.7.2).
-DATA_HEALTH_CARRY: Final = f"{DOMAIN}_health_carry"
+DATA_HEALTH_CARRY: Final = carry_key("health_carry")
 # After an options change, how long reports wait for the reload at most.
 HOLD_MAX_SECONDS: Final = 30
 
@@ -483,8 +483,8 @@ class HeartbeatManager:
         carried = take_carry(self.hass, DATA_RESULTS_CARRY, self.entry.entry_id) or {}
         # 0.7.2: and from System and device health's clocks (a quiet reload
         # only).
-        self._health_carry = self.hass.data.get(DATA_HEALTH_CARRY, {}).pop(
-            self.entry.entry_id, None
+        self._health_carry = take_carry(
+            self.hass, DATA_HEALTH_CARRY, self.entry.entry_id
         )
         if self._health_carry is not None:
             self.addons.stopped_since = dict(self._health_carry.stopped_since)

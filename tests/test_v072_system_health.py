@@ -59,6 +59,7 @@ from custom_components.watchfor.addons import (
     apply_addon_changes,
     public_names,
 )
+from custom_components.watchfor.api.exceptions import WatchForConnectionError
 from custom_components.watchfor.const import (
     CONF_PRESETS,
     CONF_PRIVATE_MODE,
@@ -91,7 +92,7 @@ from custom_components.watchfor.home_report import (
     PRIVATE_ITEM_KINDS,
     Item,
 )
-from custom_components.watchfor.quiet import async_quiet_reload
+from custom_components.watchfor.quiet import DATA_QUIET, async_quiet_reload
 from custom_components.watchfor.report import (
     KIND_REPAIR,
     ReportItem,
@@ -1611,6 +1612,45 @@ async def test_a_full_reload_starts_system_and_device_health_afresh(
     _devices(entry).evaluate(now)
     assert _devices(entry).failing_since == {zwave: now}
     assert entry.entry_id not in hass.data.get(DATA_HEALTH_CARRY, {})
+
+
+async def test_a_failed_quiet_reload_leaves_no_clocks_for_later(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    supervised: dict[str, Any],
+) -> None:
+    """A quiet reload whose setup fails; two days later a plain reload.
+
+    What it carried goes once it settles (two minutes after the failed
+    setup): the apps start their 20 minutes afresh, the failing
+    integrations their wait, never from a days-old clock.
+    """
+    entry, _, hue, zwave = await _reported_with_a_failing_integration(hass, freezer)
+    mock_client.get_me.side_effect = WatchForConnectionError("down")
+    async_quiet_reload(hass, entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.entry_id in hass.data[DATA_HEALTH_CARRY]
+    freezer.tick(timedelta(days=2))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.entry_id not in hass.data[DATA_QUIET]
+    assert entry.entry_id not in hass.data[DATA_HEALTH_CARRY]
+    mock_client.get_me.side_effect = None
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    now = dt_util.utcnow()
+    result = _system(entry).evaluate(now)
+    assert not [i for i in result.items if i.kind == KIND_ADDON_STOPPED]
+    assert entry.runtime_data.heartbeats.addons.stopped_since == {
+        "core_mosquitto": now,
+        "local_grandma": now,
+    }
+    assert _system(entry).failing_since == {hue: now}
+    _devices(entry).evaluate(now)
+    assert _devices(entry).failing_since == {zwave: now}
 
 
 async def test_a_snooze_released_by_the_manager(
