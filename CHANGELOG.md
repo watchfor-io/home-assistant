@@ -208,9 +208,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   that check is fine again while its incident is still open.
 - **Backups and the Zigbee coordinator say why:** "automatic backups not
   set up", "last backup failed" or "last backup 3 d ago", and "Zigbee2MQTT
-  Bridge offline since 18:59", no longer "1 needs attention". The
+  Bridge offline since 18:59", no longer "1 needs attention", and their
+  rows in the watch's dialog say the same, never a code like "too_old". The
   integration's advice ("is the Zigbee radio plugged in?") stays in the
-  details.
+  details. Backups' row is called by its name in your language.
+- **A "battery low" sensor says "Low"** in a watch's dialog, as a numeric
+  battery says its level; it showed only when it last changed.
 - **The headline counts only the incidents it doesn't name:** "1 other open
   incident", with each language's plural. A critical incident on a monitor
   the dashboard doesn't show now leads the headline, so a red dot always

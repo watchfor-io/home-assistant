@@ -24,6 +24,7 @@ import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsS
 import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
+import { batteryRowWord, rowCodeWords, rowName } from "./row-words";
 import { TidyRow, tidyRowStyles } from "./tidy-row";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
@@ -1187,24 +1188,38 @@ export class WatchforDetail extends LitElement {
           }
           const kind = mediaKind(x.hint);
           const when = sinceLabel(x.sinceMs, now, t, lang, h12);
+          // QA 0.7.1 (rc): Backups' row under its watch's name in the card's language ("Atsarginės kopijos").
+          const name = rowName(x, w, lang);
+          // QA 0.7.1 (rc): a Backups or Zigbee coordinator row says its code in words ("Last backup 6 d ago",
+          // "Offline since 22:29"), as the heading; it printed the code ("too_old", "no_entity").
+          const coded = rowCodeWords(x, t, { now, lang, time: (ms) => clockTime(ms, this.hass?.locale, now) });
+          if (coded) {
+            return html`<li class="line said" title=${when ?? ""}>
+              ${icon(x.icon ?? kindIcon(x.kind))}
+              <span class="n">${name}</span>
+              <span class="s">${glueText(coded, [name])}</span>
+            </li>`;
+          }
           // 0.7: a System health row of its own (no config entry): its state, since when, and what to do.
           if (x.state) {
             return html`<li class="line said" title=${when ?? ""}>
               ${icon(x.icon ?? kindIcon(x.kind))}
-              <span class="n">${x.name}</span>
-              <span class="s">${glueText(x.state, [x.name])}</span>
+              <span class="n">${name}</span>
+              <span class="s">${glueText(x.state, [name])}</span>
               ${x.note ? html`<span class="d">${x.note}</span>` : nothing}
             </li>`;
           }
+          // QA 0.7.1 (rc): a binary low battery says "Low", as a numeric one its level; when, on hover.
+          const low = batteryRowWord(x, lang);
           return html`<li class="line">
             ${icon(kindIcon(x.kind))}
             ${x.entityId
               ? html`<button class="n" @click=${() => {
                   this.close();
                   moreInfo(this, x.entityId!);
-                }}>${x.name}</button>`
-              : html`<span class="n">${x.name}</span>`}
-            <span class="s" title=${kind && when ? when : ""}>${x.missing ? t.notInHa : (glueText(x.value, [x.name]) ?? (kind ? t.probablyOff(kind) : when) ?? "")}</span>
+                }}>${name}</button>`
+              : html`<span class="n">${name}</span>`}
+            <span class="s" title=${(kind || low) && when ? when : ""}>${x.missing ? t.notInHa : (glueText(x.value, [name]) ?? low ?? (kind ? t.probablyOff(kind) : when) ?? "")}</span>
             ${admin && x.deviceId
               ? html`<a class="icon-btn" href=${`/config/devices/device/${encodeURIComponent(x.deviceId)}`} title=${t.openDevice} aria-label=${`${t.openDevice}: ${x.name}`}
                   @click=${(ev: Event) => {

@@ -12,6 +12,7 @@ import { integrationPath, openSettings, setSettings, watchSettingsSection, type 
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, relativeTime, longDate, toMillis } from "./format";
 import { expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
+import { batteryRowWord, rowName } from "./row-words";
 import {
   batteryFilters,
   BATTERY_OVERRIDE_MS,
@@ -2785,12 +2786,15 @@ export class WatchforPanelCard extends LitElement {
       }
       const kind = mediaKind(x.hint);
       const when = sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12);
+      // QA 0.7.1 (rc): Backups' row under its watch's name in the card's language; a binary low battery says "Low".
+      const name = i.kind === "watches" ? rowName(x, i.w, this._lang) : x.name;
+      const low = batteryRowWord(x, this._lang);
       return html`<li>
         ${icon(x.kind === "battery" ? ICONS.battery : ICONS.devices)}
         ${x.entityId
-          ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: x.entityId })}>${this._name(x.name, this._vis?.q)}</button>`
-          : html`<span class="dn">${this._name(x.name, this._vis?.q)}</span>`}
-        <span class="ds" title=${kind && when ? when : ""}>${glueText(x.value, [x.name]) ?? (kind ? t.probablyOff(kind) : when) ?? ""}</span>
+          ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: x.entityId })}>${this._name(name, this._vis?.q)}</button>`
+          : html`<span class="dn">${this._name(name, this._vis?.q)}</span>`}
+        <span class="ds" title=${(kind || low) && when ? when : ""}>${glueText(x.value, [name]) ?? low ?? (kind ? t.probablyOff(kind) : when) ?? ""}</span>
         ${ctx ? html`<watchfor-ignore .hass=${this._hass} .entryId=${i.entryId} .watchKey=${i.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>` : nothing}
       </li>`;
     })}${open && d?.partial ? html`<li class="more-note">${t.moreItems(d.total - d.items.length)}</li>` : nothing}</ul>${facts === nothing ? nothing : html`<div class="dev-gone">${facts}</div>`}`;

@@ -133,9 +133,15 @@ export interface DetailItem {
   deviceIds?: string[];
   /**
    * 0.7: a System health row without a config entry (the recorder, unexpected restarts, a reboot required): its state
-   * in words, one more line about what to do, and its own icon. QA 0.7.1: Backups' state code (backupWords).
+   * in words, one more line about what to do, and its own icon. Shown as it is: never a code.
    */
   state?: string | null;
+  /**
+   * QA 0.7.1 (rc): the integration's state code of a Backups, Zigbee coordinator or battery row ("not_set_up",
+   * "too_old", "offline", "no_entity", "low"). Never shown as it is: its words are backupWords / coordinatorWords and,
+   * for one row, row-words.ts. It sat in `state`, and the dialog printed "too_old" / "no_entity" on the row.
+   */
+  code?: string | null;
   note?: string | null;
   icon?: string | null;
   /** 0.7, a watch that can't check: its sensors that can't report (Ignore offers to stop counting them). */
@@ -225,13 +231,33 @@ export function coordinatorWords(d: WatchDetails, t: Strings, c: DetailWordsCtx 
   const cs = cantCheckStrings(c.lang);
   const words: string[] = [];
   for (const x of items) {
-    const said = coordinatorSaid(x.state, x.name, t);
+    const said = coordinatorSaid(x.code, x.name, t);
     if (!said) return null;
-    const at = c.time && x.sinceMs !== null ? c.time(x.sinceMs) : null;
-    // "since 18:59" stays together on a line (as a held alarm's "offline since 03:57 PM").
-    words.push(at ? `${said} ${cs.since(at).replace(/ /g, NBSP).replace(new RegExp(`,${NBSP}`, "g"), ", ")}` : said);
+    words.push(withSince(said, x, cs, c));
   }
   return words.join(" · ");
+}
+
+/** "… since 18:59", the time kept together on a line (as a held alarm's "offline since 03:57 PM"); as is without it. */
+function withSince(said: string, x: Pick<DetailItem, "sinceMs">, cs: ReturnType<typeof cantCheckStrings>, c: DetailWordsCtx): string {
+  const at = c.time && x.sinceMs !== null ? c.time(x.sinceMs) : null;
+  return at ? `${said} ${cs.since(at).replace(/ /g, NBSP).replace(new RegExp(`,${NBSP}`, "g"), ", ")}` : said;
+}
+
+/**
+ * QA 0.7.1 (rc): one Backups or Zigbee coordinator row's words, for its own row in the watch's dialog (the name is
+ * beside them): "Last backup 6 d ago", "Automatic backups not set up", "Offline since 22:29", "Connection state sensor
+ * missing or disabled since 22:29" (the coordinator's words less its name, which they start with). Mid-sentence, the
+ * row capitalizes them. Null for any other row, or a code this card doesn't know (the row then says what it said).
+ */
+export function codeWords(x: DetailItem, t: Strings, c: DetailWordsCtx = {}): string | null {
+  if (x.kind === "backup") return backupItemWords(x, t, c.now);
+  if (x.kind !== "coordinator") return null;
+  const said = coordinatorSaid(x.code, x.name, t);
+  if (!said) return null;
+  // Every coordinator's words start with its name ("Zigbee2MQTT Bridge offline", "Bridge : capteur …").
+  const bare = said.startsWith(x.name) ? said.slice(x.name.length).replace(/^\s*:\s*|^\s+/, "") : said;
+  return withSince(bare || said, x, cantCheckStrings(c.lang), c);
 }
 
 /**
@@ -266,8 +292,12 @@ export const BACKUP_CODES = ["not_set_up", "never", "failed", "too_old"] as cons
 export function backupWords(d: WatchDetails, t: Strings, now?: number): string | null {
   const items = d.items.filter((x) => x.kind === "backup");
   if (items.length !== 1 || (d.counts.backup ?? 0) !== 1) return null;
-  const x = items[0]!;
-  switch (x.state) {
+  return backupItemWords(items[0]!, t, now);
+}
+
+/** A Backups row's words from its code (watches.py BackupWatch.evaluate); null without one it knows. */
+function backupItemWords(x: DetailItem, t: Strings, now?: number): string | null {
+  switch (x.code) {
     case "not_set_up":
       return t.backupNotSetUp;
     case "never":
@@ -419,8 +449,9 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
           item.state = x.state;
           item.note = x.detail ?? null;
         }
-        // QA 0.7.1: Backups' and the Zigbee coordinator's state codes, their words (backupWords, coordinatorWords).
-        if ((kind === "backup" || kind === "coordinator") && x.state) item.state = x.state;
+        // QA 0.7.1: Backups', the Zigbee coordinator's and a battery's state codes, read for their words (backupWords,
+        // coordinatorWords, row-words.ts), never in `state` (shown as it is).
+        if ((kind === "backup" || kind === "coordinator" || kind === "battery") && x.state) item.code = x.state;
         if (x.icon) item.icon = x.icon;
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an

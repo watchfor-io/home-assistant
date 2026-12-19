@@ -1365,7 +1365,10 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const removed = qs.get("homeremoved") === "1";
   // 0.7.1: WatchFor servers with their charts.
   if (qs.get("servers") === "1") for (const e of entries) e.hosts = serverHosts(now(), qs.get("newservers") === "1");
-  const words = BACKEND_WORDS[language] ?? BACKEND_WORDS.en;
+  // QA 0.7.1 (rc): &halang=<lang>, Home Assistant in another language than the card's profile: what the integration
+  // names and says is in Home Assistant's (the QA shot: a Lithuanian card, Home Assistant in English).
+  const haLanguage = qs.get("halang") || language;
+  const words = BACKEND_WORDS[haLanguage] ?? BACKEND_WORDS.en;
   for (const e of entries) {
     // The names as the integration sends them in Home Assistant's language (a renamed watch keeps its own).
     for (const w of e.watches ?? []) {
@@ -1422,10 +1425,24 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     // QA 0.7.1 (real HA): ?backup=not_set_up|never|failed|too_old, Backups failing as the integration sends it (the
     // real payload's watch, its item's state code; watches.py), a warning as every built-in check.
     // &backupinc=1: its open incident on the home's monitor (as Home health's checks have theirs).
+    // QA 0.7.1 (rc): ?binarybattery=1, Device health with a binary battery sensor low (watches.py: kind battery, state
+    // "low", no level; card_items drops the empty fields), beside its numeric ones.
+    if (qs.get("binarybattery") === "1") {
+      const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+      if (dh) {
+        dh.state = "failing";
+        dh.items = [...(dh.items ?? []), { kind: "battery", ok: false, name: "Hall door", since: new Date(Date.now() - 30 * 60_000).toISOString(), state: "low", entity_id: "binary_sensor.hall_door_battery_low" }];
+        dh.problems = (dh.problems ?? 0) + 1;
+      }
+    }
     const backupCode = qs.get("backup");
     if (backupCode) {
       const bw = (e.watches ?? []).find((w) => w.id === "backups");
-      if (bw) Object.assign(bw, realBackupWatch(backupCode, language));
+      if (bw) {
+        Object.assign(bw, realBackupWatch(backupCode, haLanguage));
+        // Its row is named after the watch (watches.py: the evaluator's name, preset_label in Home Assistant's language).
+        bw.items = bw.items.map((x) => ({ ...x, name: bw.name }));
+      }
       const homeMon = (e.monitors ?? []).find((m) => m.type === "home");
       if (bw && homeMon && qs.get("backupinc") === "1") {
         e.incidents = [

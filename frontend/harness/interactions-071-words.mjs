@@ -457,7 +457,8 @@ for (const lang of ["en", "lt", "de"]) {
     const words = ZIGBEE_WORDS[lang][code];
     // A repair keeps no time (zigbee.py): its words alone.
     const timed = code !== "repair";
-    const long = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${timed ? ` ${ZIGBEE_WORDS[lang].since} \\d{1,2}:\\d{2}` : "$"}`);
+    // Since when: a time, with its date when that was another day (just after midnight: "since Dec 19, 23:20").
+    const long = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${timed ? ` ${ZIGBEE_WORDS[lang].since} (?:\\S+ ){0,2}\\d{1,2}:\\d{2}` : "$"}`);
     const after = got.hero.split(`${got.name} — `)[1]?.replace(/ \([^)]*\)$/, "") ?? "";
     check(`zigbee/${lang}/${code}: the hero says why${timed ? ", with since when" : ""} ('${words}${timed ? ` ${ZIGBEE_WORDS[lang].since} …` : ""}')`, !!got.name && long.test(after), got.hero);
     check(`zigbee/${lang}/${code}: …its Needs attention row, its incident's row and its own tile: the hero's words`, got.row === after && got.why.length === 1 && got.why[0] === after && got.tile === after, JSON.stringify(got));
@@ -565,6 +566,68 @@ for (const [lang, want] of Object.entries(LEAD)) {
   // A shown critical item leads as before, the incident not shown counted after it.
   const shown = await hero("variant=severity-one-leak&foreigninc=1");
   check(`lead/${lang}: a shown critical item still leads ('Water')`, shown.red && shown.head.startsWith(want.head.split(":")[0]) && !shown.head.includes("Payments API"), `${shown.head} | ${shown.sub}`);
+}
+
+// QA 0.7.1 (rc, P2-A): the watch's dialog printed the state code on its row ("too_old", "no_entity"), untranslated.
+// In the real dialog: every Backups and Zigbee coordinator code, English and Lithuanian, says its words beside the
+// row's name (Backups' in the card's language), never a code.
+const ROW_WORDS = {
+  en: {
+    backups: "Backups",
+    backup: { not_set_up: "Automatic backups not set up", never: "No backup yet", failed: "Last backup failed", too_old: "Last backup 3 d ago" },
+    zigbee: { offline: "Offline since ", unavailable: "No status from Zigbee2MQTT since ", mqtt_not_loaded: "MQTT integration not running since ", no_entity: "Connection state sensor missing or disabled since ", not_loaded: "Not running since ", repair: "Reports a problem" },
+  },
+  lt: {
+    backups: "Atsarginės kopijos",
+    backup: { not_set_up: "Automatinės atsarginės kopijos neįjungtos", never: "Dar nėra nė vienos kopijos", failed: "Paskutinė kopija nepavyko", too_old: "Paskutinė kopija prieš 3 d." },
+    zigbee: { offline: "Be ryšio nuo ", unavailable: "Zigbee2MQTT nepraneša būsenos nuo ", mqtt_not_loaded: "Neveikia MQTT integracija nuo ", no_entity: "Jutiklis „Connection state“ pašalintas ar išjungtas nuo ", not_loaded: "Neveikia nuo ", repair: "Praneša apie problemą" },
+  },
+};
+const dialogRows = (pg) =>
+  pg.locator("watchfor-detail dialog[open]").first().evaluate((dlg) => {
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    return [...dlg.querySelectorAll("ul.items > li")].map((li) => ({ n: txt(li.querySelector(".n")), s: txt(li.querySelector(".s")), all: txt(li) }));
+  });
+for (const [lang, want] of Object.entries(ROW_WORDS)) {
+  for (const [watch, codes] of [["backups", want.backup], ["zigbee", want.zigbee]]) {
+    for (const [code, words] of Object.entries(codes)) {
+      const q = watch === "backups" ? `backup=${code}` : `zigbee=${code}`;
+      const pg = await open(`view=v2&scenario=owner&variant=allok&${q}&lang=${lang}`);
+      await pg.locator(`.wtile[data-watch="${watch}"]`).first().click();
+      await pg.waitForTimeout(500);
+      const rows = await dialogRows(pg);
+      const r = rows[0] ?? { n: "", s: "", all: "" };
+      const name = watch === "backups" ? want.backups : code === "not_loaded" || code === "repair" ? "ZHA" : "Zigbee2MQTT Bridge";
+      // Time or not: the zigbee words before "since" ("… since 22:29"), a repair's exactly; Backups' exactly.
+      const says = words.endsWith(" ") ? r.s.startsWith(words) && /\d{1,2}:\d{2}/.test(r.s) : r.s === words;
+      check(`rowcode/${lang}/${watch}/${code}: the dialog's row says '${words.trim()}${words.endsWith(" ") ? " …" : ""}' beside '${name}', never the code`, rows.length === 1 && r.n === name && says && r.s.toLowerCase() !== code && !/\b[a-z]+_[a-z_]+\b/.test(r.all), JSON.stringify(rows));
+      await pg.close();
+    }
+  }
+}
+// P3 (the QA shot): Home Assistant in English, the card in Lithuanian. The integration names Backups' row "Backups"
+// (its watch's name, in Home Assistant's language); the tile says "Atsarginės kopijos" and so do its rows, in the
+// dialog and in Needs attention (they said "Backups").
+{
+  const pg = await open("view=v2&scenario=owner&variant=allok&backup=failed&lang=lt&halang=en");
+  const tile = ((await pg.locator('.wtile[data-watch="backups"] .wn').first().textContent()) ?? "").trim();
+  const names = await pg.locator(".dev-list li").evaluateAll((els) => els.map((li) => (li.querySelector(".dn, button.link")?.textContent ?? "").replace(/\s+/g, " ").trim()));
+  await pg.locator('.wtile[data-watch="backups"]').first().click();
+  await pg.waitForTimeout(500);
+  const rows = await dialogRows(pg);
+  check("rowcode/lt+ha en: Backups' row in Needs attention and in its dialog: 'Atsarginės kopijos' as its tile, never 'Backups'", tile === "Atsarginės kopijos" && names.includes("Atsarginės kopijos") && !names.includes("Backups") && rows[0]?.n === "Atsarginės kopijos", JSON.stringify({ tile, names, rows }));
+  await pg.close();
+}
+// P3: a binary low battery says "Low" in Device health's dialog and its Needs attention list, as a numeric one its level.
+for (const [lang, low] of [["en", "Low"], ["lt", "Senka"]]) {
+  const pg = await open(`view=v2&scenario=owner&variant=allok&binarybattery=1&lang=${lang}`);
+  const listed = await pg.locator(".dev-list li").evaluateAll((els) => els.map((li) => [(li.querySelector(".dn, button.link")?.textContent ?? "").trim(), (li.querySelector(".ds")?.textContent ?? "").replace(/\s+/g, " ").trim()]));
+  const inList = listed.find(([n]) => n === "Hall door");
+  await pg.locator('.wtile[data-watch="device_health"]').first().click();
+  await pg.waitForTimeout(500);
+  const row = (await dialogRows(pg)).find((r) => r.n === "Hall door");
+  check(`battery/${lang}: a binary low battery says '${low}' in the dialog and in Needs attention`, row?.s === low && !!inList && inList[1] === low, JSON.stringify({ row, inList }));
+  await pg.close();
 }
 
 await browser.close();
