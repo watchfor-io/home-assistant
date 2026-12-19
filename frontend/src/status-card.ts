@@ -45,6 +45,7 @@ import {
 } from "./model";
 import { goneStrings } from "./gone-i18n";
 import { accessNoteFor, changesWatchfor } from "./access";
+import { watchChecking } from "./overview";
 import { watchDetails, type WatchDetails } from "./groups";
 import { watchStateWord } from "./pending";
 import { buildIndex, highlightRanges, matchingItemKeys, parseQuery, type Query } from "./search";
@@ -265,7 +266,13 @@ export class WatchforStatusCard extends LitElement {
     const summary = summarize(
       scope,
       data,
-      { entryId: c.entryId, tagsOrTypesFiltered: c.tags.length > 0 || c.monitorTypes.length > 0, held: (i) => this._held(i, true) },
+      {
+        entryId: c.entryId,
+        tagsOrTypesFiltered: c.tags.length > 0 || c.monitorTypes.length > 0,
+        held: (i) => this._held(i, true),
+        // QA 0.7.1: one rule during the start hold, as the panel: grey "Checking", never a green "All good".
+        checking: (i) => watchChecking(i, Date.now()),
+      },
       this._t,
       this._numLocale,
       this._lang,
@@ -412,7 +419,7 @@ export class WatchforStatusCard extends LitElement {
         : nothing}
       ${s.headline
         ? html`<div class="summary tone-${tone}">
-            <span class="status-icon">${icon(tone === "error" ? ICONS.problem : tone === "warning" ? ICONS.warning : tone === "success" ? ICONS.ok : ICONS.paused)}</span>
+            <span class="status-icon">${icon(tone === "error" ? ICONS.problem : tone === "warning" ? ICONS.warning : tone === "success" ? ICONS.ok : s.checking ? ICONS.pending : ICONS.paused)}</span>
             <div class="summary-text">
               <div class="headline" role="status" aria-live="polite">${s.headline}</div>
               ${sub ? html`<div class="subline">${sub}</div>` : nothing}

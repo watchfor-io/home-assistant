@@ -92,7 +92,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **One "Checking" while Home health waits.** Just set up, during the
   hold after a restart, or before a server's first reading: the headline,
   the Home health tile and its header, and Needs attention are the same
-  calm grey "Checking", never a green "All clear" beside a grey dot.
+  calm grey "Checking", never a green "All clear" beside a grey dot. The
+  status card says the same. A host Home Assistant can't read (access
+  refused, an error) is grey "Can't read" with why, never counted as OK.
+- **"Problem" only for what is critical.** A watch that sends a warning
+  says "1 needs attention" in amber on its row, its tile and the headline;
+  "1 problem" in red is for critical ones (a leak, Home Assistant offline).
 - **Wide screens:** Needs attention and Home health share the row 5 : 7
   from about 1600 px, the time of a row stays next to its text, and Home
   health's tiles use the space.

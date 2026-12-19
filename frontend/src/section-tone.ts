@@ -14,7 +14,7 @@ import type { Expiry } from "./groups";
 import { expiryTone } from "./groups";
 import type { Item, WatchItem } from "./model";
 import type { HomeHealth, Kpis } from "./overview";
-import { checkingCount, isCritical } from "./overview";
+import { checkingCount, hostCantRead, isCritical } from "./overview";
 
 export type SectionTone = "error" | "warning" | "success" | "neutral";
 
@@ -44,7 +44,8 @@ export function healthTone(h: HomeHealth, extra: { notSent?: number; look?: numb
   return sectionTone({
     critical: h.critical,
     warning: h.failing - h.critical + h.cantSafety + (extra.notSent ?? 0) + (extra.look ?? 0),
-    calm: h.cantCheck.length - h.cantSafety + checkingCount(h),
+    // QA 0.7.1: the host that can't read can't check (a system check: grey, never green).
+    calm: h.cantCheck.length - h.cantSafety + checkingCount(h) + (hostCantRead(h) ? 1 : 0),
     ok: h.ok,
   });
 }
@@ -101,12 +102,13 @@ export function incidentRowTone(r: { acknowledged: boolean; severity: string | n
  * home waiting for a slot, Safety watches that can't check); only other watches that can't check: grey. QA 0.7.1:
  * while Home health is still checking (``HomeHealth.checking``) grey too, never a green "All clear".
  */
-export function attentionTone(n: { problems: number; warnings: number; cant: readonly WatchItem[]; checking?: number }): SectionTone {
+export function attentionTone(n: { problems: number; warnings: number; cant: readonly WatchItem[]; checking?: number; hostCant?: boolean }): SectionTone {
   const cant = n.cant.length ? cantTone(n.cant) : null;
   return sectionTone({
     critical: n.problems,
     warning: n.warnings + (cant === "warning" ? 1 : 0),
-    calm: (cant === "neutral" ? 1 : 0) + (n.checking ? 1 : 0),
+    // QA 0.7.1: the host that can't read can't check (a system check: grey).
+    calm: (cant === "neutral" ? 1 : 0) + (n.checking ? 1 : 0) + (n.hostCant ? 1 : 0),
     ok: 1,
   });
 }

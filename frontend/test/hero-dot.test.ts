@@ -2,9 +2,22 @@ import { describe, expect, it } from "vitest";
 import { cantCheckItems } from "../src/cant-check";
 import { homeWatch } from "../src/home-watch";
 import { strings } from "../src/i18n";
-import { detailSummary, ownWatchReason } from "../src/groups";
-import { hostItem, hostReason, watchIsCritical } from "../src/model";
-import { baseFor, checkingCount, computeKpis, heroAllGood, heroDot, homeHealth, hostCheckOf, itemIncidents, soonExpiries } from "../src/overview";
+import { detailSummary, detailSummaryShort, ownWatchReason, watchDetails, withSeverity } from "../src/groups";
+import { goneStrings } from "../src/gone-i18n";
+import { hostItem, hostReason, summarize, watchIsCritical } from "../src/model";
+import {
+  baseFor,
+  checkingCount,
+  computeKpis,
+  heroAllGood,
+  heroDot,
+  homeHealth,
+  hostCantRead,
+  hostCheckOf,
+  itemIncidents,
+  soonExpiries,
+  watchChecking,
+} from "../src/overview";
 import { attentionTone, healthTone, incidentRowTone, incidentsTone, watchesToLook } from "../src/section-tone";
 import type { StatusPayload, WfEntry, WfMonitor, WfWatch } from "../src/types";
 
@@ -58,6 +71,8 @@ const factsOf = (b: NonNullable<ReturnType<typeof baseFor>>) => ({
   watched: homeWatch(b.entries).state === "watched",
   // As the panel gives it: Home health's "still checking" (the signal its tile, header and Needs attention read too).
   pending: checkingCount(homeHealth(b.items, { now: NOW, host: hostCheckOf(b.entries) })),
+  // …and the host that can't read (it can't check).
+  hostCant: hostCantRead(homeHealth(b.items, { now: NOW, host: hostCheckOf(b.entries) })),
 });
 
 describe("the hero's dot and its words never disagree (0.7.1)", () => {
@@ -229,8 +244,10 @@ describe("the start hold: the hero, Home health's tile and header and Needs atte
       allGood: heroAllGood(b, facts),
       tile: healthTone(computeKpis(b).health, { look: watchesToLook(b.items) }),
       header: healthTone(h, { look: watchesToLook(b.items) }),
-      attention: attentionTone({ problems: 0, warnings: 0, cant: [], checking: checkingCount(h) }),
+      attention: attentionTone({ problems: 0, warnings: 0, cant: [], checking: checkingCount(h), hostCant: hostCantRead(h) }),
       monitors: b.items.filter((i) => i.kind === "monitors").map((i) => i.severity),
+      // The status card's summary (the same rule: overview.ts watchChecking).
+      status: [b.summary.tone, b.summary.headline],
     };
   };
   const held = (pending: string, extra: Partial<WfWatch> = {}) => ({ state: "unknown", pending, ...extra }) as Partial<WfWatch>;
@@ -246,8 +263,30 @@ describe("the start hold: the hero, Home health's tile and header and Needs atte
   ])("%s: grey everywhere, never \"All good\" or \"All clear\"", (_name, e) => {
     const s = surfaces(e);
     expect([s.hero, s.tile, s.header, s.attention, s.allGood]).toEqual(["neutral", "neutral", "neutral", "neutral", false]);
+    // QA 0.7.1: the status card too: grey "Checking", never a green "All good".
+    expect(s.status).toEqual(["neutral", "Checking"]);
     // WatchFor's own monitors aren't held: their real state.
     expect(s.monitors).toEqual(["ok", "ok"]);
+  });
+
+  it("the status card asks the same rule (watchChecking): summarize with it says \"Checking\", without it as before", () => {
+    const e = home([W("watch_freezer", held("sensors_unavailable")), W("water")]);
+    const b = baseFor({ entries: [e] }, { tags: [] }, t, "en", "en")!;
+    const payload: StatusPayload = { entries: [e] };
+    const card = summarize(b.items, payload, { tagsOrTypesFiltered: false, checking: (i) => watchChecking(i, NOW) }, t);
+    expect([card.tone, card.headline, card.checking]).toEqual(["neutral", "Checking", 1]);
+    // In Lithuanian: its words.
+    const lt = strings("lt");
+    expect(summarize(b.items, payload, { tagsOrTypesFiltered: false, checking: (i) => watchChecking(i, NOW) }, lt).headline).toBe("Tikrinama");
+    // Something worse still leads: a watch failing.
+    const worse = home([W("watch_freezer", held("starting")), W("water", { state: "failing", severity: "critical" })]);
+    const bw = baseFor({ entries: [worse] }, { tags: [] }, t, "en", "en")!;
+    expect(bw.summary.tone).toBe("error");
+    // A watch that can't check (sensors unavailable for a while) is no "checking" that never ends.
+    const cant = home([W("watch_freezer", held("sensors_unavailable", { cant_check: [{ entity_id: "sensor.f", name: "F", since: ago(60) }] } as Partial<WfWatch>)), W("water")]);
+    const bc = baseFor({ entries: [cant] }, { tags: [] }, t, "en", "en")!;
+    expect(bc.items.filter((i) => watchChecking(i, NOW))).toEqual([]);
+    expect(bc.summary.headline).not.toBe("Checking");
   });
 
   // The host as one of Home health's checks: before its first reading it is "checking" (grey), never OK; read, green.
@@ -267,12 +306,33 @@ describe("the start hold: the hero, Home health's tile and header and Needs atte
     expect([read.hero, read.tile, read.header, read.attention, read.allGood]).toEqual(["success", "success", "success", "success", true]);
     const denied = baseFor({ entries: [host({ unavailable: "permission" })] }, { tags: [] }, t, "en", "en")!;
     const hd = homeHealth(denied.items, { now: NOW, host: hostCheckOf(denied.entries) });
-    expect([hd.host, checkingCount(hd)]).toEqual(["unknown", 0]);
+    expect([hd.host, checkingCount(hd), hostCantRead(hd)]).toEqual(["unknown", 0, true]);
+  });
+
+  // QA 0.7.1 (owner): a host the integration can't read (access refused, an error) counted green in Home health and the
+  // hero said "All good". It can't check: grey (a system check, never Safety), never green or "All good".
+  it("a host it can't read: can't check, grey everywhere, never green or \"All good\"", () => {
+    for (const unavailable of ["permission", "error"]) {
+      const s = surfaces(host({ unavailable }));
+      expect([s.hero, s.tile, s.header, s.attention, s.allGood], unavailable).toEqual(["neutral", "neutral", "neutral", "neutral", false]);
+    }
+    // Worse still wins: a watch failing is amber with it.
+    const warn = surfaces(
+      entry({
+        watches: [W("alive", { kind: "preset" }), W("water", { state: "failing", severity: "warning" })],
+        host: { source: "supervisor", enabled: true, check: true, unavailable: "error", verdicts: {}, status: "unknown", reading: null },
+      } as unknown as Partial<WfEntry>),
+    );
+    expect([warn.tile, warn.header]).toEqual(["warning", "warning"]);
+    // Paused (switched off) is no "can't read".
+    const paused = homeHealth([], { now: NOW, host: { status: "paused", first: false } });
+    expect([paused.host, hostCantRead(paused)]).toEqual(["paused", false]);
   });
 
   it("after the hold: green everywhere again", () => {
     const s = surfaces(home([W("device_health", { kind: "preset" }), W("water"), W("door")]));
     expect([s.hero, s.tile, s.header, s.attention, s.allGood]).toEqual(["success", "success", "success", "success", true]);
+    expect(s.status).toEqual(["success", "All good"]);
   });
 
   it("worse still wins during the hold: a site down is red, a held watch never hides it", () => {
@@ -426,5 +486,51 @@ describe("one severity per problem: WatchFor's, on every surface", () => {
     expect(watchIsCritical({ severity: "critical" }, [])).toBe(true);
     expect(watchIsCritical({ severity: "info" }, [])).toBe(false);
     expect(watchIsCritical({}, [])).toBe(true);
+  });
+});
+
+// QA 0.7.1 (owner): a watch of your own failing as a warning said "1 problem" on its Needs attention row and its Home
+// health tile while the hero and the tile's value said "needs attention" (amber). One set of words: "problem" only when
+// WatchFor alerts on it as critical.
+describe("a watch's counts in WatchFor's severity: \"1 problem\" only when critical", () => {
+  const freezer = (severity: string, incidents: unknown[] = []) =>
+    entry({
+      watches: [
+        W("alive", { kind: "preset" }),
+        W("watch_freezer", {
+          name: "Freezer too warm",
+          state: "failing",
+          severity,
+          reason: "Freezer thermometer: -5 °C",
+          problems: 1,
+          items: [{ kind: "entity", name: "Freezer thermometer", value: -5, unit: "°C", entity_id: "sensor.freezer" }],
+          check_keys: ["watch_freezer"],
+        } as Partial<WfWatch>),
+      ],
+      incidents,
+    } as unknown as Partial<WfEntry>);
+  const words = (e: WfEntry, lang = "en") => {
+    const tt = strings(lang);
+    const b = baseFor({ entries: [e] }, { tags: [] }, tt, lang, lang)!;
+    const i = b.items.find((x) => x.kind === "watches" && x.w.id === "watch_freezer")!;
+    const d = b.details.get(i.key)!;
+    // The Needs attention row (detailSummary) and the Home health tile (detailSummaryShort) read these.
+    return { severity: i.severity, row: detailSummary(d, tt), tile: detailSummaryShort(d, tt, goneStrings(lang).offlineShort) };
+  };
+  it.each([
+    ["a warning", freezer("warning"), "warning", "1 needs attention"],
+    ["stored critical, WatchFor's incident a warning (nobody on it)", freezer("critical", [{ id: 1, check_key: "watch_freezer", monitor_id: "home", severity: "warning", acknowledged: false, title: "Freezer too warm", rule_name: "Freezer too warm", started_at: ago(5) }]), "warning", "1 needs attention"],
+    ["critical", freezer("critical"), "problem", "1 problem"],
+  ] as const)("%s: %s", (_name, e, severity, said) => {
+    const w = words(e);
+    expect([w.severity, w.row, w.tile]).toEqual([severity, said, said]);
+  });
+  it("in Lithuanian: its words, and Device health's counts keep theirs", () => {
+    expect(words(freezer("warning"), "lt").row).toBe(strings("lt").needAttention(1));
+    expect(words(freezer("critical"), "lt").row).toBe(strings("lt").problems(1));
+    const dh = watchDetails(W("device_health", { kind: "preset", state: "failing", items: [{ kind: "offline", name: "TV" }] } as Partial<WfWatch>), NOW)!;
+    expect(detailSummary(withSeverity(dh, false)!, t)).toBe("1 device offline");
+    // No item to ask (an older caller): as before.
+    expect(detailSummary(watchDetails(W("x", { state: "failing", items: [{ kind: "entity", name: "X" }] } as Partial<WfWatch>), NOW)!, t)).toBe("1 problem");
   });
 });

@@ -69,7 +69,9 @@ describe("Home health counts", () => {
     const base = items([watch("a", "A")]);
     expect(homeHealth(base, { now: NOW, host: { status: "problem" } })).toMatchObject({ ok: 1, failing: 1, total: 2, host: "problem" });
     expect(homeHealth(base, { now: NOW, host: { status: "ok" } })).toMatchObject({ ok: 2, failing: 0, total: 2, host: "ok" });
-    expect(homeHealth(base, { now: NOW, host: { status: "paused" } })).toMatchObject({ ok: 1, total: 2, host: "unknown" });
+    // QA 0.7.1: paused is no "can't read" (that one can't check: see hostCantRead).
+    expect(homeHealth(base, { now: NOW, host: { status: "paused" } })).toMatchObject({ ok: 1, total: 2, host: "paused" });
+    expect(homeHealth(base, { now: NOW, host: { status: "unknown" } })).toMatchObject({ ok: 1, total: 2, host: "unknown" });
     const entry = (check: boolean | null): WfEntry => ({ entry_id: "e", host: { source: "psutil", status: "problem", check } });
     expect(hostCheckOf([entry(true)])).toEqual({ status: "problem", first: false });
     expect(hostCheckOf([entry(false)])).toBeNull();

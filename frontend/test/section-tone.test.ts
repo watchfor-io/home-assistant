@@ -56,6 +56,13 @@ describe("Home health: the worst of its tiles", () => {
     expect(healthTone(homeHealth([w("a")], { now: NOW, host: { status: "problem" } }))).toBe("warning");
     expect(healthTone(homeHealth([w("a")], { now: NOW, host: { status: "ok" } }))).toBe("success");
   });
+  // QA 0.7.1 (owner): a host it can't read can't check: grey (a system check), never green; worse still wins.
+  it("grey: the host check it can't read; amber with a warning beside it", () => {
+    expect(healthTone(homeHealth([w("a")], { now: NOW, host: { status: "unknown", first: false } }))).toBe("neutral");
+    expect(healthTone(homeHealth([w("a"), w("b", { state: "failing", severity: "warning" })], { now: NOW, host: { status: "unknown", first: false } }))).toBe("warning");
+    expect(attentionTone({ problems: 0, warnings: 0, cant: [], hostCant: true })).toBe("neutral");
+    expect(attentionTone({ problems: 0, warnings: 1, cant: [], hostCant: true })).toBe("warning");
+  });
   it("red: a critical watch failing", () => {
     expect(health([w("a"), w("b", { state: "failing", severity: "critical" }), w("c", { state: "failing", severity: "warning" })])).toBe("error");
   });

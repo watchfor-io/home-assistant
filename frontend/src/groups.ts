@@ -148,6 +148,25 @@ export interface WatchDetails {
   total: number;
   /** Names known for fewer problems than counted (the reason text lists at most a few). */
   partial: boolean;
+  /**
+   * QA 0.7.1: how WatchFor alerts on the watch now (its item's severity): false (a warning) says its plain counts as
+   * "1 needs attention", never "1 problem": "problem" is for critical only, as the Home health tile's word. Unset
+   * (no item to ask): as before.
+   */
+  critical?: boolean;
+}
+
+/** The watch's details with how WatchFor alerts on it now (see ``WatchDetails.critical``). */
+export function withSeverity(d: WatchDetails | null, critical: boolean): WatchDetails | null {
+  return d ? { ...d, critical } : d;
+}
+
+/** Counts that only say "problem" (a watch of your own, Backups): the severity-aware words then. */
+const PLAIN_KINDS: ReadonlySet<DetailKind> = new Set<DetailKind>(["backup", "entity", "stale", "problem"]);
+
+function countWord(d: WatchDetails, k: DetailKind, t: Strings): string {
+  const n = d.counts[k] ?? 0;
+  return d.critical === false && PLAIN_KINDS.has(k) ? t.needAttention(n) : t.detailCount(k, n);
 }
 
 function kindOf(raw: string | null | undefined): DetailKind {
@@ -332,7 +351,7 @@ export function ownWatchReason(w: Pick<WfWatch, "kind" | "state" | "reason">): s
 /** "23 devices offline · 3 low batteries". */
 export function detailSummary(d: WatchDetails, t: Strings): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => t.detailCount(k, d.counts[k] ?? 0))
+    .map((k) => countWord(d, k, t))
     .join(" · ");
 }
 
@@ -344,7 +363,7 @@ const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "i
  */
 export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n: number) => string): string {
   return DETAIL_ORDER.filter((k) => d.counts[k])
-    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : t.detailCount(k, d.counts[k] ?? 0)))
+    .map((k) => (k === "offline" ? offlineShort(d.counts[k] ?? 0) : countWord(d, k, t)))
     .join(" · ");
 }
 

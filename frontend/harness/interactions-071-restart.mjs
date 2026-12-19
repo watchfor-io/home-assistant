@@ -109,6 +109,11 @@ const surfaces = (pg) =>
       attText: txt(att),
       checkingLine: txt(att?.querySelector(".att-checking .et")),
       checkingWhy: txt(att?.querySelector(".att-checking .eb")),
+      cantLine: txt(att?.querySelector(".att-cant .et")),
+      cantWhy: txt(att?.querySelector(".att-cant .eb")),
+      headline: txt(hero.querySelector(".headline")).replace(txt(hero.querySelector(".headline .visually-hidden")), "").trim(),
+      sub: txt(hero.querySelector(".headline-block .subline")),
+      tileValue: txt(healthTile?.querySelector(".k-value")),
       monitorsTile: tone(kpis.find((k) => k.querySelector(".k-value") && /\bup\b|veikia/.test(txt(k)))),
     };
   });
@@ -154,6 +159,55 @@ for (const lang of ["en", "lt"]) {
   check(`${lang} host read: green everywhere, "${CLEAR[lang]}"`, a.dot === "success" && a.tile === "success" && a.header === "success" && a.attText.includes(CLEAR[lang]), `${a.dot} · ${a.tile} · ${a.header} · ${a.attHeader}`);
   await pg.close();
 }
+// QA 0.7.1 (owner): a host the integration can't read (access refused) counted green in Home health and the hero said
+// "All good". It can't check: grey everywhere (a system check, never Safety), "can't read" said, never "All good" or
+// "All clear".
+const CANT_READ = {
+  en: { head: "Home Assistant host: can't read", said: "Can't read", why: "Access refused", allOk: "All OK" },
+  lt: { head: "Home Assistant kompiuteris: nenuskaityta", said: "Nenuskaityta", why: "Prieiga atmesta", allOk: "Viskas gerai" },
+};
+for (const lang of ["en", "lt"]) {
+  const w = CANT_READ[lang];
+  const pg = await open(`variant=allok&host=denied&lang=${lang}`);
+  const s = await surfaces(pg);
+  const hostTile = await text(card(pg, 2).locator(".host-wtile .ws"));
+  const hostTone = await card(pg, 2).locator(".host-wtile").first().getAttribute("class");
+  check(`${lang} host can't read: the hero grey, says "${w.head}" · "${w.why}"`, s.dot === "neutral" && s.said === w.said && s.headline === w.head && s.sub === w.why, `${s.dot} · ${s.said} · ${s.headline} · ${s.sub}`);
+  check(`${lang} host can't read: the Home health tile and header grey, nothing green, never "${w.allOk}"`, s.tile === "neutral" && s.tileGreen === 0 && s.header === "neutral" && s.healthGreen === 0 && s.tileValue !== w.allOk, `${s.tile} · ${s.tileGreen} · ${s.header} · ${s.healthGreen} · ${s.tileValue}`);
+  check(`${lang} host can't read: Needs attention grey, says it, never "${CLEAR[lang]}"`, s.attHeader === "neutral" && s.attGreen === 0 && s.cantLine === w.head && s.cantWhy === w.why && !s.attText.includes(CLEAR[lang]), `${s.attHeader} · ${s.cantLine} · ${s.cantWhy}`);
+  check(`${lang} host can't read: its tile in Home health grey, "${w.said}"`, hostTile === w.said && /tone-neutral/.test(hostTone ?? ""), `${hostTile} · ${hostTone}`);
+  await pg.close();
+}
+// …with a real warning beside it: amber leads, the host still never green.
+{
+  const pg = await open("variant=severity-one&host=denied");
+  const s = await surfaces(pg);
+  check("host can't read beside a warning: amber leads (hero, Home health, Needs attention)", s.dot === "warning" && s.tile === "warning" && s.attHeader === "warning" && !s.cantLine, `${s.dot} · ${s.tile} · ${s.attHeader}`);
+  await pg.close();
+}
+// The status card: the same rule during the hold (QA 0.7.1, owner): grey "Checking", never a green "All good"; after
+// the hold "All good" again.
+for (const lang of ["en", "lt"]) {
+  const read = async (q) => {
+    const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    pg.on("pageerror", (e) => check(`no page errors (status card ${q})`, false, e.message));
+    await pg.goto(`${base}?view=states&push=0&lang=${lang}${q}`);
+    await pg.waitForFunction(() => window.__wf?.ready === true);
+    await pg.waitForTimeout(700);
+    const got = await pg.evaluate(() => {
+      const r = document.querySelector("watchfor-status-card")?.shadowRoot;
+      const sum = r?.querySelector(".summary");
+      return { tone: (sum?.className.match(/tone-(\w+)/) ?? [])[1] ?? null, headline: (r?.querySelector(".headline")?.textContent ?? "").replace(/\s+/g, " ").trim() };
+    });
+    await pg.close();
+    return got;
+  };
+  const held = await read("&hold=all");
+  check(`${lang} status card during the hold: grey "${CHECKING[lang]}", never "All good"`, held.tone === "neutral" && held.headline === CHECKING[lang], JSON.stringify(held));
+  const after = await read("");
+  check(`${lang} status card after the hold: green again`, after.tone === "success" && after.headline !== CHECKING[lang], JSON.stringify(after));
+}
+
 // Worse still wins during the hold: a slow site stays amber, Needs attention lists it (no "Checking" line then).
 {
   const pg = await open("variant=unavail");

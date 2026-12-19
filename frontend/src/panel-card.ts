@@ -41,6 +41,7 @@ import {
   checkingCount,
   heroDot,
   homeHealth,
+  hostCantRead,
   hostCheckOf,
   isCritical,
   isExpiringSoon,
@@ -840,6 +841,13 @@ export class WatchforPanelCard extends LitElement {
     return { text: what, sub: why };
   }
 
+  /** QA 0.7.1: "Home Assistant host: can't read" · why ("Access refused", "Trying again"). */
+  private _hostCant(b: Base): { text: string; sub: string } {
+    const hs = hostStrings(this._lang);
+    const why = this._host(b)?.host.unavailable === "permission" ? hs.whyPermission : hs.whyError;
+    return { text: `${hs.title}${this._t.colon}${hs.cantRead.toLocaleLowerCase(this._lang)}`, sub: capitalize(why) };
+  }
+
   /** The headline with the watches that can't check (0.7): never "All good" while one can't. */
   private _headlineCant(b: Base): { text: string; sub: string } {
     const head = this._headlineBase(b);
@@ -869,14 +877,17 @@ export class WatchforPanelCard extends LitElement {
           .join(" · "),
       };
     }
-    if (!calm) return { ...head, sub: [head.sub, cs.count(cant.length)].filter(Boolean).join(" · ") };
+    // QA 0.7.1: the host that can't read counts with them.
+    const hostCant = hostCantRead(homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) }));
+    if (!calm) return { ...head, sub: [head.sub, cs.count(cant.length + (hostCant ? 1 : 0))].filter(Boolean).join(" · ") };
+    const hostLine = hostCant ? this._hostCant(b).text : null;
     const one = cant.length === 1 ? cant[0]! : null;
     if (one) {
       const time = clockTime(cantCheckSince(one.w), this._hass?.locale, this._now);
-      return { text: cs.headOne(one.name), sub: [capitalize(cs.whyOne(one.w.cant_check?.length ?? 1)), time ? cs.since(time) : null].filter(Boolean).join(" · ") };
+      return { text: cs.headOne(one.name), sub: [capitalize(cs.whyOne(one.w.cant_check?.length ?? 1)), time ? cs.since(time) : null, hostLine].filter(Boolean).join(" · ") };
     }
     const time = clockTime(Math.min(...cant.map((i) => cantCheckSince(i.w) ?? Number.POSITIVE_INFINITY)), this._hass?.locale, this._now);
-    return { text: cs.line(cantNames(cant, 1)), sub: [capitalize(cs.why), time ? keepTogether(cs.since(time)) : null].filter(Boolean).join(" · ") };
+    return { text: cs.line(cantNames(cant, 1)), sub: [capitalize(cs.why), time ? keepTogether(cs.since(time)) : null, hostLine].filter(Boolean).join(" · ") };
   }
 
   /** What needs attention, in the hero's order (QA 3): the hero names it, the Home health tile reads it. */
@@ -984,6 +995,8 @@ export class WatchforPanelCard extends LitElement {
       const starting = b.items.some((i) => i.kind === "watches" && h.pending.includes(i.name) && i.w.pending === "starting");
       return { text: starting ? capitalize(goneStrings(this._lang).checkingSoon) : `${t.kpiHealth}: ${t.kpiHealthOk(h.ok, h.total)}`, sub: this._healthWhy(b, h) };
     }
+    // QA 0.7.1: the host check that can't read can't check: said, never "All good".
+    if (hostCantRead(h)) return this._hostCant(b);
     // 0.6.5: "All good" and nothing else; the tiles say how many of what (no "39 monitors up · 2 hosts online …").
     return { text: b.summary.headline || t.noItemsTitle, sub: "" };
   }
@@ -1073,7 +1086,9 @@ export class WatchforPanelCard extends LitElement {
     const head = this._headline(b);
     const available = this._snap.status !== "error" && !this._snap.data?.entries?.some((e) => e.available === false);
     // QA 0.7.1: still checking (a fresh install, the start's hold): the signal Home health and Needs attention read too.
-    const checking = checkingCount(homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) }));
+    const health = homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) });
+    const checking = checkingCount(health);
+    const hostCant = hostCantRead(health);
     // The dot and the words never disagree: amber names why (0.7.1: also what is coming up).
     const p = heroDot(b, {
       available,
@@ -1081,9 +1096,11 @@ export class WatchforPanelCard extends LitElement {
       cant: cantCheckItems(b.items, this._now),
       watched: homeWatch(b.entries).state === "watched",
       pending: checking,
+      hostCant,
     });
-    // Its grey dot says "Checking" then, never "No data".
-    const said = available && checking && p.state === "none" ? (t.watchState.unknown ?? t.pulse.none) : t.pulse[p.state];
+    // Its grey dot says "Checking" then, never "No data"; the host that can't read: "Can't read".
+    const grey = available && p.state === "none";
+    const said = grey && checking ? (t.watchState.unknown ?? t.pulse.none) : grey && hostCant ? hostStrings(this._lang).cantRead : t.pulse[p.state];
     const tone = p.state === "problem" ? "error" : p.state === "warning" ? "warning" : p.state === "ok" ? "success" : p.state === "acked" ? "work" : "neutral";
     const updated = relativeTime(b.updatedAt, this._now, t);
     const showSearch = this._config?.show_search !== false;
@@ -1581,6 +1598,7 @@ export class WatchforPanelCard extends LitElement {
       warnings: rows.filter((i) => i.severity !== "problem" && !settled(i)).length + (hostRow ? 1 : 0) + (hw.state === "waiting" ? 1 : 0),
       cant,
       checking: checkingCount(health),
+      hostCant: hostCantRead(health),
     });
     return html`<section class="panel att-panel" aria-labelledby="wf-att">
       ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${tone}">${count}</span>` : nothing, tone)}
@@ -1592,6 +1610,9 @@ export class WatchforPanelCard extends LitElement {
         : checkingCount(health)
           ? html`<div class="empty small tone-neutral att-checking"><span class="status-icon">${icon(ICONS.pending)}</span><div><div class="et">${t.watchState.unknown}</div><div class="eb">${capitalize(this._healthWhy(b, health))}</div></div></div>
               ${this._extras(b)}`
+          : hostCantRead(health)
+            ? ((c) => html`<div class="empty small tone-neutral att-cant"><span class="status-icon">${icon(CANT_CHECK_ICON)}</span><div><div class="et">${c.text}</div><div class="eb">${c.sub}</div></div></div>
+                ${this._extras(b)}`)(this._hostCant(b))
           : html`<div class="empty small tone-success"><span class="status-icon">${icon(ICONS.ok)}</span><div><div class="et">${t.allClearTitle}</div><div class="eb">${t.allClearBody}</div></div></div>
               ${this._extras(b)}`}
       ${this._longOffline(b)}

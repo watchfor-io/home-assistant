@@ -250,6 +250,22 @@ for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
         freezerInc: by(".inc-row", "Freezer too warm"),
       };
     });
+    // QA 0.7.1 (owner): its own words in WatchFor's severity: the Freezer (a warning) "1 needs attention" on its Needs
+    // attention row and its Home health tile, never "1 problem"; the Safety watch (critical) "1 problem".
+    const said = await pg.evaluate(() => {
+      const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+      const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+      const tile = (id) => txt(all(`.wtile[data-watch="${id}"] .ws`)[0]);
+      const row = (name) => txt(all(".att > li").find((x) => txt(x).startsWith(name)));
+      return { freezerTile: tile("watch_freezer") || tile("freezer"), freezerRow: row("Freezer too warm"), leakTile: tile("water"), leakRow: row("Water leak") };
+    });
+    check(
+      `${variant}: the Freezer (a warning) says "1 needs attention" on its row and tile, never "1 problem"`,
+      /1 needs attention/.test(said.freezerTile) && /1 needs attention/.test(said.freezerRow) && !/1 problem/.test(said.freezerTile + said.freezerRow),
+      JSON.stringify(said),
+    );
+    if (variant.endsWith("leak")) check(`${variant}: the Safety watch (critical) says "1 problem"`, /1 problem/.test(said.leakTile) && /1 problem/.test(said.leakRow), JSON.stringify(said));
     if (variant === "severity-one") {
       // Two warnings (the Freezer, a server over its CPU limit): "2 need attention", each with its reason underneath.
       await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}&servers=cpu`);

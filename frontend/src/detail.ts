@@ -11,7 +11,7 @@ import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
-import { detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, type DetailItem } from "./groups";
+import { detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -1077,9 +1077,10 @@ export class WatchforDetail extends LitElement {
 
   private _watchItems(w: WfWatch, now: number, lang: string): TemplateResult | typeof nothing {
     const t = this.t;
-    const d = watchDetails(w, now);
-    const scope = this._watchScope(w);
     const item = this._item;
+    // QA 0.7.1: its counts in WatchFor's severity, as its row and tile ("1 problem" only when critical).
+    const d = item?.kind === "watches" ? withSeverity(watchDetails(w, now), item.severity === "problem") : watchDetails(w, now);
+    const scope = this._watchScope(w);
     const ghosts = item ? ghostsOf(item.key) : [];
     const ghostRow = (g: Ghost) => html`<li class="ghost ${g.leaving ? "leaving" : ""}">${ghostLine(this, this.hass, g, t)}</li>`;
     // Offline TVs, speakers and consoles left out by the switch: listed quietly, not counted.

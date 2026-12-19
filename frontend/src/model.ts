@@ -458,6 +458,8 @@ export interface Summary {
   incidents: number;
   acked: number;
   counts: { problem: number; warning: number; ok: number; paused: number; neutral: number };
+  /** QA 0.7.1: how many watches are still checking (the start's hold): the headline says "Checking" in grey then. */
+  checking: number;
 }
 
 /**
@@ -534,7 +536,13 @@ export function issueText(i: Item, t: Strings, numberLocale?: string, language?:
 export function summarize(
   items: Item[],
   payload: StatusPayload | undefined,
-  opts: { entryId?: string | undefined; tagsOrTypesFiltered: boolean; held?: (i: WatchItem) => string | null },
+  opts: {
+    entryId?: string | undefined;
+    tagsOrTypesFiltered: boolean;
+    held?: (i: WatchItem) => string | null;
+    /** A watch Home health is still checking (overview.ts watchChecking: one rule on every surface). */
+    checking?: (i: WatchItem) => boolean;
+  },
   t: Strings,
   numberLocale?: string,
   language?: string,
@@ -547,7 +555,9 @@ export function summarize(
   const pending: string[] = [];
   const waiting: string[] = [];
   const unwatched: string[] = [];
+  let checking = 0;
   for (const i of items) {
+    if (i.kind === "watches" && opts.checking?.(i)) checking++;
     const why = notJudged(i);
     // Waiting for a sensor and not checked yet are named below.
     counts[i.severity]++;
@@ -597,6 +607,11 @@ export function summarize(
     if (total === 0) {
       tone = "neutral";
       headline = "";
+    } else if (checking) {
+      // QA 0.7.1 (one rule during the start hold): a watch still checking (Home Assistant starting, its sensors not
+      // back yet, its first check): grey "Checking", never a green "All good", as the panel's hero and Home health.
+      tone = "neutral";
+      headline = t.watchState.unknown ?? t.allGood;
     } else if (counts.ok === 0) {
       tone = counts.paused === total ? "paused" : "neutral";
       headline = onlyMonitors ? t.monitorsN(kinds.monitors) : t.allGood;
@@ -626,6 +641,7 @@ export function summarize(
     incidents,
     acked,
     counts,
+    checking,
   };
 }
 
