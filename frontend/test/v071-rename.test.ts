@@ -26,14 +26,21 @@ const CFG = { type: "custom:watchfor" };
 describe("dashboard regeneration (shouldRegenerate)", () => {
   // Each case starts from a dashboard generated with one watch and no servers.
   let reg: Record<string, unknown>;
+  let first: StatusPayload;
   beforeEach(() => {
     reg = {};
-    generatedLayout(CFG, payload(entry()), "en");
+    first = payload(entry());
+    generatedLayout(CFG, first, "en");
   });
   const after = (p: StatusPayload | undefined, language = "en") => dashboardStale(CFG, hass("en", reg), hass(language, { ...reg }), p);
+  /** A state change: the registry and the language as they were. */
+  const stateChange = (p: StatusPayload | undefined, dialogOpen = false) => dashboardStale(CFG, hass("en", reg), hass("en", reg), p, dialogOpen);
 
-  it("a state change (same registry, same language): never", () => {
-    expect(dashboardStale(CFG, hass("en", reg), hass("en", reg), payload(entry({ watches: [] })))).toBe(false);
+  it("a state change, the status it was generated with: never", () => {
+    expect(stateChange(first)).toBe(false);
+  });
+  it("a state change after a report that changes nothing in the layout: no", () => {
+    expect(stateChange(payload(entry({ watches: [{ id: "watch_water", name: "Water leak", state: "failing" }] })))).toBe(false);
   });
   it("an entity renamed (the registry changed, the layout didn't): no, an open dialog stays", () => {
     expect(after(payload(entry({ watches: [{ id: "watch_water", name: "Water leak downstairs", state: "ok" }] })))).toBe(false);
@@ -77,6 +84,44 @@ describe("dashboard regeneration (shouldRegenerate)", () => {
     expect(after(withHost)).toBe(true);
     generatedLayout(CFG, withHost, "en");
     expect(after(withHost)).toBe(false);
+  });
+  it("review: the registry change first (nothing new yet), the report with the first server after: the next change rebuilds", () => {
+    // The registry changed with the old report: the layout is the same.
+    expect(after(first)).toBe(false);
+    const withHost = payload(entry({ hosts: [{ id: "h", name: "NAS", status: "up" }] }));
+    // The report lands; Home Assistant asks again at its next change (any state): a new layout.
+    expect(stateChange(withHost)).toBe(true);
+    generatedLayout(CFG, withHost, "en");
+    expect(stateChange(withHost)).toBe(false);
+  });
+  it("review: the same with a WatchFor dialog open: it waits, asked again at each change, rebuilt once it is closed", () => {
+    const withHost = payload(entry({ hosts: [{ id: "h", name: "NAS", status: "up" }] }));
+    expect(stateChange(withHost, true)).toBe(false);
+    expect(stateChange(withHost, true)).toBe(false);
+    expect(stateChange(withHost, false)).toBe(true);
+  });
+  it("review: a registry change that changes the layout waits for an open dialog too (the first server added)", () => {
+    const withHost = payload(entry({ hosts: [{ id: "h", name: "NAS", status: "up" }] }));
+    expect(dashboardStale(CFG, hass("en", reg), hass("en", { ...reg }), withHost, true)).toBe(false);
+    expect(stateChange(withHost, false)).toBe(true);
+  });
+  it("review: a report that removes a section, a dialog open: waits; closed: rebuilt", () => {
+    const noWatches = payload(entry({ watches: [] }));
+    expect(stateChange(noWatches, true)).toBe(false);
+    expect(stateChange(noWatches)).toBe(true);
+  });
+  it("review: a new language never waits (the dialog's words would be in the old one)", () => {
+    expect(dashboardStale(CFG, hass("en", reg), hass("lt", reg), first, true)).toBe(true);
+  });
+  it("review: before WatchFor is set up, a registry change never waits; a report with its first entries rebuilds", () => {
+    generatedLayout(CFG, undefined, "en");
+    expect(dashboardStale(CFG, hass("en", reg), hass("en", { ...reg }), undefined, true)).toBe(true);
+    // No status yet, a state change: nothing to tell.
+    expect(stateChange(undefined)).toBe(false);
+    // Its status with no entries yet: the same layout (how to set it up).
+    expect(stateChange(payload())).toBe(false);
+    // Set up: the report with its entries.
+    expect(stateChange(payload(entry()))).toBe(true);
   });
   it("each dashboard by its own options; a legacy { type, options } config reads as Home Assistant hands it to generate()", () => {
     const tagged = { type: "custom:watchfor", tags: ["a"] };

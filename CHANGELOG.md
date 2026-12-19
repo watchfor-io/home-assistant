@@ -154,7 +154,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   anywhere in Home Assistant. The WatchFor dashboard is rebuilt only when
   its layout changes (a section appears or goes) or your language does.
 - A watch's name over 80 characters is refused with "That's too long",
-  in the dashboard and in Configure alike, instead of being cut.
+  in the dashboard and in Configure alike, instead of being cut. A longer
+  name a watch already has stays as it is, and its other settings still save.
 - A temperature sensor reporting "nan" or "inf" no longer releases a held
   alarm, and never raises a new one: it is no reading, like "unknown". Its
   alarm says "-2 °C when last seen · no reading since 13:41", never

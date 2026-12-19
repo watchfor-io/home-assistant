@@ -6,6 +6,7 @@
 import { dashboardStale, generatedLayout } from "./dashboard";
 import { statusSource } from "./data";
 import { ensureHaForm, languageOf } from "./ha";
+import { anyDialogOpen } from "./open-dialogs";
 import type { HomeAssistant, StatusPayload, StrategyConfig } from "./types";
 
 export class WatchforDashboardStrategy extends HTMLElement {
@@ -13,11 +14,12 @@ export class WatchforDashboardStrategy extends HTMLElement {
 
   /**
    * Asked by Home Assistant on every change (2026.7+; still honoured for custom strategies in 2027.1): a new dashboard
-   * only when its layout or language would differ, so a renamed entity no longer closes an open dialog (QA 0.7.1).
+   * only when its layout or language would differ, so a renamed entity no longer closes an open dialog (QA 0.7.1); a
+   * new layout waits while a WatchFor dialog is open.
    * Without it Home Assistant falls back to registryDependencies, as before.
    */
   static shouldRegenerate(config: StrategyConfig, oldHass: HomeAssistant, newHass: HomeAssistant): boolean {
-    return dashboardStale(config, oldHass, newHass, statusSource(newHass).snapshot.data);
+    return dashboardStale(config, oldHass, newHass, statusSource(newHass).snapshot.data, anyDialogOpen());
   }
 
   static async generate(config: StrategyConfig, hass: HomeAssistant) {

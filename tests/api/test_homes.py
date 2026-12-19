@@ -21,6 +21,7 @@ from custom_components.watchfor.api import (
     WatchForConnectionError,
     WatchForError,
     WatchForRateLimitError,
+    WatchForServerError,
     send_home_ping,
 )
 
@@ -354,3 +355,29 @@ async def test_home_alerting_from_the_contract() -> None:
     )
     assert HomeAlerting.from_api({"rows": {}, "checks": "x"}) == HomeAlerting()
     assert HomeAlerting.from_api(None) == HomeAlerting()
+
+
+async def test_home_alerting_in_one_attempt(no_sleep: AsyncMock) -> None:
+    """0.7.1 review: ``retry=False`` asks once (a 503 or no connection: at once).
+
+    The coordinator reads it beside the poll and again minutes later: never
+    through the retries (with Retry-After up to 30 s each). Other calls, and
+    this one by default, retry as before.
+    """
+    fake = FakeSession()
+    home_id = "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e"
+    url = f"{BASE}/homes/{home_id}/alerting"
+    fake.get(url, status=503, headers={"Retry-After": "30"})
+    client = make_client(fake)
+    with pytest.raises(WatchForServerError):
+        await client.get_home_alerting(home_id, retry=False)
+    no_sleep.assert_not_awaited()
+    fake.get(url, exception=ClientConnectionError("down"))
+    with pytest.raises(WatchForConnectionError):
+        await client.get_home_alerting(home_id, retry=False)
+    no_sleep.assert_not_awaited()
+    # By default: retried.
+    fake.get(url, status=503)
+    fake.get(url, payload={})
+    assert await client.get_home_alerting(home_id) == HomeAlerting()
+    assert no_sleep.await_count == 1

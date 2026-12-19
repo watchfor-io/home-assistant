@@ -5,6 +5,7 @@
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { baseStyles } from "./styles";
+import { showDialog } from "./open-dialogs";
 
 export interface ConfirmOptions {
   title: string;
@@ -32,7 +33,7 @@ export class WatchforConfirm extends LitElement {
       this._resolve = resolve;
       void this.updateComplete.then(() => {
         const d = this.renderRoot.querySelector("dialog");
-        if (d && !d.open) d.showModal();
+        showDialog(d);
         this.renderRoot.querySelector<HTMLButtonElement>("button.cancel")?.focus();
       });
     });

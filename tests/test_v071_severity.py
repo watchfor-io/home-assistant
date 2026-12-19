@@ -39,13 +39,13 @@ from custom_components.watchfor.watches import WatchSpec
 from .conftest import (
     CUSTOM_WATCH,
     HOME_ID,
+    HOME_MONITOR,
     NOW,
     WATCH_KEY,
     MockClient,
     entry_data,
     make_config_entry,
     make_incident,
-    make_summary,
     setup_entry,
 )
 
@@ -85,8 +85,8 @@ async def test_an_urgency_changed_in_watchfor_colours_the_card(
     freezer.move_to(NOW)
     entry = await setup_entry(hass, make_config_entry())
     alerting = mock_client.get_home_alerting
-    # Read at setup, for this home.
-    alerting.assert_awaited_once_with(HOME_ID)
+    # Read at setup, for this home (one attempt: it runs beside the poll).
+    alerting.assert_awaited_once_with(HOME_ID, retry=False)
     assert severities(entry) == DEFAULTS
 
     pushes: list[None] = []
@@ -139,7 +139,7 @@ async def test_an_incident_event_reads_it_at_once(
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
 ) -> None:
-    """An incident opened: the urgency is read right away (not minutes later)."""
+    """An incident of this home opened: read right away (not minutes later)."""
     freezer.move_to(NOW)
     entry = await setup_entry(hass, make_config_entry())
     alerting = mock_client.get_home_alerting
@@ -147,14 +147,14 @@ async def test_an_incident_event_reads_it_at_once(
     events = async_capture_events(hass, EVENT_INCIDENT)
 
     async def list_incidents(**kwargs: Any) -> list[Any]:
-        if kwargs.get("status") in (None, "firing"):
-            return [make_incident(), make_incident(incident_id=102)]
+        if kwargs.get("monitor_id") == HOME_MONITOR and kwargs.get("status") in (
+            None,
+            "firing",
+        ):
+            return [make_incident(incident_id=102, monitor_id=HOME_MONITOR)]
         return []
 
     mock_client.list_incidents.side_effect = list_incidents
-    mock_client.get_summary.return_value = make_summary(
-        incidents={"firing": 2, "acknowledged": 0, "started_24h": 2}
-    )
     await poll(hass, freezer)
     assert [e.data["type"] for e in events] == ["incident_opened"]
     assert alerting.await_count == 2
@@ -186,12 +186,14 @@ async def test_errors_keep_the_last_copy(
         assert severities(entry)[WATCH_KEY] == "critical"
     assert alerting.await_count == 3
 
+    # 0.7.1 review: 404 (the home gone, a key without the scope: 403) leaves
+    # nothing to colour by: the defaults, and not asked for an hour.
     alerting.side_effect = WatchForNotFoundError("Not found", status=404)
     await poll(hass, freezer, HOME_ALERTING_REFRESH.total_seconds())
     assert alerting.await_count == 4
     await poll(hass, freezer, HOME_ALERTING_REFRESH.total_seconds())
     assert alerting.await_count == 4
-    assert severities(entry)[WATCH_KEY] == "critical"
+    assert severities(entry) == DEFAULTS
 
     # An hour later it's asked again; WatchFor now sets nothing: the defaults.
     alerting.side_effect = None

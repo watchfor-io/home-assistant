@@ -98,6 +98,7 @@ import { accessNoteFor, changesWatchfor, homeBlocked, homeRemoved, homesUnavaila
 import { heroAttached, heroCount, heroDetached, loadPins, markResolved, onPins, pinned, resolvedRecently, viewState, type KpiFilter, type ViewState } from "./viewstate";
 import { heldWordFor } from "./watch-names";
 import { alertingUrl, alertsOffStrings, renderAlertsOffRow, showsAlertsOff } from "./alerts-off";
+import { showDialog } from "./open-dialogs";
 
 /** Home Assistant's "Add integration" with WatchFor picked (0.6.5: the panel's empty state offers it too). */
 const ADD_INTEGRATION = "/config/integrations/dashboard/add?domain=watchfor";
@@ -1010,6 +1011,14 @@ export class WatchforPanelCard extends LitElement {
     return { text: b.summary.headline || t.noItemsTitle, sub: "" };
   }
 
+  /**
+   * A line's first letter in capitals, unless the line starts with a name as its user wrote it ("eBike charger: checking
+   * after restart", "kitchen leak: …"; 0.7.1 review).
+   */
+  private _lineStart(text: string, b: Base): string {
+    return b.items.some((i) => i.name && text.startsWith(i.name)) ? text : capitalize(text);
+  }
+
   /** 0.7.1 QA: the grace line of the one watch Home health is checking, if it is in its grace. */
   private _graceOf(b: Base, h: ReturnType<typeof homeHealth>): string | null {
     const i = b.items.find((x): x is WatchItem => x.kind === "watches" && h.checking.includes(x.name));
@@ -1621,7 +1630,7 @@ export class WatchforPanelCard extends LitElement {
             .filter((i) => i.severity !== "problem")
             .map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${cantFirst ? nothing : (cantRow ?? nothing)}</ul>`
         : checkingCount(health)
-          ? html`<div class="empty small tone-neutral att-checking"><span class="status-icon">${icon(ICONS.pending)}</span><div><div class="et">${t.watchState.unknown}</div><div class="eb">${capitalize(this._healthWhy(b, health))}</div></div></div>
+          ? html`<div class="empty small tone-neutral att-checking"><span class="status-icon">${icon(ICONS.pending)}</span><div><div class="et">${t.watchState.unknown}</div><div class="eb">${this._lineStart(this._healthWhy(b, health), b)}</div></div></div>
               ${this._extras(b)}`
           : hostCantRead(health)
             ? ((c) => html`<div class="empty small tone-neutral att-cant"><span class="status-icon">${icon(CANT_CHECK_ICON)}</span><div><div class="et">${c.text}</div><div class="eb">${c.sub}</div></div></div>
@@ -2419,7 +2428,7 @@ export class WatchforPanelCard extends LitElement {
     this._batShown = true;
     void this.updateComplete.then(() => {
       const d = this.renderRoot.querySelector<HTMLDialogElement>("dialog.bat-dlg");
-      if (d && !d.open) d.showModal();
+      showDialog(d);
     });
   }
 
@@ -2554,7 +2563,7 @@ export class WatchforPanelCard extends LitElement {
   private _silOpen(): void {
     void this.updateComplete.then(() => {
       const d = this.renderRoot.querySelector<HTMLDialogElement>("dialog.sil-dlg");
-      if (d && !d.open) d.showModal();
+      showDialog(d);
     });
   }
 

@@ -9,6 +9,7 @@
  */
 
 import { cantCheck, cantCheckSince, heldLine, keepTogether, type HeldWord } from "./cant-check";
+import { startsWithMixedCase } from "./format";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { goneStrings } from "./gone-i18n";
 import { detailSummary, ownWatchReason, type WatchDetails } from "./groups";
@@ -30,6 +31,11 @@ export interface ItemPhrase {
   long: string;
   /** The same words for the Home health tile, its times dropped ("closed when last seen · offline"). */
   short: string;
+  /**
+   * 0.7.1 review: it starts with a name (a sensor's, a device's, as its user wrote it) or a line the integration wrote:
+   * shown as it is, never re-cased ("iPhone battery: low" became "IPhone battery: low" at the start of a row).
+   */
+  named?: true;
 }
 
 export interface PhraseCtx {
@@ -53,6 +59,8 @@ export type PhraseSurface = "hero" | "healthTile" | "attentionRow" | "incidentRo
 export const PHRASE_SURFACES: readonly PhraseSurface[] = ["hero", "healthTile", "attentionRow", "incidentRow", "watchTile"];
 
 const same = (kind: PhraseKind, text: string): ItemPhrase => ({ kind, long: text, short: text });
+/** Words that start with a name or are the integration's own, kept as they are (`named`). */
+const asWritten = (kind: PhraseKind, text: string): ItemPhrase => ({ kind, long: text, short: text, named: true });
 
 /** "Closed when last seen" → "closed when last seen" mid-sentence; "OK", "CPU" and names in capitals stay. */
 export function lowerFirst(text: string, lang?: string): string {
@@ -62,9 +70,13 @@ export function lowerFirst(text: string, lang?: string): string {
   return text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 }
 
-/** At the start of a line (a watch's tile): "Closed when last seen · offline since 03:57 PM". */
+/**
+ * At the start of a line (a watch's tile): "Closed when last seen · offline since 03:57 PM". Only for our own words:
+ * a phrase that starts with a name says so (`named`, phraseOn); a name like "iPhone" is kept here too.
+ */
 export function upperFirst(text: string, lang?: string): string {
-  return text ? text.charAt(0).toLocaleUpperCase(lang) + text.slice(1) : text;
+  if (!text || startsWithMixedCase(text)) return text;
+  return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
 }
 
 function watchPhrase(i: WatchItem, c: PhraseCtx): ItemPhrase {
@@ -92,18 +104,22 @@ function watchPhrase(i: WatchItem, c: PhraseCtx): ItemPhrase {
   // 5 devices back"), never the integration's sentence.
   const starting = startingRowLine(w, g, c.lang, c.locale, c.now);
   if (starting) return same("starting", lowerFirst(starting, c.lang));
-  // A watch of your own says what its sensors say ("Hall door Contact: open"), never its count.
+  // A watch of your own says what its sensors say ("Hall door Contact: open"), never its count: the integration's
+  // line, each sensor by its name first ("iPhone battery: low"), so never re-cased.
   const own = ownWatchReason(w);
-  if (own) return same("own", own);
+  if (own) return asWritten("own", own);
   // A preset counts ("23 devices offline · 3 low batteries").
   const d = c.details?.get(i.key) ?? null;
   const counts = d ? detailSummary(d, c.t) : "";
   if (counts) return same("counts", counts);
   const gone = w.sensors_gone?.length ?? 0;
   if (gone) return same("gone", g.goneSummary(gone));
-  // What the card can word itself in the user's language before the integration's sentence.
-  const said = notSeenYet(w, c.lang) ?? (w.reason?.trim() || null);
-  return said ? same("said", said) : same("none", "");
+  // What the card can word itself in the user's language before the integration's sentence (its own, as written: it
+  // may start with a device's name).
+  const ours = notSeenYet(w, c.lang);
+  if (ours) return same("said", ours);
+  const said = w.reason?.trim();
+  return said ? asWritten("said", said) : same("none", "");
 }
 
 function monitorPhrase(i: MonitorItem, t: Strings): string {
@@ -124,8 +140,9 @@ export function itemPhrase(i: Item, c: PhraseCtx): ItemPhrase {
 export function phraseOn(surface: PhraseSurface, p: ItemPhrase, lang?: string): string {
   if (surface === "healthTile") return p.short;
   // A row or a tile starts a line of its own: a capital ("Closed when last seen · offline since 03:57 PM"); the
-  // headline has it mid-sentence ("Door or window left open — closed when last seen …").
-  if (surface === "hero") return p.long;
+  // headline has it mid-sentence ("Door or window left open — closed when last seen …"). One that starts with a name
+  // stays as written everywhere ("iPhone battery: low", "eBike: unavailable"; 0.7.1 review).
+  if (surface === "hero" || p.named) return p.long;
   return upperFirst(p.long, lang);
 }
 

@@ -9,6 +9,7 @@ minutes. Steady state is about two requests a minute.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -62,7 +63,9 @@ from .const import (
     EVENT_TYPE_OPENED,
     EVENT_TYPE_RESOLVED,
     FULL_REFRESH_INTERVAL,
+    HOME_ALERTING_FORCE_GAP,
     HOME_ALERTING_REFRESH,
+    HOME_ALERTING_TIMEOUT,
     LOGGER,
     MAINTENANCE_REFRESH_INTERVAL,
     MAX_HOST_DEVICES,
@@ -90,6 +93,7 @@ from .other_homes import (
     with_home_monitors,
     without_incidents,
 )
+from .quiet import carry_key, is_quiet, take_carry
 from .report import CAUSE_SENSORS_GONE
 
 if TYPE_CHECKING:
@@ -102,6 +106,9 @@ ISSUE_METRICS = "metrics_unavailable"
 # A short WatchFor outage is no news: Repairs after this many failed reads in
 # a row (5 minutes apart).
 METRICS_FAILURES_BEFORE_ISSUE = 3
+# 0.7.1 review: the home's urgencies as last read, over a quiet reload (an
+# options save), so WatchFor not answering right after it keeps the colours.
+DATA_ALERTING_CARRY: Final = carry_key("alerting_carry")
 
 
 # Monitor types whose own page reports an expiry: website/API monitors the
@@ -230,11 +237,26 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         self.devices_held = False
         self._expiry_cache: dict[str, tuple[datetime, ExpiryInfo]] = {}
         # 0.7.1: the urgency WatchFor alerts this home's checks with, as last
-        # read (None: never read; the card then colours by the groups'
-        # defaults). An error keeps the last copy.
-        self.home_alerting: HomeAlerting | None = None
+        # read (None: never read, or not readable; the card then colours by
+        # the groups' defaults). An error keeps the last copy, and so does a
+        # quiet reload.
+        self.home_alerting: HomeAlerting | None = take_carry(
+            hass, DATA_ALERTING_CARRY, entry.entry_id
+        )
         self._alerting_read_at: datetime | None = None
         self._alerting_refused_until: datetime | None = None
+        # The read in flight (beside the poll, one at a time).
+        self._alerting_task: asyncio.Task[None] | None = None
+
+    @callback
+    def async_hand_over(self) -> None:
+        """Unloaded in a quiet reload: the next run starts from this copy."""
+        if self.home_alerting is not None and is_quiet(
+            self.hass, self.config_entry.entry_id
+        ):
+            self.hass.data.setdefault(DATA_ALERTING_CARRY, {})[
+                self.config_entry.entry_id
+            ] = self.home_alerting
 
     @callback
     def async_hold_new_devices(self, seconds: float) -> None:
@@ -446,7 +468,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             if incidents is not previous.incidents:
                 data.events = tuple(_diff_incidents(previous.incidents, incidents))
                 self._fire_events(data.events)
-            await self._maybe_read_alerting(now, force=bool(data.events))
+            self._maybe_read_alerting(now, force=self._home_event(data.events))
             return data
 
         self._last_full = now
@@ -532,7 +554,7 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
                 _diff_incidents(mine(previous.incidents), mine(data.incidents))
             )
             self._fire_events(data.events)
-        await self._maybe_read_alerting(now, force=bool(data.events))
+        self._maybe_read_alerting(now, force=self._home_event(data.events))
         self._update_scope_issue(in_scope_total, truncated)
         own = self.own_monitor_ids
         self._remove_stale_devices(
@@ -541,13 +563,26 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
         )
         return data
 
-    async def _maybe_read_alerting(self, now: datetime, *, force: bool) -> None:
+    def _home_event(self, events: Iterable[IncidentEvent]) -> bool:
+        """An incident of this home opened, acknowledged or resolved.
+
+        This home's are on its own monitor: the home itself and each of its
+        checks (by ``check_key``). Never another home's nor a monitor's: a
+        check key alone ("device_health") is every home's.
+        """
+        home = own_home_monitor(self.config_entry.data)
+        return bool(home) and any(e.incident.monitor_id == home for e in events)
+
+    @callback
+    def _maybe_read_alerting(self, now: datetime, *, force: bool) -> None:
         """The urgency WatchFor alerts this home's checks with (0.7.1).
 
         Read at setup, every few minutes and right after an incident event
-        (never at every poll); an urgency changed in WatchFor then colours
-        the card without waiting for an incident. Never a reason to fail the
-        poll: an error keeps the last copy (403/404: not asked for an hour).
+        of this home (at most once a minute); an urgency changed in WatchFor
+        then colours the card without waiting for an incident. Beside the
+        poll, never holding it (0.7.1 review: a 503 held the poll through the
+        client's retries for minutes, just when an incident opened): one read
+        at a time, one attempt, ``HOME_ALERTING_TIMEOUT`` at most.
         """
         home = self.config_entry.data.get(CONF_HOME)
         home_id = str(home.get("id") or "") if isinstance(home, Mapping) else ""
@@ -556,22 +591,43 @@ class WatchForCoordinator(DataUpdateCoordinator[WatchForData]):
             and now < self._alerting_refused_until
         ):
             return
-        if (
-            not force
-            and self._alerting_read_at is not None
-            and now - self._alerting_read_at < HOME_ALERTING_REFRESH
+        if self._alerting_task is not None and not self._alerting_task.done():
+            return
+        if self._alerting_read_at is not None and now - self._alerting_read_at < (
+            HOME_ALERTING_FORCE_GAP if force else HOME_ALERTING_REFRESH
         ):
             return
         self._alerting_read_at = now
+        self._alerting_task = self.config_entry.async_create_background_task(
+            self.hass,
+            self._read_alerting(home_id, now),
+            f"{DOMAIN} home alerting",
+        )
+
+    async def _read_alerting(self, home_id: str, now: datetime) -> None:
+        """Read it once; a new copy goes to the card at once.
+
+        Never a reason to fail anything: an error or no answer in time keeps
+        the last copy. 403/404 (a key without the scope, the home gone):
+        nothing to colour by, so the groups' defaults, and not asked for an
+        hour.
+        """
         try:
-            alerting = await self.client.get_home_alerting(home_id)
+            async with asyncio.timeout(HOME_ALERTING_TIMEOUT.total_seconds()):
+                alerting: HomeAlerting | None = await self.client.get_home_alerting(
+                    home_id, retry=False
+                )
         except WatchForForbiddenError, WatchForNotFoundError:
             self._alerting_refused_until = now + HOMES_REFUSED_RETRY
+            alerting = None
+        except (WatchForError, TimeoutError) as err:
+            LOGGER.debug(
+                "Home alerting not read, keeping the last copy: %s",
+                err if isinstance(err, WatchForError) else "no answer in time",
+            )
             return
-        except WatchForError as err:
-            LOGGER.debug("Home alerting not read, keeping the last copy: %s", err)
-            return
-        self._alerting_refused_until = None
+        else:
+            self._alerting_refused_until = None
         if alerting != self.home_alerting:
             self.home_alerting = alerting
             # The card's colours follow at once (monitor data may be unchanged).

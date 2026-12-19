@@ -30,6 +30,7 @@ import { markResolved, pinned, togglePin } from "./viewstate";
 import { heldWordFor } from "./watch-names";
 import { alertsOffStrings, renderAlertsOffNote, showsAlertsOff } from "./alerts-off";
 import { okMark, statusWords } from "./status-words";
+import { showDialog } from "./open-dialogs";
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
 export interface WatchIncidents {
@@ -195,7 +196,7 @@ export class WatchforDetail extends LitElement {
     }
     void this.updateComplete.then(() => {
       const d = this.renderRoot.querySelector("dialog");
-      if (d && !d.open) d.showModal();
+      showDialog(d);
     });
   }
 

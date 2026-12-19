@@ -16,6 +16,7 @@ import { icon, ICONS } from "./icons";
 import { baseStyles } from "./styles";
 import { TidyRow, tidyRowStyles } from "./tidy-row";
 import type { HomeAssistant, WfEntry } from "./types";
+import { showDialog } from "./open-dialogs";
 
 // 0.7.1: the lines' parts are shared with a WatchFor server's charts (host-chart.ts).
 export { linePath, peakOf, statPoints, type StatPoint };
@@ -68,7 +69,7 @@ export class WatchforHostDialog extends LitElement {
     void this._load();
     void this.updateComplete.then(() => {
       const d = this.renderRoot.querySelector("dialog");
-      if (d && !d.open) d.showModal();
+      showDialog(d);
     });
   }
 

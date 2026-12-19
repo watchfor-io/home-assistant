@@ -97,4 +97,18 @@ describe("a watch's name", () => {
     expect(clientErrors(d(`  ${"n ".repeat(40)}  `)).name).toBeUndefined();
     expect(clientErrors(d("   ")).name).toBe("name_required");
   });
+  it("0.7.1 review: a longer name stored before the limit never blocks saving the rest; edited, it is refused", () => {
+    const long = `${"Kitchen fridge door ".repeat(5)}left open`;
+    expect(long.length).toBeGreaterThan(NAME_MAX);
+    const stored = d(long);
+    // Another setting changed, the name kept (runs of spaces as the integration counts them).
+    expect(clientErrors({ ...stored, forMinutes: "15" }, stored).name).toBeUndefined();
+    expect(clientErrors({ ...stored, name: `  ${long}  ` }, stored).name).toBeUndefined();
+    // The name edited, still over 80: refused; shortened: fine.
+    expect(clientErrors({ ...stored, name: `${long}!` }, stored).name).toBe("too_long");
+    expect(clientErrors({ ...stored, name: "Kitchen fridge door left open" }, stored).name).toBeUndefined();
+    // No stored watch to compare with: the limit as before.
+    expect(clientErrors(stored).name).toBe("too_long");
+    expect(clientErrors(stored, null).name).toBe("too_long");
+  });
 });

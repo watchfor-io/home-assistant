@@ -15,6 +15,7 @@ from custom_components.watchfor.watch_edit import (
     attribute_error,
     check_watch,
     editable,
+    name_error,
     stored_watch,
     target_error,
 )
@@ -482,6 +483,90 @@ async def test_a_long_name_is_refused_on_both_paths(
         },
     )
     assert result["step_id"] == "watch_details"
+
+
+# A name stored before 0.7.1 refused names over 80 (Configure kept any length).
+LONG_NAME = "Freezer in the garage, the big chest one by the bikes, too warm for over 20 minutes"
+
+
+def test_a_stored_long_name_is_kept() -> None:
+    """0.7.1 review: only a new or edited name over 80 is refused."""
+    assert len(LONG_NAME) > 80
+    fields = {**BASE, "name": LONG_NAME}
+    assert check_watch(fields)[1] == {"name": "too_long"}
+    # Kept as stored (spaces as counted): its other settings save.
+    cleaned, errors = check_watch({**fields, "value": "-10"}, stored_name=LONG_NAME)
+    assert errors == {}
+    assert cleaned["name"] == LONG_NAME
+    assert (
+        check_watch({**fields, "name": f"  {LONG_NAME} "}, stored_name=LONG_NAME)[1]
+        == {}
+    )
+    # Edited and still over 80: refused; shortened: fine.
+    assert check_watch({**fields, "name": f"{LONG_NAME}!"}, stored_name=LONG_NAME)[
+        1
+    ] == {"name": "too_long"}
+    assert check_watch({**fields, "name": "Freezer"}, stored_name=LONG_NAME)[1] == {}
+    assert name_error(LONG_NAME, LONG_NAME) == ""
+    assert name_error(LONG_NAME, "Freezer") == "too_long"
+
+
+async def test_a_stored_long_name_never_blocks_a_save(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The dashboard and Configure save its other settings; a long edit is refused."""
+    from .test_options_flow import _configure, _open  # noqa: PLC0415
+
+    options = entry_options()
+    options[CONF_WATCHES] = [{**options[CONF_WATCHES][0], "name": LONG_NAME}]
+    entry = await setup_entry(hass, make_config_entry(options=options))
+    client = await hass_ws_client(hass)
+    saved = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": WATCH_ID,
+            "watch": {"name": LONG_NAME, "value": "-10"},
+        },
+    )
+    assert saved["result"]["saved"] is True
+    await hass.async_block_till_done()
+    stored = entry.options[CONF_WATCHES][0]
+    assert (stored["name"], stored["value"]) == (LONG_NAME, "-10")
+    refused = await _ws(
+        client,
+        {
+            "type": "watchfor/watches/update",
+            "watch_id": WATCH_ID,
+            "watch": {"name": f"{LONG_NAME} (garage)"},
+        },
+    )
+    assert refused["result"] == {"saved": False, "errors": {"name": "too_long"}}
+
+    # Configure › Manage watches › Edit: the stored name passes; a longer one not.
+    result = await _open(hass, entry, "manage_watches")
+    result = await _configure(hass, result, {"watch": WATCH_ID, "action": "edit"})
+    target = {"entity_id": ["sensor.freezer_temperature"]}
+    result = await _configure(
+        hass,
+        result,
+        {"name": f"{LONG_NAME}!", "target": target, "condition": "above"},
+    )
+    assert (result["step_id"], result["errors"]) == ("add_watch", {"name": "too_long"})
+    result = await _configure(
+        hass, result, {"name": LONG_NAME, "target": target, "condition": "above"}
+    )
+    assert result["step_id"] == "watch_details"
+    # Adding a watch: a long name is new, refused as before.
+    result = await _open(hass, entry, "add_watch")
+    result = await _configure(
+        hass, result, {"name": LONG_NAME, "target": target, "condition": "above"}
+    )
+    assert (result["step_id"], result["errors"]) == ("add_watch", {"name": "too_long"})
 
 
 async def test_configure_says_where_urgency_is_set(

@@ -341,14 +341,21 @@ export function draftDirty(d: WatchDraft, base: WatchDraft): boolean {
 
 const DEADLINE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** The checks made before sending (the integration checks everything again): field → error code. */
-export function clientErrors(d: WatchDraft): Record<string, EditorErrorCode> {
+/** Spaces as the integration counts them (runs of spaces are one, none at the ends). */
+const words = (text: string): string => text.split(/\s+/).filter(Boolean).join(" ");
+
+/**
+ * The checks made before sending (the integration checks everything again): field → error code. `base`: the watch as
+ * stored; its name kept as it is passes whatever its length (0.7.1 review: a longer name from before the limit blocked
+ * saving its other settings), as the integration does.
+ */
+export function clientErrors(d: WatchDraft, base?: WatchDraft | null): Record<string, EditorErrorCode> {
   const f = editorFields(d.condition, d.trigger);
   const out: Record<string, EditorErrorCode> = {};
-  const name = d.name.split(/\s+/).filter(Boolean).join(" ");
+  const name = words(d.name);
   if (!name) out.name = "name_required";
   // QA 0.7.1: as the integration checks it (it used to cut a longer one to 80 and save it).
-  else if (name.length > NAME_MAX) out.name = "too_long";
+  else if (name.length > NAME_MAX && !(base && name === words(base.name))) out.name = "too_long";
   const hasTarget = d.entities.length > 0 || Object.values(d.target).some((l) => (l?.length ?? 0) > 0) || !!d.integration.trim();
   if (f.targetRequired && !hasTarget) out.target = "target_required";
   if (f.value === "number") {

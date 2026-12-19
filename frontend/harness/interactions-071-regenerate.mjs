@@ -1,6 +1,7 @@
 // QA 0.7.1 (real HA): Home Assistant regenerates a strategy dashboard on every entity registry change, every card new,
 // so an open WatchFor dialog vanished whenever an entity was renamed or added (a watch renamed in the editor, or any
-// entity in another tab). The strategy's shouldRegenerate keeps the dashboard unless its layout or language changes.
+// entity in another tab). The strategy's shouldRegenerate keeps the dashboard unless its layout or language changes
+// (a new layout waits while a WatchFor dialog is open).
 // Here, as Home Assistant's panel does (harness.js): each dialog open, an entity registry change; the dialog stays, the
 // cards are the same elements, the focus where it was. A language change still rebuilds; an HA without the hook
 // (?nohook=1) rebuilds as before, without errors.
@@ -118,6 +119,67 @@ for (const d of DIALOGS) {
   }
   const after = await deepActive(pg);
   check("…Escape closes it, the focus back on the page (not on nothing)", !(await isOpen(dlg)) && after !== "none" && !after.startsWith("BODY"), after);
+  await pg.close();
+}
+
+// ---------------------------------------------------------------- 0.7.1 review: the report after the registry change
+// The first server's entities reach the registry before WatchFor's report with the server: that registry change finds
+// the layout unchanged. The report is asked about at Home Assistant's next change (any state), and a new layout waits
+// while a WatchFor dialog is open.
+const stateChange = async (pg) => {
+  await pg.evaluate(() => window.__hassChanged({ states: { ...[...window.__wf.hassCache.values()][0].hass.states } }));
+  await pg.waitForTimeout(600);
+};
+const addServers = async (pg) => {
+  await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.addServers());
+  await pg.waitForTimeout(300);
+};
+const serversShown = (pg) => pg.locator("watchfor-panel-card ul.hlist").count();
+{
+  const pg = await open("variant=nohosts");
+  check("review: no server yet, no Servers section", (await serversShown(pg)) === 0);
+  await renameElsewhere(pg);
+  check("…the registry change first: nothing rebuilt (the report still has no server)", (await regenerated(pg)) === 0);
+  await addServers(pg);
+  check("…the report with the server lands: nothing yet (Home Assistant asks at its next change)", (await regenerated(pg)) === 0 && (await serversShown(pg)) === 0);
+  await stateChange(pg);
+  check("…the next change (any state): rebuilt once, the Servers section there", (await regenerated(pg)) === 1 && (await serversShown(pg)) >= 1, `regenerated ${await regenerated(pg)}`);
+  await stateChange(pg);
+  check("…and quiet after that", (await regenerated(pg)) === 1);
+  await pg.close();
+}
+{
+  const pg = await open("variant=nohosts");
+  const wcard = pg.locator("watchfor-panel-card").filter({ has: pg.locator("button.wtile") }).first();
+  await wcard.locator("button.wtile", { hasText: "Water leak" }).first().click();
+  await pg.waitForTimeout(500);
+  const dlg = wcard.locator("watchfor-detail dialog");
+  check("review, a dialog open: a watch's details", await isOpen(dlg));
+  await renameElsewhere(pg);
+  await addServers(pg);
+  await stateChange(pg);
+  await stateChange(pg);
+  check("…registry, report, two changes: the dialog stays, nothing rebuilt", (await isOpen(dlg)) && (await regenerated(pg)) === 0 && (await sameCards(pg)), `regenerated ${await regenerated(pg)}`);
+  await pg.keyboard.press("Escape");
+  await pg.waitForTimeout(400);
+  check("…closed", !(await isOpen(dlg)));
+  await stateChange(pg);
+  check("…the next change after it is closed: rebuilt once, the Servers section there", (await regenerated(pg)) === 1 && (await serversShown(pg)) >= 1, `regenerated ${await regenerated(pg)}`);
+  await pg.close();
+}
+{
+  // The first server's registry change and report together (the report first), the editor open: it waits too.
+  const pg = await open("variant=nohosts");
+  const wcard = pg.locator("watchfor-panel-card").filter({ has: pg.locator("button.wtile") }).first();
+  await wcard.locator("button.wtile", { hasText: "Water leak" }).first().click();
+  await pg.waitForTimeout(500);
+  await wcard.locator("watchfor-detail").getByRole("button", { name: "Edit this watch" }).click();
+  await pg.waitForTimeout(400);
+  const editor = wcard.locator("watchfor-settings dialog");
+  await wcard.locator("watchfor-watch-editor #we-name").fill("Water leak (typing");
+  await addServers(pg);
+  await renameElsewhere(pg);
+  check("review: the editor open, the report then the registry: it stays, what was typed kept, nothing rebuilt", (await isOpen(editor)) && (await wcard.locator("watchfor-watch-editor #we-name").inputValue()) === "Water leak (typing" && (await regenerated(pg)) === 0);
   await pg.close();
 }
 

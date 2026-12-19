@@ -25,6 +25,7 @@ import type { WatchGetResult } from "./watch-edit";
 import type { WatchforWatchEditor } from "./watch-editor";
 import { editorStrings } from "./watch-editor-i18n";
 import { foundText, presetName, suggestionName } from "./watch-names";
+import { showDialog } from "./open-dialogs";
 
 export type SettingsSection = "menu" | "device_health" | "monitors" | "system_health" | "watches" | "add_watch" | "host" | "edit_watch";
 
@@ -295,7 +296,7 @@ export class WatchforSettings extends LitElement {
       await this._loadWatch();
       await this.updateComplete;
       const d = this.renderRoot.querySelector("dialog");
-      if (d && !d.open) d.showModal();
+      showDialog(d);
       this._focusBody();
       return;
     }
@@ -311,7 +312,7 @@ export class WatchforSettings extends LitElement {
     if (section === "watches" || section === "add_watch") void this._loadCatalog();
     await this.updateComplete;
     const d = this.renderRoot.querySelector("dialog");
-    if (d && !d.open) d.showModal();
+    showDialog(d);
     const row = focus ? this.renderRoot.querySelector<HTMLElement>(".ex.focused") : null;
     if (row) {
       row.scrollIntoView({ block: "nearest" });

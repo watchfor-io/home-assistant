@@ -231,7 +231,7 @@ export class WatchforWatchEditor extends LitElement {
   /** A field left: its own light check (a number, the time), said under it. */
   private _check(field: string): void {
     if (!this._draft || !CHECK_ON_CHANGE.has(field)) return;
-    const code = clientErrors(this._draft)[field];
+    const code = clientErrors(this._draft, this._base)[field];
     if (code) this._errors = { ...this._errors, [field]: code };
   }
 
@@ -272,7 +272,7 @@ export class WatchforWatchEditor extends LitElement {
     const d = this._draft;
     if (!d || !this._base || this._busy || !this._editable) return false;
     const f = editorFields(d.condition, d.trigger);
-    const local = clientErrors(d);
+    const local = clientErrors(d, this._base);
     if (Object.keys(local).length) {
       this._errors = local;
       this._failure = "";

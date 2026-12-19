@@ -102,6 +102,7 @@ from .home import (
     HomeChannel,
     async_ensure_home_pinger,
     async_get_home_pinger,
+    device_health_failing,
     is_private,
     watchfor_alerts_off,
     watchfor_severity,
@@ -209,6 +210,14 @@ def _spec_of(runner: Runner) -> WatchSpec | None:
     """A watch of your own's spec (None for a built-in one)."""
     evaluator = runner.evaluator
     return evaluator.spec if isinstance(evaluator, CustomEvaluator) else None
+
+
+def _failing(runner: Runner) -> tuple[str, ...]:
+    """Device health's failing checks, once judged (else none: all of them count)."""
+    evaluator = runner.evaluator
+    if runner.result is None or not isinstance(evaluator, DeviceHealthEvaluator):
+        return ()
+    return device_health_failing(evaluator.split)
 
 
 @dataclass(slots=True)
@@ -1232,7 +1241,11 @@ class HeartbeatManager:
         default until then, or when WatchFor can't be read).
         """
         return watchfor_severity(
-            self.hass, runner.key, _spec_of(runner), self._home_alerting()
+            self.hass,
+            runner.key,
+            _spec_of(runner),
+            self._home_alerting(),
+            _failing(runner),
         )
 
     def _home_alerting(self) -> HomeAlerting | None:
@@ -1285,6 +1298,7 @@ class HeartbeatManager:
                             runner.key,
                             _spec_of(runner),
                             self._home_alerting(),
+                            _failing(runner),
                         )
                         else {}
                     ),

@@ -609,9 +609,11 @@ export function ownerEntries(variant = "") {
     // on it. The hero said "1 problem: Door or window left open — 1 problem (incident open)".
     // -acked: someone is on it; -two: and a second door.
     const two = variant === "door-open-two";
-    const hall = { kind: "entity", ok: false, name: "Hall door Contact", since: iso(t - 9 * MIN), state: "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" };
+    // 0.7.1 review: ?sensor=eBike lock, the sensor's name as its user wrote it (it must never get a capital).
+    const sensor = (typeof location !== "undefined" && new URLSearchParams(location.search).get("sensor")) || "Hall door Contact";
+    const hall = { kind: "entity", ok: false, name: sensor, since: iso(t - 9 * MIN), state: "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" };
     const back = { ...hall, name: "Back door Contact", since: iso(t - 4 * MIN), entity_id: "binary_sensor.back_door_contact" };
-    const reason = two ? "Hall door Contact: open · Back door Contact: open" : "Hall door Contact: open";
+    const reason = two ? `${sensor}: open · Back door Contact: open` : `${sensor}: open`;
     const acked = variant === "door-open-acked";
     incidents = [
       { id: 5120, monitor_id: "home", monitor_name: "Maple Street", title: "Door or window left open", rule_name: "Door or window left open", check_key: "door", acknowledged: acked, severity: "critical", started_at: iso(t - 9 * MIN), reason, url: "https://watchfor.io/dashboard/organization/incidents/5120" },
@@ -1520,6 +1522,12 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   const listeners = new Set();
   // Tests: a report now, as it is (a periodic one: nothing changed yet).
   state.report = () => {
+    entries = JSON.parse(JSON.stringify(entries));
+    listeners.forEach((l) => l());
+  };
+  // 0.7.1 review: the first WatchFor servers, in a report that lands after the registry change they came with.
+  state.addServers = () => {
+    for (const e of entries) e.hosts = serverHosts(now());
     entries = JSON.parse(JSON.stringify(entries));
     listeners.forEach((l) => l());
   };

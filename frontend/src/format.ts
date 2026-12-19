@@ -165,9 +165,19 @@ export function absoluteTime(
   }
 }
 
-/** "checking after restart" → "Checking after restart" (the first letter, in the text's language). */
+/**
+ * "iPhone", "eBike", "macOS": a first word that starts small and has a capital after it is a name, kept as it is (our
+ * own words never start like that; 0.7.1 review).
+ */
+export function startsWithMixedCase(text: string): boolean {
+  const first = text.split(/[\s:·,—–]/u, 1)[0] ?? "";
+  return /^\p{Ll}/u.test(first) && /\p{Lu}/u.test(first.slice(1));
+}
+
+/** "checking after restart" → "Checking after restart" (the first letter, in the text's language); "iPhone" stays. */
 export function capitalize(text: string): string {
-  return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
+  if (!text || startsWithMixedCase(text)) return text;
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
 /** "19:42" (today), else "Dec 19, 19:42": a time in the user's time format (0.6.5: when a watch is judged). */

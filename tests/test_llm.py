@@ -117,6 +117,7 @@ async def test_status_tool(
         "kind": "preset",
         "state": alive["state"],
         "severity": "critical",
+        "alerts_off": False,
         "problems": 0,
         "untrusted_text": {
             "name": "Home Assistant online",

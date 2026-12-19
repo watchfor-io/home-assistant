@@ -337,6 +337,8 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
         """Initialize."""
         self._draft: dict[str, Any] = {}
         self._editing: str | None = None
+        # The edited watch's name as stored (kept as it is, never refused).
+        self._stored_name: str | None = None
         # Fixing gone sensors (0.5.0): what is left to go through, and the fixes.
         self.queue: list[tuple[str, str]] = []
         self.fixes: list[Fix] = []
@@ -432,7 +434,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             if code := target_error(target, integration, user_input["condition"]):
                 errors["target"] = code
             # As the dashboard's editor: a longer name is refused, not cut.
-            if code := name_error(str(user_input.get("name") or "")):
+            if code := name_error(str(user_input.get("name") or ""), self._stored_name):
                 errors["name"] = code
             if not errors:
                 self._draft.update(user_input)
@@ -763,6 +765,7 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
             if action == "edit":
                 self._editing = watch["id"]
                 self._draft = dict(watch)
+                self._stored_name = str(watch.get("name") or "")
                 return await self.async_step_add_watch()
             # Removed: its check leaves the home's list (WatchFor keeps its
             # history).

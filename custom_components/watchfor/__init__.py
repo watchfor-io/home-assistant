@@ -230,6 +230,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         fresh.discard(entry.unique_id)
         coordinator.async_hold_new_devices(NEW_DEVICE_HOLD_SECONDS)
     await coordinator.async_config_entry_first_refresh()
+    # 0.7.1 review: a quiet reload goes on from the urgencies last read.
+    entry.async_on_unload(coordinator.async_hand_over)
 
     heartbeats = HeartbeatManager(
         hass, entry, client, can_write=can_write or home_only, home_only=home_only

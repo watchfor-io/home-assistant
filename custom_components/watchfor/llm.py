@@ -260,6 +260,8 @@ def _watch(watch: Mapping[str, Any]) -> JsonObjectType:
         "kind": tool_enum(watch.get("kind"), WATCH_KINDS),
         "state": tool_enum(watch.get("state"), WATCH_STATES),
         "severity": tool_enum(watch.get("severity"), SEVERITIES),
+        # 0.7.1 review: its checks turned off in WatchFor (no alert for it).
+        "alerts_off": watch.get("alerts_off") is True,
         "problems": int(watch.get("problems") or 0),
         UNTRUSTED: {
             "name": tool_text(watch.get("name")),
@@ -365,7 +367,9 @@ class StatusTool(llm.Tool):
         "Overall WatchFor status: counts of monitors up/down, monitors with "
         "problems, open incidents and Home Assistant's own watches. Answer "
         "with the summary's words (it says 'all 36 monitors are up', 'no open "
-        "incidents'): never read out a bare zero." + DATA_NOTE
+        "incidents'): never read out a bare zero. A watch's severity is how "
+        "WatchFor alerts on its problem; alerts_off: WatchFor sends no alert "
+        "for it (turned off there)." + DATA_NOTE
     )
     parameters = probatio.Schema({})
     annotations = llm.ToolAnnotations(

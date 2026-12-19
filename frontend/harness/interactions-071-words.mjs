@@ -109,8 +109,14 @@ for (const lang of ["en", "lt", "de"]) {
   await pg.close();
   const bad = await open("view=v2&scenario=owner");
   const badTiles = (await bad.locator("watchfor-panel-card").first().locator(".kpi .k-value").allTextContents()).map((x) => x.trim());
-  check("bad tiles name it: '1 problem', '1 needs attention', '1 open' (never a bare '1')", badTiles.includes("1 problem") && badTiles.includes("1 needs attention") && badTiles.includes("1 open"), badTiles.join(" · "));
+  // The owner's Freezer: WatchFor alerts on it as a warning (its incident), so the tiles say "needs attention".
+  check("bad tiles name it: '1 needs attention', '1 open' (never a bare '1')", badTiles.includes("1 needs attention") && badTiles.includes("1 open") && !badTiles.some((x) => /^\d+$/.test(x)), badTiles.join(" · "));
   await bad.close();
+  // A critical one (a wet leak sensor, its incident critical) says "problem".
+  const crit = await open("view=v2&scenario=owner&variant=severity-one-leak");
+  const critTiles = (await crit.locator("watchfor-panel-card").first().locator(".kpi .k-value").allTextContents()).map((x) => x.trim());
+  check("a critical one names it: '1 problem' (never a bare '1')", critTiles.includes("1 problem") && !critTiles.some((x) => /^\d+$/.test(x)), critTiles.join(" · "));
+  await crit.close();
   const none = await open("view=v2&scenario=owner&variant=allok&servers=nodata&host=first");
   const noTiles = (await none.locator("watchfor-panel-card").first().locator(".kpi .k-value").allTextContents()).map((x) => x.trim());
   check("no data: 'No report yet' (Servers, Host), never '0 online' or '—'", noTiles.filter((x) => x === "No report yet").length === 2, noTiles.join(" · "));
@@ -287,6 +293,33 @@ for (const [lang, word] of [
   const inc = hh.locator("watchfor-detail .winc li.inc").first();
   const sev = inc.locator(".sev");
   check(`devhealth/${lang}: an info incident reads '${word}', amber, never Warning`, (await tx(sev.locator(".visually-hidden"))).startsWith(word) && (await sev.getAttribute("title")) === word && ((await sev.getAttribute("class")) ?? "").includes("tone-warning"), `${await sev.getAttribute("title")}`);
+  await pg.close();
+}
+// 0.7.1 review: a capital at the start of a row or a tile changed a user's own name ("iPhone" → "IPhone"). A sensor
+// called "eBike lock": the hero, its Needs attention row, its incident's row and its tile say "eBike lock: open".
+for (const lang of ["en", "lt", "de"]) {
+  const pg = await open(`view=v2&scenario=owner&variant=door-open&sensor=${encodeURIComponent("eBike lock")}&lang=${lang}`);
+  const got = await pg.evaluate(() => {
+    const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
+    const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
+    const tile = all(`.wtile[data-watch="${window.__wf.statusId("door")}"]`)[0];
+    const name = txt(tile?.querySelector(".wn"));
+    const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+    return {
+      name,
+      hero: txt(roots[0].querySelector(".headline")),
+      row: txt(li?.querySelector(".att-sum")),
+      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+      tile: txt(tile?.querySelector(".ws")),
+    };
+  });
+  const said = "eBike lock: open";
+  check(`names/${lang}: the hero says the sensor's name as written`, got.hero.includes(said), got.hero);
+  check(`names/${lang}: …its Needs attention row`, got.row.startsWith(said), got.row);
+  check(`names/${lang}: …its incident's row`, got.why.length > 0 && got.why.every((w) => w.startsWith(said)), JSON.stringify(got.why));
+  check(`names/${lang}: …its tile`, got.tile.startsWith(said), got.tile);
+  check(`names/${lang}: never "EBike"`, !Object.values(got).some((v) => JSON.stringify(v).includes("EBike")));
   await pg.close();
 }
 

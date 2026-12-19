@@ -276,6 +276,7 @@ class WatchForClient:
         headers: Mapping[str, str] | None = None,
         with_status: bool = False,
         max_bytes: int = MAX_RESPONSE_BYTES,
+        retries: int | None = None,
     ) -> Any:
         """Send a request with retries and map errors to exceptions.
 
@@ -283,8 +284,10 @@ class WatchForClient:
         WatchFor answers a repeat with the first answer. ``with_status``:
         ``(status, body)`` instead of the body. Redirects are never followed
         (the key goes only to this server); an answer over ``max_bytes`` or
-        a body that is not JSON is a WatchForError.
+        a body that is not JSON is a WatchForError. ``retries``: this call's
+        own (0: one attempt, no waiting); None: the client's.
         """
+        max_retries = self._max_retries if retries is None else retries
         method = method.upper()
         url = f"{self.base_url}{path}"
         attempt = 0
@@ -333,7 +336,7 @@ class WatchForClient:
                     retry_after = _retry_after(resp)
                     status = resp.status
             except (TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
-                if attempt <= self._max_retries and idempotent:
+                if attempt <= max_retries and idempotent:
                     await asyncio.sleep(self._backoff(attempt, None))
                     continue
                 raise WatchForConnectionError(
@@ -343,7 +346,7 @@ class WatchForClient:
             may_retry = status in SAFE_RETRY_STATUSES or (
                 status in RETRY_STATUSES and idempotent
             )
-            if may_retry and attempt <= self._max_retries:
+            if may_retry and attempt <= max_retries:
                 wait = self._backoff(attempt, retry_after)
                 if wait <= self._max_retry_wait:
                     _LOGGER.debug(
@@ -867,10 +870,20 @@ class WatchForClient:
             await self.request("GET", f"/homes/{quote(home_id, safe='')}/alert-route")
         )
 
-    async def get_home_alerting(self, home_id: str) -> HomeAlerting:
-        """The urgency WatchFor alerts with, per check (``GET …/alerting``)."""
+    async def get_home_alerting(
+        self, home_id: str, *, retry: bool = True
+    ) -> HomeAlerting:
+        """The urgency WatchFor alerts with, per check (``GET …/alerting``).
+
+        ``retry=False``: one attempt (a caller that reads it again later
+        anyway, and must not wait through the retries).
+        """
         return HomeAlerting.from_api(
-            await self.request("GET", f"/homes/{quote(home_id, safe='')}/alerting")
+            await self.request(
+                "GET",
+                f"/homes/{quote(home_id, safe='')}/alerting",
+                retries=None if retry else 0,
+            )
         )
 
     async def start_home_alert_route(self, home_id: str, kind: str) -> JsonDict:

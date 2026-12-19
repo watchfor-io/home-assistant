@@ -104,9 +104,17 @@ def _too_long(value: str, limit: int = TEXT_MAX) -> bool:
     return len(value) > limit
 
 
-def name_error(name: str) -> str:
-    """A watch's name over NAME_MAX: "too_long" (the editor and Configure alike)."""
-    return "too_long" if _too_long(" ".join(name.split()), NAME_MAX) else ""
+def name_error(name: str, stored: str | None = None) -> str:
+    """A watch's name over NAME_MAX: "too_long" (the editor and Configure alike).
+
+    Only a new or changed name: the one the watch is stored with passes
+    whatever its length (0.7.1 review: a longer name from before the limit
+    blocked saving its other settings).
+    """
+    name = " ".join(name.split())
+    if stored is not None and name == " ".join(stored.split()):
+        return ""
+    return "too_long" if _too_long(name, NAME_MAX) else ""
 
 
 def _target_size_error(raw: object) -> str:
@@ -140,18 +148,22 @@ def clean_target(raw: object) -> dict[str, list[str]]:
     return target
 
 
-def check_watch(fields: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+def check_watch(
+    fields: Mapping[str, Any], *, stored_name: str | None = None
+) -> tuple[dict[str, Any], dict[str, str]]:
     """A custom watch's settings as they are kept, and what is wrong.
 
-    ``fields``: the editable settings (``EDITABLE``). Returns the cleaned
-    settings and ``{field: code}`` (empty when it can be saved).
+    ``fields``: the editable settings (``EDITABLE``); ``stored_name``: the
+    name the watch is stored with (kept as it is, it is never refused).
+    Returns the cleaned settings and ``{field: code}`` (empty when it can be
+    saved).
     """
     errors: dict[str, str] = {}
     out: dict[str, Any] = {}
     name = " ".join(str(fields.get("name") or "").split())
     if not name:
         errors["name"] = "name_required"
-    elif code := name_error(name):
+    elif code := name_error(name, stored_name):
         # QA 0.7.1: refused, never cut to fit and saved.
         errors["name"] = code
     out["name"] = name

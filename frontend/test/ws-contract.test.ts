@@ -13,7 +13,8 @@ import { allFields, command, loadContract, stripBackendOnly, tsChecks, unknownRe
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FRONTEND = join(HERE, "..");
 const REAL = join(FRONTEND, "harness/fixtures/real");
-const GEN = join(FRONTEND, "node_modules/.cache/ws-contract");
+// Inside this checkout (never in node_modules, which a worktree may share with another).
+const GEN = join(FRONTEND, ".cache/ws-contract");
 const contract = loadContract();
 
 interface Fixture {

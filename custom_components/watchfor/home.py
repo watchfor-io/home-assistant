@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import partial
@@ -141,6 +141,7 @@ from .watches import (
     PENDING_NOT_IN_HA,
     CustomEvaluator,
     DeviceHealthEvaluator,
+    DeviceSplit,
     WatchResult,
     WatchSpec,
     explicit_entities,
@@ -372,18 +373,22 @@ def watchfor_severity(
     key: str,
     spec: WatchSpec | None,
     alerting: HomeAlerting | None = None,
+    failing: Collection[str] = (),
 ) -> str:
     """How WatchFor alerts on a watch's problem (QA 0.7.1: one severity).
 
     The urgency WatchFor alerts its check with (``GET /homes/{id}/alerting``:
     the check's own, else its row's), as last read; never read (or not
     there), its group's default: the home itself and Safety critical, the
-    rest a warning. Device health: the worst of its three checks. Never the
-    "How urgent" stored in Home Assistant: WatchFor alerts by what is set
-    there, so a Freezer stored as critical was red on the card and amber in
-    WatchFor. An open incident's own severity wins on the card.
+    rest a warning. Device health: the worst of its failing checks
+    (``failing``: their groups), the worst of all three while none fails
+    (0.7.1 review: one low battery was red because critical batteries are
+    critical). Never the "How urgent" stored in Home Assistant: WatchFor
+    alerts by what is set there, so a Freezer stored as critical was red on
+    the card and amber in WatchFor. An open incident's own severity wins on
+    the card.
     """
-    pairs = _check_pairs(hass, key, spec)
+    pairs = _judged_pairs(hass, key, spec, failing)
     found = {_check_severity(alerting, check, group) for check, group in pairs}
     return next(level for level in SEVERITY_ORDER if level in found)
 
@@ -393,18 +398,46 @@ def watchfor_alerts_off(
     key: str,
     spec: WatchSpec | None,
     alerting: HomeAlerting | None,
+    failing: Collection[str] = (),
 ) -> bool:
-    """Every check of the watch turned off in WatchFor (0.7.1): no alert at all.
+    """WatchFor sends no alert for the watch's problem (0.7.1): its checks off.
 
     As last read (the check's own, else its row's); never read: False (the
-    defaults alert on everything).
+    defaults alert on everything). Device health by its failing checks, as
+    its severity (0.7.1 review: offline devices whose check is off said
+    nothing because the batteries' checks were on); all three while none
+    fails.
     """
     if alerting is None:
         return False
     return not any(
         alerting.checks_enabled.get(check, alerting.rows_enabled.get(group, True))
-        for check, group in _check_pairs(hass, key, spec)
+        for check, group in _judged_pairs(hass, key, spec, failing)
     )
+
+
+def device_health_failing(split: DeviceSplit) -> tuple[str, ...]:
+    """Device health's failing checks, by group: offline, low or critical batteries.
+
+    As the home's report fails them (``_device_checks``).
+    """
+    return tuple(
+        group
+        for group, problems in (
+            (GROUP_DEVICES_OFFLINE, split.offline),
+            (GROUP_BATTERIES_LOW, split.low),
+            (GROUP_BATTERIES_CRITICAL, split.critical),
+        )
+        if problems
+    )
+
+
+def _judged_pairs(
+    hass: HomeAssistant, key: str, spec: WatchSpec | None, failing: Collection[str]
+) -> list[tuple[str, str]]:
+    """The checks a watch's problem is judged by: the failing ones, else all."""
+    pairs = _check_pairs(hass, key, spec)
+    return [pair for pair in pairs if pair[1] in failing] or pairs
 
 
 def _check_pairs(

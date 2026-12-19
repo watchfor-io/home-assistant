@@ -370,7 +370,9 @@ def ws_update(
         )
         return
     fields = {k: v for k, v in msg["watch"].items() if k in EDITABLE}
-    cleaned, errors = check_watch({**editable(watch), **fields})
+    cleaned, errors = check_watch(
+        {**editable(watch), **fields}, stored_name=str(watch.get("name") or "")
+    )
     if errors:
         connection.send_result(msg["id"], {"saved": False, "errors": errors})
         return
