@@ -4,7 +4,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
-## 0.7.2 — unreleased
+## 0.7.2 — 2026-12-20
 
 ### Added
 
