@@ -148,7 +148,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   meanwhile is fine at once, with no last problem from before. Before,
   turning the watch on could send a 0-second incident like "Zigbee2MQTT
   Bridge offline (since 08:08)". A ZHA that is still down stays counted
-  when you switch from one watch to the other.
+  when you switch from one watch to the other, or turn one off and on again
+  across a restart: "ZHA offline (since 12:00)" at once, never "Waiting for
+  the Zigbee coordinator to start" or "Nothing to check" for as long as it's
+  down.
 - The Zigbee coordinator watch with every coordinator left out says "No
   coordinator selected" and tells WatchFor all is well, so an open
   incident closes, instead of "No Zigbee coordinator found" and a failing

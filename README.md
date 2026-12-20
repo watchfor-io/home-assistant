@@ -754,17 +754,20 @@ yourself by hand.
 - The Zigbee coordinator watch counts a ZHA entry only after it ran once
   since Home Assistant started (an entry that never loads is usually a
   leftover after moving the radio to Zigbee2MQTT), or once it saw ZHA go
-  and ZHA hasn't run since. It keeps that across restarts until ZHA runs
-  again, you leave ZHA out of the watch or you turn the watch off, so a
-  leftover the watch once saw go stays reported until then. System health
-  still reports it. Device health keeps its own such record of a ZHA it
-  reports while it watches ZHA's devices (also once ZHA is left out of the
-  Zigbee watch), until ZHA runs again or you turn Device health off. A
-  watch turned back on judges each coordinator from what it reads, never
-  from that record. Device health and your watches hold
-  ZHA's devices and sensors on the same rule, so a radio unplugged while
-  Home Assistant was off (never seen going) is reported as ZHA failing to
-  start, not held.
+  and ZHA hasn't run since. It keeps that across restarts, also while the
+  watch is off, until ZHA runs again or is removed, or you leave ZHA out of
+  the watch, so a leftover the watch once saw go stays reported until then.
+  System health still reports it. Device health keeps its own such record of
+  a ZHA it reports while it watches ZHA's devices (also once ZHA is left out
+  of the Zigbee watch, or Device health is off), until ZHA runs again. A
+  watch turned back on judges every other coordinator from what it reads.
+  Turned on for the first time while ZHA hasn't run since Home Assistant
+  started, the Zigbee watch says "Waiting for the Zigbee coordinator to
+  start" until ZHA runs: it can't tell a radio away from a leftover (System
+  health, when on, reports ZHA failing to start). Device health and your
+  watches hold ZHA's devices and sensors on the same rule, so a radio
+  unplugged while Home Assistant was off (never seen going) is reported as
+  ZHA failing to start, not held.
 - Added from a link (not yet in the Marketplace catalog), the repository page
   shows a placeholder icon until it is installed: before installing, Home
   Assistant only knows icons of catalog integrations. Once installed the icon

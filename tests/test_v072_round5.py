@@ -197,7 +197,11 @@ async def test_turned_off_forgets_what_was_down(
     freezer: FrozenDateTimeFactory,
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
-    """Off: the Zigbee watch's and Device health's own records go."""
+    """Off: the Zigbee watch's and Device health's own records go.
+
+    Round 7: but a ZHA still down stays (after a restart nothing else
+    remembers that it ran); once it runs again, it goes too.
+    """
     zha = make_entry("zha")
     lamp = zha_sensor(hass, zha, "Hall lamp")
     hass.states.async_set(lamp, "on")
@@ -217,6 +221,15 @@ async def test_turned_off_forgets_what_was_down(
             watch.evaluate(NOW + timedelta(minutes=minutes))
     assert set(zigbee.memory.data["down_since"]) == {key}
     assert set(health.memory.data["zha_down"]) == {key}
+    assert zigbee.forget_down() == {key}
+    assert set(zigbee.memory.data["down_since"]) == {key}
+    assert health.forget_down() == {key}
+    assert set(health.memory.data["down_since"]) == {key}
+    assert set(health.memory.data["zha_down"]) == {key}
+    assert set(health.memory.data["failing"]) == {zha.entry_id}
+    for record in ("offline", "held"):
+        assert not health.memory.data.get(record), record
+    zha.mock_state(hass, ConfigEntryState.LOADED)
     assert zigbee.forget_down() == {key}
     assert zigbee.memory.data["down_since"] == {}
     assert health.forget_down() == {key}

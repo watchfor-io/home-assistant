@@ -1087,9 +1087,12 @@ class HomeChannel:
         keys = set(self._defs())
         # 0.7.2 review (round 6): a watch turned on just now starts without
         # the history it had before it was off (never its old problem time,
-        # nor a last problem that ended while it was off).
-        checks = key_map(self.entry.options)
-        fresh = {checks.get(key, key) for key in self.manager.fresh_keys}
+        # nor a last problem that ended while it was off). Round 7: every
+        # check of it (Device health: its battery checks too).
+        checks = self.check_keys()
+        fresh = {
+            check for key in self.manager.fresh_keys for check in checks.get(key, [key])
+        }
         stored = await self._store.async_load() or {}
         dropped = False
         for key, raw in (stored.get("tracks") or {}).items():

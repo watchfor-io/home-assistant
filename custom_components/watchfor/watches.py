@@ -148,6 +148,7 @@ from .zigbee import (
     coordinator_status,
     note_zha_down,
     zha_ran,
+    zha_still_down,
 )
 
 # Domains whose entities represent physical devices for "device health".
@@ -204,6 +205,19 @@ DOWN_RECORDS: Final = ("down_since", "zha_down", "failing", "offline", "held")
 INTEGRATION_LOADED_KEEP: Final = timedelta(days=90)
 # A leftover's devices the card gets ("Open device").
 MAX_LONG_OFFLINE_DEVICES: Final = 20
+
+
+def zha_still_down_in(hass: HomeAssistant, raw: object) -> dict[str, Any]:
+    """The ZHA coordinators of a saved "down" record still down now (0.7.2 review, round 7).
+
+    A watch turned off, or on again, forgets what it kept as down but these:
+    after a restart nothing else remembers that such a ZHA ran.
+    """
+    return {
+        key: at
+        for key, at in (raw.items() if isinstance(raw, dict) else ())
+        if isinstance(key, str) and zha_still_down(hass, key)
+    }
 
 
 def _recent_run(at: datetime | None, now: datetime) -> bool:
@@ -581,7 +595,9 @@ class Evaluator(ABC):
     def forget_down(self) -> set[str]:
         """Turned off (0.7.2 QA final): what it kept as down goes.
 
-        Returns the coordinators it had in the shared record of those down.
+        But a ZHA still down (0.7.2 review, round 7): after a restart nothing
+        else remembers that it ran. Returns the coordinators it had in the
+        shared record of those down.
         """
         return set()
 
@@ -1448,20 +1464,51 @@ class DeviceHealthEvaluator(Evaluator):
 
     @override
     def forget_down(self) -> set[str]:
-        noted = set(self.memory.data.get("zha_down") or {})
-        if any(self.memory.data.get(key) for key in DOWN_RECORDS):
+        data = self.memory.data
+        noted = set(data.get("zha_down") or {})
+        if any(data.get(key) for key in DOWN_RECORDS):
+            kept = self._zha_still_down(data)
             for key in DOWN_RECORDS:
-                self.memory.data.pop(key, None)
+                data.pop(key, None)
+            data.update(kept)
             self.memory.save()
         self._down_since.clear()
         return noted
+
+    def _zha_still_down(self, data: dict[str, Any]) -> dict[str, Any]:
+        """A ZHA still down in its records stays (0.7.2 review, round 7).
+
+        Since when it is down and failing: after a restart it is judged as
+        before (its line at once, never "Nothing to check" while it retries).
+        """
+        failing = data.get("failing")
+        return {
+            record: kept
+            for record, kept in (
+                ("down_since", zha_still_down_in(self.hass, data.get("down_since"))),
+                ("zha_down", zha_still_down_in(self.hass, data.get("zha_down"))),
+                (
+                    "failing",
+                    {
+                        entry_id: at
+                        for entry_id, at in (
+                            failing.items() if isinstance(failing, dict) else ()
+                        )
+                        if zha_still_down(self.hass, f"{KIND_ZHA}:{entry_id}")
+                    },
+                ),
+            )
+            if kept
+        }
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
         if self.fresh and any(data.get(key) for key in DOWN_RECORDS):
             # 0.7.2 QA final: turned on just now: what was down, offline or
             # failing is judged from what it reads (and saved without it).
-            data = {k: v for k, v in data.items() if k not in DOWN_RECORDS}
+            # 0.7.2 review (round 7): a ZHA still down stays down since then.
+            kept = self._zha_still_down(data)
+            data = {k: v for k, v in data.items() if k not in DOWN_RECORDS} | kept
             self.memory.save()
         batteries = data.get("batteries")
         binary = data.get("binary")
@@ -3597,11 +3644,14 @@ class ZigbeeEvaluator(Evaluator):
 
         0.7.2 QA final: turned on just now, none: its first verdict is what
         each coordinator says now (one online now is fine at once, one down
-        gets its grace from when its state says it went).
+        gets its grace from when its state says it went). 0.7.2 review (round
+        7): but a ZHA still down keeps its time.
         """
         down = data.get("down_since")
         if self.fresh and down:
-            down = {}
+            # 0.7.2 review (round 7): but a ZHA still down (nothing else
+            # remembers it ran after a restart): down since then.
+            down = zha_still_down_in(self.hass, down)
             self.memory.save()
         self._down_since = {
             str(key): when
@@ -3615,12 +3665,15 @@ class ZigbeeEvaluator(Evaluator):
 
     @override
     def forget_down(self) -> set[str]:
-        noted = set(self._down_since) | set(self.memory.data.get("down_since") or {})
+        before = self.memory.data.get("down_since") or {}
+        down = before | {k: v.isoformat() for k, v in self._down_since.items()}
         self._down_since.clear()
-        if self.memory.data.get("down_since"):
-            self.memory.data["down_since"] = {}
+        # 0.7.2 review (round 7): a ZHA still down stays, for when it's on again.
+        kept = zha_still_down_in(self.hass, down)
+        if before != kept:
+            self.memory.data["down_since"] = kept
             self.memory.save()
-        return noted
+        return set(down)
 
     @override
     def inputs_back(self, now: datetime) -> tuple[int, int] | None:
