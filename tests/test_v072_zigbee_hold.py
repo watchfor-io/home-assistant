@@ -477,7 +477,7 @@ async def test_back_but_still_unavailable_gets_its_own_grace(
     assert checks(home_ping, count)[-1][LEAK]["status"] == "ok"
     evaluator = manager.runners["watch_leak1"].evaluator
     assert isinstance(evaluator, CustomEvaluator)
-    assert evaluator._fresh_after == {}
+    assert evaluator.fresh_after == {}
     await hass.config_entries.async_unload(entry.entry_id)
 
 

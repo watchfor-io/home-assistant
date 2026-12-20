@@ -78,6 +78,15 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   before, and a ZHA with a repair still runs, so its sensors are judged on
   their readings. A restart while ZHA is still away lets its sensors go at
   once, since they went.
+- **Saving a setting while a watch can't check no longer opens a false
+  alarm.** With a Zigbee coordinator away and nothing holding the watches,
+  a save that reloads WatchFor could start a sensor's 15 minutes again and
+  send the watch's own problem at its own severity: a critical "Water leak"
+  incident opened and the "sensors gone" one closed. Each sensor's clock now
+  goes on through a reload or a restart, also its own 15 minutes after its
+  coordinator came back. While a watch is undecided (a sensor that can't
+  report, not for long yet), WatchFor keeps the problem it was told last,
+  its rule and its severity too, never the watch's alarm in its place.
 - Reloading WatchFor no longer makes the Zigbee coordinator watch forget
   that ZHA ran: with the radio still away, it keeps reporting "ZHA isn't
   running" instead of waiting for ZHA to start.

@@ -3974,8 +3974,9 @@ class CustomEvaluator(Evaluator):
         self.hidden: list[str] = []
         # Back from behind it, still unavailable, having gone with it: its
         # "can't report" clock starts here (a grace of its own), never from
-        # when the bridge went.
-        self._fresh_after: dict[str, datetime] = {}
+        # when the bridge went. 0.7.2 QA: the manager keeps it across reloads
+        # and restarts too (a reload never starts that grace again).
+        self.fresh_after: dict[str, datetime] = {}
         # 0.7.2 review: whether an enabled watch reports a coordinator being
         # away (the Zigbee watch, or Device health's line); the manager sets
         # it. Only then are its sensors held: a watch never holds in silence,
@@ -4250,7 +4251,7 @@ class CustomEvaluator(Evaluator):
                         entity_id, state.last_changed
                     )
                     since = min(since, state.last_changed)
-                    if (fresh := self._fresh_after.get(entity_id)) is not None:
+                    if (fresh := self.fresh_after.get(entity_id)) is not None:
                         since = max(since, fresh)
                     self.unavailable_since[entity_id] = since
                 else:
@@ -4372,8 +4373,8 @@ class CustomEvaluator(Evaluator):
             - set(hidden)
         ):
             del self.unavailable_since[entity_id]
-        for entity_id in set(self._fresh_after) - set(cant) - set(quiet) - set(held):
-            del self._fresh_after[entity_id]
+        for entity_id in set(self.fresh_after) - set(cant) - set(quiet) - set(held):
+            del self.fresh_after[entity_id]
         self.cant_report = cant + held
         self.quiet = quiet
         self.held = held
@@ -4622,7 +4623,7 @@ class CustomEvaluator(Evaluator):
                 and now - went <= HELD_MAX
                 and (kept is None or kept >= went - HIDE_TOLERANCE)
             ):
-                self._fresh_after[entity_id] = now
+                self.fresh_after[entity_id] = now
         return {
             entity_id: (key, name) for entity_id, (key, name, _) in view.hidden.items()
         }

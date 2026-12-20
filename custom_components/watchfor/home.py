@@ -902,6 +902,8 @@ class _Track:
     summary: str = ""
     cause: str = ""
     last: LastProblem | None = None
+    # 0.7.2 QA: the problem's severity as sent (a held verdict repeats it).
+    severity: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -912,6 +914,7 @@ class _Track:
             else None,
             "summary": self.summary,
             "cause": self.cause,
+            "severity": self.severity,
             "last": {
                 "at": self.last.at.isoformat(),
                 "cleared_at": self.last.cleared_at.isoformat(),
@@ -936,6 +939,7 @@ class _Track:
             problem_since=dt_util.parse_datetime(str(data.get("problem_since") or "")),
             summary=str(data.get("summary") or ""),
             cause=str(data.get("cause") or ""),
+            severity=str(data.get("severity") or ""),
             last=LastProblem(
                 at=at,
                 cleared_at=cleared,
@@ -2010,6 +2014,12 @@ class HomeChannel:
         ok = result.ok
         if ok is None and result.hold:
             track = self._tracks.get(key)
+            if track is not None and track.status == STATUS_PROBLEM:
+                # 0.7.2 QA: undecided (a sensor that can't report, not for long
+                # yet): the last report stands as it was, its rule too ("sensors
+                # gone" stays that, never the watch's own alarm at its
+                # severity).
+                return [self._last_problem(base, track, severity)]
             ok = (
                 None
                 if track is None or track.status == STATUS_UNKNOWN
@@ -2063,6 +2073,24 @@ class HomeChannel:
                 items=tuple(items),
             )
         ]
+
+    def _last_problem(self, base: Check, track: _Track, severity: str) -> Check:
+        """A watch's last problem as WatchFor was told it, for a held verdict.
+
+        The check as last made (its rows too); after a restart, what the
+        track kept: its words, its cause and its severity.
+        """
+        last = self._latest.get(base.key)
+        if last is not None and last.status == STATUS_PROBLEM:
+            return replace(last, name=base.name, group=base.group, origin=base.origin)
+        return replace(
+            base,
+            status=STATUS_PROBLEM,
+            summary=track.summary,
+            cause=track.cause,
+            severity=track.severity
+            or ("warning" if track.cause == CAUSE_SENSORS_GONE else severity),
+        )
 
     def _device_checks(
         self,
@@ -2325,9 +2353,12 @@ class HomeChannel:
             track.since = now
             changed = True
         if status == STATUS_PROBLEM and (
-            track.summary != check.summary or track.cause != check.cause
+            track.summary != check.summary
+            or track.cause != check.cause
+            or track.severity != check.severity
         ):
             track.summary, track.cause = check.summary, check.cause
+            track.severity = check.severity
             changed = True
         if changed:
             self._save()
