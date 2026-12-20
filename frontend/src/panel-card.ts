@@ -1560,7 +1560,10 @@ export class WatchforPanelCard extends LitElement {
         ? html`<ul class="incs">${rows.map((row) => {
             // 0.7.2: the reason's "(since 22:16)" in the user's time format (display only, never sent anywhere).
             const r = { ...row, reason: profileTimes(row.reason, this._hass?.locale, [row.title ?? "", ...this._names(b)], row.startedAt) };
-            const since = sinceLabel(toMillis(r.startedAt), this._now, t, this._lang, this._h12);
+            // 0.7.2 QA final: when it opened ("opened 11:18 PM", "opened Dec 19, 11:18 PM"), never a second "since" beside
+            // the reason's own ("… offline since Dec 19, 11:01 PM").
+            const openedAt = clockTime(r.startedAt ?? null, this._hass?.locale, this._now);
+            const since = openedAt ? heroWords(this._lang).opened(openedAt) : null;
             // 0.7.1 QA batch 9: its watch held after a restart: the incident keeps its own text, the hold is its own grey
             // line under it in the tile's words ("Checking after restart · 0 of 5 devices back").
             const held = r.source?.kind === "watches" ? startingIncidentLines(r.source.w, r.reason, goneStrings(this._lang), this._lang, this._hass?.locale, this._now) : null;
@@ -2111,8 +2114,11 @@ export class WatchforPanelCard extends LitElement {
       // restart, it reads grey ("starting").
       const phrase = this._itemPhrase(i);
       starting = phrase.kind === "starting" ? phrase.long : null;
-      summary = phraseOn("attentionRow", phrase, this._lang) || watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
       sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
+      // 0.7.2 QA final: its time is in the row's own "since" column: the phrase without it ("Zigbee2MQTT Bridge offline",
+      // as the Home health tile says it), never "… offline since Dec 19, 11:01 PM   since Dec 19, 11:01 PM".
+      const timed = phrase.kind === "counts" && sinceMs !== null ? { ...phrase, long: phrase.short } : phrase;
+      summary = phraseOn("attentionRow", timed, this._lang) || watchStateWord(i.w, i.watchState, t, goneStrings(this._lang));
     } else if (i.kind === "hosts") {
       path = ICONS.server;
       summary = phraseOn("attentionRow", this._itemPhrase(i), this._lang);

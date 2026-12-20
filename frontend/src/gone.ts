@@ -21,11 +21,16 @@ export function hasGoneFacts(w: WfWatch): boolean {
   return !!(w.sensors_gone?.length || w.waiting || w.sensors_off?.length || w.cant_report?.length || w.cant_check?.length);
 }
 
-/** "Kitchen leak isn't running…" lines: one per integration that keeps sensors from reporting. */
+/**
+ * "Kitchen leak isn't running…" lines: one per integration that keeps sensors from reporting. 0.7.2 QA final: a sensor
+ * the can't-check line already names with its cause ("… is unavailable since 07:01: Zigbee2MQTT isn't running") isn't
+ * counted here again (one cause, said once).
+ */
 export function cantReportLines(w: WfWatch, g: GoneStrings): string[] {
+  const said = new Set((w.cant_check ?? []).filter((x) => !!x.cause).map((x) => x.entity_id));
   const by = new Map<string, { n: number; off: boolean }>();
   for (const x of w.cant_report ?? []) {
-    if (!x.integration) continue;
+    if (!x.integration || said.has(x.entity_id)) continue;
     const key = `${x.integration}|${x.turned_off ? 1 : 0}`;
     const cur = by.get(key) ?? { n: 0, off: !!x.turned_off };
     by.set(key, { n: cur.n + 1, off: cur.off });

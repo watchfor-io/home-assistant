@@ -13,6 +13,7 @@ import {
   watchDetails,
   watchIconKey,
 } from "../src/groups";
+import { clockTime } from "../src/format";
 import { strings } from "../src/i18n";
 import type { StatusPayload } from "../src/types";
 
@@ -95,12 +96,14 @@ describe("watch details", () => {
 
 describe("since labels", () => {
   const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).getTime();
-  it("today / yesterday / weekday / date", () => {
+  // 0.7.2 QA final: one day style on the card: another day is its date, as clockTime and an incident's "(since …)" say it.
+  it("today, else its date (the time too within a week)", () => {
     expect(sinceLabel(at(12, 8, 5), NOW, en, "en", false)).toBe("since 08:05");
-    expect(sinceLabel(at(11, 20, 49), NOW, en, "en", false)).toBe("since yesterday 20:49");
-    expect(sinceLabel(at(9, 20, 49), NOW, en, "en", false)).toMatch(/^since \w{3} 20:49$/);
+    expect(sinceLabel(at(11, 20, 49), NOW, en, "en", false)).toBe("since Dec 11, 20:49");
+    expect(sinceLabel(at(9, 20, 49), NOW, en, "en", false)).toBe("since Dec 9, 20:49");
     expect(sinceLabel(at(1, 20, 49), NOW, en, "en", false)).toBe("since Dec 1");
-    expect(sinceLabel(at(11, 20, 49), NOW, lt, "lt", false)).toBe("nuo vakar 20:49");
+    expect(sinceLabel(at(11, 20, 49), NOW, lt, "lt", false)).toBe(`nuo ${clockTime(at(11, 20, 49), { language: "lt", time_format: "24" } as never, NOW)}`);
+    expect(sinceLabel(at(11, 20, 49), NOW, en, "en", false)).toBe(`since ${clockTime(at(11, 20, 49), { language: "en", time_format: "24" } as never, NOW)}`);
     expect(sinceLabel(null, NOW, en)).toBeNull();
   });
 });

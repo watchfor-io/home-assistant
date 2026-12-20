@@ -162,7 +162,7 @@ describe("0.7.2 QA: one clock in the card: the profile's time zone, as Home Assi
     expect(clockTime(at, en24, later)).toBe("Dec 19, 23:58");
     expect(profileTimes("Front door offline (since 2026-12-19 23:58)", en24)).toBe(`Front door offline (since ${clockTime(at, en24, later)})`);
     expect(clockTime(at, en24, Date.UTC(2026, 11, 20, 0, 30))).toBe("Dec 19, 23:58");
-    expect(sinceLabel(at, Date.UTC(2026, 11, 20, 0, 30), strings("en"), "en", false)).toBe("since yesterday 23:58");
+    expect(sinceLabel(at, Date.UTC(2026, 11, 20, 0, 30), strings("en"), "en", false)).toBe("since Dec 19, 23:58");
     expect(absoluteTime(at, en24)).toBe(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", hour12: false, timeZone: "Europe/London" }).format(at));
     // The integration's "since 23:58" (Home Assistant's time) is read as that.
     expect(parseLocalTime("2026-12-19 23:58", later)).toBe(at);

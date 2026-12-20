@@ -26,6 +26,18 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
 };
 const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
 const text = async (loc) => ((await loc.textContent()) ?? "").replace(/\s+/g, " ").trim();
+// ?zh072=1's garage bridge: when it went, as the card says it (its date too when that isn't today).
+const garageWent = (pg, lang, h12) =>
+  pg.evaluate(
+    ([lang, h12]) => {
+      const went = new Date(globalThis.__zh072Went);
+      const day = (d) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+      const opts = { hour: "2-digit", minute: "2-digit", hour12: h12 };
+      if (day(went) !== day(new Date())) Object.assign(opts, { month: "short", day: "numeric" });
+      return new Intl.DateTimeFormat(lang, opts).format(went).replace(/\s+/gu, " ");
+    },
+    [lang, h12],
+  );
 const sent = (pg) => pg.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
 const sysRow = (pg) => card(pg, 2).locator(".att-row", { hasText: /System health|Sistemos būklė|Systemzustand/ }).first();
 const openDialog = async (pg) => {
@@ -253,31 +265,35 @@ for (const lang of ["en", "lt", "de"]) {
   await pg.waitForTimeout(300);
   const other = card(pg, 2).locator(".att-row", { hasText: "System health" });
   check("…no other row says it", (await other.locator(".att-held").count()) === 0);
-  // An incident WatchFor keeps with the integration's 24-hour time: as stored on a 24-hour profile, …
+  // An incident WatchFor keeps with the integration's 24-hour time: as stored on a 24-hour profile (dated when it
+  // isn't today, QA final), …
   const inc = card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first();
-  check("24-hour profile: the incident's reason as it came ('since 22:16')", (await text(inc.locator(".inc-why"))) === "Garage bridge offline (since 22:16)", await text(inc.locator(".inc-why")));
+  const went = await garageWent(pg, "en", false);
+  check(`24-hour profile: the incident's reason as it came ('since ${went}')`, (await text(inc.locator(".inc-why"))) === `Garage bridge offline (since ${went})`, await text(inc.locator(".inc-why")));
   // … and in the user's 12-hour format once the profile says so.
   await pg.evaluate(() => window.__hassChanged({ locale: { language: "en", number_format: "language", time_format: "12" } }));
   await pg.waitForTimeout(500);
   const twelve = await text(inc.locator(".inc-why"));
-  check("12-hour profile: 'since 10:16 PM'", /^Garage bridge offline \(since 10:16\sPM\)$/u.test(twelve), twelve);
+  const went12 = await garageWent(pg, "en", true);
+  check(`12-hour profile: 'since ${went12}'`, twelve === `Garage bridge offline (since ${went12})`, twelve);
   // 0.7.2 QA: the time and its AM/PM never part where the line wraps (a no-break space), at any width.
   // Read in the page: Playwright's textContent() hands a no-break space back as a plain one.
   const raw = await inc.locator(".inc-why").evaluate((el) => el.textContent ?? "");
-  check("…the time and its PM joined by a no-break space", raw.includes("10:16\u00a0PM"), JSON.stringify(raw));
+  check("…the time and its AM/PM joined by a no-break space", /\d\u00a0[AP]M\)$/u.test(raw), JSON.stringify(raw));
   for (const width of [390, 320]) {
     await pg.setViewportSize({ width, height: 1000 });
     await pg.waitForTimeout(300);
     const oneLine = await inc.locator(".inc-why").evaluate((el) => {
-      const node = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.includes("10:16"));
+      const node = [...el.childNodes].find((n) => n.nodeType === 3 && /\d\u00a0[AP]M/u.test(n.textContent));
       if (!node) return false;
-      const at = node.textContent.indexOf("10:16");
+      const m = /\d{1,2}:\d\d\u00a0[AP]M/u.exec(node.textContent);
+      if (!m) return false;
       const r = document.createRange();
-      r.setStart(node, at);
-      r.setEnd(node, at + "10:16\u00a0PM".length);
+      r.setStart(node, m.index);
+      r.setEnd(node, m.index + m[0].length);
       return r.getClientRects().length === 1;
     });
-    check(`${width}: "10:16 PM" on one line`, oneLine);
+    check(`${width}: "${went12.replace(/^.*, /u, "")}" on one line`, oneLine);
   }
   await pg.close();
 }
@@ -301,6 +317,24 @@ for (const lang of ["en", "lt", "de"]) {
   check("Open incidents: the time on the day it was written, in the browser's zone", why === expected.text.replace(/\s+/gu, " ") && !expected.future, `${why} | expected ${expected.text}`);
   const sub = await text(card(pg, 0).locator(".subline"));
   check("…and the hero says the same", sub.includes(expected.text.replace(/\s+/gu, " ")), `${sub} | expected ${expected.text}`);
+  // QA final: when it opened, never a second "since" on the row.
+  const side = await text(inc.locator(".since").first());
+  check("…its row says when it opened ('opened …'), one 'since' on the row", /^opened \S/u.test(side) && ((await text(inc)).match(/\bsince\b/gu) ?? []).length === 1, `${side} | ${await text(inc)}`);
+  // QA final: a "server" profile (Home Assistant's zone shown): its day too when it isn't today there, as "What's
+  // wrong" says it ("Dec 19, 23:01"), never a bare "23:01".
+  await pg.evaluate((zone) => window.__hassChanged({ config: { language: "en", time_zone: zone }, locale: { language: "en", number_format: "language", time_format: "24", time_zone: "server" } }), server);
+  await pg.waitForTimeout(600);
+  const there = await pg.evaluate((zone) => {
+    const started = globalThis.__zh072Started;
+    const at = new Date(Math.floor((started - 10 * 60_000) / 60_000) * 60_000);
+    const day = (d) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zone }).format(d);
+    const opts = { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone };
+    const dated = day(at) !== day(new Date());
+    if (dated) Object.assign(opts, { month: "short", day: "numeric" });
+    return { text: `Garage bridge offline (since ${new Intl.DateTimeFormat("en", opts).format(at)})`, dated };
+  }, server);
+  const whyThere = await text(inc.locator(".inc-why"));
+  check(`'server' profile: the time in Home Assistant's zone${there.dated ? ", with its day" : ""}`, whyThere === there.text.replace(/\s+/gu, " "), `${whyThere} | expected ${there.text}`);
   await pg.close();
 }
 // 0.7.2 QA: a watch otherwise fine while some of it is held: never a green "OK ✓". The Zigbee watch reports the bridge
@@ -396,6 +430,10 @@ for (const [variant, cause] of [["cantcheck-cause", true], ["cantcheck", false]]
   const note = await text(box.locator(".note").first());
   const replace = await box.locator("button", { hasText: /^Replace/u }).count();
   if (cause) check("can't report, its integration down: named, no 'Replace…'", /^Garage freezer temperature is unavailable since .+: Zigbee2MQTT isn't running$/u.test(note) && replace === 0, `${note} · replace ${replace}`);
+  if (cause) {
+    const all = await card(pg, 2).locator("watchfor-detail watchfor-gone").first().evaluate((el) => (el.shadowRoot ?? el).textContent ?? "");
+    check("…the cause said once (no 'Zigbee2MQTT isn't running, so 1 sensor can't report' as well)", (all.match(/isn't running/gu) ?? []).length === 1, all.replace(/\s+/gu, " ").slice(0, 240));
+  }
   else check("…cause not known: 'Replace…' stays", !note.includes("isn't running") && replace === 1, `${note} · replace ${replace}`);
   await pg.close();
 }
@@ -425,7 +463,8 @@ for (const [variant, cause] of [["cantcheck-cause", true], ["cantcheck", false]]
   const held = await text(row.locator(".att-held"));
   check("LT: the held line in Lithuanian", held === "Zigbee2MQTT Bridge – nėra ryšio: 5 prietaisai netikrinami", held);
   const inc = await text(card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first().locator(".inc-why"));
-  check("LT, 24 hours: 'nuo 22:16' stays", inc === "Garage bridge – nėra ryšio (nuo 22:16)", inc);
+  const wentLt = await garageWent(pg, "lt", false);
+  check(`LT, 24 hours: 'nuo ${wentLt}' stays`, inc === `Garage bridge – nėra ryšio (nuo ${wentLt})`, inc);
   for (const width of [1280, 390]) {
     await pg.setViewportSize({ width, height: 1000 });
     await pg.waitForTimeout(300);

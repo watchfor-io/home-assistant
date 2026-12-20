@@ -288,13 +288,14 @@ describe("a new server: the window starts at its first reading (QA r6)", () => {
     expect(windowLabel(m, "24h", NOW, "pt-BR", false)).toBe("Desde 13:15");
   });
 
-  it('since another day: "Since yesterday 23:00", then the weekday', () => {
+  // 0.7.2 QA final: one day style on the card: another day is its date.
+  it('since another day: "Since Dec 18, 23:00"', () => {
     const late = local(18, 23, 0);
     const m = serverModel(day(late, [5, 6, 7]), "24h", NOW);
-    expect(windowLabel(m, "24h", NOW, "en", false)).toBe("Since yesterday 23:00");
-    expect(windowLabel(m, "24h", NOW, "lt", false)).toBe("Nuo vakar 23:00");
+    expect(windowLabel(m, "24h", NOW, "en", false)).toBe("Since Dec 18, 23:00");
+    expect(windowLabel(m, "24h", NOW, "lt", false)).toBe("Nuo 12-18 23:00");
     const week = { since: local(16, 9, 0) };
-    expect(windowLabel(week, "7d", NOW, "en", false)).toMatch(/^Since [A-Z][a-z]{2} 09:00$/);
+    expect(windowLabel(week, "7d", NOW, "en", false)).toBe("Since Dec 16, 09:00");
   });
 
   it("no time before the first reading: the peak and the tooltips say the window's start", () => {

@@ -373,14 +373,16 @@ export function profileTimes(
     if (h12 !== undefined) opts.hour12 = h12;
     let at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
     let dated = Boolean(y);
-    if (moved) {
-      // The instant it stands for, in the browser's zone: dated when given one, or when it lands on another day. Round
+    // QA final: a stored text's time without its date (an incident's "(since 23:01)") also gets its day when that
+    // isn't today, in the zone the card shows ("Dec 19, 11:01 PM", as "What's wrong" says it), moved or not.
+    if (moved || (written.length > 0 && !y)) {
+      // The instant it stands for, in the shown zone: dated when given one, or when it lands on another day. Round
       // 3: a stored text's time without its date lies on the day it was written (`written`), never after now.
       const day: [number, number, number] | undefined = y ? [Number(y), Number(mo), Number(d)] : undefined;
       const wrote = written.length ? (toMillis(written[0]) ?? now) : null;
       at = new Date(day || wrote === null ? serverWallClock(Number(h), Number(mi), now, day) : writtenWallClock(Number(h), Number(mi), wrote, now));
-      opts.timeZone = undefined;
-      dated ||= dayIn(at.getTime(), undefined) !== dayIn(now, undefined);
+      opts.timeZone = zones.shown;
+      dated ||= dayIn(at.getTime(), zones.shown) !== dayIn(now, zones.shown);
     }
     if (dated) {
       opts.month = "short";

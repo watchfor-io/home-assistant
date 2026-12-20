@@ -957,7 +957,8 @@ export function ownerEntries(variant = "") {
       if (w.id === "door") return { ...base, reason: "Can't report right now (2): Front door, Back door", cant_check: listed([["binary_sensor.front_door_contact", "Front door", 7], ["binary_sensor.back_door_contact", "Back door", 8]]) };
       // -cause (0.7.2 QA): its sensor's integration isn't running (cant_check.py names it): said, and no "Replace…".
       if (w.id === "freezer" && variant === "cantcheck-cause")
-        return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]).map((x) => ({ ...x, cause: "Zigbee2MQTT" })) };
+        // As the integration sends it: the sensor in cant_report too, with its integration (QA final: said once).
+        return { ...base, ...unavailable, cant_report: [{ entity_id: "sensor.garage_freezer_temperature", name: "Garage freezer temperature", integration: "Zigbee2MQTT", turned_off: false }], cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]).map((x) => ({ ...x, cause: "Zigbee2MQTT" })) };
       if (w.id === "freezer") return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]) };
       return base;
     });
@@ -1635,7 +1636,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     }
     // 0.7.2: ?zh072=1, the Zigbee2MQTT bridge away. Device health holds its last verdict (a plug offline before the
     // bridge went) with the card's muted "last known state shown" line; one more open incident, on a monitor this
-    // dashboard doesn't show, keeps the integration's 24-hour "(since 22:16)" as WatchFor stores it.
+    // dashboard doesn't show, keeps the integration's 24-hour "(since 22:16)" as WatchFor stores it: the bridge went 10
+    // minutes before the incident opened, 30 minutes ago (QA final: on another day, the card dates it).
     if (qs.get("zh072") === "1") {
       const lt = language === "lt";
       const dh = (e.watches ?? []).find((w) => w.id === "device_health");
@@ -1650,9 +1652,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
           zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }],
         });
       }
+      const opened = Date.now() - 30 * 60_000;
+      const went = Math.floor((opened - 10 * 60_000) / 60_000) * 60_000;
+      globalThis.__zh072Went = went;
+      const hhmm = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(went));
       e.incidents = [
         ...(e.incidents ?? []),
-        { id: 7202, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(Date.now() - 30 * 60_000).toISOString(), reason: lt ? "Garage bridge – nėra ryšio (nuo 22:16)" : "Garage bridge offline (since 22:16)", url: "https://watchfor.io/dashboard/organization/incidents/7202" },
+        { id: 7202, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(opened).toISOString(), reason: lt ? `Garage bridge – nėra ryšio (nuo ${hhmm})` : `Garage bridge offline (since ${hhmm})`, url: "https://watchfor.io/dashboard/organization/incidents/7202" },
       ];
     }
     // 0.7.2 review (round 3): ?zh072=tz, one open incident on a monitor this dashboard doesn't show, opened 20 hours

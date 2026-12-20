@@ -165,8 +165,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Safety watch was; another stayed grey until its incident showed.
 - In a sensor's first 15 minutes after its coordinator went (nothing
   holding the watch), the watch's dialog names the cause ("Zigbee2MQTT
-  isn't running") and doesn't offer "Replace…": the sensor isn't the
-  problem.
+  isn't running") once, on the sensor's line, and doesn't offer
+  "Replace…": the sensor isn't the problem.
 - "Last backup failed · since …" says when the backup failed, not when the
   last good one ran.
 - An incident's "(since 22:16)" now uses your profile's time format on the
@@ -186,7 +186,13 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   at once (an incident's "(since 23:58)" in Home Assistant's zone beside
   "01:58" in the browser's). An incident's time written without its date
   is shown on the day it was written, never a later one; when its start
-  isn't known, the latest such time before now.
+  isn't known, the latest such time before now. When that day isn't today
+  it says the date ("since Dec 19, 11:01 PM"), also with "Use server time
+  zone". Another day reads the same everywhere on the card, as a date
+  ("since Dec 19, 11:01 PM"), never "yesterday" beside "Dec 19". An Open
+  incidents row says when the incident opened ("opened 11:18 PM") beside
+  its own "(since …)", never two "since" times in a row; a Needs
+  attention row says its time once.
 - A 12-hour time never wraps between the time and its AM/PM (Recent
   incidents split "01:58 AM" over two lines).
 - A watch's Recent incidents no longer says "No incidents in the last 30
