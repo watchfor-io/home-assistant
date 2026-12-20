@@ -593,6 +593,8 @@ async def async_require_admin(entity: Entity) -> None:
     Calls without a user (automations, scripts, the system) are allowed:
     only administrators can create those.
     """
+    # Private on purpose (HACS review, 0.7.3): our own entity, whose context
+    # Home Assistant sets just before calling it; there is no public way.
     context = entity._context
     if context is None or context.user_id is None:
         return

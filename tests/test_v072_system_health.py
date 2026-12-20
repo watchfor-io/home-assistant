@@ -1077,32 +1077,24 @@ async def test_the_supervisor_asked_while_system_health_looks_again(
     assert supervised["asked"] == ["core_mosquitto", "local_grandma"]
 
 
-async def test_public_names_are_read_again_only_when_the_store_changed(
+async def test_public_names_come_from_the_public_store(
     hass: HomeAssistant, supervised: dict[str, Any]
 ) -> None:
-    """Never the whole store rebuilt each minute: once per store Home Assistant read."""
+    """0.7.3 (HACS review): hassio's get_store only, never its hass.data copy.
+
+    The names are the same as before, and follow the store when it changes.
+    """
     watch = AddonWatch(hass, {})
     now = dt_util.utcnow()
-    hass.data["hassio_store"] = first = object()
+    hass.data["hassio_store"] = object()
     watch.news(now, False, "en")
     news = watch.news(now + timedelta(minutes=20), False, "en")
     assert news.items[0].report_name == "Mosquitto broker"
-    # The same store: not read again (here: what it says changed meanwhile).
+    assert news.lines[0].startswith("The Mosquitto broker app is stopped")
     supervised["store"] = {"repositories": [], "addons": []}
     supervised["refresh"]()
     news = watch.news(now + timedelta(minutes=21), False, "en")
-    assert news.items[0].report_name == "Mosquitto broker"
-    assert watch._names_from is first
-    # A new store (Home Assistant's refresh): read again.
-    hass.data["hassio_store"] = object()
-    news = watch.news(now + timedelta(minutes=22), False, "en")
     assert news.items[0].report_name == "An app"
-    # Not there (an older Home Assistant): read each time.
-    del hass.data["hassio_store"]
-    supervised["store"] = STORE
-    supervised["refresh"]()
-    news = watch.news(now + timedelta(minutes=23), False, "en")
-    assert news.items[0].report_name == "Mosquitto broker"
 
 
 async def test_apps_held_while_starting_or_busy(

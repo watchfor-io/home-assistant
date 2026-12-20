@@ -69,9 +69,6 @@ STOPPED_STATES: Final = ("stopped", "error")
 SUPERVISOR_EVENT: Final = "supervisor_event"
 # The update entities that stop apps on purpose (the Supervisor's own).
 SUPERVISOR_PLATFORM: Final = "hassio"
-# Home Assistant's copy of the Supervisor's store (a new object at each
-# refresh): the public names are read again only when it changed.
-STORE_DATA: Final = "hassio_store"
 # Jobs that stop apps on purpose (a backup, a restore, an update).
 BUSY_JOB_WORDS: Final = ("backup", "restore", "update")
 # A job whose end never came (an event lost) stops holding after this.
@@ -163,9 +160,6 @@ class AddonWatch:
         self.background: Callable[[Coroutine[Any, Any, None], str], object] = (
             hass.async_create_background_task
         )
-        # The public names, and the store they were read from.
-        self._names_from: object = None
-        self._names_cache: dict[str, str] = {}
         # Supervisor jobs seen running (uuid → when first seen).
         self.jobs: dict[str, datetime] = {}
         self._unsub: CALLBACK_TYPE | None = None
@@ -259,10 +253,12 @@ class AddonWatch:
         }
 
     def _names(self) -> dict[str, str]:
-        """Public catalogue names; read again only once the store changed."""
-        source = self.hass.data.get(STORE_DATA)
-        if source is not None and source is self._names_from:
-            return self._names_cache
+        """Public catalogue names, from the Supervisor's store.
+
+        0.7.3 (HACS review): through hassio's public get_store only, read
+        while an app is shown (a minute at most), never Home Assistant's
+        own copy in hass.data.
+        """
         try:
             from homeassistant.components.hassio import (  # noqa: PLC0415
                 get_store,
@@ -271,9 +267,7 @@ class AddonWatch:
             store = get_store(self.hass)
         except Exception:  # noqa: BLE001 - the Supervisor not ready
             return {}
-        names = public_names(store) if isinstance(store, Mapping) else {}
-        self._names_from, self._names_cache = source, names
-        return names
+        return public_names(store) if isinstance(store, Mapping) else {}
 
     def news(self, now: datetime, starting: bool, lang: str) -> HealthNews:
         """System health's rows and lines.

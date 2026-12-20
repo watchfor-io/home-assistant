@@ -70,6 +70,16 @@ def test_no_private_lovelace_access() -> None:
         assert '"websocket_api"' not in source, path
 
 
+def test_no_private_hass_data_of_other_integrations() -> None:
+    """0.7.3 (HACS review): the Supervisor's store and the automations only
+    through their integrations' public helpers."""
+    for path in INTEGRATION.rglob("*.py"):
+        source = path.read_text()
+        assert "hassio_store" not in source, path
+        assert "automation.const" not in source, path
+        assert "DATA_COMPONENT" not in source, path
+
+
 async def test_fresh_setup_says_how_to_add_it(
     hass: HomeAssistant,
     hass_ws_client: WebSocketGenerator,

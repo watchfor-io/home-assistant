@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from types import SimpleNamespace
+from pathlib import Path
+import shutil
 from typing import Any
 from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.components.automation.const import DATA_COMPONENT
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import (
     MockConfigEntry,
     MockUser,
@@ -18,6 +20,7 @@ from pytest_homeassistant.common import (
 from pytest_homeassistant.typing import WebSocketGenerator
 
 from custom_components.watchfor.api import MaintenanceWindow, Monitor
+from custom_components.watchfor.const import DOMAIN
 from custom_components.watchfor.extras import (
     DashboardExtras,
     automation_usage,
@@ -37,6 +40,8 @@ from .conftest import (
     make_summary,
     setup_entry,
 )
+
+BLUEPRINTS = Path(__file__).parent.parent / "blueprints" / "automation" / "watchfor"
 
 
 def _window(**over: Any) -> MaintenanceWindow:
@@ -85,49 +90,99 @@ def test_upcoming_maintenance() -> None:
     assert len(upcoming_maintenance(many, {"mon_web"}, set(), NOW, None)) == 5
 
 
-def _automation(
-    blueprint: str | None = None,
-    devices: set[str] | None = None,
-    config: dict[str, Any] | None = None,
-) -> SimpleNamespace:
-    return SimpleNamespace(
-        referenced_blueprint=blueprint,
-        referenced_devices=devices or set(),
-        raw_config=config,
-    )
+def _install_flash(hass: HomeAssistant) -> None:
+    """The flash blueprint where Home Assistant looks for it."""
+    target = Path(hass.config.path("blueprints", "automation", "watchfor"))
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copy(BLUEPRINTS / "flash_lights.yaml", target / "flash_lights.yaml")
 
 
-def test_automation_usage(hass: HomeAssistant) -> None:
-    """WatchFor automations: any, one that flashes lights, one that speaks."""
+async def test_automation_usage(hass: HomeAssistant) -> None:
+    """WatchFor automations: any, one that flashes lights, one that speaks.
+
+    0.7.3: read through the automation integration's public helpers, from
+    real automations.
+    """
     assert automation_usage(hass, set()) == {
         "automations": False,
         "flash": False,
         "announce": False,
     }
-    hass.data[DATA_COMPONENT] = SimpleNamespace(
-        entities=[
-            _automation(config={"triggers": [{"trigger": "sun"}], "actions": []}),
-            _automation(devices={"dev1"}, config={"actions": [{"action": "notify.x"}]}),
-        ]
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": "doorbell",
+                    "triggers": [{"trigger": "event", "event_type": "doorbell"}],
+                    "actions": [
+                        {
+                            "action": "light.turn_on",
+                            "target": {"entity_id": "light.porch"},
+                        }
+                    ],
+                },
+                {
+                    "id": "device",
+                    "triggers": [{"trigger": "event", "event_type": "alarm"}],
+                    "actions": [
+                        {"action": "notify.x", "target": {"device_id": "dev1"}}
+                    ],
+                },
+                {
+                    "id": "event_only",
+                    "triggers": [
+                        {"trigger": "event", "event_type": "watchfor_incident"}
+                    ],
+                    "actions": [
+                        {"action": "light.turn_on", "target": {"area_id": "hall"}}
+                    ],
+                },
+            ]
+        },
     )
+    await hass.async_block_till_done()
+    # The device one; never the doorbell's light, nor (0.7.3) the event alone.
     assert automation_usage(hass, {"dev1"}) == {
         "automations": True,
         "flash": False,
         "announce": False,
     }
-    hass.data[DATA_COMPONENT] = SimpleNamespace(
-        entities=[
-            _automation(blueprint="watchfor/flash_lights.yaml"),
-            _automation(
-                config={
-                    "triggers": [
-                        {"trigger": "event", "event_type": "watchfor_incident"}
-                    ],
-                    "actions": [{"action": "tts.speak"}],
-                }
-            ),
-        ]
+    assert automation_usage(hass, set())["automations"] is False
+
+
+async def test_automation_usage_flash_and_speak(hass: HomeAssistant) -> None:
+    """Our flash blueprint flashes; a WatchFor entity's automation that speaks."""
+    _install_flash(hass)
+    ours = er.async_get(hass).async_get_or_create(
+        "binary_sensor", DOMAIN, "payments", suggested_object_id="payments_down"
     )
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": "flash",
+                    "use_blueprint": {
+                        "path": "watchfor/flash_lights.yaml",
+                        "input": {"lights": ["light.kitchen"], "severity": "any"},
+                    },
+                },
+                {
+                    "id": "speak",
+                    "triggers": [
+                        {"trigger": "state", "entity_id": ours.entity_id, "to": "on"}
+                    ],
+                    "actions": [
+                        {"action": "tts.speak", "target": {"entity_id": "tts.home"}}
+                    ],
+                },
+            ]
+        },
+    )
+    await hass.async_block_till_done()
     assert automation_usage(hass, set()) == {
         "automations": True,
         "flash": True,
@@ -154,9 +209,21 @@ async def test_memory_dismiss_resolved_usage(hass: HomeAssistant) -> None:
     assert last["url"] == "https://x/incidents/101"
     assert last["resolved_at"] is not None
     assert extras.usage(set())["automations"] is False
-    hass.data[DATA_COMPONENT] = SimpleNamespace(
-        entities=[_automation(blueprint="watchfor/notify_phone.yaml")]
+    _install_flash(hass)
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": {
+                "id": "flash",
+                "use_blueprint": {
+                    "path": "watchfor/flash_lights.yaml",
+                    "input": {"lights": ["light.kitchen"], "severity": "any"},
+                },
+            }
+        },
     )
+    await hass.async_block_till_done()
     # Cached for a minute.
     assert extras.usage(set())["automations"] is False
     extras._usage_at -= 61
