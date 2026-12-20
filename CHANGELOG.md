@@ -138,7 +138,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   incident closes, instead of "No Zigbee coordinator found" and a failing
   incident.
 - Open incidents shows a watch's new incident within about half a minute
-  of the watch turning failing, as it already did for a closed one; also
+  of the watch turning failing (each home a few seconds apart, so homes
+  one outage reaches don't all ask WatchFor at once), as it already did
+  for a closed one; also
   when a watch can't check, a sensor is gone or a Zigbee coordinator is
   away, whatever the watch showed before. Before, it could say "None"
   until the next update while the watch's dialog already listed the

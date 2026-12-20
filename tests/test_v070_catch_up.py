@@ -17,7 +17,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
-from custom_components.watchfor.catch_up import CATCH_UP_SECONDS, IncidentCatchUp
+from custom_components.watchfor.catch_up import (
+    CATCH_UP_JITTER_SECONDS,
+    CATCH_UP_SECONDS,
+    IncidentCatchUp,
+)
 
 from .conftest import MockClient
 from .test_v050_gone import WATCH_ID, start, tick, watch
@@ -36,7 +40,7 @@ async def test_debounced_and_coalesced(
 ) -> None:
     """Three watches turning OK: one refresh, CATCH_UP_SECONDS after the first."""
     refresh = AsyncMock()
-    catch_up = IncidentCatchUp(hass, refresh)
+    catch_up = IncidentCatchUp(hass, refresh, jitter=0)
     catch_up.watch_ok()
     await wait(hass, freezer, 5)
     catch_up.watch_ok()
@@ -78,6 +82,7 @@ async def test_a_watch_turning_ok_reads_watchfor_again(
     assert {r.state for r in heartbeats.runners.values()} == {"failing"}
     coordinator = entry.runtime_data.coordinator
     coordinator.async_request_refresh = AsyncMock()
+    delay = heartbeats.catch_up.delay
 
     hass.states.async_set(first, "off")
     await wait(hass, freezer, 3)
@@ -85,12 +90,12 @@ async def test_a_watch_turning_ok_reads_watchfor_again(
     await wait(hass, freezer, 3)
     assert {r.state for r in heartbeats.runners.values()} == {"ok"}
     coordinator.async_request_refresh.assert_not_called()
-    await wait(hass, freezer, CATCH_UP_SECONDS)
+    await wait(hass, freezer, delay)
     assert coordinator.async_request_refresh.await_count == 1
 
     # OK and staying OK (a sensor update, no turn): no extra refresh.
     hass.states.async_set(first, "off", {"note": "still dry"})
-    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    await wait(hass, freezer, delay + 1)
     assert coordinator.async_request_refresh.await_count == 1
 
 
@@ -109,17 +114,18 @@ async def test_a_watch_turning_failing_reads_watchfor_again(
     assert {r.state for r in heartbeats.runners.values()} == {"ok"}
     coordinator = entry.runtime_data.coordinator
     coordinator.async_request_refresh = AsyncMock()
+    delay = heartbeats.catch_up.delay
 
     hass.states.async_set(leak, "on")
     await wait(hass, freezer, 3)
     assert {r.state for r in heartbeats.runners.values()} == {"failing"}
     coordinator.async_request_refresh.assert_not_called()
-    await wait(hass, freezer, CATCH_UP_SECONDS)
+    await wait(hass, freezer, delay)
     assert coordinator.async_request_refresh.await_count == 1
 
     # Failing and staying failing: no extra refresh.
     hass.states.async_set(leak, "on", {"note": "still wet"})
-    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    await wait(hass, freezer, delay + 1)
     assert coordinator.async_request_refresh.await_count == 1
 
 
@@ -141,11 +147,12 @@ async def test_a_watch_that_cant_check_reads_watchfor_again(
     coordinator = entry.runtime_data.coordinator
     coordinator.async_request_refresh = AsyncMock()
     heartbeats = entry.runtime_data.heartbeats
+    delay = heartbeats.catch_up.delay
     home = heartbeats.home
     await tick(hass, freezer, 1)
     (runner,) = heartbeats.runners.values()
     assert runner.shown_ok is None
-    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    await wait(hass, freezer, delay + 1)
     coordinator.async_request_refresh.assert_not_called()
 
     for _ in range(20):
@@ -154,10 +161,21 @@ async def test_a_watch_that_cant_check_reads_watchfor_again(
             break
     assert runner.shown_ok is False
     assert heartbeats._card_state(runner) == "unknown"
-    await wait(hass, freezer, CATCH_UP_SECONDS)
+    await wait(hass, freezer, delay)
     reads = coordinator.async_request_refresh.await_count
     assert reads == 1
 
     # Can't check and staying so: nothing more.
     await tick(hass, freezer, 3)
     assert coordinator.async_request_refresh.await_count == reads
+
+
+async def test_each_home_waits_its_own_few_seconds_more(hass: HomeAssistant) -> None:
+    """0.7.2 review (round 4): homes an outage reaches at once don't read WatchFor in step."""
+    delays = {IncidentCatchUp(hass, AsyncMock()).delay for _ in range(40)}
+    assert len(delays) > 1
+    assert all(
+        CATCH_UP_SECONDS <= d <= CATCH_UP_SECONDS + CATCH_UP_JITTER_SECONDS
+        for d in delays
+    )
+    assert IncidentCatchUp(hass, AsyncMock(), jitter=2).delay == CATCH_UP_SECONDS + 2
