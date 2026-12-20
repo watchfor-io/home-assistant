@@ -744,9 +744,12 @@ yourself by hand.
   `unavailable`; in Zigbee2MQTT turn on *Settings › Availability*.
 - The Zigbee coordinator watch counts a ZHA entry only after it ran once
   since Home Assistant started (an entry that never loads is usually a
-  leftover after moving the radio to Zigbee2MQTT); System health still
-  reports it. Device health and your watches hold ZHA's devices and sensors
-  on the same rule, so a radio unplugged while Home Assistant was off is
+  leftover after moving the radio to Zigbee2MQTT), or once it saw ZHA go
+  and ZHA hasn't run since. It keeps that across restarts until ZHA runs
+  again or you leave ZHA out of the watch, so a leftover the watch once saw
+  go stays reported until then. System health still reports it. Device
+  health and your watches hold ZHA's devices and sensors on the same rule,
+  so a radio unplugged while Home Assistant was off (never seen going) is
   reported as ZHA failing to start, not held.
 - Added from a link (not yet in the Marketplace catalog), the repository page
   shows a placeholder icon until it is installed: before installing, Home

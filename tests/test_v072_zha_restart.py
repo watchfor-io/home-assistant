@@ -21,6 +21,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.watchfor.watches import (
@@ -178,3 +179,90 @@ async def test_device_health_says_it_once_a_round(
     health._dirty = True
     assert health.speaks_for(coordinator) is False
     assert len(looks) == 3
+
+
+async def test_zha_left_out_while_away_is_let_go(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """Round 3: ZHA away, then left out of the Zigbee watch: its record goes, also across restarts.
+
+    Before, the record stayed: every restart counted ZHA again, and weeks
+    later one retry at boot gave Device health "ZHA offline (since <weeks
+    ago>)" at once, with no grace.
+    """
+    zha = make_entry("zha")
+    lamp = zha_sensor(hass, zha, "Hall lamp")
+    hass.states.async_set(lamp, "on")
+    key = f"zha:{zha.entry_id}"
+    watch = await zigbee_watch(hass)
+    watch.evaluate(NOW)
+    freezer.move_to(NOW + timedelta(minutes=1))
+    zha.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    hass.states.async_set(lamp, "unavailable")
+    watch.evaluate(NOW + timedelta(minutes=1))
+    assert watch.evaluate(NOW + timedelta(minutes=30)).ok is False
+    assert set(hass.data[ZHA_DOWN]) == {key}
+    watch.stop()
+    # Left out of the watch (a reload): the record goes, here and in what it keeps.
+    left = ZigbeeEvaluator(
+        hass, "zigbee", "Zigbee coordinator", {"coordinators_excluded": [key]}
+    )
+    left.memory = watch.memory
+    await left.async_start(MagicMock())
+    assert left.evaluate(NOW + timedelta(minutes=31)).pending == "none_selected"
+    assert hass.data[ZHA_DOWN] == {}
+    assert left.memory.data["down_since"] == {}
+    left.stop()
+    # Weeks later, a restart: ZHA retries once at boot. Device health gives it
+    # its grace, as any ZHA not seen running ("can't report" only later).
+    hass.data.pop(ZHA_RAN, None)
+    hass.data.pop(ZHA_DOWN, None)
+    later = NOW + timedelta(days=20)
+    freezer.move_to(later)
+    again = ZigbeeEvaluator(
+        hass, "zigbee", "Zigbee coordinator", {"coordinators_excluded": [key]}
+    )
+    again.memory = left.memory
+    await again.async_start(MagicMock())
+    assert ZHA_DOWN not in hass.data or hass.data[ZHA_DOWN] == {}
+    health = DeviceHealthEvaluator(
+        hass,
+        "device_health",
+        "Device health",
+        {"coordinators_excluded": [key]},
+        coordinator_watched=True,
+    )
+    await health.async_start(MagicMock())
+    health.evaluate(later + timedelta(seconds=30))
+    result = health.evaluate(later + timedelta(minutes=1))
+    assert "2026-12-11" not in result.reason, result.reason
+    again.stop()
+    health.stop()
+
+
+async def test_a_coordinator_no_longer_there_is_let_go(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    make_entry: Callable[..., MockConfigEntry],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Round 3: ZHA removed while away: its record goes at the next look."""
+    zha = make_entry("zha")
+    key = f"zha:{zha.entry_id}"
+    watch = await zigbee_watch(hass)
+    watch.evaluate(NOW)
+    freezer.move_to(NOW + timedelta(minutes=1))
+    zha.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    watch.evaluate(NOW + timedelta(minutes=30))
+    assert set(hass.data[ZHA_DOWN]) == {key}
+    # Removed: no longer among the coordinators found.
+    monkeypatch.setattr(
+        "custom_components.watchfor.watches.async_find_coordinators", lambda _: []
+    )
+    watch._dirty = True
+    watch.evaluate(NOW + timedelta(minutes=31))
+    assert hass.data[ZHA_DOWN] == {}
+    assert watch.memory.data["down_since"] == {}
+    watch.stop()

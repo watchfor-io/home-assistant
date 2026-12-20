@@ -82,7 +82,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   isn't running" since it went (before, with a Zigbee2MQTT bridge beside
   it, it said "Online" and WatchFor closed the ZHA incident; with ZHA alone
   it said "Checking" with no end). Without that record, a restart lets
-  ZHA's sensors go at once, since they went.
+  ZHA's sensors go at once, since they went. Leaving ZHA out of the Zigbee
+  coordinator watch, or removing it, drops that record.
 - **Saving a setting while a watch can't check no longer opens a false
   alarm.** With a Zigbee coordinator away and nothing holding the watches,
   a save that reloads WatchFor could start a sensor's 15 minutes again and

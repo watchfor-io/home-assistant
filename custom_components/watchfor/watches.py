@@ -3412,7 +3412,10 @@ class ZigbeeEvaluator(Evaluator):
     One alert for the whole Zigbee network instead of "N devices offline".
     A ZHA entry counts only after it ran at least once since Home Assistant
     started: an entry that never loads is usually a leftover (the radio
-    moved to Zigbee2MQTT); System health still reports it.
+    moved to Zigbee2MQTT); System health still reports it. 0.7.2 review: or
+    when this watch saw it go and it hasn't run since: kept across restarts
+    until it runs again, or until it is left out of this watch (or gone), so
+    a real leftover this watch once saw go stays reported until then.
     """
 
     def __init__(
@@ -3490,6 +3493,15 @@ class ZigbeeEvaluator(Evaluator):
         self._coordinators = [c for c in found if c.key not in self.excluded]
         # Every one there is left out (0.7.2 QA): nothing is watched.
         self._none_selected = bool(found) and not self._coordinators
+        # 0.7.2 review (round 3): a coordinator left out of this watch, or no
+        # longer there, is no longer kept as down: its record would make ZHA
+        # count again after every restart (Device health saying "ZHA offline
+        # since <weeks ago>" at once on a boot-time retry).
+        covered = {c.key for c in self._coordinators}
+        if stale := [k for k in self._down_since if k not in covered]:
+            for key in stale:
+                del self._down_since[key]
+            self._remember_down()
         if self._state_unsub is not None:
             self._state_unsub()
             self._state_unsub = None
