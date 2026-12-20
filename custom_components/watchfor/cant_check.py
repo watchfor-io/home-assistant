@@ -27,6 +27,7 @@ import probatio
 from .const import SNOOZE_UNTIL_ONLINE
 from .home import watch_group
 from .home_report import GROUP_SAFETY
+from .sensors import why_cant_report
 from .watches import PENDING_UNAVAILABLE, CustomEvaluator
 
 if TYPE_CHECKING:
@@ -189,6 +190,13 @@ def cant_check_facts(
                 "name": evaluator.name_of(entity_id),
                 "since": since[entity_id].isoformat(),
                 "watches": (uses or {}).get(entity_id, 1),
+                # 0.7.2 QA: its integration keeps it from reporting (Zigbee2MQTT
+                # not running): named, and no "Replace…" (the sensor is fine).
+                **(
+                    {"cause": why[0]}
+                    if (why := why_cant_report(hass, entity_id))
+                    else {}
+                ),
             }
             for entity_id in sensors
             if entity_id in since

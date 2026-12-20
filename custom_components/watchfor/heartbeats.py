@@ -1426,7 +1426,7 @@ class HeartbeatManager:
                     # are back ("9 of 12 devices back"), the time the latest.
                     **self._back_facts(runner, held=held is not None),
                     # 0.7.2: what a Zigbee coordinator that can't speak hides
-                    # (the card: "last known state shown").
+                    # (the card: "…: 5 devices not checked").
                     **self._zigbee_facts(runner),
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
@@ -1490,8 +1490,8 @@ class HeartbeatManager:
     def _zigbee_facts(runner: Runner) -> dict[str, Any]:
         """What a Zigbee coordinator away past its grace hides from a watch (0.7.2).
 
-        Per coordinator: its name and how many devices or sensors, so the card
-        says in its own language that their last known state is shown.
+        Per coordinator: its name and how many devices or sensors, and how
+        many it watches in all, so the card says it in its own language.
         """
         evaluator = runner.evaluator
         if evaluator is None or not evaluator.zigbee_held:
@@ -1500,7 +1500,9 @@ class HeartbeatManager:
             "zigbee_held": [
                 {"name": name, "count": count, "unit": evaluator.zigbee_unit}
                 for name, count in evaluator.zigbee_held
-            ]
+            ],
+            # 0.7.2 QA: of how many in all (held ones too).
+            "zigbee_total": evaluator.zigbee_total,
         }
 
     @staticmethod
@@ -1521,9 +1523,10 @@ class HeartbeatManager:
 
     def _backup_facts(self, runner: Runner) -> dict[str, Any]:
         """Backups: when the last successful backup was ("Recently" on the card)."""
-        if runner.key != PRESET_BACKUPS or not runner.result or not runner.result.items:
+        evaluator = runner.evaluator
+        if runner.key != PRESET_BACKUPS or not isinstance(evaluator, BackupEvaluator):
             return {}
-        since = runner.result.items[0].since
+        since = evaluator.last_success
         return {"last_success_at": since.isoformat() if since else None}
 
 

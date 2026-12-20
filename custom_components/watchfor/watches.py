@@ -470,6 +470,11 @@ PENDING_GRACE: Final = "grace"
 # "Checking" (that is ``zigbee_waiting``: its grace, or the start). WatchFor is
 # told "zigbee_waiting" (README §2.7 has no other code for it).
 PENDING_ZIGBEE_AWAY: Final = "zigbee_away"
+# 0.7.2 QA, the card only: the Zigbee coordinator watch leaves out every
+# coordinator there is (the user's choice): nothing watched, "No coordinator
+# selected", never "No Zigbee coordinator found" nor a failing incident
+# (WatchFor is told OK, as a watch with nothing left to check).
+PENDING_NONE_SELECTED: Final = "none_selected"
 # 0.7.1 QA: a battery online whose level isn't a number ("nan"): the
 # Batteries view's own status ("No reading"), never "Offline".
 BATTERY_NO_READING: Final = "no_reading"
@@ -538,6 +543,9 @@ class Evaluator(ABC):
         # grace (the card's "last known state shown" line): (its name, how
         # many), counted in ``zigbee_unit`` ("devices", "sensors").
         self.zigbee_held: tuple[tuple[str, int], ...] = ()
+        # 0.7.2 QA: how many it watches in all, held ones too (the card: "Not
+        # checked: 6 of 7" on a watch otherwise OK).
+        self.zigbee_total = 0
 
     def reported(self, state: State | None) -> bool:
         """A real reading reported since Home Assistant started (0.7.1).
@@ -640,6 +648,8 @@ class BackupEvaluator(Evaluator):
         self._event_entity: str | None = None
         self._last_success_entity: str | None = None
         self._next_entity: str | None = None
+        # When the last backup succeeded, as last read (the card's "Recently").
+        self.last_success: datetime | None = None
 
     def _find_entities(self) -> None:
         registry = er.async_get(self.hass)
@@ -706,6 +716,7 @@ class BackupEvaluator(Evaluator):
             state := self.hass.states.get(self._last_success_entity)
         ):
             last_success = dt_util.parse_datetime(state.state)
+        self.last_success = last_success
         if self._event_entity and (state := self.hass.states.get(self._event_entity)):
             event_type = state.attributes.get("event_type")
             event_at = dt_util.parse_datetime(state.state)
@@ -727,9 +738,9 @@ class BackupEvaluator(Evaluator):
                     )
                 else:
                     msg = describe.text(self.lang, "backup_failed_noreason")
-                return WatchResult(
-                    False, msg, 1, self._item(False, "failed", last_success)
-                )
+                # 0.7.2 QA: failed since it failed ("since 02:50"), never since
+                # the last good backup.
+                return WatchResult(False, msg, 1, self._item(False, "failed", event_at))
         if last_success is None:
             key = "backup_never" if self.scheduled else "backup_not_setup"
             code = "never" if self.scheduled else "not_set_up"
@@ -2736,6 +2747,10 @@ class DeviceHealthEvaluator(Evaluator):
             for _, (coordinator_name, since, group) in coordinators
             if now - since >= COORDINATOR_GRACE
         )
+        # 0.7.2 QA: of how many in all ("Not checked: 6 of 7", never a green OK).
+        self.zigbee_total = len(per_device) + sum(
+            len(group) for _, (_, _, group) in coordinators
+        )
         for key, (coordinator_name, since, group) in coordinators:
             note = describe.text(
                 self.lang, "devices_skipped", name=coordinator_name, count=len(group)
@@ -3407,6 +3422,7 @@ class ZigbeeEvaluator(Evaluator):
         super().__init__(hass, key, name)
         self.excluded = set(options.get(CONF_COORDINATORS_EXCLUDED) or [])
         self._coordinators: list[ZigbeeCoordinator] = []
+        self._none_selected = False
         self._dirty = True
         self._down_since: dict[str, datetime] = {}
         self._state_unsub: CALLBACK_TYPE | None = None
@@ -3470,9 +3486,10 @@ class ZigbeeEvaluator(Evaluator):
         super().stop()
 
     def _rebuild(self) -> None:
-        self._coordinators = [
-            c for c in async_find_coordinators(self.hass) if c.key not in self.excluded
-        ]
+        found = async_find_coordinators(self.hass)
+        self._coordinators = [c for c in found if c.key not in self.excluded]
+        # Every one there is left out (0.7.2 QA): nothing is watched.
+        self._none_selected = bool(found) and not self._coordinators
         if self._state_unsub is not None:
             self._state_unsub()
             self._state_unsub = None
@@ -3494,6 +3511,13 @@ class ZigbeeEvaluator(Evaluator):
         if self.booted_at is not None and self.hold_until is not None:
             self.start_hold(now, self.booted_at, self.hold_until)
         coordinators = self.coordinators
+        if not coordinators and self._none_selected:
+            return WatchResult(
+                None,
+                describe.text(self.lang, "zigbee_none_selected"),
+                silent=True,
+                pending=PENDING_NONE_SELECTED,
+            )
         if not coordinators:
             return WatchResult(False, describe.text(self.lang, "zigbee_none"), 1)
         problems: list[str] = []
@@ -4397,6 +4421,7 @@ class CustomEvaluator(Evaluator):
         self.held = held
         self.no_reading = no_reading
         self.hidden = sorted(hidden)
+        self.zigbee_total = len(checked)
         checked -= set(quiet) | set(hidden)
         removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
         # A held alarm past the week can't report either: its coordinator named.

@@ -18,6 +18,7 @@ Now both halves hold:
 from __future__ import annotations
 
 from datetime import timedelta
+import json
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -246,4 +247,109 @@ async def test_an_undecided_verdict_repeats_the_last_report(
     gone_all_along(docs)
     for key in KEYS:
         assert docs[-1][key]["summary"] == before[key]["summary"]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ------------------------------------------------- QA P3: words and honesty
+
+
+async def test_leaving_out_every_coordinator_is_no_failure(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+) -> None:
+    """The Zigbee watch leaves the only bridge out: "No coordinator selected", OK to WatchFor."""
+    leak, fridge = sensors(hass, z2m)
+    online(hass, z2m, leak, fridge)
+    entry = hold_entry(
+        mock_client,
+        leak,
+        fridge,
+        {"alive": True, "zigbee": True},
+        **{CONF_COORDINATORS_EXCLUDED: [f"z2m:{z2m.bridge.id}"]},
+    )
+    manager = await start(hass, freezer, entry)
+    await can_not_check(hass, entry, home_ping, freezer, leak, fridge, z2m)
+    zigbee = next(r for r in manager.watches_payload() if r["id"] == "zigbee")
+    assert (zigbee["state"], zigbee["pending"]) == ("unknown", "none_selected")
+    assert zigbee["reason"] == "No Zigbee coordinator selected in this watch"
+    for body, _ in sent(home_ping):
+        check = next(c for c in json.loads(body)["checks"] if c["key"] == "zigbee")
+        assert check["status"] == "ok", check
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_sensor_its_integration_keeps_quiet_names_it(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+) -> None:
+    """Nothing holds it: the card names Zigbee2MQTT as the cause (no "Replace…" there)."""
+    leak, fridge = sensors(hass, z2m)
+    online(hass, z2m, leak, fridge)
+    manager = await start(
+        hass, freezer, hold_entry(mock_client, leak, fridge, {"alive": True})
+    )
+    entry = manager.entry
+    await can_not_check(hass, entry, home_ping, freezer, leak, fridge, z2m)
+    card = row(entry, LEAK)
+    assert [(c["name"], c.get("cause")) for c in card["cant_check"]] == [
+        ("Front door", "Zigbee2MQTT")
+    ]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_hold_turned_on_mid_outage_keeps_the_incident_until_back(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+) -> None:
+    """Can't check, then the Zigbee watch turned on: not checked (WatchFor keeps "sensors gone"), OK once back.
+
+    Never the watch's alarm, never OK while held: the "sensors gone" incident
+    stays open until the bridge is back and each sensor reads fine (0.7.3:
+    say "sensors gone" again while held, see the PR's Known list).
+    """
+    leak, fridge = sensors(hass, z2m)
+    online(hass, z2m, leak, fridge)
+    manager = await start(
+        hass, freezer, hold_entry(mock_client, leak, fridge, {"alive": True})
+    )
+    entry = manager.entry
+    await can_not_check(hass, entry, home_ping, freezer, leak, fridge, z2m)
+    count = len(sent(home_ping))
+    await reload_with(hass, entry, **{CONF_PRESETS: {"alive": True, "zigbee": True}})
+    for minutes in (30, 37, 60, 120):
+        await at(hass, freezer, NOW + timedelta(minutes=minutes))
+    held = checks(home_ping, count)
+    assert held
+    for check in held:
+        for key in KEYS:
+            assert check[key]["status"] == "unknown", check[key]
+            assert (
+                check[key]["summary"]
+                == "Zigbee2MQTT Bridge offline: sensor not checked"
+            )
+    assert {row(entry, k)["pending"] for k in KEYS} == {"zigbee_away"}
+    # 0.7.2 QA: of how many in all (the card: "Not checked: 1 of 1 (…)").
+    for key in KEYS:
+        assert (
+            row(entry, key)["zigbee_held"][0]["count"],
+            row(entry, key)["zigbee_total"],
+        ) == (1, 1)
+    online(hass, z2m, leak, fridge)
+    for minutes in (121, 125, 140):
+        await at(hass, freezer, NOW + timedelta(minutes=minutes))
+    assert {
+        k: v["status"] for k, v in checks(home_ping)[-1].items() if k in KEYS
+    } == dict.fromkeys(KEYS, "ok")
     await hass.config_entries.async_unload(entry.entry_id)

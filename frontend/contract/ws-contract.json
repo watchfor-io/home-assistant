@@ -171,6 +171,7 @@
       "total?": "integer",
       "back_unit?": "'devices'|'sensors'",
       "zigbee_held?": { "$array": true, "name": "string", "count": "integer", "unit": "'devices'|'sensors'" },
+      "zigbee_total?": "integer",
       "last_ping_at": "string|null",
       "ping_every_s": "integer|null",
       "alert_after_s": "integer|null",
@@ -266,7 +267,7 @@
       "translation_key?": "string",
       "device_class?": "string"
     },
-    "CantCheck": { "entity_id": "string", "name": "string", "since": "string", "watches": "integer" },
+    "CantCheck": { "entity_id": "string", "name": "string", "since": "string", "watches": "integer", "cause?": "string" },
     "Home": {
       "state": "string|null",
       "url": "string|null",

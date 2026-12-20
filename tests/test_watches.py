@@ -138,9 +138,13 @@ async def test_backups(
         {"event_type": "failed", "failed_reason": "upload_failed"},
     )
     # 0.7.2 QA: Home Assistant's reason in words, never its code.
-    assert evaluator.evaluate(NOW) == WatchResult(
+    failed = evaluator.evaluate(NOW)
+    assert failed == WatchResult(
         False, "Automatic backup failed: upload to a backup location failed", 1
     )
+    # Failing since it failed, never since the last good backup.
+    assert [i.since for i in failed.items] == [NOW - timedelta(hours=1)]
+    assert evaluator.last_success == success
     hass.config.language = "lt"
     assert evaluator.evaluate(NOW).reason == (
         "Automatinė atsarginė kopija nepavyko: "

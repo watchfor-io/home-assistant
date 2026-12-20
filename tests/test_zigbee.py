@@ -342,7 +342,12 @@ async def test_zigbee_watch_none_and_excluded(
     device_registry: dr.DeviceRegistry,
     z2m: SimpleZ2M,
 ) -> None:
-    """Nothing to watch is a problem; excluded coordinators don't count."""
+    """Excluded coordinators don't count; every one left out is no problem (0.7.2 QA).
+
+    "No Zigbee coordinator selected in this watch": settled, silent (WatchFor
+    hears all is well), never "No Zigbee coordinator found" and a failing
+    incident. None at all in Home Assistant is still a problem.
+    """
     evaluator = ZigbeeEvaluator(
         hass,
         "zigbee",
@@ -351,15 +356,30 @@ async def test_zigbee_watch_none_and_excluded(
     )
     await evaluator.async_start(MagicMock())
     result = evaluator.evaluate(NOW)
-    assert (result.ok, result.reason) == (
-        False,
-        "No Zigbee coordinator found in Home Assistant",
+    assert (result.ok, result.reason, result.silent, result.pending) == (
+        None,
+        "No Zigbee coordinator selected in this watch",
+        True,
+        "none_selected",
     )
     # A registry change re-reads the coordinators.
     evaluator.excluded = set()
     device_registry.async_update_device(z2m.bridge.id, name_by_user="Bridge")
     await hass.async_block_till_done()
     assert evaluator.coordinators[0].name == "Bridge"
+    evaluator.stop()
+
+
+async def test_zigbee_watch_with_no_coordinator_at_all(hass: HomeAssistant) -> None:
+    """None in Home Assistant at all: a problem ("No Zigbee coordinator found")."""
+    evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    await evaluator.async_start(MagicMock())
+    result = evaluator.evaluate(NOW)
+    assert (result.ok, result.reason, result.pending) == (
+        False,
+        "No Zigbee coordinator found in Home Assistant",
+        "",
+    )
     evaluator.stop()
 
 

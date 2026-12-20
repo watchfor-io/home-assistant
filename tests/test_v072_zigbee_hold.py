@@ -9,8 +9,7 @@ opened a "sensors gone" incident after 15 minutes and led the hero as
   within the bridge's 2 minutes and "Not checked" after them, never "sensors
   gone", never "can't check", never "Choose sensors";
 - the bridge is named as the cause ("Zigbee2MQTT Bridge offline: sensor not
-  checked"), and the card is told what is held (its "last known state
-  shown" line);
+  checked"), and the card is told what is held (its "not checked" line);
 - a held alarm (wet before the bridge went) stands, for a week at most;
 - a reload or a restart while it is away changes nothing (the clock is kept
   with the sensors' memory);
@@ -598,7 +597,7 @@ async def test_device_health_tells_the_card_what_is_held(
     freezer: FrozenDateTimeFactory,
     z2m: SimpleZ2M,
 ) -> None:
-    """Device health: past the bridge's grace, its devices held ("last known state shown")."""
+    """Device health: past the bridge's grace, its devices held ("…: 2 devices not checked")."""
 
     devices_online(hass, z2m, "80")
     manager = await start(hass, freezer, zigbee_entry(mock_client))
@@ -618,4 +617,6 @@ async def test_device_health_tells_the_card_what_is_held(
     assert health()["zigbee_held"] == [
         {"name": "Zigbee2MQTT Bridge", "count": 2, "unit": "devices"}
     ]
+    # 0.7.2 QA: of how many in all (all of them here).
+    assert health()["zigbee_total"] == 2
     await hass.config_entries.async_unload(entry.entry_id)
