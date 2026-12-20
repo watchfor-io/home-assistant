@@ -546,8 +546,9 @@ report, and it counts as reported there only while Device health counts a
 device behind it: watching another device of the same integration, an MQTT
 plug say, doesn't count.
 A week after the coordinator went, the hold ends and each sensor counts as
-any sensor that can't report, the coordinator named: one in alarm keeps its
-alarm (never OK), any other can't report from when it went. Where an integration has one entry per device (Shelly, ESPHome,
+any sensor that can't report, its integration named ("Zigbee2MQTT isn't
+running"): one in alarm keeps its alarm (never OK), any other can't report
+from when it went. Where an integration has one entry per device (Shelly, ESPHome,
 Hue, Sonos), only that device's entry counts and is named ("Shelly · Garage
 plug hasn't started…"), and stopping leaves out only that device. An entry that hasn't run for a week (left behind after a move)
 is ignored, and so is a short retry.

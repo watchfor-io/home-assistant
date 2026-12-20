@@ -16,6 +16,7 @@ health then skips the coordinator's devices instead of listing each of them.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
@@ -52,6 +53,11 @@ STARTING: Final = "starting"
 # reports it. When it was last seen running is when it went, as near as is
 # known (each watch that reports it looks every minute): "since" for ZHA.
 ZHA_RAN: Final = "watchfor_zha_ran"
+# 0.7.2 review (round 2): the ZHA coordinators the Zigbee watch saw down and
+# keeps across a restart (key → since when): still counted while away after a
+# restart, before running again (the radio still unplugged), never taken for
+# a leftover nor "Online" beside a Zigbee2MQTT bridge.
+ZHA_DOWN: Final = "watchfor_zha_down"
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +167,7 @@ def coordinator_status(
         # Running, also with a repair (0.7.2 review: noted before it).
         ran: dict[str, datetime] = hass.data.setdefault(ZHA_RAN, {})
         ran[coordinator.key] = dt_util.utcnow()
+        hass.data.get(ZHA_DOWN, {}).pop(coordinator.key, None)
         for issue in ir.async_get(hass).issues.values():
             if (
                 issue.domain == ZHA_DOMAIN
@@ -174,14 +181,35 @@ def coordinator_status(
         ConfigEntryState.UNLOAD_IN_PROGRESS,
     ):
         return CoordinatorStatus(None, STARTING)
-    # Down since it was last seen running (None: not since this start).
+    # Down since it was last seen running, else since the Zigbee watch saw it
+    # go (kept across a restart); None: not known.
     return CoordinatorStatus(
-        False, NOT_LOADED, hass.data.get(ZHA_RAN, {}).get(coordinator.key)
+        False,
+        NOT_LOADED,
+        hass.data.get(ZHA_RAN, {}).get(coordinator.key)
+        or hass.data.get(ZHA_DOWN, {}).get(coordinator.key),
     )
 
 
 @callback
 def zha_ran(hass: HomeAssistant, coordinator: ZigbeeCoordinator) -> bool:
-    """Whether this ZHA was seen running since Home Assistant started (0.7.2)."""
-    ran: dict[str, datetime] = hass.data.get(ZHA_RAN, {})
-    return coordinator.key in ran
+    """Whether this ZHA counts (0.7.2): seen running since Home Assistant started.
+
+    0.7.2 review (round 2): or down since before it, as the Zigbee watch kept
+    it: one rule for the Zigbee watch, Device health and the watches.
+    """
+    return coordinator.key in hass.data.get(
+        ZHA_RAN, {}
+    ) or coordinator.key in hass.data.get(ZHA_DOWN, {})
+
+
+@callback
+def note_zha_down(
+    hass: HomeAssistant, down: Mapping[str, datetime], gone: Iterable[str] = ()
+) -> None:
+    """The Zigbee watch's record of coordinators down (and those back), for all."""
+    kept: dict[str, datetime] = hass.data.setdefault(ZHA_DOWN, {})
+    for key in gone:
+        kept.pop(key, None)
+    for key, since in down.items():
+        kept.setdefault(key, since)

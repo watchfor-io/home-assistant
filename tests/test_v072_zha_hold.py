@@ -40,7 +40,7 @@ from custom_components.watchfor.watches import (
     ZigbeeView,
     zigbee_hidden,
 )
-from custom_components.watchfor.zigbee import ZHA_RAN
+from custom_components.watchfor.zigbee import ZHA_DOWN, ZHA_RAN
 
 from .conftest import NOW, MockClient
 from .test_home import home_ping, sent  # noqa: F401
@@ -308,9 +308,11 @@ async def test_the_zigbee_watch_counts_zha_as_they_hold_it(
     zigbee.stop()
     health.stop()
 
-    # A restart with the radio still away: not seen running since, so neither
-    # counts it (a leftover until it runs), as before.
+    # A restart with the radio still away, the Zigbee watch's record of the
+    # outage not kept: not seen running since, so neither counts it (a
+    # leftover until it runs). With the record: test_v072_zha_restart.py.
     hass.data.pop(ZHA_RAN)
+    hass.data.pop(ZHA_DOWN)
     zigbee = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
     await zigbee.async_start(MagicMock())
     health = DeviceHealthEvaluator(

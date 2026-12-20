@@ -60,7 +60,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   bridge is away, at once and since the sensor went, never 15 more minutes.
   A week after the bridge went, the hold ends: a sensor in alarm keeps its
   alarm (never OK, also beside other sensors that read fine), any other
-  can't report from when it went, the bridge named. Device health keeps a
+  can't report from when it went, its integration named ("Zigbee2MQTT
+  isn't running (1 can't report)"). Device health keeps a
   device that was offline before the bridge went offline for as long as
   the bridge is away (before, it let it go after a week).
 - **ZHA works the same way.** While ZHA isn't running (its radio unplugged,
@@ -76,8 +77,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   one offline before it, and "(since …)" says when it went. A ZHA that
   hasn't run (a leftover after a move to Zigbee2MQTT) is reported as
   before, and a ZHA with a repair still runs, so its sensors are judged on
-  their readings. A restart while ZHA is still away lets its sensors go at
-  once, since they went.
+  their readings. A restart while ZHA is still away keeps it counted when
+  the Zigbee coordinator watch kept the outage: it goes on reporting "ZHA
+  isn't running" since it went (before, with a Zigbee2MQTT bridge beside
+  it, it said "Online" and WatchFor closed the ZHA incident; with ZHA alone
+  it said "Checking" with no end). Without that record, a restart lets
+  ZHA's sensors go at once, since they went.
 - **Saving a setting while a watch can't check no longer opens a false
   alarm.** With a Zigbee coordinator away and nothing holding the watches,
   a save that reloads WatchFor could start a sensor's 15 minutes again and

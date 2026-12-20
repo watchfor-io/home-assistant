@@ -146,6 +146,7 @@ from .zigbee import (
     ZigbeeCoordinator,
     async_find_coordinators,
     coordinator_status,
+    note_zha_down,
     zha_ran,
 )
 
@@ -1284,6 +1285,9 @@ class DeviceHealthEvaluator(Evaluator):
         self.stuck: dict[str, StuckIntegration] = {}
         self._down_since: dict[str, datetime] = {}
         self._dirty = True
+        # 0.7.2 review (round 2): ``speaks_for`` per coordinator, until the
+        # next round (every watch asks it each minute during an outage).
+        self._speaks: dict[str, bool] = {}
         self.restart_grace = timedelta(
             minutes=float(
                 options.get(CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES)
@@ -1347,6 +1351,13 @@ class DeviceHealthEvaluator(Evaluator):
         """
         if self._dirty:
             self._rebuild()
+            self._speaks.clear()
+        if (known := self._speaks.get(coordinator.key)) is not None:
+            return known
+        self._speaks[coordinator.key] = said = self._says(coordinator)
+        return said
+
+    def _says(self, coordinator: ZigbeeCoordinator) -> bool:
         devices = dr.async_get(self.hass)
         for entity_id, (device_id, entry_id, platform) in self._entities.items():
             if coordinator.kind == KIND_ZHA:
@@ -2103,6 +2114,8 @@ class DeviceHealthEvaluator(Evaluator):
     def evaluate(self, now: datetime) -> WatchResult:
         if self._dirty:
             self._rebuild()
+        # A new round: what it says is looked at again.
+        self._speaks.clear()
         hass = self.hass
         devices = dr.async_get(hass)
         # After a start: held until devices come back. 0.7.1: over once every
@@ -3415,6 +3428,8 @@ class ZigbeeEvaluator(Evaluator):
             if (when := dt_util.parse_datetime(str(raw))) is not None
         }
         self._down_before = set(self._down_since)
+        # 0.7.2 review (round 2): a ZHA down before the restart still counts.
+        note_zha_down(self.hass, self._down_since)
         return {"down_since": {k: v.isoformat() for k, v in self._down_since.items()}}
 
     @override
@@ -3426,7 +3441,9 @@ class ZigbeeEvaluator(Evaluator):
 
     def _remember_down(self) -> None:
         stored = {k: v.isoformat() for k, v in self._down_since.items()}
-        if self.memory.data.get("down_since") != stored:
+        before = self.memory.data.get("down_since") or {}
+        note_zha_down(self.hass, self._down_since, set(before) - set(stored))
+        if before != stored:
             self.memory.data["down_since"] = stored
             self.memory.save()
 
