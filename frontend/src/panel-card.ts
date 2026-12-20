@@ -10,7 +10,7 @@ import { statusSource, type SourceSnapshot } from "./data";
 import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
-import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, numberLocale, prettyTarget, profileTimes, relativeTime, longDate, toMillis } from "./format";
+import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, longDate, toMillis } from "./format";
 import { expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
 import { batteryRowWord, rowName } from "./row-words";
 import {
@@ -529,8 +529,7 @@ export class WatchforPanelCard extends LitElement {
     return numberLocale(this._hass?.locale, this._lang);
   }
   private get _h12(): boolean | undefined {
-    const f = this._hass?.locale?.time_format;
-    return f === "12" ? true : f === "24" ? false : undefined;
+    return hour12Of(this._hass?.locale);
   }
 
   /* ---------------- actions ---------------- */

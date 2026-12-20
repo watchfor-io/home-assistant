@@ -21,7 +21,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const args = process.argv.slice(2);
+// --generic-only is a switch of its own, never an option's value (taken out before the rest is read).
+const GENERIC_ONLY = process.argv.includes("--generic-only");
+const args = process.argv.slice(2).filter((a) => a !== "--generic-only");
 const opt = (k, d) => {
   const i = args.indexOf(k);
   return i >= 0 ? args[i + 1] : d;
@@ -36,7 +38,7 @@ export function privatePatterns() {
 
 /** Stop loudly when no private pattern is loaded, unless only the generic rules are meant (--generic-only, CI). */
 function requirePrivatePatterns() {
-  if (args.includes("--generic-only") || privatePatterns().length > 0) return;
+  if (GENERIC_ONLY || privatePatterns().length > 0) return;
   console.error(
     "NO PRIVATE PATTERNS: e2e/mock/private-patterns.txt is missing or empty and WATCHFOR_PRIVATE_PATTERNS is unset, so only the generic rules would run and a private name could pass. Copy the git-ignored file from your main checkout, or pass --generic-only where that is intended (CI).",
   );
@@ -150,6 +152,6 @@ function run() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   requirePrivatePatterns();
-  if (args.includes("--check")) check(args.filter((a) => a !== "--check" && a !== "--generic-only"));
+  if (args.includes("--check")) check(args.filter((a) => a !== "--check"));
   else run();
 }

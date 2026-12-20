@@ -12,7 +12,7 @@ import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
-import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate, toMillis } from "./format";
+import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate, toMillis } from "./format";
 import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
@@ -1179,9 +1179,9 @@ export class WatchforDetail extends LitElement {
       const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
       // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
       // 0.7.2 QA: its "(since 01:18)" in the profile's time format, as an incident's (display only).
-      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(w.reason, this.hass?.locale), watchNames(w))}</div>${scope}</div>` : scope;
+      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(w.reason, this.hass?.locale, watchNames(w)), watchNames(w))}</div>${scope}</div>` : scope;
     }
-    const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
+    const h12 = hour12Of(this.hass?.locale);
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
     const admin = !!this.hass?.user?.is_admin;
     // Only device health can leave a device out (the exclusions are its settings).
@@ -1195,7 +1195,7 @@ export class WatchforDetail extends LitElement {
     const advice = coordinatorAdvice(w);
     return html`<div>
       <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t, { now, lang, time: (ms) => clockTime(ms, this.hass?.locale, now) })}</h3>
-      ${advice ? html`<div class="note advice">${glueText(profileTimes(advice, this.hass?.locale), watchNames(w))}</div>` : nothing}
+      ${advice ? html`<div class="note advice">${glueText(profileTimes(advice, this.hass?.locale, watchNames(w)), watchNames(w))}</div>` : nothing}
       <ul class="items">
         ${withGhosts(d.items, ghosts, lineKey).map((x, index) => {
           if (isGhost(x)) return ghostRow(x);

@@ -368,7 +368,11 @@ const msOf = (words, ref = Date.now()) => {
   d.setHours((+m[1] % 12) + (m[3] === "PM" ? 12 : m[3] === "AM" ? 0 : +m[1] >= 12 ? 12 : 0), +m[2], 0, 0);
   if (/^yesterday /.test(words)) d.setDate(d.getDate() - 1);
   const md = words.match(/^([A-Z][a-z]{2}) (\d{1,2}),/);
-  if (md) d.setMonth(MONTHS.indexOf(md[1]), +md[2]);
+  if (md) {
+    d.setMonth(MONTHS.indexOf(md[1]), +md[2]);
+    // On Jan 1, "Dec 31, 22:50" is last year's (0.7.2 review): never a date ahead.
+    if (d.getTime() > ref + 86_400_000) d.setFullYear(d.getFullYear() - 1);
+  }
   return d.getTime();
 };
 // The 5-minute bucket of a reading `ago` seconds before now (as the mock's WatchFor buckets it).

@@ -14,7 +14,7 @@
  */
 
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { capitalize, clockTime, formatPercent, nf, numberLocale, percentSuffix, toMillis } from "./format";
+import { capitalize, clockTime, formatPercent, hour12Of, nf, numberLocale, percentSuffix, toMillis } from "./format";
 import { NBSP, nb } from "./nbsp";
 import { sinceLabel } from "./groups";
 import { languageOf } from "./ha";
@@ -364,8 +364,7 @@ export class WatchforServerCharts extends LitElement {
 
   /** The user's 12/24-hour choice (undefined: the language's). */
   private get _h12(): boolean | undefined {
-    const f = this.hass?.locale?.time_format;
-    return f === "12" ? true : f === "24" ? false : undefined;
+    return hour12Of(this.hass?.locale);
   }
 
   /** The charts of an answer; for 7 days, the 24 hours' first reading (when read) places a new server's start. */

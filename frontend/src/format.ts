@@ -147,6 +147,18 @@ export function formatPercent(pct: number | null | undefined, locale?: string, l
   return `${nf(locale, 0, 0).format(Math.round(Math.min(100, Math.max(0, pct))))}${percentSuffix(language ?? locale)}`;
 }
 
+/**
+ * The profile's 12/24-hour choice as Home Assistant reads it: "12" and "24" as set, "system" the browser's own format
+ * (0.7.2 review), "language" (or none) the language's: undefined, Intl decides from the language.
+ */
+export function hour12Of(locale: Pick<HassLocale, "time_format"> | undefined): boolean | undefined {
+  const tf = locale?.time_format;
+  if (tf === "12") return true;
+  if (tf === "24") return false;
+  if (tf === "system") return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 ?? false;
+  return undefined;
+}
+
 /** Absolute date-time for tooltips, honouring HA's 12/24 h preference. */
 export function absoluteTime(
   value: string | number | null | undefined,
@@ -154,10 +166,9 @@ export function absoluteTime(
 ): string | null {
   const ms = toMillis(value);
   if (ms === null) return null;
-  const tf = locale?.time_format;
   const opts: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
-  if (tf === "12") opts.hour12 = true;
-  if (tf === "24") opts.hour12 = false;
+  const h12 = hour12Of(locale);
+  if (h12 !== undefined) opts.hour12 = h12;
   try {
     return new Intl.DateTimeFormat(locale?.language || undefined, opts).format(new Date(ms));
   } catch {
@@ -184,10 +195,9 @@ export function capitalize(text: string): string {
 export function clockTime(value: string | number | null | undefined, locale: HassLocale | undefined, now = Date.now()): string | null {
   const ms = toMillis(value);
   if (ms === null) return null;
-  const tf = locale?.time_format;
   const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
-  if (tf === "12") opts.hour12 = true;
-  if (tf === "24") opts.hour12 = false;
+  const h12 = hour12Of(locale);
+  if (h12 !== undefined) opts.hour12 = h12;
   if (new Date(ms).toDateString() !== new Date(now).toDateString()) {
     opts.month = "short";
     opts.day = "numeric";
@@ -200,30 +210,39 @@ export function clockTime(value: string | number | null | undefined, locale: Has
 }
 
 /*
- * 0.7.2 (QA): the integration words a time in 24 hours ("(since 22:16)", "nuo 2026-12-18 22:16"), and WatchFor keeps
- * that text as an incident's reason. The card shows each such time in the user's time format, display only: what
- * WatchFor stores is never changed. "since" in each of the integration's languages; never a time already in 12 hours.
+ * 0.7.2 (QA): the integration words a time in 24 hours ("(since 22:16)", "nuo 2026-12-18 22:16", "judged from 22:31"),
+ * and WatchFor keeps that text as an incident's reason. The card shows each such time in the user's time format,
+ * display only: what WatchFor stores is never changed. 0.7.2 review: every time in the text, not only after "since"
+ * (a 24/12 mix otherwise); never one already in 12 hours, nor part of a longer number ("12:30:45", "1.12:30").
  */
-const SINCE_TIME = /(?<![\p{L}\p{N}])(since|nuo|seit|sinds|depuis|od|desde) (?:(\d{4})-(\d{2})-(\d{2}) )?([01]\d|2[0-3]):([0-5]\d)(?![\p{N}:]|\s?[AaPp]\.?\s?[Mm](?![\p{L}]))/gu;
+const TIME_24 = /(?<![\p{L}\p{N}:./-])(?:(\d{4})-(\d{2})-(\d{2}) )?([01]\d|2[0-3]):([0-5]\d)(?![\p{N}:]|[.,]\d|\s?[AaPp]\.?\s?[Mm](?![\p{L}]))/gu;
 
-/** "Kitchen plug offline (since 22:16)" → "Kitchen plug offline (since 10:16 PM)" with a 12-hour profile. */
-export function profileTimes(text: string, locale: HassLocale | undefined): string;
-export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined): string | null;
-export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined): string | null {
+/**
+ * "Kitchen plug offline (since 22:16)" → "Kitchen plug offline (since 10:16 PM)" with a 12-hour profile. `keep`: names
+ * in the text (a sensor called "Timer 07:00") stay as written.
+ */
+export function profileTimes(text: string, locale: HassLocale | undefined, keep?: readonly string[]): string;
+export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined, keep?: readonly string[]): string | null;
+export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined, keep: readonly string[] = []): string | null {
   if (text === null || text === undefined) return null;
-  const tf = locale?.time_format;
-  return text.replace(SINCE_TIME, (whole: string, word: string, y?: string, mo?: string, d?: string, h?: string, mi?: string) => {
+  const kept: Array<[number, number]> = [];
+  for (const name of keep) {
+    if (!name) continue;
+    for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + name.length)) kept.push([at, at + name.length]);
+  }
+  const h12 = hour12Of(locale);
+  return text.replace(TIME_24, (whole: string, y: string | undefined, mo: string | undefined, d: string | undefined, h: string, mi: string, offset: number) => {
+    if (kept.some(([from, to]) => offset < to && offset + whole.length > from)) return whole;
     // A wall-clock time as the integration wrote it (Home Assistant's time zone): formatted as such, never moved.
     const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", timeZone: "UTC" };
-    if (tf === "12") opts.hour12 = true;
-    if (tf === "24") opts.hour12 = false;
+    if (h12 !== undefined) opts.hour12 = h12;
     if (y) {
       opts.month = "short";
       opts.day = "numeric";
     }
     const at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
     try {
-      return `${word} ${new Intl.DateTimeFormat(locale?.language || undefined, opts).format(at)}`;
+      return new Intl.DateTimeFormat(locale?.language || undefined, opts).format(at);
     } catch {
       return whole;
     }
