@@ -27,6 +27,7 @@ from homeassistant.helpers import (
     entity_registry as er,
     issue_registry as ir,
 )
+from homeassistant.util import dt as dt_util
 
 Z2M_MANUFACTURER: Final = "Zigbee2MQTT"
 Z2M_BRIDGE_MODEL: Final = "Bridge"
@@ -43,11 +44,13 @@ NOT_LOADED: Final = "not_loaded"
 REPAIR: Final = "repair"
 STARTING: Final = "starting"
 
-# 0.7.2 review: the ZHA entries seen running since Home Assistant started
-# (``coordinator_status`` notes them, for every home of this Home Assistant).
-# Only such a ZHA counts as down: the Zigbee watch reports it, Device health
-# and the watches hold what it hides. One that never runs is usually a
-# leftover (the radio moved to Zigbee2MQTT); System health still reports it.
+# 0.7.2 review: the ZHA entries seen running since Home Assistant started,
+# and when last (``coordinator_status`` notes them, for every home of this
+# Home Assistant). Only such a ZHA counts as down: the Zigbee watch reports
+# it, Device health and the watches hold what it hides. One that never runs
+# is usually a leftover (the radio moved to Zigbee2MQTT); System health still
+# reports it. When it was last seen running is when it went, as near as is
+# known (each watch that reports it looks every minute): "since" for ZHA.
 ZHA_RAN: Final = "watchfor_zha_ran"
 
 
@@ -155,6 +158,9 @@ def coordinator_status(
     if entry is None or entry.disabled_by is not None:
         return CoordinatorStatus(None, NOT_LOADED)
     if entry.state is ConfigEntryState.LOADED:
+        # Running, also with a repair (0.7.2 review: noted before it).
+        ran: dict[str, datetime] = hass.data.setdefault(ZHA_RAN, {})
+        ran[coordinator.key] = dt_util.utcnow()
         for issue in ir.async_get(hass).issues.values():
             if (
                 issue.domain == ZHA_DOMAIN
@@ -162,18 +168,20 @@ def coordinator_status(
                 and issue.dismissed_version is None
             ):
                 return CoordinatorStatus(False, REPAIR)
-        hass.data.setdefault(ZHA_RAN, set()).add(coordinator.key)
         return CoordinatorStatus(True, ONLINE)
     if entry.state in (
         ConfigEntryState.SETUP_IN_PROGRESS,
         ConfigEntryState.UNLOAD_IN_PROGRESS,
     ):
         return CoordinatorStatus(None, STARTING)
-    return CoordinatorStatus(False, NOT_LOADED)
+    # Down since it was last seen running (None: not since this start).
+    return CoordinatorStatus(
+        False, NOT_LOADED, hass.data.get(ZHA_RAN, {}).get(coordinator.key)
+    )
 
 
 @callback
 def zha_ran(hass: HomeAssistant, coordinator: ZigbeeCoordinator) -> bool:
     """Whether this ZHA was seen running since Home Assistant started (0.7.2)."""
-    ran: set[str] = hass.data.get(ZHA_RAN, set())
+    ran: dict[str, datetime] = hass.data.get(ZHA_RAN, {})
     return coordinator.key in ran

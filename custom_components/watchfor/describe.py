@@ -3686,6 +3686,22 @@ BACKUP_REASONS: Final = tuple(
     k.removeprefix("backup_reason_") for k in _BACKUP_REASON_TEXTS["en"]
 )
 
+# 0.7.2 review: an OK watch some of whose sensors aren't judged right now
+# (can't report, or behind a coordinator that can't speak): how many of all.
+_OK_OF_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {"ok_entities_of": "{count} of {total} watched, all OK"},
+    "lt": {"ok_entities_of": "Stebima: {count} iš {total}, viskas tvarkoje"},
+    "de": {"ok_entities_of": "{count} von {total} überwacht, alle OK"},
+    "nl": {"ok_entities_of": "{count} van {total} bewaakt, alles in orde"},
+    "fr": {"ok_entities_of": "Entités surveillées : {count} sur {total}, tout va bien"},
+    "pl": {"ok_entities_of": "Obserwowane: {count} z {total}, wszystko OK"},
+    "es": {"ok_entities_of": "Entidades vigiladas: {count} de {total}, todo bien"},
+    "pt": {"ok_entities_of": "Monitorizadas: {count} de {total}, tudo OK"},
+    "pt-BR": {"ok_entities_of": "Entidades monitoradas: {count} de {total}, tudo OK"},
+}
+for _lang, _texts in _OK_OF_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+
 # 0.7.2: a watch whose sensors a Zigbee coordinator that can't speak hides
 # ("Zigbee2MQTT Bridge offline: sensor not checked"): never "sensors gone".
 _ZIGBEE_HOLD_TEXTS: Final[dict[str, dict[str, str]]] = {

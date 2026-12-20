@@ -37,6 +37,7 @@ from custom_components.watchfor.watches import (
     CustomEvaluator,
     DeviceHealthEvaluator,
     ZigbeeEvaluator,
+    ZigbeeView,
     zigbee_hidden,
 )
 from custom_components.watchfor.zigbee import ZHA_RAN
@@ -97,21 +98,24 @@ async def test_who_zha_hides(
         .async_get_or_create("sensor", "fake", "plain", suggested_object_id="plain")
         .entity_id
     )
+    key = f"zha:{zha.entry_id}"
     # Never seen running since Home Assistant started: a leftover, hiding nothing.
-    assert zigbee_hidden(hass, [door, group, plain]) == ({}, False)
+    assert zigbee_hidden(hass, [door, group, plain]) == ZigbeeView({})
     zha.mock_state(hass, ConfigEntryState.LOADED)
-    assert zigbee_hidden(hass, [door, group]) == ({}, False)
-    # Its radio away: ZHA retries to start.
+    assert zigbee_hidden(hass, [door, group]) == ZigbeeView(
+        {}, running=frozenset({door, group})
+    )
+    ran = hass.data[ZHA_RAN][key]
+    # Its radio away: ZHA retries to start; down since it was last seen running.
     zha.mock_state(hass, ConfigEntryState.SETUP_RETRY)
-    hidden, starting = zigbee_hidden(hass, [door, group, plain, "sensor.nowhere"])
-    assert (set(hidden), starting) == ({door, group}, False)
-    assert hidden[door] == ("ZHA", None)
+    view = zigbee_hidden(hass, [door, group, plain, "sensor.nowhere"])
+    assert view == ZigbeeView({door: (key, "ZHA", ran), group: (key, "ZHA", ran)})
     # A restart: not seen running since, so a leftover again.
     hass.data.pop(ZHA_RAN)
-    assert zigbee_hidden(hass, [door]) == ({}, False)
+    assert zigbee_hidden(hass, [door]) == ZigbeeView({})
 
     zha.mock_state(hass, ConfigEntryState.LOADED)
-    assert zigbee_hidden(hass, [door, group]) == ({}, False)
+    assert zigbee_hidden(hass, [door, group]).hidden == {}
     # Running with a repair (its radio's firmware, say): it still reports.
     ir.async_create_issue(
         hass,
@@ -121,11 +125,13 @@ async def test_who_zha_hides(
         severity=ir.IssueSeverity.ERROR,
         translation_key="radio_issue",
     )
-    assert zigbee_hidden(hass, [door]) == ({}, False)
+    assert zigbee_hidden(hass, [door]) == ZigbeeView({}, running=frozenset({door}))
     ir.async_delete_issue(hass, "zha", "radio_issue")
     # Starting: nothing it hid is let go yet.
     zha.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
-    assert zigbee_hidden(hass, [door]) == ({}, True)
+    assert zigbee_hidden(hass, [door]) == ZigbeeView({}, starting=frozenset({door}))
+    # Nothing asked: nothing looked up.
+    assert zigbee_hidden(hass, []) == ZigbeeView({})
 
 
 async def test_a_watch_on_zha_sensors_is_held(
@@ -154,8 +160,9 @@ async def test_a_watch_on_zha_sensors_is_held(
     assert {k: c["status"] for k, c in first.items()} == dict.fromkeys(KEYS, "ok")
     count = len(sent(home_ping))
 
-    # The radio away: ZHA retries to start, its entities unavailable.
-    freezer.move_to(NOW + timedelta(minutes=2))
+    # The radio away: ZHA retries to start, its entities unavailable (the
+    # Zigbee watch saw it running a minute before).
+    await at(hass, freezer, NOW + timedelta(minutes=2))
     zha.mock_state(hass, ConfigEntryState.SETUP_RETRY)
     hass.states.async_set(leak, "unavailable")
     hass.states.async_set(fridge, "unavailable")
@@ -234,7 +241,8 @@ async def test_device_health_holds_zha_devices_like_a_bridge(
     assert alone.evaluate(NOW + timedelta(minutes=1)).ok is True
     result = alone.evaluate(NOW + timedelta(hours=1))
     assert result.ok is False
-    assert "ZHA offline (since 12:01), devices unreachable: 1" in result.reason
+    # 0.7.2 review: since it was last seen running (its first count, 12:00).
+    assert "ZHA offline (since 12:00), devices unreachable: 1" in result.reason
     assert "Hall lamp" not in result.reason
 
     # Back: judged as it reads.
@@ -291,7 +299,7 @@ async def test_the_zigbee_watch_counts_zha_as_they_hold_it(
     result = zigbee.evaluate(NOW + timedelta(minutes=4))
     assert (result.ok, result.reason) == (
         False,
-        "ZHA isn't running — is the Zigbee radio plugged in? (since 12:01)",
+        "ZHA isn't running — is the Zigbee radio plugged in? (since 12:00)",
     )
     health.evaluate(NOW + timedelta(minutes=1))
     assert health.evaluate(NOW + timedelta(minutes=4)).reason.endswith(

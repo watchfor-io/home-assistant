@@ -43,6 +43,7 @@ from custom_components.watchfor.watches import (
     PENDING_ZIGBEE_AWAY,
     CustomEvaluator,
     WatchSpec,
+    ZigbeeView,
     zigbee_hidden,
 )
 
@@ -249,7 +250,7 @@ async def test_a_bridge_away_holds_the_watches(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_a_wet_sensor_keeps_its_alarm_for_a_week(
+async def test_a_wet_sensor_keeps_its_alarm_past_the_week(
     hass: HomeAssistant,
     mock_client: MockClient,
     mock_send_ping: AsyncMock,
@@ -257,7 +258,13 @@ async def test_a_wet_sensor_keeps_its_alarm_for_a_week(
     freezer: FrozenDateTimeFactory,
     z2m: SimpleZ2M,
 ) -> None:
-    """Wet, then the bridge goes: the same alarm, the bridge named; after a week not checked."""
+    """Wet, then the bridge goes: the same alarm, the bridge named; a week on, still the alarm.
+
+    0.7.2 review: the hold ends a week after the bridge went, and each sensor
+    is judged as any that can't report: a held alarm stands (never OK, as a
+    Wi-Fi leak sensor that drops off while wet); one not in alarm can't
+    report at once, since it went. The bridge is named either way.
+    """
     leak, fridge = sensors(hass, z2m)
     online(hass, z2m, leak, fridge)
     manager = await start(hass, freezer, hold_entry(mock_client, leak, fridge))
@@ -285,17 +292,31 @@ async def test_a_wet_sensor_keeps_its_alarm_for_a_week(
     ]
     assert [a["entity_id"] for a in card["alarm_offline"]] == [leak]
 
-    # A week after the bridge went: not checked (WatchFor keeps its verdict).
+    # A week after the bridge went: the same alarm, the bridge named; the
+    # fridge (no alarm) can't report, since it went.
     count = len(sent(home_ping))
     await at(
         hass, freezer, NOW + timedelta(minutes=5) + HELD_MAX + timedelta(minutes=2)
     )
     (late,) = checks(home_ping, count)[-1:]
-    assert (late[LEAK]["status"], late[LEAK].get("pending")) == (
-        "unknown",
-        "zigbee_waiting",
+    assert late[LEAK]["status"] == "problem"
+    assert late[LEAK].get("cause") != "sensors_gone"
+    assert late[LEAK]["summary"].endswith("Zigbee2MQTT isn't running (1 can't report)")
+    assert NOT_CHECKED not in late[LEAK]["summary"]
+    assert (late[FRIDGE]["status"], late[FRIDGE].get("cause")) == (
+        "problem",
+        "sensors_gone",
     )
-    assert row(entry, LEAK)["pending"] == PENDING_ZIGBEE_AWAY
+    assert late[FRIDGE]["summary"] == (
+        "Kitchen plug offline. Zigbee2MQTT isn't running (1 can't report)"
+    )
+    # Its clock from when it went, never a fresh 15 minutes.
+    fridge_watch = entry.runtime_data.heartbeats.runners[FRIDGE].evaluator
+    assert isinstance(fridge_watch, CustomEvaluator)
+    assert fridge_watch.unavailable_since[fridge] == NOW + timedelta(minutes=5)
+    card = row(entry, LEAK)
+    assert (card["state"], card.get("pending")) == ("failing", None)
+    assert card.get("zigbee_held") in (None, [])
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -383,12 +404,18 @@ async def test_a_restart_never_starts_the_week_again(
     await at(hass, freezer, day6 + timedelta(minutes=10))
     assert evaluator.hidden_since[leak] == went
     assert row(entry, LEAK)["state"] == "failing"
+    # The fridge, not in alarm: still not checked on day 6.
+    assert row(entry, FRIDGE)["pending"] == PENDING_ZIGBEE_AWAY
     count = len(sent(home_ping))
     await at(hass, freezer, went + HELD_MAX + timedelta(minutes=1))
     (late,) = checks(home_ping, count)[-1:]
-    assert (late[LEAK]["status"], late[LEAK].get("pending")) == (
-        "unknown",
-        "zigbee_waiting",
+    # A week after it went (not after the restart): the hold ends. The wet
+    # sensor keeps its alarm; the fridge can't report.
+    assert late[LEAK]["status"] == "problem"
+    assert late[LEAK].get("cause") != "sensors_gone"
+    assert (late[FRIDGE]["status"], late[FRIDGE].get("cause")) == (
+        "problem",
+        "sensors_gone",
     )
     await hass.config_entries.async_unload(entry.entry_id)
 
@@ -524,13 +551,17 @@ async def test_who_hides_what(
         .async_get_or_create("sensor", "fake", "plain", suggested_object_id="plain")
         .entity_id
     )
-    hidden, starting = zigbee_hidden(hass, [leak, plain, "sensor.nowhere"])
-    assert (set(hidden), starting) == ({leak}, False)
-    assert hidden[leak][0] == "Zigbee2MQTT Bridge"
+    view = zigbee_hidden(hass, [leak, plain, "sensor.nowhere"])
+    assert (set(view.hidden), view.starting, view.running) == (
+        {leak},
+        frozenset(),
+        frozenset(),
+    )
+    assert view.hidden[leak][:2] == (f"z2m:{z2m.bridge.id}", "Zigbee2MQTT Bridge")
     hass.states.async_set(BRIDGE_ENTITY, "on")
-    assert zigbee_hidden(hass, [leak]) == ({}, False)
+    assert zigbee_hidden(hass, [leak]) == ZigbeeView({}, running=frozenset({leak}))
     z2m.mqtt.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
-    assert zigbee_hidden(hass, [leak]) == ({}, True)
+    assert zigbee_hidden(hass, [leak]) == ZigbeeView({}, starting=frozenset({leak}))
     z2m.mqtt.mock_state(hass, ConfigEntryState.LOADED)
     zha = make_entry("zha", ConfigEntryState.SETUP_RETRY)
     zha_sensor = (
@@ -539,10 +570,24 @@ async def test_who_hides_what(
         .entity_id
     )
     hass.states.async_set(BRIDGE_ENTITY, "off")
-    hidden, _ = zigbee_hidden(hass, [zha_sensor, leak])
+    view = zigbee_hidden(hass, [zha_sensor, leak])
     # ZHA never seen running since the start: a leftover, hiding nothing (one
     # that stopped running hides its own: tests/test_v072_zha_hold.py).
-    assert set(hidden) == {leak}
+    assert (set(view.hidden), view.starting, view.running) == (
+        {leak},
+        frozenset(),
+        frozenset(),
+    )
+    # 0.7.2 review: one coordinator's integration starting holds back only
+    # what is behind it (ZHA running here; the bridge's MQTT starting).
+    zha.mock_state(hass, ConfigEntryState.LOADED)
+    z2m.mqtt.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+    assert zigbee_hidden(hass, [zha_sensor, leak]) == ZigbeeView(
+        {}, starting=frozenset({leak}), running=frozenset({zha_sensor})
+    )
+    # Nothing it doesn't report hides anything.
+    z2m.mqtt.mock_state(hass, ConfigEntryState.LOADED)
+    assert zigbee_hidden(hass, [leak], lambda _: False) == ZigbeeView({})
 
 
 async def test_device_health_tells_the_card_what_is_held(

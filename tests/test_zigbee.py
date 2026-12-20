@@ -330,8 +330,9 @@ async def test_zigbee_watch_zha(
     leftover.mock_state(hass, ConfigEntryState.SETUP_RETRY)
     assert evaluator.evaluate(NOW + timedelta(minutes=1)).ok is True
     result = evaluator.evaluate(NOW + timedelta(minutes=3))
+    # 0.7.2 review: since it was last seen running, not since first seen down.
     assert result.reason == (
-        "ZHA isn't running — is the Zigbee radio plugged in? (since 12:01)"
+        "ZHA isn't running — is the Zigbee radio plugged in? (since 12:00)"
     )
     evaluator.stop()
 

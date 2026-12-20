@@ -463,8 +463,10 @@ class HeartbeatManager:
 
         The Zigbee watch, unless it leaves the coordinator out; else Device
         health's line ("Zigbee2MQTT Bridge offline (since …), devices
-        unreachable"), when it watches the coordinator's devices. A watch
-        holds sensors behind it only then: never in silence.
+        unreachable"), when it watches a device behind that coordinator (not
+        snoozed, its integration not ignored): watching another device of
+        the same integration (an MQTT plug) says nothing. A watch holds
+        sensors behind it only then: never in silence.
         """
         options = self.entry.options
         presets = options.get(CONF_PRESETS) or {}
@@ -472,8 +474,8 @@ class HeartbeatManager:
             options.get(CONF_COORDINATORS_EXCLUDED) or []
         ):
             return True
-        entry_id = coordinator.config_entry_id
-        return entry_id is not None and self._device_health_covers(entry_id)
+        health = self._device_health()
+        return health is not None and health.speaks_for(coordinator)
 
     def _device_health_covers(self, entry_id: str) -> bool:
         """Whether device health watches a config entry's devices."""

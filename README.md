@@ -486,6 +486,11 @@ itself and keeps itself up to date.
   it, recent incidents, Check now / Pause and **Automate…** for admins);
   press `/` for smart search (`down`, `ssl<14`, `tag:prod`; the status words
   of every supported language work too).
+- A watch's dialog lists its own incidents of the last 30 days, warnings
+  too. They are matched by the check they belong to, never by name, so a
+  rename or a language switch keeps them. A suggested watch (Water leak,
+  say) that you change to watch another kind of sensor becomes a check of
+  its own, so its list starts fresh; the old incidents stay in WatchFor.
 
 Pencil › edit to limit it to monitors with certain tags; it is an ordinary
 dashboard under *Settings › Dashboards*. The panels are also available as
@@ -537,7 +542,12 @@ bridge that is away, but only while the Zigbee coordinator watch or Device
 health tells you about the outage: with both off, a watch can't check after
 its 15 minutes and says why ("Zigbee2MQTT isn't running (1 can't report)").
 A coordinator the Zigbee coordinator watch leaves out is Device health's to
-report. Where an integration has one entry per device (Shelly, ESPHome,
+report, and it counts as reported there only while Device health counts a
+device behind it: watching another device of the same integration, an MQTT
+plug say, doesn't count.
+A week after the coordinator went, the hold ends and each sensor counts as
+any sensor that can't report, the coordinator named: one in alarm keeps its
+alarm (never OK), any other can't report from when it went. Where an integration has one entry per device (Shelly, ESPHome,
 Hue, Sonos), only that device's entry counts and is named ("Shelly · Garage
 plug hasn't started…"), and stopping leaves out only that device. An entry that hasn't run for a week (left behind after a move)
 is ignored, and so is a short retry.

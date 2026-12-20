@@ -18,6 +18,7 @@ from unittest.mock import AsyncMock
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.watchfor.const import CONF_COORDINATORS_EXCLUDED
@@ -195,9 +196,15 @@ async def test_zha_unreported_is_said_as_before(
     zha.mock_state(hass, ConfigEntryState.SETUP_RETRY)
     hass.states.async_set(leak, "unavailable")
     hass.states.async_set(fridge, "unavailable")
-    # Named by its integration (Home Assistant's name for it; none is loaded
-    # in this test, so its domain).
+    # Named by its integration, Home Assistant's name for it (its manifest
+    # read, as when ZHA is installed).
+    await async_get_integration(hass, "zha")
     await said_after_grace(
-        hass, manager.entry, home_ping, freezer, count, "zha isn't running"
+        hass,
+        manager.entry,
+        home_ping,
+        freezer,
+        count,
+        "Zigbee Home Automation isn't running",
     )
     await hass.config_entries.async_unload(manager.entry.entry_id)
