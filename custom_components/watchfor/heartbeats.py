@@ -1515,6 +1515,7 @@ class HeartbeatManager:
                 if evaluator.zigbee_checked is not None
                 and runner.result is not None
                 and runner.result.ok is True
+                and runner.result.grace is None
                 else {}
             ),
         }

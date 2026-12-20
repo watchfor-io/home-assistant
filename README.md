@@ -537,11 +537,13 @@ say) is the Zigbee coordinator's news instead: like behind a Zigbee2MQTT
 bridge that is away, its devices keep their last verdict ("While ZHA is
 offline, devices not checked: 12"), and without the Zigbee coordinator watch
 they become one line after *Count as offline after* ("ZHA offline (since
-18:59), devices unreachable: 12"). Your watches hold its sensors the same
-way ("ZHA offline: sensor not checked"), as they do behind a Zigbee2MQTT
-bridge that is away, but only while the Zigbee coordinator watch or Device
-health tells you about the outage: with both off, a watch can't check after
-its 15 minutes and says why ("Zigbee2MQTT isn't running (1 can't report)").
+18:59), devices unreachable: 12"); until then the dashboard says "Checking
+ZHA — offline, waiting 13 min", never "All good". Your watches hold its
+sensors the same way ("ZHA offline: sensor not checked"), as they do behind
+a Zigbee2MQTT bridge that is away, but only while the Zigbee coordinator
+watch or Device health tells you about the outage: with both off, a watch
+can't check after its 15 minutes and says why ("Zigbee2MQTT isn't running
+(1 can't report)").
 A coordinator the Zigbee coordinator watch leaves out is Device health's to
 report, and it counts as reported there only while Device health counts a
 device behind it: watching another device of the same integration, an MQTT

@@ -2756,6 +2756,10 @@ class DeviceHealthEvaluator(Evaluator):
             len(group) for _, (_, _, group) in coordinators
         )
         self.zigbee_checked = None
+        # 0.7.2 QA final: coordinators no Zigbee watch speaks for, counting
+        # towards this watch's own line ("… offline (since …), devices
+        # unreachable"): (name, when it alerts).
+        counting: list[tuple[str, datetime]] = []
         for key, (coordinator_name, since, group) in coordinators:
             note = describe.text(
                 self.lang, "devices_skipped", name=coordinator_name, count=len(group)
@@ -2771,6 +2775,8 @@ class DeviceHealthEvaluator(Evaluator):
                 if now - since < COORDINATOR_GRACE:
                     continue
                 notes.append(note)
+                if not watched:
+                    counting.append((coordinator_name, since + self.unavailable_for))
             else:
                 problems += 1
                 parts.append(
@@ -2939,7 +2945,21 @@ class DeviceHealthEvaluator(Evaluator):
         )
         if notes:
             self.zigbee_checked = ". ".join(counted)
-        return WatchResult(True, reason, 0, tuple(items))
+        # 0.7.2 QA final: the only one to report a coordinator away (no Zigbee
+        # watch for it): a grace until its line comes, so the card says
+        # "Checking Zigbee2MQTT Bridge — offline, waiting 13 min" (grey, the
+        # hero never "All good"), never a quiet "Not checked" that looks
+        # covered elsewhere. WatchFor is still told OK until then.
+        grace = (
+            Grace(
+                describe.join_items(self.lang, [name for name, _ in counting]),
+                describe.text(self.lang, "grace_offline"),
+                min(until for _, until in counting),
+            )
+            if counting
+            else None
+        )
+        return WatchResult(True, reason, 0, tuple(items), grace=grace)
 
 
 # A repair counts once it has been open this long (reloads raise and clear

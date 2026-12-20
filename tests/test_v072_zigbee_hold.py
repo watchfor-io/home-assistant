@@ -694,3 +694,90 @@ async def test_device_health_partly_held_says_the_rest_once(
     assert health()["state"] == "failing"
     assert "reason_checked" not in health()
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+def reported(ping: AsyncMock) -> dict[str, str]:
+    """Each check's status in the last report."""
+    body, _ = sent(ping)[-1]
+    return {c["key"]: c["status"] for c in json.loads(body)["checks"]}
+
+
+async def test_device_health_alone_counts_down_then_reports(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+    make_entry: Any,
+) -> None:
+    """0.7.2 QA final: no Zigbee watch, Device health the only one to report the bridge away.
+
+    Past the bridge's 2 minutes it counts down to its own line ("Checking
+    Zigbee2MQTT Bridge — offline, waiting …" on the card, never a quiet
+    "Not checked" beside "All good"); at its offline time it reports
+    "Zigbee2MQTT Bridge offline (since …), devices unreachable" to WatchFor.
+    """
+    shelly = make_entry("shelly")
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=shelly.entry_id,
+        identifiers={("shelly", "plug")},
+        name="Shelly plug",
+    )
+    registry = er.async_get(hass)
+    plug = registry.async_get_or_create(
+        "switch", "shelly", "plug", device_id=device.id, config_entry=shelly
+    ).entity_id
+    battery = registry.async_get_or_create(
+        "sensor",
+        "shelly",
+        "plug_battery",
+        device_id=device.id,
+        config_entry=shelly,
+        original_device_class="battery",
+    ).entity_id
+    hass.states.async_set(plug, "on")
+    hass.states.async_set(
+        battery, "90", {"device_class": "battery", "unit_of_measurement": "%"}
+    )
+    devices_online(hass, z2m, "80")
+    entry = zigbee_entry(mock_client)
+    # The Zigbee watch off: Device health alone speaks for the bridge.
+    entry = MockConfigEntry(
+        domain=entry.domain,
+        data=entry.data,
+        options={
+            **entry.options,
+            CONF_PRESETS: {"alive": True, "device_health": True, "zigbee": False},
+        },
+        unique_id=entry.unique_id,
+        title=entry.title,
+    )
+    manager = await start(hass, freezer, entry)
+
+    def health() -> dict[str, Any]:
+        rows = manager.watches_payload()
+        return next(r for r in rows if r["id"] == "device_health")
+
+    freezer.move_to(NOW + timedelta(minutes=2))
+    for entity_id in (BRIDGE_ENTITY, *z2m.devices.values(), z2m.battery):
+        hass.states.async_set(entity_id, "unavailable")
+    await at(hass, freezer, NOW + timedelta(minutes=5))
+    row = health()
+    assert (row["state"], row["pending"]) == ("unknown", "grace")
+    assert (row["grace_name"], row["grace_what"]) == ("Zigbee2MQTT Bridge", "offline")
+    assert row["grace_until"] == (NOW + timedelta(minutes=17)).isoformat()
+    assert row["zigbee_held"][0]["count"] == 2
+    assert "reason_checked" not in row
+    # WatchFor is told nothing is wrong yet, as for any device offline less long.
+    assert reported(home_ping)["devices_offline"] == "ok"
+    for minutes in (17, 18):
+        await at(hass, freezer, NOW + timedelta(minutes=minutes))
+    row = health()
+    assert row["state"] == "failing"
+    assert (
+        "Zigbee2MQTT Bridge offline (since 12:02), devices unreachable: 2"
+        in (row["reason"])
+    )
+    assert reported(home_ping)["devices_offline"] == "problem"
+    await hass.config_entries.async_unload(entry.entry_id)

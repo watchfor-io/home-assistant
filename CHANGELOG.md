@@ -116,7 +116,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   longer shows a green "OK ✓": "Not checked: 6 of 7 (Zigbee2MQTT Bridge
   offline)", in grey, on its tile, on the status card and in its dialog.
   The dialog says it once, in Status; "What's checked" lists only what it
-  checked ("1 device online, no low batteries").
+  checked ("1 device online, no low batteries"). With no Zigbee
+  coordinator watch to report the coordinator, Device health says
+  "Checking Zigbee2MQTT Bridge — offline, waiting 13 min" until its own
+  line ("… offline (since …), devices unreachable: 5") comes, so the
+  dashboard never says "All good" meanwhile.
 - The Zigbee coordinator watch with every coordinator left out says "No
   coordinator selected" and tells WatchFor all is well, so an open
   incident closes, instead of "No Zigbee coordinator found" and a failing

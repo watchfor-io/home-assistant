@@ -303,9 +303,12 @@ for (const lang of ["en", "lt", "de"]) {
   check("…and the hero says the same", sub.includes(expected.text.replace(/\s+/gu, " ")), `${sub} | expected ${expected.text}`);
   await pg.close();
 }
-// 0.7.2 QA: a watch otherwise fine while some of it is held: never a green "OK ✓".
+// 0.7.2 QA: a watch otherwise fine while some of it is held: never a green "OK ✓". The Zigbee watch reports the bridge
+// (&zigbee=offline): Device health only says what it can't check.
 {
-  const pg = await open("zh072=partly");
+  const pg = await open("zh072=partly&zigbee=offline");
+  const head = await text(card(pg, 0).locator(".headline"));
+  check("…the hero names the bridge the Zigbee watch reports, never 'All good'", /Zigbee/u.test(head) && !/All good/u.test(head), head);
   const tile = card(pg, 2).locator('button.wtile[data-watch="device_health"]').first();
   const ws = tile.locator(".ws");
   check("Device health partly held: 'Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)'", (await text(ws)) === "Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)", await text(ws));
@@ -325,6 +328,30 @@ for (const lang of ["en", "lt", "de"]) {
   check("…the dialog's colour neutral, as its tile", said.wrap.includes("tone-neutral"), said.wrap);
   check("…What's checked: only what it checked", said.reason === "2 devices online, no low batteries", said.reason);
   check("…'not checked' said once (no held line, nothing in the reason)", said.held === 0 && (said.text.match(/not checked/giu) ?? []).length === 1, said.text);
+  await pg.close();
+}
+// 0.7.2 QA final: no Zigbee watch, Device health alone reports the bridge away. Counting down to its line: "Checking
+// Zigbee2MQTT Bridge — offline, waiting …", grey; the hero and Home health never "All good" / "All OK". Past its time:
+// its problem, amber, named by the hero.
+for (const [q, want] of [["zh072=alone", "grace"], ["zh072=alone-over", "problem"]]) {
+  const pg = await open(q);
+  const head = await text(card(pg, 0).locator(".headline"));
+  const pulse = (await card(pg, 0).locator(".pulse").first().getAttribute("class")) ?? "";
+  const kpi = card(pg, 0).locator(".kpi", { hasText: "Home health" }).first();
+  const kpiValue = await text(kpi.locator(".k-value"));
+  const tile = card(pg, 2).locator('button.wtile[data-watch="device_health"]').first();
+  const ws = await text(tile.locator(".ws"));
+  const tileTone = ((await tile.getAttribute("class")) ?? "").match(/tone-(\w+)/u)?.[1];
+  const zigbeeTile = await card(pg, 2).locator('button.wtile[data-watch="zigbee"]').count();
+  check(`${q}: no Zigbee watch here`, zigbeeTile === 0);
+  check(`${q}: the hero never 'All good', its dot never green`, !/All good/u.test(head) && !pulse.includes("s-ok"), `${head} · ${pulse}`);
+  check(`${q}: Home health never 'All OK'`, kpiValue !== "All OK", kpiValue);
+  if (want === "grace") {
+    check(`${q}: Device health 'Checking Zigbee2MQTT Bridge — offline, waiting …', grey, never 'Not checked'`, /^Checking Zigbee2MQTT Bridge — offline, waiting \d+ min$/u.test(ws) && tileTone === "neutral", `${ws} · ${tileTone}`);
+  } else {
+    check(`${q}: Device health reports the bridge, amber`, /Zigbee2MQTT Bridge/u.test(ws) && tileTone === "warning", `${ws} · ${tileTone}`);
+    check(`${q}: …and the hero names it`, /Device health|Zigbee2MQTT Bridge/u.test(head), head);
+  }
   await pg.close();
 }
 // 0.7.2 QA final: a watch that can't check is amber on every tile and in its dialog, whatever its own severity.
