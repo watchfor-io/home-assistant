@@ -143,10 +143,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   to another integration?" a few seconds before Shelly loaded.
 - Turning the Zigbee coordinator watch or Device health on again never
   brings back an old outage. A watch turned off forgets what it kept as
-  down, and when you turn it back on its first verdict comes from what it
-  reads now: a coordinator that came back meanwhile is fine at once. Before,
+  down and its history with WatchFor, and when you turn it back on its
+  first verdict comes from what it reads now: a coordinator that came back
+  meanwhile is fine at once, with no last problem from before. Before,
   turning the watch on could send a 0-second incident like "Zigbee2MQTT
-  Bridge offline (since 08:08)".
+  Bridge offline (since 08:08)". A ZHA that is still down stays counted
+  when you switch from one watch to the other.
 - The Zigbee coordinator watch with every coordinator left out says "No
   coordinator selected" and tells WatchFor all is well, so an open
   incident closes, instead of "No Zigbee coordinator found" and a failing

@@ -1085,11 +1085,19 @@ class HomeChannel:
         self.instance = await async_instance_hash(self.hass)
         self._persist_groups()
         keys = set(self._defs())
+        # 0.7.2 review (round 6): a watch turned on just now starts without
+        # the history it had before it was off (never its old problem time,
+        # nor a last problem that ended while it was off).
+        checks = key_map(self.entry.options)
+        fresh = {checks.get(key, key) for key in self.manager.fresh_keys}
         stored = await self._store.async_load() or {}
+        dropped = False
         for key, raw in (stored.get("tracks") or {}).items():
-            # History of removed watches goes.
-            if isinstance(raw, Mapping) and str(key) in keys:
+            # History of removed watches goes (saved without it).
+            if isinstance(raw, Mapping) and str(key) in keys - fresh:
                 self._tracks[str(key)] = _Track.from_dict(raw)
+            else:
+                dropped = True
         for name, target in (("occurred", self._occurred), ("missed", self._missed)):
             for key, value in (stored.get(name) or {}).items():
                 if when := dt_util.parse_datetime(str(value)):
@@ -1097,8 +1105,10 @@ class HomeChannel:
         if self._carried is not None:
             # The tracks as they were (the store may not have them yet).
             for key, track in self._carried.tracks.items():
-                if key in keys:
+                if key in keys - fresh:
                     self._tracks[key] = track
+        if dropped:
+            self._save()
         if (carried := self._carried) is not None and carried.private == self.private:
             # A reload: the last verdicts (and what WatchFor was told) carry
             # over for the checks still there, so the load's first report

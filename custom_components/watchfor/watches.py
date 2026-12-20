@@ -585,10 +585,6 @@ class Evaluator(ABC):
         """
         return set()
 
-    def zha_kept(self) -> set[str]:
-        """The coordinators it keeps in the shared record of those down."""
-        return set()
-
     def reported(self, state: State | None) -> bool:
         """A real reading reported since Home Assistant started (0.7.1).
 
@@ -1459,10 +1455,6 @@ class DeviceHealthEvaluator(Evaluator):
             self.memory.save()
         self._down_since.clear()
         return noted
-
-    @override
-    def zha_kept(self) -> set[str]:
-        return set(self.memory.data.get("zha_down") or {})
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -3629,10 +3621,6 @@ class ZigbeeEvaluator(Evaluator):
             self.memory.data["down_since"] = {}
             self.memory.save()
         return noted
-
-    @override
-    def zha_kept(self) -> set[str]:
-        return set(self._down_since)
 
     @override
     def inputs_back(self, now: datetime) -> tuple[int, int] | None:

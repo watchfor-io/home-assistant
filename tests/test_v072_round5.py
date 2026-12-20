@@ -197,7 +197,7 @@ async def test_turned_off_forgets_what_was_down(
     freezer: FrozenDateTimeFactory,
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
-    """Off: the Zigbee watch's and Device health's records go; one still on keeps its own."""
+    """Off: the Zigbee watch's and Device health's own records go."""
     zha = make_entry("zha")
     lamp = zha_sensor(hass, zha, "Hall lamp")
     hass.states.async_set(lamp, "on")
@@ -215,19 +215,13 @@ async def test_turned_off_forgets_what_was_down(
     for minutes in (1, 30):
         for watch in (health, zigbee):
             watch.evaluate(NOW + timedelta(minutes=minutes))
-    assert zigbee.zha_kept() == {key}
-    assert health.zha_kept() == {key}
-    # The Zigbee watch off: its record goes, the shared one stays (Device
-    # health, still on, keeps it).
+    assert set(zigbee.memory.data["down_since"]) == {key}
+    assert set(health.memory.data["zha_down"]) == {key}
     assert zigbee.forget_down() == {key}
     assert zigbee.memory.data["down_since"] == {}
-    assert zigbee.zha_kept() == set()
-    assert health.zha_kept() == {key}
-    # Device health off: its records go too.
     assert health.forget_down() == {key}
     for record in ("down_since", "zha_down", "failing", "offline", "held"):
         assert not health.memory.data.get(record), record
-    assert health.zha_kept() == set()
     health.stop()
     zigbee.stop()
 

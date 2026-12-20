@@ -204,6 +204,20 @@ def zha_ran(hass: HomeAssistant, coordinator: ZigbeeCoordinator) -> bool:
 
 
 @callback
+def zha_still_down(hass: HomeAssistant, key: str) -> bool:
+    """A ZHA coordinator (by key) still in Home Assistant and not running (0.7.2 review, round 6)."""
+    kind, _, entry_id = key.partition(":")
+    if kind != KIND_ZHA:
+        return False
+    entry = hass.config_entries.async_get_entry(entry_id)
+    return (
+        entry is not None
+        and entry.disabled_by is None
+        and entry.state is not ConfigEntryState.LOADED
+    )
+
+
+@callback
 def note_zha_down(
     hass: HomeAssistant, down: Mapping[str, datetime], gone: Iterable[str] = ()
 ) -> None:

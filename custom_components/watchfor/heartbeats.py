@@ -139,7 +139,7 @@ from .watches import (
     watch_icon,
 )
 from .z2m import Z2mAvailability
-from .zigbee import note_zha_down
+from .zigbee import note_zha_down, zha_still_down
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -379,6 +379,9 @@ class HeartbeatManager:
         self.addons.background = self._background
         # A quiet reload's System and device health clocks (taken at the start).
         self._health_carry: HealthCarry | None = None
+        # 0.7.2 QA final: the watches turned on since the last setup in this
+        # Home Assistant run (they start from what they read).
+        self.fresh_keys: set[str] = set()
 
     # ------------------------------------------------------------ lifecycle
 
@@ -522,6 +525,7 @@ class HeartbeatManager:
         enabled = self._enabled_keys()
         # 0.7.2 QA final: one turned on just now starts from what it reads.
         fresh = fresh_watches(self.hass, self.entry.entry_id, enabled)
+        self.fresh_keys = fresh
         for key, spec in enabled.items():
             evaluator = self._evaluator(key, spec)
             if evaluator is not None:
@@ -760,8 +764,10 @@ class HeartbeatManager:
         """A watch turned off forgets what it kept as down (0.7.2 QA final).
 
         Turned on again later, an old time never comes back with it (a
-        coordinator back meanwhile "offline since 08:08" at once). Shared
-        records of a ZHA down go too, unless a watch still on keeps them.
+        coordinator back meanwhile "offline since 08:08" at once). The
+        shared record of a ZHA that is still down stays (0.7.2 review, round
+        6): it is what makes that ZHA count for Device health and the
+        Zigbee watch after a restart; it goes once ZHA runs or is removed.
         """
         on = set(self._enabled_keys())
         off = [
@@ -772,14 +778,11 @@ class HeartbeatManager:
         if not off:
             return
         dropped = set().union(*(evaluator.forget_down() for evaluator in off))
-        kept = set().union(
-            *(
-                runner.evaluator.zha_kept()
-                for key, runner in self.runners.items()
-                if key in on and runner.evaluator is not None
-            )
+        note_zha_down(
+            self.hass,
+            {},
+            {key for key in dropped if not zha_still_down(self.hass, key)},
         )
-        note_zha_down(self.hass, {}, dropped - kept)
 
     @callback
     def async_stop(self) -> None:
