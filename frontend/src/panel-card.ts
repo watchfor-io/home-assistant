@@ -89,7 +89,7 @@ import {
   silencedSections,
   type SilencedRowView,
 } from "./silenced";
-import { addGhost, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost, type IgnoreApplyDetail } from "./ignore";
+import { addGhost, appPage, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost, type IgnoreApplyDetail } from "./ignore";
 import { entryTarget } from "./entry-row";
 import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemShort, hostProblemSub, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
@@ -2829,7 +2829,7 @@ export class WatchforPanelCard extends LitElement {
       }
       // 0.7.2: an error spike or a stopped app: what and what to do under its name, Open app (admins), Ignore.
       if (x.state && isSystemKind(x.kind)) {
-        const app = this._admin && x.kind === "addon_stopped" && x.key ? `/config/app/${encodeURIComponent(x.key)}/info` : null;
+        const app = this._admin && x.kind === "addon_stopped" && x.key ? appPage(x.key) : null;
         const open = systemStrings(this._lang).openApp;
         return html`<li class="said">
           ${icon(x.icon ?? ICONS.warning)}

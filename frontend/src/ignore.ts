@@ -117,6 +117,14 @@ export function systemChoices(x: DetailItem, g: GoneStrings, s: SystemStrings): 
   ];
 }
 
+/**
+ * A stopped app's own page in Home Assistant (admins). 0.7.3: its slug as the Supervisor has it, a dot too
+ * ("e92a3241_paradox_alarm_interface_3.x"), one path segment.
+ */
+export function appPage(slug: string): string {
+  return `/config/app/${encodeURIComponent(slug)}/info`;
+}
+
 /** The menu for one line, in the order people want them; empty when there is nothing to offer. */
 export function ignoreChoices(x: DetailItem, ctx: IgnoreContext, t: Strings, g?: GoneStrings): IgnoreChoice[] {
   if (x.entryId) return ctx.admin && g ? entryChoices(x, g) : [];

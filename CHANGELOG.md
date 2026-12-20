@@ -21,6 +21,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - The WatchFor dashboard's description in Add dashboard is in your
   language.
 
+### Fixed
+
+- Ignoring a stopped app whose name has a dot in it (e.g. Paradox Alarm
+  Interface 3.x) no longer fails.
+
 ## 0.7.2 — 2026-12-20
 
 ### Added

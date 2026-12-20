@@ -83,6 +83,9 @@ BOOT_FAIL_ISSUE: Final = "issue_addon_boot_fail"
 # Public catalogues: the official repository, and those every Supervisor
 # lists by default (the community's, ESPHome's, Music Assistant's).
 PUBLIC_REPOSITORY: Final = "core"
+# The longest slug taken back from the card (the Supervisor's own limit is
+# 60, its older apps may be a little longer).
+SLUG_MAX: Final = 64
 PUBLIC_REPOSITORY_URLS: Final = frozenset(
     {
         "https://github.com/hassio-addons/repository",
@@ -93,11 +96,17 @@ PUBLIC_REPOSITORY_URLS: Final = frozenset(
 
 
 def _slug(value: Any) -> str:
-    """An app's slug as the card sends it back."""
+    """An app's slug as the card sends it back.
+
+    The Supervisor's own pattern (letters, digits, "-", "_" and "."; 0.7.3:
+    a dot too, as in "e92a3241_paradox_alarm_interface_3.x"), at most 64
+    long; never only dots.
+    """
     if (
         isinstance(value, str)
-        and 0 < len(value) <= 64
-        and all(c.isascii() and (c.isalnum() or c in "_-") for c in value)
+        and 0 < len(value) <= SLUG_MAX
+        and all(c.isascii() and (c.isalnum() or c in "_-.") for c in value)
+        and value.strip(".")
     ):
         return value
     raise probatio.Invalid("not an app")

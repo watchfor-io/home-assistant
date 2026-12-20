@@ -19,7 +19,7 @@ import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
-import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
+import { appPage, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
 import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
@@ -1245,7 +1245,7 @@ export class WatchforDetail extends LitElement {
           // 0.7: a System health row of its own (no config entry): its state, since when, and what to do.
           if (x.state) {
             // 0.7.2: a stopped app opens its own page (admins); an error spike or a stopped app can be ignored.
-            const app = admin && x.kind === "addon_stopped" && x.key ? `/config/app/${encodeURIComponent(x.key)}/info` : null;
+            const app = admin && x.kind === "addon_stopped" && x.key ? appPage(x.key) : null;
             const sys = systemStrings(lang);
             return html`<li class="line said" title=${when ?? ""}>
               ${icon(x.icon ?? kindIcon(x.kind))}

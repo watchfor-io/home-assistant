@@ -39,6 +39,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
+import probatio
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.diagnostics import (
@@ -55,6 +56,7 @@ from custom_components.watchfor.addons import (
     STOPPED_AFTER,
     SUPERVISOR_EVENT,
     AddonWatch,
+    _slug,
     addon_undo,
     apply_addon_changes,
     public_names,
@@ -1733,3 +1735,82 @@ async def test_diagnostics_redact_the_apps(
     assert exported[CONF_SNOOZED_ADDONS] == "**REDACTED**"
     # An integration's domain is no one's name.
     assert exported[CONF_IGNORED_ERROR_LOGS] == ["mqtt"]
+
+
+# --------------------------------------------- 0.7.3: a dot in an app's slug
+
+PARADOX = "e92a3241_paradox_alarm_interface_3.x"
+
+
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [
+        (PARADOX, True),
+        ("core_mosquitto", True),
+        ("a0d7b954_vscode", True),
+        ("x" * 64, True),
+        ("x" * 65, False),
+        ("", False),
+        (".", False),
+        ("..", False),
+        ("../etc", False),
+        ("a/b", False),
+        ("a b", False),
+        (" core_ssh", False),
+        ("core_ssh\n", False),
+        ("ąžuolas", False),
+        (3, False),
+        (None, False),
+    ],
+)
+def test_app_slugs_as_the_supervisor_has_them(value: Any, ok: bool) -> None:
+    """Letters, digits, "-", "_" and "." (the Supervisor's pattern); 64 at most."""
+    if ok:
+        assert _slug(value) == value
+    else:
+        with pytest.raises(probatio.Invalid):
+            _slug(value)
+
+
+async def test_an_app_with_a_dot_ignored_paused_and_released(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: Any,
+    supervised: dict[str, Any],
+) -> None:
+    """Paradox Alarm Interface 3.x (a real slug with a dot), as on 0.7.2's P1.
+
+    Ignore → Ignored & paused → Undo; until it runs again → released by
+    itself once it runs.
+    """
+    supervised["addons"][PARADOX] = _app("Paradox Alarm Interface")
+    supervised["refresh"]()
+    entry = await setup_entry(hass, make_config_entry())
+    answer = await _set(hass, hass_ws_client, {"ignore_addon": PARADOX})
+    assert answer["success"] is True
+    assert answer["result"]["undo"] == {"unignore_addon": PARADOX}
+    assert entry.options[CONF_IGNORED_ADDONS] == [PARADOX]
+    assert entry.runtime_data.heartbeats.addons.ignored == {PARADOX}
+    rows = {r["key"]: r for r in silenced_payload(hass, entry)["rows"]}
+    row = rows[f"exa:{PARADOX}"]
+    assert (row["group"], row["action"], row["id"]) == (
+        "ignored",
+        "unignore_addon",
+        PARADOX,
+    )
+    assert row["name"] == "Paradox Alarm Interface"
+    answer = await _set(hass, hass_ws_client, {row["action"]: row["id"]})
+    assert answer["success"] is True
+    assert CONF_IGNORED_ADDONS not in entry.options
+    # Until it runs again: muted, then released once it runs.
+    answer = await _set(hass, hass_ws_client, {"snooze_addon": PARADOX})
+    assert answer["result"]["undo"] == {"unsnooze_addon": PARADOX}
+    assert entry.options[CONF_SNOOZED_ADDONS] == [PARADOX]
+    rows = {r["key"]: r for r in silenced_payload(hass, entry)["rows"]}
+    assert rows[f"sna:{PARADOX}"]["until"] == "until_running"
+    supervised["addons"][PARADOX] = _app("Paradox Alarm Interface", state="started")
+    supervised["refresh"]()
+    entry.runtime_data.heartbeats.addons.news(dt_util.utcnow(), False, "en")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert CONF_SNOOZED_ADDONS not in entry.options
