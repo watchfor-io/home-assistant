@@ -1386,7 +1386,7 @@ export class WatchforDetail extends LitElement {
         ? html`<ul class="items">${rows.map((x) => {
             // Its own check's incident carries the watch's name: what happened leads. 0.7.2: its "(since 22:16)" in the
             // user's time format (display only).
-            const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x));
+            const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
             const title = glueText(reason && (!x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
             return this._incRow(x, title, null, !x.resolved_at);
           })}</ul>`
@@ -1408,7 +1408,7 @@ export class WatchforDetail extends LitElement {
     if (!h) return nothing;
     const list = (h.recent_incidents ?? []).slice(0, 5);
     if (list.length) {
-      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(profileTimes(x.reason, this.hass?.locale, this._keep(x)))))}</ul></div>`;
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at))))}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length

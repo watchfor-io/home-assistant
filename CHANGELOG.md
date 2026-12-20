@@ -135,15 +135,17 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   plugged in? (since 10:18 PM)"). Every time Home Assistant wrote in those
   texts follows it ("judged from 10:31 PM"), never only the one after
   "since", and a range changes on both sides ("12:00 PM-01:00 PM"); a
-  reading that only looks like a time ("Score 10:10", "16:10 display") and
-  your watches' and sensors' names stay as written. "Use system settings"
+  reading that only looks like a time ("Score 10:10", "16:10 display",
+  "Programa de 16:10") and your watches' and sensors' names stay as
+  written. "Use system settings"
   follows your device's clock, as Home Assistant does. Only the display
   changes: what WatchFor stores stays the same.
 - Every time on the dashboard follows your profile's time zone the way Home
   Assistant does: "Use server time zone" shows Home Assistant's, "Use your
   local time zone" your device's. Before, a dialog could show two clocks
   at once (an incident's "(since 23:58)" in Home Assistant's zone beside
-  "01:58" in the browser's).
+  "01:58" in the browser's). An incident's time written without its date
+  is shown on the day it was written, never a later one.
 - A 12-hour time never wraps between the time and its AM/PM (Recent
   incidents split "01:58 AM" over two lines).
 - A watch's Recent incidents no longer says "No incidents in the last 30

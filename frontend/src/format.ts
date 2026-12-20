@@ -222,6 +222,26 @@ export function serverWallClock(hour: number, minute: number, now: number, day?:
   }
 }
 
+/** Round 3: leeway between the text an incident keeps being written and the incident's start (the report's way). */
+const WRITTEN_SLACK_MS = 5 * 60_000;
+
+/**
+ * Round 3: the instant a date-less time in a stored text stands for (an incident's reason). The integration writes a
+ * time without its date only on the day it writes it (describe.format_time): Home Assistant's day of `written`, or the
+ * day before when that is later than `written` (a report sent just before midnight); never later than now.
+ */
+export function writtenWallClock(hour: number, minute: number, written: number, now: number): number {
+  const [y, mo, d] = dayIn(written, zones.server).split("-").map(Number);
+  if (y === undefined || mo === undefined || d === undefined || [y, mo, d].some((n) => !Number.isFinite(n))) return serverWallClock(hour, minute, now);
+  const latest = Math.min(written + WRITTEN_SLACK_MS, now);
+  let at = serverWallClock(hour, minute, now, [y, mo, d]);
+  for (let back = 1; back <= 2 && at > latest; back++) {
+    const day = new Date(Date.UTC(y, mo - 1, d - back));
+    at = serverWallClock(hour, minute, now, [day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate()]);
+  }
+  return at;
+}
+
 /** Absolute date-time for tooltips, honouring HA's 12/24 h preference and the profile's time zone. */
 export function absoluteTime(
   value: string | number | null | undefined,
@@ -292,15 +312,22 @@ const TIME_24 = new RegExp(
   "gu",
 );
 
-/** The words the integration puts right before a time it writes (describe.py), in its 9 languages. */
+/**
+ * The words the integration puts right before a time it writes (describe.py), in its 9 languages. Round 3: a short
+ * word ("o", "de", "um", "at") only with the word the integration writes before it ("najpóźniej o", "partir de"), so
+ * "Programa de 16:10" in a sensor's reading stays; the Polish and Lithuanian "since" ("od", "nuo") stand alone.
+ */
 export const TIME_CUES: readonly string[] = [
-  "ab", "al", "at", "até", "avant", "backup", "back-up", "bem-sucedida", "bem-sucedido", "bis", "by", "correcta",
-  "das", "de", "depuis", "desde", "do", "durante", "for", "from", "há", "iki", "jau", "kopija", "las", "nuo", "o",
-  "od", "om", "seit", "since", "sinds", "um", "vanaf", "vóór", "vėliausiai", "zapasowa", "à", "às", "aconteceu",
-  "arrivé", "gebeurd", "happened", "nastąpiło", "ocurrió", "passiert", "įvyko", "réussie",
+  "aconteceu", "arrivé", "até", "avant", "back-up", "backup", "bem-sucedida", "bem-sucedido", "bis", "correcta",
+  "depuis", "desde", "from", "gebeurd", "happened", "iki", "kopija", "nastąpiło", "nuo", "ocurrió", "od", "passiert",
+  "réussie", "seit", "since", "sinds", "vanaf", "vóór", "vėliausiai", "zapasowa", "įvyko",
+  "tardar a las", "até às", "back, at", "antes de las", "desde las", "expected by", "happen by", "máximo às",
+  "najpóźniej o", "nastąpiło do", "oczekiwane do", "partir das", "partir de", "spätestens um", "tard à", "tardar às",
+  "uiterlijk om", "wird ab",
 ];
-// The word, a colon after it if any (French puts a space before it), a space; or "(".
-const CUED = new RegExp(`(?:(?:^|[\\s(])(?:${TIME_CUES.join("|")})\\s?:?\\s|\\()$`, "iu");
+const cuePattern = (cue: string) => cue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+// The cue, a colon after it if any (French puts a space before it), a space; or "(".
+const CUED = new RegExp(`(?:(?:^|[\\s(])(?:${TIME_CUES.map(cuePattern).join("|")})\\s?:?\\s|\\()$`, "iu");
 
 /**
  * "1:58 AM" stays on one line: the time and its AM/PM never part (Chrome formats them with a plain space). A no-break
@@ -314,10 +341,21 @@ export function timeGlue(text: string): string {
  * "Kitchen plug offline (since 22:16)" → "Kitchen plug offline (since 10:16 PM)" with a 12-hour profile. `keep`: names
  * in the text (a sensor called "Timer 07:00") stay as written. 0.7.2 QA: in the profile's time zone too, as the
  * card's own times are (Home Assistant's 23:58 in London is 01:58 for a "local" profile in Vilnius, the next day).
+ * `written` (round 3): when a stored text was written (an incident's start), for a time it gives without its date.
  */
-export function profileTimes(text: string, locale: HassLocale | undefined, keep?: readonly string[]): string;
-export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined, keep?: readonly string[]): string | null;
-export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined, keep: readonly string[] = []): string | null {
+export function profileTimes(text: string, locale: HassLocale | undefined, keep?: readonly string[], written?: string | number | null): string;
+export function profileTimes(
+  text: string | null | undefined,
+  locale: HassLocale | undefined,
+  keep?: readonly string[],
+  written?: string | number | null,
+): string | null;
+export function profileTimes(
+  text: string | null | undefined,
+  locale: HassLocale | undefined,
+  keep: readonly string[] = [],
+  written: string | number | null = null,
+): string | null {
   if (text === null || text === undefined) return null;
   const kept: Array<[number, number]> = [];
   for (const name of keep) {
@@ -334,9 +372,11 @@ export function profileTimes(text: string | null | undefined, locale: HassLocale
     let at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
     let dated = Boolean(y);
     if (moved) {
-      // The instant it stands for, in the browser's zone: dated when given one, or when it lands on another day.
+      // The instant it stands for, in the browser's zone: dated when given one, or when it lands on another day. Round
+      // 3: a stored text's time without its date lies on the day it was written (`written`), never after now.
       const day: [number, number, number] | undefined = y ? [Number(y), Number(mo), Number(d)] : undefined;
-      at = new Date(serverWallClock(Number(h), Number(mi), now, day));
+      const wrote = toMillis(written);
+      at = new Date(day || wrote === null ? serverWallClock(Number(h), Number(mi), now, day) : writtenWallClock(Number(h), Number(mi), wrote, now));
       opts.timeZone = undefined;
       dated ||= dayIn(at.getTime(), undefined) !== dayIn(now, undefined);
     }

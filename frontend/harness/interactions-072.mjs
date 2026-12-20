@@ -281,6 +281,28 @@ for (const lang of ["en", "lt", "de"]) {
   }
   await pg.close();
 }
+// 0.7.2 review (round 3): an incident's time without its date, written in Home Assistant's zone, shown in the browser's
+// ("local" profile) on the day it was written: never a later day, never after now. Open incidents and the hero.
+{
+  const pg = await open("zh072=tz");
+  const server = "Pacific/Kiritimati";
+  await pg.evaluate((zone) => window.__hassChanged({ config: { language: "en", time_zone: zone }, locale: { language: "en", number_format: "language", time_format: "24", time_zone: "local" } }), server);
+  await pg.waitForTimeout(600);
+  const expected = await pg.evaluate(() => {
+    const started = globalThis.__zh072Started;
+    const at = new Date(Math.floor((started - 10 * 60_000) / 60_000) * 60_000);
+    const day = (d) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    const opts = { hour: "2-digit", minute: "2-digit", hour12: false };
+    if (day(at) !== day(new Date())) Object.assign(opts, { month: "short", day: "numeric" });
+    return { text: `Garage bridge offline (since ${new Intl.DateTimeFormat("en", opts).format(at)})`, future: at.getTime() > Date.now() };
+  });
+  const inc = card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first();
+  const why = await text(inc.locator(".inc-why"));
+  check("Open incidents: the time on the day it was written, in the browser's zone", why === expected.text.replace(/\s+/gu, " ") && !expected.future, `${why} | expected ${expected.text}`);
+  const sub = await text(card(pg, 0).locator(".subline"));
+  check("…and the hero says the same", sub.includes(expected.text.replace(/\s+/gu, " ")), `${sub} | expected ${expected.text}`);
+  await pg.close();
+}
 // 0.7.2 QA: a watch otherwise fine while some of it is held: never a green "OK ✓".
 {
   const pg = await open("zh072=partly");

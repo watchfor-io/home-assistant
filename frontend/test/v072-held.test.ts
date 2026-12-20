@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { absoluteTime, clockTime, hour12Of, noteTimeZones, profileTimes, shownZone, TIME_CUES, timeGlue } from "../src/format";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { absoluteTime, clockTime, hour12Of, noteTimeZones, profileTimes, serverWallClock, shownZone, TIME_CUES, timeGlue, writtenWallClock } from "../src/format";
 import { goneStrings } from "../src/gone-i18n";
 import { watchStateWord } from "../src/pending";
 import { parseLocalTime, sinceLabel } from "../src/groups";
@@ -108,9 +108,11 @@ describe("0.7.2: an incident's '(since 22:16)' in the user's time format", () =>
 
   it("0.7.2 review: every time in the text, not only after 'since' (never a 24/12 mix)", () => {
     expect(profileTimes("Kitchen plug: offline · judged from 22:31", en12)).toMatch(/judged from 10:31\sPM$/u);
-    expect(profileTimes("Fridge: -2 °C when last seen · offline since 21:05. Checked at 22:31.", en12)).toMatch(
-      /offline since 09:05\sPM\. Checked at 10:31\sPM\.$/u,
+    expect(profileTimes("Fridge: -2 °C when last seen · offline since 21:05. Devices back: 3 of 5, back, at 22:31.", en12)).toMatch(
+      /offline since 09:05\sPM\. Devices back: 3 of 5, back, at 10:31\sPM\.$/u,
     );
+    // Round 3: "at" alone isn't the integration's ("Checked at 22:31" is someone else's words).
+    expect(profileTimes("Checked at 22:31.", en12)).toBe("Checked at 22:31.");
     expect(profileTimes("Prietaisų būklė bus įvertinta, kai grįš visi, vėliausiai 22:31", { language: "lt", time_format: "12" })).not.toContain("22:31");
   });
 
@@ -259,5 +261,79 @@ describe("0.7.2 QA: the Zigbee watch leaving every coordinator out", () => {
 describe("0.7.2 review round 2: French puts a space before the colon", () => {
   it("'Dernière sauvegarde réussie : 22:16' changes", () => {
     expect(profileTimes("Dernière sauvegarde réussie : 22:16", { language: "fr", time_format: "12" })).not.toContain("22:16");
+  });
+});
+
+describe("0.7.2 review round 3: a stored text's time without its date", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    noteTimeZones(undefined);
+  });
+  const browserOffset = -new Date(Date.UTC(2026, 11, 20)).getTimezoneOffset();
+  // Home Assistant far from the browser (half a day or more), so days differ.
+  const server = browserOffset >= 0 ? "Pacific/Pago_Pago" : "Pacific/Kiritimati";
+  const wall = (ms: number) => new Intl.DateTimeFormat("en-GB", { timeZone: server, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
+  const en24 = { language: "en", time_format: "24" } as const;
+  const en12 = { language: "en", time_format: "12" } as const;
+
+  it("lies on the day it was written, in the browser's zone, never later than now (local profile)", () => {
+    noteTimeZones({ config: { time_zone: server }, locale: { time_zone: "local" } });
+    vi.useFakeTimers();
+    const start = Date.UTC(2026, 11, 19, 0, 7);
+    for (let h = 0; h < 48; h += 1.5) {
+      const written = start + h * 3_600_000;
+      const went = written - 15 * 60_000;
+      for (const later of [60_000, 3 * 3_600_000, 11 * 3_600_000, 20 * 3_600_000, 40 * 3_600_000]) {
+        const now = written + later;
+        vi.setSystemTime(now);
+        for (const locale of [en24, en12]) {
+          const got = profileTimes(`Fridge offline (since ${wall(went)})`, locale, [], new Date(written).toISOString());
+          expect(got, `${new Date(written).toISOString()} +${later / 60_000} min`).toBe(`Fridge offline (since ${clockTime(went, locale, now)})`);
+        }
+      }
+    }
+  });
+
+  it("a report written just before midnight there, its incident opened just after: the day before", () => {
+    noteTimeZones({ config: { time_zone: server }, locale: { time_zone: "local" } });
+    vi.useFakeTimers();
+    const written = serverWallClock(0, 2, Date.UTC(2026, 11, 20, 12));
+    const went = written - 3 * 60_000;
+    vi.setSystemTime(written + 3_600_000);
+    expect(wall(went)).toBe("23:59");
+    expect(profileTimes("Fridge offline (since 23:59)", en24, [], written)).toBe(`Fridge offline (since ${clockTime(went, en24)})`);
+    expect(writtenWallClock(23, 59, written, Date.now())).toBe(went);
+  });
+
+  it("never later than now, nor than when it was written", () => {
+    noteTimeZones({ config: { time_zone: server }, locale: { time_zone: "local" } });
+    vi.useFakeTimers();
+    const now = Date.UTC(2026, 11, 20, 8);
+    vi.setSystemTime(now);
+    for (let m = 0; m < 24 * 60; m += 7) {
+      const at = writtenWallClock(Math.floor(m / 60), m % 60, now, now);
+      expect(at).toBeLessThanOrEqual(now);
+      expect(now - at).toBeLessThan(86_400_000 + 3_600_000);
+    }
+  });
+
+  it("the reviewer's case: London, a browser two hours ahead, 'since 22:30' written the evening before", () => {
+    // Whatever the test's own zone: the browser's offset decides, London is Home Assistant's.
+    noteTimeZones({ config: { time_zone: "Europe/London" }, locale: { time_zone: "local" } });
+    vi.useFakeTimers();
+    const now = Date.UTC(2026, 11, 20, 8);
+    vi.setSystemTime(now);
+    const written = Date.UTC(2026, 11, 19, 22, 45);
+    const got = profileTimes("Fridge offline (since 22:30)", en12, [], written);
+    expect(got).toBe(`Fridge offline (since ${clockTime(Date.UTC(2026, 11, 19, 22, 30), en12, now)})`);
+    expect(got).not.toContain("Dec 21");
+  });
+
+  it("without a written time (a watch's own text, now): today in Home Assistant's zone, as before", () => {
+    noteTimeZones({ config: { time_zone: server }, locale: { time_zone: "local" } });
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.UTC(2026, 11, 20, 8));
+    const today = serverWallClock(9, 15, Date.now());
+    expect(profileTimes("judged from 09:15", en24)).toBe(`judged from ${clockTime(today, en24)}`);
   });
 });

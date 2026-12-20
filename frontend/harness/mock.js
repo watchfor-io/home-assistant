@@ -1655,6 +1655,18 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         { id: 7202, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(Date.now() - 30 * 60_000).toISOString(), reason: lt ? "Garage bridge – nėra ryšio (nuo 22:16)" : "Garage bridge offline (since 22:16)", url: "https://watchfor.io/dashboard/organization/incidents/7202" },
       ];
     }
+    // 0.7.2 review (round 3): ?zh072=tz, one open incident on a monitor this dashboard doesn't show, opened 20 hours
+    // ago, its reason's time written by the integration in Home Assistant's zone (?srvtz=, Pacific/Kiritimati by
+    // default) without its date, as describe.format_time writes a time on the day it writes it.
+    if (qs.get("zh072") === "tz") {
+      const zone = qs.get("srvtz") || "Pacific/Kiritimati";
+      const started = Date.now() - 20 * 3_600_000;
+      globalThis.__zh072Started = started;
+      const hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(started - 10 * 60_000));
+      e.incidents = [
+        { id: 7203, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(started).toISOString(), reason: `Garage bridge offline (since ${hhmm})`, url: "https://watchfor.io/dashboard/organization/incidents/7203" },
+      ];
+    }
     // 0.7.2 QA: ?zh072=partly, Device health otherwise fine while 5 of its 7 devices are behind the bridge that is
     // away (never a green "OK ✓"); ?zh072=none, the Zigbee coordinator watch with every coordinator left out (as
     // watches.py's ZigbeeEvaluator sends it: unknown, settled, no incident).

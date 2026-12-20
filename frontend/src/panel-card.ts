@@ -966,7 +966,7 @@ export class WatchforPanelCard extends LitElement {
         const others = [...attention.map((x) => this._phrase(b, x)), ...(hostNews ? [hs.title] : [])];
         const rest = otherIncidents(incidents, attention.slice(0, 3).map((x) => x.key), t, [crit.key]);
         return {
-          text: incidentHead({ ...crit, reason: profileTimes(crit.reason, this._hass?.locale, [crit.title ?? "", ...this._names(b)]) }, t, heroWords(this._lang)),
+          text: incidentHead({ ...crit, reason: profileTimes(crit.reason, this._hass?.locale, [crit.title ?? "", ...this._names(b)], crit.startedAt) }, t, heroWords(this._lang)),
           sub: [t.alsoAttention(others.slice(0, 3).join(" · ") + (others.length > 3 ? ` ${t.andMore(others.length - 3)}` : "")), rest].filter(Boolean).join(" · "),
         };
       }
@@ -1020,7 +1020,7 @@ export class WatchforPanelCard extends LitElement {
     if (incidents.length === 1) {
       const r = incidents[0]!;
       // 0.7.2: its "(since 22:16)" in the user's time format (display only).
-      return { text: t.headIncidentNamed(r.title, r.acknowledged), sub: [glueText(profileTimes(r.reason, this._hass?.locale, [r.title ?? "", ...this._names(b)])) || "", soon ? soon.line : ""].filter(Boolean).join(" · ") };
+      return { text: t.headIncidentNamed(r.title, r.acknowledged), sub: [glueText(profileTimes(r.reason, this._hass?.locale, [r.title ?? "", ...this._names(b)], r.startedAt)) || "", soon ? soon.line : ""].filter(Boolean).join(" · ") };
     }
     if (incidents.length) {
       const titles = incidents.slice(0, 3).map((r) => r.title).join(", ") + (incidents.length > 3 ? ` ${t.andMore(incidents.length - 3)}` : "");
@@ -1559,7 +1559,7 @@ export class WatchforPanelCard extends LitElement {
       ${rows.length
         ? html`<ul class="incs">${rows.map((row) => {
             // 0.7.2: the reason's "(since 22:16)" in the user's time format (display only, never sent anywhere).
-            const r = { ...row, reason: profileTimes(row.reason, this._hass?.locale, [row.title ?? "", ...this._names(b)]) };
+            const r = { ...row, reason: profileTimes(row.reason, this._hass?.locale, [row.title ?? "", ...this._names(b)], row.startedAt) };
             const since = sinceLabel(toMillis(r.startedAt), this._now, t, this._lang, this._h12);
             // 0.7.1 QA batch 9: its watch held after a restart: the incident keeps its own text, the hold is its own grey
             // line under it in the tile's words ("Checking after restart · 0 of 5 devices back").
