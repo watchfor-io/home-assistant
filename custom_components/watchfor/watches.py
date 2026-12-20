@@ -138,12 +138,17 @@ from .zigbee import (
     KIND_Z2M,
     KIND_ZHA,
     NO_ENTITY,
+    OFFLINE,
+    ONLINE,
     REPAIR,
     STARTING,
     ZHA_DOMAIN,
     ZigbeeCoordinator,
     async_find_coordinators,
     coordinator_status,
+    note_zha_down,
+    zha_ran,
+    zha_still_down,
 )
 
 # Domains whose entities represent physical devices for "device health".
@@ -192,11 +197,27 @@ INTEGRATION_LOADED_MEMORY: Final = timedelta(days=7)
 INTEGRATION_LOADED_REFRESH: Final = timedelta(hours=1)
 # A stamp this far ahead (a clock set wrong once) is no proof of a recent run.
 INTEGRATION_LOADED_AHEAD_MAX: Final = timedelta(days=1)
+# 0.7.2 QA final: what Device health keeps of what was down, offline or failing
+# (through a restart or a reload), forgotten once it is turned off.
+DOWN_RECORDS: Final = ("down_since", "zha_down", "failing", "offline", "held")
 # The "last seen running" stamp is kept this long (0.6.5): a leftover says
 # since when it has been offline ("Still offline after 12 days").
 INTEGRATION_LOADED_KEEP: Final = timedelta(days=90)
 # A leftover's devices the card gets ("Open device").
 MAX_LONG_OFFLINE_DEVICES: Final = 20
+
+
+def zha_still_down_in(hass: HomeAssistant, raw: object) -> dict[str, Any]:
+    """The ZHA coordinators of a saved "down" record still down now (0.7.2 review, round 7).
+
+    A watch turned off, or on again, forgets what it kept as down but these:
+    after a restart nothing else remembers that such a ZHA ran.
+    """
+    return {
+        key: at
+        for key, at in (raw.items() if isinstance(raw, dict) else ())
+        if isinstance(key, str) and zha_still_down(hass, key)
+    }
 
 
 def _recent_run(at: datetime | None, now: datetime) -> bool:
@@ -243,8 +264,28 @@ class Memory:
             self._store.async_delay_save(lambda: self.data, MEMORY_SAVE_DELAY)
 
 
+# 0.7.2 QA final: entry id → the watches its last setup ran, in this Home
+# Assistant run: one not among them is turned on just now (``fresh``).
+DATA_WATCHES_RAN: Final = f"{DOMAIN}_watches_ran"
+
+
+@callback
+def fresh_watches(hass: HomeAssistant, entry_id: str, keys: Iterable[str]) -> set[str]:
+    """The watches turned on since the entry's last setup in this run.
+
+    None at the first setup after Home Assistant started: what each kept is
+    from before the restart and goes on (it was on then, as it is now).
+    """
+    ran: dict[str, set[str]] = hass.data.setdefault(DATA_WATCHES_RAN, {})
+    now = set(keys)
+    before = ran.get(entry_id)
+    ran[entry_id] = now
+    return set() if before is None else now - before
+
+
 async def async_remove_memory(hass: HomeAssistant, entry_id: str) -> None:
     """Delete what an entry's watches remembered (entry removed)."""
+    hass.data.get(DATA_WATCHES_RAN, {}).pop(entry_id, None)
     for watch in MEMORY_WATCHES:
         await Store[dict[str, Any]](
             hass, MEMORY_VERSION, memory_key(entry_id, watch)
@@ -466,6 +507,11 @@ PENDING_GRACE: Final = "grace"
 # "Checking" (that is ``zigbee_waiting``: its grace, or the start). WatchFor is
 # told "zigbee_waiting" (README §2.7 has no other code for it).
 PENDING_ZIGBEE_AWAY: Final = "zigbee_away"
+# 0.7.2 QA, the card only: the Zigbee coordinator watch leaves out every
+# coordinator there is (the user's choice): nothing watched, "No coordinator
+# selected", never "No Zigbee coordinator found" nor a failing incident
+# (WatchFor is told OK, as a watch with nothing left to check).
+PENDING_NONE_SELECTED: Final = "none_selected"
 # 0.7.1 QA: a battery online whose level isn't a number ("nan"): the
 # Batteries view's own status ("No reading"), never "Offline".
 BATTERY_NO_READING: Final = "no_reading"
@@ -509,6 +555,8 @@ class Evaluator(ABC):
     # 0.7.1: what its start hold waits for, as the card counts it ("devices",
     # "sensors"; "": not counted on the card).
     back_unit: str = ""
+    # 0.7.2: what it counts as hidden behind a Zigbee coordinator.
+    zigbee_unit: str = ""
 
     def __init__(self, hass: HomeAssistant, key: str, name: str) -> None:
         """Store identity; subscriptions start in async_start."""
@@ -528,6 +576,30 @@ class Evaluator(ABC):
         # When Home Assistant had started (the manager sets it): only a
         # reading reported after it is "back" (None: not started yet).
         self.reported_after: datetime | None = None
+        # 0.7.2: what a Zigbee coordinator that can't speak hides, past its
+        # grace (the card's "last known state shown" line): (its name, how
+        # many), counted in ``zigbee_unit`` ("devices", "sensors").
+        self.zigbee_held: tuple[tuple[str, int], ...] = ()
+        # 0.7.2 QA: how many it watches in all, held ones too (the card: "Not
+        # checked: 6 of 7" on a watch otherwise OK).
+        self.zigbee_total = 0
+        # 0.7.2 QA final: OK on what it checks with some of it held, its
+        # reason without the held part ("1 device online, no low batteries"):
+        # the card's status says that part, once. None: not that case.
+        self.zigbee_checked: str | None = None
+        # 0.7.2 QA final: turned on just now, in a Home Assistant already
+        # running (the manager sets it before the start): what its memory
+        # says was down is from before it was off, never its first verdict.
+        self.fresh = False
+
+    def forget_down(self) -> set[str]:
+        """Turned off (0.7.2 QA final): what it kept as down goes.
+
+        But a ZHA still down (0.7.2 review, round 7): after a restart nothing
+        else remembers that it ran. Returns the coordinators it had in the
+        shared record of those down.
+        """
+        return set()
 
     def reported(self, state: State | None) -> bool:
         """A real reading reported since Home Assistant started (0.7.1).
@@ -630,6 +702,8 @@ class BackupEvaluator(Evaluator):
         self._event_entity: str | None = None
         self._last_success_entity: str | None = None
         self._next_entity: str | None = None
+        # When the last backup succeeded, as last read (the card's "Recently").
+        self.last_success: datetime | None = None
 
     def _find_entities(self) -> None:
         registry = er.async_get(self.hass)
@@ -696,6 +770,7 @@ class BackupEvaluator(Evaluator):
             state := self.hass.states.get(self._last_success_entity)
         ):
             last_success = dt_util.parse_datetime(state.state)
+        self.last_success = last_success
         if self._event_entity and (state := self.hass.states.get(self._event_entity)):
             event_type = state.attributes.get("event_type")
             event_at = dt_util.parse_datetime(state.state)
@@ -704,14 +779,22 @@ class BackupEvaluator(Evaluator):
                 and event_at is not None
                 and (last_success is None or event_at > last_success)
             ):
+                # 0.7.2 QA: Home Assistant's reason in words ("upload to a
+                # backup location failed"), never its code ("upload_failed",
+                # which reached WatchFor's incidents); one it doesn't say in
+                # words: "failed" alone.
                 reason = state.attributes.get("failed_reason")
-                if reason:
-                    msg = describe.text(self.lang, "backup_failed", reason=reason)
+                if reason in describe.BACKUP_REASONS:
+                    msg = describe.text(
+                        self.lang,
+                        "backup_failed",
+                        reason=describe.text(self.lang, f"backup_reason_{reason}"),
+                    )
                 else:
                     msg = describe.text(self.lang, "backup_failed_noreason")
-                return WatchResult(
-                    False, msg, 1, self._item(False, "failed", last_success)
-                )
+                # 0.7.2 QA: failed since it failed ("since 02:50"), never since
+                # the last good backup.
+                return WatchResult(False, msg, 1, self._item(False, "failed", event_at))
         if last_success is None:
             key = "backup_never" if self.scheduled else "backup_not_setup"
             code = "never" if self.scheduled else "not_set_up"
@@ -989,6 +1072,102 @@ def _device_and_hubs(devices: dr.DeviceRegistry, device_id: str) -> list[str]:
     return ids
 
 
+# A sensor unavailable this much before its Zigbee coordinator went counts as
+# offline before it (its own clock goes on once the coordinator is back);
+# Zigbee2MQTT marks its entities unavailable within moments of its bridge.
+HIDE_TOLERANCE: Final = timedelta(minutes=1)
+
+
+@dataclass(frozen=True, slots=True)
+class ZigbeeView:
+    """What the Zigbee coordinators mean for some sensors right now (0.7.2)."""
+
+    # Hidden: sensor → (its coordinator's key, its name, since when it can't
+    # speak, if known).
+    hidden: dict[str, tuple[str, str, datetime | None]]
+    # Behind a coordinator whose integration is starting: not let go yet.
+    starting: frozenset[str] = frozenset()
+    # Behind a coordinator that runs (back, or never away).
+    running: frozenset[str] = frozenset()
+
+
+@callback
+def zigbee_hidden(
+    hass: HomeAssistant,
+    entity_ids: Iterable[str],
+    reported: Callable[[ZigbeeCoordinator], bool] = lambda _: True,
+) -> ZigbeeView:
+    """Which sensors a Zigbee coordinator that can't speak hides (0.7.2).
+
+    Device health's rule: an offline bridge hides what hangs off it (its
+    devices, or a hub they connect via); one without its connection state
+    sensor hides nothing. Each sensor: its coordinator and since when if
+    known. 0.7.2 review: ZHA that stopped running hides its own sensors the
+    same way, once seen running since Home Assistant started (as the Zigbee
+    watch counts it: one that never runs is a leftover); one with a repair
+    runs, so its sensors report as they are. Only a coordinator whose outage
+    something reports (``reported``: the Zigbee watch, Device health) hides
+    anything: a watch never holds in silence. Also, per sensor, whether its
+    coordinator's integration is starting or its coordinator runs.
+    """
+    wanted = list(entity_ids)
+    coordinators = async_find_coordinators(hass) if wanted else []
+    if not coordinators:
+        return ZigbeeView({})
+    # Each coordinator: hiding (with since), starting, running, or neither.
+    state_of: dict[str, tuple[str, datetime | None]] = {}
+    bridges: dict[str, ZigbeeCoordinator] = {}
+    zha: dict[str, ZigbeeCoordinator] = {}
+    for coordinator in coordinators:
+        status = coordinator_status(hass, coordinator)
+        if status.detail == STARTING:
+            state = STARTING
+        elif status.online or status.detail == REPAIR:
+            state = ONLINE
+        elif (
+            status.online is False
+            and status.detail != NO_ENTITY
+            and (coordinator.kind != KIND_ZHA or zha_ran(hass, coordinator))
+            and reported(coordinator)
+        ):
+            state = OFFLINE
+        else:
+            state = ""
+        state_of[coordinator.key] = (state, status.since)
+        if coordinator.kind == KIND_ZHA:
+            zha[coordinator.config_entry_id or coordinator.key] = coordinator
+        elif coordinator.device_id:
+            bridges[coordinator.device_id] = coordinator
+    only_zha = next(iter(zha.values())) if len(zha) == 1 else None
+    hidden: dict[str, tuple[str, str, datetime | None]] = {}
+    starting: set[str] = set()
+    running: set[str] = set()
+    entities = er.async_get(hass)
+    devices = dr.async_get(hass)
+    for entity_id in wanted:
+        entry = entities.async_get(entity_id)
+        if entry is None:
+            continue
+        found: ZigbeeCoordinator | None = None
+        if entry.device_id is not None and bridges:
+            for linked in _device_and_hubs(devices, entry.device_id):
+                if linked in bridges:
+                    found = bridges[linked]
+                    break
+        if found is None and entry.platform == ZHA_DOMAIN:
+            found = zha.get(entry.config_entry_id or "") or only_zha
+        if found is None:
+            continue
+        state, since = state_of[found.key]
+        if state == OFFLINE:
+            hidden[entity_id] = (found.key, found.name, since)
+        elif state == STARTING:
+            starting.add(entity_id)
+        elif state == ONLINE:
+            running.add(entity_id)
+    return ZigbeeView(hidden, frozenset(starting), frozenset(running))
+
+
 # Many devices of ONE integration going offline together usually means it is no
 # longer used (moved from ZHA to Zigbee2MQTT, say): one row instead of N, and a
 # suggestion to stop watching it.
@@ -1087,6 +1266,7 @@ class DeviceHealthEvaluator(Evaluator):
     """
 
     back_unit = BACK_DEVICES
+    zigbee_unit = BACK_DEVICES
 
     def __init__(
         self,
@@ -1156,6 +1336,9 @@ class DeviceHealthEvaluator(Evaluator):
         self.rearmed_devices: set[str] = set()
         self.rearmed_batteries: set[str] = set()
         self.coordinator_watched = coordinator_watched
+        # 0.7.2 review: coordinators the Zigbee watch leaves out: Device
+        # health says their outage itself (never held in silence).
+        self._zigbee_excluded = set(options.get(CONF_COORDINATORS_EXCLUDED) or [])
         # entity_id → (device_id, config entry id, integration)
         self._entities: dict[str, tuple[str, str | None, str]] = {}
         self._batteries: dict[str, tuple[str, str | None]] = {}
@@ -1167,6 +1350,9 @@ class DeviceHealthEvaluator(Evaluator):
         self.stuck: dict[str, StuckIntegration] = {}
         self._down_since: dict[str, datetime] = {}
         self._dirty = True
+        # 0.7.2 review (round 2): ``speaks_for`` per coordinator, until the
+        # next round (every watch asks it each minute during an outage).
+        self._speaks: dict[str, bool] = {}
         self.restart_grace = timedelta(
             minutes=float(
                 options.get(CONF_RESTART_GRACE_MINUTES, DEFAULT_RESTART_GRACE_MINUTES)
@@ -1203,6 +1389,11 @@ class DeviceHealthEvaluator(Evaluator):
         # it?"); never in a report (the name is the user's own).
         self.long_offline: list[dict[str, Any]] = []
 
+    @property
+    def failing_since(self) -> dict[str, datetime]:
+        """Since when each integration has been failing (a quiet reload carries it)."""
+        return self._failing_since
+
     def covers_entry(self, entry_id: str) -> bool:
         """Whether this watches devices of a config entry (0.6.5).
 
@@ -1212,6 +1403,43 @@ class DeviceHealthEvaluator(Evaluator):
         if self._dirty:
             self._rebuild()
         return any(e == entry_id for _, e, _ in self._entities.values())
+
+    def speaks_for(self, coordinator: ZigbeeCoordinator) -> bool:
+        """Whether this says a coordinator's outage (0.7.2 review).
+
+        As ``evaluate`` counts devices behind it: one it watches that hangs
+        off the coordinator (or, for ZHA, one of ZHA's), its integration
+        running, or a placeholder not ignored nor snoozed. Else nothing here
+        says it: a watch must not hold the sensors behind it on this watch's
+        word (watching another device of the same integration, an MQTT plug,
+        says nothing about the bridge).
+        """
+        if self._dirty:
+            self._rebuild()
+            self._speaks.clear()
+        if (known := self._speaks.get(coordinator.key)) is not None:
+            return known
+        self._speaks[coordinator.key] = said = self._says(coordinator)
+        return said
+
+    def _says(self, coordinator: ZigbeeCoordinator) -> bool:
+        devices = dr.async_get(self.hass)
+        for entity_id, (device_id, entry_id, platform) in self._entities.items():
+            if coordinator.kind == KIND_ZHA:
+                if platform != ZHA_DOMAIN or entry_id not in (
+                    coordinator.config_entry_id,
+                    None,
+                ):
+                    continue
+            elif coordinator.device_id not in _device_and_hubs(devices, device_id):
+                continue
+            if self._usable(entry_id, self.hass.states.get(entity_id)) or not (
+                str(entry_id) in self.snoozed_entries
+                or str(entry_id) in self.decisions.excluded_entries
+                or device_id in self.snoozed_devices
+            ):
+                return True
+        return False
 
     @override
     async def _async_subscribe(self) -> None:
@@ -1235,7 +1463,53 @@ class DeviceHealthEvaluator(Evaluator):
         )
 
     @override
+    def forget_down(self) -> set[str]:
+        data = self.memory.data
+        noted = set(data.get("zha_down") or {})
+        if any(data.get(key) for key in DOWN_RECORDS):
+            kept = self._zha_still_down(data)
+            for key in DOWN_RECORDS:
+                data.pop(key, None)
+            data.update(kept)
+            self.memory.save()
+        self._down_since.clear()
+        return noted
+
+    def _zha_still_down(self, data: dict[str, Any]) -> dict[str, Any]:
+        """A ZHA still down in its records stays (0.7.2 review, round 7).
+
+        Since when it is down and failing: after a restart it is judged as
+        before (its line at once, never "Nothing to check" while it retries).
+        """
+        failing = data.get("failing")
+        return {
+            record: kept
+            for record, kept in (
+                ("down_since", zha_still_down_in(self.hass, data.get("down_since"))),
+                ("zha_down", zha_still_down_in(self.hass, data.get("zha_down"))),
+                (
+                    "failing",
+                    {
+                        entry_id: at
+                        for entry_id, at in (
+                            failing.items() if isinstance(failing, dict) else ()
+                        )
+                        if zha_still_down(self.hass, f"{KIND_ZHA}:{entry_id}")
+                    },
+                ),
+            )
+            if kept
+        }
+
+    @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        if self.fresh and any(data.get(key) for key in DOWN_RECORDS):
+            # 0.7.2 QA final: turned on just now: what was down, offline or
+            # failing is judged from what it reads (and saved without it).
+            # 0.7.2 review (round 7): a ZHA still down stays down since then.
+            kept = self._zha_still_down(data)
+            data = {k: v for k, v in data.items() if k not in DOWN_RECORDS} | kept
+            self.memory.save()
         batteries = data.get("batteries")
         binary = data.get("binary")
 
@@ -1268,6 +1542,19 @@ class DeviceHealthEvaluator(Evaluator):
         for key, at in down.items():
             if (when := dt_util.parse_datetime(at)) is not None:
                 self._down_since.setdefault(key, when)
+        # 0.7.2 review (round 4): a ZHA this watch reported down (its devices
+        # behind it) is still counted after a restart, as the Zigbee watch's
+        # is: with no Zigbee watch, its line stays (never "Nothing to check",
+        # then "isn't running … moved them?").
+        zha_down = stamps(data.get("zha_down"))
+        note_zha_down(
+            self.hass,
+            {
+                key: when
+                for key, at in zha_down.items()
+                if (when := dt_util.parse_datetime(at)) is not None
+            },
+        )
         held = data.get("held")
         self._held_before = (
             {d for d in held if isinstance(d, str) and d in offline}
@@ -1291,6 +1578,7 @@ class DeviceHealthEvaluator(Evaluator):
                 else {}
             ),
             "down_since": down,
+            "zha_down": zha_down,
             # 0.7.1 review: a binary battery's last state ("on": low), held
             # while its Zigbee coordinator can't speak, also after a reload.
             "binary": {
@@ -1721,21 +2009,51 @@ class DeviceHealthEvaluator(Evaluator):
         At start-up most integrations load after WatchFor: their devices
         and batteries are no leftovers then, only not reported yet. Only
         within the start hold: one still retrying after it is failing.
+
+        0.7.2 review (round 4): one failing before this start and retrying
+        again since it is still failing: judged as before the restart (its
+        devices held behind ZHA, or its line), never "not reported yet". Round
+        5: one not tried yet (a slow start) is starting, failing before or
+        not (a restart often fixes it); while one that failed before is, the
+        watch stays undecided (``_failing_waiting``), never OK.
         """
         booted = self._booted_at
         if entry_id is None or booted is None or now - booted >= self._start_hold:
             return False
         entry = self.hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.disabled_by is not None:
+            return False
+        if entry.state in (
+            ConfigEntryState.SETUP_IN_PROGRESS,
+            ConfigEntryState.NOT_LOADED,
+        ):
+            return True
         return (
-            entry is not None
-            and entry.disabled_by is None
-            and entry.state
-            in (
-                ConfigEntryState.NOT_LOADED,
-                ConfigEntryState.SETUP_IN_PROGRESS,
-                ConfigEntryState.SETUP_RETRY,
-            )
+            entry.state is ConfigEntryState.SETUP_RETRY
+            and self._failing_before(entry_id) is None
         )
+
+    def _failing_waiting(self, entry_id: str | None, now: datetime) -> bool:
+        """Failing before this start and not tried again yet (0.7.2 review, round 5).
+
+        Its devices aren't judged yet, but the watch says nothing is wrong
+        neither: with all else fine it would read OK and WatchFor would
+        close the incident, to reopen it once the integration fails again.
+        """
+        return (
+            entry_id is not None
+            and self._starting(entry_id, now)
+            and self._failing_before(entry_id) is not None
+        )
+
+    def _failing_before(self, entry_id: str) -> datetime | None:
+        """Since when it failed before this start, if it did (0.7.2 review, round 4)."""
+        booted = self._booted_at
+        failing = self.memory.data.get("failing")
+        if booted is None or not isinstance(failing, dict):
+            return None
+        at = dt_util.parse_datetime(str(failing.get(entry_id) or ""))
+        return at if at is not None and at < booted else None
 
     def _track_integrations(self, now: datetime) -> None:
         """When each watched integration last ran, and since when it fails.
@@ -1770,7 +2088,14 @@ class DeviceHealthEvaluator(Evaluator):
                     loaded[entry_id] = now.isoformat()
                     changed = True
             elif state in (*UNREACHABLE_STATES, ConfigEntryState.SETUP_ERROR):
-                self._failing_since.setdefault(entry_id, now)
+                # 0.7.2 review (round 4): after a restart, since it failed
+                # before it (nothing ran in between), never since the start:
+                # else its wait began again, it read fine once the start's
+                # hold ended and WatchFor closed its incident, to reopen it
+                # minutes later. A reload starts it afresh, as before.
+                self._failing_since.setdefault(
+                    entry_id, self._failing_before(entry_id) or now
+                )
                 # Not while it may still be starting (every entry is "not
                 # loaded" for a moment after a start).
                 if entry_id not in failing and not self._starting(entry_id, now):
@@ -1912,10 +2237,10 @@ class DeviceHealthEvaluator(Evaluator):
 
     def _down_coordinators(
         self, now: datetime
-    ) -> tuple[dict[str, tuple[str, datetime]], tuple[str, datetime] | None]:
-        """Offline Zigbee2MQTT bridges (by device) and a ZHA that isn't up."""
-        bridges: dict[str, tuple[str, datetime]] = {}
-        zha: tuple[str, datetime] | None = None
+    ) -> tuple[dict[str, tuple[str, str, datetime]], tuple[str, str, datetime] | None]:
+        """Offline Zigbee2MQTT bridges (by device) and a ZHA that isn't up: (key, name, since)."""
+        bridges: dict[str, tuple[str, str, datetime]] = {}
+        zha: tuple[str, str, datetime] | None = None
         for coordinator in self._coordinators:
             status = coordinator_status(self.hass, coordinator)
             if status.detail == STARTING:
@@ -1932,14 +2257,38 @@ class DeviceHealthEvaluator(Evaluator):
             # at the start, it didn't come back).
             since = self._down_since.setdefault(coordinator.key, status.since or now)
             if coordinator.kind == KIND_Z2M and coordinator.device_id:
-                bridges[coordinator.device_id] = (coordinator.name, since)
+                bridges[coordinator.device_id] = (
+                    coordinator.key,
+                    coordinator.name,
+                    since,
+                )
             elif coordinator.kind == KIND_ZHA:
-                zha = (coordinator.name, since)
+                zha = (coordinator.key, coordinator.name, since)
         known = {c.key for c in self._coordinators}
         self._down_since = {k: v for k, v in self._down_since.items() if k in known}
         stored = {k: v.isoformat() for k, v in sorted(self._down_since.items())}
         if self.memory.data.get("down_since") != stored:
             self.memory.data["down_since"] = stored
+            self.memory.save()
+        # 0.7.2 review (round 4): a counted ZHA that is down while this watch
+        # has devices of it, kept for the next start (see _clean_memory); one
+        # that never ran (a leftover) never, nor one whose devices it doesn't
+        # watch.
+        # Round 5: also one it kept before (the Zigbee watch's record may have
+        # gone: ZHA left out of it).
+        kept_before = self.memory.data.get("zha_down") or {}
+        mine = {
+            c.key: self._down_since[c.key]
+            for c in self._coordinators
+            if c.kind == KIND_ZHA
+            and c.key in self._down_since
+            and (zha_ran(self.hass, c) or c.key in kept_before)
+            and self._integration_devices.get(ZHA_DOMAIN)
+        }
+        note_zha_down(self.hass, mine)
+        kept = {k: v.isoformat() for k, v in sorted(mine.items())}
+        if self.memory.data.get("zha_down") != kept:
+            self.memory.data["zha_down"] = kept
             self.memory.save()
         return bridges, zha
 
@@ -1947,6 +2296,8 @@ class DeviceHealthEvaluator(Evaluator):
     def evaluate(self, now: datetime) -> WatchResult:
         if self._dirty:
             self._rebuild()
+        # A new round: what it says is looked at again.
+        self._speaks.clear()
         hass = self.hass
         devices = dr.async_get(hass)
         # After a start: held until devices come back. 0.7.1: over once every
@@ -1962,10 +2313,17 @@ class DeviceHealthEvaluator(Evaluator):
         if self.include_unknown:
             bad_states.add(STATE_UNKNOWN)
         bridges, zha = self._down_coordinators(now)
-        # coordinator name → (offline since, its devices)
-        skipped: dict[str, tuple[datetime, set[str]]] = {}
+        zha_counted = any(
+            c.kind == KIND_ZHA and zha_ran(hass, c) for c in self._coordinators
+        )
+        # coordinator key → (its name, offline since, its devices); 0.7.2
+        # review: by key, as two bridges may share a name.
+        skipped: dict[str, tuple[str, datetime, set[str]]] = {}
 
-        def bridge_of(device_id: str) -> tuple[str, datetime] | None:
+        def skip(down: tuple[str, str, datetime], device_id: str) -> None:
+            skipped.setdefault(down[0], (down[1], down[2], set()))[2].add(device_id)
+
+        def bridge_of(device_id: str) -> tuple[str, str, datetime] | None:
             for linked in _device_and_hubs(devices, device_id):
                 if linked in bridges:
                     return bridges[linked]
@@ -1973,10 +2331,24 @@ class DeviceHealthEvaluator(Evaluator):
 
         def coordinator_of(
             device_id: str, platform: str
-        ) -> tuple[str, datetime] | None:
+        ) -> tuple[str, str, datetime] | None:
             if (bridge := bridge_of(device_id)) is not None:
                 return bridge
             if zha is not None and platform == ZHA_DOMAIN:
+                return zha
+            return None
+
+        def placeholder_of(
+            device_id: str, platform: str
+        ) -> tuple[str, str, datetime] | None:
+            # A device whose integration isn't set up: held behind its bridge,
+            # or (0.7.2 review) behind ZHA that stopped running (its radio
+            # away), like an offline bridge, when the Zigbee watch counts it
+            # (seen running since Home Assistant started). Else it is said as
+            # ever: an integration that can't start, or a leftover's nudge.
+            if (bridge := bridge_of(device_id)) is not None:
+                return bridge
+            if zha is not None and platform == ZHA_DOMAIN and zha_counted:
                 return zha
             return None
 
@@ -1989,6 +2361,9 @@ class DeviceHealthEvaluator(Evaluator):
         per_device: dict[str, list[State]] = {}
         platform_of: dict[str, str] = {}
         devices_waiting = False
+        # 0.7.2 review (round 5): an integration failing before this start
+        # not tried again yet: undecided, also once the start's hold is over.
+        failing_waiting = False
         # Integrations that ran lately and keep failing to start: their
         # devices can't report, which is a problem, said as such.
         self.rearmed_entries |= rearm_entries(hass, self.snoozed_entries, now)
@@ -2022,6 +2397,7 @@ class DeviceHealthEvaluator(Evaluator):
                 # yet (never a leftover, never "fine").
                 if self._starting(entry_id, now):
                     devices_waiting = True
+                    failing_waiting |= self._failing_waiting(entry_id, now)
                 elif (
                     # Ignored (for good or until it's back), or this device
                     # muted until it's back online (0.6.5).
@@ -2030,13 +2406,12 @@ class DeviceHealthEvaluator(Evaluator):
                     or device_id in self.snoozed_devices
                 ):
                     pass
-                elif (down := bridge_of(device_id)) is not None:
+                elif (down := placeholder_of(device_id, platform)) is not None:
                     # 0.7.1 QA: behind a Zigbee2MQTT bridge that can't speak
                     # for it (off, unavailable, unknown), also as a placeholder
                     # restored at a start (Zigbee2MQTT or its broker away):
-                    # not checked, and said so, never left out silently. ZHA's
-                    # own placeholders mean ZHA isn't set up: said below.
-                    skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
+                    # not checked, and said so, never left out silently.
+                    skip(down, device_id)
                 elif self._stuck(entry_id, now) and cant_reach(str(entry_id)):
                     stuck.setdefault(str(entry_id), set()).add(device_id)
                     stuck_domain[str(entry_id)] = platform
@@ -2046,7 +2421,7 @@ class DeviceHealthEvaluator(Evaluator):
                     )
                 continue
             if (down := coordinator_of(device_id, platform)) is not None:
-                skipped.setdefault(down[0], (down[1], set()))[1].add(device_id)
+                skip(down, device_id)
                 continue
             platform_of.setdefault(device_id, platform)
             bucket = per_device.setdefault(device_id, [])
@@ -2280,26 +2655,29 @@ class DeviceHealthEvaluator(Evaluator):
         self.abandoned = {info.domain: info for info, _ in abandoned}
 
         # Each device a coordinator that can't speak hides: since when.
-        hidden_since = {d: since for since, group in skipped.values() for d in group}
+        hidden_since = {d: since for _, since, group in skipped.values() for d in group}
 
         def holds(device_id: str) -> bool:
-            # 0.7.1 review: its last verdict held for a week at most.
+            # 0.7.1 review: a battery's last verdict held for a week at most
+            # (as long as its level is remembered).
             since = hidden_since.get(device_id)
             return since is not None and now - since <= HELD_MAX
 
         # 0.7.1 QA batch 10: a device offline before its coordinator went
         # away stays offline (its last verdict) until it can say otherwise:
         # the bridge going away never "fixes" it, nor reopens it when back.
+        # 0.7.2 review: for as long as it's away (an offline device that
+        # can't report is offline; never OK after a week).
         held_offline = {
             device_id: kept
             for device_id, kept in self._held_offline.items()
-            if holds(device_id) and device_id not in self.snoozed_devices
+            if device_id in hidden_since and device_id not in self.snoozed_devices
         }
         # 0.7.1 review: also after a reload or a restart (held when the last
         # count was stored, offline since its kept stamp).
         for device_id in sorted(self._held_before - held_offline.keys()):
             if (
-                holds(device_id)
+                device_id in hidden_since
                 and device_id not in self.snoozed_devices
                 and (stamp := self._offline_before.get(device_id)) is not None
             ):
@@ -2390,6 +2768,7 @@ class DeviceHealthEvaluator(Evaluator):
                 if self._starting(entry_id, now):
                     # Its integration still loading after a start.
                     batteries_waiting = True
+                    failing_waiting |= self._failing_waiting(entry_id, now)
                     continue
                 if not self._lost(entry_id, now):
                     continue
@@ -2536,18 +2915,40 @@ class DeviceHealthEvaluator(Evaluator):
         not_checked: list[str] = []
         problems = len(unavailable) + len(low) + stuck_count
         parts.extend(stuck_parts)
-        for coordinator_name, (since, group) in sorted(skipped.items()):
+        # 0.7.2: past its grace, the card says what it hides ("last known
+        # state shown").
+        coordinators = sorted(skipped.items(), key=lambda kv: (kv[1][0], kv[0]))
+        self.zigbee_held = tuple(
+            (coordinator_name, len(group))
+            for _, (coordinator_name, since, group) in coordinators
+            if now - since >= COORDINATOR_GRACE
+        )
+        # 0.7.2 QA: of how many in all ("Not checked: 6 of 7", never a green OK).
+        self.zigbee_total = len(per_device) + sum(
+            len(group) for _, (_, _, group) in coordinators
+        )
+        self.zigbee_checked = None
+        # 0.7.2 QA final: coordinators no Zigbee watch speaks for, counting
+        # towards this watch's own line ("… offline (since …), devices
+        # unreachable"): (name, when it alerts).
+        counting: list[tuple[str, datetime]] = []
+        for key, (coordinator_name, since, group) in coordinators:
             note = describe.text(
                 self.lang, "devices_skipped", name=coordinator_name, count=len(group)
             )
             not_checked.append(note)
-            if self.coordinator_watched or now - since < self.unavailable_for:
+            # 0.7.2 review: the Zigbee watch speaks for it unless it leaves
+            # this coordinator out; then this line does, after its time.
+            watched = self.coordinator_watched and key not in self._zigbee_excluded
+            if watched or now - since < self.unavailable_for:
                 waiting = True
                 # Its devices are skipped at once; the note waits like the
                 # Zigbee watch does (MQTT reconnecting at startup is no news).
                 if now - since < COORDINATOR_GRACE:
                     continue
                 notes.append(note)
+                if not watched:
+                    counting.append((coordinator_name, since + self.unavailable_for))
             else:
                 problems += 1
                 parts.append(
@@ -2632,7 +3033,7 @@ class DeviceHealthEvaluator(Evaluator):
         waiting = waiting or devices_waiting or batteries_waiting
         # 0.7.1: also while a device online before the restart isn't back
         # (``back`` is known only then, and in the first minute).
-        holding = starting and (waiting or self.back is not None)
+        holding = (starting and (waiting or self.back is not None)) or failing_waiting
         self.split = DeviceSplit(
             offline=tuple(offline_parts),
             offline_problems=problems - len(low),
@@ -2683,6 +3084,21 @@ class DeviceHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
+        # 0.7.2 QA final: the only one to report a coordinator away (no Zigbee
+        # watch for it): a grace until its line comes, so the card says
+        # "Checking Zigbee2MQTT Bridge — offline, waiting 13 min" (grey, the
+        # hero never "All good"), never a quiet "Not checked" that looks
+        # covered elsewhere. WatchFor is told as before until then. 0.7.2
+        # review (round 4): also when all it checks is behind it.
+        grace = (
+            Grace(
+                describe.join_items(self.lang, [name for name, _ in counting]),
+                describe.text(self.lang, "grace_offline"),
+                min(until for _, until in counting),
+            )
+            if counting
+            else None
+        )
         held = self.split.devices_held or self.split.batteries_held
         # Never "0 devices online": nothing counted (yet) says no number (nor
         # "no low batteries" while they aren't checked).
@@ -2710,11 +3126,14 @@ class DeviceHealthEvaluator(Evaluator):
                 0,
                 tuple(items),
                 pending=PENDING_ZIGBEE_AWAY if notes else PENDING_ZIGBEE,
+                grace=grace,
             )
         reason = ". ".join([*counted, *notes]) or describe.text(
             self.lang, "nothing_to_check"
         )
-        return WatchResult(True, reason, 0, tuple(items))
+        if notes:
+            self.zigbee_checked = ". ".join(counted)
+        return WatchResult(True, reason, 0, tuple(items), grace=grace)
 
 
 # A repair counts once it has been open this long (reloads raise and clear
@@ -2765,6 +3184,23 @@ def on_sd_card(hass: HomeAssistant) -> bool:
 def _no_restarts(_: datetime) -> list[datetime]:
     """Nobody keeps count (a preview, a test): no unexpected restarts."""
     return []
+
+
+@dataclass(frozen=True, slots=True)
+class HealthNews:
+    """What one more System health source found (0.7.2): rows, lines, held back.
+
+    ``held``: something is held back by the start grace (System health says
+    it is checking until then, unless something else is a problem).
+    """
+
+    items: tuple[ReportItem, ...] = ()
+    lines: tuple[str, ...] = ()
+    held: bool = False
+
+
+# A source: (now, starting, language) → what it found.
+type HealthSource = Callable[[datetime, bool, str], HealthNews]
 
 
 def _restart_notice(issue: ir.IssueEntry) -> bool:
@@ -2822,6 +3258,13 @@ class SystemHealthEvaluator(Evaluator):
         # RestartTracker) and since when the recorder hasn't been recording.
         self.recent_restarts: Callable[[datetime], list[datetime]] = _no_restarts
         self._not_recording_since: datetime | None = None
+        # 0.7.2: error-log spikes and stopped add-ons (the manager's).
+        self.sources: list[HealthSource] = []
+
+    @property
+    def failing_since(self) -> dict[str, datetime]:
+        """Since when each integration has been failing (a quiet reload carries it)."""
+        return self._failing_since
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -3099,6 +3542,12 @@ class SystemHealthEvaluator(Evaluator):
                         detail=describe.text(self.lang, f"restarts_hint{sd}"),
                     )
                 )
+        for source in self.sources:
+            news = source(now, starting, self.lang)
+            held = held or news.held
+            problems += len(news.items)
+            parts.extend(news.lines)
+            items.extend(news.items)
         if parts:
             return WatchResult(False, ". ".join(parts), problems, tuple(items))
         if held:
@@ -3164,7 +3613,10 @@ class ZigbeeEvaluator(Evaluator):
     One alert for the whole Zigbee network instead of "N devices offline".
     A ZHA entry counts only after it ran at least once since Home Assistant
     started: an entry that never loads is usually a leftover (the radio
-    moved to Zigbee2MQTT); System health still reports it.
+    moved to Zigbee2MQTT); System health still reports it. 0.7.2 review: or
+    when this watch saw it go and it hasn't run since: kept across restarts
+    until it runs again, or until it is left out of this watch (or gone), so
+    a real leftover this watch once saw go stays reported until then.
     """
 
     def __init__(
@@ -3174,8 +3626,8 @@ class ZigbeeEvaluator(Evaluator):
         super().__init__(hass, key, name)
         self.excluded = set(options.get(CONF_COORDINATORS_EXCLUDED) or [])
         self._coordinators: list[ZigbeeCoordinator] = []
+        self._none_selected = False
         self._dirty = True
-        self._seen_running: set[str] = set()
         self._down_since: dict[str, datetime] = {}
         self._state_unsub: CALLBACK_TYPE | None = None
         # Since when the home has told WatchFor of this problem (QA final).
@@ -3188,15 +3640,40 @@ class ZigbeeEvaluator(Evaluator):
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Since when each coordinator has been down (0.7 QA: kept across restarts)."""
+        """Since when each coordinator has been down (0.7 QA: kept across restarts).
+
+        0.7.2 QA final: turned on just now, none: its first verdict is what
+        each coordinator says now (one online now is fine at once, one down
+        gets its grace from when its state says it went). 0.7.2 review (round
+        7): but a ZHA still down keeps its time.
+        """
         down = data.get("down_since")
+        if self.fresh and down:
+            # 0.7.2 review (round 7): but a ZHA still down (nothing else
+            # remembers it ran after a restart): down since then.
+            down = zha_still_down_in(self.hass, down)
+            self.memory.save()
         self._down_since = {
             str(key): when
             for key, raw in (down.items() if isinstance(down, dict) else ())
             if (when := dt_util.parse_datetime(str(raw))) is not None
         }
         self._down_before = set(self._down_since)
+        # 0.7.2 review (round 2): a ZHA down before the restart still counts.
+        note_zha_down(self.hass, self._down_since)
         return {"down_since": {k: v.isoformat() for k, v in self._down_since.items()}}
+
+    @override
+    def forget_down(self) -> set[str]:
+        before = self.memory.data.get("down_since") or {}
+        down = before | {k: v.isoformat() for k, v in self._down_since.items()}
+        self._down_since.clear()
+        # 0.7.2 review (round 7): a ZHA still down stays, for when it's on again.
+        kept = zha_still_down_in(self.hass, down)
+        if before != kept:
+            self.memory.data["down_since"] = kept
+            self.memory.save()
+        return set(down)
 
     @override
     def inputs_back(self, now: datetime) -> tuple[int, int] | None:
@@ -3205,9 +3682,12 @@ class ZigbeeEvaluator(Evaluator):
         back = sum(1 for c in inputs if coordinator_status(self.hass, c).online is True)
         return back, len(inputs)
 
-    def _remember_down(self) -> None:
+    def _remember_down(self, keep: set[str] | frozenset[str] = frozenset()) -> None:
+        """Keep the coordinators down for the next start; those back go (``keep``: from this watch only)."""
         stored = {k: v.isoformat() for k, v in self._down_since.items()}
-        if self.memory.data.get("down_since") != stored:
+        before = self.memory.data.get("down_since") or {}
+        note_zha_down(self.hass, self._down_since, set(before) - set(stored) - keep)
+        if before != stored:
             self.memory.data["down_since"] = stored
             self.memory.save()
 
@@ -3234,9 +3714,22 @@ class ZigbeeEvaluator(Evaluator):
         super().stop()
 
     def _rebuild(self) -> None:
-        self._coordinators = [
-            c for c in async_find_coordinators(self.hass) if c.key not in self.excluded
-        ]
+        found = async_find_coordinators(self.hass)
+        self._coordinators = [c for c in found if c.key not in self.excluded]
+        # Every one there is left out (0.7.2 QA): nothing is watched.
+        self._none_selected = bool(found) and not self._coordinators
+        # 0.7.2 review (round 3): a coordinator left out of this watch, or no
+        # longer there, is no longer kept as down: its record would make ZHA
+        # count again after every restart (Device health saying "ZHA offline
+        # since <weeks ago>" at once on a boot-time retry).
+        # Round 5: one left out (still in Home Assistant) stays in the shared
+        # record: Device health may report it now, and it did run; only one
+        # no longer there goes from it too.
+        covered = {c.key for c in self._coordinators}
+        if stale := [k for k in self._down_since if k not in covered]:
+            for key in stale:
+                del self._down_since[key]
+            self._remember_down(keep={c.key for c in found})
         if self._state_unsub is not None:
             self._state_unsub()
             self._state_unsub = None
@@ -3258,6 +3751,13 @@ class ZigbeeEvaluator(Evaluator):
         if self.booted_at is not None and self.hold_until is not None:
             self.start_hold(now, self.booted_at, self.hold_until)
         coordinators = self.coordinators
+        if not coordinators and self._none_selected:
+            return WatchResult(
+                None,
+                describe.text(self.lang, "zigbee_none_selected"),
+                silent=True,
+                pending=PENDING_NONE_SELECTED,
+            )
         if not coordinators:
             return WatchResult(False, describe.text(self.lang, "zigbee_none"), 1)
         problems: list[str] = []
@@ -3284,11 +3784,11 @@ class ZigbeeEvaluator(Evaluator):
 
         for coordinator in coordinators:
             status = coordinator_status(self.hass, coordinator)
-            if coordinator.kind == KIND_ZHA:
-                if status.online is True:
-                    self._seen_running.add(coordinator.key)
-                elif coordinator.key not in self._seen_running:
-                    continue
+            if coordinator.kind == KIND_ZHA and not zha_ran(self.hass, coordinator):
+                # 0.7.2 review: seen running since Home Assistant started, as
+                # Device health and the watches count it (kept through a
+                # reload of this home).
+                continue
             if status.online is None:
                 continue
             if status.online:
@@ -3677,6 +4177,7 @@ class CustomEvaluator(Evaluator):
 
     kind = "custom"
     back_unit = BACK_SENSORS
+    zigbee_unit = BACK_SENSORS
 
     def __init__(self, hass: HomeAssistant, spec: WatchSpec) -> None:
         """Store the spec."""
@@ -3745,6 +4246,23 @@ class CustomEvaluator(Evaluator):
         self.covered: set[str] = set()
         self.covered_gone: set[str] = set()
         self.covered_off: set[str] = set()
+        # 0.7.2 (QA P2-B): sensors a Zigbee coordinator that can't speak hides
+        # (its bridge away), since when: not checked, their last verdict held
+        # (a held alarm stands, for a week at most), never "can't report" nor
+        # "sensors gone". The manager keeps it across reloads and restarts.
+        self.hidden_since: dict[str, datetime] = {}
+        # As last counted: the sensors not checked for that.
+        self.hidden: list[str] = []
+        # Back from behind it, still unavailable, having gone with it: its
+        # "can't report" clock starts here (a grace of its own), never from
+        # when the bridge went. 0.7.2 QA: the manager keeps it across reloads
+        # and restarts too (a reload never starts that grace again).
+        self.fresh_after: dict[str, datetime] = {}
+        # 0.7.2 review: whether an enabled watch reports a coordinator being
+        # away (the Zigbee watch, or Device health's line); the manager sets
+        # it. Only then are its sensors held: a watch never holds in silence,
+        # else after its grace it can't check, the coordinator named.
+        self.coordinator_reported: Callable[[ZigbeeCoordinator], bool] = lambda _: False
         if spec.is_schedule:
             self.sends_keepalive = False
             self.tick_interval = None
@@ -3936,6 +4454,8 @@ class CustomEvaluator(Evaluator):
             self.quiet = []
             self.held = []
             self.no_reading = []
+            self.hidden = []
+            self.zigbee_held = ()
             self.covered_gone, self.covered_off = set(), set()
             return WatchResult(
                 None,
@@ -3963,6 +4483,16 @@ class CustomEvaluator(Evaluator):
             for e, s in status.items()
             if s == PRESENT or (s == STATUS_UNAVAILABLE and e not in ignored)
         }
+        # 0.7.2: behind a Zigbee coordinator that can't speak: sensor → its name.
+        hiders = self._zigbee_hold(
+            {e for e in checked if status[e] == STATUS_UNAVAILABLE}
+            if spec.condition != CONDITION_UNAVAILABLE
+            else set(),
+            now,
+        )
+        hidden: list[str] = []
+        # Behind a coordinator away past the week: no longer held.
+        capped: list[str] = []
         # "Bathroom leak sensor: wet": the sensor by its device's name.
         names = sensor_names(self.hass, checked, self.name_of)
         items: list[str] = []
@@ -4002,9 +4532,24 @@ class CustomEvaluator(Evaluator):
                         entity_id, state.last_changed
                     )
                     since = min(since, state.last_changed)
+                    if (fresh := self.fresh_after.get(entity_id)) is not None:
+                        since = max(since, fresh)
                     self.unavailable_since[entity_id] = since
                 else:
                     since = self.unavailable_since.setdefault(entity_id, now)
+                if entity_id in hiders:
+                    if now - self.hidden_since[entity_id] > HELD_MAX:
+                        # 0.7.2 review: a week on, the hold ends: the rules of
+                        # any sensor that can't report, its coordinator named
+                        # (a held alarm stands, never OK; else "can't report"
+                        # at once, since it went).
+                        capped.append(entity_id)
+                    elif entity_id not in self.alarm:
+                        # 0.7.2: its Zigbee coordinator can't speak for it: not
+                        # checked (its last verdict stands in WatchFor), never
+                        # "can't report".
+                        hidden.append(entity_id)
+                        continue
                 if entity_id in self.alarm:
                     # Its last reading was the alarm: that stands, at once and
                     # for as long as it can't report ("…: wet — offline since
@@ -4102,16 +4647,31 @@ class CustomEvaluator(Evaluator):
         for entity_id in set(self._since) - current:
             del self._since[entity_id]
         for entity_id in (
-            set(self.unavailable_since) - set(cant) - set(quiet) - set(held)
+            set(self.unavailable_since)
+            - set(cant)
+            - set(quiet)
+            - set(held)
+            - set(hidden)
         ):
             del self.unavailable_since[entity_id]
+        for entity_id in set(self.fresh_after) - set(cant) - set(quiet) - set(held):
+            del self.fresh_after[entity_id]
         self.cant_report = cant + held
         self.quiet = quiet
         self.held = held
         self.no_reading = no_reading
-        checked -= set(quiet)
+        self.hidden = sorted(hidden)
+        self.zigbee_total = len(checked)
+        checked -= set(quiet) | set(hidden)
         removed = tuple(self._removed_item(entity_id) for entity_id in self.missing)
-        notes = self._notes(lang, cant)
+        # A held alarm past the week can't report either: its coordinator named.
+        others = self._notes(lang, cant + [e for e in held if e in capped])
+        # 0.7.2: the coordinator named as the cause ("Zigbee2MQTT Bridge
+        # offline: sensor not checked"), past its grace (a blip says nothing).
+        zigbee, settled = self._zigbee_notes(
+            lang, {e: h for e, h in hiders.items() if e not in capped}, now
+        )
+        notes = [*(zigbee if settled else ()), *others]
         # Can't report right now: on the card only. A sensor that drops out
         # for a minute now and then never changes what WatchFor is told.
         note = (
@@ -4131,6 +4691,7 @@ class CustomEvaluator(Evaluator):
             and not self.disabled
             and not quiet
             and not held
+            and not hidden
         ):
             # Every sensor it names is gone: nothing is protected here.
             reason = self.gone_reason(lang, every=True)
@@ -4154,6 +4715,21 @@ class CustomEvaluator(Evaluator):
                 severity=self.gone_all_mode,
             )
         if not checked and not held:
+            if hidden and not self.pending:
+                # 0.7.2 (QA P2-B): all it checks is behind a Zigbee coordinator
+                # that can't speak: not checked, said at once, never "OK" nor
+                # "sensors gone" (WatchFor keeps its last verdict; when the
+                # bridge is back it is judged as it reads). "Checking" within
+                # the coordinator's grace, "Not checked" after it.
+                return WatchResult(
+                    None,
+                    ". ".join([*zigbee, *others]),
+                    0,
+                    removed,
+                    gone="some" if self.missing else "",
+                    note=note,
+                    pending=PENDING_ZIGBEE_AWAY if settled else PENDING_ZIGBEE,
+                )
             if quiet and not self.pending:
                 # Only sensors that can't report, not for long yet: undecided
                 # (what WatchFor was told last stands, also on the card).
@@ -4236,7 +4812,14 @@ class CustomEvaluator(Evaluator):
                 note=note,
             )
         # The others still check (a sensor that can't report is said apart).
-        reason = describe.text(lang, "ok_entities", count=len(checked - set(cant)))
+        # 0.7.2 review: "1 of 2 watched" when some aren't judged right now.
+        judged = len(checked - set(cant))
+        total = len(checked) + len(quiet) + len(hidden)
+        reason = (
+            describe.text(lang, "ok_entities", count=judged)
+            if judged == total
+            else describe.text(lang, "ok_entities_of", count=judged, total=total)
+        )
         return WatchResult(
             True,
             ". ".join(filter(None, (reason, offline, *notes))),
@@ -4292,6 +4875,73 @@ class CustomEvaluator(Evaluator):
         if released and self.on_released is not None:
             self.on_released(released)
         return self.ignored_sensors | set(self.snoozed_sensors)
+
+    def _zigbee_hold(
+        self, candidates: set[str], now: datetime
+    ) -> dict[str, tuple[str, str]]:
+        """The sensors a Zigbee coordinator that can't speak hides now: its key and name (0.7.2).
+
+        Each keeps since when it is hidden (the manager keeps it across
+        reloads and restarts): held a week from then at most. One let go and
+        still unavailable that went with its coordinator gets its own "can't
+        report" grace from now, but only when that coordinator is back (0.7.2
+        review): let go for any other reason (the watch that reported it
+        turned off, a restart before ZHA runs again), or past the week, its
+        clock goes on from when it went. While its coordinator's integration
+        starts, it isn't let go.
+        """
+        if not candidates and not self.hidden_since:
+            return {}
+        view = zigbee_hidden(self.hass, candidates, self.coordinator_reported)
+        for entity_id, (_, _, since) in view.hidden.items():
+            self.hidden_since.setdefault(entity_id, since or now)
+        for entity_id in set(self.hidden_since) - set(view.hidden):
+            if entity_id in view.starting:
+                continue
+            went = self.hidden_since.pop(entity_id)
+            kept = self.unavailable_since.get(entity_id)
+            if (
+                entity_id in view.running
+                and now - went <= HELD_MAX
+                and (kept is None or kept >= went - HIDE_TOLERANCE)
+            ):
+                self.fresh_after[entity_id] = now
+        return {
+            entity_id: (key, name) for entity_id, (key, name, _) in view.hidden.items()
+        }
+
+    def _zigbee_notes(
+        self, lang: str, hiders: Mapping[str, tuple[str, str]], now: datetime
+    ) -> tuple[list[str], bool]:
+        """One line per coordinator: "Zigbee2MQTT Bridge offline: sensor not checked".
+
+        0.7.2: every sensor it hides counts (a held alarm too). Also whether each
+        has been away past its grace (a blip, Zigbee2MQTT restarting, is
+        "checking"); the card's line comes with it (``zigbee_held``). By the
+        coordinator (0.7.2 review: two bridges may share a name).
+        """
+        groups: dict[str, tuple[str, list[str]]] = {}
+        for entity_id, (key, name) in hiders.items():
+            groups.setdefault(key, (name, []))[1].append(entity_id)
+        lines: list[str] = []
+        held: list[tuple[str, int]] = []
+        settled = bool(groups)
+        for name, group in sorted(groups.values()):
+            lines.append(
+                describe.text(
+                    lang,
+                    "zigbee_not_checked",
+                    name=name,
+                    what=describe.plural(lang, "sensors_not_checked", len(group)),
+                )
+            )
+            since = min(self.hidden_since[e] for e in group)
+            if now - since >= COORDINATOR_GRACE:
+                held.append((name, len(group)))
+            else:
+                settled = False
+        self.zigbee_held = tuple(held)
+        return lines, settled
 
     def counting(self, now: datetime) -> bool:
         """Outside a start or a planned outage: a sensor that can't report counts."""

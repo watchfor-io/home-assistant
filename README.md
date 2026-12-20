@@ -178,7 +178,7 @@ what happens on removal).
 | **Backups** | an automatic backup fails, or none succeeded for 3 days | Home Assistant's backup event and sensors |
 | **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery is at or below 20 % | evaluated inside Home Assistant every minute; after a restart it judges as soon as every device that was online before is back (at least a minute after the start, at most the restart grace for sleepy devices). The dashboard also lists every battery device (*N batteries · see all*). *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; TVs, speakers and consoles that are switched off don't count as offline (on by default; listed in the details as "not counted"; turn it off under *Device health and Zigbee* or in the dashboard's settings); devices of integrations that are disabled, not loaded or removed are leftovers and ignored |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
-| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load, the recorder stops saving history (10 min), Home Assistant restarts unexpectedly twice in 24 hours | update entities, repairs, config entries, the recorder, a clean-stop flag. No false alarm after an update: "restart required" notices don't count (the Supervisor's "reboot required" is listed without counting), other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace. The Supervisor's own repairs (time sync, disk lifetime, an app that fails to start, a network storage mount) are already counted here |
+| **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load, the recorder stops saving history (10 min), Home Assistant restarts unexpectedly twice in 24 hours, an integration logs far more errors than usual (at least 20 in an hour and 5 times its usual, two hours in a row), an app that should start at boot is stopped (20 min; HA OS and Supervised) | update entities, repairs, config entries, the recorder, a clean-stop flag, error counts per integration (never the log text; learned over a week, nothing said for the first 3 days), the Supervisor's apps. No false alarm after an update: "restart required" notices don't count (the Supervisor's "reboot required" is listed without counting), other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace. Apps a backup or an update stops don't count. The Supervisor's own repairs (time sync, disk lifetime, an app that fails to start, a network storage mount) are already counted here |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
@@ -369,11 +369,11 @@ are).
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb if you turn that on (off by default). On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.1%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
-| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.1%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
-| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.1%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
-| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.1%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
-| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.1%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
+| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb if you turn that on (off by default). On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.2%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
+| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.2%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
+| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.2%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
+| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.2%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
+| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.2%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
 
 The Marketplace installs only the integration; import the blueprints with the
 buttons (they are also in [`blueprints/automation/watchfor/`](blueprints/automation/watchfor/)
@@ -451,7 +451,8 @@ itself and keeps itself up to date.
   live status pulse in WatchFor's colours: red = something critical is wrong
   (a monitor down, Home Assistant offline, a Safety watch such as a leak, a critical
   incident) and nobody acknowledged it, amber = a warning (a low battery, a
-  door left open, backups) or a certificate/domain expiring within 30 days,
+  door left open, backups, a watch that can't check) or a
+  certificate/domain expiring within 30 days,
   blue = every open incident is acknowledged, green = all clear (also while
   WatchFor closes an incident after Home Assistant reported OK: *Recovering*),
   grey = no data. After you resolve an incident that Home Assistant still
@@ -486,6 +487,11 @@ itself and keeps itself up to date.
   it, recent incidents, Check now / Pause and **Automate…** for admins);
   press `/` for smart search (`down`, `ssl<14`, `tag:prod`; the status words
   of every supported language work too).
+- A watch's dialog lists its own incidents of the last 30 days, warnings
+  too. They are matched by the check they belong to, never by name, so a
+  rename or a language switch keeps them. A suggested watch (Water leak,
+  say) that you change to watch another kind of sensor becomes a check of
+  its own, so its list starts fresh; the old incidents stay in WatchFor.
 
 Pencil › edit to limit it to monitors with certain tags; it is an ordinary
 dashboard under *Settings › Dashboards*. The panels are also available as
@@ -526,7 +532,32 @@ An integration that ran in the last week and keeps failing to start for the
 running (12 devices can't report)", with what to do (disable or delete it
 after a move) and a link to its page. Repairs then offers to stop watching
 its devices (undo under *Configure*), and the issue goes by itself once it
-runs again. Where an integration has one entry per device (Shelly, ESPHome,
+runs again. ZHA that stops while Home Assistant runs (its radio unplugged,
+say) is the Zigbee coordinator's news instead: like behind a Zigbee2MQTT
+bridge that is away, its devices keep their last verdict ("While ZHA is
+offline, devices not checked: 12"), and without the Zigbee coordinator watch
+they become one line after *Count as offline after* ("ZHA offline (since
+18:59), devices unreachable: 12"); until then the dashboard says "Checking
+ZHA — offline, waiting 13 min", never "All good", also when all Device
+health checks is behind it. A restart keeps both clocks: an integration
+failing before it, or ZHA still away, counts from when it went, so
+WatchFor never closes the incident at the restart to open it again; one
+Home Assistant hasn't set up yet (a slow start) is waited for, and is
+failing again only if it fails again or still isn't set up when the
+start's wait ends. Your
+watches hold its sensors the same way ("ZHA offline: sensor not checked"),
+as they do behind a Zigbee2MQTT bridge that is away, but only while the
+Zigbee coordinator watch or Device health tells you about the outage: with
+both off, a watch can't check after its 15 minutes and says why
+("Zigbee2MQTT isn't running (1 can't report)").
+A coordinator the Zigbee coordinator watch leaves out is Device health's to
+report, and it counts as reported there only while Device health counts a
+device behind it: watching another device of the same integration, an MQTT
+plug say, doesn't count.
+A week after the coordinator went, the hold ends and each sensor counts as
+any sensor that can't report, its integration named ("Zigbee2MQTT isn't
+running"): one in alarm keeps its alarm (never OK), any other can't report
+from when it went. Where an integration has one entry per device (Shelly, ESPHome,
 Hue, Sonos), only that device's entry counts and is named ("Shelly · Garage
 plug hasn't started…"), and stopping leaves out only that device. An entry that hasn't run for a week (left behind after a move)
 is ignored, and so is a short retry.
@@ -722,8 +753,21 @@ yourself by hand.
   `unavailable`; in Zigbee2MQTT turn on *Settings › Availability*.
 - The Zigbee coordinator watch counts a ZHA entry only after it ran once
   since Home Assistant started (an entry that never loads is usually a
-  leftover after moving the radio to Zigbee2MQTT); System health still
-  reports it.
+  leftover after moving the radio to Zigbee2MQTT), or once it saw ZHA go
+  and ZHA hasn't run since. It keeps that across restarts, also while the
+  watch is off, until ZHA runs again or is removed, or you leave ZHA out of
+  the watch, so a leftover the watch once saw go stays reported until then.
+  System health still reports it. Device health keeps its own such record of
+  a ZHA it reports while it watches ZHA's devices (also once ZHA is left out
+  of the Zigbee watch, or Device health is off), until ZHA runs again. A
+  watch turned back on judges every other coordinator from what it reads.
+  Turned on for the first time while ZHA hasn't run since Home Assistant
+  started, the Zigbee watch says "Waiting for the Zigbee coordinator to
+  start" until ZHA runs: it can't tell a radio away from a leftover (System
+  health, when on, reports ZHA failing to start). Device health and your
+  watches hold ZHA's devices and sensors on the same rule, so a radio
+  unplugged while Home Assistant was off (never seen going) is reported as
+  ZHA failing to start, not held.
 - Added from a link (not yet in the Marketplace catalog), the repository page
   shows a placeholder icon until it is installed: before installing, Home
   Assistant only knows icons of catalog integrations. Once installed the icon

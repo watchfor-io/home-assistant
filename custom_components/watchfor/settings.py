@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 import probatio
 
 from .abandoned import keep_watching, stop_watching, unkeep
+from .addons import ADDON_CHANGES, addon_undo, apply_addon_changes
 from .cant_check import SENSOR_CHANGES, apply_sensor_changes, sensor_undo
 from .const import (
     CONF_ABANDON_DISMISSED,
@@ -61,6 +62,7 @@ from .const import (
 )
 from .coordinator import WatchForConfigEntry
 from .describe import entity_name
+from .errorlog import ERROR_LOG_CHANGES, apply_error_log_changes, error_log_undo
 from .host import CONF_HOST, HOST_CHANGES_SCHEMA, HOST_STORED_SCHEMA, apply_host_changes
 from .options_flow import (
     QUICK_ALL,
@@ -137,6 +139,9 @@ CHANGES_SCHEMA: Final = probatio.Schema(
         probatio.Optional(CONF_HOST): HOST_CHANGES_SCHEMA,
         # 0.7: a watch's sensors ignored while they can't report.
         **SENSOR_CHANGES,
+        # 0.7.2, System health: an integration's error log and an app.
+        **ERROR_LOG_CHANGES,
+        **ADDON_CHANGES,
         # Undo of "stop checking all <integration> devices".
         probatio.Optional("include_device_integration"): cv.string,
         probatio.Optional("include_battery_integration"): cv.string,
@@ -412,6 +417,8 @@ def ws_settings_set(
     if CONF_HOST in changes:
         options[CONF_HOST] = apply_host_changes(options, changes[CONF_HOST])
     apply_sensor_changes(options, changes, dt_util.utcnow())
+    apply_error_log_changes(options, changes)
+    apply_addon_changes(options, changes)
     for key in ("exclude_config_entry", "snooze_config_entry"):
         if key in changes and hass.config_entries.async_get_entry(changes[key]) is None:
             connection.send_error(msg["id"], "not_found", "Unknown integration")
@@ -574,6 +581,8 @@ def ws_settings_set(
     undo = {
         **_undo(entry.options, options, changes, ticked),
         **sensor_undo(entry.options, changes),
+        **error_log_undo(entry.options, changes),
+        **addon_undo(entry.options, changes),
     }
     if changed:
         LOGGER.info(
@@ -591,6 +600,11 @@ def ws_settings_set(
             ("snooze_battery", "bat"),
             ("exclude_config_entry", "exi"),
             ("snooze_config_entry", "sni"),
+            # 0.7.2: an integration's error log, an app.
+            ("ignore_error_log", "exr"),
+            ("snooze_error_log", "snr"),
+            ("ignore_addon", "exa"),
+            ("snooze_addon", "sna"),
         ):
             if key in changes and connection.user is not None:
                 memo.note_by(f"{prefix}:{changes[key]}", connection.user.name or "?")

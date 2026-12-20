@@ -66,6 +66,9 @@ async def test_unavailable_lists_the_sensors_until_it_reports_a_problem(
             "since": went.isoformat(),
             # One watch checks it (Ignore says when it's more).
             "watches": 1,
+            # 0.7.2 QA: ZHA isn't running here (named; the card offers no
+            # "Replace…").
+            "cause": "zha",
         }
     ]
     await tick(hass, freezer, 15)

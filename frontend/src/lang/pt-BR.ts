@@ -447,8 +447,6 @@ export const ptBR: Strings = {
     }
   },
   sinceToday: (time) => `desde ${time}`,
-  sinceYesterday: (time) => `desde ontem às ${time}`,
-  sinceDay: (wd, time) => `desde ${wd} às ${time}`,
   sinceDate: (date) => `desde ${date}`,
   kpiHa: "Home Assistant",
   kpiHaOk: "Online",

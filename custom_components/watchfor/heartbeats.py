@@ -17,6 +17,7 @@ import asyncio
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 import hashlib
 import time
 from typing import TYPE_CHECKING, Any, Final
@@ -52,6 +53,7 @@ from homeassistant.util import dt as dt_util
 
 from . import describe
 from .abandoned import async_sync_issues, async_sync_stuck_issues, suggestions
+from .addons import CONF_SNOOZED_ADDONS, AddonWatch
 from .api import (
     HomeAlerting,
     MaintenanceWindow,
@@ -64,6 +66,7 @@ from .catch_up import IncidentCatchUp
 from .const import (
     ALL_PRESETS,
     CONF_ABANDON_DISMISSED,
+    CONF_COORDINATORS_EXCLUDED,
     CONF_EXCLUDE_DEVICES,
     CONF_EXCLUDE_ENTITIES,
     CONF_EXTRA_TAGS,
@@ -94,6 +97,7 @@ from .const import (
     TAG_HOME_ASSISTANT,
 )
 from .discovery import watch_name
+from .errorlog import CONF_SNOOZED_ERROR_LOGS, ErrorLog
 from .gone import GoneSensors
 from .home import (
     PRIVATE_HOME_NAME,
@@ -129,14 +133,18 @@ from .watches import (
     WatchResult,
     WatchSpec,
     ZigbeeEvaluator,
+    fresh_watches,
     integration_name,
     memory_key,
     watch_icon,
 )
 from .z2m import Z2mAvailability
+from .zigbee import note_zha_down, zha_still_down
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
+
+    from .zigbee import ZigbeeCoordinator
 
 PRESET_LABELS: Final = {
     PRESET_ALIVE: "Home Assistant online",
@@ -259,6 +267,21 @@ class Runner:
         return result.ok
 
 
+@dataclass(frozen=True, slots=True)
+class HealthCarry:
+    """System and device health's clocks over a quiet reload (0.7.2).
+
+    An Ignore or any settings change reloads the entry: what was reported
+    stays, since the same time (WatchFor never resolves and reopens it), and
+    a failing integration's wait goes on, in both watches.
+    """
+
+    stopped_since: dict[str, datetime]
+    reported: frozenset[str]
+    failing_since: dict[str, datetime]
+    device_failing_since: dict[str, datetime]
+
+
 # Options whose change doesn't reload the entry (nothing that runs uses them).
 # Snoozes are cleared by device health itself, which has dropped them already.
 NO_RELOAD_OPTIONS: Final = frozenset(
@@ -273,6 +296,8 @@ NO_RELOAD_OPTIONS: Final = frozenset(
 )
 # The watches' last verdicts per entry, carried over a reload (0.7.1).
 DATA_RESULTS_CARRY: Final = carry_key("results_carry")
+# System and device health's clocks per entry, over a quiet reload (0.7.2).
+DATA_HEALTH_CARRY: Final = carry_key("health_carry")
 # After an options change, how long reports wait for the reload at most.
 HOLD_MAX_SECONDS: Final = 30
 
@@ -346,6 +371,17 @@ class HeartbeatManager:
         self.host = HostMonitor(hass, entry, self.home.host_changed)
         # Unexpected restarts (0.7): System health counts them.
         self.restarts = RestartTracker(hass, entry.entry_id)
+        # 0.7.2, System health: error-log spikes and apps that should run.
+        self.errors = ErrorLog(hass, entry.entry_id, entry.options)
+        self.errors.on_released = partial(self._release, CONF_SNOOZED_ERROR_LOGS)
+        self.addons = AddonWatch(hass, entry.options)
+        self.addons.on_released = partial(self._release, CONF_SNOOZED_ADDONS)
+        self.addons.background = self._background
+        # A quiet reload's System and device health clocks (taken at the start).
+        self._health_carry: HealthCarry | None = None
+        # 0.7.2 QA final: the watches turned on since the last setup in this
+        # Home Assistant run (they start from what they read).
+        self.fresh_keys: set[str] = set()
 
     # ------------------------------------------------------------ lifecycle
 
@@ -374,6 +410,8 @@ class HeartbeatManager:
             self.gone.configure(custom)
             # 0.7: sensors ignored while they can't report.
             configure_ignored(custom, options, self)
+            # 0.7.2 review: held behind a coordinator only while it is reported.
+            custom.coordinator_reported = self._coordinator_reported
             return custom
         if key == PRESET_BACKUPS:
             return BackupEvaluator(self.hass, key, name, options)
@@ -391,6 +429,8 @@ class HeartbeatManager:
             # The start's hold (0.7.1: also through a reload inside it).
             health.booted_at = None if released else self.booted_at
             health.released = released
+            if self._health_carry is not None:
+                health.failing_since.update(self._health_carry.device_failing_since)
             return health
         if key == PRESET_SYSTEM_HEALTH:
             system = SystemHealthEvaluator(self.hass, key, name, options)
@@ -400,6 +440,9 @@ class HeartbeatManager:
             # only while device health watches it (0.6.5).
             system.covers_entry = self._device_health_covers
             system.recent_restarts = self.restarts.recent
+            system.sources = [self.errors.news, self.addons.news]
+            if self._health_carry is not None:
+                system.failing_since.update(self._health_carry.failing_since)
             return system
         if key == PRESET_ZIGBEE:
             zigbee = ZigbeeEvaluator(self.hass, key, name, options)
@@ -419,6 +462,25 @@ class HeartbeatManager:
         runner = self.runners.get(PRESET_DEVICE_HEALTH)
         evaluator = runner.evaluator if runner is not None else None
         return evaluator if isinstance(evaluator, DeviceHealthEvaluator) else None
+
+    def _coordinator_reported(self, coordinator: ZigbeeCoordinator) -> bool:
+        """Whether an enabled watch reports this coordinator being away (0.7.2 review).
+
+        The Zigbee watch, unless it leaves the coordinator out; else Device
+        health's line ("Zigbee2MQTT Bridge offline (since …), devices
+        unreachable"), when it watches a device behind that coordinator (not
+        snoozed, its integration not ignored): watching another device of
+        the same integration (an MQTT plug) says nothing. A watch holds
+        sensors behind it only then: never in silence.
+        """
+        options = self.entry.options
+        presets = options.get(CONF_PRESETS) or {}
+        if presets.get(PRESET_ZIGBEE) and coordinator.key not in (
+            options.get(CONF_COORDINATORS_EXCLUDED) or []
+        ):
+            return True
+        health = self._device_health()
+        return health is not None and health.speaks_for(coordinator)
 
     def _device_health_covers(self, entry_id: str) -> bool:
         """Whether device health watches a config entry's devices."""
@@ -448,10 +510,27 @@ class HeartbeatManager:
         # 0.7.1: a reload (options saved) starts from the last verdicts, so
         # the watches' entities never read "unknown" meanwhile.
         carried = take_carry(self.hass, DATA_RESULTS_CARRY, self.entry.entry_id) or {}
-        for key, spec in self._enabled_keys().items():
+        # 0.7.2: and from System and device health's clocks (a quiet reload
+        # only).
+        self._health_carry = take_carry(
+            self.hass, DATA_HEALTH_CARRY, self.entry.entry_id
+        )
+        if self._health_carry is not None:
+            self.addons.stopped_since = dict(self._health_carry.stopped_since)
+            self.addons.reported = set(self._health_carry.reported)
+        if (self.entry.options.get(CONF_PRESETS) or {}).get(PRESET_SYSTEM_HEALTH):
+            # 0.7.2: counted and learned only while System health is on.
+            await self.errors.async_start()
+            self.addons.start()
+        enabled = self._enabled_keys()
+        # 0.7.2 QA final: one turned on just now starts from what it reads.
+        fresh = fresh_watches(self.hass, self.entry.entry_id, enabled)
+        self.fresh_keys = fresh
+        for key, spec in enabled.items():
             evaluator = self._evaluator(key, spec)
             if evaluator is not None:
                 evaluator.reported_after = self.ha_started_at
+                evaluator.fresh = key in fresh
             runner = Runner(
                 key=key,
                 name=watch_name(self.hass, spec.name)
@@ -681,6 +760,31 @@ class HeartbeatManager:
         self._hold_release = async_call_later(self.hass, HOLD_MAX_SECONDS, release)
 
     @callback
+    def _forget_turned_off(self) -> None:
+        """A watch turned off forgets what it kept as down (0.7.2 QA final).
+
+        Turned on again later, an old time never comes back with it (a
+        coordinator back meanwhile "offline since 08:08" at once). The
+        shared record of a ZHA that is still down stays (0.7.2 review, round
+        6): it is what makes that ZHA count for Device health and the
+        Zigbee watch after a restart; it goes once ZHA runs or is removed.
+        """
+        on = set(self._enabled_keys())
+        off = [
+            runner.evaluator
+            for key, runner in self.runners.items()
+            if key not in on and runner.evaluator is not None
+        ]
+        if not off:
+            return
+        dropped = set().union(*(evaluator.forget_down() for evaluator in off))
+        note_zha_down(
+            self.hass,
+            {},
+            {key for key in dropped if not zha_still_down(self.hass, key)},
+        )
+
+    @callback
     def async_stop(self) -> None:
         """Stop evaluators and timers (entry unload).
 
@@ -688,16 +792,34 @@ class HeartbeatManager:
         an unload that isn't one (disabled, removed, stopping) keeps none.
         """
         self._stopping = True
+        self._forget_turned_off()
         if is_quiet(self.hass, self.entry.entry_id):
             self.hass.data.setdefault(DATA_RESULTS_CARRY, {})[self.entry.entry_id] = {
                 key: runner.result
                 for key, runner in self.runners.items()
                 if runner.result is not None
             }
+            system = self.runners.get(PRESET_SYSTEM_HEALTH)
+            device = self._device_health()
+            self.hass.data.setdefault(DATA_HEALTH_CARRY, {})[self.entry.entry_id] = (
+                HealthCarry(
+                    stopped_since=dict(self.addons.stopped_since),
+                    reported=frozenset(self.addons.reported),
+                    failing_since=dict(system.evaluator.failing_since)
+                    if system is not None
+                    and isinstance(system.evaluator, SystemHealthEvaluator)
+                    else {},
+                    device_failing_since=dict(device.failing_since)
+                    if device is not None
+                    else {},
+                )
+            )
         while self._unsubs:
             self._unsubs.pop()()
         self.home.stop()
         self.host.stop()
+        self.errors.stop()
+        self.addons.stop()
         self.safety.stop()
         self.gone.async_stop()
         self.z2m.async_stop()
@@ -895,6 +1017,11 @@ class HeartbeatManager:
         if was_ok is False and runner.shown_ok is True:
             # 0.7: WatchFor closes its incident on the report: catch up soon.
             self.catch_up.watch_ok()
+        elif was_ok is True and runner.shown_ok is False:
+            # 0.7.2 QA: and opens one (Open incidents said "None" for up to a
+            # poll while the watch's dialog already listed it). Not from
+            # "unknown" (a start): what was open is read on the first poll.
+            self.catch_up.watch_failing()
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
             self._sync_stuck(evaluator, now)
@@ -937,6 +1064,18 @@ class HeartbeatManager:
         """Change options that nothing running uses: no hold, no reload."""
         self._options_at_start = dict(options)
         self.hass.config_entries.async_update_entry(self.entry, options=options)
+
+    @callback
+    def _release(self, field: str, ended: list[str]) -> None:
+        """Snoozes that ended by themselves (0.7.2: calmed down, runs again)."""
+        options = dict(self.entry.options)
+        left = [x for x in options.get(field) or [] if x not in ended]
+        if left:
+            options[field] = left
+        else:
+            options.pop(field, None)
+        if options != dict(self.entry.options):
+            self.update_options_quietly(options)
 
     # ---------------------------------------------------------------- restarts
 
@@ -1327,6 +1466,9 @@ class HeartbeatManager:
                     # 0.7.1: held after a restart: how many of what it reads
                     # are back ("9 of 12 devices back"), the time the latest.
                     **self._back_facts(runner, held=held is not None),
+                    # 0.7.2: what a Zigbee coordinator that can't speak hides
+                    # (the card: "…: 5 devices not checked").
+                    **self._zigbee_facts(runner),
                     **self._ping_facts(runner),
                     **self._scope_facts(runner),
                     **self._backup_facts(runner),
@@ -1360,8 +1502,10 @@ class HeartbeatManager:
         result = runner.result
         if result is None:
             return {"pending": PENDING_FIRST_CHECK}
-        if (grace := result.grace) is not None and result.ok is True:
-            # 0.7.1 QA: what it waits on, how it reads, when it alerts.
+        if (grace := result.grace) is not None and result.ok is not False:
+            # 0.7.1 QA: what it waits on, how it reads, when it alerts. 0.7.2
+            # review (round 4): also undecided (Device health with all it
+            # checks behind a coordinator only it reports).
             until = grace.until.isoformat()
             return {
                 "pending": PENDING_GRACE,
@@ -1386,6 +1530,35 @@ class HeartbeatManager:
         }
 
     @staticmethod
+    def _zigbee_facts(runner: Runner) -> dict[str, Any]:
+        """What a Zigbee coordinator away past its grace hides from a watch (0.7.2).
+
+        Per coordinator: its name and how many devices or sensors, and how
+        many it watches in all, so the card says it in its own language.
+        """
+        evaluator = runner.evaluator
+        if evaluator is None or not evaluator.zigbee_held:
+            return {}
+        return {
+            "zigbee_held": [
+                {"name": name, "count": count, "unit": evaluator.zigbee_unit}
+                for name, count in evaluator.zigbee_held
+            ],
+            # 0.7.2 QA: of how many in all (held ones too).
+            "zigbee_total": evaluator.zigbee_total,
+            # 0.7.2 QA final: OK on the rest, what it checked without the
+            # held part (the card's status says that, once).
+            **(
+                {"reason_checked": evaluator.zigbee_checked}
+                if evaluator.zigbee_checked is not None
+                and runner.result is not None
+                and runner.result.ok is True
+                and runner.result.grace is None
+                else {}
+            ),
+        }
+
+    @staticmethod
     def _back_facts(runner: Runner, *, held: bool) -> dict[str, Any]:
         """A watch held after a restart: what it waits for, and how much is back."""
         evaluator = runner.evaluator
@@ -1403,9 +1576,10 @@ class HeartbeatManager:
 
     def _backup_facts(self, runner: Runner) -> dict[str, Any]:
         """Backups: when the last successful backup was ("Recently" on the card)."""
-        if runner.key != PRESET_BACKUPS or not runner.result or not runner.result.items:
+        evaluator = runner.evaluator
+        if runner.key != PRESET_BACKUPS or not isinstance(evaluator, BackupEvaluator):
             return {}
-        since = runner.result.items[0].since
+        since = evaluator.last_success
         return {"last_success_at": since.isoformat() if since else None}
 
 

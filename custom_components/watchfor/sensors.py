@@ -488,6 +488,10 @@ class SensorMemory:
     word is made when shown, in the language then. ``last`` is the word it
     was given (all an alarm kept by 0.7.0 has); empty for a private sensor.
     While the sensor can't report the alarm stands, also after a restart.
+    ``hidden`` (0.7.2): watch key → entity id → since when a Zigbee
+    coordinator that can't speak hides it (its held verdict lasts a week).
+    ``fresh`` (0.7.2): watch key → entity id → since when it has its own
+    "can't report" grace (its coordinator back, it still unavailable).
     """
 
     def __init__(self, hass: HomeAssistant, entry_id: str | None) -> None:
@@ -502,6 +506,8 @@ class SensorMemory:
         self.covered: dict[str, list[str]] = {}
         self.unavailable: dict[str, dict[str, str]] = {}
         self.alarm: dict[str, dict[str, dict[str, Any]]] = {}
+        self.hidden: dict[str, dict[str, str]] = {}
+        self.fresh: dict[str, dict[str, str]] = {}
         self.loaded = False
 
     async def async_load(self) -> None:
@@ -541,6 +547,18 @@ class SensorMemory:
                 for k, v in unavailable.items()
                 if isinstance(v, dict)
             }
+        for name in ("hidden", "fresh"):
+            raw = data.get(name)
+            if isinstance(raw, dict):
+                setattr(
+                    self,
+                    name,
+                    {
+                        str(k): {str(e): str(t) for e, t in v.items()}
+                        for k, v in raw.items()
+                        if isinstance(v, dict)
+                    },
+                )
         alarm = data.get("alarm")
         if isinstance(alarm, dict):
             self.alarm = {
@@ -566,6 +584,8 @@ class SensorMemory:
             "covered": self.covered,
             "unavailable": self.unavailable,
             "alarm": self.alarm,
+            "hidden": self.hidden,
+            "fresh": self.fresh,
         }
 
     @callback
@@ -636,10 +656,23 @@ class SensorMemory:
 
     @callback
     def set_watch_facts(
-        self, key: str, covered: Iterable[str], unavailable: Mapping[str, datetime]
+        self,
+        key: str,
+        covered: Iterable[str],
+        unavailable: Mapping[str, datetime],
+        hidden: Mapping[str, datetime] | None = None,
+        fresh: Mapping[str, datetime] | None = None,
     ) -> None:
-        """Store what a watch covers and since when sensors can't report."""
+        """Store what a watch covers, since when sensors can't report or are hidden."""
         changed = False
+        for store, clock in ((self.hidden, hidden), (self.fresh, fresh)):
+            raw_clock = {e: t.isoformat() for e, t in (clock or {}).items()}
+            if raw_clock != (store.get(key) or {}):
+                if raw_clock:
+                    store[key] = raw_clock
+                else:
+                    store.pop(key, None)
+                changed = True
         covered_list = sorted(covered)
         if covered_list != self.covered.get(key, []):
             if covered_list:
@@ -729,7 +762,13 @@ class SensorMemory:
         for key in set(self.gone) - watches:
             del self.gone[key]
         self.notified = {n for n in self.notified if n.partition("|")[0] in watches}
-        for store in (self.covered, self.unavailable, self.alarm):
+        for store in (
+            self.covered,
+            self.unavailable,
+            self.alarm,
+            self.hidden,
+            self.fresh,
+        ):
             for key in set(store) - watches:
                 del store[key]
         if before != (len(self.snapshots), len(self.gone), len(self.notified)):

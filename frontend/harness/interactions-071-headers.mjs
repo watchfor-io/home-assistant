@@ -77,7 +77,8 @@ const CASES = [
   ["start hold, nothing judged yet", "variant=allok&hold=all", { "Home health": "neutral", "Needs attention": "neutral" }],
   ["start hold of one, the rest OK", "variant=sysint-start", { "Home health": "neutral" }],
   ["a fresh install, sensors not back yet", "variant=allok&hold=fresh", { "Home health": "neutral", "Needs attention": "neutral", Monitors: "success" }],
-  ["a watch that can't check (not Safety): calm", "variant=cantcheck-one", { "Home health": "neutral", "Needs attention": "neutral" }],
+  // 0.7.2 QA final: amber, Safety or not (WatchFor opens its "sensors gone" incident at once).
+  ["a watch that can't check (not Safety): amber too", "variant=cantcheck-one", { "Home health": "warning", "Needs attention": "warning" }],
   ["Safety watches that can't check", "variant=cantcheck", { "Home health": "warning", "Needs attention": "warning" }],
   ["watches over the home's limit", "variant=allok&overlimit=5", { "Home health": "warning" }],
   // QA r8 (real HA): a low battery's incident has severity "info": amber, never red.

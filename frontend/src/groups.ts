@@ -1,9 +1,10 @@
 /* Pure helpers for the v2 dashboard: monitor families, watch icons + details, expiries, "since" labels. */
 
-import { relativeTime, toMillis } from "./format";
+import { dayIn, relativeTime, serverWallClock, shownZone, timeGlue, toMillis } from "./format";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { NBSP } from "./nbsp";
 import type { Strings } from "./i18n";
+import { isSystemKind, systemStrings } from "./system-i18n";
 import type { StatusPayload, WfMonitor, WfWatch, WfWatchItem } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -103,6 +104,8 @@ export type DetailKind =
   | "integration"
   | "recorder"
   | "restarts"
+  | "error_spike"
+  | "addon_stopped"
   | "backup"
   | "coordinator"
   | "entity"
@@ -148,6 +151,8 @@ export interface DetailItem {
   sensorIds?: string[];
   /** 0.7 QA: what the line says after each Ignore choice (naming the sensor, not the watch). */
   ignoredTexts?: { back: string; day: string; good: string };
+  /** 0.7.2, an error spike or a stopped app: what its Ignore names (an integration's error log, the app's slug). */
+  key?: string | null;
 }
 
 export interface WatchDetails {
@@ -190,6 +195,8 @@ function countWord(d: WatchDetails, k: DetailKind, t: Strings, c: DetailWordsCtx
   // code) as before.
   const said = k === "backup" ? backupWords(d, t, c.now) : k === "coordinator" ? coordinatorWords(d, t, c) : null;
   if (said) return said;
+  // 0.7.2's System health rows in their own words ("1 error spike", "1 app stopped").
+  if (isSystemKind(k)) return systemStrings(t.lang).count(k, n);
   return d.critical === false && PLAIN_KINDS.has(k) ? t.needAttention(n) : t.detailCount(k, n);
 }
 
@@ -323,6 +330,9 @@ function kindOf(raw: string | null | undefined): DetailKind {
   // 0.7: System health's own rows, each with its own words (never "1 integration failing" / "1 problem").
   if (k === "recorder") return "recorder";
   if (k === "restarts") return "restarts";
+  // 0.7.2: an integration logging far more errors than usual; an app that should run but is stopped.
+  if (k === "error_spike") return "error_spike";
+  if (k === "addon_stopped") return "addon_stopped";
   if (k === "backup") return "backup";
   // QA 0.7.1 batch 10: the Zigbee coordinator's own rows (a bridge offline), words from their state codes.
   if (k === "coordinator") return "coordinator";
@@ -340,19 +350,15 @@ function kindFromLabel(label: string): DetailKind {
   return "problem";
 }
 
-/** "20:49" (today) or "2026-12-11 20:49" (local time) → epoch ms. */
+/** "20:49" (today) or "2026-12-11 20:49" (Home Assistant's time, 0.7.2 QA: in its zone) → epoch ms. */
 export function parseLocalTime(text: string, now: number): number | null {
   const full = /(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/.exec(text);
   if (full) {
     const [, y, mo, d, h, mi] = full;
-    return new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi)).getTime();
+    return serverWallClock(Number(h), Number(mi), now, [Number(y), Number(mo), Number(d)]);
   }
   const hm = /(?:^|\D)(\d{1,2}):(\d{2})(?!\d)/.exec(text);
-  if (hm) {
-    const d = new Date(now);
-    d.setHours(Number(hm[1]), Number(hm[2]), 0, 0);
-    return d.getTime();
-  }
+  if (hm) return serverWallClock(Number(hm[1]), Number(hm[2]), now);
   return null;
 }
 
@@ -445,13 +451,14 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
         };
         if (x.state === "missing") item.missing = true;
         // 0.7: System health's own rows (no config entry): the recorder not recording, unexpected restarts.
-        if (!x.entry_id && x.state && (kind === "integration" || kind === "recorder" || kind === "restarts")) {
+        if (!x.entry_id && x.state && (kind === "integration" || kind === "recorder" || kind === "restarts" || isSystemKind(kind))) {
           item.state = x.state;
           item.note = x.detail ?? null;
         }
         // QA 0.7.1: Backups', the Zigbee coordinator's and a battery's state codes, read for their words (backupWords,
         // coordinatorWords, row-words.ts), never in `state` (shown as it is).
         if ((kind === "backup" || kind === "coordinator" || kind === "battery") && x.state) item.code = x.state;
+        if (x.key && isSystemKind(kind)) item.key = x.key;
         if (x.icon) item.icon = x.icon;
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
@@ -508,7 +515,7 @@ export function detailSummary(d: WatchDetails, t: Strings, c: DetailWordsCtx = {
     .join(" · ");
 }
 
-const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "coordinator", "backup", "stale", "entity", "problem"];
+const DETAIL_ORDER: DetailKind[] = ["offline", "battery", "update", "repair", "integration", "recorder", "restarts", "error_spike", "addon_stopped", "coordinator", "backup", "stale", "entity", "problem"];
 
 /**
  * "23 offline · 3 low batteries": the same, short enough for a tile's line (0.7: "23 devices offline · 3 l…" was cut
@@ -525,7 +532,7 @@ export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n
 
 const timeFmtCache = new Map<string, Intl.DateTimeFormat>();
 function fmt(lang: string, opts: Intl.DateTimeFormatOptions, key: string): Intl.DateTimeFormat {
-  const k = `${lang}|${key}`;
+  const k = `${lang}|${key}|${opts.timeZone ?? ""}`;
   let f = timeFmtCache.get(k);
   if (!f) {
     try {
@@ -538,20 +545,21 @@ function fmt(lang: string, opts: Intl.DateTimeFormatOptions, key: string): Intl.
   return f;
 }
 
+/**
+ * "since 20:49", "since Dec 11, 20:49": in the profile's time zone (0.7.2 QA), its days too. 0.7.2 QA final: one day
+ * style on the card: another day is its date and time, as every other time says it (clockTime, "opened …", an
+ * incident's own "(since …)"), never "yesterday" beside "Dec 19" on one screen; round 6: also weeks back.
+ */
 export function sinceLabel(ms: number | null, now: number, t: Strings, lang = "en", hour12?: boolean): string | null {
   if (ms === null || !Number.isFinite(ms)) return null;
   const d = new Date(ms);
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const day = new Date(ms);
-  day.setHours(0, 0, 0, 0);
-  const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+  const zone = shownZone();
+  const days = Math.round((Date.parse(dayIn(now, zone)) - Date.parse(dayIn(ms, zone))) / 86_400_000);
   const h12 = hour12 === undefined ? {} : { hour12 };
-  const time = fmt(lang, { hour: "2-digit", minute: "2-digit", ...h12 }, `t${hour12}`).format(d);
+  const tz = zone ? { timeZone: zone } : {};
+  const time = timeGlue(fmt(lang, { hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `t${hour12}`).format(d));
   if (days <= 0) return t.sinceToday(time);
-  if (days === 1) return t.sinceYesterday(time);
-  if (days < 7) return t.sinceDay(fmt(lang, { weekday: "short" }, "wd").format(d), time);
-  return t.sinceDate(fmt(lang, { month: "short", day: "numeric" }, "md").format(d));
+  return t.sinceDate(timeGlue(fmt(lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `mdt${hour12}`).format(d)));
 }
 
 /* ------------------------------------------------------------------ */

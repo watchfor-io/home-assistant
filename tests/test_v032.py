@@ -525,6 +525,8 @@ async def test_memory_shapes_and_pruning(
             "failing": {"old_entry": iso, "bad": None},
             # 0.7.1 review: since when a Zigbee coordinator has been down.
             "down_since": {"zha:old": iso, "bad": 5, "when": "yesterday", 3: iso},
+            # 0.7.2 review (round 4): a ZHA it reported down (the same shape).
+            "zha_down": {"zha:gone": iso, "bad": 5, 3: iso},
             # 0.7.1 review: a binary battery's last state ("on" or "off").
             "binary": {
                 "binary_sensor.low": ["on", iso],
@@ -551,6 +553,7 @@ async def test_memory_shapes_and_pruning(
         "failing": {"old_entry": iso},
         "batteries": {battery: [55.0, iso], "sensor.gone": [10.0, iso]},
         "down_since": {"zha:old": iso},
+        "zha_down": {"zha:gone": iso},
         "binary": {"binary_sensor.low": ["on", iso]},
     }
     # Evaluated: the live level is remembered, a battery no longer watched goes;
@@ -560,6 +563,7 @@ async def test_memory_shapes_and_pruning(
     assert health.memory.data["binary"] == {}
     # ZHA runs; a coordinator no longer there is forgotten.
     assert health.memory.data["down_since"] == {}
+    assert health.memory.data["zha_down"] == {}
     assert health.memory.data["batteries"][battery][0] == 60.0
     assert health.memory.data["loaded"] == {zha.entry_id: iso}
     assert health.memory.data["failing"] == {}

@@ -21,11 +21,16 @@ export function hasGoneFacts(w: WfWatch): boolean {
   return !!(w.sensors_gone?.length || w.waiting || w.sensors_off?.length || w.cant_report?.length || w.cant_check?.length);
 }
 
-/** "Kitchen leak isn't running…" lines: one per integration that keeps sensors from reporting. */
+/**
+ * "Kitchen leak isn't running…" lines: one per integration that keeps sensors from reporting. 0.7.2 QA final: a sensor
+ * the can't-check line already names with its cause ("… is unavailable since 07:01: Zigbee2MQTT isn't running") isn't
+ * counted here again (one cause, said once).
+ */
 export function cantReportLines(w: WfWatch, g: GoneStrings): string[] {
+  const said = new Set((w.cant_check ?? []).filter((x) => !!x.cause).map((x) => x.entity_id));
   const by = new Map<string, { n: number; off: boolean }>();
   for (const x of w.cant_report ?? []) {
-    if (!x.integration) continue;
+    if (!x.integration || said.has(x.entity_id)) continue;
     const key = `${x.integration}|${x.turned_off ? 1 : 0}`;
     const cur = by.get(key) ?? { n: 0, off: !!x.turned_off };
     by.set(key, { n: cur.n + 1, off: cur.off });
@@ -216,9 +221,11 @@ export class WatchforGone extends LitElement {
       ${(w.cant_check ?? []).map((x) => {
         // 0.7: a sensor that can't report while the watch can't check: since when, and another sensor in its place.
         const time = clockTime(x.since ?? null, this.hass?.locale) ?? "";
-        return html`<div class="box tone-${w.safety ? "warning" : "neutral"}">${icon("mdi:access-point-network-off")}<div class="grow">
-          <div class="note">${cantCheckStrings(languageOf(this.hass)).sensorSince(x.name, time)}</div>
-          ${this._admin
+        const cs = cantCheckStrings(languageOf(this.hass));
+        // 0.7.2 QA: its integration keeps it from reporting (Zigbee2MQTT not running): named, and no "Replace…".
+        return html`<div class="box tone-warning">${icon("mdi:access-point-network-off")}<div class="grow">
+          <div class="note">${x.cause ? cs.sensorSinceCause(x.name, time, x.cause) : cs.sensorSince(x.name, time)}</div>
+          ${this._admin && !x.cause
             ? html`<div class="acts"><button class="btn outline sm" ?disabled=${!!this._busy} aria-expanded=${this._picking === x.entity_id ? "true" : "false"}
                 @click=${() => (this._picking === x.entity_id ? (this._picking = "") : this._pick(x.entity_id))}>${g.replace}</button></div>
                 ${this._picking === x.entity_id ? this._picker(x.entity_id, x.name) : nothing}`

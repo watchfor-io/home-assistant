@@ -10,6 +10,7 @@ import type { Strings } from "./i18n";
 import { type BackUnit, restartStrings } from "./restart-i18n";
 import type { HassLocale, WfWatch } from "./types";
 import { notSeenYet } from "./watch-names";
+import { zigbeeHeldState } from "./zigbee-held";
 
 /** The reasons the integration sends (watches.py PENDING_*). */
 export const PENDING_CODES = [
@@ -34,12 +35,17 @@ export const PENDING_CODES = [
   // 0.7.1 QA batch 10 (card only, WatchFor is told "zigbee_waiting"): all Device health judges is behind a Zigbee
   // bridge away past its grace: grey "Not checked", never "OK" nor "Checking" (within the grace: "zigbee_waiting").
   "zigbee_away",
+  // 0.7.2 QA (card only, WatchFor is told OK): the Zigbee coordinator watch leaves out every coordinator there is.
+  "none_selected",
 ] as const;
 
-type PendingWatch = Pick<WfWatch, "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors" | "grace_until" | "grace_name" | "grace_what">;
+type PendingWatch = Pick<
+  WfWatch,
+  "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors" | "grace_until" | "grace_name" | "grace_what" | "zigbee_held" | "zigbee_total"
+>;
 
 /** Not judged and not about to be: these never end on their own, so they never read "checking". */
-const SETTLED: ReadonlySet<string> = new Set(["schedule", "nothing_to_check", "sensors_gone", "waiting_for_sensor", "no_home", "waiting_for_slot"]);
+const SETTLED: ReadonlySet<string> = new Set(["schedule", "nothing_to_check", "sensors_gone", "waiting_for_sensor", "no_home", "waiting_for_slot", "none_selected"]);
 
 /**
  * 0.7.1 QA batch 10: not checked while a Zigbee bridge is away (past its grace). Not settled: Home health, the hero and
@@ -155,7 +161,9 @@ export function pendingShort(w: PendingWatch, g: GoneStrings, t: Strings): strin
 export function watchStateWord(w: PendingWatch, state: string, t: Strings, g: GoneStrings, tone?: string): string {
   // QA: a failing watch shown amber (a warning: System health's restarts, the recorder) reads "Warning", never "Failing".
   if (state === "failing" && tone === "warning") return t.severityWarning;
-  if (state === "ok" || state === "failing") return t.watchState[state] ?? state;
+  // 0.7.2 QA: OK on what it checks, some of it held by a Zigbee coordinator away: "Not checked: 6 of 7 (…)".
+  if (state === "ok") return zigbeeHeldState(w, t.lang) ?? t.watchState.ok ?? state;
+  if (state === "failing") return t.watchState[state] ?? state;
   return pendingShort(w, g, t);
 }
 

@@ -48,7 +48,6 @@ export interface BatteryStrings {
   empty: string;
   stopIgnoring: string;
   openDevice(name: string): string;
-  yesterday(time: string): string;
   /** Words that find the view in search (any case), besides the English ones. */
   words: string[];
 }
@@ -76,7 +75,6 @@ const en: BatteryStrings = {
   empty: "No batteries match",
   stopIgnoring: "Stop ignoring",
   openDevice: (name) => `Open ${name} in Home Assistant`,
-  yesterday: (time) => `yesterday ${time}`,
   words: EN_WORDS,
 };
 
@@ -103,7 +101,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Tokių baterijų nėra",
     stopIgnoring: "Nebeignoruoti",
     openDevice: (name) => `Atidaryti „${name}“ Home Assistant`,
-    yesterday: (time) => `vakar ${time}`,
     words: ["baterija", "baterijos", "baterijų", "akumuliatorius"],
   },
   de: {
@@ -127,7 +124,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Keine passenden Batterien",
     stopIgnoring: "Nicht mehr ignorieren",
     openDevice: (name) => `${name} in Home Assistant öffnen`,
-    yesterday: (time) => `gestern ${time}`,
     words: ["batterie", "batterien", "akku"],
   },
   nl: {
@@ -151,7 +147,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Geen batterijen gevonden",
     stopIgnoring: "Niet meer negeren",
     openDevice: (name) => `${name} openen in Home Assistant`,
-    yesterday: (time) => `gisteren ${time}`,
     words: ["batterij", "batterijen", "accu"],
   },
   fr: {
@@ -175,7 +170,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Aucune batterie trouvée",
     stopIgnoring: "Ne plus ignorer",
     openDevice: (name) => `Ouvrir ${name} dans Home Assistant`,
-    yesterday: (time) => `hier ${time}`,
     words: ["batterie", "batteries", "pile", "piles"],
   },
   pl: {
@@ -199,7 +193,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Brak pasujących baterii",
     stopIgnoring: "Przestań ignorować",
     openDevice: (name) => `Otwórz ${name} w Home Assistant`,
-    yesterday: (time) => `wczoraj ${time}`,
     words: ["bateria", "baterie", "baterii", "akumulator"],
   },
   es: {
@@ -223,7 +216,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Ninguna batería coincide",
     stopIgnoring: "Dejar de ignorar",
     openDevice: (name) => `Abrir ${name} en Home Assistant`,
-    yesterday: (time) => `ayer ${time}`,
     words: ["batería", "baterías", "bateria", "pila", "pilas"],
   },
   pt: {
@@ -247,7 +239,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Nenhuma bateria corresponde",
     stopIgnoring: "Deixar de ignorar",
     openDevice: (name) => `Abrir ${name} no Home Assistant`,
-    yesterday: (time) => `ontem ${time}`,
     words: ["bateria", "baterias", "pilha", "pilhas"],
   },
   "pt-BR": {
@@ -271,7 +262,6 @@ const LANGS: Record<string, BatteryStrings> = {
     empty: "Nenhuma bateria encontrada",
     stopIgnoring: "Parar de ignorar",
     openDevice: (name) => `Abrir ${name} no Home Assistant`,
-    yesterday: (time) => `ontem ${time}`,
     words: ["bateria", "baterias", "pilha", "pilhas"],
   },
 };
@@ -452,7 +442,7 @@ export interface BatteryTableOpts {
   rows: readonly BatteryRow[];
   s: BatteryStrings;
   numLocale?: string;
-  /** "14:12", "yesterday 14:12", "Mon 14:12", "12 Dec" (the user's time format). */
+  /** "14:12", "Dec 11, 14:12" (another day, as the rest of the card says it; the user's time format). */
   changed: (iso: string | null | undefined) => string | null;
   open: (r: BatteryRow) => void;
   /** Ignore (low or critical, admins) / Stop ignoring (ignored until replaced, admins). */

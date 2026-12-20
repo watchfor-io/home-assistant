@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.watchfor import describe
 from custom_components.watchfor.const import DOMAIN
 from custom_components.watchfor.watches import (
     BackupEvaluator,
@@ -136,9 +137,28 @@ async def test_backups(
         (NOW - timedelta(hours=1)).isoformat(),
         {"event_type": "failed", "failed_reason": "upload_failed"},
     )
-    assert evaluator.evaluate(NOW) == WatchResult(
-        False, "Automatic backup failed: upload_failed", 1
+    # 0.7.2 QA: Home Assistant's reason in words, never its code.
+    failed = evaluator.evaluate(NOW)
+    assert failed == WatchResult(
+        False, "Automatic backup failed: upload to a backup location failed", 1
     )
+    # Failing since it failed, never since the last good backup.
+    assert [i.since for i in failed.items] == [NOW - timedelta(hours=1)]
+    assert evaluator.last_success == success
+    hass.config.language = "lt"
+    assert evaluator.evaluate(NOW).reason == (
+        "Automatinė atsarginė kopija nepavyko: "
+        "nepavyko įkelti į atsarginių kopijų vietą"
+    )
+    hass.config.language = "en"
+    # A code it has no words for: "failed" alone, never the code.
+    for code in ("unknown_error", "backup_manager_error", "something_new"):
+        hass.states.async_set(
+            event_id,
+            (NOW - timedelta(hours=1)).isoformat(),
+            {"event_type": "failed", "failed_reason": code},
+        )
+        assert evaluator.evaluate(NOW).reason == "Automatic backup failed"
     hass.states.async_set(
         event_id, (NOW - timedelta(hours=1)).isoformat(), {"event_type": "failed"}
     )
@@ -1200,3 +1220,13 @@ async def test_device_health_watched_count_keeps_batteries(
     evaluator = DeviceHealthEvaluator(hass, "device_health", "x", {})
     assert evaluator.watched_count == 1
     assert evaluator.evaluate(NOW).reason == "Remote: 5 %"
+
+
+def test_every_backup_reason_has_words_in_every_language() -> None:
+    """0.7.2 QA: each code Home Assistant's backup event says is worded in all 9 languages."""
+    langs = ("en", "lt", "de", "nl", "fr", "pl", "es", "pt", "pt-BR")
+    for code in describe.BACKUP_REASONS:
+        words = {lang: describe.text(lang, f"backup_reason_{code}") for lang in langs}
+        assert all(w and "_" not in w for w in words.values()), words
+        # Each language its own words (never the English fallback).
+        assert len(set(words.values())) >= len(langs) - 1, words

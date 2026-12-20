@@ -273,6 +273,17 @@ async def test_backups_last_success(
         0,
         (ReportItem(kind=KIND_BACKUP, ok=True, name="Backups", since=NOW),),
     )
+    runner.evaluator.last_success = NOW
+    backups = next(w for w in manager.watches_payload() if w["id"] == "backups")
+    assert backups["last_success_at"] == NOW.isoformat()
+    # 0.7.2 QA: failed later: failing since it failed, the last success kept.
+    failed = NOW + timedelta(hours=1)
+    runner.result = WatchResult(
+        False,
+        "Automatic backup failed",
+        1,
+        (ReportItem(kind=KIND_BACKUP, ok=False, name="Backups", since=failed),),
+    )
     backups = next(w for w in manager.watches_payload() if w["id"] == "backups")
     assert backups["last_success_at"] == NOW.isoformat()
 

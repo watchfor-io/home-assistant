@@ -4,6 +4,219 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.2 — 2026-12-20
+
+### Added
+
+- **System health tells you when an integration suddenly logs far more
+  errors than usual**: "Tuya logged 312 errors in the last hour (usually
+  about 4) — check its logs". Home Assistant counts error lines per
+  integration (never their text) and learns what is usual for each over a
+  week; it says nothing until it has counted 3 days (again after Home
+  Assistant was off for days). It counts once an hour has at least 20
+  errors and 5 times the usual, two hours in a row, and clears after a calm
+  hour. A flood that goes on stays a problem (it is measured against the
+  week before it began, never against itself). Ignore it for good (say,
+  when that is its new normal), or until it calms down. In private mode
+  WatchFor only hears that the error log is spiking, never which
+  integration.
+- **System health tells you when an app (an add-on, on Home Assistant OS or
+  Supervised) that should start at boot has been stopped for 20 minutes**:
+  "The Mosquitto broker app is stopped (it should start at boot) — start it
+  in Settings › Apps", with Open app on the card. An app a backup or an
+  update (of an app, Home Assistant or the OS) stops doesn't count, nor one
+  stopped while Home Assistant starts; an app already reported stays
+  reported through a backup or a settings change. Before an app is first
+  reported, WatchFor asks the Supervisor about it, so an app whose start
+  at boot you just switched off isn't reported. Ignore it for good, or
+  until it runs again.
+  WatchFor hears an app's name only when it comes from the official or
+  community catalogue ("an app" otherwise); in private mode only how many.
+
+### Fixed
+
+- Saving a setting on the dashboard (an Ignore, for one) no longer restarts
+  the wait before System health or Device health counts an integration that
+  fails to load.
+- **A watch on Zigbee2MQTT sensors no longer reports "sensors gone" while
+  the Zigbee2MQTT bridge is away.** It used to open a "sensors gone"
+  incident after 15 minutes and lead the dashboard as "can't check". Now it
+  works the way Device health does. The sensors the bridge hides are not
+  checked: "Zigbee2MQTT Bridge offline: sensor not checked" ("Checking"
+  for the bridge's first 2 minutes, "Not checked" after them). WatchFor
+  keeps the watch's last verdict, and there's no "Choose sensors" offer
+  while the bridge is away. A leak sensor that was wet when the bridge
+  went keeps its alarm. All of this holds through a reload or a restart.
+  Once the bridge is back, each sensor is judged on its reading, with no
+  new incident. A sensor still unavailable after that gets its own 15
+  minutes; one that was already offline before the bridge went counts at
+  once. Watches that check whether a sensor is unavailable work as before.
+  A watch is held only while something tells you about the outage: the
+  Zigbee coordinator watch, or Device health's own line, which counts only
+  while Device health watches a device behind that bridge (watching another
+  MQTT device, a plug say, doesn't). With neither, it works as before: after
+  its 15 minutes it can't check, and says why ("Zigbee2MQTT isn't running
+  (1 can't report)"); so does a watch whose report is turned off while the
+  bridge is away, at once and since the sensor went, never 15 more minutes.
+  A week after the bridge went, the hold ends: a sensor in alarm keeps its
+  alarm (never OK, also beside other sensors that read fine), any other
+  can't report from when it went, its integration named ("Zigbee2MQTT
+  isn't running (1 can't report)"). Device health keeps a
+  device that was offline before the bridge went offline for as long as
+  the bridge is away (before, it let it go after a week).
+- **ZHA works the same way.** While ZHA isn't running (its radio unplugged,
+  say), a watch on ZHA sensors says "ZHA offline: sensor not checked" and
+  keeps its last verdict, instead of "can't report". Device health keeps
+  ZHA's devices' last verdict too, as it does behind a Zigbee2MQTT bridge,
+  instead of counting them as offline: "While ZHA is offline, devices not
+  checked: 3" while the Zigbee watch reports the outage, and one line ("ZHA
+  offline (since 18:59), devices unreachable: 3") without it. This applies
+  to a ZHA that has run since Home Assistant started (with a repair too),
+  the same rule the Zigbee coordinator watch uses. ZHA is offline since it
+  was last seen running, so a sensor that went with it is never taken for
+  one offline before it, and "(since …)" says when it went. A ZHA that
+  hasn't run (a leftover after a move to Zigbee2MQTT) is reported as
+  before, and a ZHA with a repair still runs, so its sensors are judged on
+  their readings. A restart while ZHA is still away keeps it counted when
+  the Zigbee coordinator watch kept the outage: it goes on reporting "ZHA
+  isn't running" since it went (before, with a Zigbee2MQTT bridge beside
+  it, it said "Online" and WatchFor closed the ZHA incident; with ZHA alone
+  it said "Checking" with no end). Without that record, a restart lets
+  ZHA's sensors go at once, since they went. Removing ZHA drops that
+  record. Leaving it out of the Zigbee coordinator watch drops the watch's
+  own record, and Device health reports the outage itself from the time
+  it kept. Before, Device health read OK for a few minutes, then "ZHA isn't
+  running … Moved them to another integration?".
+- **Saving a setting while a watch can't check no longer opens a false
+  alarm.** With a Zigbee coordinator away and nothing holding the watches,
+  a save that reloads WatchFor could start a sensor's 15 minutes again and
+  send the watch's own problem at its own severity: a critical "Water leak"
+  incident opened and the "sensors gone" one closed. Each sensor's clock now
+  goes on through a reload or a restart, also its own 15 minutes after its
+  coordinator came back. While a watch is undecided (a sensor that can't
+  report, not for long yet), WatchFor keeps the problem it was told last,
+  its rule and its severity too, never the watch's alarm in its place.
+- Reloading WatchFor no longer makes the Zigbee coordinator watch forget
+  that ZHA ran: with the radio still away, it keeps reporting "ZHA isn't
+  running" instead of waiting for ZHA to start.
+- When the Zigbee coordinator watch leaves a coordinator out, Device health
+  now says that coordinator's outage itself ("Zigbee2MQTT Bridge offline
+  (since 18:59), devices unreachable: 5"). Before, it kept the devices'
+  last verdict as if the Zigbee watch were reporting it, and nothing did.
+- Two Zigbee2MQTT bridges with the same name are told apart: Device health
+  no longer reports the one the Zigbee coordinator watch covers because the
+  other is left out, and a watch names each on its own line. One
+  coordinator's integration starting no longer keeps another's sensors
+  held.
+- A watch whose sensors all read fine but some can't be checked right now
+  says how many of all it checks: "1 of 2 watched, all OK".
+- While a Zigbee2MQTT bridge or ZHA is away, the dashboard adds a muted
+  line where the held verdicts show (the dialog and the Needs attention
+  row): "Zigbee2MQTT Bridge offline: 5 devices not checked". It appears on
+  Device health and on held watches, in your language, once: the dialog no
+  longer repeats it under its reason.
+- A watch that is otherwise fine while some of what it checks is held no
+  longer shows a green "OK ✓": "Not checked: 6 of 7 (Zigbee2MQTT Bridge
+  offline)", in grey, on its tile, on the status card and in its dialog.
+  The dialog says it once, in Status; "What's checked" lists only what it
+  checked ("1 device online, no low batteries"). With no Zigbee
+  coordinator watch to report the coordinator, Device health says
+  "Checking Zigbee2MQTT Bridge — offline, waiting 13 min" until its own
+  line ("… offline (since …), devices unreachable: 5") comes, so the
+  dashboard never says "All good" meanwhile; also when everything it
+  checks is behind that coordinator (before: a quiet "Not checked"). Needs
+  attention says it once, not "Checking" above it.
+- Device health no longer closes and reopens an incident across a restart.
+  An integration that was failing before it (a Shelly that can't reach its
+  device, ZHA with its radio unplugged) still counts from when it started
+  failing. Before, its wait began again at the restart: once the start's
+  hold ended Device health read OK for a minute, WatchFor closed the
+  incident and opened it again; with ZHA as the only integration it said
+  "Nothing to check" for 15 minutes, then "ZHA isn't running … Moved them
+  to another integration?". Device health now keeps the ZHA outage it
+  reports itself (no Zigbee coordinator watch for it) through a restart, as
+  that watch does. An integration Home Assistant hasn't set up yet after
+  the restart (a slow start) is still starting: Device health waits for
+  it and doesn't read OK meanwhile. It says the integration is failing
+  only if it fails again or still isn't set up when the start's wait
+  ends. Before, a slow start could get "Shelly isn't running … Moved them
+  to another integration?" a few seconds before Shelly loaded.
+- Turning the Zigbee coordinator watch or Device health on again never
+  brings back an old outage. A watch turned off forgets what it kept as
+  down and its history with WatchFor, and when you turn it back on its
+  first verdict comes from what it reads now: a coordinator that came back
+  meanwhile is fine at once, with no last problem from before. Before,
+  turning the watch on could send a 0-second incident like "Zigbee2MQTT
+  Bridge offline (since 08:08)". A ZHA that is still down stays counted
+  when you switch from one watch to the other, or turn one off and on again
+  across a restart: "ZHA offline (since 12:00)" at once, never "Waiting for
+  the Zigbee coordinator to start" or "Nothing to check" for as long as it's
+  down.
+- The Zigbee coordinator watch with every coordinator left out says "No
+  coordinator selected" and tells WatchFor all is well, so an open
+  incident closes, instead of "No Zigbee coordinator found" and a failing
+  incident.
+- Open incidents shows a watch's new incident within about half a minute
+  of the watch turning failing (each home a few seconds apart, so homes
+  one outage reaches don't all ask WatchFor at once), as it already did
+  for a closed one; also
+  when a watch can't check, a sensor is gone or a Zigbee coordinator is
+  away, whatever the watch showed before. Before, it could say "None"
+  until the next update while the watch's dialog already listed the
+  incident. A watch you turn off drops its closed incident from Open
+  incidents just as soon (before: up to a minute later).
+- A watch that can't check is amber everywhere (its tile, its line, Home
+  health and the status dot), whatever its own severity. Before, only a
+  Safety watch was; another stayed grey until its incident showed.
+- In a sensor's first 15 minutes after its coordinator went (nothing
+  holding the watch), the watch's dialog names the cause ("Zigbee2MQTT
+  isn't running") once, on the sensor's line, and doesn't offer
+  "Replace…": the sensor isn't the problem.
+- "Last backup failed · since …" says when the backup failed, not when the
+  last good one ran.
+- An incident's "(since 22:16)" now uses your profile's time format on the
+  dashboard ("since 10:16 PM" with a 12-hour clock), and so does a watch's
+  own reason in its dialog (the Zigbee coordinator's "is the Zigbee radio
+  plugged in? (since 10:18 PM)"). Every time Home Assistant wrote in those
+  texts follows it ("judged from 10:31 PM"), never only the one after
+  "since", and a range changes on both sides ("12:00 PM-01:00 PM"); a
+  reading that only looks like a time ("Score 10:10", "16:10 display",
+  "Programa de 16:10") and your watches' and sensors' names stay as
+  written. "Use system settings"
+  follows your device's clock, as Home Assistant does. Only the display
+  changes: what WatchFor stores stays the same.
+- Every time on the dashboard follows your profile's time zone the way Home
+  Assistant does: "Use server time zone" shows Home Assistant's, "Use your
+  local time zone" your device's. Before, a dialog could show two clocks
+  at once (an incident's "(since 23:58)" in Home Assistant's zone beside
+  "01:58" in the browser's). An incident's time written without its date
+  is shown on the day it was written, never a later one; when its start
+  isn't known, the latest such time before now. When that day isn't today
+  it says the date ("since Dec 19, 11:01 PM"), also with "Use server time
+  zone"; after words that only take a clock time (Spanish "antes de las",
+  Portuguese "até às", French "avant"), the time stays as it is. Another
+  day reads the same everywhere on the card, as its date and time ("since
+  Dec 19, 11:01 PM"), also weeks back, never "yesterday" beside "Dec 19".
+  In Spanish, Portuguese and French a date takes its own words, as in
+  Needs attention ("desde el 19 dic, 23:01", never "desde las 19 dic").
+  An Open incidents row says when the incident opened ("opened 11:18 PM")
+  beside its own "(since …)", never two "since" times in a row; a Needs
+  attention row says its time once.
+- A 12-hour time never wraps between the time and its AM/PM (Recent
+  incidents split "01:58 AM" over two lines).
+- A watch's Recent incidents no longer says "No incidents in the last 30
+  days" beside an open one after you rename the watch or switch Home
+  Assistant's language. Its incidents are matched by the check they belong
+  to, not by their name; so are the WatchFor incident events your
+  automations get. A suggested watch (Water leak, say) changed to watch
+  another kind of sensor becomes a check of its own, so its list starts
+  fresh; the old incidents stay in WatchFor.
+- **A failed automatic backup says why in words**: "Automatic backup
+  failed: upload to a backup location failed", in your language, instead
+  of Home Assistant's code ("upload_failed"), on the dashboard and in
+  WatchFor's incident. A reason Home Assistant gives no more detail on
+  ("unknown_error") says "Automatic backup failed".
+
 ## 0.7.1 — unreleased
 
 ### Added

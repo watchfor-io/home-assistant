@@ -3,8 +3,16 @@
  * while. Kept apart from i18n.ts (like gone-i18n.ts): a language missing a text falls back to English.
  */
 
+import { isClockOnly } from "./format";
 import { plural } from "./plural";
 import { gluedOnce } from "./nbsp";
+
+/** 0.7.2 QA final 4: "desde las 23:46" today, "desde el 20 dic, 23:46" with its date (as Needs attention says). */
+const desdeEs = (time: string): string => (isClockOnly(time) ? `desde las ${time}` : `desde el ${time}`);
+/** "desde as 23:46" today, "desde 20/12, 23:46" with its date. */
+const desdePt = (time: string): string => (isClockOnly(time) ? `desde as ${time}` : `desde ${time}`);
+/** "depuis 23:46" today, "depuis le 20 déc., 23:46" with its date. */
+const depuisFr = (time: string): string => (isClockOnly(time) ? `depuis ${time}` : `depuis le ${time}`);
 
 export interface CantCheckStrings {
   /** The headline for one watch: "Water leak can't check". */
@@ -17,11 +25,14 @@ export interface CantCheckStrings {
   why: string;
   /** Why, for one watch with `n` sensors. */
   whyOne(n: number): string;
+  /** "since 23:46"; 0.7.2 QA final 4: before a date in its own form where the words need it ("desde el 20 dic, 23:46"). */
   since(time: string): string;
   /** A watch's tile in Home health. */
   state: string;
   /** In the watch's dialog: one sensor and since when. */
   sensorSince(name: string, time: string): string;
+  /** 0.7.2 QA: its integration keeps it from reporting: "… is unavailable since 02:41: Zigbee2MQTT isn't running". */
+  sensorSinceCause(name: string, time: string, cause: string): string;
   /** Ignore's menu when other watches check the same sensors: ignoring is for all of them ("… in all watches (2)"). */
   ignoreShared(sensors: number, watches: number): string;
   /** QA: Ignore names the sensor, with its watch as context ("Bathroom leak sensor in Water leak"). */
@@ -56,6 +67,7 @@ const en: CantCheckStrings = {
   since: (time) => `since ${time}`,
   state: "Can't check",
   sensorSince: (name, time) => `${name} is unavailable since ${time}`,
+  sensorSinceCause: (name, time, cause) => `${name} is unavailable since ${time}: ${cause} isn't running`,
   ignoreShared: (sensors, watches) => `Ignore ${sensors === 1 ? "this sensor" : "these sensors"} in all watches (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} in ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors} ignored until it's back`,
@@ -78,6 +90,7 @@ const lt: CantCheckStrings = {
   since: (time) => `nuo ${time}`,
   state: "Negalima patikrinti",
   sensorSince: (name, time) => `${name} nepasiekiamas nuo ${time}`,
+  sensorSinceCause: (name, time, cause) => `${name} nepasiekiamas nuo ${time}: ${cause} neveikia`,
   ignoreShared: (sensors, watches) => `Ignoruoti ${plural("lt", sensors, { one: "šį jutiklį", other: "šiuos jutiklius" })} visose patikrose (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} (${watch})`,
   ignoredUntilBack: (sensors) => `${sensors}: ignoruojama, kol vėl veiks`,
@@ -100,6 +113,7 @@ const de: CantCheckStrings = {
   since: (time) => `seit ${time}`,
   state: "Prüfen nicht möglich",
   sensorSince: (name, time) => `${name} ist seit ${time} nicht verfügbar`,
+  sensorSinceCause: (name, time, cause) => `${name} ist seit ${time} nicht verfügbar: ${cause} läuft nicht`,
   ignoreShared: (sensors, watches) => `${sensors === 1 ? "Diesen Sensor" : "Diese Sensoren"} in allen Wächtern ignorieren (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} in ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors} ignoriert, bis er wieder da ist`,
@@ -122,6 +136,7 @@ const nl: CantCheckStrings = {
   since: (time) => `sinds ${time}`,
   state: "Kan niet controleren",
   sensorSince: (name, time) => `${name} is sinds ${time} niet beschikbaar`,
+  sensorSinceCause: (name, time, cause) => `${name} is sinds ${time} niet beschikbaar: ${cause} draait niet`,
   ignoreShared: (sensors, watches) => `${sensors === 1 ? "Deze sensor" : "Deze sensoren"} in alle bewakingen negeren (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} in ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors} genegeerd tot hij terug is`,
@@ -141,9 +156,10 @@ const fr: CantCheckStrings = {
   line: (names) => `${names} : vérification impossible`,
   why: "leurs capteurs sont indisponibles",
   whyOne: (n) => (n === 1 ? "son capteur est indisponible" : "ses capteurs sont indisponibles"),
-  since: (time) => `depuis ${time}`,
+  since: depuisFr,
   state: "Vérification impossible",
-  sensorSince: (name, time) => `${name} est indisponible depuis ${time}`,
+  sensorSince: (name, time) => `${name} est indisponible ${depuisFr(time)}`,
+  sensorSinceCause: (name, time, cause) => `${name} est indisponible ${depuisFr(time)}\u00a0: ${cause} ne fonctionne pas`,
   ignoreShared: (sensors, watches) => `Ignorer ${plural("fr", sensors, { one: "ce capteur", other: "ces capteurs" })} dans toutes les surveillances (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} dans ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors} ignoré jusqu'à son retour`,
@@ -166,6 +182,7 @@ const pl: CantCheckStrings = {
   since: (time) => `od ${time}`,
   state: "Nie można sprawdzić",
   sensorSince: (name, time) => `${name}: niedostępny od ${time}`,
+  sensorSinceCause: (name, time, cause) => `${name}: niedostępny od ${time}, ${cause} nie działa`,
   ignoreShared: (sensors, watches) => `Ignoruj ${sensors === 1 ? "ten czujnik" : "te czujniki"} we wszystkich obserwacjach (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} w: ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors}: ignorowany do powrotu`,
@@ -185,9 +202,10 @@ const es: CantCheckStrings = {
   line: (names) => `${names}: no se puede comprobar`,
   why: "sus sensores no están disponibles",
   whyOne: (n) => (n === 1 ? "su sensor no está disponible" : "sus sensores no están disponibles"),
-  since: (time) => `desde las ${time}`,
+  since: desdeEs,
   state: "No se puede comprobar",
-  sensorSince: (name, time) => `${name} no está disponible desde las ${time}`,
+  sensorSince: (name, time) => `${name} no está disponible ${desdeEs(time)}`,
+  sensorSinceCause: (name, time, cause) => `${name} no está disponible ${desdeEs(time)}: ${cause} no está funcionando`,
   ignoreShared: (sensors, watches) => `Ignorar ${sensors === 1 ? "este sensor" : "estos sensores"} en todas las vigilancias (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} en ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors} ignorado hasta que vuelva`,
@@ -207,9 +225,10 @@ const pt: CantCheckStrings = {
   line: (names) => `${names}: sem verificação`,
   why: "os sensores estão indisponíveis",
   whyOne: (n) => (n === 1 ? "o sensor está indisponível" : "os sensores estão indisponíveis"),
-  since: (time) => `desde as ${time}`,
+  since: desdePt,
   state: "Sem verificação",
-  sensorSince: (name, time) => `${name} está indisponível desde as ${time}`,
+  sensorSince: (name, time) => `${name} está indisponível ${desdePt(time)}`,
+  sensorSinceCause: (name, time, cause) => `${name} está indisponível ${desdePt(time)}: ${cause} não está em execução`,
   ignoreShared: (sensors, watches) => `Ignorar ${sensors === 1 ? "este sensor" : "estes sensores"} em todas as monitorizações (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} em ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors} ignorado até voltar`,
@@ -231,6 +250,7 @@ const ptBR: CantCheckStrings = {
   since: (time) => `desde ${time}`,
   state: "Sem checagem",
   sensorSince: (name, time) => `${name} está indisponível desde ${time}`,
+  sensorSinceCause: (name, time, cause) => `${name} está indisponível desde ${time}: ${cause} não está em execução`,
   ignoreShared: (sensors, watches) => `Ignorar ${plural("pt-BR", sensors, { one: "este sensor", other: "estes sensores" })} em todas as verificações (${watches})`,
   sensorIn: (sensors, watch) => `${sensors} em ${watch}`,
   ignoredUntilBack: (sensors) => `${sensors} ignorado até voltar`,

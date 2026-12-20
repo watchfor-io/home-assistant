@@ -446,6 +446,7 @@ const zigbeeSurfaces = (pg) =>
       hero: txt(roots[0].querySelector(".headline")),
       kpiSub: txt(kpi?.querySelector(".k-sub")),
       row: txt(li?.querySelector(".att-sum")),
+      rowSince: txt(li?.querySelector(".since")),
       why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
       tile: txt(tile?.querySelector(".ws")),
     };
@@ -461,7 +462,15 @@ for (const lang of ["en", "lt", "de"]) {
     const long = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${timed ? ` ${ZIGBEE_WORDS[lang].since} (?:\\S+ ){0,2}\\d{1,2}:\\d{2}` : "$"}`);
     const after = got.hero.split(`${got.name} — `)[1]?.replace(/ \([^)]*\)$/, "") ?? "";
     check(`zigbee/${lang}/${code}: the hero says why${timed ? ", with since when" : ""} ('${words}${timed ? ` ${ZIGBEE_WORDS[lang].since} …` : ""}')`, !!got.name && long.test(after), got.hero);
-    check(`zigbee/${lang}/${code}: …its Needs attention row, its incident's row and its own tile: the hero's words`, got.row === after && got.why.length === 1 && got.why[0] === after && got.tile === after, JSON.stringify(got));
+    check(`zigbee/${lang}/${code}: …its incident's row and its own tile: the hero's words`, got.why.length === 1 && got.why[0] === after && got.tile === after, JSON.stringify(got));
+    // 0.7.2 QA final: its Needs attention row says them once, its time in the row's own "since" column (never "…
+    // offline since 08:18   since 08:18").
+    const at = timed ? after.slice(words.length + 1) : "";
+    check(
+      `zigbee/${lang}/${code}: …its Needs attention row: the hero's words${timed ? `, its time in the row's column ('${at}')` : ""}`,
+      timed ? got.row === words && got.rowSince.toLowerCase() === at.toLowerCase() : got.row === after,
+      JSON.stringify(got),
+    );
     check(`zigbee/${lang}/${code}: …the Home health tile the same words without the time`, got.kpiSub === `${got.name} — ${words}`, got.kpiSub);
     check(`zigbee/${lang}/${code}: …never only a count`, ![after, got.kpiSub, got.row, got.tile].some((x) => COUNT_ONLY.test(x)), JSON.stringify(got));
     await pg.close();

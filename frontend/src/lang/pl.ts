@@ -441,8 +441,6 @@ export const pl: Strings = {
     }
   },
   sinceToday: (time) => `od ${time}`,
-  sinceYesterday: (time) => `od wczoraj, ${time}`,
-  sinceDay: (wd, time) => `od ${wd} ${time}`,
   sinceDate: (date) => `od ${date}`,
   kpiHa: "Home Assistant",
   kpiHaOk: "Online",

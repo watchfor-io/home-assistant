@@ -9,6 +9,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 
+from .addons import CONF_IGNORED_ADDONS, CONF_SNOOZED_ADDONS
 from .coordinator import WatchForConfigEntry
 from .home import async_get_home_pinger
 
@@ -24,6 +25,9 @@ TO_REDACT = {
     "target",
     "entity_id",
     "url",
+    # 0.7.2: apps' slugs (a local app's can be personal: "local_grandma").
+    CONF_IGNORED_ADDONS,
+    CONF_SNOOZED_ADDONS,
 }
 
 

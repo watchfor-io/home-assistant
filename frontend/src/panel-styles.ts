@@ -1058,6 +1058,12 @@ export const panelStyles = css`
     outline-offset: 2px;
     border-radius: 4px;
   }
+  /* 0.7.2: a Zigbee coordinator away holds its verdicts: said muted under the row's summary. */
+  .att-held {
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
+  }
   .att-sum {
     font-size: var(--wf-fs-s);
     color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
@@ -1284,6 +1290,12 @@ export const panelStyles = css`
   }
   .dev-list li + li {
     border-top: 1px solid var(--wf-divider);
+  }
+  /* 0.7.2: an error spike or a stopped app: its state and what to do under its name, never cut. */
+  .dev-list li.said .dsub {
+    display: block;
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
   }
   /* 0.6.5: a failing integration lays out its own row. */
   .dev-list li.ent {
@@ -2294,6 +2306,14 @@ export const panelStyles = css`
     .dev-list li > watchfor-ignore {
       grid-column: 3;
       grid-row: 1 / span 2;
+    }
+    /* 0.7.2: an error spike or a stopped app keeps Open app and Ignore side by side. */
+    .dev-list li.said:not(.ghost):not(.grp):not(.more-note):not(.ent) {
+      grid-template-columns: 18px minmax(0, 1fr) auto auto;
+    }
+    .dev-list li.said > watchfor-ignore {
+      grid-column: 4;
+      grid-row: 1;
     }
     .hrow {
       flex-wrap: wrap;

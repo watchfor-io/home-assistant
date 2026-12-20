@@ -170,6 +170,9 @@
       "back?": "integer",
       "total?": "integer",
       "back_unit?": "'devices'|'sensors'",
+      "zigbee_held?": { "$array": true, "name": "string", "count": "integer", "unit": "'devices'|'sensors'" },
+      "zigbee_total?": "integer",
+      "reason_checked?": "string",
       "last_ping_at": "string|null",
       "ping_every_s": "integer|null",
       "alert_after_s": "integer|null",
@@ -216,7 +219,8 @@
       "title?": "string",
       "entry_state?": "string",
       "detail?": "string",
-      "device_ids?": "string[]"
+      "device_ids?": "string[]",
+      "key?": "string"
     },
     "IntegrationCount": { "name": "string", "devices": "integer" },
     "Battery": {
@@ -264,7 +268,7 @@
       "translation_key?": "string",
       "device_class?": "string"
     },
-    "CantCheck": { "entity_id": "string", "name": "string", "since": "string", "watches": "integer" },
+    "CantCheck": { "entity_id": "string", "name": "string", "since": "string", "watches": "integer", "cause?": "string" },
     "Home": {
       "state": "string|null",
       "url": "string|null",
@@ -330,7 +334,7 @@
     },
     "SilencedRow": {
       "group": "'muted'|'ignored'|'waiting'",
-      "kind": "'device'|'battery'|'integration'|'sensor'|'entity'|'media'|'watch'",
+      "kind": "'device'|'battery'|'integration'|'sensor'|'entity'|'media'|'watch'|'errors'|'addon'",
       "key": "string",
       "name": "string",
       "action": "string",

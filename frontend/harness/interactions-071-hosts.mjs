@@ -321,7 +321,7 @@ const TIME = "([A-Z][a-z]{2} \\d{1,2}, )?\\d\\d:\\d\\d";
   check("LT: the heading, the toggle", (await text(charts(pg).locator(".srv-head h3"))) === "Paskutinės 24 valandos" && (await charts(pg).getByRole("button", { name: "7 d." }).count()) === 1);
   check("LT: titles", JSON.stringify(await titles(pg)) === JSON.stringify(["CPU", "Atmintis", "Diskas /", "Diskas /srv/media", "Diskas /boot", "Apkrova", "Tinklas"]), JSON.stringify(await titles(pg)));
   const cap = await text(cards(pg).first().locator(".cap"));
-  check("LT: daugiausia … and the time", new RegExp(`^24 val\\. · daugiausia \\d+ % ${TIME.replace("[A-Z][a-z]{2} \\d{1,2}", "\\S+ \\d{1,2}")}$`).test(cap), cap);
+  check("LT: daugiausia … and the time", new RegExp(`^24 val\\. · daugiausia \\d+ % (?:\\d\\d-\\d\\d )?\\d\\d:\\d\\d$`).test(cap), cap);
   check("LT: Beveik pilnas", (await text(cards(pg).nth(2).locator(".chip"))) === "Beveik pilnas");
   await cards(pg).first().locator(".plot").focus();
   check("LT: the tooltip", /· I\/O laukimas \d+(,\d)? %$/.test(await text(cards(pg).first().locator(".tip"))), await text(cards(pg).first().locator(".tip")));
@@ -368,10 +368,17 @@ const msOf = (words, ref = Date.now()) => {
   d.setHours((+m[1] % 12) + (m[3] === "PM" ? 12 : m[3] === "AM" ? 0 : +m[1] >= 12 ? 12 : 0), +m[2], 0, 0);
   if (/^yesterday /.test(words)) d.setDate(d.getDate() - 1);
   const md = words.match(/^([A-Z][a-z]{2}) (\d{1,2}),/);
-  if (md) d.setMonth(MONTHS.indexOf(md[1]), +md[2]);
+  if (md) {
+    d.setMonth(MONTHS.indexOf(md[1]), +md[2]);
+    // On Jan 1, "Dec 31, 22:50" is last year's (0.7.2 review): never a date ahead.
+    if (d.getTime() > ref + 86_400_000) d.setFullYear(d.getFullYear() - 1);
+  }
   return d.getTime();
 };
 // The 5-minute bucket of a reading `ago` seconds before now (as the mock's WatchFor buckets it).
+// Just after midnight a time from yesterday reads "yesterday 22:50" in a heading and "Dec 19, 22:50" in a tooltip: the
+// same moment.
+const sameMoment = (a, b) => !Number.isNaN(msOf(a)) && msOf(a) === msOf(b);
 const bucketOf = (ago) => Math.floor((Math.floor(Date.now() / 1000) - ago) / 300) * 300 * 1000;
 const sinceOf = async (pg) => (await text(charts(pg).locator(".srv-head h3"))).replace(/^Since /, "");
 // Each card: its caption, its foot, and what its plot draws (the line's x's, the dots' left %).
@@ -395,19 +402,19 @@ const peakTimes = (cs) => cs.flatMap((c) => [c.cap, c.foot].flatMap((x) => [...x
   await openServer(pg, "fresh-vm");
   const since = await sinceOf(pg);
   const want = [bucketOf(7200), bucketOf(7205)];
-  check("a new server (2 hours of readings): \"Since\" its first bucket, not \"Last 24 hours\"", /^Since \d\d:\d\d$/.test(await text(charts(pg).locator(".srv-head h3"))) && want.includes(msOf(since)), `${since} (first reading 2 h ago)`);
+  check("a new server (2 hours of readings): \"Since\" its first bucket, not \"Last 24 hours\"", /^Since (?:yesterday )?\d\d:\d\d$/.test(await text(charts(pg).locator(".srv-head h3"))) && want.includes(msOf(since)), `${since} (first reading 2 h ago)`);
   const cs = await drawn(pg);
   check("…every line starts at the plot's left edge (no empty left side) and reaches the right", cs.every((c) => c.xs.length && Math.min(...c.xs) <= 1 && Math.max(...c.xs) >= 297), JSON.stringify(cs.map((c) => [c.title, Math.min(...c.xs), Math.max(...c.xs)])));
   check("…its captions say the peak without \"24 h\" (the heading says the window)", cs.every((c) => /^Peak /.test(c.cap)), JSON.stringify(cs.map((c) => c.cap)));
   const times = peakTimes(cs);
   check("…no peak time before its first reading", times.length >= 7 && times.every((x) => msOf(x) >= msOf(since)), `since ${since}: ${times.join(", ")}`);
   const boot = cs.find((c) => c.title === "Disk /boot");
-  check("…a flat /boot: its peak at the window's start, not the bucket before", boot?.cap === `Peak 8% at ${since}`, boot?.cap);
+  check("…a flat /boot: its peak at the window's start, not the bucket before", /^Peak 8% at /.test(boot?.cap ?? "") && sameMoment(boot.cap.replace(/^Peak 8% at /, ""), since), boot?.cap);
   const plot = cards(pg).first().locator(".plot");
   await plot.focus();
   await pg.keyboard.press("Home");
   const first = (await plot.getAttribute("aria-valuetext")) ?? "";
-  check("…the first bucket's tooltip says the window's start", first.startsWith(`${since} · `) && (await plot.getAttribute("aria-label")) === `CPU, Since ${since}`, `${first} | ${await plot.getAttribute("aria-label")}`);
+  check("…the first bucket's tooltip says the window's start", sameMoment(first.split(" · ")[0], since) && (await plot.getAttribute("aria-label")) === `CPU, Since ${since}`, `${first} | ${await plot.getAttribute("aria-label")}`);
   await pg.keyboard.press("Tab");
   await shot(pg, "new-server-24h-1440-light.png");
   // 7 days: hourly buckets; the 24 hours' first bucket places the start.
@@ -421,7 +428,7 @@ const peakTimes = (cs) => cs.flatMap((c) => [c.cap, c.foot].flatMap((x) => [...x
   check("…no peak time before its first reading", times7.length >= 7 && times7.every((x) => msOf(x) >= msOf(since)), `since ${since}: ${times7.join(", ")}`);
   await plot.focus();
   await pg.keyboard.press("Home");
-  check("…its first hourly bucket's tooltip: the window's start", ((await plot.getAttribute("aria-valuetext")) ?? "").startsWith(`${since} · `), (await plot.getAttribute("aria-valuetext")) ?? "");
+  check("…its first hourly bucket's tooltip: the window's start", sameMoment(((await plot.getAttribute("aria-valuetext")) ?? "").split(" · ")[0], since), (await plot.getAttribute("aria-valuetext")) ?? "");
   await pg.keyboard.press("Tab");
   await shot(pg, "new-server-7d-1440-light.png");
   await done(pg);

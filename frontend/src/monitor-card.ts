@@ -4,7 +4,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { MONITOR_CARD_TYPE, normalizeMonitorConfig, type NormalizedMonitorConfig } from "./config";
 import { fetchHistory, historyRefreshIn, historySupported, statusSource, type SourceSnapshot } from "./data";
-import { checkTime, compactDuration, formatUptime, numberLocale, prettyTarget, relativeTime, toMillis } from "./format";
+import { absoluteTime, checkTime, compactDuration, formatUptime, noteTimeZones, numberLocale, prettyTarget, relativeTime, toMillis } from "./format";
 import { ensureHaForm, hassSignature, languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon } from "./icons";
@@ -121,6 +121,7 @@ export class WatchforMonitorCard extends LitElement {
     const sig = hassSignature(hass);
     if (sig !== this._sig) {
       this._sig = sig;
+      noteTimeZones(hass);
       this._t = strings(languageOf(hass));
     }
     this._resolveImage();
@@ -603,7 +604,7 @@ export class WatchforMonitorCard extends LitElement {
     const started = toMillis(inc.started_at ?? null);
     return html`<div class="incident tone-${item.severity === "ok" ? "warning" : severityTone(item.severity)}">
       ${icon(ICONS.incident)}
-      <span class="itext" title=${started ? new Date(started).toLocaleString() : ""}>${inc.title || t.incident}${since ? ` · ${since}` : ""}</span>
+      <span class="itext" title=${started ? (absoluteTime(started, this._hass?.locale) ?? "") : ""}>${inc.title || t.incident}${since ? ` · ${since}` : ""}</span>
       ${inc.acknowledged ? html`<span class="chip">${icon(ICONS.check)}${t.acknowledged}</span>` : nothing}
       ${canAck
         ? html`<button class="btn" ?disabled=${this._busy} @click=${(e: Event) => this._ack(e, item)}>${this._busy ? t.acknowledging : t.acknowledge}</button>`

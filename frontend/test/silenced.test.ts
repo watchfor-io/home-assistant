@@ -88,6 +88,21 @@ describe("sensors gone (texts and facts)", () => {
     expect(lines).toEqual(["Zigbee2MQTT isn't running, so 2 sensors can't report"]);
     const off = cantReportLines(w({ cant_report: [{ entity_id: "a", name: "A", integration: "ZHA", turned_off: true }] }), goneStrings("en"));
     expect(off).toEqual(["ZHA is turned off, so 1 sensor can't report"]);
+    // 0.7.2 QA final: a sensor the can't-check line names with its cause isn't counted again (the cause said once).
+    const both = cantReportLines(
+      w({
+        cant_report: [
+          { entity_id: "a", name: "A", integration: "Zigbee2MQTT" },
+          { entity_id: "b", name: "B", integration: "Zigbee2MQTT" },
+        ],
+        cant_check: [
+          { entity_id: "a", name: "A", since: "2026-12-20T07:01:00Z", cause: "Zigbee2MQTT" },
+          { entity_id: "b", name: "B", since: "2026-12-20T07:01:00Z", cause: null },
+        ],
+      }),
+      goneStrings("en"),
+    );
+    expect(both).toEqual(["Zigbee2MQTT isn't running, so 1 sensor can't report"]);
     expect(goneStrings("en").sensorsGone(1)).toBe("1 sensor gone");
     expect(goneStrings("lt").sensorsGone(2)).toBe("dingo 2 jutikliai");
     // 0.7: a waiting watch's check is paused in the home (no monitor of its own any more).

@@ -955,6 +955,10 @@ export function ownerEntries(variant = "") {
       if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
       // Still holding what WatchFor was told last ("OK"): it can't check all the same.
       if (w.id === "door") return { ...base, reason: "Can't report right now (2): Front door, Back door", cant_check: listed([["binary_sensor.front_door_contact", "Front door", 7], ["binary_sensor.back_door_contact", "Back door", 8]]) };
+      // -cause (0.7.2 QA): its sensor's integration isn't running (cant_check.py names it): said, and no "Replace…".
+      if (w.id === "freezer" && variant === "cantcheck-cause")
+        // As the integration sends it: the sensor in cant_report too, with its integration (QA final: said once).
+        return { ...base, ...unavailable, cant_report: [{ entity_id: "sensor.garage_freezer_temperature", name: "Garage freezer temperature", integration: "Zigbee2MQTT", turned_off: false }], cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]).map((x) => ({ ...x, cause: "Zigbee2MQTT" })) };
       if (w.id === "freezer") return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]) };
       return base;
     });
@@ -1342,6 +1346,109 @@ export const BACKEND_WORDS = {
     "sysReason": "O Home Assistant parou de salvar o histórico – reinicie-o para retomar (histórico, registro e Energia ficam com falhas enquanto isso). O Home Assistant reiniciou inesperadamente 2 vezes nas últimas 24 horas – verifique a alimentação ou o armazenamento"
   }
 };
+// 0.7.2: System health's error spikes and stopped apps, as the integration words them (describe.py, Home Assistant's
+// language): generated from the Python texts, so the card is checked against the real words.
+export const SYS072_WORDS = {
+  "en": {
+    "spikeState": "312 errors in the last hour",
+    "spikeHint": "Usually about 4 — check its logs",
+    "setupName": "Integration setup",
+    "setupState": "40 errors in the last hour",
+    "setupHint": "Usually none — check its logs",
+    "appStopped": "Stopped",
+    "appError": "Stopped with an error",
+    "appHint": "It should start at boot — start it in Settings › Apps",
+    "reason": "Tuya logged 312 errors in the last hour (usually about 4) — check its logs. Integration setup logged 40 errors in the last hour (usually none) — check its logs. The Mosquitto broker app is stopped (it should start at boot) — start it in Settings › Apps. An app is stopped (it should start at boot) — start it in Settings › Apps"
+  },
+  "lt": {
+    "spikeState": "312 klaidų per paskutinę valandą",
+    "spikeHint": "Paprastai apie 4 – patikrinkite žurnalą",
+    "setupName": "Integracijų paleidimas",
+    "setupState": "40 klaidų per paskutinę valandą",
+    "setupHint": "Paprastai nė vienos – patikrinkite žurnalą",
+    "appStopped": "Sustabdyta",
+    "appError": "Sustojo dėl klaidos",
+    "appHint": "Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės",
+    "reason": "Tuya per paskutinę valandą užregistravo 312 klaidų (paprastai apie 4) – patikrinkite žurnalą. Integracijų paleidimas per paskutinę valandą užregistravo 40 klaidų (paprastai nė vienos) – patikrinkite žurnalą. Programėlė „Mosquitto broker“ sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės. Viena programėlė sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės"
+  },
+  "de": {
+    "spikeState": "312 Fehler in der letzten Stunde",
+    "spikeHint": "Sonst etwa 4 – prüfe die Protokolle",
+    "setupName": "Einrichtung von Integrationen",
+    "setupState": "40 Fehler in der letzten Stunde",
+    "setupHint": "Sonst keine – prüfe die Protokolle",
+    "appStopped": "Gestoppt",
+    "appError": "Mit Fehler gestoppt",
+    "appHint": "Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps",
+    "reason": "Tuya hat in der letzten Stunde 312 Fehler protokolliert (sonst etwa 4) – prüfe die Protokolle. Einrichtung von Integrationen hat in der letzten Stunde 40 Fehler protokolliert (sonst keine) – prüfe die Protokolle. Die App Mosquitto broker ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps. Eine App ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps"
+  },
+  "nl": {
+    "spikeState": "312 fouten in het afgelopen uur",
+    "spikeHint": "Normaal ongeveer 4 – bekijk de logboeken",
+    "setupName": "Integraties instellen",
+    "setupState": "40 fouten in het afgelopen uur",
+    "setupHint": "Normaal geen – bekijk de logboeken",
+    "appStopped": "Gestopt",
+    "appError": "Gestopt met een fout",
+    "appHint": "Hoort bij het opstarten te starten – start hem via Instellingen › Apps",
+    "reason": "Tuya registreerde het afgelopen uur 312 fouten (normaal ongeveer 4) – bekijk de logboeken. Integraties instellen registreerde het afgelopen uur 40 fouten (normaal geen) – bekijk de logboeken. De app Mosquitto broker is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps. Een app is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps"
+  },
+  "fr": {
+    "spikeState": "312 erreurs dans la dernière heure",
+    "spikeHint": "Habituellement environ 4 – consultez ses journaux",
+    "setupName": "Configuration des intégrations",
+    "setupState": "40 erreurs dans la dernière heure",
+    "setupHint": "Habituellement aucune – consultez ses journaux",
+    "appStopped": "Arrêtée",
+    "appError": "Arrêtée sur une erreur",
+    "appHint": "Elle devrait démarrer avec le système – démarrez-la dans Paramètres › Applications",
+    "reason": "Tuya a enregistré 312 erreurs au cours de la dernière heure (habituellement environ 4) – consultez ses journaux. Configuration des intégrations a enregistré 40 erreurs au cours de la dernière heure (habituellement aucune) – consultez ses journaux. L’application Mosquitto broker est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications. Une application est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications"
+  },
+  "pl": {
+    "spikeState": "312 błędów w ostatniej godzinie",
+    "spikeHint": "Zwykle około 4 – sprawdź logi",
+    "setupName": "Konfiguracja integracji",
+    "setupState": "40 błędów w ostatniej godzinie",
+    "setupHint": "Zwykle żadnych – sprawdź logi",
+    "appStopped": "Zatrzymana",
+    "appError": "Zatrzymana z błędem",
+    "appHint": "Powinna uruchamiać się przy starcie systemu – uruchom ją w Ustawienia › Aplikacje",
+    "reason": "Tuya: 312 błędów w ostatniej godzinie (zwykle około 4) – sprawdź logi. Konfiguracja integracji: 40 błędów w ostatniej godzinie (zwykle żadnych) – sprawdź logi. Aplikacja Mosquitto broker jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje. Jedna z aplikacji jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje"
+  },
+  "es": {
+    "spikeState": "312 errores en la última hora",
+    "spikeHint": "Normalmente unos 4: revisa sus registros",
+    "setupName": "Configuración de integraciones",
+    "setupState": "40 errores en la última hora",
+    "setupHint": "Normalmente ninguno: revisa sus registros",
+    "appStopped": "Detenida",
+    "appError": "Detenida por un error",
+    "appHint": "Debería iniciarse con el sistema: iníciala en Configuración › Aplicaciones",
+    "reason": "Tuya registró 312 errores en la última hora (normalmente unos 4): revisa sus registros. Configuración de integraciones registró 40 errores en la última hora (normalmente ninguno): revisa sus registros. La aplicación Mosquitto broker está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones. Una aplicación está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones"
+  },
+  "pt": {
+    "spikeState": "312 erros na última hora",
+    "spikeHint": "Normalmente cerca de 4 – verifique os registos",
+    "setupName": "Configuração de integrações",
+    "setupState": "40 erros na última hora",
+    "setupHint": "Normalmente nenhum – verifique os registos",
+    "appStopped": "Parado",
+    "appError": "Parado com um erro",
+    "appHint": "Devia iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    "reason": "Tuya registou 312 erros na última hora (normalmente cerca de 4) – verifique os registos. Configuração de integrações registou 40 erros na última hora (normalmente nenhum) – verifique os registos. O aplicativo Mosquitto broker está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos. Um aplicativo está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos"
+  },
+  "pt-BR": {
+    "spikeState": "312 erros na última hora",
+    "spikeHint": "Normalmente cerca de 4 – verifique os logs",
+    "setupName": "Configuração de integrações",
+    "setupState": "40 erros na última hora",
+    "setupHint": "Normalmente nenhum – verifique os logs",
+    "appStopped": "Parado",
+    "appError": "Parado com um erro",
+    "appHint": "Deveria iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    "reason": "Tuya registrou 312 erros na última hora (normalmente cerca de 4) – verifique os logs. Configuração de integrações registrou 40 erros na última hora (normalmente nenhum) – verifique os logs. O aplicativo Mosquitto broker está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos. Um aplicativo está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos"
+  }
+};
 // Watch ids of the scenarios → their built-in or suggested kind.
 const WATCH_KIND = { alive: "alive", backups: "backups", "w-backups": "backups", device_health: "device_health", "w-devices": "device_health", system_health: "system_health", "w-system": "system_health", zigbee: "zigbee", water: "water", smoke: "smoke", door: "door", appliance: "appliance" };
 
@@ -1499,6 +1606,109 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         });
       }
     }
+    // 0.7.2: ?sys072=1 (two error spikes, two stopped apps; Ignored & paused has one of each), ?sys072=long (long
+    // names), ?sys072=one (one error spike only).
+    const sys072 = qs.get("sys072");
+    if (sys072) {
+      const sys = (e.watches ?? []).find((w) => w.id === "system_health");
+      const w72 = SYS072_WORDS[language] ?? SYS072_WORDS.en;
+      const long = sys072 === "long";
+      if (sys) {
+        const at = Date.now();
+        const items = [
+          { kind: "error_spike", ok: false, name: long ? "Local Tuya (custom, two gateways in the garage and the attic)" : "Tuya", state: w72.spikeState, value: 312, detail: w72.spikeHint, icon: "mdi:text-box-remove-outline", integration: "tuya", key: "tuya", since: new Date(at - 2 * 3_600_000).toISOString() },
+          { kind: "error_spike", ok: false, name: w72.setupName, state: w72.setupState, value: 40, detail: w72.setupHint, icon: "mdi:text-box-remove-outline", key: "setup", since: new Date(at - 3 * 3_600_000).toISOString() },
+          { kind: "addon_stopped", ok: false, name: long ? "Mosquitto broker (MQTT for the Zigbee2MQTT bridge and the solar inverter)" : "Mosquitto broker", state: w72.appStopped, detail: w72.appHint, icon: "mdi:puzzle-remove-outline", key: "core_mosquitto", since: new Date(at - 25 * 60_000).toISOString() },
+          { kind: "addon_stopped", ok: false, name: "Grandma's location tracker", state: w72.appError, detail: w72.appHint, icon: "mdi:puzzle-remove-outline", key: "local_grandma_tracker", since: new Date(at - 40 * 60_000).toISOString() },
+        ];
+        const shown = sys072 === "one" ? items.slice(0, 1) : items;
+        Object.assign(sys, { state: "failing", severity: "warning", reason: w72.reason, problems: shown.length, items: shown });
+      }
+      const D = 86_400_000;
+      e.silenced = {
+        rows: [
+          ...(e.silenced?.rows ?? []),
+          { group: "muted", kind: "errors", key: "snr:zha", name: "Zigbee Home Automation", action: "unsnooze_error_log", id: "zha", until: "until_calm", since: new Date(Date.now() - 3_600_000).toISOString(), stale: false },
+          { group: "ignored", kind: "addon", key: "exa:local_frigate", name: "Frigate (beta, local build)", action: "unignore_addon", id: "local_frigate", since: new Date(Date.now() - 4 * D).toISOString(), by: "Anna", stale: false },
+        ],
+        reminder: e.silenced?.reminder ?? null,
+      };
+    }
+    // 0.7.2: ?zh072=1, the Zigbee2MQTT bridge away. Device health holds its last verdict (a plug offline before the
+    // bridge went) with the card's muted "last known state shown" line; one more open incident, on a monitor this
+    // dashboard doesn't show, keeps the integration's 24-hour "(since 22:16)" as WatchFor stores it: the bridge went 10
+    // minutes before the incident opened, 30 minutes ago (QA final: on another day, the card dates it).
+    if (qs.get("zh072") === "1") {
+      const lt = language === "lt";
+      const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+      if (dh) {
+        const since = new Date(Date.now() - 50 * 60_000).toISOString();
+        Object.assign(dh, {
+          state: "failing",
+          severity: "warning",
+          reason: lt ? "Kitchen plug: nėra ryšio (nuo 22:16)" : "Kitchen plug: unavailable (since 22:16)",
+          problems: 1,
+          items: [{ kind: "offline", name: "Kitchen plug", since, device_id: "dev-kitchen-plug" }],
+          zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }],
+        });
+      }
+      const opened = Date.now() - 30 * 60_000;
+      const went = Math.floor((opened - 10 * 60_000) / 60_000) * 60_000;
+      globalThis.__zh072Went = went;
+      const hhmm = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(went));
+      e.incidents = [
+        ...(e.incidents ?? []),
+        { id: 7202, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(opened).toISOString(), reason: lt ? `Garage bridge – nėra ryšio (nuo ${hhmm})` : `Garage bridge offline (since ${hhmm})`, url: "https://watchfor.io/dashboard/organization/incidents/7202" },
+      ];
+    }
+    // 0.7.2 review (round 3): ?zh072=tz, one open incident on a monitor this dashboard doesn't show, opened 20 hours
+    // ago, its reason's time written by the integration in Home Assistant's zone (?srvtz=, Pacific/Kiritimati by
+    // default) without its date, as describe.format_time writes a time on the day it writes it.
+    if (qs.get("zh072") === "tz") {
+      const zone = qs.get("srvtz") || "Pacific/Kiritimati";
+      const started = Date.now() - 20 * 3_600_000;
+      globalThis.__zh072Started = started;
+      const hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(started - 10 * 60_000));
+      e.incidents = [
+        { id: 7203, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(started).toISOString(), reason: `Garage bridge offline (since ${hhmm})`, url: "https://watchfor.io/dashboard/organization/incidents/7203" },
+      ];
+    }
+    // 0.7.2 QA: ?zh072=partly, Device health otherwise fine while 5 of its 7 devices are behind the bridge that is
+    // away (never a green "OK ✓"); ?zh072=none, the Zigbee coordinator watch with every coordinator left out (as
+    // watches.py's ZigbeeEvaluator sends it: unknown, settled, no incident).
+    if (qs.get("zh072") === "partly") {
+      const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+      // 0.7.2 QA final: its reason as the integration writes it, and what it checked alone (`reason_checked`).
+      if (dh) Object.assign(dh, { state: "ok", problems: 0, items: [], zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }], zigbee_total: 7, reason: "2 devices online, no low batteries. While Zigbee2MQTT Bridge is offline, devices not checked: 5", reason_checked: "2 devices online, no low batteries" });
+    }
+    // 0.7.2 QA final: ?zh072=alone, no Zigbee watch: Device health alone reports the bridge away, counting down to its
+    // own line (a grace: "Checking Zigbee2MQTT Bridge — offline, waiting 13 min"); ?zh072=alone-over, past its offline
+    // time: its problem "Zigbee2MQTT Bridge offline (since …), devices unreachable: 5", as watches.py writes it.
+    // 0.7.2 review (round 4): ?zh072=alone-held, all Device health checks is behind the bridge: the same countdown,
+    // never a quiet "Not checked".
+    if (qs.get("zh072") === "alone" || qs.get("zh072") === "alone-over" || qs.get("zh072") === "alone-held") {
+      e.watches = (e.watches ?? []).filter((w) => w.id !== "zigbee");
+      const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+      const since = new Date(Date.now() - 4 * 60_000);
+      const p2 = (n) => String(n).padStart(2, "0");
+      const held = { zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }], zigbee_total: 7 };
+      if (dh && qs.get("zh072") === "alone") {
+        const until = new Date(since.getTime() + 15 * 60_000).toISOString();
+        Object.assign(dh, { state: "unknown", problems: 0, items: [], ...held, reason: "2 devices online, no low batteries. While Zigbee2MQTT Bridge is offline, devices not checked: 5", pending: "grace", pending_until: until, grace_until: until, grace_name: "Zigbee2MQTT Bridge", grace_what: "offline" });
+      } else if (dh && qs.get("zh072") === "alone-held") {
+        const until = new Date(since.getTime() + 15 * 60_000).toISOString();
+        Object.assign(dh, { state: "unknown", problems: 0, items: [], batteries: [], zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }], zigbee_total: 5, reason: "While Zigbee2MQTT Bridge is offline, devices not checked: 5", pending: "grace", pending_until: until, grace_until: until, grace_name: "Zigbee2MQTT Bridge", grace_what: "offline" });
+      } else if (dh) {
+        const went = new Date(Date.now() - 20 * 60_000);
+        Object.assign(dh, { state: "failing", severity: "warning", problems: 1, ...held, reason: `Zigbee2MQTT Bridge offline (since ${p2(went.getHours())}:${p2(went.getMinutes())}), devices unreachable: 5`, items: [{ kind: "coordinator", ok: false, name: "Zigbee2MQTT Bridge", since: went.toISOString(), state: "offline", value: 5, icon: "mdi:zigbee" }] });
+      }
+    }
+    if (qs.get("zh072") === "none") {
+      const zw = { state: "unknown", severity: "warning", reason: language === "lt" ? "Šiame stebėjime nepasirinktas nė vienas Zigbee koordinatorius" : "No Zigbee coordinator selected in this watch", pending: "none_selected", problems: 0, items: [] };
+      const have = (e.watches ?? []).find((w) => w.id === "zigbee");
+      if (have) Object.assign(have, zw);
+      else e.watches = [...(e.watches ?? []), { id: "zigbee", name: words.zigbee ?? "Zigbee coordinator", kind: "preset", check_names: [words.zigbee ?? "Zigbee coordinator"], ...zw, entity_id: "binary_sensor.watchfor_zigbee", device_id: "dev-org", last_ping_at: new Date(Date.now() - 4 * 60_000).toISOString(), ping_every_s: 600, alert_after_s: null }];
+    }
     if (qs.get("bignums") === "1") {
       const dh = (e.watches ?? []).find((w) => w.id === "device_health");
       if (dh) {
@@ -1586,6 +1796,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   let ignoredLines = [];
   // 0.7: watches whose unavailable sensors were ignored, and how they were (for Undo).
   const ignoredWatches = new Map();
+  // 0.7.2: System health rows ignored here (key → row), for Undo.
+  const sysIgnored = new Map();
   // 0.6.5: a failing integration ignored (for good, until it's back, for 24 h): it leaves every watch.
   const applyEntryIgnore = (changes) => {
     const id = changes.exclude_config_entry ?? changes.snooze_config_entry;
@@ -1770,6 +1982,29 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
           entries = JSON.parse(JSON.stringify(entries));
           setTimeout(() => listeners.forEach((l) => l()), 300);
           return new Promise((res) => setTimeout(() => res({ changed: ["host_resources"], undo: { restore_if: { host_resources: { expect: {}, value: null } } }, skipped: [] }), 200));
+        }
+        // 0.7.2: an error spike (until it calms down, for good) or a stopped app (until it runs, for good), and Undo.
+        const sysKey = msg.changes ? ["snooze_error_log", "ignore_error_log", "snooze_addon", "ignore_addon", "unsnooze_error_log", "unignore_error_log", "unsnooze_addon", "unignore_addon"].find((k) => k in msg.changes) : undefined;
+        if (msg.type === "watchfor/settings/set" && sysKey) {
+          const key = msg.changes[sysKey];
+          const back = sysKey.startsWith("un");
+          for (const w of entries.flatMap((e) => e.watches ?? [])) {
+            if (w.id !== "system_health" || !Array.isArray(w.items)) continue;
+            if (back && sysIgnored.has(key)) w.items = [...w.items, sysIgnored.get(key)];
+            else if (!back) {
+              const item = w.items.find((x) => x.key === key);
+              if (item) sysIgnored.set(key, item);
+              w.items = w.items.filter((x) => x.key !== key);
+            }
+            w.problems = w.items.length;
+            w.state = w.items.length ? "failing" : "ok";
+            if (!w.items.length) w.reason = "Everything up to date";
+          }
+          if (back) sysIgnored.delete(key);
+          entries = JSON.parse(JSON.stringify(entries));
+          setTimeout(() => listeners.forEach((l) => l()), 600);
+          const undo = back ? { [sysKey.slice(2)]: key } : { [`un${sysKey}`]: key };
+          return new Promise((res) => setTimeout(() => res({ changed: [sysKey], undo, skipped: [] }), 150));
         }
         const sensorKey = msg.changes ? ["snooze_sensor", "ignore_sensor", "unsnooze_sensor", "unignore_sensor"].find((k) => k in msg.changes) : undefined;
         if (msg.type === "watchfor/settings/set" && sensorKey) {
@@ -1957,7 +2192,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "blueprint/list") {
         return Promise.resolve(
           new URLSearchParams(location.search).get("blueprints") === "1"
-            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.7.1/blueprints/automation/watchfor/flash_lights.yaml" } } }
+            ? { "watchfor-io/flash_lights.yaml": { metadata: { name: "Flash lights", source_url: "https://github.com/watchfor-io/home-assistant/blob/v0.7.2/blueprints/automation/watchfor/flash_lights.yaml" } } }
             : {},
         );
       }

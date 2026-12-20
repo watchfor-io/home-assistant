@@ -237,6 +237,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "ZHA isn't running — is the Zigbee radio plugged in? ({since})",
         "zigbee_repair": "ZHA reports a problem (Settings › Repairs)",
         "zigbee_none": "No Zigbee coordinator found in Home Assistant",
+        "zigbee_none_selected": "No Zigbee coordinator selected in this watch",
         "zigbee_waiting": "Waiting for the Zigbee coordinator to start",
         "zigbee_ok": "Online: {names}",
         "zigbee_grace": "{name} offline — waiting {minutes} min before alerting",
@@ -435,6 +436,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "ZHA neveikia – ar prijungtas Zigbee radijas? ({since})",
         "zigbee_repair": "ZHA praneša apie problemą (Nustatymai › Remontai)",
         "zigbee_none": "Home Assistant nerastas Zigbee koordinatorius",
+        "zigbee_none_selected": "Šiame stebėjime nepasirinktas nė vienas Zigbee koordinatorius",
         "zigbee_waiting": "Laukiama, kol pasileis Zigbee koordinatorius",
         "zigbee_ok": "Veikia: {names}",
         "zigbee_grace": "{name} – nėra ryšio, prieš įspėjant laukiama {minutes} min.",
@@ -627,6 +629,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "ZHA läuft nicht – ist der Zigbee-Adapter eingesteckt? ({since})",
         "zigbee_repair": "ZHA meldet ein Problem (Einstellungen › Reparaturen)",
         "zigbee_none": "Kein Zigbee-Koordinator in Home Assistant gefunden",
+        "zigbee_none_selected": "In dieser Überwachung ist kein Zigbee-Koordinator ausgewählt",
         "zigbee_waiting": "Warten auf den Start des Zigbee-Koordinators",
         "zigbee_ok": "Online: {names}",
         "zigbee_grace": "{name} offline — {minutes} Min. Wartezeit vor dem Alarm",
@@ -822,6 +825,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "ZHA draait niet — is de Zigbee-adapter aangesloten? ({since})",
         "zigbee_repair": "ZHA meldt een probleem (Instellingen › Reparaties)",
         "zigbee_none": "Geen Zigbee-coördinator gevonden in Home Assistant",
+        "zigbee_none_selected": "Geen Zigbee-coördinator gekozen in deze controle",
         "zigbee_waiting": "Wachten tot de Zigbee-coördinator is gestart",
         "zigbee_ok": "Online: {names}",
         "zigbee_grace": "{name} offline — {minutes} min wachten voor een melding",
@@ -1017,6 +1021,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "ZHA ne fonctionne pas — la clé Zigbee est-elle branchée ? ({since})",
         "zigbee_repair": "ZHA signale un problème (Paramètres › Corrections)",
         "zigbee_none": "Aucun coordinateur Zigbee trouvé dans Home Assistant",
+        "zigbee_none_selected": "Aucun coordinateur Zigbee choisi dans cette surveillance",
         "zigbee_waiting": "En attente du démarrage du coordinateur Zigbee",
         "zigbee_ok": "En ligne : {names}",
         "zigbee_grace": "{name} hors ligne — {minutes} min d'attente avant l'alerte",
@@ -1212,6 +1217,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "ZHA nie działa – czy adapter Zigbee jest podłączony? ({since})",
         "zigbee_repair": "ZHA zgłasza problem (Ustawienia › Problemy)",
         "zigbee_none": "Nie znaleziono koordynatora Zigbee w Home Assistant",
+        "zigbee_none_selected": "W tym monitorowaniu nie wybrano koordynatora Zigbee",
         "zigbee_waiting": "Oczekiwanie na uruchomienie koordynatora Zigbee",
         "zigbee_ok": "Online: {names}",
         "zigbee_grace": "{name} offline — {minutes} min oczekiwania przed alarmem",
@@ -1407,6 +1413,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "ZHA no está funcionando. ¿Está conectada la radio Zigbee? ({since})",
         "zigbee_repair": "ZHA informa de un problema (Configuración › Reparaciones)",
         "zigbee_none": "No se ha encontrado ningún coordinador Zigbee en Home Assistant",
+        "zigbee_none_selected": "Ningún coordinador Zigbee elegido en esta vigilancia",
         "zigbee_waiting": "Esperando a que arranque el coordinador Zigbee",
         "zigbee_ok": "En línea: {names}",
         "zigbee_grace": "{name} sin conexión — esperando {minutes} min antes de avisar",
@@ -1602,6 +1609,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "O ZHA não está a funcionar — o rádio Zigbee está ligado? ({since})",
         "zigbee_repair": "O ZHA reporta um problema (Configuração › Correções)",
         "zigbee_none": "Nenhum coordenador Zigbee encontrado no Home Assistant",
+        "zigbee_none_selected": "Nenhum coordenador Zigbee escolhido nesta verificação",
         "zigbee_waiting": "A aguardar o arranque do coordenador Zigbee",
         "zigbee_ok": "Online: {names}",
         "zigbee_grace": "{name} offline — a aguardar {minutes} min antes de alertar",
@@ -1797,6 +1805,7 @@ _TEXTS: Final[dict[str, dict[str, str]]] = {
         "zigbee_not_loaded": "O ZHA não está em execução — o rádio Zigbee está conectado? ({since})",
         "zigbee_repair": "O ZHA informa um problema (Configurações › Reparos)",
         "zigbee_none": "Nenhum coordenador Zigbee encontrado no Home Assistant",
+        "zigbee_none_selected": "Nenhum coordenador Zigbee escolhido nesta verificação",
         "zigbee_waiting": "Aguardando o coordenador Zigbee iniciar",
         "zigbee_ok": "Online: {names}",
         "zigbee_grace": "{name} offline — aguardando {minutes} min antes de alertar",
@@ -3402,3 +3411,388 @@ for _lang, _texts in _HOST_TEXTS.items():
 
 # A decimal comma everywhere but English ("2,4 GB").
 DECIMAL_COMMA: Final = frozenset({"lt", "de", "nl", "fr", "pl", "es", "pt", "pt-BR"})
+
+# 0.7.2, System health: error-log spikes and apps (add-ons) that should run.
+# Home Assistant 2026 calls add-ons "apps" (Settings › Apps), in its words.
+_SYSTEM_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "errors_spike": "{name} logged {errors} in the last hour ({usual}) — check its logs",
+        "errors_usual": "usually about {n}",
+        "errors_usual_none": "usually none",
+        "errors_hint": "Usually about {n} — check its logs, or choose Ignore if this is its new normal",
+        "errors_hint_none": "Usually none — check its logs, or choose Ignore if this is its new normal",
+        "errors_setup": "Integration setup",
+        "addon_stopped": "The {name} app is stopped (it should start at boot) — start it in Settings › Apps",
+        "addon_stopped_unnamed": "An app is stopped (it should start at boot) — start it in Settings › Apps",
+        "addon_unnamed": "An app",
+        "addon_state_stopped": "Stopped",
+        "addon_state_error": "Stopped with an error",
+        "addon_hint": "It should start at boot — start it in Settings › Apps",
+    },
+    "lt": {
+        "errors_spike": "{name} per paskutinę valandą užregistravo {errors} ({usual}) – patikrinkite žurnalą",
+        "errors_usual": "paprastai apie {n}",
+        "errors_usual_none": "paprastai nė vienos",
+        "errors_hint": "Paprastai apie {n} – patikrinkite žurnalą arba pasirinkite „Ignoruoti“, jei dabar tai įprasta",
+        "errors_hint_none": "Paprastai nė vienos – patikrinkite žurnalą arba pasirinkite „Ignoruoti“, jei dabar tai įprasta",
+        "errors_setup": "Integracijų paleidimas",
+        "addon_stopped": "Programėlė „{name}“ sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės",
+        "addon_stopped_unnamed": "Viena programėlė sustabdyta (ji turėtų pasileisti kartu su sistema) – paleiskite ją skiltyje Nustatymai › Programėlės",
+        "addon_unnamed": "Programėlė",
+        "addon_state_stopped": "Sustabdyta",
+        "addon_state_error": "Sustojo dėl klaidos",
+        "addon_hint": "Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės",
+    },
+    "de": {
+        "errors_spike": "{name} hat in der letzten Stunde {errors} protokolliert ({usual}) – prüfe die Protokolle",
+        "errors_usual": "sonst etwa {n}",
+        "errors_usual_none": "sonst keine",
+        "errors_hint": "Sonst etwa {n} – prüfe die Protokolle oder wähle Ignorieren, wenn das jetzt normal ist",
+        "errors_hint_none": "Sonst keine – prüfe die Protokolle oder wähle Ignorieren, wenn das jetzt normal ist",
+        "errors_setup": "Einrichtung von Integrationen",
+        "addon_stopped": "Die App {name} ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps",
+        "addon_stopped_unnamed": "Eine App ist gestoppt (sie sollte beim Systemstart starten) – starte sie unter Einstellungen › Apps",
+        "addon_unnamed": "Eine App",
+        "addon_state_stopped": "Gestoppt",
+        "addon_state_error": "Mit Fehler gestoppt",
+        "addon_hint": "Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps",
+    },
+    "nl": {
+        "errors_spike": "{name} registreerde het afgelopen uur {errors} ({usual}) – bekijk de logboeken",
+        "errors_usual": "normaal ongeveer {n}",
+        "errors_usual_none": "normaal geen",
+        "errors_hint": "Normaal ongeveer {n} – bekijk de logboeken, of kies Negeren als dit nu normaal is",
+        "errors_hint_none": "Normaal geen – bekijk de logboeken, of kies Negeren als dit nu normaal is",
+        "errors_setup": "Integraties instellen",
+        "addon_stopped": "De app {name} is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps",
+        "addon_stopped_unnamed": "Een app is gestopt (hij hoort bij het opstarten te starten) – start hem via Instellingen › Apps",
+        "addon_unnamed": "Een app",
+        "addon_state_stopped": "Gestopt",
+        "addon_state_error": "Gestopt met een fout",
+        "addon_hint": "Hoort bij het opstarten te starten – start hem via Instellingen › Apps",
+    },
+    "fr": {
+        "errors_spike": "{name} a enregistré {errors} au cours de la dernière heure ({usual}) – consultez ses journaux",
+        "errors_usual": "habituellement environ {n}",
+        "errors_usual_none": "habituellement aucune",
+        "errors_hint": "Habituellement environ {n} – consultez ses journaux, ou choisissez Ignorer si c’est désormais normal",
+        "errors_hint_none": "Habituellement aucune – consultez ses journaux, ou choisissez Ignorer si c’est désormais normal",
+        "errors_setup": "Configuration des intégrations",
+        "addon_stopped": "L’application {name} est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications",
+        "addon_stopped_unnamed": "Une application est arrêtée (elle devrait démarrer avec le système) – démarrez-la dans Paramètres › Applications",
+        "addon_unnamed": "Une application",
+        "addon_state_stopped": "Arrêtée",
+        "addon_state_error": "Arrêtée sur une erreur",
+        "addon_hint": "Elle devrait démarrer avec le système – démarrez-la dans Paramètres › Applications",
+    },
+    "pl": {
+        "errors_spike": "{name}: {errors} w ostatniej godzinie ({usual}) – sprawdź logi",
+        "errors_usual": "zwykle około {n}",
+        "errors_usual_none": "zwykle żadnych",
+        "errors_hint": "Zwykle około {n} – sprawdź logi albo wybierz Ignoruj, jeśli to teraz norma",
+        "errors_hint_none": "Zwykle żadnych – sprawdź logi albo wybierz Ignoruj, jeśli to teraz norma",
+        "errors_setup": "Konfiguracja integracji",
+        "addon_stopped": "Aplikacja {name} jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje",
+        "addon_stopped_unnamed": "Jedna z aplikacji jest zatrzymana (powinna uruchamiać się przy starcie systemu) – uruchom ją w Ustawienia › Aplikacje",
+        "addon_unnamed": "Aplikacja",
+        "addon_state_stopped": "Zatrzymana",
+        "addon_state_error": "Zatrzymana z błędem",
+        "addon_hint": "Powinna uruchamiać się przy starcie systemu – uruchom ją w Ustawienia › Aplikacje",
+    },
+    "es": {
+        "errors_spike": "{name} registró {errors} en la última hora ({usual}): revisa sus registros",
+        "errors_usual": "normalmente unos {n}",
+        "errors_usual_none": "normalmente ninguno",
+        "errors_hint": "Normalmente unos {n}: revisa sus registros o elige Ignorar si ahora es lo normal",
+        "errors_hint_none": "Normalmente ninguno: revisa sus registros o elige Ignorar si ahora es lo normal",
+        "errors_setup": "Configuración de integraciones",
+        "addon_stopped": "La aplicación {name} está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones",
+        "addon_stopped_unnamed": "Una aplicación está detenida (debería iniciarse con el sistema): iníciala en Configuración › Aplicaciones",
+        "addon_unnamed": "Una aplicación",
+        "addon_state_stopped": "Detenida",
+        "addon_state_error": "Detenida por un error",
+        "addon_hint": "Debería iniciarse con el sistema: iníciala en Configuración › Aplicaciones",
+    },
+    "pt": {
+        "errors_spike": "{name} registou {errors} na última hora ({usual}) – verifique os registos",
+        "errors_usual": "normalmente cerca de {n}",
+        "errors_usual_none": "normalmente nenhum",
+        "errors_hint": "Normalmente cerca de {n} – verifique os registos ou escolha Ignorar se isto passou a ser normal",
+        "errors_hint_none": "Normalmente nenhum – verifique os registos ou escolha Ignorar se isto passou a ser normal",
+        "errors_setup": "Configuração de integrações",
+        "addon_stopped": "O aplicativo {name} está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_stopped_unnamed": "Um aplicativo está parado (devia iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_unnamed": "Um aplicativo",
+        "addon_state_stopped": "Parado",
+        "addon_state_error": "Parado com um erro",
+        "addon_hint": "Devia iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    },
+    "pt-BR": {
+        "errors_spike": "{name} registrou {errors} na última hora ({usual}) – verifique os logs",
+        "errors_usual": "normalmente cerca de {n}",
+        "errors_usual_none": "normalmente nenhum",
+        "errors_hint": "Normalmente cerca de {n} – verifique os logs ou escolha Ignorar se isso agora for normal",
+        "errors_hint_none": "Normalmente nenhum – verifique os logs ou escolha Ignorar se isso agora for normal",
+        "errors_setup": "Configuração de integrações",
+        "addon_stopped": "O aplicativo {name} está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_stopped_unnamed": "Um aplicativo está parado (deveria iniciar com o sistema) – inicie-o em Configurações › Aplicativos",
+        "addon_unnamed": "Um aplicativo",
+        "addon_state_stopped": "Parado",
+        "addon_state_error": "Parado com um erro",
+        "addon_hint": "Deveria iniciar com o sistema – inicie-o em Configurações › Aplicativos",
+    },
+}
+for _lang, _texts in _SYSTEM_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+
+# "312 errors" as the sentence uses it (Lithuanian: accusative), and the row's
+# state ("312 errors in the last hour", short enough for WatchFor's 40).
+_SYSTEM_PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
+    "en": {
+        "errors_logged": {"one": "{n} error", "other": "{n} errors"},
+        "errors_in_hour": {
+            "one": "{n} error in the last hour",
+            "other": "{n} errors in the last hour",
+        },
+    },
+    "lt": {
+        "errors_logged": {
+            "one": "{n} klaidą",
+            "few": "{n} klaidas",
+            "other": "{n} klaidų",
+        },
+        "errors_in_hour": {
+            "one": "{n} klaida per paskutinę valandą",
+            "few": "{n} klaidos per paskutinę valandą",
+            "other": "{n} klaidų per paskutinę valandą",
+        },
+    },
+    "de": {
+        "errors_logged": {"one": "{n} Fehler", "other": "{n} Fehler"},
+        "errors_in_hour": {
+            "one": "{n} Fehler in der letzten Stunde",
+            "other": "{n} Fehler in der letzten Stunde",
+        },
+    },
+    "nl": {
+        "errors_logged": {"one": "{n} fout", "other": "{n} fouten"},
+        "errors_in_hour": {
+            "one": "{n} fout in het afgelopen uur",
+            "other": "{n} fouten in het afgelopen uur",
+        },
+    },
+    "fr": {
+        "errors_logged": {"one": "{n} erreur", "other": "{n} erreurs"},
+        "errors_in_hour": {
+            "one": "{n} erreur dans la dernière heure",
+            "other": "{n} erreurs dans la dernière heure",
+        },
+    },
+    "pl": {
+        "errors_logged": {"one": "{n} błąd", "few": "{n} błędy", "many": "{n} błędów"},
+        "errors_in_hour": {
+            "one": "{n} błąd w ostatniej godzinie",
+            "few": "{n} błędy w ostatniej godzinie",
+            "many": "{n} błędów w ostatniej godzinie",
+        },
+    },
+    "es": {
+        "errors_logged": {"one": "{n} error", "other": "{n} errores"},
+        "errors_in_hour": {
+            "one": "{n} error en la última hora",
+            "other": "{n} errores en la última hora",
+        },
+    },
+    "pt": {
+        "errors_logged": {"one": "{n} erro", "other": "{n} erros"},
+        "errors_in_hour": {
+            "one": "{n} erro na última hora",
+            "other": "{n} erros na última hora",
+        },
+    },
+    "pt-BR": {
+        "errors_logged": {"one": "{n} erro", "other": "{n} erros"},
+        "errors_in_hour": {
+            "one": "{n} erro na última hora",
+            "other": "{n} erros na última hora",
+        },
+    },
+}
+for _lang, _forms in _SYSTEM_PLURALS.items():
+    _PLURALS[_lang].update(_forms)
+
+# 0.7.2 QA: why an automatic backup failed, in words (Home Assistant's
+# backup event says a code: "upload_failed"). Codes it doesn't know, and its
+# "unknown_error" or "backup_manager_error", say no more than "failed".
+_BACKUP_REASON_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "backup_reason_upload_failed": "upload to a backup location failed",
+        "backup_reason_backup_agent_unreachable": "a backup location couldn't be reached",
+        "backup_reason_backup_agent_error": "a backup location reported an error",
+        "backup_reason_backup_reader_writer_error": "the backup couldn't be written",
+        "backup_reason_multiple_errors": "several errors",
+    },
+    "lt": {
+        "backup_reason_upload_failed": "nepavyko įkelti į atsarginių kopijų vietą",
+        "backup_reason_backup_agent_unreachable": "nepavyko pasiekti atsarginių kopijų vietos",
+        "backup_reason_backup_agent_error": "atsarginių kopijų vieta grąžino klaidą",
+        "backup_reason_backup_reader_writer_error": "nepavyko įrašyti kopijos",
+        "backup_reason_multiple_errors": "kelios klaidos",
+    },
+    "de": {
+        "backup_reason_upload_failed": "Hochladen an einen Sicherungsort fehlgeschlagen",
+        "backup_reason_backup_agent_unreachable": "ein Sicherungsort war nicht erreichbar",
+        "backup_reason_backup_agent_error": "ein Sicherungsort meldete einen Fehler",
+        "backup_reason_backup_reader_writer_error": "das Backup konnte nicht geschrieben werden",
+        "backup_reason_multiple_errors": "mehrere Fehler",
+    },
+    "nl": {
+        "backup_reason_upload_failed": "uploaden naar een back-uplocatie mislukt",
+        "backup_reason_backup_agent_unreachable": "een back-uplocatie was niet bereikbaar",
+        "backup_reason_backup_agent_error": "een back-uplocatie gaf een fout",
+        "backup_reason_backup_reader_writer_error": "de back-up kon niet worden geschreven",
+        "backup_reason_multiple_errors": "meerdere fouten",
+    },
+    "fr": {
+        "backup_reason_upload_failed": "l'envoi vers un emplacement de sauvegarde a échoué",
+        "backup_reason_backup_agent_unreachable": "un emplacement de sauvegarde était injoignable",
+        "backup_reason_backup_agent_error": "un emplacement de sauvegarde a signalé une erreur",
+        "backup_reason_backup_reader_writer_error": "la sauvegarde n'a pas pu être écrite",
+        "backup_reason_multiple_errors": "plusieurs erreurs",
+    },
+    "pl": {
+        "backup_reason_upload_failed": "przesyłanie do lokalizacji kopii nie powiodło się",
+        "backup_reason_backup_agent_unreachable": "lokalizacja kopii była nieosiągalna",
+        "backup_reason_backup_agent_error": "lokalizacja kopii zgłosiła błąd",
+        "backup_reason_backup_reader_writer_error": "nie udało się zapisać kopii",
+        "backup_reason_multiple_errors": "kilka błędów",
+    },
+    "es": {
+        "backup_reason_upload_failed": "falló la subida a una ubicación de copias",
+        "backup_reason_backup_agent_unreachable": "no se pudo acceder a una ubicación de copias",
+        "backup_reason_backup_agent_error": "una ubicación de copias devolvió un error",
+        "backup_reason_backup_reader_writer_error": "no se pudo escribir la copia",
+        "backup_reason_multiple_errors": "varios errores",
+    },
+    "pt": {
+        "backup_reason_upload_failed": "falhou o envio para um local de cópias",
+        "backup_reason_backup_agent_unreachable": "não foi possível aceder a um local de cópias",
+        "backup_reason_backup_agent_error": "um local de cópias devolveu um erro",
+        "backup_reason_backup_reader_writer_error": "não foi possível gravar a cópia",
+        "backup_reason_multiple_errors": "vários erros",
+    },
+    "pt-BR": {
+        "backup_reason_upload_failed": "falhou o envio para um local de backup",
+        "backup_reason_backup_agent_unreachable": "não foi possível acessar um local de backup",
+        "backup_reason_backup_agent_error": "um local de backup retornou um erro",
+        "backup_reason_backup_reader_writer_error": "não foi possível gravar o backup",
+        "backup_reason_multiple_errors": "vários erros",
+    },
+}
+for _lang, _texts in _BACKUP_REASON_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+BACKUP_REASONS: Final = tuple(
+    k.removeprefix("backup_reason_") for k in _BACKUP_REASON_TEXTS["en"]
+)
+
+# 0.7.2 review: an OK watch some of whose sensors aren't judged right now
+# (can't report, or behind a coordinator that can't speak): how many of all.
+_OK_OF_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {"ok_entities_of": "{count} of {total} watched, all OK"},
+    "lt": {"ok_entities_of": "Stebima: {count} iš {total}, viskas tvarkoje"},
+    "de": {"ok_entities_of": "{count} von {total} überwacht, alle OK"},
+    "nl": {"ok_entities_of": "{count} van {total} bewaakt, alles in orde"},
+    "fr": {"ok_entities_of": "Entités surveillées : {count} sur {total}, tout va bien"},
+    "pl": {"ok_entities_of": "Obserwowane: {count} z {total}, wszystko OK"},
+    "es": {"ok_entities_of": "Entidades vigiladas: {count} de {total}, todo bien"},
+    "pt": {"ok_entities_of": "Monitorizadas: {count} de {total}, tudo OK"},
+    "pt-BR": {"ok_entities_of": "Entidades monitoradas: {count} de {total}, tudo OK"},
+}
+for _lang, _texts in _OK_OF_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+
+# 0.7.2: a watch whose sensors a Zigbee coordinator that can't speak hides
+# ("Zigbee2MQTT Bridge offline: sensor not checked"): never "sensors gone".
+_ZIGBEE_HOLD_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {"zigbee_not_checked": "{name} offline: {what}"},
+    "lt": {"zigbee_not_checked": "{name} – nėra ryšio: {what}"},
+    "de": {"zigbee_not_checked": "{name} offline: {what}"},
+    "nl": {"zigbee_not_checked": "{name} offline: {what}"},
+    "fr": {"zigbee_not_checked": "{name} hors ligne : {what}"},
+    "pl": {"zigbee_not_checked": "{name} offline: {what}"},
+    "es": {"zigbee_not_checked": "{name} sin conexión: {what}"},
+    "pt": {"zigbee_not_checked": "{name} offline: {what}"},
+    "pt-BR": {"zigbee_not_checked": "{name} offline: {what}"},
+}
+for _lang, _texts in _ZIGBEE_HOLD_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+
+_ZIGBEE_HOLD_PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
+    "en": {
+        "sensors_not_checked": {
+            "=1": "sensor not checked",
+            "one": "{n} sensor not checked",
+            "other": "{n} sensors not checked",
+        },
+    },
+    "lt": {
+        "sensors_not_checked": {
+            "=1": "jutiklis netikrinamas",
+            "one": "{n} jutiklis netikrinamas",
+            "few": "{n} jutikliai netikrinami",
+            "other": "{n} jutiklių netikrinama",
+        },
+    },
+    "de": {
+        "sensors_not_checked": {
+            "=1": "Sensor nicht geprüft",
+            "one": "{n} Sensor nicht geprüft",
+            "other": "{n} Sensoren nicht geprüft",
+        },
+    },
+    "nl": {
+        "sensors_not_checked": {
+            "=1": "sensor niet gecontroleerd",
+            "one": "{n} sensor niet gecontroleerd",
+            "other": "{n} sensoren niet gecontroleerd",
+        },
+    },
+    "fr": {
+        "sensors_not_checked": {
+            "=1": "capteur non vérifié",
+            "one": "{n} capteur non vérifié",
+            "other": "{n} capteurs non vérifiés",
+        },
+    },
+    "pl": {
+        "sensors_not_checked": {
+            "=1": "czujnik niesprawdzany",
+            "one": "{n} czujnik niesprawdzany",
+            "few": "{n} czujniki niesprawdzane",
+            "many": "{n} czujników niesprawdzanych",
+        },
+    },
+    "es": {
+        "sensors_not_checked": {
+            "=1": "sensor sin comprobar",
+            "one": "{n} sensor sin comprobar",
+            "other": "{n} sensores sin comprobar",
+        },
+    },
+    "pt": {
+        "sensors_not_checked": {
+            "=1": "sensor não verificado",
+            "one": "{n} sensor não verificado",
+            "other": "{n} sensores não verificados",
+        },
+    },
+    "pt-BR": {
+        "sensors_not_checked": {
+            "=1": "sensor não verificado",
+            "one": "{n} sensor não verificado",
+            "other": "{n} sensores não verificados",
+        },
+    },
+}
+for _lang, _forms in _ZIGBEE_HOLD_PLURALS.items():
+    _PLURALS[_lang].update(_forms)

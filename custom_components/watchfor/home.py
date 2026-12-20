@@ -133,6 +133,7 @@ from .report import (
     KIND_EVENT,
     KIND_INTEGRATION,
     ReportItem,
+    private_system_rows,
 )
 from .watches import (
     BACK_DEVICES,
@@ -140,6 +141,7 @@ from .watches import (
     PENDING_GONE,
     PENDING_NOT_IN_HA,
     PENDING_ZIGBEE,
+    PENDING_ZIGBEE_AWAY,
     CustomEvaluator,
     DeviceHealthEvaluator,
     DeviceSplit,
@@ -823,7 +825,8 @@ def watched_lines(hass: HomeAssistant, options: Mapping[str, Any]) -> list[str]:
 def _plain(item: ReportItem) -> Item:
     return Item(
         ok=item.ok,
-        name=item.name,
+        # 0.7.2: an app outside the public catalogue is "an app" for WatchFor.
+        name=item.name if item.report_name is None else item.report_name,
         id=item.id or "",
         area=item.area or "",
         kind=item.kind,
@@ -845,9 +848,14 @@ def _battery(item: ReportItem) -> Item | None:
     )
 
 
-def _rows(result: WatchResult) -> list[ReportItem]:
-    """What WatchFor gets: no grouped members, nothing left uncounted."""
-    return [i for i in result.items if i.group is None and not i.quiet]
+def _rows(result: WatchResult, *, private: bool = False) -> list[ReportItem]:
+    """What WatchFor gets: no grouped members, nothing left uncounted.
+
+    Private mode (0.7.2): System health's error spikes and stopped apps by
+    kind only.
+    """
+    rows = [i for i in result.items if i.group is None and not i.quiet]
+    return private_system_rows(rows) if private else rows
 
 
 @dataclass(slots=True)
@@ -894,6 +902,8 @@ class _Track:
     summary: str = ""
     cause: str = ""
     last: LastProblem | None = None
+    # 0.7.2 QA: the problem's severity as sent (a held verdict repeats it).
+    severity: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -904,6 +914,7 @@ class _Track:
             else None,
             "summary": self.summary,
             "cause": self.cause,
+            "severity": self.severity,
             "last": {
                 "at": self.last.at.isoformat(),
                 "cleared_at": self.last.cleared_at.isoformat(),
@@ -928,6 +939,7 @@ class _Track:
             problem_since=dt_util.parse_datetime(str(data.get("problem_since") or "")),
             summary=str(data.get("summary") or ""),
             cause=str(data.get("cause") or ""),
+            severity=str(data.get("severity") or ""),
             last=LastProblem(
                 at=at,
                 cleared_at=cleared,
@@ -1073,11 +1085,22 @@ class HomeChannel:
         self.instance = await async_instance_hash(self.hass)
         self._persist_groups()
         keys = set(self._defs())
+        # 0.7.2 review (round 6): a watch turned on just now starts without
+        # the history it had before it was off (never its old problem time,
+        # nor a last problem that ended while it was off). Round 7: every
+        # check of it (Device health: its battery checks too).
+        checks = self.check_keys()
+        fresh = {
+            check for key in self.manager.fresh_keys for check in checks.get(key, [key])
+        }
         stored = await self._store.async_load() or {}
+        dropped = False
         for key, raw in (stored.get("tracks") or {}).items():
-            # History of removed watches goes.
-            if isinstance(raw, Mapping) and str(key) in keys:
+            # History of removed watches goes (saved without it).
+            if isinstance(raw, Mapping) and str(key) in keys - fresh:
                 self._tracks[str(key)] = _Track.from_dict(raw)
+            else:
+                dropped = True
         for name, target in (("occurred", self._occurred), ("missed", self._missed)):
             for key, value in (stored.get(name) or {}).items():
                 if when := dt_util.parse_datetime(str(value)):
@@ -1085,8 +1108,10 @@ class HomeChannel:
         if self._carried is not None:
             # The tracks as they were (the store may not have them yet).
             for key, track in self._carried.tracks.items():
-                if key in keys:
+                if key in keys - fresh:
                     self._tracks[key] = track
+        if dropped:
+            self._save()
         if (carried := self._carried) is not None and carried.private == self.private:
             # A reload: the last verdicts (and what WatchFor was told) carry
             # over for the checks still there, so the load's first report
@@ -1816,8 +1841,16 @@ class HomeChannel:
                     return False
                 self._checks_backoff = 0.0
                 self._checks_retry_at = None
+                live = sorted(str(d["key"]) for d in defs if not d.get("paused"))
+                gone = set(self.data.get("checks_live") or ()) - set(live)
+                if gone and not self._stopped:
+                    # 0.7.2 QA final: a check removed or paused: WatchFor closed
+                    # its incident; the card reads it again soon, as when a
+                    # watch turns OK (never only at the next minute's poll).
+                    self.manager.catch_up.watch_ok()
                 self._set_data(
                     checks_sig=signature,
+                    checks_live=live,
                     registered=self._registered_with(str(d["key"]) for d in defs),
                 )
                 force = False
@@ -2002,6 +2035,12 @@ class HomeChannel:
         ok = result.ok
         if ok is None and result.hold:
             track = self._tracks.get(key)
+            if track is not None and track.status == STATUS_PROBLEM:
+                # 0.7.2 QA: undecided (a sensor that can't report, not for long
+                # yet): the last report stands as it was, its rule too ("sensors
+                # gone" stays that, never the watch's own alarm at its
+                # severity).
+                return [self._last_problem(base, track, severity)]
             ok = (
                 None
                 if track is None or track.status == STATUS_UNKNOWN
@@ -2021,11 +2060,16 @@ class HomeChannel:
                     # seen yet" (README §2.7).
                     pending=PENDING_GONE
                     if result.pending == PENDING_NOT_IN_HA
+                    # 0.7.2: a watch whose sensors a Zigbee coordinator hides
+                    # past its grace ("Not checked", the card only) is
+                    # "zigbee_waiting" to WatchFor (README §2.7).
+                    else PENDING_ZIGBEE
+                    if result.pending == PENDING_ZIGBEE_AWAY
                     else result.pending,
                     pending_until=result.until,
                 )
             ]
-        rows = _rows(result)
+        rows = _rows(result, private=self.private)
         items = [_plain(i) for i in rows if not i.ok or self._include_ok()]
         cant = not ok and result.cant_only
         gone = not ok and (
@@ -2050,6 +2094,24 @@ class HomeChannel:
                 items=tuple(items),
             )
         ]
+
+    def _last_problem(self, base: Check, track: _Track, severity: str) -> Check:
+        """A watch's last problem as WatchFor was told it, for a held verdict.
+
+        The check as last made (its rows too); after a restart, what the
+        track kept: its words, its cause and its severity.
+        """
+        last = self._latest.get(base.key)
+        if last is not None and last.status == STATUS_PROBLEM:
+            return replace(last, name=base.name, group=base.group, origin=base.origin)
+        return replace(
+            base,
+            status=STATUS_PROBLEM,
+            summary=track.summary,
+            cause=track.cause,
+            severity=track.severity
+            or ("warning" if track.cause == CAUSE_SENSORS_GONE else severity),
+        )
 
     def _device_checks(
         self,
@@ -2312,9 +2374,12 @@ class HomeChannel:
             track.since = now
             changed = True
         if status == STATUS_PROBLEM and (
-            track.summary != check.summary or track.cause != check.cause
+            track.summary != check.summary
+            or track.cause != check.cause
+            or track.severity != check.severity
         ):
             track.summary, track.cause = check.summary, check.cause
+            track.severity = check.severity
             changed = True
         if changed:
             self._save()
@@ -2448,8 +2513,23 @@ class HomeChannel:
         """A verdict (a watch's, or one judged outside them): a change soon."""
         now = now or dt_util.utcnow()
         check = self._held_at_start(check, now)
+        judged = check.key in self._latest
+        track = self._tracks.get(check.key)
+        was = (track.status, track.cause) if track is not None else None
         tracked = self._track(check, now)
         self._latest[check.key] = tracked
+        if (
+            judged
+            and check.status == STATUS_PROBLEM
+            and (was is None or was != (STATUS_PROBLEM, check.cause))
+        ):
+            # 0.7.2 QA final: a problem WatchFor is told of now (a watch
+            # failing, one that can't check, a sensor gone, a Zigbee outage;
+            # or the same check with another cause): it opens an incident,
+            # so read WatchFor again soon (one refresh for all of them). Not
+            # its first verdict since the start: what was open then is read
+            # on the first poll.
+            self.manager.catch_up.watch_failing()
         sent = self._sent_fp if self._sending_fp is None else self._sending_fp
         if self._fingerprint(tracked) != sent.get(check.key):
             self.request_change()
@@ -2970,22 +3050,31 @@ class HomeChannel:
             ),
         }
 
-    def check_for_rule(self, rule_name: str | None) -> tuple[str, str] | None:
-        """The check a home incident's rule is named after: (key, local name).
+    def check_for_rule(
+        self, rule_name: str | None, check_key: str | None = None
+    ) -> tuple[str, str] | None:
+        """The check a home incident's rule judges: (key, local name).
 
-        WatchFor names its rules after the checks as registered ("<name>",
-        "<name>: sensors gone"). The name said here is Home Assistant's own
-        (the watch's, in its language; a preset's words), as text: never
-        WatchFor's.
+        By the check's key when the rule says it (0.7.2 QA: a rule's name is
+        in the language of the day it was made, so a rename or a language
+        switch lost the match); else by WatchFor's rule names after the
+        checks as registered ("<name>", "<name>: sensors gone"). The name said
+        here is Home Assistant's own (the watch's, in its language; a
+        preset's words), as text: never WatchFor's.
         """
-        if not rule_name:
+        if not rule_name and not check_key:
             return None
         runners = {
             check: runner for runner, check in key_map(self.entry.options).items()
         }
         for key, check in self._defs().items():
-            name = check.registration()["name"]
-            if rule_name not in (name, f"{name}{GONE_RULE_SUFFIX}"):
+            if check_key is not None:
+                if key != check_key:
+                    continue
+            elif rule_name not in (
+                (name := check.registration()["name"]),
+                f"{name}{GONE_RULE_SUFFIX}",
+            ):
                 continue
             runner = self.manager.runners.get(runners.get(key, ""))
             # The watch's own name (never "Watch 3" of private mode); Device

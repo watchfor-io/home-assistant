@@ -63,7 +63,8 @@ const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
   check("Home health: the door watch (held OK) says it can't check", new RegExp(`^Can't check · since ${TIME}$`).test(await text(door.locator(".ws"))), await text(door.locator(".ws")));
   check("…amber for a Safety watch", ((await door.getAttribute("class")) ?? "").includes("tone-warning"));
   const freezer = card(pg, 2).locator("button.wtile", { hasText: "Freezer too warm" });
-  check("…grey for the freezer", ((await freezer.getAttribute("class")) ?? "").includes("tone-neutral"));
+  // 0.7.2 QA final: amber for every watch that can't check (WatchFor opens its incident at once), not only Safety.
+  check("…amber for the freezer too", ((await freezer.getAttribute("class")) ?? "").includes("tone-warning"));
   const order = await card(pg, 2).locator("button.wtile .wn").allTextContents();
   check("…they come first in Home health, in the same order", order.slice(0, 3).map((x) => x.trim()).join("|") === "Water leak|Door or window left open|Freezer too warm", order.slice(0, 3).join("|"));
   // Choose sensors: the watch's own dialog, the picker open on its unavailable sensor.
@@ -148,7 +149,7 @@ const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
 // ---------------------------------------------------------------- one rule for tone and order, everywhere
 for (const [variant, tone, first] of [
   ["cantcheck", "warning", "Water leak"],
-  ["cantcheck-one", "neutral", "Freezer too warm"],
+  ["cantcheck-one", "warning", "Freezer too warm"],
 ]) {
   const pg = await open(`variant=${variant}`);
   const pulse = (await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "";
@@ -159,7 +160,7 @@ for (const [variant, tone, first] of [
   const tileFirst = (await text(card(pg, 2).locator("button.wtile .wn").first())).trim();
   check(
     `${variant}: the hero, Home health and Needs attention agree on tone (${tone}) and order (${first} first)`,
-    pulse.includes(tone === "warning" ? "s-warning" : "s-none") && lineTone === tone && kpiTone === tone && head.includes(first) && lineFirst === first && tileFirst === first,
+    pulse.includes("s-warning") && lineTone === tone && kpiTone === tone && head.includes(first) && lineFirst === first && tileFirst === first,
     JSON.stringify({ pulse, lineTone, kpiTone, head, lineFirst, tileFirst }),
   );
   await pg.close();
@@ -207,16 +208,16 @@ for (const [variant, lang] of ["en", "lt", "de"].flatMap((l) => [["cantcheck", l
   await pg.close();
 }
 
-// ---------------------------------------------------------------- one watch, not a Safety one: grey
+// ---------------------------------------------------------------- one watch, not a Safety one: amber (0.7.2 QA final)
 {
   const pg = await open("variant=cantcheck-one");
   check("one watch: 'Freezer too warm can't check'", (await text(card(pg, 0).locator(".headline"))).endsWith("Freezer too warm can't check"));
   check("…'Its sensor is unavailable · since …'", new RegExp(`^Its sensor is unavailable · since ${TIME}$`).test(await text(card(pg, 0).locator(".subline"))), await text(card(pg, 0).locator(".subline")));
-  check("…a grey dot (not a Safety watch)", (await card(pg, 0).locator(".pulse.s-none").count()) === 1);
-  check("Home health: 8 of 9 OK · 1 can't check, grey", (await text(healthKpi(pg).locator(".k-value"))) === "8 of 9 OK" && (await text(healthKpi(pg).locator(".k-sub"))) === "1 can't check" && ((await healthKpi(pg).getAttribute("class")) ?? "").includes("tone-neutral"));
+  check("…an amber dot (any watch that can't check)", (await card(pg, 0).locator(".pulse.s-warning").count()) === 1);
+  check("Home health: 8 of 9 OK · 1 can't check, amber", (await text(healthKpi(pg).locator(".k-value"))) === "8 of 9 OK" && (await text(healthKpi(pg).locator(".k-sub"))) === "1 can't check" && ((await healthKpi(pg).getAttribute("class")) ?? "").includes("tone-warning"));
   const row = cantRow(pg);
-  check("the line is grey, Choose sensors beside it", ((await row.getAttribute("class")) ?? "").includes("tone-neutral") && (await row.getByRole("button", { name: "Choose sensors: Freezer too warm" }).count()) === 1);
-  check("…the header is grey too", ((await card(pg, 2).locator(".att-panel .ph").getAttribute("class")) ?? "").includes("tone-neutral"));
+  check("the line is amber, Choose sensors beside it", ((await row.getAttribute("class")) ?? "").includes("tone-warning") && (await row.getByRole("button", { name: "Choose sensors: Freezer too warm" }).count()) === 1);
+  check("…the header is amber too", ((await card(pg, 2).locator(".att-panel .ph").getAttribute("class")) ?? "").includes("tone-warning"));
   await row.locator("button.att-hit").click();
   await pg.waitForTimeout(600);
   check("the line opens the watch's dialog", ((await card(pg, 2).locator("watchfor-detail h2").first().textContent()) ?? "").trim() === "Freezer too warm");

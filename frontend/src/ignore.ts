@@ -6,13 +6,14 @@
  */
 
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import type { GoneStrings } from "./gone-i18n";
+import { type GoneStrings, goneStrings } from "./gone-i18n";
 import type { DetailItem } from "./groups";
 import { toast } from "./ha";
 import type { Strings } from "./i18n";
 import { icon, ICONS } from "./icons";
 import { setSettings } from "./settings";
 import { baseStyles } from "./styles";
+import { isSystemKind, type SystemStrings, systemStrings } from "./system-i18n";
 import type { HomeAssistant } from "./types";
 
 /** Battery thresholds "Alert only below N %" offers. */
@@ -32,7 +33,7 @@ export interface IgnoreContext {
 }
 
 export interface IgnoreChoice {
-  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery" | "entry_back" | "entry_24h" | "entry_good" | "sensor_back" | "sensor_24h" | "sensor_good";
+  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery" | "entry_back" | "entry_24h" | "entry_good" | "sensor_back" | "sensor_24h" | "sensor_good" | "errors_calm" | "errors_good" | "addon_running" | "addon_good";
   label: string;
   /** A second line ("applies to all batteries"). */
   sub?: string;
@@ -98,10 +99,30 @@ export function sensorChoices(x: DetailItem, g: GoneStrings): IgnoreChoice[] {
   ];
 }
 
+/**
+ * System health, 0.7.2: an integration's error spike is ignored until it calms down (released by itself) or for good;
+ * a stopped app until it runs again or for good. Undone from Ignored & paused or the Undo.
+ */
+export function systemChoices(x: DetailItem, g: GoneStrings, s: SystemStrings): IgnoreChoice[] {
+  if (!x.key) return [];
+  if (x.kind === "error_spike") {
+    return [
+      { id: "errors_calm", label: s.ignoreUntilCalm, sub: s.ignoreUntilCalmSub, changes: { snooze_error_log: x.key }, done: s.ghostUntilCalm(x.name) },
+      { id: "errors_good", label: g.ignoreForGood, sub: g.ignoreForGoodSub, changes: { ignore_error_log: x.key }, done: g.ghostForGood(x.name) },
+    ];
+  }
+  return [
+    { id: "addon_running", label: s.ignoreUntilRunning, sub: s.ignoreUntilRunningSub, changes: { snooze_addon: x.key }, done: s.ghostUntilRunning(x.name) },
+    { id: "addon_good", label: g.ignoreForGood, sub: g.ignoreForGoodSub, changes: { ignore_addon: x.key }, done: g.ghostForGood(x.name) },
+  ];
+}
+
 /** The menu for one line, in the order people want them; empty when there is nothing to offer. */
 export function ignoreChoices(x: DetailItem, ctx: IgnoreContext, t: Strings, g?: GoneStrings): IgnoreChoice[] {
   if (x.entryId) return ctx.admin && g ? entryChoices(x, g) : [];
   if (x.sensorIds) return ctx.admin && g ? sensorChoices(x, g) : [];
+  // 0.7.2: in System health (any admin; not device health's settings).
+  if (isSystemKind(x.kind)) return ctx.admin ? systemChoices(x, g ?? goneStrings(t.lang), systemStrings(t.lang)) : [];
   if (!ctx.admin || !ctx.health || x.members) return [];
   if (x.kind === "battery") {
     if (!x.entityId) return [];
@@ -145,9 +166,9 @@ export function ignoreContext(w: { id?: unknown; integrations?: IgnoreContext["i
   };
 }
 
-/** The line's identity across reloads (a failing integration's entry, its device, else its entity). */
-export function lineKey(x: Pick<DetailItem, "deviceId" | "entityId" | "name" | "entryId">): string {
-  return x.entryId ? `c:${x.entryId}` : x.deviceId ? `d:${x.deviceId}` : x.entityId ? `e:${x.entityId}` : `n:${x.name}`;
+/** The line's identity across reloads (a failing integration's entry, its device, its entity, 0.7.2 its Ignore key). */
+export function lineKey(x: Pick<DetailItem, "deviceId" | "entityId" | "name" | "entryId" | "key">): string {
+  return x.entryId ? `c:${x.entryId}` : x.deviceId ? `d:${x.deviceId}` : x.entityId ? `e:${x.entityId}` : x.key ? `k:${x.key}` : `n:${x.name}`;
 }
 
 /* ------------------------------------------------------------------ */

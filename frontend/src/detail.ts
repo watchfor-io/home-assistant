@@ -12,7 +12,7 @@ import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
-import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, numberLocale, prettyTarget, relativeTime, shortDate, toMillis } from "./format";
+import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate, toMillis } from "./format";
 import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
@@ -26,14 +26,21 @@ import { stillFailing, type IncidentRow } from "./overview";
 import { baseStyles } from "./styles";
 import { batteryRowWord, rowCodeWords, rowName } from "./row-words";
 import { TidyRow, tidyRowStyles } from "./tidy-row";
+import { isSystemKind, systemStrings } from "./system-i18n";
 import type { HistoryPayload, HomeAssistant, WfAccess, WfWatch } from "./types";
 import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
 import { heldWordFor } from "./watch-names";
+import { zigbeeHeldLine, zigbeeHeldState } from "./zigbee-held";
 import { alertsOffStrings, renderAlertsOffNote, showsAlertsOff } from "./alerts-off";
 import { okMark, statusWords } from "./status-words";
 import { showDialog } from "./open-dialogs";
+
+/** 0.7.2 QA final: a watch OK on the rest with some of it held by a Zigbee coordinator away ("Not checked: 6 of 7"). */
+function partlyHeld(i: Item, lang: string): boolean {
+  return i.kind === "watches" && i.watchState === "ok" && zigbeeHeldState(i.w, lang) !== null;
+}
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
 export interface WatchIncidents {
@@ -474,6 +481,7 @@ export class WatchforDetail extends LitElement {
       /* 0.7: a System health row of its own: name and state, what to do under them. */
       .items li.said {
         flex-wrap: wrap;
+        row-gap: 2px;
       }
       .items li.said .s {
         white-space: normal;
@@ -665,6 +673,21 @@ export class WatchforDetail extends LitElement {
       }
       .scope {
         margin-top: 8px;
+      }
+      /* 0.7.2: a Zigbee coordinator away holds its verdicts: muted, said once under what it holds. */
+      .note.zigbee-held {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin-top: 8px;
+        color: var(--wf-text2);
+        overflow-wrap: anywhere;
+      }
+      .note.zigbee-held .icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
       }
       .items > li.grp {
         display: block;
@@ -882,6 +905,12 @@ export class WatchforDetail extends LitElement {
           margin-top: 0;
           padding-left: 28px;
           white-space: normal;
+        /* A System health row of its own: its state first, then what to do. */
+        .items li.said .s {
+          text-align: start;
+        }
+        .items li.said .d {
+          order: 6;
         }
       }
     `,
@@ -899,7 +928,11 @@ export class WatchforDetail extends LitElement {
     const lang = languageOf(hass);
     const numLoc = numberLocale(hass?.locale, lang);
     const now = Date.now();
-    const tone = severityTone(i.severity);
+    // 0.7.2 QA final: as its tile: a watch that can't check amber (any watch), one OK on the rest with some of it held
+    // by a Zigbee coordinator away neutral (never green, no tick); `sevTone` keeps its incidents' colour.
+    const sevTone = severityTone(i.severity);
+    const calmWatch = i.kind === "watches" && i.watchState !== "failing" && i.severity !== "warning" && i.severity !== "problem";
+    const tone = calmWatch && cantCheck(i.w, now) ? "warning" : calmWatch && partlyHeld(i, lang) ? "neutral" : sevTone;
     const admin = !!hass?.user?.is_admin;
     const url = safeUrl(i.url);
     const inc = itemIncident(i);
@@ -956,13 +989,13 @@ export class WatchforDetail extends LitElement {
         <button class="icon-btn" @click=${() => this.close()} aria-label=${t.close} title=${t.close}>${icon(ICONS.close)}</button>
       </header>
       <div class="body" tabindex="0" role="region" aria-labelledby="wf-d-title">
-        ${this._stats(i, statusText, numLoc, lang, now)}
+        ${this._stats(i, statusText, tone, numLoc, lang, now)}
         ${i.kind === "monitors" && i.m.last_check_failed && !open.length
           ? html`<div class="note blip">${icon(ICONS.unknown, "icon sm")}<span>${t.lastCheckFailed}</span></div>`
           : nothing}
         ${i.kind === "monitors" ? this._latestSection(now, lang, numLoc) : nothing}
         ${open.map(
-          (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
+          (x) => html`<div class="incident tone-${x.acknowledged ? "work" : sevTone === "success" ? "warning" : sevTone}">
             ${icon(ICONS.incident)}
             <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now, t.durUnits)}</span>` : nothing}</span>
             <span class="inc-acts">${x.acknowledged
@@ -978,6 +1011,7 @@ export class WatchforDetail extends LitElement {
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
+        ${i.kind === "watches" && !partlyHeld(i, lang) ? this._zigbeeHeld(i.w, lang) : nothing}
         ${i.kind === "watches" && showsAlertsOff(i) ? renderAlertsOffNote(this.hass?.user?.is_admin ? this._alertingUrl : null, alertsOffStrings(lang)) : nothing}
         ${i.kind === "hosts"
           ? html`<watchfor-server-charts .hass=${hass} .item=${i} .session=${this._opened}>${this._hostBars(i, numLoc, lang)}</watchfor-server-charts>`
@@ -1056,9 +1090,9 @@ export class WatchforDetail extends LitElement {
     }}>${icon(ICONS.settings)}${t.editThisWatch}</button>`;
   }
 
-  private _stats(i: Item, statusText: string, numLoc: string | undefined, lang: string, now: number): TemplateResult {
+  private _stats(i: Item, statusText: string, statusTone: string, numLoc: string | undefined, lang: string, now: number): TemplateResult {
     const t = this.t;
-    const stats: [string, string, string][] = [[severityTone(i.severity), t.statusTitle, statusText]];
+    const stats: [string, string, string][] = [[statusTone, t.statusTitle, statusText]];
     if (i.kind === "monitors") {
       const m = i.m;
       const rt = hasResponseTime(m) ? formatResponseTime(m.response_time_ms, numLoc) : null;
@@ -1145,6 +1179,9 @@ export class WatchforDetail extends LitElement {
       if (gone.length || facts !== nothing) return html`<div>${goneBlock(false)}${facts}${scope}</div>`;
       // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
       if (item?.kind === "watches" && item.watchState === "unknown") {
+        // 0.7.2 QA: all of it held by a Zigbee coordinator away: the held line below says so, once, in the card's
+        // language (never the integration's same sentence above it as well).
+        if ((w.pending === "zigbee_away" || w.pending === "zigbee_waiting") && zigbeeHeldLine(w, lang)) return scope;
         const why = glueText(pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now, lang), watchNames(w));
         // 0.7: not watched from outside (no home) is no "pending": a cloud, not a clock.
         const whyIcon = w.pending === "no_home" ? ICONS.cloudOff : ICONS.pending;
@@ -1153,9 +1190,13 @@ export class WatchforDetail extends LitElement {
       // 0.6.6: "What's wrong" only when something is; an OK watch says what it checks.
       const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
       // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
-      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(w.reason, watchNames(w))}</div>${scope}</div>` : scope;
+      // 0.7.2 QA: its "(since 01:18)" in the profile's time format, as an incident's (display only).
+      // 0.7.2 QA final: OK on the rest, some of it held: its status says what isn't checked ("Not checked: 6 of 7 (…)"),
+      // so here only what it checked ("1 device online, no low batteries"), and no held line below.
+      const reason = item && partlyHeld(item, lang) && typeof w.reason_checked === "string" ? w.reason_checked : w.reason;
+      return reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(reason, this.hass?.locale, watchNames(w)), watchNames(w))}</div>${scope}</div>` : scope;
     }
-    const h12 = this.hass?.locale?.time_format === "12" ? true : this.hass?.locale?.time_format === "24" ? false : undefined;
+    const h12 = hour12Of(this.hass?.locale);
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);
     const admin = !!this.hass?.user?.is_admin;
     // Only device health can leave a device out (the exclusions are its settings).
@@ -1164,11 +1205,12 @@ export class WatchforDetail extends LitElement {
     const held = glueText(heldLine(w, cantCheckStrings(lang), (iso) => clockTime(iso, this.hass?.locale), heldWordFor(this.hass, lang)), watchNames(w));
     const heldWords = held ? held.charAt(0).toLowerCase() + held.slice(1) : null;
     // The integration's advice for a Zigbee coordinator ("is the Zigbee radio plugged in?", "Settings › Repairs"): its
-    // reason, one muted line, only when it says more than the words above.
+    // reason, one muted line, only when it says more than the words above. 0.7.2 QA: its "(since 01:18)" in the
+    // profile's time format, as beside it ("since 1:18 AM").
     const advice = coordinatorAdvice(w);
     return html`<div>
       <h3>${t.whatsWrong} · ${heldWords ?? detailSummary(d, t, { now, lang, time: (ms) => clockTime(ms, this.hass?.locale, now) })}</h3>
-      ${advice ? html`<div class="note advice">${glueText(advice, watchNames(w))}</div>` : nothing}
+      ${advice ? html`<div class="note advice">${glueText(profileTimes(advice, this.hass?.locale, watchNames(w)), watchNames(w))}</div>` : nothing}
       <ul class="items">
         ${withGhosts(d.items, ghosts, lineKey).map((x, index) => {
           if (isGhost(x)) return ghostRow(x);
@@ -1202,10 +1244,24 @@ export class WatchforDetail extends LitElement {
           }
           // 0.7: a System health row of its own (no config entry): its state, since when, and what to do.
           if (x.state) {
+            // 0.7.2: a stopped app opens its own page (admins); an error spike or a stopped app can be ignored.
+            const app = admin && x.kind === "addon_stopped" && x.key ? `/config/app/${encodeURIComponent(x.key)}/info` : null;
+            const sys = systemStrings(lang);
             return html`<li class="line said" title=${when ?? ""}>
               ${icon(x.icon ?? kindIcon(x.kind))}
               <span class="n">${name}</span>
               <span class="s">${glueText(x.state, [name])}</span>
+              ${app
+                ? html`<a class="icon-btn" href=${app} title=${sys.openApp} aria-label=${`${sys.openApp}: ${name}`}
+                    @click=${(ev: Event) => {
+                      ev.preventDefault();
+                      this.close();
+                      navigate(app);
+                    }}>${icon(ICONS.puzzle)}</a>`
+                : nothing}
+              ${item && isSystemKind(x.kind)
+                ? html`<watchfor-ignore .hass=${this.hass} .entryId=${item.entryId} .watchKey=${item.key} .item=${x} .index=${index} .ctx=${ctx} .t=${t}></watchfor-ignore>`
+                : nothing}
               ${x.note ? html`<span class="d">${x.note}</span>` : nothing}
             </li>`;
           }
@@ -1238,6 +1294,12 @@ export class WatchforDetail extends LitElement {
       ${facts}
       ${scope}
     </div>`;
+  }
+
+  /** 0.7.2: a Zigbee coordinator away holds its verdicts: one muted line ("…: 5 devices not checked"). */
+  private _zigbeeHeld(w: WfWatch, lang: string): TemplateResult | typeof nothing {
+    const line = zigbeeHeldLine(w, lang);
+    return line ? html`<div class="note zigbee-held" role="note">${icon(ICONS.pending, "icon sm")}<span>${line}</span></div>` : nothing;
   }
 
   private _hostBars(i: Extract<Item, { kind: "hosts" }>, numLoc: string | undefined, lang: string): TemplateResult {
@@ -1334,13 +1396,21 @@ export class WatchforDetail extends LitElement {
       <h3>${t.recentIncidents}</h3>
       ${rows.length
         ? html`<ul class="items">${rows.map((x) => {
-            // Its own check's incident carries the watch's name: what happened leads.
-            const title = glueText(x.reason && (!x.title || x.title === name || x.rule_name === name) ? x.reason : x.title || x.reason || t.incident);
+            // Its own check's incident carries the watch's name: what happened leads. 0.7.2: its "(since 22:16)" in the
+            // user's time format (display only).
+            const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
+            const title = glueText(reason && (!x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
             return this._incRow(x, title, null, !x.resolved_at);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
       ${all ? html`<a class="all-inc" href=${all} target="_blank" rel="noopener noreferrer">${g.allIncidents}${r.total > rows.length ? ` (${r.total})` : ""}${icon(ICONS.open)}</a>` : nothing}
     </div>`;
+  }
+
+  /** 0.7.2 review (round 2): names an incident's reason may hold ("Timer 07:00"), kept as written. */
+  private _keep(x: { title?: string | null; rule_name?: string | null }): string[] {
+    const item = this._item;
+    return [x.title ?? "", x.rule_name ?? "", item?.name ?? "", ...(item?.kind === "watches" ? watchNames(item.w) : [])];
   }
 
   private _incidents(lang: string): TemplateResult | typeof nothing {
@@ -1350,7 +1420,7 @@ export class WatchforDetail extends LitElement {
     if (!h) return nothing;
     const list = (h.recent_incidents ?? []).slice(0, 5);
     if (list.length) {
-      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(x.reason)))}</ul></div>`;
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at))))}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length

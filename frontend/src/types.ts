@@ -76,7 +76,7 @@ export interface WfHost {
 
 /** One concrete problem behind a watch (requested, FRONTEND-NOTES §9; the card falls back to parsing `reason`). */
 export interface WfWatchItem {
-  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | "restarts" | string | null;
+  kind?: "offline" | "battery" | "entity" | "stale" | "update" | "repair" | "integration" | "backup" | "restarts" | "error_spike" | "addon_stopped" | string | null;
   name: string;
   since?: string | number | null;
   value?: number | string | null;
@@ -101,6 +101,8 @@ export interface WfWatchItem {
   device_ids?: string[] | null;
   /** An mdi icon for the row (0.7: System health's recorder, restarts, reboot-required rows). */
   icon?: string | null;
+  /** 0.7.2, "error_spike" / "addon_stopped": what its Ignore names (an integration's error log, an app's slug). */
+  key?: string | null;
 }
 
 /** 0.2.2+: an integration whose devices went offline together (device health suggests to stop watching it). */
@@ -109,6 +111,13 @@ export interface WfAbandoned {
   name: string;
   count: number;
   since?: string | null;
+}
+
+/** 0.7.2: one Zigbee coordinator that can't speak, and what it hides from a watch. */
+export interface WfZigbeeHeld {
+  name: string;
+  count: number;
+  unit: "devices" | "sensors";
 }
 
 export interface WfWatch {
@@ -169,6 +178,16 @@ export interface WfWatch {
   total?: number | null;
   back_unit?: string | null;
   /**
+   * 0.7.2: what a Zigbee coordinator away past its grace hides from it (Zigbee2MQTT Bridge offline), per coordinator:
+   * its name, how many, and what ("devices" for Device health, "sensors" for a watch). The card says they aren't
+   * checked.
+   */
+  zigbee_held?: WfZigbeeHeld[] | null;
+  /** 0.7.2 QA: with `zigbee_held`, how many it watches in all (held ones too): "Not checked: 6 of 7". */
+  zigbee_total?: number | null;
+  /** 0.7.2 QA final: OK on the rest, some of it held: its reason without the held part (the status says that). */
+  reason_checked?: string | null;
+  /**
    * 0.7.1 QA (pending "grace"): bad, but not alerting yet by design (the Zigbee bridge's 2 min, a watch's "for 10
    * minutes"): what it waits on, how it reads now (null: private, or not the same for all), when WatchFor alerts.
    */
@@ -182,7 +201,8 @@ export interface WfWatch {
   /** 0.7+: a Safety watch (leak, smoke, a door): the card nudges about it first. */
   safety?: boolean | null;
   /** 0.7+: every sensor it checks can't report (outside a start or a planned outage), each since when and how many watches check it. */
-  cant_check?: { entity_id: string; name: string; since?: string | null; watches?: number | null }[] | null;
+  /** 0.7.2 QA: `cause`, the integration that keeps it from reporting ("Zigbee2MQTT"), when that is known. */
+  cant_check?: { entity_id: string; name: string; since?: string | null; watches?: number | null; cause?: string | null }[] | null;
   /**
    * 0.7 (contract v3.2): sensors whose last reading was the alarm and that can't report now. The watch stays failing
    * (its alarm stands); the card adds "sensor offline since …" beside it, never "can't check".
@@ -384,9 +404,11 @@ export interface WfSilencedRow {
   key: string;
   name: string;
   /** unsnooze_device | unsnooze_battery | include_device | include_entity | count_media_device | pick,
-   *  0.6.5: unsnooze_config_entry | include_config_entry (an integration). */
+   *  0.6.5: unsnooze_config_entry | include_config_entry (an integration),
+   *  0.7.2: unsnooze_error_log | unignore_error_log ("errors"), unsnooze_addon | unignore_addon ("addon"). */
   action: string;
-  /** 0.6.5, an integration muted for a while: "until_loaded" (until it works again) or when it ends. */
+  /** 0.6.5, an integration muted for a while: "until_loaded" (until it works again) or when it ends;
+   *  0.7.2: "until_calm" (an error log), "until_running" (an app). */
   until?: string | null;
   id?: string | null;
   watch?: string | null;
@@ -481,6 +503,8 @@ export interface HassLocale {
   language?: string;
   number_format?: string;
   time_format?: string;
+  /** "local" (the browser's zone) or "server" (Home Assistant's). */
+  time_zone?: string;
 }
 
 /** 0.7: a sensor whose alarm stands while it can't report: its word then ("wet", Home Assistant's language). */
@@ -519,6 +543,8 @@ export interface HomeAssistant {
   user?: { is_admin?: boolean; name?: string } | null;
   locale?: HassLocale;
   language?: string;
+  /** Home Assistant's own settings: its time zone ("Europe/London"). */
+  config?: { time_zone?: string };
   states: Record<string, HassEntityLike>;
   /** Home Assistant's entity registry (for display): a new object whenever it changes. */
   entities?: Record<string, unknown>;

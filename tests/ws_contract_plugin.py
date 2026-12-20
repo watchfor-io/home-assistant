@@ -98,6 +98,7 @@ BUILDERS: tuple[tuple[str, str, str, bool], ...] = (
     ("heartbeats", "HeartbeatManager._ping_facts", "#Watch", True),
     ("heartbeats", "HeartbeatManager._pending_facts", "#Watch", True),
     ("heartbeats", "HeartbeatManager._back_facts", "#Watch", True),
+    ("heartbeats", "HeartbeatManager._zigbee_facts", "#Watch", True),
     ("heartbeats", "HeartbeatManager._backup_facts", "#Watch", True),
     ("gone", "GoneSensors.facts", "#Watch", True),
     ("cant_check", "cant_check_facts", "#Watch", True),

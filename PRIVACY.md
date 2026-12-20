@@ -22,7 +22,12 @@ the things the watch covers — only things **you picked**: the entities, device
 health* the devices and batteries of the integrations you keep in scope; for
 *System health* pending updates, open repairs and the product names of
 integrations that fail to load (e.g. "Philips Hue", never the account name or
-e-mail shown on the integration); for *Zigbee coordinator* the bridge or ZHA.
+e-mail shown on the integration), an integration logging far more errors than
+usual (0.7.2: its domain and name, and how many errors in the last hour and
+usually — the log lines themselves are never read or kept, only counted), and
+an app (add-on) that should start at boot but is stopped (0.7.2: its name and
+slug only when it comes from the official or community catalogue, otherwise
+"An app"); for *Zigbee coordinator* the bridge or ZHA.
 A row holds the name, area, entity id, state or value (and its unit and your
 limit), since when, an icon name, the device class and the integration domain.
 A sensor removed from Home Assistant is reported with the same fields as
@@ -96,7 +101,8 @@ settings*. In private mode the reports send **verdicts and counts only**:
   kind, state and device class from fixed lists (a state is one of "Wet",
   "Open", "Offline", "Low" and the like; anything else is left out), and,
   for batteries, the level (OK, low, critical) and whether a Safety watch
-  covers the device.
+  covers the device. System health's error spikes (0.7.2) are one row that
+  names no integration, and stopped apps one row each that names no app.
 - **Not sent:** entity ids, sensor, device, area and integration names,
   summaries, when a row's state began, icons, free-text states, the query
   of a fix link, and battery percentages. The first leak, smoke/gas/CO and

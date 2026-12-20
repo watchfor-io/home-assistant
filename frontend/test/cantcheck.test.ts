@@ -46,7 +46,9 @@ describe("a watch that can't check", () => {
     expect(cantNames(list)).toBe("Water leak, Door or window left open +1");
     expect(cantNames(list, 1)).toBe("Water leak +2");
     expect(cantTone(list)).toBe("warning");
-    expect(cantTone(list.slice(2))).toBe("neutral");
+    // 0.7.2 QA final: amber whether or not a Safety one can't check (WatchFor opens its incident at once).
+    expect(cantTone(list.slice(2))).toBe("warning");
+    expect(cantTone([])).toBe("neutral");
   });
 });
 

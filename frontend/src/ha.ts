@@ -88,6 +88,8 @@ export function hassSignature(hass: HomeAssistant | undefined): string {
     hass.locale?.language ?? hass.language ?? "",
     hass.locale?.number_format ?? "",
     hass.locale?.time_format ?? "",
+    hass.locale?.time_zone ?? "",
+    hass.config?.time_zone ?? "",
     hass.user?.is_admin ? "1" : "0",
     hass.themes?.darkMode ? "d" : "l",
   ].join("|");

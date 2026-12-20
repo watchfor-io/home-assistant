@@ -287,8 +287,6 @@ export interface Strings {
   group: Record<string, string>;
   detailCount(kind: string, n: number): string;
   sinceToday(time: string): string;
-  sinceYesterday(time: string): string;
-  sinceDay(weekday: string, time: string): string;
   sinceDate(date: string): string;
   kpiHa: string;
   kpiHaOk: string;
@@ -830,8 +828,6 @@ const en: Strings = {
     }
   },
   sinceToday: (time) => `since ${time}`,
-  sinceYesterday: (time) => `since yesterday ${time}`,
-  sinceDay: (wd, time) => `since ${wd} ${time}`,
   sinceDate: (date) => `since ${date}`,
   kpiHa: "Home Assistant",
   kpiHaOk: "Online",
@@ -1431,8 +1427,6 @@ const lt: Strings = {
     }
   },
   sinceToday: (time) => `nuo ${time}`,
-  sinceYesterday: (time) => `nuo vakar ${time}`,
-  sinceDay: (wd, time) => `nuo ${wd} ${time}`,
   sinceDate: (date) => `nuo ${date}`,
   kpiHa: "Home Assistant",
   kpiHaOk: "Prisijungęs",

@@ -311,7 +311,12 @@ def zigbee_low(hass: HomeAssistant, z2m: SimpleZ2M) -> None:
 async def test_a_hold_lasts_a_week_at_most(
     hass: HomeAssistant, z2m: SimpleZ2M, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Away for longer than a week: its devices are "not checked", never held."""
+    """Away for longer than a week: a battery's level is no longer held; an offline device stays offline.
+
+    0.7.2 review: an offline device that can't report is offline, for as long
+    as its coordinator is away (never OK a week on, never a new incident when
+    it's back still offline). A battery's level is remembered a week.
+    """
     zigbee_low(hass, z2m)
     evaluator = await evaluator_of(hass)
     later = NOW + timedelta(hours=1)
@@ -327,10 +332,13 @@ async def test_a_hold_lasts_a_week_at_most(
         (),
         ("Kitchen plug: offline",),
     )
-    # A week on: nothing held, not checked (grey), never OK.
+    # A week on: the battery no longer held; the device still offline.
     result = evaluator.evaluate(later + HELD_MAX + timedelta(minutes=1))
-    assert (result.ok, result.pending, result.reason) == (None, "zigbee_away", NOTE)
-    assert (evaluator.split.low, evaluator.split.offline) == ((), ())
+    assert (result.ok, result.reason) == (False, f"Kitchen plug: offline. {NOTE}")
+    assert (evaluator.split.low, evaluator.split.offline) == (
+        (),
+        ("Kitchen plug: offline",),
+    )
     evaluator.stop()
 
 
@@ -371,10 +379,12 @@ async def test_a_restart_never_starts_the_week_again(
     result = again.evaluate(day6 + timedelta(hours=1))
     assert result.ok is False
     assert again.split.offline == ("Kitchen plug: offline",)
-    # A week after the bridge went (not after the restart): not checked.
+    assert again.split.low == ("Front door: 15 %",)
+    # A week after the bridge went (not after the restart): the battery no
+    # longer held; the device still offline (0.7.2 review).
     result = again.evaluate(later + HELD_MAX + timedelta(minutes=1))
-    assert (result.ok, result.pending, result.reason) == (None, "zigbee_away", NOTE)
-    assert again.split.offline == ()
+    assert (result.ok, result.reason) == (False, f"Kitchen plug: offline. {NOTE}")
+    assert (again.split.low, again.split.offline) == ((), ("Kitchen plug: offline",))
     again.stop()
 
 

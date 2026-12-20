@@ -440,8 +440,6 @@ export const nl: Strings = {
     }
   },
   sinceToday: (time) => `sinds ${time}`,
-  sinceYesterday: (time) => `sinds gisteren ${time}`,
-  sinceDay: (wd, time) => `sinds ${wd} ${time}`,
   sinceDate: (date) => `sinds ${date}`,
   kpiHa: "Home Assistant",
   kpiHaOk: "Online",

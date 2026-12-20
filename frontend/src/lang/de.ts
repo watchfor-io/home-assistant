@@ -436,8 +436,6 @@ export const de: Strings = {
     }
   },
   sinceToday: (time) => `seit ${time}`,
-  sinceYesterday: (time) => `seit gestern ${time}`,
-  sinceDay: (wd, time) => `seit ${wd} ${time}`,
   sinceDate: (date) => `seit ${date}`,
   kpiHa: "Home Assistant",
   kpiHaOk: "Online",
