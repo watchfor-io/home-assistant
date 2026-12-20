@@ -133,11 +133,13 @@ from .watches import (
     WatchResult,
     WatchSpec,
     ZigbeeEvaluator,
+    fresh_watches,
     integration_name,
     memory_key,
     watch_icon,
 )
 from .z2m import Z2mAvailability
+from .zigbee import note_zha_down
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -517,10 +519,14 @@ class HeartbeatManager:
             # 0.7.2: counted and learned only while System health is on.
             await self.errors.async_start()
             self.addons.start()
-        for key, spec in self._enabled_keys().items():
+        enabled = self._enabled_keys()
+        # 0.7.2 QA final: one turned on just now starts from what it reads.
+        fresh = fresh_watches(self.hass, self.entry.entry_id, enabled)
+        for key, spec in enabled.items():
             evaluator = self._evaluator(key, spec)
             if evaluator is not None:
                 evaluator.reported_after = self.ha_started_at
+                evaluator.fresh = key in fresh
             runner = Runner(
                 key=key,
                 name=watch_name(self.hass, spec.name)
@@ -750,6 +756,32 @@ class HeartbeatManager:
         self._hold_release = async_call_later(self.hass, HOLD_MAX_SECONDS, release)
 
     @callback
+    def _forget_turned_off(self) -> None:
+        """A watch turned off forgets what it kept as down (0.7.2 QA final).
+
+        Turned on again later, an old time never comes back with it (a
+        coordinator back meanwhile "offline since 08:08" at once). Shared
+        records of a ZHA down go too, unless a watch still on keeps them.
+        """
+        on = set(self._enabled_keys())
+        off = [
+            runner.evaluator
+            for key, runner in self.runners.items()
+            if key not in on and runner.evaluator is not None
+        ]
+        if not off:
+            return
+        dropped = set().union(*(evaluator.forget_down() for evaluator in off))
+        kept = set().union(
+            *(
+                runner.evaluator.zha_kept()
+                for key, runner in self.runners.items()
+                if key in on and runner.evaluator is not None
+            )
+        )
+        note_zha_down(self.hass, {}, dropped - kept)
+
+    @callback
     def async_stop(self) -> None:
         """Stop evaluators and timers (entry unload).
 
@@ -757,6 +789,7 @@ class HeartbeatManager:
         an unload that isn't one (disabled, removed, stopping) keeps none.
         """
         self._stopping = True
+        self._forget_turned_off()
         if is_quiet(self.hass, self.entry.entry_id):
             self.hass.data.setdefault(DATA_RESULTS_CARRY, {})[self.entry.entry_id] = {
                 key: runner.result

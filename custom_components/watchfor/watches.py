@@ -196,6 +196,9 @@ INTEGRATION_LOADED_MEMORY: Final = timedelta(days=7)
 INTEGRATION_LOADED_REFRESH: Final = timedelta(hours=1)
 # A stamp this far ahead (a clock set wrong once) is no proof of a recent run.
 INTEGRATION_LOADED_AHEAD_MAX: Final = timedelta(days=1)
+# 0.7.2 QA final: what Device health keeps of what was down, offline or failing
+# (through a restart or a reload), forgotten once it is turned off.
+DOWN_RECORDS: Final = ("down_since", "zha_down", "failing", "offline", "held")
 # The "last seen running" stamp is kept this long (0.6.5): a leftover says
 # since when it has been offline ("Still offline after 12 days").
 INTEGRATION_LOADED_KEEP: Final = timedelta(days=90)
@@ -247,8 +250,28 @@ class Memory:
             self._store.async_delay_save(lambda: self.data, MEMORY_SAVE_DELAY)
 
 
+# 0.7.2 QA final: entry id → the watches its last setup ran, in this Home
+# Assistant run: one not among them is turned on just now (``fresh``).
+DATA_WATCHES_RAN: Final = f"{DOMAIN}_watches_ran"
+
+
+@callback
+def fresh_watches(hass: HomeAssistant, entry_id: str, keys: Iterable[str]) -> set[str]:
+    """The watches turned on since the entry's last setup in this run.
+
+    None at the first setup after Home Assistant started: what each kept is
+    from before the restart and goes on (it was on then, as it is now).
+    """
+    ran: dict[str, set[str]] = hass.data.setdefault(DATA_WATCHES_RAN, {})
+    now = set(keys)
+    before = ran.get(entry_id)
+    ran[entry_id] = now
+    return set() if before is None else now - before
+
+
 async def async_remove_memory(hass: HomeAssistant, entry_id: str) -> None:
     """Delete what an entry's watches remembered (entry removed)."""
+    hass.data.get(DATA_WATCHES_RAN, {}).pop(entry_id, None)
     for watch in MEMORY_WATCHES:
         await Store[dict[str, Any]](
             hass, MEMORY_VERSION, memory_key(entry_id, watch)
@@ -550,6 +573,21 @@ class Evaluator(ABC):
         # reason without the held part ("1 device online, no low batteries"):
         # the card's status says that part, once. None: not that case.
         self.zigbee_checked: str | None = None
+        # 0.7.2 QA final: turned on just now, in a Home Assistant already
+        # running (the manager sets it before the start): what its memory
+        # says was down is from before it was off, never its first verdict.
+        self.fresh = False
+
+    def forget_down(self) -> set[str]:
+        """Turned off (0.7.2 QA final): what it kept as down goes.
+
+        Returns the coordinators it had in the shared record of those down.
+        """
+        return set()
+
+    def zha_kept(self) -> set[str]:
+        """The coordinators it keeps in the shared record of those down."""
+        return set()
 
     def reported(self, state: State | None) -> bool:
         """A real reading reported since Home Assistant started (0.7.1).
@@ -1413,7 +1451,26 @@ class DeviceHealthEvaluator(Evaluator):
         )
 
     @override
+    def forget_down(self) -> set[str]:
+        noted = set(self.memory.data.get("zha_down") or {})
+        if any(self.memory.data.get(key) for key in DOWN_RECORDS):
+            for key in DOWN_RECORDS:
+                self.memory.data.pop(key, None)
+            self.memory.save()
+        self._down_since.clear()
+        return noted
+
+    @override
+    def zha_kept(self) -> set[str]:
+        return set(self.memory.data.get("zha_down") or {})
+
+    @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        if self.fresh and any(data.get(key) for key in DOWN_RECORDS):
+            # 0.7.2 QA final: turned on just now: what was down, offline or
+            # failing is judged from what it reads (and saved without it).
+            data = {k: v for k, v in data.items() if k not in DOWN_RECORDS}
+            self.memory.save()
         batteries = data.get("batteries")
         binary = data.get("binary")
 
@@ -1914,11 +1971,12 @@ class DeviceHealthEvaluator(Evaluator):
         and batteries are no leftovers then, only not reported yet. Only
         within the start hold: one still retrying after it is failing.
 
-        0.7.2 review (round 4): one failing before this start and not loading
-        now (retrying, or not tried yet) is still failing: judged as before
-        the restart (its devices held behind ZHA, or its line), never "not
-        reported yet" (with nothing else to check: "Nothing to check", OK,
-        and WatchFor closed its incident).
+        0.7.2 review (round 4): one failing before this start and retrying
+        again since it is still failing: judged as before the restart (its
+        devices held behind ZHA, or its line), never "not reported yet". Round
+        5: one not tried yet (a slow start) is starting, failing before or
+        not (a restart often fixes it); while one that failed before is, the
+        watch stays undecided (``_failing_waiting``), never OK.
         """
         booted = self._booted_at
         if entry_id is None or booted is None or now - booted >= self._start_hold:
@@ -1926,11 +1984,27 @@ class DeviceHealthEvaluator(Evaluator):
         entry = self.hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.disabled_by is not None:
             return False
-        if entry.state is ConfigEntryState.SETUP_IN_PROGRESS:
-            return True
-        return self._failing_before(entry_id) is None and entry.state in (
+        if entry.state in (
+            ConfigEntryState.SETUP_IN_PROGRESS,
             ConfigEntryState.NOT_LOADED,
-            ConfigEntryState.SETUP_RETRY,
+        ):
+            return True
+        return (
+            entry.state is ConfigEntryState.SETUP_RETRY
+            and self._failing_before(entry_id) is None
+        )
+
+    def _failing_waiting(self, entry_id: str | None, now: datetime) -> bool:
+        """Failing before this start and not tried again yet (0.7.2 review, round 5).
+
+        Its devices aren't judged yet, but the watch says nothing is wrong
+        neither: with all else fine it would read OK and WatchFor would
+        close the incident, to reopen it once the integration fails again.
+        """
+        return (
+            entry_id is not None
+            and self._starting(entry_id, now)
+            and self._failing_before(entry_id) is not None
         )
 
     def _failing_before(self, entry_id: str) -> datetime | None:
@@ -2161,12 +2235,15 @@ class DeviceHealthEvaluator(Evaluator):
         # has devices of it, kept for the next start (see _clean_memory); one
         # that never ran (a leftover) never, nor one whose devices it doesn't
         # watch.
+        # Round 5: also one it kept before (the Zigbee watch's record may have
+        # gone: ZHA left out of it).
+        kept_before = self.memory.data.get("zha_down") or {}
         mine = {
             c.key: self._down_since[c.key]
             for c in self._coordinators
             if c.kind == KIND_ZHA
             and c.key in self._down_since
-            and zha_ran(self.hass, c)
+            and (zha_ran(self.hass, c) or c.key in kept_before)
             and self._integration_devices.get(ZHA_DOMAIN)
         }
         note_zha_down(self.hass, mine)
@@ -2245,6 +2322,9 @@ class DeviceHealthEvaluator(Evaluator):
         per_device: dict[str, list[State]] = {}
         platform_of: dict[str, str] = {}
         devices_waiting = False
+        # 0.7.2 review (round 5): an integration failing before this start
+        # not tried again yet: undecided, also once the start's hold is over.
+        failing_waiting = False
         # Integrations that ran lately and keep failing to start: their
         # devices can't report, which is a problem, said as such.
         self.rearmed_entries |= rearm_entries(hass, self.snoozed_entries, now)
@@ -2278,6 +2358,7 @@ class DeviceHealthEvaluator(Evaluator):
                 # yet (never a leftover, never "fine").
                 if self._starting(entry_id, now):
                     devices_waiting = True
+                    failing_waiting |= self._failing_waiting(entry_id, now)
                 elif (
                     # Ignored (for good or until it's back), or this device
                     # muted until it's back online (0.6.5).
@@ -2648,6 +2729,7 @@ class DeviceHealthEvaluator(Evaluator):
                 if self._starting(entry_id, now):
                     # Its integration still loading after a start.
                     batteries_waiting = True
+                    failing_waiting |= self._failing_waiting(entry_id, now)
                     continue
                 if not self._lost(entry_id, now):
                     continue
@@ -2912,7 +2994,7 @@ class DeviceHealthEvaluator(Evaluator):
         waiting = waiting or devices_waiting or batteries_waiting
         # 0.7.1: also while a device online before the restart isn't back
         # (``back`` is known only then, and in the first minute).
-        holding = starting and (waiting or self.back is not None)
+        holding = (starting and (waiting or self.back is not None)) or failing_waiting
         self.split = DeviceSplit(
             offline=tuple(offline_parts),
             offline_problems=problems - len(low),
@@ -3519,8 +3601,16 @@ class ZigbeeEvaluator(Evaluator):
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Since when each coordinator has been down (0.7 QA: kept across restarts)."""
+        """Since when each coordinator has been down (0.7 QA: kept across restarts).
+
+        0.7.2 QA final: turned on just now, none: its first verdict is what
+        each coordinator says now (one online now is fine at once, one down
+        gets its grace from when its state says it went).
+        """
         down = data.get("down_since")
+        if self.fresh and down:
+            down = {}
+            self.memory.save()
         self._down_since = {
             str(key): when
             for key, raw in (down.items() if isinstance(down, dict) else ())
@@ -3532,16 +3622,30 @@ class ZigbeeEvaluator(Evaluator):
         return {"down_since": {k: v.isoformat() for k, v in self._down_since.items()}}
 
     @override
+    def forget_down(self) -> set[str]:
+        noted = set(self._down_since) | set(self.memory.data.get("down_since") or {})
+        self._down_since.clear()
+        if self.memory.data.get("down_since"):
+            self.memory.data["down_since"] = {}
+            self.memory.save()
+        return noted
+
+    @override
+    def zha_kept(self) -> set[str]:
+        return set(self._down_since)
+
+    @override
     def inputs_back(self, now: datetime) -> tuple[int, int] | None:
         """The coordinators up before the restart, and how many are up again (0.7.1)."""
         inputs = [c for c in self.coordinators if c.key not in self._down_before]
         back = sum(1 for c in inputs if coordinator_status(self.hass, c).online is True)
         return back, len(inputs)
 
-    def _remember_down(self) -> None:
+    def _remember_down(self, keep: set[str] | frozenset[str] = frozenset()) -> None:
+        """Keep the coordinators down for the next start; those back go (``keep``: from this watch only)."""
         stored = {k: v.isoformat() for k, v in self._down_since.items()}
         before = self.memory.data.get("down_since") or {}
-        note_zha_down(self.hass, self._down_since, set(before) - set(stored))
+        note_zha_down(self.hass, self._down_since, set(before) - set(stored) - keep)
         if before != stored:
             self.memory.data["down_since"] = stored
             self.memory.save()
@@ -3577,11 +3681,14 @@ class ZigbeeEvaluator(Evaluator):
         # longer there, is no longer kept as down: its record would make ZHA
         # count again after every restart (Device health saying "ZHA offline
         # since <weeks ago>" at once on a boot-time retry).
+        # Round 5: one left out (still in Home Assistant) stays in the shared
+        # record: Device health may report it now, and it did run; only one
+        # no longer there goes from it too.
         covered = {c.key for c in self._coordinators}
         if stale := [k for k in self._down_since if k not in covered]:
             for key in stale:
                 del self._down_since[key]
-            self._remember_down()
+            self._remember_down(keep={c.key for c in found})
         if self._state_unsub is not None:
             self._state_unsub()
             self._state_unsub = None

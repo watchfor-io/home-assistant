@@ -1828,8 +1828,16 @@ class HomeChannel:
                     return False
                 self._checks_backoff = 0.0
                 self._checks_retry_at = None
+                live = sorted(str(d["key"]) for d in defs if not d.get("paused"))
+                gone = set(self.data.get("checks_live") or ()) - set(live)
+                if gone and not self._stopped:
+                    # 0.7.2 QA final: a check removed or paused: WatchFor closed
+                    # its incident; the card reads it again soon, as when a
+                    # watch turns OK (never only at the next minute's poll).
+                    self.manager.catch_up.watch_ok()
                 self._set_data(
                     checks_sig=signature,
+                    checks_live=live,
                     registered=self._registered_with(str(d["key"]) for d in defs),
                 )
                 force = False

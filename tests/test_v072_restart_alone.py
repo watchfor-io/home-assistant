@@ -276,7 +276,13 @@ def statuses(ping: AsyncMock) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("domain", "beside"), [("zha", False), ("zha", True), ("shelly", True)]
+    ("domain", "beside", "slow"),
+    [
+        ("zha", False, False),
+        ("zha", True, False),
+        ("shelly", True, False),
+        ("shelly", True, True),
+    ],
 )
 async def test_a_restart_keeps_the_incident_open(
     hass: HomeAssistant,
@@ -288,11 +294,14 @@ async def test_a_restart_keeps_the_incident_open(
     make_entry: Callable[..., MockConfigEntry],
     domain: str,
     beside: bool,
+    slow: bool,
 ) -> None:
     """Device health alone, its integration failing before a restart.
 
     Through the start's hold and after it WatchFor is never told "ok" (it
-    closed the incident and opened it again a minute later).
+    closed the incident and opened it again a minute later). Round 5
+    (``slow``): not tried yet at the start (a slow Pi), failing again three
+    minutes on.
     """
     broken = make_entry(domain)
     lamp = zha_sensor(hass, broken, "Hall lamp")
@@ -334,6 +343,8 @@ async def test_a_restart_keeps_the_incident_open(
     restored(hass, lamp)
     if beside:
         restored(hass, bulb)
+    if slow:
+        broken.mock_state(hass, ConfigEntryState.NOT_LOADED)
     hass.set_state(CoreState.starting)
     await setup_entry(hass, entry)
     hass.set_state(CoreState.running)
@@ -349,7 +360,13 @@ async def test_a_restart_keeps_the_incident_open(
         freezer.tick(timedelta(seconds=20))
         hass.states.async_set(bulb, "on")
     for minutes in range(1, 36):
+        if slow and minutes == 3:
+            broken.mock_state(hass, ConfigEntryState.SETUP_RETRY)
         await at(hass, freezer, boot + timedelta(minutes=minutes))
+        if slow and minutes < 3:
+            # Not tried yet: starting, never "isn't running … Moved them?".
+            reason = shown(hass, entry, "device_health")["reason"]
+            assert "isn't running" not in reason, reason
     told = statuses(home_ping)
     assert told
     assert "ok" not in told

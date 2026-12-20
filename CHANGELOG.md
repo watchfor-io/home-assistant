@@ -82,8 +82,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   isn't running" since it went (before, with a Zigbee2MQTT bridge beside
   it, it said "Online" and WatchFor closed the ZHA incident; with ZHA alone
   it said "Checking" with no end). Without that record, a restart lets
-  ZHA's sensors go at once, since they went. Leaving ZHA out of the Zigbee
-  coordinator watch, or removing it, drops that record.
+  ZHA's sensors go at once, since they went. Removing ZHA drops that
+  record. Leaving it out of the Zigbee coordinator watch drops the watch's
+  own record, and Device health reports the outage itself from the time
+  it kept. Before, Device health read OK for a few minutes, then "ZHA isn't
+  running … Moved them to another integration?".
 - **Saving a setting while a watch can't check no longer opens a false
   alarm.** With a Zigbee coordinator away and nothing holding the watches,
   a save that reloads WatchFor could start a sensor's 15 minutes again and
@@ -132,7 +135,18 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   "Nothing to check" for 15 minutes, then "ZHA isn't running … Moved them
   to another integration?". Device health now keeps the ZHA outage it
   reports itself (no Zigbee coordinator watch for it) through a restart, as
-  that watch does.
+  that watch does. An integration Home Assistant hasn't set up yet after
+  the restart (a slow start) is still starting: Device health waits for
+  it and doesn't read OK meanwhile. It says the integration is failing
+  only if it fails again or still isn't set up when the start's wait
+  ends. Before, a slow start could get "Shelly isn't running … Moved them
+  to another integration?" a few seconds before Shelly loaded.
+- Turning the Zigbee coordinator watch or Device health on again never
+  brings back an old outage. A watch turned off forgets what it kept as
+  down, and when you turn it back on its first verdict comes from what it
+  reads now: a coordinator that came back meanwhile is fine at once. Before,
+  turning the watch on could send a 0-second incident like "Zigbee2MQTT
+  Bridge offline (since 08:08)".
 - The Zigbee coordinator watch with every coordinator left out says "No
   coordinator selected" and tells WatchFor all is well, so an open
   incident closes, instead of "No Zigbee coordinator found" and a failing
@@ -144,7 +158,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   when a watch can't check, a sensor is gone or a Zigbee coordinator is
   away, whatever the watch showed before. Before, it could say "None"
   until the next update while the watch's dialog already listed the
-  incident.
+  incident. A watch you turn off drops its closed incident from Open
+  incidents just as soon (before: up to a minute later).
 - A watch that can't check is amber everywhere (its tile, its line, Home
   health and the status dot), whatever its own severity. Before, only a
   Safety watch was; another stayed grey until its incident showed.

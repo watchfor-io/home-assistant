@@ -541,7 +541,10 @@ they become one line after *Count as offline after* ("ZHA offline (since
 ZHA — offline, waiting 13 min", never "All good", also when all Device
 health checks is behind it. A restart keeps both clocks: an integration
 failing before it, or ZHA still away, counts from when it went, so
-WatchFor never closes the incident at the restart to open it again. Your
+WatchFor never closes the incident at the restart to open it again; one
+Home Assistant hasn't set up yet (a slow start) is waited for, and is
+failing again only if it fails again or still isn't set up when the
+start's wait ends. Your
 watches hold its sensors the same way ("ZHA offline: sensor not checked"),
 as they do behind a Zigbee2MQTT bridge that is away, but only while the
 Zigbee coordinator watch or Device health tells you about the outage: with
@@ -752,10 +755,13 @@ yourself by hand.
   since Home Assistant started (an entry that never loads is usually a
   leftover after moving the radio to Zigbee2MQTT), or once it saw ZHA go
   and ZHA hasn't run since. It keeps that across restarts until ZHA runs
-  again or you leave ZHA out of the watch, so a leftover the watch once saw
-  go stays reported until then. System health still reports it. Device
-  health keeps its own such record of a ZHA it reports (no Zigbee watch for
-  it) while it watches ZHA's devices. Device health and your watches hold
+  again, you leave ZHA out of the watch or you turn the watch off, so a
+  leftover the watch once saw go stays reported until then. System health
+  still reports it. Device health keeps its own such record of a ZHA it
+  reports while it watches ZHA's devices (also once ZHA is left out of the
+  Zigbee watch), until ZHA runs again or you turn Device health off. A
+  watch turned back on judges each coordinator from what it reads, never
+  from that record. Device health and your watches hold
   ZHA's devices and sensors on the same rule, so a radio unplugged while
   Home Assistant was off (never seen going) is reported as ZHA failing to
   start, not held.

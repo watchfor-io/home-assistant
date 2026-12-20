@@ -190,7 +190,9 @@ async def test_zha_left_out_while_away_is_let_go(
 
     Before, the record stayed: every restart counted ZHA again, and weeks
     later one retry at boot gave Device health "ZHA offline (since <weeks
-    ago>)" at once, with no grace.
+    ago>)" at once, with no grace. Round 5: the watch's own record goes; the
+    shared one of this run stays (ZHA is still down and it did run: Device
+    health says its outage now, see test_v072_round5).
     """
     zha = make_entry("zha")
     lamp = zha_sensor(hass, zha, "Hall lamp")
@@ -205,14 +207,14 @@ async def test_zha_left_out_while_away_is_let_go(
     assert watch.evaluate(NOW + timedelta(minutes=30)).ok is False
     assert set(hass.data[ZHA_DOWN]) == {key}
     watch.stop()
-    # Left out of the watch (a reload): the record goes, here and in what it keeps.
+    # Left out of the watch (a reload): the record goes from what it keeps.
     left = ZigbeeEvaluator(
         hass, "zigbee", "Zigbee coordinator", {"coordinators_excluded": [key]}
     )
     left.memory = watch.memory
     await left.async_start(MagicMock())
     assert left.evaluate(NOW + timedelta(minutes=31)).pending == "none_selected"
-    assert hass.data[ZHA_DOWN] == {}
+    assert set(hass.data[ZHA_DOWN]) == {key}
     assert left.memory.data["down_since"] == {}
     left.stop()
     # Weeks later, a restart: ZHA retries once at boot. Device health gives it
