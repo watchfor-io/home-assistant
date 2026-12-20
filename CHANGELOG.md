@@ -115,8 +115,13 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   longer shows a green "OK ✓": "Not checked: 6 of 7 (Zigbee2MQTT Bridge
   offline)", in grey, on its tile and on the status card.
 - The Zigbee coordinator watch with every coordinator left out says "No
-  coordinator selected" and tells WatchFor all is well, instead of "No
-  Zigbee coordinator found" and a failing incident.
+  coordinator selected" and tells WatchFor all is well, so an open
+  incident closes, instead of "No Zigbee coordinator found" and a failing
+  incident.
+- Open incidents shows a watch's new incident within about half a minute
+  of the watch turning failing, as it already did for a closed one. Before,
+  it could say "None" until the next update while the watch's dialog
+  already listed the incident.
 - In a sensor's first 15 minutes after its coordinator went (nothing
   holding the watch), the watch's dialog names the cause ("Zigbee2MQTT
   isn't running") and doesn't offer "Replace…": the sensor isn't the

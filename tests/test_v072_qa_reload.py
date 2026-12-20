@@ -353,3 +353,66 @@ async def test_a_hold_turned_on_mid_outage_keeps_the_incident_until_back(
         k: v["status"] for k, v in checks(home_ping)[-1].items() if k in KEYS
     } == dict.fromkeys(KEYS, "ok")
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+def zigbee_checks(ping: AsyncMock, since: int = 0) -> list[dict[str, Any]]:
+    """The Zigbee coordinator watch's check in each report."""
+    return [
+        c
+        for body, _ in sent(ping)[since:]
+        for c in json.loads(body)["checks"]
+        if c["key"] == "zigbee"
+    ]
+
+
+async def test_leaving_out_every_coordinator_closes_its_incident(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+) -> None:
+    """QA on the stage copy: the bridge offline (incident open), then every coordinator unticked: WatchFor hears OK.
+
+    WatchFor closes the incident on that report; it never stays open titled
+    "Zigbee2MQTT Bridge offline (since …)".
+    """
+    leak, fridge = sensors(hass, z2m)
+    online(hass, z2m, leak, fridge)
+    manager = await start(
+        hass,
+        freezer,
+        hold_entry(mock_client, leak, fridge, {"alive": True, "zigbee": True}),
+    )
+    entry = manager.entry
+    freezer.move_to(NOW + timedelta(minutes=2))
+    away(hass, z2m, leak, fridge)
+    for minutes in (3, 10, 18):
+        await at(hass, freezer, NOW + timedelta(minutes=minutes))
+    firing = zigbee_checks(home_ping)[-1]
+    assert firing["status"] == "problem", firing
+    assert firing["summary"].startswith("Zigbee2MQTT Bridge"), firing
+    count = len(sent(home_ping))
+    await reload_with(
+        hass, entry, **{CONF_COORDINATORS_EXCLUDED: [f"z2m:{z2m.bridge.id}"]}
+    )
+    for minutes in (19, 21):
+        await at(hass, freezer, NOW + timedelta(minutes=minutes))
+    after = zigbee_checks(home_ping, count)
+    assert after, "a report after the change"
+    assert {c["status"] for c in after} == {"ok"}, after
+    zigbee = next(
+        r
+        for r in entry.runtime_data.heartbeats.watches_payload()
+        if r["id"] == "zigbee"
+    )
+    assert (zigbee["pending"], zigbee["reason"]) == (
+        "none_selected",
+        "No Zigbee coordinator selected in this watch",
+    )
+    # The bridge back changes nothing: still OK.
+    online(hass, z2m, leak, fridge)
+    await at(hass, freezer, NOW + timedelta(minutes=25))
+    assert zigbee_checks(home_ping)[-1]["status"] == "ok"
+    await hass.config_entries.async_unload(entry.entry_id)

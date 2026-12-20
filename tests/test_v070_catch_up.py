@@ -1,5 +1,7 @@
 """0.7: after a watch turns OK, WatchFor is read again soon (its incident closes).
 
+0.7.2 QA: also after it turns failing (its incident opens).
+
 Without it the card showed the watch OK with its incident still open (amber)
 until the next poll. One refresh about 25 s later, however many watches
 turned OK meanwhile.
@@ -87,5 +89,34 @@ async def test_a_watch_turning_ok_reads_watchfor_again(
 
     # OK and staying OK (a sensor update, no turn): no extra refresh.
     hass.states.async_set(first, "off", {"note": "still dry"})
+    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    assert coordinator.async_request_refresh.await_count == 1
+
+
+async def test_a_watch_turning_failing_reads_watchfor_again(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """0.7.2 QA: a watch turning failing reads WatchFor again soon (its new incident)."""
+    leak = zha_leak(hass)
+    hass.states.async_set(leak, "off")
+    entry = await start(hass, watch(leak))
+    await tick(hass, freezer, 1)
+    heartbeats = entry.runtime_data.heartbeats
+    assert {r.state for r in heartbeats.runners.values()} == {"ok"}
+    coordinator = entry.runtime_data.coordinator
+    coordinator.async_request_refresh = AsyncMock()
+
+    hass.states.async_set(leak, "on")
+    await wait(hass, freezer, 3)
+    assert {r.state for r in heartbeats.runners.values()} == {"failing"}
+    coordinator.async_request_refresh.assert_not_called()
+    await wait(hass, freezer, CATCH_UP_SECONDS)
+    assert coordinator.async_request_refresh.await_count == 1
+
+    # Failing and staying failing: no extra refresh.
+    hass.states.async_set(leak, "on", {"note": "still wet"})
     await wait(hass, freezer, CATCH_UP_SECONDS + 1)
     assert coordinator.async_request_refresh.await_count == 1

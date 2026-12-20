@@ -1,10 +1,12 @@
-"""Read WatchFor again soon after a watch turns OK (0.7).
+"""Read WatchFor again soon after a watch turns OK or failing (0.7).
 
 A watch that was failing has an incident in WatchFor; the home's report says
 it is OK again and WatchFor closes it. Until the next poll the card would
 show the watch OK with its incident still open (amber). So once a watch's
 verdict turns OK, the coordinator refreshes about 25 seconds later: one
-refresh however many watches turned OK meanwhile.
+refresh however many watches turned OK meanwhile. 0.7.2 QA: the same once a
+watch turns failing (WatchFor opens its incident), so Open incidents never
+says "None" while the watch's dialog already lists it.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ CATCH_UP_SECONDS: Final = 25.0
 
 
 class IncidentCatchUp:
-    """One debounced refresh after watches turn OK."""
+    """One debounced refresh after watches turn OK or failing."""
 
     def __init__(
         self, hass: HomeAssistant, refresh: Callable[[], Awaitable[None]]
@@ -40,6 +42,11 @@ class IncidentCatchUp:
     @callback
     def watch_ok(self) -> None:
         """A watch turned OK: refresh soon (coalesced with any other)."""
+        self._debouncer.async_schedule_call()
+
+    @callback
+    def watch_failing(self) -> None:
+        """A watch turned failing: refresh soon, the same way (0.7.2 QA)."""
         self._debouncer.async_schedule_call()
 
     @callback

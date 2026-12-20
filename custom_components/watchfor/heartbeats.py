@@ -981,6 +981,11 @@ class HeartbeatManager:
         if was_ok is False and runner.shown_ok is True:
             # 0.7: WatchFor closes its incident on the report: catch up soon.
             self.catch_up.watch_ok()
+        elif was_ok is True and runner.shown_ok is False:
+            # 0.7.2 QA: and opens one (Open incidents said "None" for up to a
+            # poll while the watch's dialog already listed it). Not from
+            # "unknown" (a start): what was open is read on the first poll.
+            self.catch_up.watch_failing()
         if isinstance(evaluator, DeviceHealthEvaluator):
             self._sync_abandoned(evaluator, now)
             self._sync_stuck(evaluator, now)
